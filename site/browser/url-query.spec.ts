@@ -1,4 +1,4 @@
-// The consumer's address page keeps the connection helper's query in its address (spec/package.md CON-52, unit part):
+// The consumer's address page keeps the connection helper's query in its address (spec/package.md CON-52, its contract check):
 // `format` writes a query as address parameters and `parse` reads them back, as untrusted text. No page: Playwright's
 // loader runs the consumer's module, which Vitest cannot (its transform reads consumer/tsconfig.json, whose base
 // SvelteKit writes only in the consumer's install). The module is typed by the consumer's own check (CON-09), where
@@ -22,6 +22,7 @@ const SORTS: ConnectionQuery["sort"][] = [
 // Text the address has to carry: spaces, the separators, the escape and fragment characters, non-ASCII letters, an
 // already percent-encoded look-alike, and 255 code points of which the first is an astral one (510 UTF-16 units)
 const TEXTS = [
+  " ",
   "Order 1",
   "a&b",
   "a=b",
@@ -60,11 +61,13 @@ test.describe("CON-52, the address's query", () => {
             expect(read(format(q))).toEqual(q);
             checked++;
           }
-    expect(checked).toBe(3 * 10 * 10 * 3);
+    expect(checked).toBe(3 * 11 * 11 * 3);
   });
 
   test("the empty query is the empty address; each field is written under its key, in order, and only off its default", () => {
     expect(format(query([], undefined, undefined, 0))).toBe("");
+    // A cleared filter field leaves no key: its text is ""
+    expect(format(query([], "", "", 0))).toBe("");
     expect(format(query(SORTS[1] ?? [], "a b", "c&d", 5))).toBe(
       "sort=name&name=a+b&search=c%26d&offset=5",
     );

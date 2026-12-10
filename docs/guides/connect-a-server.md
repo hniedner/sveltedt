@@ -306,9 +306,9 @@ export function format(query: ConnectionQuery): string {
 page writes the address's query back to the helper. `parse` reads the address as untrusted text and builds the query
 field by field, as the section above asks, so the query it gives is one the helper accepts.
 
-The server load is the first-page load with two changes: it reads the query with `parse` inside the load's
-`untrack`, as `untrack(() => parse(url.searchParams))`, and it returns nothing else. Reading every field inside the
-callback matters: SvelteKit's `url` tracks each read, so a read outside it would run the load again, with a request
+The server load, `src/routes/url-query/+page.server.ts`, is the first-page load with one change: it takes `url` and
+`untrack` from the load's event and builds the request for `untrack(() => parse(url.searchParams))` instead of a fixed
+query, with the `map` of this module. Reading every field inside the callback matters: SvelteKit's `url` tracks each read, so a read outside it would run the load again, with a request
 for the page's data, on each page press, and the helper already asks for that page itself. The page:
 
 <!-- quick start: consumer/src/routes/url-query/+page.svelte -->
@@ -398,5 +398,5 @@ Two effects keep the two in step. The first writes the address's query to the he
 for that page; after the page's own navigation the query is the helper's own, and an equal query does nothing. The
 second writes the helper's query to the address with `goto`. It compares the two as `format` writes them, not as
 text: an address that writes a space as `%20`, or carries a key of its own, is not rewritten while it holds the same
-query. `reset: false` keeps focus on the control the reader pressed and the page where it was scrolled. A changed
+query; the page's next change of the query writes the address as `format` does, without those keys. `reset: false` keeps focus on the control the reader pressed and the page where it was scrolled. A changed
 search replaces the history entry, so Back does not step through each word typed; any other change adds one.

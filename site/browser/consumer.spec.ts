@@ -646,16 +646,21 @@ test("CON-52: the production address page keeps the helper's query in its addres
     await expect(rows).toHaveText(["Order 01"]);
     await expect(page).toHaveURL(LAST);
     await expect.poll(historyLength).toBe(before + 1);
-    await expect(button).toBeFocused();
     await frames();
+    // After the navigation has rendered: SvelteKit's own focus reset would have run by now
+    await expect(button).toBeFocused();
     expect(sent).toHaveLength(1);
     expect(params(sent[0])).toMatchObject({ draw: "2", start: "10" });
   });
+  // Back and Forward move through the entries; neither may add one or rewrite the address it reached
+  const entries = await historyLength();
   await test.step("Back shows the earlier address's page with one request", async () => {
     await page.goBack();
     await expect(rows).toHaveText(DESC);
     await expect(page).toHaveURL(OPENED);
     await frames();
+    expect(page.url()).toBe(OPENED);
+    expect(await historyLength()).toBe(entries);
     expect(sent).toHaveLength(2);
     expect(params(sent[1])).toMatchObject({ start: "5" });
   });
@@ -664,6 +669,8 @@ test("CON-52: the production address page keeps the helper's query in its addres
     await expect(rows).toHaveText(["Order 01"]);
     await expect(page).toHaveURL(LAST);
     await frames();
+    expect(page.url()).toBe(LAST);
+    expect(await historyLength()).toBe(entries);
     expect(sent).toHaveLength(3);
     expect(params(sent[2])).toMatchObject({ start: "10" });
   });
@@ -722,6 +729,29 @@ test("CON-52: the production address page keeps the helper's query in its addres
     expect(await historyLength()).toBe(before);
     expect(sent).toHaveLength(3);
   });
+  await test.step("then a press of Order sorts ascending, a second descending, each pushing an entry", async () => {
+    const sort = page.getByRole("button", { name: "Order", exact: true });
+    const before = await historyLength();
+    await sort.click();
+    await expect(rows).toHaveText(numbered(10, 14));
+    await expect(page).toHaveURL(`${ADDRESS}?sort=name&name=1&search=Order+1`);
+    await sort.click();
+    await expect(rows).toHaveText([
+      "Order 19",
+      "Order 18",
+      "Order 17",
+      "Order 16",
+      "Order 15",
+    ]);
+    await expect(page).toHaveURL(`${ADDRESS}?sort=-name&name=1&search=Order+1`);
+    await frames();
+    expect(await historyLength()).toBe(before + 2);
+    expect(sent).toHaveLength(5);
+    expect(params(sent[3])).toMatchObject({
+      "order[0][column]": "1",
+      "order[0][dir]": "asc",
+    });
+  });
   await test.step("an address with values the page cannot read shows the first page and stays as it is", async () => {
     sent.length = 0;
     const hostile = `${ADDRESS}?sort=up&offset=-3&x=1`;
@@ -734,8 +764,8 @@ test("CON-52: the production address page keeps the helper's query in its addres
       "Order 01",
       "Order 20",
     ]);
-    await expect(page.getByRole("alert")).toHaveCount(0);
     await frames();
+    await expect(page.getByRole("alert")).toHaveCount(0);
     expect(page.url()).toBe(hostile);
     expect(sent).toEqual([]);
     expect(alerts).toEqual([]);

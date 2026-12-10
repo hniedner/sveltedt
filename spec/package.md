@@ -1133,17 +1133,17 @@ for the page's server data.
   field has its default: `sort`, `name` for the lead column `name` ascending or `-name` descending; `name`, the Order
   column's text filter; `search`, the global search; `offset`, the page's first row. `parse` reads the address as
   untrusted text: a `sort` other than those two, a `name` or `search` longer than 255 code points, or an `offset` that
-  is not one to nine digits gives that field's default, and other keys are ignored. Its server load
-  (`+page.server.ts`) reads the address inside `untrack`, builds the request of its query with
-  `createConnectionRequest` (which cannot throw for a query `parse` built), fetches `/connection/orders` with it and
-  returns of the answer what CON-51's load returns. The page creates the helper with that query and answer, and
-  renders `DataTable` (caption "Orders", the Order column sortable ascending and descending, with its text filter) and
-  `Pagination` ("Orders pages"). One `$effect` writes the address's query to `connection.query` (an equal query does
-  nothing); another writes the helper's query to the address with `goto` when its `format` differs from the
-  address's, with `reset: false` so focus and scroll stay where they are, and `replace` when the search differs from
-  the address's (no history entry per word typed), else a new history entry. CON-15's orders route sorts by the name
-  column when the request's first order entry names it, as DataTables' server-side processing does. The test records every request to `/connection/orders` and
-  every request for the page's server data (`__data.json`) from before it opens the page:
+  is not one to nine digits gives that field's default, and other keys are ignored. Its server load (`+page.server.ts`)
+  reads the address inside `untrack`, builds the request of its query with `createConnectionRequest` (which cannot throw
+  for a query `parse` built), fetches `/connection/orders` with it and returns of the answer what CON-51's load returns.
+  The page creates the helper with that query and answer, and renders `DataTable` (caption "Orders", the Order column
+  sortable ascending and descending, with its text filter) and `Pagination` ("Orders pages"). One `$effect` writes the
+  address's query to `connection.query` (an equal query does nothing); another writes the helper's query to the address
+  with `goto` when its `format` differs from the address's, with `reset: false` so focus and scroll stay where they are,
+  and `replace` when the search differs from the address's (no history entry per word typed), else a new history entry.
+  CON-15's orders route sorts by the name column when the request's first order entry names it, as DataTables'
+  server-side processing does. The test records every request to `/connection/orders` and every request for the page's
+  server data (`__data.json`) from before it opens the page:
 
   | Step | The table's body rows (first cells) | The address's query | Requests |
   |---|---|---|---|
@@ -1154,21 +1154,22 @@ for the page's server data.
   | open `/url-query`, type "1" in the Order filter | "Order 15", "Order 01", "Order 11", "Order 18", "Order 13" | `name=1`, a new history entry | one to the orders route |
   | then a press of "Page 2" | "Order 17", "Order 14", "Order 10", "Order 19", "Order 12" | `name=1&offset=5`, a new history entry | one to the orders route |
   | then type "Order 1" in the search field | "Order 15", "Order 11", "Order 18", "Order 13", "Order 17" | `name=1&search=Order+1` (a search starts at the first page), replacing the entry | one to the orders route |
+  | then a press of "Order", and a second | "Order 10" to "Order 14", then "Order 19" to "Order 15" | `sort=name&name=1&search=Order+1`, then `sort=-name&…`, a new history entry each | one to the orders route each, the first with `order[0][dir]=asc` |
   | open `/url-query?sort=up&offset=-3&x=1` | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20", no alert | `sort=up&offset=-3&x=1`, unchanged: no navigation | none |
 
   No step sends a request for `__data.json`. Breaks that turn it red: a `parse` that drops the filter (the row after
   "Page 2" loses it), a load that reads the address outside `untrack` (Back and the page press request `__data.json`),
   a raw text compare (opening the last address navigates), `goto` without `reset: false` (focus leaves the button), a
   route that ignores the order (the first row's rows).
-- Unit: `parse(format(q))` equals `q` for every query the page can reach: sort none, `name` ascending or descending;
-  a filter and a search each absent or holding text with spaces, `&`, `=`, `+`, `%`, `#` and non-ASCII letters, up to
-  255 code points; offsets 0, 5 and 10. `parse` of each untrusted value above (a `sort` of `up`, `name,-name` or
-  `-id`; a `name` or `search` of 256 code points; an `offset` of `-3`, `1.5`, `5e2`, ten digits or empty) gives that
-  field's default, the other fields kept.
-- Reason: keeping the query in the address is the helper's main use of its writable `query` (#711), and its traps
-  (a lossy `parse`, a load that runs again on each navigation, a raw text compare that navigates during hydration,
-  focus moved on each page press) are only shown by a consumer's production build of the packed package.
-- Layer: consumer browser and unit.
+- Contract check, under this statement (no page): `parse(format(q))` equals `q` for every query the page can reach: sort
+  none, `name` ascending or descending; a filter and a search each absent or holding text with a lone space, spaces,
+  `&`, `=`, `+`, `%`, `#` and non-ASCII letters, up to 255 code points; offsets 0, 5 and 10. `parse` of each untrusted
+  value above (a `sort` of `up`, `name,-name` or `-id`; a `name` or `search` of 256 code points; an `offset` of `-3`,
+  `1.5`, `5e2`, ten digits or empty) gives that field's default, the other fields kept.
+- Reason: keeping the query in the address is the helper's main use of its writable `query` (#711), and its traps (a
+  lossy `parse`, a load that runs again on each navigation, a raw text compare that navigates during hydration, focus
+  moved on each page press) are only shown by a consumer's production build of the packed package.
+- Layer: consumer browser.
 - Traces: PRD-B20, PRD-W8.
 
 **CON-49** In the consumer's slow page, built for production, when "Cancel" goes while it has focus, focus MUST move
