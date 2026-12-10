@@ -165,7 +165,8 @@ const expectColumn = (page: Page, index: number, label: string) =>
 // @spec("STK-03")
 test.describe("STK-03, each sticky column stays at the sum of the widths of the sticky columns before it while the document scrolls sideways", () => {
   test.use({ viewport: VIEW });
-  // `expanded`: row 1's details open, a row of one spanning cell, which has fewer cells than the sticky columns
+  // `expanded`: row 1's details open, a row of one spanning cell, which has fewer cells than the sticky columns: the
+  // placing goes past that row to the rows after it
   for (const [select, detail, expanded] of [
     [false, false, false],
     [true, false, false],
@@ -179,6 +180,11 @@ test.describe("STK-03, each sticky column stays at the sum of the widths of the 
         page,
         `${STICKY}${select ? "&select" : ""}${detail ? "&detail" : ""}${expanded ? "&expanded" : ""}`,
       );
+      if (expanded)
+        await expect(
+          page.getByRole("link", { name: "Open Row 001" }),
+          "could not check: row 1's details are not open",
+        ).toBeAttached();
       const lead = Number(select) + Number(detail);
       await expectColumn(page, lead, "Name");
       await expectColumn(page, lead + 1, "Code");

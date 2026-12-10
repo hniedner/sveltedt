@@ -645,8 +645,10 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         );
         await expectNotStuck(page);
         const area = page.getByRole("textbox", { name: "Tall Row 001" });
+        // The bar's and the header's block ends, the text area's start, and how far its end lies past the viewport's
         const ends = () =>
           area.evaluate((element) => ({
+            bar: document.querySelector(".bar")!.getBoundingClientRect().bottom,
             head: document.querySelector("thead")!.getBoundingClientRect()
               .bottom,
             top: element.getBoundingClientRect().top,
@@ -654,16 +656,25 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
               element.getBoundingClientRect().bottom -
               document.documentElement.clientHeight,
           }));
-        // Precondition: the room below the header's end is less than the text area, which is cut by the viewport's end
+        // Preconditions: the header's end lies below the bar's and above the text area, the room below the header is
+        // less than the text area, and bringing its end into view leaves its start below the bar
         const at = await ends();
+        expect(
+          at.head,
+          "could not check: the header ends above the bar's end",
+        ).toBeGreaterThan(at.bar);
         expect(
           at.top,
           "could not check: the text area starts above the header's end",
         ).toBeGreaterThan(at.head);
         expect(
-          at.bottom,
-          "could not check: the text area ends in view",
-        ).toBeGreaterThan(1);
+          at.top - at.head,
+          "could not check: the text area fits below the header",
+        ).toBeLessThan(at.bottom);
+        expect(
+          at.top - at.bar,
+          "could not check: its end in view would take its start under the bar",
+        ).toBeGreaterThanOrEqual(at.bottom);
         await keyFocus(page, area);
         expect(Math.abs((await ends()).bottom)).toBeLessThan(1);
       });
