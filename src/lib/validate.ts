@@ -3,7 +3,9 @@ import {
   firstFault,
   hasDuplicate,
   isEmpty,
+  isObject,
   isRowId,
+  isSortEntry,
   rowKey,
 } from "./checks.js";
 import { faultLine, type TableFault } from "./faults.js";
@@ -12,14 +14,6 @@ import type { DataTableProps } from "./types.ts";
 
 // undefined never reaches here: DataTable.svelte defaults status to 'ready' first; null does, and is refused (RND-05)
 const STATUSES: readonly unknown[] = ["loading", "ready", "failed", "stopped"];
-
-// An entry of the order as its type says: an object with a string id and a direction, asc or desc (SORT-15)
-const isSortEntry = (entry: unknown): boolean =>
-  typeof entry === "object" &&
-  entry !== null &&
-  typeof (entry as { id?: unknown }).id === "string" &&
-  ((entry as { direction?: unknown }).direction === "asc" ||
-    (entry as { direction?: unknown }).direction === "desc");
 
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
@@ -73,6 +67,7 @@ export function validateTable<Row>(
     | "striped"
     | "hover"
     | "cellBorders"
+    | "orderColumn"
     | "stickyHeader"
     | "stickyTop"
     | "density"
@@ -274,13 +269,22 @@ function resultsInvalid<Row>({
 
 // THEME-31's faults, with THEME-56's as classInvalid, then FTR-06's: a footer given and neither text nor a snippet (no
 // place, as alignInvalid), then THEME-61's: `striped` or `hover` given and not a boolean, then THEME-38's: a density
-// given and not 'normal' or 'compact', then `cellBorders` given and not a boolean. Null and undefined are the default.
+// given and not 'normal' or 'compact', then `cellBorders`, `orderColumn` or `stickyHeader` given and not a boolean (one
+// variantInvalid row). Null and undefined are the default.
 // They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's go before this call
 // (THEME-55).
 function styleFault<Row>(
   input: Parameters<typeof validateTable<Row>>[0],
 ): TableFault | null {
-  const { columns, striped, hover, cellBorders, stickyHeader, density } = input;
+  const {
+    columns,
+    striped,
+    hover,
+    cellBorders,
+    orderColumn,
+    stickyHeader,
+    density,
+  } = input;
   const notText = (value: unknown): boolean =>
     given(value) && typeof value !== "string";
   const notBoolean = (value: unknown): boolean =>
@@ -313,7 +317,10 @@ function styleFault<Row>(
       "densityInvalid",
       () => given(density) && density !== "normal" && density !== "compact",
     ],
-    ["variantInvalid", () => [cellBorders, stickyHeader].some(notBoolean)],
+    [
+      "variantInvalid",
+      () => [cellBorders, orderColumn, stickyHeader].some(notBoolean),
+    ],
   ]);
 }
 
@@ -412,9 +419,6 @@ interface FilterInput {
   // The shown label of the option of FILT-53; it takes part in the duplicate-label check
   emptyOption: string;
 }
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 // The values a categorical filter accepts as selected: its options' values, and '' with the option of FILT-53
 function optionValues(filter: Record<string, unknown>): string[] {

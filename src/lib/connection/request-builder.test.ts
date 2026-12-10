@@ -161,6 +161,31 @@ describe("CONN-45", () => {
     ],
     ["a sort entry without an id", { limit: 10, sort: noId }, undefined],
   ];
+  // CONN-54: a query that breaks its type is refused the same way, before any request is built
+  const misfits: [string, unknown, string][] = [
+    [
+      "a direction other than asc and desc",
+      { limit: 10, sort: [{ id: "name", direction: "asc,(select 1)" }] },
+      "sort",
+    ],
+    [
+      "a search that is an object",
+      { limit: 10, search: { $ne: "" } },
+      "search",
+    ],
+    ["null", null, "object"],
+  ];
+  it.each(
+    misfits.flatMap((row) => FORMS.map((form) => [form, ...row] as const)),
+  )(
+    "%s, %s: throws the refusal of a query that breaks its type, naming the field (CONN-54)",
+    (form, _, query, named) => {
+      const build = () =>
+        createConnectionRequest({ columns: M, form }, query as ConnectionQuery);
+      expect(build).toThrow(Error);
+      expect(build).toThrow(named);
+    },
+  );
   it.each(rows.flatMap((row) => FORMS.map((form) => [form, ...row] as const)))(
     "%s, %s: throws the message onerror gets from a probe mounted with the same map and query",
     (form, _, query, named) => {

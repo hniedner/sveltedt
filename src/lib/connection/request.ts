@@ -1,3 +1,4 @@
+import { hold, misfit } from "../intents.js";
 import type { DataTableFilterState, DataTableSortEntry } from "../types.ts";
 import type {
   ConnectionColumn,
@@ -16,17 +17,6 @@ export const servedIndex = (
   id: string | undefined,
 ): number => (id === undefined ? -1 : columns.findIndex((c) => c.id === id));
 
-// The query with each default the helper applies, field by field (a field given as undefined takes its default too)
-export const withDefaults = (
-  query: ConnectionQuery,
-): Required<ConnectionQuery> => ({
-  sort: query.sort ?? [],
-  filters: query.filters ?? {},
-  search: query.search ?? "",
-  offset: query.offset ?? 0,
-  limit: query.limit,
-});
-
 // The refusal when an entry of `entries`, or an id of `ids`, names a column that no map entry serves; none otherwise
 // (CONN-16, CONN-29)
 export function refusal(
@@ -44,6 +34,18 @@ export function refusal(
   return new Error(
     `No column map entry serves the filter's column id ${JSON.stringify(id)}.`,
   );
+}
+
+// The refusal of a whole query: a field that breaks its type (CONN-53, CONN-54), else the first sort entry, then the
+// first filter, whose column id no map entry serves
+export function refusalOf(
+  columns: readonly ConnectionColumn[],
+  query: unknown,
+): Error | undefined {
+  const held = misfit(query);
+  return held instanceof Error
+    ? held
+    : refusal(columns, held.sort, Object.keys(held.filters));
 }
 
 // A new empty search for each use: in the JSON form the application holds the request, and an edit must reach no other
@@ -132,21 +134,17 @@ export function toParams(
  * reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
  * bracketed (default) or dotted form, the plain object for `form: "json"` ({@link ConnectionRequestFor}).
  *
- * Throws, with the message `onerror` would receive, when a sort entry or a filter names a column id that no map entry
- * serves. Exported from `./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not
- * built by a Svelte-aware bundler cannot import it.
+ * Throws, with the message `onerror` would receive, when a field of `query` breaks its type (as a written query is
+ * refused) or a sort entry or a filter names a column id that no map entry serves. Exported from `./connection`, whose
+ * `svelte` condition a SvelteKit server resolves; a server that is not built by a Svelte-aware bundler cannot import
+ * it.
  */
 export function createConnectionRequest<
   Options extends ConnectionRequestOptions,
 >(options: Options, query: ConnectionQuery): ConnectionRequestFor<Options> {
-  const held = withDefaults(query);
-  const refused = refusal(
-    options.columns,
-    held.sort,
-    Object.keys(held.filters),
-  );
+  const refused = refusalOf(options.columns, query);
   if (refused !== undefined) throw refused;
-  const request = buildRequest(options.columns, held, 1);
+  const request = buildRequest(options.columns, hold(query), 1);
   return (
     options.form === "json"
       ? request

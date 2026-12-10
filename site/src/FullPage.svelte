@@ -24,6 +24,7 @@
     striped,
     hover,
     cellBorders,
+    orderColumn,
     density,
     empty = false,
     pageSize = 30,
@@ -34,6 +35,7 @@
     striped?: unknown;
     hover?: unknown;
     cellBorders?: unknown;
+    orderColumn?: unknown;
     density?: string;
     empty?: boolean;
     pageSize?: number;
@@ -150,6 +152,7 @@
       striped={striped as boolean | undefined}
       hover={hover as boolean | undefined}
       cellBorders={cellBorders as boolean | undefined}
+      orderColumn={orderColumn as boolean | undefined}
       density={density as DataTableDensity | undefined}
     />
     {#if source.pager}

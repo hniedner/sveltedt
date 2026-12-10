@@ -2,7 +2,13 @@
 // site/select.html: rows r1 "Beta" and r2 "alpha", the columns Name, Code and Date, a box column and a details column.
 // The page applies every callback as an application does, unless `?still` is given, where the selection callbacks
 // change nothing; `?nodetail` drops the details column. A test sets `rows`, `selected`, `expanded` and `columnState`.
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "./fixture.ts";
 import {
   beginDrag,
   centreOf,
@@ -12,7 +18,7 @@ import {
   set,
 } from "./columns-page.ts";
 import { computed, STRIPE } from "./colours.ts";
-import { settled, tabKey } from "./reads.ts";
+import { pressLabel, settled, tabKey } from "./reads.ts";
 
 type SelectWindow = Window & {
   __calls: {
@@ -151,6 +157,51 @@ test("SEL-04, Shift and Space with focus on Select row alpha emits one range eve
   expect({ onselectrow, onselectpage }).toEqual({
     onselectrow: [{ rowId: "r2", selected: true, range: true }],
     onselectpage: [],
+  });
+});
+
+// @spec("A11Y-39")
+test.describe("A11Y-39, a box's label is its target: a press on it is the box's, once", () => {
+  test("a press on the label of Select row alpha emits one event", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?still");
+    await pressLabel(page, rowBox(page, "alpha"));
+    const { onselectrow, onselectpage } = await calls(page);
+    expect({ onselectrow, onselectpage }).toEqual({
+      onselectrow: [{ rowId: "r2", selected: true }],
+      onselectpage: [],
+    });
+  });
+
+  test("a press on the header box's label emits one event", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?still");
+    await pressLabel(page, pageBox(page));
+    const { onselectrow, onselectpage } = await calls(page);
+    expect({ onselectrow, onselectpage }).toEqual({
+      onselectrow: [],
+      onselectpage: [true],
+    });
+  });
+
+  // The stated limit: Firefox passes no press with a modifier from a label to its box, Chromium and WebKit do. A Shift
+  // press on the box itself is a range in every engine (SEL-04)
+  test("Shift and a press on the label of Select row alpha: one range event, none in Firefox", async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto("/select.html?still");
+    await pressLabel(page, rowBox(page, "alpha"), true);
+    const { onselectrow, onselectpage } = await calls(page);
+    expect({ onselectrow, onselectpage }).toEqual({
+      onselectrow:
+        browserName === "firefox"
+          ? []
+          : [{ rowId: "r2", selected: true, range: true }],
+      onselectpage: [],
+    });
   });
 });
 
@@ -463,6 +514,183 @@ test.describe("THEME-20, the stripe counts data rows only", () => {
       Array<string>(5).fill(stripe),
     ]);
   });
+});
+
+// Without resizable columns (auto layout), a control column is as wide as its content: each cell of row r1's box
+// and details columns, and the width it would have at its content's width (its control's, the box's at least the
+// label's 24 px, plus its paddings and borders)
+async function controlFit(page: Page) {
+  return page.evaluate(() => {
+    const first = document.querySelector(".sdt tbody tr");
+    return [...(first?.querySelectorAll(":scope > .sdt-control") ?? [])].map(
+      (cell) => {
+        const style = getComputedStyle(cell);
+        const sides = [
+          style.paddingLeft,
+          style.paddingRight,
+          style.borderLeftWidth,
+          style.borderRightWidth,
+        ].reduce((sum, value) => sum + parseFloat(value), 0);
+        // The details button's width; the box's label fills its cell, so its content is the box's margin box or the
+        // label's 24 px minimum, whichever is wider
+        const control = cell.querySelector("button, input");
+        const box = control?.getBoundingClientRect().width;
+        const margins = control
+          ? parseFloat(getComputedStyle(control).marginLeft) +
+            parseFloat(getComputedStyle(control).marginRight)
+          : 0;
+        const content =
+          box === undefined
+            ? undefined
+            : control?.matches("input")
+              ? Math.max(24, box + margins)
+              : box + margins;
+        return {
+          cell: cell.getBoundingClientRect().width,
+          fit: content === undefined ? Number.NaN : content + sides,
+        };
+      },
+    );
+  });
+}
+
+/** The selection page at `view` (`?nodetail`: the box column alone) and its first row's control cells' fit. */
+async function fitAt(
+  browser: Browser,
+  view: { width: number; height: number; scale: number },
+  query: string,
+) {
+  const context = await browser.newContext({
+    viewport: { width: view.width, height: view.height },
+    deviceScaleFactor: view.scale,
+  });
+  const page = await context.newPage();
+  await page.goto(`/select.html${query}`);
+  await expect(rowBox(page, "Beta")).toBeVisible();
+  const cells = await controlFit(page);
+  expect(cells, "could not check: not the control cells expected").toHaveLength(
+    query ? 1 : 2,
+  );
+  return { context, page, cells };
+}
+
+/** The cell fits its content within 1 px; at 1280 px it is also the spec's figure. */
+function expectFit(
+  { cell, fit }: { cell: number; fit: number },
+  width: number,
+  figure: number,
+) {
+  expect(Math.abs(cell - fit), `${cell} px for ${fit} px`).toBeLessThanOrEqual(
+    1,
+  );
+  if (width === 1280)
+    expect(Math.abs(cell - figure), `${cell} px`).toBeLessThanOrEqual(1);
+}
+
+// At 1280 px, where the table has free width, and in the 320 view
+for (const view of [
+  { width: 1280, height: 800, scale: 1 },
+  { width: 320, height: 256, scale: 4 },
+]) {
+  // @spec("SEL-14")
+  // With both control columns and with the box column alone (`?nodetail`): the box cell fits its content, 44 px at
+  // 1280 px (the spec's figure), every box's label lies inside its cell with room for a 2 px focus outline, and each
+  // label keeps its 24 by 24 px target
+  for (const query of ["", "?nodetail"])
+    test(`SEL-14, without resizable columns the box column is as wide as its content, at ${view.width} px${query}`, async ({
+      browser,
+    }) => {
+      const { context, page, cells } = await fitAt(browser, view, query);
+      expectFit(cells[0], view.width, 44);
+      expect(await spilled(page, ".sdt-box")).toEqual({
+        measured: 3,
+        spilled: [],
+      });
+      const small = await page.evaluate(
+        () =>
+          [...document.querySelectorAll(".sdt-box")].filter((label) => {
+            const box = label.getBoundingClientRect();
+            return box.width < 24 || box.height < 24;
+          }).length,
+      );
+      expect(small).toBe(0);
+      await context.close();
+    });
+
+  // @spec("CHILD-20")
+  // The details cell fits its content, 54 px at 1280 px (the spec's figure), and every details button lies inside its
+  // cell with room for a 2 px focus outline
+  test(`CHILD-20, without resizable columns the details column is as wide as its content, at ${view.width} px`, async ({
+    browser,
+  }) => {
+    const { context, page, cells } = await fitAt(browser, view, "");
+    expectFit(cells[1], view.width, 54);
+    expect(await spilled(page, ".sdt-control > button")).toEqual({
+      measured: 2,
+      spilled: [],
+    });
+    await context.close();
+  });
+}
+
+// A spanning cell wider than the data columns gives its excess to them, not to the control columns: in the 320 view,
+// Beta's detail row open and its paragraph holding one unbreakable word wider than the page, each control cell still
+// fits its content
+test("SEL-14 and CHILD-20, an open detail row wider than the table leaves the control columns at their content", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 256 },
+    deviceScaleFactor: 4,
+  });
+  const page = await context.newPage();
+  await page.goto("/select.html");
+  await page.getByRole("button", { name: "Details for Beta" }).click();
+  const paragraph = page.getByText("More about Beta");
+  await expect(paragraph).toBeVisible();
+  await paragraph.evaluate((element) => {
+    element.textContent = "W".repeat(120);
+  });
+  expect(
+    await page.evaluate(
+      () => document.querySelector(".sdt table")!.getBoundingClientRect().width,
+    ),
+    "could not check: the detail row is not wider than the page",
+  ).toBeGreaterThan(320);
+  const cells = await controlFit(page);
+  expect(cells).toHaveLength(2);
+  for (const { cell, fit } of cells)
+    expect(
+      Math.abs(cell - fit),
+      `${cell} px for ${fit} px`,
+    ).toBeLessThanOrEqual(1);
+  await context.close();
+});
+
+// The upgrade note's rule gives the control columns a width again: `td.sdt-control, th.sdt-control { inline-size:
+// 4rem }` makes both 64 px. It is appended to the site's own stylesheet, which this page loads before the package's,
+// so it wins by its class and element over the package's one class, not by its place
+test("SEL-14 and CHILD-20, an application rule of a class and an element sets the control columns' width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("**/assets/app-*.css", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({
+      response: answer,
+      body: `${await answer.text()}\ntd.sdt-control, th.sdt-control { inline-size: 4rem }`,
+    });
+  });
+  await page.goto("/select.html");
+  await expect(rowBox(page, "Beta")).toBeVisible();
+  const widths = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll(".sdt tbody tr:first-child > .sdt-control"),
+    ].map((cell) => cell.getBoundingClientRect().width),
+  );
+  expect(widths).toHaveLength(2);
+  for (const width of widths)
+    expect(Math.abs(width - 64)).toBeLessThanOrEqual(1);
 });
 
 // @spec("CHILD-08")
