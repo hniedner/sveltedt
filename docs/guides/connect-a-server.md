@@ -158,37 +158,83 @@ export const query: ConnectionQuery = { limit: 5 };
 ```
 
 The server load, `src/routes/first-page/+page.server.ts`, builds the request the helper would send for that query
-with `createConnectionRequest`, sends it to the route, and returns the answer's fields the helper reads:
+with `createConnectionRequest` and passes it to `firstAnswer`, which sends it to the route and returns the answer's
+fields the helper reads:
 
 <!-- quick start: consumer/src/routes/first-page/+page.server.ts -->
 
 ```ts
-// The first page, loaded on the server: the request the connection helper would send for the page's query, sent to
-// the orders route; its answer goes to the page, which shows it without a request of its own.
-import { error } from "@sveltejs/kit";
+// The first page, loaded on the server: the request the connection helper would send for the page's query, answered
+// by the orders route; its answer goes to the page, which shows it without a request of its own. When the route
+// fails, the page gets no answer and asks for the first page itself.
 import type { PageServerLoad } from "./$types";
 import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
+import { firstAnswer } from "../../lib/first-answer.ts";
 import { map, query } from "../../lib/first-page.ts";
 
-export const load: PageServerLoad = async ({ fetch }) => {
-  const request = createConnectionRequest({ columns: map }, query);
-  const answer = await fetch(`/connection/orders?${request}`);
-  if (!answer.ok) error(502, "The orders route did not answer.");
+export const load: PageServerLoad = async ({ fetch }) => ({
+  answer: await firstAnswer(
+    fetch,
+    createConnectionRequest({ columns: map }, query),
+  ),
+});
+```
+
+`firstAnswer`, in `src/lib/first-answer.ts`, is the part that decides what reaches the page, and what happens when the
+route fails:
+
+<!-- quick start: consumer/src/lib/first-answer.ts -->
+
+```ts
+// The first page for a server load: the orders route's answer to the request, as the fields the connection helper
+// reads. When the route fails, one line goes to the server's log and the load gets no answer, so the page asks for its
+// first page in the browser and the table shows its own failed state, with "Try again", if that fails too. The line
+// names the kind of failure, never the answer's body: a backend's error text can carry its internals.
+export async function firstAnswer(
+  fetch: typeof globalThis.fetch,
+  request: URLSearchParams,
+) {
+  const fail = (why: string): undefined => {
+    console.error(`The first page was not loaded: ${why}.`);
+    return undefined;
+  };
+  let text: string;
+  try {
+    const answer = await fetch(`/connection/orders?${request}`);
+    if (!answer.ok) return fail(`the orders route answered ${answer.status}`);
+    text = await answer.text();
+  } catch (e) {
+    const { name, message } = e instanceof Error ? e : new Error(String(e));
+    return fail(`the request to the orders route failed (${name}: ${message})`);
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // The parser's message quotes the body, so it is left out
+    return fail("the orders route's answer is not JSON");
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body))
+    return fail("the orders route's answer is not an object");
   // What a load returns is written into the page's HTML: only the fields the helper reads, whether the answer
   // reports an error and its code, never the backend's text
-  const body = (await answer.json()) as Record<string, unknown>;
-  const { data, recordsTotal, recordsFiltered, errorCode } = body;
+  const { data, recordsTotal, recordsFiltered, error, errorCode } =
+    body as Record<string, unknown>;
   return {
-    answer: {
-      data,
-      recordsTotal,
-      recordsFiltered,
-      error: Boolean(body.error),
-      errorCode: typeof errorCode === "string" ? errorCode : undefined,
-    },
+    data,
+    recordsTotal,
+    recordsFiltered,
+    error: Boolean(error),
+    errorCode: typeof errorCode === "string" ? errorCode : undefined,
   };
-};
+}
 ```
+
+When the route answers an error status, a body that is not JSON or one that is not an object, or the request itself
+fails, `firstAnswer` writes one line to the server's log and the page gets no `answer`: the helper then asks for the
+first page in the browser, so a passing fault still shows rows, and a lasting one shows the table's failed state with
+"Try again", as any failed request does. The line names the kind of failure and never the body, since a backend's
+error text can carry its internals; a JSON parser's message quotes the body, so it is left out too.
 
 `createConnectionRequest` takes the column map and `form` (the helper's whole options object will do) and returns the
 request in that form, as `draw=1`; it throws, with the message `onerror` would get, when a field of the query breaks

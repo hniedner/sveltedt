@@ -620,21 +620,25 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
           ).toBeVisible();
           expect(sent).toHaveLength(1);
         });
-        await test.step("the log names the failure and never the body", async () => {
-          const fresh = () => serveLog().slice(before).split("\n");
-          await expect
-            .poll(() =>
-              fresh().some(
+        await test.step("the server's log names the failure and never the body", async () => {
+          // The server's own lines: the development server also echoes the browser's console, marked (client), where
+          // the page's onerror reports the browser's failed request; that body already reached the reader's browser
+          const server = () =>
+            serveLog()
+              .slice(before)
+              .split("\n")
+              .filter(
                 (line) =>
-                  says.test(
-                    line.replace(/^\S+ the development server: /, ""),
-                  ) && / the development server: /.test(line),
-              ),
-            )
+                  / the development server: /.test(line) &&
+                  !line.includes("(client)"),
+              )
+              .map((line) => line.replace(/^\S+ the development server: /, ""));
+          await expect
+            .poll(() => server().some((line) => says.test(line)))
             .toBe(true);
-          expect(fresh().filter((l) => l.includes("sdt-secret-body"))).toEqual(
-            [],
-          );
+          expect(
+            server().filter((line) => line.includes("sdt-secret-body")),
+          ).toEqual([]);
         });
       });
   test("without the cookie the planted route answers as the repository's: /first-page shows its rows", async ({
