@@ -6,11 +6,16 @@ import { settled } from "./reads.ts";
 
 const KEYS = ["s", "1", "?"] as const;
 
-// Everything a key could change: the callbacks called, the window's and the region's scroll, where focus is, the
-// target's own state and the rows shown
-const read = (page: Page, target: Locator) =>
+// Everything a key could change, page-wide: the callbacks called, the window's and the region's scroll, where focus
+// is, the visible text, the open dialogs and expanded controls, every sort, current-page and width state, and the
+// target's own checked state
+const read = (target: Locator) =>
   target.evaluate((element) => {
-    const region = element.ownerDocument.querySelector('[role="region"]');
+    const region = document.querySelector('[role="region"]');
+    const states = (name: string) =>
+      [...document.querySelectorAll(`[${name}]`)].map(
+        (node) => `${node.tagName}:${node.getAttribute(name)}`,
+      );
     return {
       calls: [...(window as unknown as { __calls: string[] }).__calls],
       scroll: [
@@ -20,20 +25,21 @@ const read = (page: Page, target: Locator) =>
         region?.scrollTop,
       ],
       focused: document.activeElement === element,
-      state: [
-        "aria-sort",
-        "aria-current",
-        "aria-checked",
-        "aria-expanded",
-        "aria-valuenow",
-      ].map((name) => element.closest(`[${name}]`)?.getAttribute(name) ?? null),
+      text: document.body.innerText,
+      open: [...document.querySelectorAll('[role="dialog"]')].filter((node) =>
+        node.checkVisibility(),
+      ).length,
+      expanded: states("aria-expanded"),
+      sort: states("aria-sort"),
+      current: states("aria-current"),
+      widths: states("aria-valuenow"),
       checked: element instanceof HTMLInputElement ? element.checked : null,
-      rows: element.ownerDocument.querySelector("tbody")?.textContent ?? "",
     };
   });
 
+// Three rows a page, so the pager's "Next page" can act
 async function start(page: Page) {
-  await page.goto("/full.html");
+  await page.goto("/full.html?pageSize=3");
   await page.getByRole("button", { name: "Filter Name", exact: true }).click();
   await page.getByLabel("Filter Name text").fill("a");
   await page.keyboard.press("Escape");
@@ -59,12 +65,11 @@ const targets: {
     find: (page) =>
       page
         .getByRole("navigation", { name: "Trees pages" })
-        .getByRole("button")
-        .last(),
+        .getByRole("button", { name: "Next page", exact: true }),
   },
   {
     name: "a row box",
-    find: (page) => page.getByRole("checkbox").nth(1),
+    find: (page) => page.getByRole("checkbox", { name: /^Select r/ }).first(),
   },
   {
     name: "a details button",
@@ -91,18 +96,30 @@ test.describe("A11Y-43, a printable key other than Space acts only in a focused 
     test(`${name}: "s", "1" and "?" call nothing, scroll nothing, change nothing`, async ({
       page,
     }) => {
-      if (narrow) await page.setViewportSize({ width: 400, height: 800 });
+      // 300 px high, so the page scrolls and a key's scroll can show
+      await page.setViewportSize({ width: narrow ? 400 : 1280, height: 300 });
       await start(page);
       const target = find(page);
-      await expect(target, `could not check: no ${name}`).toHaveCount(1);
-      await target.focus();
+      await expect(target, `could not check: no ${name}`).toBeVisible();
+      await expect(
+        target,
+        `could not check: ${name} cannot act`,
+      ).not.toHaveAttribute("aria-disabled", "true");
+      // From the top of the page, focused without scrolling, so a key's scroll either way shows
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await target.evaluate((element: HTMLElement) =>
+        element.focus({ preventScroll: true }),
+      );
       await expect(target).toBeFocused();
-      const before = await read(page, target);
+      const before = await read(target);
       for (const key of KEYS) {
         await page.keyboard.press(key);
         await settled(page);
-        expect(await read(page, target), `after "${key}"`).toEqual(before);
+        expect(await read(target), `after "${key}"`).toEqual(before);
       }
+      // A late effect (a timer, a smooth scroll) of the last key
+      await page.waitForTimeout(500);
+      expect(await read(target), "500 ms after the keys").toEqual(before);
     });
 
   for (const field of [
@@ -130,6 +147,7 @@ test.describe("A11Y-43, a printable key other than Space acts only in a focused 
       const input = await field.find(page);
       await input.focus();
       const held = await input.inputValue();
+      await page.keyboard.press("End");
       for (const key of KEYS) await page.keyboard.press(key);
       await expect(input).toHaveValue(`${held}s1?`);
     });
@@ -140,12 +158,13 @@ test.describe("A11Y-43, a printable key other than Space acts only in a focused 
     await start(page);
     const button = page.getByRole("button", { name: "Date", exact: true });
     await button.focus();
-    const before = (await read(page, button)).calls.length;
+    const before = (await read(button)).calls.length;
     await page.keyboard.press(" ");
     await expect(
       page.getByRole("columnheader", { name: "Date" }),
     ).toHaveAttribute("aria-sort", "ascending");
     await settled(page);
-    expect((await read(page, button)).calls.slice(before)).toEqual(["onsort"]);
+    await page.waitForTimeout(500);
+    expect((await read(button)).calls.slice(before)).toEqual(["onsort"]);
   });
 });

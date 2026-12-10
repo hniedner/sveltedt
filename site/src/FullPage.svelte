@@ -115,7 +115,8 @@
     `Details for ${row.id}`;
 
   // Test-site plumbing, not an application pattern: each callback the page passes is logged by name in
-  // window.__calls, so a test can tell that a key called none (A11Y-43)
+  // window.__calls, so a test can tell that a key called none (A11Y-43); the no-op "Cancel" and "Try again" of the
+  // loading and stopped states above are not, as no such test runs in them
   const calls: string[] = [];
   Object.assign(window, { __calls: calls });
   const logged =
