@@ -302,8 +302,8 @@
    surface rules above, which they tie with, and over a sticky cell's weightless inherit (STK-18). Without it the
    engines differ: Chrome and Edge reset the stripe, hover, sorted and selected surfaces, Firefox keeps their mixes of
    system colours (MEASURED under a Windows contrast theme), so a selected row's box would sit on a surface of its own.
-   The text colour goes with the surface, so a table under `forced-color-adjust: none` never puts a token's text on
-   the system's Canvas. An application's row or cell class still wins (THEME-11); states keep their own marks
+   The text colour goes with the surface, so a table under `forced-color-adjust: none` never puts a token's cell text
+   on the system's Canvas. An application's row or cell class still wins (THEME-11); states keep their own marks
    (THEME-45) */
 @media (forced-colors: active) {
   /* @spec("THEME-41") */

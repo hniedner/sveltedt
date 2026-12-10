@@ -290,8 +290,10 @@ test.describe("THEME-41", () => {
   // Chrome and Edge reset the surfaces by themselves; Firefox keeps a mix of system colours, under a real Windows
   // contrast theme too (MEASURED, #720's Windows run). In every engine the four cells first show their own surfaces;
   // the emulation flips the media query in Chromium and Firefox, and WebKit has none, so its test ends there. Stated
-  // limit: Chromium resets the surfaces without the rule, so only Firefox's run can fail on its absence, and Firefox's
-  // emulation proves the cascade, not its paint (the Windows run proves that)
+  // limits: in the no-token view Chromium resets the surfaces without the rule, so there only Firefox's run fails
+  // without it, and its text is CanvasText either way; the page opted out of forced colours fails in both engines
+  // without the rule, on the surfaces and the text. Firefox's emulation proves the cascade, not the paint (the Windows
+  // run proves that)
   const forcedOn = async (page: Page) => {
     await page.emulateMedia({ forcedColors: "active" });
     expect(
@@ -366,13 +368,31 @@ test.describe("THEME-41", () => {
       sorted: await computed(page, value("--sdt-sorted-1")),
       hovered: await computed(page, value("--sdt-hover")),
     } as Record<string, string>;
-    for (const { name, background } of await read())
+    const tokenText = {
+      striped: await computed(page, value("--sdt-text")),
+      selected: await computed(page, value("--sdt-selected-text")),
+      sorted: await computed(page, value("--sdt-text")),
+      hovered: await computed(page, value("--sdt-text")),
+    } as Record<string, string>;
+    for (const { name, background, colour } of await read()) {
       expect(background, `the ${name} cell's own surface`).toBe(own[name]);
+      expect(colour, `the ${name} cell's token text`).toBe(tokenText[name]);
+    }
     if (browserName === "webkit") return;
     await page.evaluate(() =>
       document.documentElement.style.setProperty("forced-color-adjust", "none"),
     );
     await forcedOn(page);
+    expect(
+      await cell(bodyRows(page).nth(0), "code").evaluate(
+        (el) => getComputedStyle(el).forcedColorAdjust,
+      ),
+      "could not check: the table is not opted out of forced colours",
+    ).toBe("none");
+    expect(
+      new Set(Object.values(tokenText)),
+      "could not check: a token text is CanvasText already",
+    ).not.toContain(await computed(page, "CanvasText"));
     await expectCanvas(page, read);
   });
 });
