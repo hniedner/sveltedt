@@ -6371,9 +6371,11 @@ names.
 - Reason: the mark sits at the same inline edge as the header text (PRD-T14), so a right-aligned number column keeps
   its mark beside its label. In a column aligned center or end the grip floats at the cell's start edge, as the
   separator does at its end, so the free span is one span; a start column keeps its grip in the line. Stated limits: a
-  float takes no `vertical-align`, so where such a header's line is taller than 24 px (a larger header font, a taller
-  filter button) the grip sits at the line's top, up to (line − 24 px) / 2 off its centre (MEASURED 2026-12-10: 4 px
-  beside the 32 px filter button of `site/host-none.html`); and where the header cell's content box is narrower than
+  float takes no `vertical-align`, so where such a header's line is taller than 24 px (a larger header font, a filter
+  button taller than 24 px) the grip sits at the line's top, up to (line − 24 px) / 2 off its centre (MEASURED
+  2026-12-10: 4 px beside the 32 px filter button of `site/host-none.html`); the label of such a column that is no
+  sort button is one box of at least 24 px, as a sort button is, so a long label wraps inside its box and a filter
+  button follows the box, not its last line; and where the header cell's content box is narrower than
   the 24 px grip, Chromium sets the sort button beside the grip, outside the cell, where Firefox and WebKit set it below
   (MEASURED 2026-12-10); the minimum column width of 50 px leaves a content box of at least 30 px at the default
   padding, so only a cell padding above about 13 px a side at that width reaches it.

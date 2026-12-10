@@ -84,27 +84,37 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
       }) => {
         await page.goto(density === "compact" ? `${query}&compact` : query);
         if (sortable) await set(page, { density });
+        await expect(
+          page.locator(".sdt-compact"),
+          `could not check: the table is not at the density ${density}`,
+        ).toHaveCount(density === "compact" ? 1 : 0);
         for (const label of labels) {
-          const { lines, offset } = await headerOf(page, label).evaluate(
-            (th, sortable) => {
-              const grip = th.querySelector("[data-sdt-grip]");
-              const part = sortable
-                ? th.querySelector(".sdt-sort")
-                : grip?.nextElementSibling;
-              if (grip === null || !part?.firstChild)
-                throw new Error("could not check: no grip or label");
-              const range = document.createRange();
-              range.selectNodeContents(part.firstChild);
-              const centre = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
-              return {
-                lines: range.getClientRects().length,
-                offset:
-                  centre(grip.getBoundingClientRect()) -
-                  centre(part.getBoundingClientRect()),
-              };
-            },
-            sortable,
+          const cell = headerOf(page, label);
+          // The grip floats in a column aligned center or end, and only there (THEME-30)
+          const aligned = await cell.evaluate(
+            (th) => getComputedStyle(th).textAlign,
           );
+          await expect(cell.locator("[data-sdt-grip]")).toHaveCSS(
+            "float",
+            aligned === "start" ? "none" : /^(left|right|inline-start)$/,
+          );
+          const { lines, offset } = await cell.evaluate((th, sortable) => {
+            const grip = th.querySelector("[data-sdt-grip]");
+            const part = sortable
+              ? th.querySelector(".sdt-sort")
+              : grip?.nextElementSibling;
+            if (grip === null || !part?.firstChild)
+              throw new Error("could not check: no grip or label");
+            const range = document.createRange();
+            range.selectNodeContents(part.firstChild);
+            const centre = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
+            return {
+              lines: range.getClientRects().length,
+              offset:
+                centre(grip.getBoundingClientRect()) -
+                centre(part.getBoundingClientRect()),
+            };
+          }, sortable);
           expect(
             lines,
             `could not check: ${label}'s label is not one line`,
