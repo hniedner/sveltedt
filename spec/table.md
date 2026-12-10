@@ -5924,21 +5924,22 @@ cell's computed `line-height` and `letter-spacing` equal them). "The clipping ch
 where computed overflow is not `visible`, `scrollWidth <= clientWidth + 1` and `scrollHeight <= clientHeight + 1`;
 (b) for every header and body cell, the bounding box of a text range over its contents lies within the cell's border
 box (+-1 px); (c) the bounding boxes of visible controls in the toolbar, header cells, badges and pager intersect by at
-most 1 px; (d) at horizontal scroll 0, every element outside the table lies within the viewport width. This spec
-fixes four readings of what is clipped or covered by design. First, the visually hidden parts: the caption, the live
-regions, every text of the class `sdt-sr-only` and the skip link while not focused hold no visible text and are left
-out of (a), of (b)'s text and of (d), and the test asserts that each of them is hidden: the skip link as A11Y-46
-states, the others at most 1 by 1 CSS px with a computed `clip` of `rect(0px, 0px, 0px, 0px)` or `clip-path` of
-`inset(50%)`, so the class cannot hide a visible element from the check. Second, (b) reads a cell's text without an
-open dialog inside it; the dialog's own text is read against its own boxes (A11Y-49). Third, an open dialog lies over
-the page on purpose: (c) compares the dialog's controls among themselves and the page's among themselves, and asserts
-that the element at the centre of each dialog control it draws is that control or inside it. Fourth, the cells of
-the other columns scroll under a sticky column (FULL-05): (c) does not compare a control in a sticky column's cell
-with one in a cell that scrolls under it, and asserts that the element at the centre of each such sticky control is
-that control or inside it, unless an open dialog covers that point. A reading of (a) for a dialog that scrolls by
-design is A11Y-49's. "The dialogs" are the filter
-dialog of the text filter's column, the filter dialog of the categorical filter's column and the column chooser. The
-views with density "compact" and the variants are section 18's (THEME-22, THEME-42 to THEME-45).
+most 1 px; (d) at horizontal scroll 0, every element of the component and its pager outside the table lies within
+the viewport width. This spec fixes four readings of what is clipped or covered by design. First, the visually hidden
+parts: the caption, the live regions, every text of the class `sdt-sr-only` and the skip link while not focused hold
+no visible text and are left out of (a), (b)'s text, (c) and (d), and the test asserts that each of them is hidden:
+the skip link as A11Y-46 states, the others at most 1 by 1 CSS px with a computed `clip` of `rect(0px, 0px, 0px, 0px)`
+or `clip-path` of `inset(50%)`, so the class cannot hide a visible element from the check. Second, (b) reads a cell's
+text without an open dialog inside it; the dialog's own text is read against its own boxes (A11Y-49). Third, an open
+dialog lies over the page on purpose: (c) compares the dialog's controls among themselves and the page's among
+themselves, and asserts that the element at the centre of each dialog control it draws is that control or inside it.
+Fourth, the cells of the other columns scroll under a sticky column (FULL-05): (c) does not compare a control in a
+sticky column's cell with one in a cell that scrolls under it, and asserts that the element at the centre of each
+such sticky control is that control or inside it, unless an open dialog covers that point. A centre outside the
+viewport is not drawn and is not read; at least one such centre is read in each check. A reading of (a) for a dialog
+that scrolls by design is A11Y-49's. "The dialogs" are the filter dialog of the text filter's column, the filter
+dialog of the categorical filter's column and the column chooser. The views with density "compact" and the variants
+are section 18's (THEME-22, THEME-42 to THEME-45).
 
 **A11Y-39** Every pointer target of the component MUST be at least 24 by 24 CSS px while it is shown.
 - Examples (the test runs every row; every button, link, checkbox, field, separator and grip the component renders

@@ -239,9 +239,10 @@ test.describe("A11Y-45: every control but the region shows a visible focus indic
 const ZOOM = { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 };
 const NARROW = { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 };
 
-// A pass: nothing found, and each part measured something, so a check that finds nothing to measure fails
-function expectClear(found: Clipping): void {
-  const { measured, skipped, ...lists } = found;
+// A pass: nothing found, and each part measured something, so a check that finds nothing to measure fails (the on-top
+// checks skipped off the viewport are named in that failure); with a dialog open, its text and its controls were read
+function expectClear(found: Clipping, dialogOpen = false): void {
+  const { measured, skipped, inDialog, ...lists } = found;
   expect(lists).toEqual({
     overflow: [],
     spill: [],
@@ -253,8 +254,15 @@ function expectClear(found: Clipping): void {
   for (const [part, count] of Object.entries(measured))
     expect(
       count,
-      `could not check: part ${part} measured nothing`,
+      `could not check: part ${part} measured nothing (${skipped} on-top checks skipped off the viewport)`,
     ).toBeGreaterThan(0);
+  if (dialogOpen)
+    for (const [part, count] of Object.entries(inDialog))
+      expect(
+        count,
+        `could not check: the dialog's ${part} read nothing`,
+      ).toBeGreaterThan(0);
+  else expect(inDialog).toEqual({ text: 0, onTop: 0 });
 }
 
 // One text filter on Name and one option of Code's categorical filter, applied through their dialogs, so the badges
@@ -263,15 +271,31 @@ async function withBadges(page: Page): Promise<void> {
   await trigger(page, "Filter Name").click();
   await page.getByLabel("Filter Name text").fill("a");
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await trigger(page, "Filter Code").click();
   await page.getByRole("dialog").getByRole("checkbox", { name: "K-1" }).check();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: /^Clear filter / }),
-    "could not check: the badges do not show",
-  ).toHaveCount(2);
+  const badges = page.getByRole("button", { name: /^Clear filter / });
+  await expect(badges, "could not check: the badges do not show").toHaveCount(
+    2,
+  );
+  for (const badge of await badges.all()) await expect(badge).toBeVisible();
+  // The filtered rows have arrived: fewer than the list's 30, at least one
+  await expect(page.locator("table tbody tr")).not.toHaveCount(30);
   await expect(page.locator("table tbody tr").first()).toBeVisible();
+}
+
+// Opens the dialog by its trigger and waits until focus has moved into it, so its placement has settled
+async function openDialog(page: Page, name: (typeof DIALOGS)[number]) {
+  await trigger(page, name).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect
+    .poll(() =>
+      dialog.evaluate((element) => element.contains(document.activeElement)),
+    )
+    .toBe(true);
 }
 
 // The progress indicator half of A11Y-40's and A11Y-41's examples ("Still loading", "Cancel") needs the full page's
@@ -292,6 +316,13 @@ test.describe("A11Y-41: in the 320 view the clipping check passes", () => {
   test("the full page with two filters applied", async ({ page }) => {
     await start(page);
     await withBadges(page);
+    // The table scrolls sideways inside the region, which WCAG 1.4.10 exempts; what surrounds it must not
+    expect(
+      await page
+        .locator(".sdt-region")
+        .evaluate((region) => region.scrollWidth > region.clientWidth),
+      "could not check: the table fits the 320 view",
+    ).toBe(true);
     expectClear(await clipping(page));
   });
 });
@@ -303,16 +334,13 @@ test.describe("A11Y-49: with each dialog open the clipping check passes and the 
     ["zoom", ZOOM],
     ["320", NARROW],
   ] as const)
-    for (const name of DIALOGS)
-      test(`the ${view} view, the dialog of "${name}" open`, async ({
-        browser,
-      }) => {
-        const context = await browser.newContext(use);
-        const page = await context.newPage();
-        await start(page);
-        await trigger(page, name).click();
-        await expect(page.getByRole("dialog")).toBeVisible();
-        expectClear(await clipping(page));
-        await context.close();
-      });
+    test.describe(`the ${view} view`, () => {
+      test.use(use);
+      for (const name of DIALOGS)
+        test(`the dialog of "${name}" open`, async ({ page }) => {
+          await start(page);
+          await openDialog(page, name);
+          expectClear(await clipping(page), true);
+        });
+    });
 });
