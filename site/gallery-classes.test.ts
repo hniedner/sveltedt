@@ -86,6 +86,17 @@ describe("GAL-10: the styling examples name no sdt- class but the seven public o
     ).toEqual([]);
   });
 
+  test("bootstrap.css as it is passes", () => {
+    expect(
+      internalClasses(
+        readFileSync(
+          join(import.meta.dirname, "gallery", "bootstrap.css"),
+          "utf8",
+        ),
+      ),
+    ).toEqual([]);
+  });
+
   test("a rule for .sdt-region is found", () => {
     expect(internalClasses(`${css}\n.sdt-region { color: red; }\n`)).toEqual([
       "sdt-region",
