@@ -1,0 +1,144 @@
+/* SvelteDT styling example: shadcn-svelte's theme mapped onto the table's tokens, imported after
+   "@coding_doc/sveltedt/styles.css". No shadcn-svelte or bits-ui code runs: the theme is CSS variables an application
+   on shadcn-svelte already has, and this file maps them onto the --sdt-* tokens. It names no sdt- class but the public
+   ones (sdt-pager) and the state attribute aria-current; the others can change in any release.
+
+   The theme below is shadcn-svelte's "Neutral" (docs/content/theming.md at commit 7da90a37), the variables this file
+   reads, unchanged; an application has them already and keeps only the map. In an application its dark set follows
+   the .dark class; here, as in the gallery's other examples, it follows the user's preference and the page's
+   data-scheme attribute (the gallery's scheme switch), so it is written twice. The browser floor is shadcn-svelte's:
+   the theme is oklch(), and the hover and the card's edge mix its colours with color-mix(), both newer than the
+   table's Baseline 2022.
+
+   Two places the map cannot follow the theme: shadcn-svelte draws a field's border in --input (1.26:1 on white) and
+   its placeholder in --muted-foreground (4.73:1), while the table's --sdt-control-border paints both and must hold
+   the placeholder's 4.5:1, so the borders here are --muted-foreground, heavier than shadcn-svelte's own; and the
+   theme's tables are not striped, so the stripe is the card itself and only the hover marks a row.
+
+   The theme's values are from shadcn-svelte, under the MIT License:
+
+   MIT License
+
+   Copyright (c) 2023 Hunter Johnston <https://github.com/huntabyte>
+   Copyright (c) 2023 CokaKoala <https://github.com/adriangonz97>
+   Copyright (c) 2023 shadcn
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+   documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+   the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+   permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+   the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+   THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE. */
+
+/* shadcn-svelte's theme: the light set */
+:root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --border: oklch(0.922 0 0);
+}
+
+/* Its dark set, under the dark preference unless the switch chose light, and wherever it chose dark */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme="light"]) {
+    color-scheme: dark;
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --border: oklch(1 0 0 / 10%);
+  }
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --border: oklch(1 0 0 / 10%);
+}
+
+/* The map: the table's tokens from the theme's variables, written once, so both sets reach the table */
+:root {
+  --sdt-surface: var(--card);
+  --sdt-text: var(--card-foreground);
+  --sdt-stripe: var(--card);
+  --sdt-hover: color-mix(in oklab, var(--muted) 50%, var(--card));
+  --sdt-border: var(--border);
+  --sdt-header-border: var(--border);
+  --sdt-progress: var(--primary);
+  --sdt-control-border: var(--muted-foreground);
+  --sdt-control-disabled: var(--muted-foreground);
+  --sdt-button-background: var(--secondary);
+  --sdt-button-text: var(--secondary-foreground);
+  --sdt-dialog-background: var(--popover);
+  --sdt-dialog-text: var(--popover-foreground);
+  --sdt-dialog-shadow: rgb(0 0 0 / 0.1);
+  --sdt-radius: calc(var(--radius) - 2px);
+  --sdt-cell-padding-inline: 0.5rem;
+  --sdt-cell-padding-block: 0.5rem;
+  --sdt-header-font-size: 0.875rem;
+}
+
+/* The page around the example: shadcn-svelte's background, and the card it puts a table in */
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.card {
+  padding: 1.5rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+/* The header in shadcn-svelte's table look (its table head: the foreground at medium weight) */
+th.sdt-th {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+/* The pager's current page as shadcn-svelte's primary button */
+nav.sdt-pager button[aria-current="page"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}

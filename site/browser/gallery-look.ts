@@ -1,6 +1,6 @@
-// The checks every styling example of the gallery shares (spec/site.md, section 14: GAL-08 and GAL-12, the stylesheet
-// tabs GAL-09 and GAL-13): axe, the styling guide's token pairs against their ratios, the body cells in the scheme's
-// lightness and the policy, in the light and the dark scheme; and a tab that holds a file's exact text.
+// The checks every styling example of the gallery shares (spec/site.md, section 14: GAL-08, GAL-12 and GAL-14, the
+// stylesheet tabs GAL-09, GAL-13 and GAL-15): axe, the styling guide's token pairs against their ratios, the body cells
+// in the scheme's lightness and the policy, in the light and the dark scheme; and a tab that holds a file's exact text.
 import { readFileSync } from "node:fs";
 import { expect, type Page, type TestInfo } from "./fixture.ts";
 import { channels, contrast } from "./colours.ts";
@@ -106,8 +106,9 @@ export const luminance = (colour: string) => {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 };
 
-// The rows of GAL-08 and GAL-12 for the example page at `path` in `scheme`, each a test body; the statement's spec file
-// declares the tests itself, under its marker (the trace counts a test by the line of its own call)
+// The rows of GAL-08, GAL-12 and GAL-14 for the example page at `path`, each a test body (the scheme is the
+// test's); the statement's spec file declares the tests itself, under its marker (the trace counts a test by the line
+// of its own call)
 export const lookAxe = async (page: Page, testInfo: TestInfo, path: string) => {
   await startExample(page, path);
   await axeClean(page, testInfo, "color-contrast");

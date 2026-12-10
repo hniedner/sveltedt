@@ -9,6 +9,7 @@ const PAGES = [
   ["the staff page", "/gallery/staff.html"],
   ["the plain CSS page", "/gallery/plain.html"],
   ["the Tailwind 4 page", "/gallery/tailwind.html"],
+  ["the shadcn-svelte page", "/gallery/shadcn.html"],
 ] as const;
 
 const control = (page: Page) =>
