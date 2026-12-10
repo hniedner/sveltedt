@@ -49,7 +49,7 @@ export const release: Release = {
     {
       name: "The live row count answers each search, filter and sort",
       sentence:
-        "After a search, a filter or a sort the table's hidden live count is spoken once, 400 ms after the table settles, also when the number stays the same: on the local data page, press Name to sort by it, and a screen reader says 10 rows displayed again, 400 ms later.",
+        "After a search, a filter or a sort the table's hidden live count is spoken once, 400 ms after the last change, also when the number stays the same: on the local data page, press Name to sort by it, and a screen reader says 10 rows displayed 400 ms later, though the page still shows 10 rows.",
       views: [
         {
           label: "The local data page",
