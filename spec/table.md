@@ -990,9 +990,8 @@ MUST be a change of the query as A11Y-05 counts one.
 
   | `pageInfo` (offset, limit, total, unfilteredTotal) | Rows | Live count |
   |---|---|---|
-  | 0, 10, 57 | 10 | "Showing 1 to 10 of 57 rows" |
+  | 0, 10, 57, and 57 or not given | 10 | "Showing 1 to 10 of 57 rows" |
   | 0, 10, 57, 100 | 10 | "Showing 1 to 10 of 57 rows (filtered from 100 total rows)" |
-  | 0, 10, 57, 57 | 10 | "Showing 1 to 10 of 57 rows" |
   | 0, 10, 0 | 0 | "Showing 0 to 0 of 0 rows" |
   | 0, 10, 0, 25 | 0 | "Showing 0 to 0 of 0 rows (filtered from 25 total rows)" |
   | 60, 10, 57 (past the end, PAGE-25) | 0 | "Showing 0 to 0 of 57 rows" |
@@ -1003,9 +1002,8 @@ MUST be a change of the query as A11Y-05 counts one.
   "Showing 11 to 20 of 57 rows"; the limit going to 25 likewise; a new `pageInfo` object with the same values changes
   nothing; a sort that keeps the line says it again. For the rows past the end and the empty filtered one, the line
   equals the one a `Pagination` shows for the same numbers.
-- Reason: PRD-A4 asks for the answer to the user's change; on a paged table that is where the rows stand, which a
-  sighted user reads in the pager's line. One function builds both lines, so they cannot differ. A source builds a
-  new `pageInfo` on each read, so offset and limit are compared by value. The numbers reach the page only as text.
+- Reason: PRD-A4 asks for the answer to the user's change: on a paged table, where the rows stand, as the pager's line
+  shows it (one function builds both). Sources build a new `pageInfo` on each read, so values are compared.
 - Layer: component.
 - Traces: PRD-A4, PRD-B26.
 
