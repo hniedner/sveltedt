@@ -75,9 +75,12 @@
   });
   const getRowId = ({ row }: { row: FullRow }): string => row.id;
 
-  // The application's state the table reports changes of: the column state (the chooser and the widths), the
-  // selected rows and the open details
-  let columnState = $state.raw<DataTableColumnState>({ hidden: [] });
+  // The application's state the table reports changes of: the column state (the chooser and the widths: given, so
+  // the columns are resizable, each 150 px wide until resized), the selected rows and the open details
+  let columnState = $state.raw<DataTableColumnState>({
+    hidden: [],
+    widths: {},
+  });
   const selected = new SvelteSet<string | number>();
   let expanded = $state.raw<(string | number)[]>([]);
   const selection = {

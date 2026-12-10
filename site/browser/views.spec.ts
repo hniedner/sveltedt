@@ -1,39 +1,10 @@
 // The list page's views by URL parameter (spec/site.md section 5): the token set by `tokens`, an unknown value, and no
 // policy violation on any of their URLs. The expected values are read as the stylesheet step reads them (THEME-34):
 // the names from the styling guide's token table, the values from the example token set.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { expect, test, type Page } from "./fixture.ts";
-import {
-  exampleSets,
-  tokenTable,
-  TOKEN_SET,
-} from "../../scripts/check-stylesheet.ts";
+import { expect, test } from "./fixture.ts";
 import { listOf, open } from "./csp.ts";
+import { tokensOn, values } from "./tokens.ts";
 
-const ROOT = join(import.meta.dirname, "..", "..");
-const names = tokenTable(readFileSync(join(ROOT, "docs/styling.md"), "utf8"));
-const sets = exampleSets(readFileSync(join(ROOT, TOKEN_SET), "utf8"));
-// Without names, or with a cell that is not a token name, the rows below compare nothing: could not check (an error
-// outside the tests)
-if (
-  typeof names === "string" ||
-  !names.length ||
-  !names.every((name) => name.startsWith("--sdt-"))
-)
-  throw new Error(`could not check: no token table name (${String(names)})`);
-
-// A minified build writes a number without its leading zero (0.5rem as .5rem), diff-coverage's unminified copy with
-// it: the same value, so both sides are compared in the short form
-const minified = (value: string): string =>
-  value.replace(/(^|[^\d.])0\.(\d)/g, "$1.$2");
-const values = (set: "light" | "dark" | "none"): Record<string, string> =>
-  Object.fromEntries(
-    names.map((name) => [
-      name,
-      set === "none" ? "" : minified(sets[set].get(name) ?? "(not defined)"),
-    ]),
-  );
 const TOKEN_ROWS = [
   { url: "/", expected: values("light") },
   { url: "/?tokens=light", expected: values("light") },
@@ -46,26 +17,6 @@ const UNKNOWN_ROWS = [
   { url: "/?tokens=", text: "Unknown tokens value:" },
   { url: "/?tokens=sepia&density=dense", text: "Unknown tokens value: sepia" },
 ];
-
-// Each name's computed value on the element of role table, trimmed, in the short form
-const tokensOn = (page: Page) =>
-  page
-    .getByRole("table")
-    .evaluate(
-      (table, wanted) =>
-        Object.fromEntries(
-          wanted.map((name) => [
-            name,
-            getComputedStyle(table).getPropertyValue(name).trim(),
-          ]),
-        ),
-      names,
-    )
-    .then((read) =>
-      Object.fromEntries(
-        Object.entries(read).map(([name, value]) => [name, minified(value)]),
-      ),
-    );
 
 // @spec("VIEW-01")
 test.describe("VIEW-01, the list page defines the token set its tokens parameter names", () => {
