@@ -1,0 +1,394 @@
+import { tick } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import {
+  A1,
+  D,
+  M,
+  mount,
+  mountJson,
+  Q0,
+} from "../../../test/connection-harness.ts";
+import type { Row } from "../../../test/connection-harness.ts";
+import { plant, serverBody } from "../../../test/server-html.ts";
+import { failures, wanted } from "../../../test/wanted.svelte.ts";
+import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
+import type { Connection, ConnectionParamsOptions } from "./index.ts";
+
+// The tests of section 5 of spec/connection.md: the query, read and written. Each row first asserts what only the
+// helper's own `query` gives (its defaults filled), so it is red while `query` is no accessor of the helper.
+
+// A query with every field, its defaults filled
+const full = (query: DataTableQuery): Required<DataTableQuery> => ({
+  sort: [],
+  filters: {},
+  search: "",
+  offset: 0,
+  ...query,
+});
+const codeAsc: DataTableSortEntry = { id: "code", direction: "asc" };
+const codeDesc: DataTableSortEntry = { id: "code", direction: "desc" };
+const MNoCode = M.map((column, i) =>
+  i === 1 ? { data: column.data, name: column.name } : column,
+);
+const FAILED = "The data could not be loaded.";
+const LOADING = "Loading data…";
+// The pairs of each request sent, in order
+const sent = (probe: ReturnType<typeof mount>) =>
+  probe.send.mock.calls.map(([call]) => Object.fromEntries(call.request));
+const withAnswer = (answer: unknown): Partial<ConnectionParamsOptions> => ({
+  answer,
+});
+
+// @spec("CONN-46")
+describe("CONN-46", () => {
+  it("gives every field with its default when the query gives only the limit", () => {
+    const { connection } = mount({ query: { limit: 10 } });
+    expect(connection.query).toEqual(full({ limit: 10 }));
+  });
+  it("gives the props' own values at mount, before the first answer", () => {
+    const { connection } = mount();
+    const { query, table } = connection;
+    expect(query).toEqual(full(Q0));
+    expect(query.sort).toBe(table.sort);
+    expect(query.filters).toBe(table.filters);
+    expect(query.search).toBe(table.search);
+  });
+  it("gives the page asked for after a page change, as the pager does", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(10);
+    expect(probe.connection.query).toEqual(full({ ...Q0, offset: 10 }));
+    expect(probe.connection.query.offset).toBe(probe.connection.pager?.offset);
+    expect(probe.connection.query.limit).toBe(probe.connection.pager?.limit);
+  });
+  it("gives the same object while the query is unchanged, an answer settling included", async () => {
+    const probe = mount();
+    const before = probe.connection.query;
+    expect(before).toEqual(full(Q0));
+    await probe.answer(0, A1());
+    expect(probe.connection.query).toBe(before);
+    expect(probe.connection.query).toBe(probe.connection.query);
+  });
+  it("gives the answered query again after a cancel returns to it (CONN-33)", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.table.onsort([codeDesc]);
+    expect(probe.connection.query).toEqual(full({ ...Q0, sort: [codeDesc] }));
+    probe.connection.table.oncancel();
+    expect(probe.connection.query).toEqual(full(Q0));
+    expect(probe.connection.query.sort).toBe(probe.connection.table.sort);
+  });
+});
+
+// @spec("CONN-47")
+describe("CONN-47", () => {
+  it("takes a written query with its defaults, not the current values, and sends one request for it", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.query = { limit: 25, search: "b" };
+    expect(probe.connection.query).toEqual(full({ limit: 25, search: "b" }));
+    expect(probe.connection.table.sort).toEqual([]);
+    expect(probe.connection.table.search).toBe("b");
+    const requests = sent(probe);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toEqual(
+      expect.objectContaining({
+        draw: "2",
+        start: "0",
+        length: "25",
+        "search[value]": "b",
+      }),
+    );
+    expect(requests[1]).not.toHaveProperty(["order[0][column]"]);
+  });
+  it("aborts the running request and sends the written one, the offset as given", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(10);
+    probe.connection.query = { sort: [codeDesc], offset: 7, limit: 10 };
+    expect(probe.connection.query).toEqual(
+      full({ sort: [codeDesc], offset: 7, limit: 10 }),
+    );
+    expect(probe.send.mock.calls[1]?.[0].signal.aborted).toBe(true);
+    expect(sent(probe)[2]).toEqual(
+      expect.objectContaining({
+        draw: "3",
+        start: "7",
+        length: "10",
+        "order[0][column]": "1",
+        "order[0][dir]": "desc",
+      }),
+    );
+  });
+  it("sends the written query in the JSON form", async () => {
+    const probe = mountJson();
+    await probe.answer(0, A1());
+    probe.connection.query = { limit: 25, search: "b" };
+    expect(probe.connection.query).toEqual(full({ limit: 25, search: "b" }));
+    expect(probe.send.mock.calls[1]?.[0].request).toEqual(
+      expect.objectContaining({
+        draw: 2,
+        start: 0,
+        length: 25,
+        search: { value: "b", regex: false },
+        order: [],
+      }),
+    );
+  });
+});
+
+// @spec("CONN-48")
+describe("CONN-48", () => {
+  const rows: [string, DataTableQuery][] = [
+    ["a sort on code", { sort: [codeAsc], limit: 10 }],
+    [
+      "a filter on code",
+      { filters: { code: { kind: "text", text: "B" } }, limit: 10 },
+    ],
+  ];
+  it.each(rows)(
+    "refuses %s: nothing sent, nothing changed, onerror once naming the id",
+    async (_row, written) => {
+      const probe = mount({ columns: MNoCode });
+      await probe.answer(0, A1());
+      const before = probe.connection.query;
+      expect(before).toEqual(full(Q0));
+      probe.connection.query = written;
+      expect(probe.onerror).toHaveBeenCalledTimes(1);
+      expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toContain(
+        "code",
+      );
+      expect(probe.connection.query).toBe(before);
+      expect(probe.send).toHaveBeenCalledTimes(1);
+      expect(probe.connection.table.status).toBe("ready");
+      expect(probe.connection.table.busy).toBe(false);
+    },
+  );
+  it("leaves a running request running and busy", async () => {
+    const probe = mount({ columns: MNoCode });
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(10);
+    const before = probe.connection.query;
+    expect(before).toEqual(full({ ...Q0, offset: 10 }));
+    probe.connection.query = { sort: [codeAsc], limit: 10 };
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(probe.send.mock.calls[1]?.[0].signal.aborted).toBe(false);
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    expect(probe.connection.table.busy).toBe(true);
+    expect(probe.connection.query).toBe(before);
+  });
+});
+
+// @spec("CONN-49")
+describe("CONN-49", () => {
+  it("does nothing for a copy of the query with a default given as undefined", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    const before = probe.connection.query;
+    expect(before).toEqual(full(Q0));
+    probe.connection.query = { ...Q0, offset: undefined };
+    expect(probe.connection.query).toBe(before);
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
+  it("does nothing for the same filters in another key order", async () => {
+    const name = { kind: "text", text: "a" } as const;
+    const code = { kind: "text", text: "b" } as const;
+    const probe = mount({ query: { ...Q0, filters: { name, code } } });
+    await probe.answer(0, A1());
+    const before = probe.connection.query;
+    expect(before).toEqual(full({ ...Q0, filters: { name, code } }));
+    probe.connection.query = { ...Q0, filters: { code, name } };
+    expect(probe.connection.query).toBe(before);
+    expect(probe.send).toHaveBeenCalledTimes(1);
+  });
+  it("does nothing while a request for the same query runs: it is not aborted", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(10);
+    expect(probe.connection.query).toEqual(full({ ...Q0, offset: 10 }));
+    probe.connection.query = { ...Q0, offset: 10 };
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    expect(probe.send.mock.calls[1]?.[0].signal.aborted).toBe(false);
+  });
+  it("does nothing while failed: reload() is the retry", async () => {
+    const probe = mount();
+    await probe.fail(0, new Error("down"));
+    expect(probe.connection.table.status).toBe("failed");
+    expect(probe.connection.query).toEqual(full(Q0));
+    probe.connection.query = { ...Q0 };
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(probe.connection.table.status).toBe("failed");
+  });
+  it("sends nothing on mount when a first page is given and an effect writes its query at mount", async () => {
+    const follow = vi.fn(() => Q0);
+    const probe = mount(withAnswer(A1()), undefined, { follow });
+    await tick();
+    expect(follow).toHaveBeenCalledTimes(1);
+    expect(probe.connection.query).toEqual(full(Q0));
+    expect(probe.send).not.toHaveBeenCalled();
+    expect(probe.connection.table.rows).toBe(D);
+  });
+});
+
+// @spec("CONN-50")
+describe("CONN-50", () => {
+  it("does not run the writing effect again on a sort, which stays", async () => {
+    wanted.search = "";
+    const follow = vi.fn(() => ({ limit: 10, search: wanted.search }));
+    const probe = mount({ query: { limit: 10 } }, undefined, { follow });
+    await tick();
+    expect(probe.connection.query).toEqual(full({ limit: 10 }));
+    await probe.answer(0, A1());
+    probe.connection.table.onsort([codeDesc]);
+    await tick();
+    expect(follow).toHaveBeenCalledTimes(1);
+    expect(probe.connection.table.sort).toEqual([codeDesc]);
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    // The effect still follows its own state
+    wanted.search = "b";
+    await tick();
+    expect(follow).toHaveBeenCalledTimes(2);
+    expect(probe.connection.query).toEqual(full({ limit: 10, search: "b" }));
+    expect(sent(probe)[2]).toEqual(
+      expect.objectContaining({ draw: "3", "search[value]": "b" }),
+    );
+  });
+  it("calls onerror once for a refused write whose onerror sets state, with no update loop", async () => {
+    failures.list = [];
+    const onerror = vi.fn((error: unknown) => {
+      failures.list.push(error);
+    });
+    const probe = mount(
+      { columns: MNoCode, query: { limit: 10 }, onerror },
+      undefined,
+      {
+        follow: () => ({ sort: [codeAsc], limit: 10 }),
+      },
+    );
+    await tick();
+    expect(probe.connection.query).toEqual(full({ limit: 10 }));
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(failures.list).toHaveLength(1);
+    expect(probe.send).toHaveBeenCalledTimes(1);
+  });
+});
+
+// @spec("CONN-51")
+describe("CONN-51", () => {
+  it("only sets a query written in the script, and mount sends it", () => {
+    let atScript: unknown;
+    const probe = mount({}, undefined, {
+      inScript: (connection) => {
+        connection.query = { limit: 25 };
+        atScript = { ...connection.query };
+      },
+    });
+    expect(atScript).toEqual(full({ limit: 25 }));
+    // One request: the mount's, none from the script
+    expect(sent(probe)).toEqual([
+      expect.objectContaining({ draw: "1", start: "0", length: "25" }),
+    ]);
+    expect(sent(probe)[0]).not.toHaveProperty(["order[0][column]"]);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
+  it("refuses an unserved query written in the script at mount, not before", () => {
+    let atScript: unknown;
+    const probe = mount({ columns: MNoCode }, undefined, {
+      inScript: (connection: Connection<Row>) => {
+        connection.query = { sort: [codeAsc], limit: 10 };
+        atScript = { ...connection.query };
+      },
+    });
+    expect(atScript).toEqual(full({ sort: [codeAsc], limit: 10 }));
+    expect(probe.errorsAtConnect()).toBe(0);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toContain(
+      "code",
+    );
+    expect(probe.connection.table.status).toBe("failed");
+    expect(probe.send).not.toHaveBeenCalled();
+  });
+  it("only sets a query written after unmount", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.unmount();
+    probe.connection.query = { limit: 25 };
+    expect(probe.connection.query).toEqual(full({ limit: 25 }));
+    expect(probe.send).toHaveBeenCalledTimes(1);
+  });
+});
+
+// @spec("CONN-52")
+describe("CONN-52", () => {
+  it("drops a given first page for a different query written in the script, and mount sends it as draw 2", () => {
+    let atScript: unknown[] = [];
+    const probe = mount(withAnswer(A1()), undefined, {
+      inScript: (connection) => {
+        connection.query = { limit: 10, offset: 10 };
+        atScript = [
+          connection.table.status,
+          connection.table.rows,
+          connection.pager,
+        ];
+      },
+    });
+    expect(atScript).toEqual(["loading", [], undefined]);
+    expect(sent(probe)).toEqual([
+      expect.objectContaining({ draw: "2", start: "10", length: "10" }),
+    ]);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
+  it("drops a first page that cannot be read without reporting it, and mount sends the written query", () => {
+    const probe = mount(withAnswer(null), undefined, {
+      inScript: (connection) => {
+        connection.query = { limit: 5 };
+      },
+    });
+    expect(probe.connection.query).toEqual(full({ limit: 5 }));
+    expect(sent(probe)).toEqual([
+      expect.objectContaining({ draw: "2", length: "5" }),
+    ]);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
+  it("keeps the given page for a copy of its query written in the script", () => {
+    const probe = mount(withAnswer(A1()), undefined, {
+      inScript: (connection) => {
+        connection.query = { ...Q0 };
+      },
+    });
+    expect(probe.connection.query).toEqual(full(Q0));
+    expect(probe.connection.table.rows).toBe(D);
+    expect(probe.send).not.toHaveBeenCalled();
+  });
+  const rows: [string, unknown][] = [
+    ["A1", A1()],
+    ["null", null],
+  ];
+  it.each(rows)(
+    "renders the loading state on the server, calling neither send nor onerror: %s",
+    async (_row, answer) => {
+      const send = vi.fn<ConnectionParamsOptions["send"]>();
+      const onerror = vi.fn<ConnectionParamsOptions["onerror"]>();
+      let read: unknown;
+      const body = await serverBody("ConnectionProbe.svelte", {
+        options: { send, onerror, columns: M, query: Q0, answer },
+        onconnect: (connection: Connection<Row>) => {
+          connection.query = { limit: 10, offset: 10 };
+          read = { ...connection.query };
+        },
+      });
+      const target = document.body.appendChild(document.createElement("div"));
+      plant(target, body);
+      expect(read).toEqual(full({ limit: 10, offset: 10 }));
+      expect(target.textContent).toContain(LOADING);
+      expect(target.textContent).not.toContain(FAILED);
+      expect(target.querySelector("nav")).toBeNull();
+      expect(target.textContent).not.toContain("Row 0");
+      expect(send).not.toHaveBeenCalled();
+      expect(onerror).not.toHaveBeenCalled();
+      target.remove();
+    },
+  );
+});

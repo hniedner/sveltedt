@@ -30,8 +30,8 @@ export interface ConnectionColumn {
 }
 
 /**
- * The query. The helper reads the whole query once, at creation, and then holds the live query: read it back from
- * `table.sort`, `table.filters`, `table.search` and `pager` (`pager` is `undefined` before the first answer).
+ * The query. The helper reads the whole query once, at creation, and then holds the live query: read it back, and
+ * write a new one, through the returned object's `query`.
  */
 export type ConnectionQuery = DataTableQuery;
 
@@ -216,4 +216,24 @@ export interface Connection<Row> {
   readonly pager: PaginationQueryProps | undefined;
   /** Sends the current query again, the page included; `table.onretry` is the same function. */
   readonly reload: () => void;
+  /**
+   * The current query, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and
+   * `limit` are the pager's, and are given before the first answer too). The same object while the query is
+   * unchanged. Read it from the returned object, never destructured: it is a getter.
+   */
+  get query(): Required<DataTableQuery>;
+  /**
+   * Writes a whole query: a field left out takes its default, not its current value. A query equal in value to the
+   * current one does nothing (`reload()` sends it again). A sort or filter on a column id no map entry serves is
+   * refused as `table.onsort` refuses it: `onerror` once, nothing changes, nothing is sent. Otherwise the query becomes
+   * the one written and one request is sent for it, aborting a running one; the offset is taken as given. "Reset
+   * table" still restores the sort of `options.query`.
+   *
+   * Before mount (in the component's script, or during a server render) a write only sets the query: the mount sends
+   * it, or refuses it then, so a server render never calls `onerror`. A different query written then drops a given
+   * `answer`, which no longer answers it: the table starts loading and the mount sends the query. Write a query known
+   * only in the browser (one saved in `localStorage`) in an `$effect`, so the server's HTML and the hydrated page
+   * agree. A write never makes an `$effect` depend on the helper's state.
+   */
+  set query(query: DataTableQuery);
 }

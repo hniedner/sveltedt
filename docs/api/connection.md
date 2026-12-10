@@ -41,6 +41,48 @@ Sends the current query again, the page included; `table.onretry` is the same fu
 The props of `DataTable` the helper holds: spread them onto the table first (`{...connection.table}`), then the
 application's own (columns, caption and the rest).
 
+#### Accessors
+
+##### query
+
+###### Get Signature
+
+> **get** **query**(): `Required`\<[`DataTableQuery`](sveltedt.md#datatablequery)\>
+
+The current query, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and
+`limit` are the pager's, and are given before the first answer too). The same object while the query is
+unchanged. Read it from the returned object, never destructured: it is a getter.
+
+###### Returns
+
+`Required`\<[`DataTableQuery`](sveltedt.md#datatablequery)\>
+
+###### Set Signature
+
+> **set** **query**(`query`): `void`
+
+Writes a whole query: a field left out takes its default, not its current value. A query equal in value to the
+current one does nothing (`reload()` sends it again). A sort or filter on a column id no map entry serves is
+refused as `table.onsort` refuses it: `onerror` once, nothing changes, nothing is sent. Otherwise the query becomes
+the one written and one request is sent for it, aborting a running one; the offset is taken as given. "Reset
+table" still restores the sort of `options.query`.
+
+Before mount (in the component's script, or during a server render) a write only sets the query: the mount sends
+it, or refuses it then, so a server render never calls `onerror`. A different query written then drops a given
+`answer`, which no longer answers it: the table starts loading and the mount sends the query. Write a query known
+only in the browser (one saved in `localStorage`) in an `$effect`, so the server's HTML and the hydrated page
+agree. A write never makes an `$effect` depend on the helper's state.
+
+###### Parameters
+
+###### query
+
+[`DataTableQuery`](sveltedt.md#datatablequery)
+
+###### Returns
+
+`void`
+
 ***
 
 ### ConnectionColumn
@@ -417,8 +459,8 @@ The options of `createConnection`: one of the two forms' options.
 
 > **ConnectionQuery** = [`DataTableQuery`](sveltedt.md#datatablequery)
 
-The query. The helper reads the whole query once, at creation, and then holds the live query: read it back from
-`table.sort`, `table.filters`, `table.search` and `pager` (`pager` is `undefined` before the first answer).
+The query. The helper reads the whole query once, at creation, and then holds the live query: read it back, and
+write a new one, through the returned object's `query`.
 
 ***
 
@@ -451,11 +493,12 @@ sends nothing on mount; without it, it sends one request on mount. It sends one 
 `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
 `table.onretry` and `reload()` (none when a sort or a filter is refused), and maps each answer; a
 later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each
-request, except the query: it is read once, at creation, and then held by the helper.
+request, except the query: it is read once, at creation, and then held by the helper, which `query` reads and writes.
 
 Read `pager` from the returned object, never destructured from it: it is a getter, so a copy would hold the value it
 had when it was copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`,
-`table.status`, `table.busy`, `table.sort`, `table.filters` and `table.search` from it, not destructured.
+`table.status`, `table.busy`, `table.sort`, `table.filters` and `table.search` from it, not destructured; and so
+`query`, a getter and a setter.
 
 #### Type Parameters
 
