@@ -11,6 +11,40 @@ import type {
 /** The query a helper holds: every field of `DataTableQuery`, its defaults applied. */
 export type HeldQuery = Required<DataTableQuery>;
 
+/** `query` with each default applied, field by field: a field given as `undefined` takes its default too. */
+export const hold = (query: DataTableQuery): HeldQuery => ({
+  sort: query.sort ?? [],
+  filters: query.filters ?? {},
+  search: query.search ?? "",
+  offset: query.offset ?? 0,
+  limit: query.limit,
+});
+
+// The query as one text: its sort entries by id and direction, its filters by id in sorted order, each by its kind and
+// its text or its selected values in their order (another order is another request, CONN-10), then the search, the
+// offset and the limit
+const queryKey = (query: HeldQuery): string =>
+  JSON.stringify([
+    query.sort.map(({ id, direction }) => [id, direction]),
+    Object.keys(query.filters)
+      .sort()
+      .map((id) => {
+        const state = query.filters[id];
+        return [
+          id,
+          state.kind,
+          state.kind === "text" ? state.text : state.selected,
+        ];
+      }),
+    query.search,
+    query.offset,
+    query.limit,
+  ]);
+
+/** Whether two held queries are the same in value: the same request, the same page (CONN-49). */
+export const sameQuery = (a: HeldQuery, b: HeldQuery): boolean =>
+  queryKey(a) === queryKey(b);
+
 /** One change of the query, as the table's and the pager's callbacks ask for it. */
 export type QueryIntent =
   | { readonly kind: "sort"; readonly sort: readonly DataTableSortEntry[] }

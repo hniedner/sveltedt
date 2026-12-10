@@ -13,6 +13,7 @@ import type {
   ConnectionQuery,
   ConnectionRequest,
 } from "../src/lib/connection/index.ts";
+import type { DataTableQuery } from "../src/lib/types.ts";
 
 // The harness of the connection helper's tests (spec/connection.md, Conventions): the examples M, Q0, A1 and D, and
 // the probe mounted with a recording `send`. Shared by the test files of sections 1 to 3 and of section 4.
@@ -60,6 +61,11 @@ export function run<Send>(
   ) => ConnectionOptions,
   // What each call of `onerror` also does, given the connection (it exists before the helper's first request)
   onError?: (connection: Connection<Row>) => void,
+  // `inScript` runs in the probe's script, right after the helper returns; `follow` is the probe's prop of that name
+  probe: {
+    inScript?: (connection: Connection<Row>) => void;
+    follow?: () => DataTableQuery;
+  } = {},
 ) {
   const settle: {
     resolve: (body: unknown) => void;
@@ -69,7 +75,8 @@ export function run<Send>(
     () => new Promise((resolve, reject) => settle.push({ resolve, reject })),
   );
   let connected: Connection<Row> | undefined;
-  // How many times `onerror` had been called when the probe's script handed over the connection (-1: not yet)
+  // How many times `onerror` had been called when the probe's script handed over the connection and ran `inScript`
+  // (-1: not yet)
   let errorsAtConnect = -1;
   const onerror = vi.fn<ConnectionOptions["onerror"]>(() => {
     if (connected !== undefined) onError?.(connected);
@@ -78,8 +85,10 @@ export function run<Send>(
     options: make(send, onerror),
     onconnect: (connection: Connection<Row>) => {
       connected = connection;
+      probe.inScript?.(connection);
       errorsAtConnect = onerror.mock.calls.length;
     },
+    follow: probe.follow,
   });
   return {
     send,
@@ -106,11 +115,13 @@ export function run<Send>(
 export function mount(
   options: Partial<ConnectionParamsOptions> = {},
   onError?: (connection: Connection<Row>) => void,
+  probe?: Parameters<typeof run>[3],
 ) {
   return run(
     (pending) => vi.fn<ConnectionParamsOptions["send"]>(pending),
     (send, onerror) => ({ send, onerror, columns: M, query: Q0, ...options }),
     onError,
+    probe,
   );
 }
 // As `mount`, for the JSON form: `send` receives the plain object

@@ -11,6 +11,7 @@ const BOTH = [
   "src/lib/focus-handoff.test.ts",
   "src/lib/rows.test.ts",
   "src/lib/connection/first-page.test.ts",
+  "src/lib/connection/query.test.ts",
 ];
 for (const file of BOTH)
   if (!existsSync(new URL(file, import.meta.url)))

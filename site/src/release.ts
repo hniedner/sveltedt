@@ -25,7 +25,7 @@ export const release: Release = {
     {
       name: "A 24 px target for every selection box",
       sentence:
-        "Each row's box and the header box sit in a label (class sdt-box) across the selection cell's width and at least 24 px tall, so a press anywhere on that band selects, as WCAG 2.5.8 asks, while the box keeps its size (and, on a line of 24 px or more, its place); in a table without resizable columns the box column is wider by about 30 % (110 to 143 px in Chromium on the selection page) and the data columns that much narrower; in Firefox a Shift press on the band outside the box gives no range, so Shift-click the box itself: on the full page, a press beside a row's box selects the row.",
+        "Each row's box and the header box sit in a label (class sdt-box) across the selection cell's width and at least 24 px tall, so a press anywhere on that band selects, as WCAG 2.5.8 asks, while the box keeps its size (and, on a line of 24 px or more, its place); in a table without resizable columns the box and details columns are now only as wide as their content (44 and 54 px on the selection page, where they were 111 and 181 px in Chromium) and the data columns get the space, Name, Code and Date there about 20 % wider; in Firefox a Shift press on the band outside the box gives no range, so Shift-click the box itself: on the full page, a press beside a row's box selects the row.",
       views: [
         {
           label: "The full page",
@@ -48,6 +48,18 @@ export const release: Release = {
           label: "The full page with orderColumn",
           href: "/full.html?orderColumn",
           shows: "Full page",
+        },
+      ],
+    },
+    {
+      name: "A readable and writable query for the connection helper",
+      sentence:
+        "createConnection returns query: reading it gives the current sort, filters, search, offset and limit as one object that stays the same until the query changes, and writing a whole query sends one request for it (an equal one does nothing, a write before mount only sets it, and one with a field its type does not allow, such as a sort direction other than asc and desc from a crafted link, is refused through onerror); no page of the site writes a query, so the connection page shows the helper this belongs to, and the connection guide shows the code.",
+      views: [
+        {
+          label: "The connection page",
+          href: "/connection.html",
+          shows: "Order 07",
         },
       ],
     },
