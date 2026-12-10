@@ -20,8 +20,26 @@ main {
   max-inline-size: 64rem;
 }
 
+/* The headings and links as a browser draws them, also under a page whose stylesheet resets them (Tailwind's) */
+h1 {
+  margin-block: 0.67em;
+  font-size: 2em;
+  font-weight: 700;
+}
+
+h2 {
+  margin-block: 0.83em;
+  font-size: 1.5em;
+  font-weight: 700;
+}
+
+p {
+  margin-block: 1em;
+}
+
 a {
   color: inherit;
+  text-decoration: underline;
 }
 
 .tablist {

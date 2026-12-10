@@ -8,6 +8,7 @@ import { axeClean } from "./reads.ts";
 const PAGES = [
   ["the staff page", "/gallery/staff.html"],
   ["the plain CSS page", "/gallery/plain.html"],
+  ["the Tailwind 4 page", "/gallery/tailwind.html"],
 ] as const;
 
 const control = (page: Page) =>
@@ -25,7 +26,23 @@ async function painted(page: Page): Promise<string> {
   const colour = await page
     .locator("tbody td")
     .first()
-    .evaluate((cell) => getComputedStyle(cell).backgroundColor);
+    .evaluate((cell) => {
+      // Drawn on a canvas and read back as sRGB, so oklch() and color() read as rgb() does
+      const canvas = document.createElement("canvas");
+      canvas.width = 1;
+      canvas.height = 1;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (context === null) throw new Error("could not check: no canvas");
+      context.fillStyle = getComputedStyle(cell).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(
+        0,
+        0,
+        1,
+        1,
+      ).data;
+      return `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+    });
   const [r = 0, g = 0, b = 0, a] = channels(colour);
   expect(a, `could not check: ${colour} is not opaque`).toBe(1);
   const linear = (v: number) =>
