@@ -287,8 +287,10 @@ const PAGES: {
       "button Columns",
       ...["Name", "Region", "Amount"].flatMap((n) => [
         `input ${n}`,
+        `button Move to start ${n}`,
         `button Move earlier ${n}`,
         `button Move later ${n}`,
+        `button Move to end ${n}`,
       ]),
       "button Name",
       "button Filter Name",
@@ -318,8 +320,10 @@ const PAGES: {
       "button Wider Name",
       ...["Code", "Date"].flatMap((name) => [
         `input ${name}`,
+        `button Move to start ${name}`,
         `button Move earlier ${name}`,
         `button Move later ${name}`,
+        `button Move to end ${name}`,
         `button Narrower ${name}`,
         `button Wider ${name}`,
       ]),
