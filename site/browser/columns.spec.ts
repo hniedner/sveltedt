@@ -119,8 +119,8 @@ test.describe("COL-27, the column chooser closes as a filter dialog closes", () 
         ).toBe("elsewhere"),
     },
     {
-      // The last focusable control of the dialog, found as a Tab stop: it is the checkbox "Date" now and the move
-      // button "Move later Date" once the order's buttons exist (COL-10)
+      // The last focusable control of the dialog, found as a Tab stop: with every line closed it is "More actions Date"
+      // (COL-08, COL-41)
       then: "press Tab from the last control in the dialog",
       steps: async (page, browserName) => {
         const last = chooser(page)
@@ -128,6 +128,10 @@ test.describe("COL-27, the column chooser closes as a filter dialog closes", () 
             'input:not([disabled]), button:not([disabled]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])',
           )
           .last();
+        await expect(
+          last,
+          "could not check: the last control of the dialog is not More actions Date",
+        ).toHaveAccessibleName("More actions Date");
         await last.focus();
         await expect(
           last,

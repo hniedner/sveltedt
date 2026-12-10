@@ -1,8 +1,9 @@
 // COL-40: the open column chooser lies under "Columns" with its inline-end edge at the button's, has the filter
 // dialog's look, and gives each entry's label the free width (spec/table.md section 12), against site/columns.html.
-// "Widths given" sets `columnState.widths` `{}`, so each entry holds a second line with "Narrower" and "Wider".
-import { expect, test, type Page } from "./fixture.ts";
-import { chooser, columnsButton, eachLine, set } from "./columns-page.ts";
+// "Widths given" sets `columnState.widths` `{}`, so the line each entry's "More actions" opens (COL-41) holds "Narrower"
+// and "Wider" too.
+import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { chooser, columnsButton, eachLine, more, set } from "./columns-page.ts";
 import { edgesShown, tabKey } from "./reads.ts";
 
 const TOLERANCE = 1;
@@ -26,11 +27,12 @@ async function open(
     [inset, rtl],
   );
   await columnsButton(page).click();
+  // The widths given: the columns have their separators (COL-21), so the rows run on a resizable table
   if (widths)
     await expect(
-      chooser(page).getByRole("button", { name: /^Wider / }),
-      "could not check: not one Wider per entry",
-    ).toHaveCount(await chooser(page).getByRole("checkbox").count());
+      page.getByRole("separator").first(),
+      "could not check: the widths gave no separator",
+    ).toBeAttached();
   // The chooser puts focus on its first box on its toggle, which Chromium sends as late as the next frame (COL-26), and
   // that focus could scroll the page: the boxes are read after it, in one turn
   await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
@@ -233,10 +235,13 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     );
   });
 
-  // The chooser's buttons by the row they sit in (buttons whose vertical centres are within half a button's height
-  // belong to one row): whether each row's last button ends at the dialog's content edge (its border box less its
-  // border and padding), each button's size and its font; the width of each label's content, and whether each label
-  // ends at that edge too (it takes the free width). The rows are the lines as drawn, whatever an entry's structure
+  // The chooser's visible buttons (those with a box: a closed line has none) by the row they sit in (buttons whose
+  // vertical centres are within half a button's height belong to one row), "More actions" among them: whether each
+  // row's last button ends at the dialog's content edge (its border box less its border and padding), each button's
+  // size and its font; the width of each label's content; and whether each label takes the free width. A label takes it
+  // when it ends at the content edge if no button shares its line, and else at the start edge of the first button of
+  // its line less the gap (0.5rem) the line puts between its items, so the buttons stay at the inline end. The rows are
+  // the lines as drawn, whatever an entry's structure
   const rowsOf = (page: Page) =>
     chooser(page).evaluate((dialog) => {
       const style = getComputedStyle(dialog);
@@ -245,21 +250,25 @@ test.describe("COL-40, the chooser's look and its entries", () => {
         parseFloat(style.borderRightWidth) -
         parseFloat(style.paddingRight);
       const font = parseFloat(style.fontSize);
-      const buttons = [...dialog.querySelectorAll("button")].map((button) => {
+      const shown = [...dialog.querySelectorAll("button")].flatMap((button) => {
         const at = button.getBoundingClientRect();
-        return {
-          centre: (at.top + at.bottom) / 2,
-          height: at.height,
-          right: at.right,
-          big: at.width >= 24 && at.height >= 24,
-          font:
-            Math.abs(
-              parseFloat(getComputedStyle(button).fontSize) - 0.875 * font,
-            ) <= 0.01,
-        };
+        if (at.width === 0 || at.height === 0) return [];
+        return [
+          {
+            centre: (at.top + at.bottom) / 2,
+            height: at.height,
+            left: at.left,
+            right: at.right,
+            big: at.width >= 24 && at.height >= 24,
+            font:
+              Math.abs(
+                parseFloat(getComputedStyle(button).fontSize) - 0.875 * font,
+              ) <= 0.01,
+          },
+        ];
       });
-      const rows: (typeof buttons)[] = [];
-      for (const button of [...buttons].sort((a, b) => a.centre - b.centre)) {
+      const rows: (typeof shown)[] = [];
+      for (const button of [...shown].sort((a, b) => a.centre - b.centre)) {
         const row = rows.at(-1);
         if (row && button.centre - row[0].centre <= button.height / 2)
           row.push(button);
@@ -271,25 +280,33 @@ test.describe("COL-40, the chooser's look and its entries", () => {
         range.selectNodeContents(label);
         return range.getBoundingClientRect().width;
       });
+      const labelEnds = all.every((label) => {
+        const at = label.getBoundingClientRect();
+        const sharing = shown.filter(
+          (button) => button.centre > at.top && button.centre < at.bottom,
+        );
+        if (sharing.length === 0) return Math.abs(at.right - contentEnd) <= 1;
+        const gap = parseFloat(
+          getComputedStyle(label.parentElement ?? label).columnGap,
+        );
+        const next = Math.min(...sharing.map((button) => button.left));
+        return at.right <= next + 1 && at.right >= next - gap - 1;
+      });
       return {
         labels,
-        labelEnds: all.every(
-          (label) =>
-            Math.abs(label.getBoundingClientRect().right - contentEnd) <= 1,
-        ),
-        count: buttons.length,
-        rowSizes: rows.map((row) => row.length),
+        labelEnds,
+        count: shown.length,
         ends: rows.map(
           (row) =>
             Math.abs(
               Math.max(...row.map((button) => button.right)) - contentEnd,
             ) <= 1,
         ),
-        sizes: buttons.every((button) => button.big),
-        fonts: buttons.every((button) => button.font),
+        sizes: shown.every((button) => button.big),
+        fonts: shown.every((button) => button.font),
       };
     });
-  // Every box, label and button but the width buttons: its place (whole px, as the statement's positions are within 1 px)
+  // Every box, label and visible button: its place (whole px, as the statement's positions are within 1 px)
   const placesOf = (page: Page) =>
     chooser(page).evaluate((dialog) => {
       const origin = dialog.getBoundingClientRect();
@@ -297,7 +314,7 @@ test.describe("COL-40, the chooser's look and its entries", () => {
       // entry holds below do not move the next entry's places
       let top = 0;
       return [...dialog.querySelectorAll("input, label, button")]
-        .filter((el) => !/^(Narrower|Wider) /.test(el.textContent ?? ""))
+        .filter((el) => el.getBoundingClientRect().width > 0)
         .map((element) => {
           const at = element.getBoundingClientRect();
           if (element.matches("label")) top = at.y;
@@ -315,75 +332,100 @@ test.describe("COL-40, the chooser's look and its entries", () => {
   };
 
   for (const widths of [false, true])
-    test(`${widths ? "widths given" : "no widths"}: each row of buttons ends at the dialog's content edge, each at least 24 by 24, at 0.875 of its font; the move buttons two to a row`, async ({
+    test(`${widths ? "widths given" : "no widths"}: each row of buttons ends at the dialog's content edge and each label takes the free width, with every line closed and with each line open, each button at least 24 by 24, at 0.875 of its font`, async ({
       page,
     }) => {
       await openOn(page, widths);
-      // Each entry: its move buttons in two rows of two and, with widths, a row of Narrower and Wider
-      const rows = widths ? 9 : 6;
-      await eachLine(page, ["Name", "Code", "Date"], async () => {
+      const check = async (open: string) => {
         const found = await rowsOf(page);
-        expect(
-          found.rowSizes,
-          "could not check: the chooser has not the rows it should",
-        ).toEqual(Array<number>(rows).fill(2));
         // Labels of one width would end their buttons alike without the free width: the row needs them apart
         expect(
           Math.max(...found.labels) - Math.min(...found.labels),
           "could not check: the labels are of one width",
         ).toBeGreaterThan(1);
-        expect({
-          ends: found.ends.every(Boolean),
-          labelEnds: found.labelEnds,
-          sizes: found.sizes,
-          fonts: found.fonts,
-        }).toEqual({ ends: true, labelEnds: true, sizes: true, fonts: true });
+        expect(
+          found.ends.length,
+          `could not check: no row of buttons, ${open}`,
+        ).toBeGreaterThan(0);
+        expect(
+          {
+            ends: found.ends.every(Boolean),
+            labelEnds: found.labelEnds,
+            sizes: found.sizes,
+            fonts: found.fonts,
+          },
+          open,
+        ).toEqual({ ends: true, labelEnds: true, sizes: true, fonts: true });
+        return found.count;
+      };
+      const closed = await check("every line closed");
+      await eachLine(page, ["Name", "Code", "Date"], async (label) => {
+        expect(
+          await check(`${label}'s line open`),
+          `could not check: ${label}'s line shows no button`,
+        ).toBeGreaterThan(closed);
       });
     });
 
-  test("widths given: Tab goes from a box through Move to start, Move earlier, Move later, Move to end, Narrower and Wider", async ({
+  test("widths given: Tab goes from a box through Move earlier, Move later and More actions, and with the line open on to Move to start, Move to end, Narrower and Wider", async ({
     page,
     browserName,
   }) => {
     await openOn(page, true);
-    const names = [
+    const walk = async (names: string[]) => {
+      for (const name of names) {
+        await page.keyboard.press(tabKey(browserName));
+        await expect(
+          chooser(page).getByRole("button", { name, exact: true }),
+        ).toBeFocused();
+      }
+    };
+    await chooser(page).getByRole("checkbox", { name: "Code" }).focus();
+    await walk(["Move earlier Code", "Move later Code", "More actions Code"]);
+    await page.keyboard.press("Enter");
+    await expect(
+      more(page, "Code"),
+      "could not check: Enter did not open Code's line",
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(more(page, "Code")).toBeFocused();
+    await walk([
       "Move to start Code",
-      "Move earlier Code",
-      "Move later Code",
       "Move to end Code",
       "Narrower Code",
       "Wider Code",
-    ];
-    await chooser(page).getByRole("checkbox", { name: "Code" }).focus();
-    for (const name of names) {
-      await page.keyboard.press(tabKey(browserName));
-      await expect(
-        chooser(page).getByRole("button", { name, exact: true }),
-      ).toBeFocused();
-    }
+    ]);
   });
 
   test("widths given: pressing a box changes no entry's height", async ({
     page,
   }) => {
     await openOn(page, true);
+    // An entry's height is the distance from its label's top to the next label's, the last one's to the dialog's
+    // content end, whatever lines the entry holds
     const heights = () =>
-      chooser(page).evaluate((dialog) =>
-        [...dialog.children].map((line) => line.getBoundingClientRect().height),
-      );
+      chooser(page).evaluate((dialog) => {
+        const tops = [...dialog.querySelectorAll("label")].map(
+          (label) => label.getBoundingClientRect().top,
+        );
+        const style = getComputedStyle(dialog);
+        const end =
+          dialog.getBoundingClientRect().bottom -
+          parseFloat(style.borderBottomWidth) -
+          parseFloat(style.paddingBottom);
+        return [...tops, end].slice(1).map((top, index) => top - tops[index]);
+      });
     const before = await heights();
+    expect(before, "could not check: no entry").toHaveLength(3);
     await chooser(page).getByRole("checkbox", { name: "Code" }).click();
     await expect(
       chooser(page).getByRole("checkbox", { name: "Code" }),
       "could not check: the press did not hide Code",
     ).not.toBeChecked();
     expect(await heights()).toEqual(before);
-    await expect(
-      chooser(page).getByRole("button", { name: "Wider Code", exact: true }),
-    ).toHaveCount(1);
+    await expect(more(page, "Code")).toHaveCount(1);
   });
 
-  test("widths given: each entry's box, label and move buttons are laid out as with no widths", async ({
+  test("widths given: with every line closed, each entry's box, label and buttons are laid out as with no widths", async ({
     page,
   }) => {
     await openOn(page, false);
@@ -399,23 +441,27 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     ).toBeGreaterThan(0);
     // The widths took effect, so the comparison is not of one layout with itself
     await expect(
-      chooser(page).getByRole("button", { name: /^Narrower / }),
-      "could not check: the widths gave no Narrower",
+      page.getByRole("separator"),
+      "could not check: the widths gave no separators",
     ).toHaveCount(3);
+    await expect(
+      more(page, "Code"),
+      "could not check: Code's line is not closed",
+    ).toHaveAttribute("aria-expanded", "false");
     expect(await placesOf(page)).toEqual(without);
   });
 });
 
-// The move line of COL-40: in the entries of Code and Date, the box and the label on one line, and below it the four
-// move buttons in two lines of two, each button's words on one line
+// The entries of COL-40: in the entries of Code and Date, the box and the label on one line, each button's words on
+// one line, and with the entry's line open "Move to start" and "Move to end" below "More actions"
 // @spec("COL-40")
-test.describe("COL-40, each entry's move buttons on a line of their own, two by two", () => {
+test.describe("COL-40, each entry's box and label share a line, and its open line lies below More actions", () => {
   for (const { viewport, rtl } of [
     { viewport: { width: 1280, height: 800 }, rtl: false },
     { viewport: { width: 320, height: 700 }, rtl: false },
     { viewport: { width: 1280, height: 800 }, rtl: true },
   ])
-    test(`${String(viewport.width)} by ${String(viewport.height)}${rtl ? ', dir="rtl"' : ""}: the box and label above, start and earlier over later and end, at the dialog's inline end, no words wrapped`, async ({
+    test(`${String(viewport.width)} by ${String(viewport.height)}${rtl ? ', dir="rtl"' : ""}: the box and label on one line, each button's words on one line, Move to start and Move to end below More actions`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
@@ -426,74 +472,47 @@ test.describe("COL-40, each entry's move buttons on a line of their own, two by 
         });
       await columnsButton(page).click();
       await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
-      // The dialog's content box: its border box less its border and padding
-      const content = await chooser(page).evaluate((dialog) => {
-        const style = getComputedStyle(dialog);
-        const at = dialog.getBoundingClientRect();
-        return {
-          left:
-            at.left +
-            parseFloat(style.borderLeftWidth) +
-            parseFloat(style.paddingLeft),
-          right:
-            at.right -
-            parseFloat(style.borderRightWidth) -
-            parseFloat(style.paddingRight),
-        };
-      });
-      for (const label of ["Code", "Date"]) {
-        const box = await chooser(page)
-          .getByRole("checkbox", { name: label })
-          .evaluate((el) => {
-            const at = (el.closest("label") ?? el).getBoundingClientRect();
-            return { top: at.top, bottom: at.bottom };
-          });
-        const buttons = await Promise.all(
-          ["Move to start", "Move earlier", "Move later", "Move to end"].map(
-            (words) =>
-              chooser(page)
-                .getByRole("button", { name: `${words} ${label}`, exact: true })
-                .evaluate((el) => {
-                  const at = el.getBoundingClientRect();
-                  const range = document.createRange();
-                  range.selectNodeContents(el.firstChild ?? el);
-                  return {
-                    top: Math.round(at.top),
-                    left: at.left,
-                    right: at.right,
-                    lines: new Set(
-                      [...range.getClientRects()].map((r) => Math.round(r.top)),
-                    ).size,
-                  };
-                }),
+      // An element's vertical extent, and how many lines its words take
+      const extent = (target: Locator) =>
+        target.evaluate((el) => {
+          const at = el.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return {
+            top: at.top,
+            bottom: at.bottom,
+            lines: new Set(
+              [...range.getClientRects()].map((r) => Math.round(r.top)),
+            ).size,
+          };
+        });
+      const button = (name: string) =>
+        chooser(page).getByRole("button", { name, exact: true });
+      await eachLine(page, ["Code", "Date"], async (label) => {
+        const checkbox = await extent(
+          chooser(page).getByRole("checkbox", { name: label }),
+        );
+        const text = await extent(
+          chooser(page).locator("label", { hasText: label }),
+        );
+        expect(
+          checkbox.top < text.bottom && text.top < checkbox.bottom,
+          `${label}: the box and the label are not on one line`,
+        ).toBe(true);
+        const toggle = await extent(more(page, label));
+        const [earlier, later, start, end] = await Promise.all(
+          ["Move earlier", "Move later", "Move to start", "Move to end"].map(
+            (words) => extent(button(`${words} ${label}`)),
           ),
         );
-        const [start, earlier, later, end] = buttons;
         expect(
-          buttons.every((button) => button.top >= box.bottom - 1),
-          `${label}: a move button beside or above its label`,
+          [toggle, earlier, later, start, end].map((found) => found.lines),
+          `${label}: a button's words wrap`,
+        ).toEqual([1, 1, 1, 1, 1]);
+        expect(
+          [start.top, end.top].every((top) => top >= toggle.bottom - 1),
+          `${label}: Move to start or Move to end is not below More actions`,
         ).toBe(true);
-        // In reading order: start before earlier and later before end, to the right of them in right to left
-        const before = (a: typeof start, b: typeof start) =>
-          rtl ? a.left > b.left : a.left < b.left;
-        // Each line's last button in reading order ends at the content box's inline end
-        const atEnd = (button: typeof start) =>
-          Math.abs(
-            rtl ? button.left - content.left : button.right - content.right,
-          ) <= 1;
-        expect({
-          firstLine: start.top === earlier.top && before(start, earlier),
-          secondLine: later.top === end.top && before(later, end),
-          below: later.top > start.top,
-          atEnd: atEnd(earlier) && atEnd(end),
-          oneLineEach: buttons.map((button) => button.lines),
-        }).toEqual({
-          firstLine: true,
-          secondLine: true,
-          below: true,
-          atEnd: true,
-          oneLineEach: [1, 1, 1, 1],
-        });
-      }
+      });
     });
 });

@@ -15,6 +15,7 @@ import {
   gripOf,
   headerOf,
   lineButton,
+  more,
   set,
   settled,
 } from "./columns-page.ts";
@@ -745,6 +746,15 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
     await start(page, MOVING);
     await columnsButton(page).click();
     await expect(chooser(page)).toHaveCount(1);
+    await expect(
+      more(page, "Date"),
+      "could not check: Date has no More actions",
+    ).toHaveCount(1);
+    await more(page, "Date").click();
+    await expect(
+      chooser(page).getByRole("button", { name: "Move to end Date" }),
+      "could not check: Date's line did not open",
+    ).toHaveCount(1);
     // The chooser's move buttons by name: Date's four, none of the sticky columns'
     const names = await chooser(page)
       .getByRole("button", { name: /^Move / })
@@ -752,7 +762,7 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
         els.map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim()),
       );
     expect(names).toEqual(
-      ["Move to start", "Move earlier", "Move later", "Move to end"].map(
+      ["Move earlier", "Move later", "Move to start", "Move to end"].map(
         (words) => `${words} Date`,
       ),
     );

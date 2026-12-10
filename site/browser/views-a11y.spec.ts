@@ -4,6 +4,7 @@
 // A11Y-49). Right to left is rtl.spec.ts's.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
+import { pressMore } from "./columns-page.ts";
 import { expectSpacing } from "./spacing.ts";
 import { pressLabel, tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
@@ -517,5 +518,19 @@ test.describe("A11Y-49: with each dialog open the clipping check passes and the 
           await openDialog(page, name);
           expectClear(await clipping(page), true);
         });
+      // The chooser with Name's line open (COL-41): its buttons are in the check too
+      test('the dialog of "Columns" open with Name\'s line open', async ({
+        page,
+      }) => {
+        await start(page, query);
+        if (query !== "") await expectSpacing(page);
+        const dialog = await openDialog(page, "Columns");
+        await pressMore(page, "Name");
+        await expect(
+          dialog.getByRole("button", { name: "Move to start Name" }),
+          "could not check: Name's line did not open",
+        ).toHaveCount(1);
+        expectClear(await clipping(page), true);
+      });
     });
 });
