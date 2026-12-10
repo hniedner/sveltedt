@@ -319,7 +319,7 @@ test.describe("A11Y-10, the Tab order follows the reading order", () => {
       "could not check: focus is not on the body",
     ).toBe("the body");
     const reached: string[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       await page.keyboard.press(tabKey(browserName));
       reached.push(await focused(page));
     }
@@ -327,24 +327,25 @@ test.describe("A11Y-10, the Tab order follows the reading order", () => {
   }
   const links = ["Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma"];
 
-  test("Export, then the links of Beta and Gamma", async ({
+  test("the skip link, Export, then the links of Beta and Gamma", async ({
     page,
     browserName,
   }) => {
     expect(await order(page, browserName, "?cols=2&rows=2&link&edit")).toEqual([
+      "Skip past table",
       "Export",
       ...links,
       "After the table",
     ]);
   });
 
-  test("with a heading link: All orders first", async ({
+  test("with a heading link: the skip link, then All orders", async ({
     page,
     browserName,
   }) => {
     expect(
       await order(page, browserName, "?cols=2&rows=2&link&edit&heading"),
-    ).toEqual(["All orders", "Export", ...links]);
+    ).toEqual(["Skip past table", "All orders", "Export", ...links]);
   });
 });
 

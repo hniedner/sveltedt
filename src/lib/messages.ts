@@ -67,6 +67,7 @@ export const defaultMessages: DataTableMessages = {
       .join(", then ")}`,
   selectPage: "Select all rows on this page",
   detailsColumn: "Details",
+  skipTable: "Skip past table",
 };
 
 // The pager's English words, the information line's included (PAGE-37, PAGE-38), and the alert text of PAGE-16

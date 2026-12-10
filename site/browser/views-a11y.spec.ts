@@ -44,8 +44,11 @@ async function sizes(scope: Locator) {
       );
       return point !== null && label.contains(point);
     };
+    // The skip link is shown only while focused (A11Y-46, which also reads its focused size)
+    const hidden = (element: Element) =>
+      element.matches(".sdt-skip:not(:focus)");
     return [...root.querySelectorAll(selector)]
-      .filter((element) => element.checkVisibility())
+      .filter((element) => element.checkVisibility() && !hidden(element))
       .map((element) => {
         const label = element.closest("label");
         const box = !element.matches('input[type="checkbox"]')

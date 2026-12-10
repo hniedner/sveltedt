@@ -181,10 +181,16 @@ test.describe("STK-04, the header is sticky only while stickyTop plus its height
   });
 });
 
-// Where focus is after one Tab from "Before the table"
+// Where focus is after one Tab from the element just before the table: the component's skip link (A11Y-36), reached
+// from "Before the table"
 async function tabFromBefore(page: Page, browserName: string): Promise<string> {
   await before(page).focus();
   await expect(before(page), "could not check: no focus").toBeFocused();
+  await page.keyboard.press(tabKey(browserName));
+  await expect(
+    page.getByRole("link", { name: "Skip past table" }),
+    "could not check: the skip link is not the next stop",
+  ).toBeFocused();
   await page.keyboard.press(tabKey(browserName));
   return page.evaluate(() => {
     const element = document.activeElement;

@@ -43,11 +43,44 @@ const shots: Shots = (same, [a, b], message) => {
   return Promise.resolve();
 };
 
-export const { expectDrawn, expectPainted, expectStatesDiffer, focusShots } =
-  forcedChecks({
-    expect,
-    shots,
-  });
+export const {
+  expectDrawn,
+  expectPainted,
+  expectStatesDiffer,
+  focusShots,
+  skipShots,
+} = forcedChecks({
+  expect,
+  shots,
+});
+
+// The skip link (A11Y-46: hidden while unfocused), which has its own focus row
+const isSkip = (element: ElementHandle) =>
+  element.evaluate((el) => (el as Element).matches(".sdt-skip"));
+
+// The skip link's focus row, as failures by `name`: focused, and focused bare (no outline, no box-shadow), differ; with
+// `planted`, the planted break's pair must not. It keeps focus
+async function skipShown(
+  page: Page,
+  name: string,
+  element: ElementHandle,
+  planted: boolean,
+): Promise<string[]> {
+  const { focused, bare, brokenFocused, brokenBare } = await skipShots(
+    page,
+    element,
+  );
+  return [
+    ...(alike(focused, bare)
+      ? [`${name}: focused and focused without its outline look the same`]
+      : []),
+    ...(planted && !alike(brokenFocused, brokenBare)
+      ? [
+          `${name}: the planted break (a focus ring drawn by box-shadow only) still differs, so the check cannot fail`,
+        ]
+      : []),
+  ];
+}
 
 // A focus row on the control that holds the keyboard focus, as failures by `name`: focused and unfocused differ; and,
 // with its outline and border taken away and a box-shadow ring in their place (the planted break), they do not. Focus
@@ -57,6 +90,7 @@ export async function focusShown(
   name: string,
   element: ElementHandle,
 ): Promise<string[]> {
+  if (await isSkip(element)) return skipShown(page, name, element, true);
   const failures: string[] = [];
   const { focused, unfocused, brokenFocused, brokenUnfocused } =
     await focusShots(page, name, element);
@@ -75,12 +109,14 @@ export async function focusShown(
 // A focus row in the page's own colours, as failures by `name`: focused and unfocused differ; and, with its outline,
 // border and box-shadow taken away and its colour held at the unfocused one (the planted break of these colours, where
 // a box-shadow is painted; a separator's line takes its colour on focus), they do not. Its box is measured again for
-// the break, which may shrink it. Focus is given back, for the next Tab
+// the break, which may shrink it. Focus is given back, for the next Tab. The skip link: its own row, with no planted
+// break, which a painted box-shadow would draw
 export async function focusDiffers(
   page: Page,
   name: string,
   element: ElementHandle,
 ): Promise<string[]> {
+  if (await isSkip(element)) return skipShown(page, name, element, false);
   const failures: string[] = [];
   const pair = async (clip: Clip) => {
     const focused = await shot(page, clip);

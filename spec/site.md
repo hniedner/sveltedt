@@ -980,8 +980,8 @@ the first page with one route request.
 
 **PANEL-01** Pressing the panels page's toggle with Enter or Space MUST show its panel when it is hidden and hide it
 when it shows, with `aria-expanded` saying which and focus staying on the toggle.
-- Examples (the test runs every row; open `/panels.html`, focus on the body; the next stop is the toggle, its
-  `aria-expanded` "false" and its panel hidden; press the key, then press it again):
+- Examples (the test runs every row; open `/panels.html`, focus on the body; the stop after the table's skip link
+  (A11Y-36) is the toggle, its `aria-expanded` "false" and its panel hidden; press the key, then press it again):
 
   | Key | After the first press | After the second press |
   |---|---|---|
@@ -998,8 +998,8 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
 - Traces: PRD-B31, PRD-D4.
 
 **PANEL-02** Pressing the panel's "Close" button with Enter or Space MUST hide the panel and put focus on the toggle.
-- Examples (the test runs every row; open `/panels.html`, focus on the body; the next stop is the toggle; Enter shows
-  the panel; the next stop is "Close", since the toolbar holds no control; press the key):
+- Examples (the test runs every row; open `/panels.html`, focus on the body; the stop after the skip link is the
+  toggle; Enter shows the panel; the next stop is "Close", since the toolbar holds no control; press the key):
 
   | Key | Then |
   |---|---|

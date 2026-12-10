@@ -16,7 +16,8 @@ async function expectHidden(page: Page): Promise<void> {
   await expect(await panel(page)).toBeAttached();
   await expect(await panel(page)).toBeHidden();
 }
-// Opens the page and moves focus to the toggle with one press of the key that moves to the next stop
+// Opens the page and moves focus to the toggle with the key that moves to the next stop: past the table's skip link
+// (A11Y-36), the toggle
 async function tabToToggle(page: Page, browserName: string): Promise<void> {
   await page.goto("/panels.html");
   await expect(page.getByRole("region", { name: "Items table" })).toBeVisible();
@@ -24,6 +25,11 @@ async function tabToToggle(page: Page, browserName: string): Promise<void> {
     await page.evaluate(() => document.activeElement === document.body),
     "could not check: focus is not on the body",
   ).toBe(true);
+  await page.keyboard.press(tabKey(browserName));
+  await expect(
+    page.getByRole("link", { name: "Skip past table" }),
+    "could not check: the skip link is not the first stop",
+  ).toBeFocused();
   await page.keyboard.press(tabKey(browserName));
   await expect(toggle(page)).toBeFocused();
   await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");

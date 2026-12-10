@@ -290,6 +290,8 @@ test("a sort button, the row count after a sort and the button's sort state", as
   const rows: Rows = { handled: [], skipped: [], front: {} };
   try {
     await open(page, nvda, "/sort-plain.html", rows, testInfo);
+    // Past the table's skip link (A11Y-36) to the first sort button
+    await nvda.press("Tab");
     await nvda.press("Tab");
     check(rows, "N5", await nvda.lastSpokenPhrase());
     // No row reads the press's speech, so it is not captured: a capture that heard nothing would wait 15 s
@@ -373,6 +375,8 @@ test("a filter: its button, its dialog, an option and its badge", async ({
   try {
     // ?answer: the page applies each onfilters record at once, as an application does, so the badge shows
     await open(page, nvda, "/filter-dialog.html?answer", rows, testInfo);
+    // Past the table's skip link (A11Y-36) to the first filter button
+    await nvda.press("Tab");
     await nvda.press("Tab");
     check(rows, "N12", await nvda.lastSpokenPhrase());
     await nvda.press("Enter");
