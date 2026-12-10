@@ -165,18 +165,26 @@ const expectColumn = (page: Page, index: number, label: string) =>
 // @spec("STK-03")
 test.describe("STK-03, each sticky column stays at the sum of the widths of the sticky columns before it while the document scrolls sideways", () => {
   test.use({ viewport: VIEW });
-  for (const [select, detail] of [
-    [false, false],
-    [true, false],
-    [true, true],
+  // `expanded`: row 1's details open, a row of one spanning cell, which has fewer cells than the sticky columns: the
+  // placing goes past that row to the rows after it
+  for (const [select, detail, expanded] of [
+    [false, false, false],
+    [true, false, false],
+    [true, true, false],
+    [true, true, true],
   ] as const)
-    test(`selection ${select ? "on" : "off"}, child rows ${detail ? "on" : "off"}: the box column, the details column, Name and Code are at 0 and the widths before them, the window scrolled right 2000`, async ({
+    test(`selection ${select ? "on" : "off"}, child rows ${detail ? "on" : "off"}${expanded ? ", row 1's details open" : ""}: the box column, the details column, Name and Code are at 0 and the widths before them, the window scrolled right 2000`, async ({
       page,
     }) => {
       await start(
         page,
-        `${STICKY}${select ? "&select" : ""}${detail ? "&detail" : ""}`,
+        `${STICKY}${select ? "&select" : ""}${detail ? "&detail" : ""}${expanded ? "&expanded" : ""}`,
       );
+      if (expanded)
+        await expect(
+          page.getByRole("link", { name: "Open Row 001" }),
+          "could not check: row 1's details are not open",
+        ).toBeAttached();
       const lead = Number(select) + Number(detail);
       await expectColumn(page, lead, "Name");
       await expectColumn(page, lead + 1, "Code");
