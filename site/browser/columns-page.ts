@@ -112,11 +112,18 @@ export async function eachLine(
   labels: readonly string[],
   check: (label: string | null) => Promise<void>,
 ) {
+  // The chooser drawn first, so a count of no toggles is not a chooser still rendering
+  await expect(chooser(page).getByRole("checkbox").first()).toBeVisible();
   if (
     (await chooser(page)
       .getByRole("button", { name: /^More actions / })
       .count()) === 0
   ) {
+    // Not a chooser that failed to draw its toggles: its lines' buttons are there
+    await expect(
+      chooser(page).getByRole("button", { name: /^Move to (start|end) / }),
+      "could not check: no More actions and no line buttons",
+    ).not.toHaveCount(0);
     await check(null);
     return;
   }

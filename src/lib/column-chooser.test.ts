@@ -319,6 +319,14 @@ async function eachLine(
     hidden: true,
   });
   if (none.length === 0) {
+    // Not a chooser that failed to draw its toggles: its lines' buttons are there
+    expect(
+      within(dialogOf(table)).queryAllByRole("button", {
+        name: /^Move to (start|end) /,
+        hidden: true,
+      }).length,
+      "could not check: no More actions and no line buttons",
+    ).toBeGreaterThan(0);
     await check(null);
     return;
   }
@@ -902,8 +910,8 @@ describe("COL-21, the chooser holds no Narrower or Wider while the columns are n
       "could not check: the chooser is not open",
     ).toHaveLength(3);
     // Each line shown holds its move buttons (so an empty list is no hidden line) and no width button
-    await eachLine(table, ["Name", "Code", "Date"], () => {
-      expect(entryButton(table, "Move to end Name")).toBeTruthy();
+    await eachLine(table, ["Name", "Code", "Date"], (label) => {
+      expect(entryButton(table, `Move to end ${label ?? "Name"}`)).toBeTruthy();
       expect(widthButtons(table)).toEqual([]);
     });
     await table.rerender({ columnState: sized(200) });

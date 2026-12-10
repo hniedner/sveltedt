@@ -235,8 +235,8 @@ test.describe("COL-40, the chooser's look and its entries", () => {
 
   // The chooser's buttons by the row they sit in (buttons whose vertical centres are within half a button's height
   // belong to one row): whether each row's last button ends at the dialog's content edge (its border box less its
-  // border and padding), each button's size and its font, and the width of each
-  // label's content. The rows are the lines as drawn, whatever an entry's structure
+  // border and padding), each button's size and its font; the width of each label's content, and whether each label
+  // ends at that edge too (it takes the free width). The rows are the lines as drawn, whatever an entry's structure
   const rowsOf = (page: Page) =>
     chooser(page).evaluate((dialog) => {
       const style = getComputedStyle(dialog);
@@ -265,13 +265,18 @@ test.describe("COL-40, the chooser's look and its entries", () => {
           row.push(button);
         else rows.push([button]);
       }
-      const labels = [...dialog.querySelectorAll("label")].map((label) => {
+      const all = [...dialog.querySelectorAll("label")];
+      const labels = all.map((label) => {
         const range = document.createRange();
         range.selectNodeContents(label);
         return range.getBoundingClientRect().width;
       });
       return {
         labels,
+        labelEnds: all.every(
+          (label) =>
+            Math.abs(label.getBoundingClientRect().right - contentEnd) <= 1,
+        ),
         count: buttons.length,
         rowSizes: rows.map((row) => row.length),
         ends: rows.map(
@@ -329,9 +334,10 @@ test.describe("COL-40, the chooser's look and its entries", () => {
         ).toBeGreaterThan(1);
         expect({
           ends: found.ends.every(Boolean),
+          labelEnds: found.labelEnds,
           sizes: found.sizes,
           fonts: found.fonts,
-        }).toEqual({ ends: true, sizes: true, fonts: true });
+        }).toEqual({ ends: true, labelEnds: true, sizes: true, fonts: true });
       });
     });
 
@@ -391,6 +397,11 @@ test.describe("COL-40, the chooser's look and its entries", () => {
       without.length,
       "could not check: the chooser holds no controls",
     ).toBeGreaterThan(0);
+    // The widths took effect, so the comparison is not of one layout with itself
+    await expect(
+      chooser(page).getByRole("button", { name: /^Narrower / }),
+      "could not check: the widths gave no Narrower",
+    ).toHaveCount(3);
     expect(await placesOf(page)).toEqual(without);
   });
 });
