@@ -913,6 +913,16 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
     ],
   ];
 
+// The props with `pageInfo`, which DataTableProps does not carry yet: the one cast of these tests, to be dropped once
+// the prop is typed
+type WithPageInfo = DataTableProps<Item> & { pageInfo?: unknown };
+const info = (
+  offset: number,
+  limit: number,
+  total: number,
+  unfilteredTotal?: number,
+) => ({ offset, limit, total, unfilteredTotal });
+
 // @spec("RND-05")
 describe("RND-05", () => {
   it.each(rnd05Rows)(
@@ -926,6 +936,43 @@ describe("RND-05", () => {
       expect(errors()).toEqual([line(code, place)]);
     },
   );
+
+  it.each<[string, unknown]>([
+    ["total is not a count", info(0, 10, -1)],
+    ["offset is not a count", info(0.5, 10, 57)],
+    ["limit is 0", info(0, 0, 57)],
+    ["unfilteredTotal is not a count", info(0, 10, 57, -1)],
+    ["pageInfo is not an object", "Showing 1 to 10"],
+  ])(
+    "shows the one fixed alert, no table, and logs pageInfoInvalid, when pageInfo is given and %s",
+    (_name, pageInfo) => {
+      const props: WithPageInfo = { ...base, pageInfo };
+      const component = show(props);
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(component.querySelector("table")).toBeNull();
+      // The cause text is the spec's to fix; the code opens the line (RND-17)
+      expect(errors()).toHaveLength(1);
+      expect(errors()[0]).toMatch(/^SvelteDT: pageInfoInvalid: /);
+    },
+  );
+
+  it.each<[string, unknown]>([
+    ["valid", info(10, 10, 57, 100)],
+    [
+      "valid with the pager's other keys",
+      { ...info(10, 10, 57), onpage: () => {}, onsize: () => {}, sizes: [10] },
+    ],
+    ["null", null],
+    ["undefined", undefined],
+  ])("shows the table and no alert when pageInfo is %s", (_name, pageInfo) => {
+    const props: WithPageInfo = { ...base, pageInfo };
+    const component = show(props);
+    expect(screen.queryAllByRole("alert")).toEqual([]);
+    expect(component.querySelector("table")).not.toBeNull();
+    expect(errors()).toEqual([]);
+  });
 
   it("takes finite numbers as row ids: the table and no alert", () => {
     show({ rows: twoRows, getRowId: ({ row }) => (row.id === "r1" ? 0 : 1) });
