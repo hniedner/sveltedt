@@ -28,7 +28,8 @@ type Looks = {
 
 // Read before the walk: every element's indicator inside `root` but the focused one's (a dialog closes once Tab leaves
 // it, so its last control's unfocused style is read now), and the controls the walk must reach: those inside `root`
-// that are shown, enabled and in the Tab order, the region left out
+// that are shown, enabled and in the Tab order (an element only script can focus, tabindex -1, is not), the region left
+// out
 const lookAll = (root: ElementHandle) =>
   root.evaluateHandle((scope: Element): Looks => {
     const read = (element: Element): Indicator => {
@@ -68,7 +69,7 @@ const lookAll = (root: ElementHandle) =>
         before.set(element, read(element));
     const expected = [
       ...scope.querySelectorAll<HTMLElement>(
-        'button, input, select, textarea, a[href], [role="separator"], [tabindex]',
+        'button, input, select, textarea, a[href], [role="separator"], [tabindex]:not([tabindex="-1"])',
       ),
     ].filter(
       (element) =>
