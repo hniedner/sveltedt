@@ -8,6 +8,14 @@
   site's selection page, where Chromium drew them 111 and 181 px wide before), and the data columns get the space:
   Name, Code and Date there are about 20 % wider. In Firefox, Shift-click the box itself for a range: Firefox does
   not forward a Shift-click on the area around it.
+- Sorted columns painted by rank, and selected rows painted: with the new prop `orderColumn` the body cells of each
+  sorted column show `--sdt-sorted-1` (the lead), `--sdt-sorted-2` (the second) or `--sdt-sorted-3` (the third and
+  later); the header cells are not painted. A selected row now shows `--sdt-selected`, with its text in
+  `--sdt-selected-text`, with or without `orderColumn`. Each body cell shows one opaque surface, the first that
+  applies of the selected surface, the hover surface, the sorted column, the stripe and the surface, so a sorted
+  column shows no stripe and the row under the pointer no sorted column. With no token the ranks are `CanvasText`
+  mixed into `Canvas` at 7 %, 6.5 % and 6 %, between the stripe (4 %) and the hover surface (8 %), and the selected
+  surface at 10 %, light enough that the browser's checked box keeps 3:1 against it.
 - A readable and writable query for the connection helper: `createConnection` returns `query`. Reading it gives the
   current query (`sort`, `filters`, `search`, `offset` and `limit`, every field given) as one object that stays the same
   until the query changes; read it from the returned object, not destructured. Writing `connection.query = { ... }`
@@ -37,6 +45,10 @@ The connection helper's `query` is new and changes nothing for a page that does 
 `createConnectionRequest` now throws for a query that breaks its type instead of sending it, with the message `onerror`
 gets, which names the field; a `query` option that breaks its type is now refused at mount instead of sent. Neither is
 breaking for queries of the declared type.
+
+A default look change: selected rows now show the selected surface, where before they showed the row's own. An
+application's row class with a background still wins over it, and a cell of a sorted column keeps its rank's surface
+over an application's row colour; set the five new tokens with the example set's others (`docs/styling.md`).
 
 ## Security
 

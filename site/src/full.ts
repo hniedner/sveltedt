@@ -25,6 +25,7 @@ mount(FullPage, {
             striped: variant(params, "striped"),
             hover: variant(params, "hover"),
             cellBorders: variant(params, "cellBorders"),
+            orderColumn: variant(params, "orderColumn"),
             density: params.get("density") ?? undefined,
             empty: rows === "none",
             pageSize: number("pageSize"),

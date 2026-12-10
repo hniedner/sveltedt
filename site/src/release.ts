@@ -40,6 +40,18 @@ export const release: Release = {
       ],
     },
     {
+      name: "Sorted columns painted by rank, and selected rows painted",
+      sentence:
+        "With orderColumn the body cells of each sorted column show the surface of its rank, --sdt-sorted-1 for the lead, --sdt-sorted-2 for the second, --sdt-sorted-3 for the third and later, and a selected row now shows --sdt-selected with its text in --sdt-selected-text; each cell shows one opaque surface, the first of selected, hover, sorted column, stripe and surface; with no token the ranks lie between the stripe and the hover surface, so the pointer never weakens a sorted cell's tint: on the full page with orderColumn, press Name, then Code and Date with Shift, and select a row.",
+      views: [
+        {
+          label: "The full page with orderColumn",
+          href: "/full.html?orderColumn",
+          shows: "Full page",
+        },
+      ],
+    },
+    {
       name: "A readable and writable query for the connection helper",
       sentence:
         "createConnection returns query: reading it gives the current sort, filters, search, offset and limit as one object that stays the same until the query changes, and writing a whole query sends one request for it (an equal one does nothing, a write before mount only sets it, and one with a field its type does not allow, such as a sort direction other than asc and desc from a crafted link, is refused through onerror); no page of the site writes a query, so the connection page shows the helper this belongs to, and the connection guide shows the code.",
