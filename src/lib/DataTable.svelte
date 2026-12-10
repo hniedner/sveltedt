@@ -19,7 +19,7 @@ The data table. Its props are {@link DataTableProps}.
   import HeaderCell from "./parts/HeaderCell.svelte";
   import Search from "./parts/Search.svelte";
   import Toolbar from "./parts/Toolbar.svelte";
-  import { nextOrder, sortState } from "./sort.js";
+  import { nextOrder, sortedRank, sortState } from "./sort.js";
   import type {
     DataTableColumn,
     DataTableFilterState,
@@ -75,6 +75,7 @@ The data table. Its props are {@link DataTableProps}.
     striped,
     hover,
     cellBorders,
+    orderColumn,
     stickyHeader,
     stickyTop,
     density,
@@ -212,6 +213,7 @@ The data table. Its props are {@link DataTableProps}.
     striped,
     hover,
     cellBorders,
+    orderColumn,
     stickyHeader,
     stickyTop,
     density,
@@ -976,14 +978,17 @@ The data table. Its props are {@link DataTableProps}.
                 scope="col"
                 bind:this={boxHead}
               >
-                <input
-                  type="checkbox"
-                  aria-label={words.selectPage}
-                  aria-disabled={pageRows.length === 0 ? "true" : undefined}
-                  checked={allSelected}
-                  indeterminate={mixed}
-                  onclick={selectPage}
-                />
+                <!-- The box's label is its pointer target (A11Y-39): the browser passes a press on it to the box -->
+                <label class="sdt-box">
+                  <input
+                    type="checkbox"
+                    aria-label={words.selectPage}
+                    aria-disabled={pageRows.length === 0 ? "true" : undefined}
+                    checked={allSelected}
+                    indeterminate={mixed}
+                    onclick={selectPage}
+                  />
+                </label>
               </th>{/if}
             {#if detail}<th
                 class={["sdt-th sdt-control", stickyCount > 0 && "sdt-sticky"]}
@@ -1033,21 +1038,30 @@ The data table. Its props are {@link DataTableProps}.
             {#each shownRows.current as row, index (rowKey(getRowId({ row })))}
               {@const rowId = getRowId({ row })}
               {@const isOpen = shownOpen.current.has(rowKey(rowId))}
-              <tr class={["sdt-row", rowClass?.({ row })]}>
-                {#if selection}{@const shown = selection.isSelected({ row })}<td
+              {@const shown = selection?.isSelected({ row }) ?? false}
+              <tr
+                class={[
+                  "sdt-row",
+                  shown && "sdt-selected",
+                  rowClass?.({ row }),
+                ]}
+              >
+                {#if selection}<td
                     class={[
                       "sdt-cell sdt-control",
                       stickyCount > 0 && "sdt-sticky",
                     ]}
                   >
-                    <input
-                      type="checkbox"
-                      aria-label={selection.name({ row })}
-                      checked={shown}
-                      onkeydown={holdBoxShift}
-                      onblur={() => (keyShift = null)}
-                      onclick={(event) => selectRow(row, () => shown, event)}
-                    />
+                    <label class="sdt-box">
+                      <input
+                        type="checkbox"
+                        aria-label={selection.name({ row })}
+                        checked={shown}
+                        onkeydown={holdBoxShift}
+                        onblur={() => (keyShift = null)}
+                        onclick={(event) => selectRow(row, () => shown, event)}
+                      />
+                    </label>
                   </td>{/if}
                 {#if detail}<td
                     class={[
@@ -1079,6 +1093,8 @@ The data table. Its props are {@link DataTableProps}.
                        element: the server writes about 21 bytes of markers more per cell than a plain td (MEASURED
                        2026-12-08), fewer than an if block around a td and a th -->
                   {@const rowHeader = column.rowHeader === true}
+                  {@const rank =
+                    orderColumn === true ? sortedRank(order, column.id) : null}
                   <svelte:element
                     this={rowHeader ? "th" : "td"}
                     scope={rowHeader ? "row" : undefined}
@@ -1089,6 +1105,9 @@ The data table. Its props are {@link DataTableProps}.
                       column.align === "center" && "sdt-center",
                       column.align === "end" && "sdt-end",
                       column.sticky === true && "sdt-sticky",
+                      rank === 1 && "sdt-sorted-1",
+                      rank === 2 && "sdt-sorted-2",
+                      rank === 3 && "sdt-sorted-3",
                     ]}
                     data-sdt-column={column.id}
                   >
