@@ -511,8 +511,8 @@ test.describe("THEME-20, the stripe counts data rows only", () => {
 });
 
 // Without resizable columns (auto layout), a control column is as wide as its content: each cell of row r1's box
-// and details columns is its control's width (the box's at least the label's 24 px) plus its paddings and borders,
-// within 1 px, at a 1280 px viewport
+// and details columns, and the width it would have at its content's width (its control's, the box's at least the
+// label's 24 px, plus its paddings and borders)
 async function controlFit(page: Page) {
   return page.evaluate(() => {
     const first = document.querySelector(".sdt tbody tr");
@@ -550,43 +550,114 @@ async function controlFit(page: Page) {
 
 // @spec("SEL-14")
 // @spec("CHILD-20")
-// At 1280 px and in the 320 view: each control cell fits its content, every box's label and details button lies inside
-// its cell with room for a 2 px focus outline, and each label keeps its 24 by 24 px target
+// At 1280 px, where the table has free width, and in the 320 view; with both control columns and with the box column
+// alone (`?nodetail`): each control cell fits its content, at 1280 px the box cell 44 px and the details cell 54 px
+// (the spec's figures), every box's label and details button lies inside its cell with room for a 2 px focus outline,
+// and each label keeps its 24 by 24 px target
 for (const view of [
   { width: 1280, height: 800, scale: 1 },
   { width: 320, height: 256, scale: 4 },
 ])
-  test(`SEL-14 and CHILD-20, without resizable columns the box and details columns are as wide as their content, at ${view.width} px`, async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({
-      viewport: { width: view.width, height: view.height },
-      deviceScaleFactor: view.scale,
-    });
-    const page = await context.newPage();
-    await page.goto("/select.html");
-    await expect(rowBox(page, "Beta")).toBeVisible();
-    const cells = await controlFit(page);
-    expect(cells, "could not check: not two control cells").toHaveLength(2);
-    for (const { cell, fit } of cells)
+  for (const query of ["", "?nodetail"])
+    test(`SEL-14 and CHILD-20, without resizable columns the control columns are as wide as their content, at ${view.width} px${query}`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        viewport: { width: view.width, height: view.height },
+        deviceScaleFactor: view.scale,
+      });
+      const page = await context.newPage();
+      await page.goto(`/select.html${query}`);
+      await expect(rowBox(page, "Beta")).toBeVisible();
+      const cells = await controlFit(page);
+      const expected = query ? [44] : [44, 54];
       expect(
-        Math.abs(cell - fit),
-        `${cell} px for ${fit} px`,
-      ).toBeLessThanOrEqual(1);
-    expect(await spilled(page, ".sdt-box, .sdt-control > button")).toEqual({
-      measured: 5,
-      spilled: [],
+        cells,
+        "could not check: not the control cells expected",
+      ).toHaveLength(expected.length);
+      for (const [index, { cell, fit }] of cells.entries()) {
+        expect(
+          Math.abs(cell - fit),
+          `${cell} px for ${fit} px`,
+        ).toBeLessThanOrEqual(1);
+        if (view.width === 1280)
+          expect(Math.abs(cell - (expected[index] ?? 0))).toBeLessThanOrEqual(
+            1,
+          );
+      }
+      expect(await spilled(page, ".sdt-box, .sdt-control > button")).toEqual({
+        measured: query ? 3 : 5,
+        spilled: [],
+      });
+      const small = await page.evaluate(
+        () =>
+          [...document.querySelectorAll(".sdt-box")].filter((label) => {
+            const box = label.getBoundingClientRect();
+            return box.width < 24 || box.height < 24;
+          }).length,
+      );
+      expect(small).toBe(0);
+      await context.close();
     });
-    const small = await page.evaluate(
-      () =>
-        [...document.querySelectorAll(".sdt-box")].filter((label) => {
-          const box = label.getBoundingClientRect();
-          return box.width < 24 || box.height < 24;
-        }).length,
-    );
-    expect(small).toBe(0);
-    await context.close();
+
+// A spanning cell wider than the data columns gives its excess to them, not to the control columns: in the 320 view,
+// Beta's detail row open and its paragraph holding one unbreakable word wider than the page, each control cell still
+// fits its content
+test("SEL-14 and CHILD-20, an open detail row wider than the table leaves the control columns at their content", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 256 },
+    deviceScaleFactor: 4,
   });
+  const page = await context.newPage();
+  await page.goto("/select.html");
+  await page.getByRole("button", { name: "Details for Beta" }).click();
+  const paragraph = page.getByText("More about Beta");
+  await expect(paragraph).toBeVisible();
+  await paragraph.evaluate((element) => {
+    element.textContent = "W".repeat(120);
+  });
+  expect(
+    await page.evaluate(
+      () => document.querySelector(".sdt table")!.getBoundingClientRect().width,
+    ),
+    "could not check: the detail row is not wider than the page",
+  ).toBeGreaterThan(320);
+  const cells = await controlFit(page);
+  expect(cells).toHaveLength(2);
+  for (const { cell, fit } of cells)
+    expect(
+      Math.abs(cell - fit),
+      `${cell} px for ${fit} px`,
+    ).toBeLessThanOrEqual(1);
+  await context.close();
+});
+
+// The upgrade note's rule, in an application's stylesheet loaded after the package's, gives the control columns a
+// width again: `td.sdt-control, th.sdt-control { inline-size: 4rem }` makes both 64 px
+test("SEL-14 and CHILD-20, an application rule of a class and an element sets the control columns' width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("**/assets/app-*.css", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({
+      response: answer,
+      body: `${await answer.text()}\ntd.sdt-control, th.sdt-control { inline-size: 4rem }`,
+    });
+  });
+  await page.goto("/select.html");
+  await expect(rowBox(page, "Beta")).toBeVisible();
+  const widths = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll(".sdt tbody tr:first-child > .sdt-control"),
+    ].map((cell) => cell.getBoundingClientRect().width),
+  );
+  expect(widths).toHaveLength(2);
+  for (const width of widths)
+    expect(Math.abs(width - 64)).toBeLessThanOrEqual(1);
+});
 
 // @spec("CHILD-08")
 test.describe("CHILD-08, the details column stays directly after the box column", () => {

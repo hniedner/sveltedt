@@ -5208,10 +5208,11 @@ the table's width MUST count it.
 
 **SEL-14** While columns are not resizable, the box column MUST be as wide as its content and take no share of the
 table's free width.
-- Example: the selection page at a 1280 px viewport (selection and row details, no `widths`): row r1's box cell is as
-  wide as its content, the box's label at its 24 px minimum, plus the cell's paddings and borders, within 1 px (44 px
-  in Chromium, Firefox and WebKit; MEASURED before this statement: 110.75, 113.85 and 107.7 px, and 143.5 px with the
-  24 px label).
+- Examples (the test runs every row; the selection page, selection and row details, no `widths`): row r1's box cell
+  is as wide as its content, the box's label at its 24 px minimum, plus the cell's paddings and borders, within 1 px:
+  at a 1280 px viewport, where the table has free width, 44 px (MEASURED before this statement: 110.75, 113.85 and
+  107.7 px in Chromium, Firefox and WebKit, and 143.5 px with the 24 px label); in the 320 view; without the details
+  column (`?nodetail`); and in the 320 view with Beta's detail row open holding one word wider than the page.
 - Reason: the box column is no data, and a column of controls that takes a share of the free width narrows the data
   columns for nothing; a narrow control column is what a user of a data table expects (PRD-B13). SEL-12's 40 px
   stays while columns are resizable.
@@ -5765,8 +5766,9 @@ and the table's width MUST count it, as SEL-12 states for the box column.
 
 **CHILD-20** While columns are not resizable, the details column MUST be as wide as its content and take no share of
 the table's free width, as SEL-14 states for the box column.
-- Example: the page of SEL-14: row r1's details cell is as wide as its details button plus the cell's paddings and
-  borders, within 1 px (54 px in Chromium, Firefox and WebKit; MEASURED before this statement: about 181 px).
+- Examples (the test runs every row): SEL-14's views with the details column: row r1's details cell is as wide as its
+  details button plus the cell's paddings and borders, within 1 px, 54 px at 1280 px (MEASURED before this statement:
+  about 181 px).
 - Reason: as SEL-14's (PRD-B27); CHILD-12's 40 px stays while columns are resizable.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B27.
