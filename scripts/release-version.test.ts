@@ -16,11 +16,13 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { commit, git } from "./check-repo.fixture.ts";
 import { childEnv, HERE } from "./gate-step.ts";
+import { DRIVEN } from "./screen-reader-tasks.ts";
 
 const SCRIPT = join(HERE, "release-version.ts");
 
 const SUMMARY = "docs/release-summary.md";
 const LIST = "site/src/release.ts";
+const TASKS = "docs/screen-reader-tasks.md";
 /** Commits the release list (`site/` is no shipped file, so a docs commit): `<x.y.z>`, or null to remove it. */
 function writeList(root: string, version: string | null): void {
   if (version === null) rmSync(join(root, LIST), { force: true });
@@ -33,8 +35,25 @@ function writeList(root: string, version: string | null): void {
   }
   commit(root, "docs: release list");
 }
-const section = (w: string, u: string, s: string): string =>
+// The Screen readers section (REL-09): the opening sentence, then one line per reader and browser pair
+const OPEN =
+  "The versions come from the Windows run on main linked in each line.";
+const LINK = "https://github.com/hniedner/sveltedt/actions/runs/48439293789";
+const ran = (pair: string, browser = pair, tail = ""): string =>
+  `- NVDA with ${pair}: run, NVDA 2026.3, ${browser} 158.0.8127.108, Windows 10.0.26100, image win25-vs2026 20261129.326.1, ${LINK}${tail}.`;
+const VOICEOVER =
+  "- VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).";
+const PAIRS = [ran("Firefox"), ran("Chrome"), ran("Edge"), VOICEOVER];
+const readers = (lines: string[] = PAIRS, open = OPEN): string =>
+  `${open}\n\n${lines.join("\n")}`;
+/** The pair lines with line `i` replaced by `line` (null: removed). */
+const pairs = (i: number, line: string | null): string[] =>
+  PAIRS.flatMap((l, j) => (j !== i ? [l] : line === null ? [] : [line]));
+const three = (w: string, u: string, s: string): string =>
   `## What changed for adopters\n\n${w}\n\n## Upgrade impact\n\n${u}\n\n## Security\n\n${s}\n`;
+const section = (w: string, u: string, s: string, r = readers()): string =>
+  `${three(w, u, s)}\n## Screen readers\n\n${r}\n`;
+const TAIL = "; rows not run: N15 (#753)";
 /** The summary every commit writes unless its step says otherwise: shaped, and different in every commit. */
 const fresh = (i: number): string =>
   section(
@@ -46,10 +65,166 @@ const fresh = (i: number): string =>
 const GOOD_WHAT = "The sort is faster.";
 const VARIANTS: Record<string, string | null> = {
   missing: null,
-  swapped: `## Upgrade impact\n\nNone.\n\n## What changed for adopters\n\n${GOOD_WHAT}\n\n## Security\n\nNone.\n`,
+  swapped: `## Upgrade impact\n\nNone.\n\n## What changed for adopters\n\n${GOOD_WHAT}\n\n## Security\n\nNone.\n\n## Screen readers\n\n${readers()}\n`,
   emptyUpgrade: section(GOOD_WHAT, "  ", "None."),
-  emptySecurity: `## What changed for adopters\n\n${GOOD_WHAT}\n\n## Upgrade impact\n\nNone.\n\n## Security\n`,
+  emptySecurity: `## What changed for adopters\n\n${GOOD_WHAT}\n\n## Upgrade impact\n\nNone.\n\n## Security\n\n## Screen readers\n\n${readers()}\n`,
   fourth: `${section(GOOD_WHAT, "None.", "None.")}\n## Extra\n\nMore words.\n`,
+  // The Screen readers section's variants (REL-09)
+  rdThree: three(GOOD_WHAT, "None.", "None."),
+  rdWrapped: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers(pairs(0, ran("Firefox").replace(", Windows", ",\n  Windows"))),
+  ),
+  rdNoOpen: section(GOOD_WHAT, "None.", "None.", readers(PAIRS, "")),
+  rdNoEdge: section(GOOD_WHAT, "None.", "None.", readers(pairs(2, null))),
+  rdOrder: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([PAIRS[1], PAIRS[0], PAIRS[2], PAIRS[3]]),
+  ),
+  rdTwice: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([PAIRS[0], PAIRS[1], PAIRS[1], PAIRS[2], PAIRS[3]]),
+  ),
+  rdJobLink: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers(pairs(1, `${ran("Chrome").slice(0, -1)}/job/1.`)),
+  ),
+  rdRawNvda: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers(
+      pairs(0, ran("Firefox").replace("NVDA 2026.3", "NVDA 0.2.1-2026.3")),
+    ),
+  ),
+  rdBrowser: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers(pairs(0, ran("Firefox", "Chrome"))),
+  ),
+  rdNoReason: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers(pairs(3, "- VoiceOver with Safari: not run.")),
+  ),
+  rdVoiceOverRun: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers(
+      pairs(
+        3,
+        `- VoiceOver with Safari: run, VoiceOver 26.1, Safari 26.1, macOS 26.1, ${LINK}.`,
+      ),
+    ),
+  ),
+  rdExtra: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([...PAIRS, "- JAWS with Chrome: not run, no route."]),
+  ),
+  rdTail: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([
+      ran("Firefox", "Firefox", TAIL),
+      ran("Chrome", "Chrome", TAIL),
+      ran("Edge", "Edge", TAIL),
+      VOICEOVER,
+    ]),
+  ),
+  rdTailChrome: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([
+      ran("Firefox", "Firefox", TAIL),
+      ran("Chrome", "Chrome", "; rows not run: N12 (#753), N15 (#753)"),
+      ran("Edge", "Edge", TAIL),
+      VOICEOVER,
+    ]),
+  ),
+  rdTailEdge: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([
+      ran("Firefox", "Firefox", TAIL),
+      ran("Chrome", "Chrome", TAIL),
+      ran("Edge"),
+      VOICEOVER,
+    ]),
+  ),
+  rdTwoMarks: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([
+      ...["Firefox", "Chrome", "Edge"].map((b) =>
+        ran(b, b, "; rows not run: N12 (#753), N15 (#753)"),
+      ),
+      VOICEOVER,
+    ]),
+  ),
+  rdTwoMarksSwapped: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([
+      ...["Firefox", "Chrome", "Edge"].map((b) =>
+        ran(b, b, "; rows not run: N15 (#753), N12 (#753)"),
+      ),
+      VOICEOVER,
+    ]),
+  ),
+  rdNvdaNotRun: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers(pairs(2, `- NVDA with Edge: not run, the job failed in ${LINK}.`)),
+  ),
+  rdNvdaNoReason: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers(pairs(2, "- NVDA with Edge: not run.")),
+  ),
+  rdStarLine: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([...PAIRS, "* JAWS with Chrome: not run, no route."]),
+  ),
+  rdAfterText: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([...PAIRS, "", "More words after the list."]),
+  ),
+  rdAllNotRun: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([
+      ...["Firefox", "Chrome", "Edge"].map(
+        (b) => `- NVDA with ${b}: not run, the job failed in ${LINK}.`,
+      ),
+      VOICEOVER,
+    ]),
+  ),
+  rdEmpty: `${three(GOOD_WHAT, "None.", "None.")}\n## Screen readers\n`,
   preamble: `Intro line.\n\n${section(GOOD_WHAT, "None.", "None.")}`,
   secNothing: section(GOOD_WHAT, "None.", "Nothing to report."),
   secLowercase: section(GOOD_WHAT, "None.", "none."),
@@ -89,6 +264,25 @@ const VARIANTS: Record<string, string | null> = {
   ),
 };
 
+// The driven rows of the task script, which readTasks requires the table to hold (a new group of rows needs no edit here)
+const TASK_IDS = Object.values(DRIVEN).flat();
+/** Writes the task script: `marked` names the rows marked not run for #753 (`+`-joined), or none, gone, broken. */
+function writeTasks(root: string, marked: string): void {
+  const path = join(root, TASKS);
+  if (marked === "gone") return void rmSync(path, { force: true });
+  mkdirSync(join(root, "docs"), { recursive: true });
+  const ids = new Set(marked.split("+"));
+  writeFileSync(
+    path,
+    marked === "broken"
+      ? "| N1 | p | t | k | x | s |  |\n"
+      : TASK_IDS.map(
+          (id) =>
+            `| ${id} | p | t | k | \`x\` | s | ${ids.has(id) ? "not run: #753" : ""} |`,
+        ).join("\n"),
+  );
+}
+
 /**
  * A scratch history from steps joined by "; ": `tag <name>` tags the last commit; `summary <name>` commits the named
  * summary of VARIANTS (a docs commit), `summary @<rev>` the summary as it was at <rev>; `list <x.y.z>` commits the
@@ -100,10 +294,18 @@ const VARIANTS: Record<string, string | null> = {
 function repo(history: string): string {
   const root = mkdtempSync(join(tmpdir(), "release-version-"));
   git(root, "init", "-q", "-b", "main");
+  // The task script the run lines are held to, no row marked, from the first commit on
+  writeTasks(root, "none");
   history.split("; ").forEach((step, i) => {
     if (step.startsWith("tag ")) return void git(root, "tag", step.slice(4));
     if (step.startsWith("list "))
       return writeList(root, step === "list none" ? null : step.slice(5));
+    // `tasks <ids>`: the task script with those rows (`+`-joined) marked not run for #753, `tasks none` with none,
+    // `tasks gone` removed, `tasks broken` unreadable (a docs commit)
+    if (step.startsWith("tasks ")) {
+      writeTasks(root, step.slice(6));
+      return commit(root, "docs: tasks");
+    }
     if (step.startsWith("summary @")) {
       // the summary as it was at <rev>: a rewrite undone
       writeFileSync(
@@ -532,6 +734,117 @@ const TAG_FINDINGS: [string, string, Finding][] = [
     "feat: a; tag v0.1.0; = fix: b",
     /not rewritten since v0\.1\.0/,
   ],
+  // The Screen readers section: each reason names the section's own rule, which no other finding's text holds
+  [
+    "no Screen readers section",
+    "chore: start; feat: a; summary rdThree",
+    /not "## What changed for adopters", "## Upgrade impact", "## Security"$/,
+  ],
+  [
+    "an empty Screen readers section",
+    "chore: start; feat: a; summary rdEmpty",
+    /the section "Screen readers" has no text/,
+  ],
+  [
+    "Screen readers without its opening sentence",
+    "chore: start; feat: a; summary rdNoOpen",
+    /which run/,
+  ],
+  [
+    "Screen readers without the line of NVDA with Edge",
+    "chore: start; feat: a; summary rdNoEdge",
+    /not NVDA with Firefox, NVDA with Chrome, VoiceOver with Safari$/,
+  ],
+  [
+    "Screen readers with its pairs out of order",
+    "chore: start; feat: a; summary rdOrder",
+    /not NVDA with Chrome, NVDA with Firefox, NVDA with Edge, VoiceOver with Safari$/,
+  ],
+  [
+    "Screen readers with a pair twice",
+    "chore: start; feat: a; summary rdTwice",
+    /not NVDA with Firefox, NVDA with Chrome, NVDA with Chrome, NVDA with Edge, VoiceOver with Safari$/,
+  ],
+  [
+    "an extra list line in Screen readers",
+    "chore: start; feat: a; summary rdExtra",
+    /, JAWS with Chrome$/,
+  ],
+  [
+    "a list line of another marker after the list",
+    "chore: start; feat: a; summary rdStarLine",
+    /only its list lines.*JAWS with Chrome/,
+  ],
+  [
+    "text after the list",
+    "chore: start; feat: a; summary rdAfterText",
+    /only its list lines.*More words after the list/,
+  ],
+  [
+    "a run line with a job link",
+    "chore: start; feat: a; summary rdJobLink",
+    /NVDA with Chrome: .*\/job\/1\."$/,
+  ],
+  [
+    "a run line with Guidepup's NVDA string",
+    "chore: start; feat: a; summary rdRawNvda",
+    /NVDA with Firefox: .*NVDA 0\.2\.1-2026\.3/,
+  ],
+  [
+    "a run line naming another pair's browser",
+    "chore: start; feat: a; summary rdBrowser",
+    /NVDA with Firefox: the line must say "run, NVDA <version>, Firefox <version>.*not "NVDA with Firefox: run, NVDA 2026\.3, Chrome/,
+  ],
+  [
+    "VoiceOver's not run line without a reason",
+    "chore: start; feat: a; summary rdNoReason",
+    /VoiceOver with Safari: the line must say "not run, <reason>"/,
+  ],
+  [
+    "an NVDA not run line without a reason",
+    "chore: start; feat: a; summary rdNvdaNoReason",
+    /NVDA with Edge: .*or "not run, <reason>", not "NVDA with Edge: not run\."/,
+  ],
+  [
+    "VoiceOver said to run",
+    "chore: start; feat: a; summary rdVoiceOverRun",
+    /VoiceOver with Safari: the line must say "not run, <reason>"/,
+  ],
+  [
+    "pairs out of order while the task script is gone: the shape finding comes first",
+    "chore: start; tasks gone; feat: a; summary rdOrder",
+    /not NVDA with Chrome, NVDA with Firefox, NVDA with Edge, VoiceOver with Safari$/,
+  ],
+  [
+    "run lines without the tail while the task script marks N15",
+    "chore: start; tasks N15; feat: a",
+    /NVDA with Firefox: the line must name "rows not run: N15 \(#753\)".*not "none"/,
+  ],
+  [
+    "run lines with a tail while the task script marks no row",
+    "chore: start; feat: a; summary rdTail",
+    /NVDA with Firefox: the line must name no row not run/,
+  ],
+  [
+    "run lines naming N15 while the task script marks N12",
+    "chore: start; tasks N15; feat: a; summary rdTail; tasks N12",
+    /NVDA with Firefox: the line must name "rows not run: N12 \(#753\)"/,
+  ],
+  [
+    "the Chrome line alone naming a row the task script does not mark",
+    "chore: start; tasks N15; feat: a; summary rdTailChrome",
+    /NVDA with Chrome: the line must name "rows not run: N15 \(#753\)"/,
+  ],
+  [
+    "the Edge line alone without the tail",
+    "chore: start; tasks N15; feat: a; summary rdTailEdge",
+    /NVDA with Edge: the line must name "rows not run: N15 \(#753\)"/,
+  ],
+  [
+    "two marked rows named out of the table's order",
+    "chore: start; tasks N12+N15; feat: a; summary rdTwoMarksSwapped",
+    /NVDA with Firefox: the line must name "rows not run: N12 \(#753\), N15 \(#753\)"/,
+  ],
 ];
 // @spec("REL-09")
 for (const [name, history, reason] of TAG_FINDINGS)
@@ -546,6 +859,21 @@ for (const [name, history, reason] of TAG_FINDINGS)
       `stderr: ${r.stderr}`,
     );
     assert.match(r.stderr, /^finding: /);
+    assert.match(r.stderr.split("\n")[0], reason);
+  });
+
+// A task script the run lines cannot be held to stops the release: could not check (exit 3), the file named
+for (const [name, tasks, reason] of [
+  ["removed", "gone", /does not exist in 'HEAD'/],
+  ["unreadable", "broken", /N1: text outside backticks/],
+] as const)
+  test(`REL-09: a task script ${name} at HEAD, with run lines in Screen readers, could not be checked (exit 3)`, () => {
+    const r = run(`chore: start; tasks ${tasks}; feat: a`);
+    assert.deepEqual([r.status, r.stdout, r.notes], [3, "", null], r.stderr);
+    assert.match(
+      r.stderr,
+      /^could not check: docs\/screen-reader-tasks\.md at HEAD, which Screen readers' run lines are held to \(REL-09\)/,
+    );
     assert.match(r.stderr.split("\n")[0], reason);
   });
 
@@ -622,6 +950,36 @@ const TAG_PASSES: [string, string, string, string][] = [
     "feat: a; fix!: x; tag v0.1.0; fix: b; summary upNot",
     "v0.1.0",
     "0.1.1",
+  ],
+  [
+    "Screen readers with an item wrapped onto an indented line",
+    "chore: start; feat: a; summary rdWrapped",
+    "",
+    "0.1.0",
+  ],
+  [
+    "Screen readers naming two rows the task script marks, in its order",
+    "chore: start; tasks N12+N15; feat: a; summary rdTwoMarks",
+    "",
+    "0.1.0",
+  ],
+  [
+    "every pair not run: the task script is not read, so one that is gone stops nothing",
+    "chore: start; tasks gone; feat: a; summary rdAllNotRun",
+    "",
+    "0.1.0",
+  ],
+  [
+    "an NVDA pair not run, with the reason",
+    "chore: start; feat: a; summary rdNvdaNotRun",
+    "",
+    "0.1.0",
+  ],
+  [
+    "Screen readers naming the task script's row not run on each NVDA line",
+    "chore: start; tasks N15; feat: a; summary rdTail",
+    "",
+    "0.1.0",
   ],
   [
     "a tag at HEAD that is not published is resumed with the summary",

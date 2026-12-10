@@ -15,6 +15,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { readTasks } from "./screen-reader-tasks.ts";
 
 const STABLE = /^v(\d+)\.(\d+)\.(\d+)$/;
 const IDENTIFIER = /^[a-z]+$/;
@@ -30,7 +31,29 @@ const SUMMARY = "docs/release-summary.md";
 const LIST = "site/src/release.ts";
 // A denial of a breaking change: "not breaking", "not a breaking change", "non-breaking", "no breaking changes"
 const NOT_BREAKING = /\b(?:not|non|no)(?:[- ]a)?[- ]breaking\b/i;
-const SECTIONS = ["What changed for adopters", "Upgrade impact", "Security"];
+const SECTIONS = [
+  "What changed for adopters",
+  "Upgrade impact",
+  "Security",
+  "Screen readers",
+];
+// The screen-reader task script (PRD-A5): its rows marked not run are named on each NVDA line of Screen readers
+const TASKS = "docs/screen-reader-tasks.md";
+// The reader and browser pairs of PRD-A5, in the order Screen readers lists them; VoiceOver is not driven in CI
+// (decision 011), so its line can only say why
+const PAIRS = [
+  "NVDA with Firefox",
+  "NVDA with Chrome",
+  "NVDA with Edge",
+  "VoiceOver with Safari",
+];
+// An NVDA line of a run: NVDA's own version (Guidepup's asset string is "<build>-<NVDA>"), the pair's browser and
+// version, Windows and the runner image, the run's link in this repository, and the task script's rows not run
+// (group 3)
+const RUN_LINE =
+  /^- NVDA with (\w+): run, NVDA \d{4}\.\d+(?:\.\d+)*, (\w+) \d+(?:\.\d+)*, Windows \d+(?:\.\d+)*, image \S+ \S+, https:\/\/github\.com\/hniedner\/sveltedt\/actions\/runs\/\d{6,}(?:; rows not run: (.+))?\.$/;
+const RUN_SHAPE =
+  "run, NVDA <version>, <browser> <version>, Windows <version>, image <name> <version>, <run link>";
 const GROUPS = [
   ["feat", "Added"],
   ["", "Changed"],
@@ -238,9 +261,10 @@ function next(base: Version | null, r: Released, o: Options): string {
 
 /**
  * What is wrong with the summary at HEAD for a release of `r` since `from` (null: no base), or null when nothing is:
- * missing, not the three sections in order each with text, a Security section with neither an id nor `None`, a
- * breaking release whose Upgrade impact does not say so (only once a stable version is `released`: before the first
- * release there is nothing to break), or the file the same at `from` and HEAD.
+ * missing, not the four sections in order each with text, a Security section with neither an id nor `None`, a
+ * Screen readers section not shaped (readersFinding), a breaking release whose Upgrade impact does not say so (only
+ * once a stable version is `released`: before the first release there is nothing to break), or the file the same at
+ * `from` and HEAD.
  */
 function summaryFinding(
   r: Released,
@@ -264,6 +288,8 @@ function summaryFinding(
     )
   )
     return `${SUMMARY}: the Security section names no GHSA- or CVE- id and does not say None`;
+  const readers = readersFinding(body(3));
+  if (readers) return `${SUMMARY}: Screen readers: ${readers}`;
   if (
     released &&
     r.breaking &&
@@ -288,6 +314,71 @@ function summaryFinding(
     if (d.status !== 1) throw new Error(`git diff: ${String(d.stderr).trim()}`);
   }
   return null;
+}
+
+/**
+ * What is wrong with the Screen readers section (REL-09), or null: an opening sentence, then one list line per pair of
+ * PAIRS, in that order, and nothing else (an indented line continues the item above it). A line is "run" with
+ * RUN_LINE's shape, naming exactly the rows the task script at HEAD marks not run, or "not run" with a reason;
+ * VoiceOver's is "not run". The check holds the shape only: not that the sentence names the run the versions and the
+ * link come from, nor that the run tested the released code or passed. A task script it cannot read throws (could
+ * not check): a release waits for it.
+ */
+function readersFinding(section: string): string | null {
+  const parsed = readersItems(section);
+  if (typeof parsed === "string") return parsed;
+  const items = parsed;
+  const named = items.map((item) => item.slice(2).split(":")[0]);
+  if (named.join("|") !== PAIRS.join("|"))
+    return `it must list exactly ${PAIRS.join(", ")}, one line each, in that order, not ${named.join(", ") || "none"}`;
+  let marked: string | undefined;
+  for (const [i, item] of items.entries()) {
+    const pair = PAIRS[i];
+    if (/^- [^:]+: not run, \S/.test(item)) continue;
+    if (pair.startsWith("VoiceOver"))
+      return `${pair}: the line must say "not run, <reason>" until VoiceOver is driven (decision 011)`;
+    const m = RUN_LINE.exec(item);
+    const browser = pair.split(" ").pop();
+    if (!m || m[2] !== browser)
+      return `${pair}: the line must say "${RUN_SHAPE.replace("<browser>", browser ?? "")}" or "not run, <reason>", not "${item.slice(2)}"`;
+    marked ??= rowsNotRun();
+    if ((m[3] ?? "") !== marked)
+      return `${pair}: the line must name ${marked ? `"rows not run: ${marked}"` : "no row not run"}, as the task script marks them, not "${m[3] ?? "none"}"`;
+  }
+  return null;
+}
+
+/** The section's list items, each with its indented continuation lines joined, or what is wrong with its lines. */
+function readersItems(section: string): string[] | string {
+  const items: string[] = [];
+  let open = "";
+  for (const line of section.split("\n")) {
+    if (line.startsWith("- ")) items.push(line.trimEnd());
+    else if (items.length && /^\s+\S/.test(line))
+      items[items.length - 1] += ` ${line.trim()}`;
+    else if (!items.length) open += line.trim();
+    else if (line.trim() !== "")
+      return `only its list lines may follow the opening sentence, not "${line.trim()}"`;
+  }
+  return open === ""
+    ? "it must open with a sentence that says which run the versions come from"
+    : items;
+}
+
+/** The rows the task script at HEAD marks not run, as a run line names them: "N15 (#753), ..." in the table's order. */
+function rowsNotRun(): string {
+  try {
+    return [...readTasks(git("show", `HEAD:${TASKS}`))]
+      .flatMap(([id, task]) =>
+        task.skip ? [`${id} (${task.skip.replace("not run: ", "")})`] : [],
+      )
+      .join(", ");
+  } catch (error) {
+    throw new Error(
+      `${TASKS} at HEAD, which Screen readers' run lines are held to (REL-09): ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
 }
 
 const releases = (r: Released): boolean =>

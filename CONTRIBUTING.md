@@ -140,13 +140,31 @@ the next major."
 
 **The release summary.** Every release's notes open with `docs/release-summary.md`, followed by the list of its
 commits. A pull request with a commit that would release rewrites that file, or CI's `static` job fails. The file
-holds exactly three sections:
+holds exactly four sections:
 
 - `## What changed for adopters`: the props, snippets, events, messages, stylesheet tokens and connection-helper
   changes an adopter sees, in words, not commit headers.
 - `## Upgrade impact`: breaking or not, and the steps an adopter takes. When a released commit is breaking, it says
   "breaking" in a sentence that does not deny it ("not breaking", "non-breaking").
 - `## Security`: each fixed vulnerability with its `GHSA-` or `CVE-` id, or `None`.
+- `## Screen readers`: a sentence that says which Windows run the versions come from, then one line per reader and
+  browser pair, in this order and shape. The check holds the shape, not that the values are that run's. A made-up
+  example, while the task script marks N15 not run:
+
+  ```markdown
+  - NVDA with Firefox: run, NVDA 2026.3, Firefox 159.0, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/<id>; rows not run: N15 (#753).
+  - NVDA with Chrome: run, NVDA 2026.3, Chrome 158.0.8127.108, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/<id>; rows not run: N15 (#753).
+  - NVDA with Edge: run, NVDA 2026.3, Edge 158.0.4370.61, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/<id>; rows not run: N15 (#753).
+  - VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).
+  ```
+
+  Take the run: the releasing pull request's latest Windows run when it has one (it runs on a pull request into `main`
+  or a `feat/` branch whose change touches a path in the `paths` of `.github/workflows/windows.yml`, again on each
+  push), otherwise the last run on `main` whose three `nvda` jobs passed. Replace `<id>` with that run's id.
+  Copy from each `nvda` job's log, which prints every test's record: `nvda` is `<Guidepup build>-<NVDA version>`, and
+  the line takes the NVDA version after the hyphen; `browser`, `windows` and `image` as they are. `rows not run` names
+  every row the [task script](docs/screen-reader-tasks.md) marks `not run: #N`, with its issue, in the table's order,
+  and is left out when none is. A pair whose job failed is `not run, the job failed in <run link>`.
 
 **The mutation run.** Before the pull request whose merge tags the release merges, and after `main` was last merged
 into it, start the mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, then read the
