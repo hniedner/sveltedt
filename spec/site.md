@@ -527,8 +527,8 @@ section 16's list on.
   | child rows | a details button on each row, all closed |
 
 - Reason: section 16's examples assume one table with every feature on and 30 rows (PRD-W6); a fixed list makes them
-  exact. `oncancel` and `onretry` show only in the loading and failed states, which the page reaches in a later part
-  (the PRD-W6 row of the trace).
+  exact. `oncancel` and `onretry` show only in the loading and stopped states, which the page reaches by URL
+  (FULL-07).
 - Layer: component.
 - Traces: PRD-W6.
 
@@ -599,6 +599,26 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
 - Reason: the full page switches tokens, props and rows without inline styles or scripts (PRD-W4, PRD-S1).
 - Layer: real browser.
 - Traces: PRD-W6, PRD-S1, PRD-W4.
+
+**FULL-07** The full page MUST show the table's loading state with "Cancel" for `status=loading` and its stopped state
+with "Try again" for `status=stopped`, and MUST raise no policy violation in either.
+- Examples (the test runs every row; the page clock installed before the page loads; the policy read as VIEW-04, after
+  the row's last step, is empty for each URL):
+
+  | URL, then | The page shows |
+  |---|---|
+  | `/full.html?status=loading`, then the clock run 1 second | the progress indicator (STATE-09) and no body row; no "Still loading" yet |
+  | `/full.html?status=loading`, then the clock run 6 seconds | the progress indicator, "Still loading" and "Cancel" |
+  | `/full.html?status=stopped` | the stopped message and "Try again" |
+  | `/full.html?status=ready` | "Unknown status value: ready", and no `table` element (as VIEW-03) |
+
+  The page passes `oncancel` with `loading` and `onretry` with `stopped`, each a callback that changes nothing, so the
+  state stays for every check that reads it; the rows are the second fixed list, as FULL-01's. Any other value of
+  `status` is shown instead of the table, as `rows` is (FULL-04).
+- Reason: A11Y-11's "Cancel", "Try again" and progress-indicator rows, and the views statements that read the
+  progress indicator, need the full page in these states; a URL reaches each in one step (PRD-W6).
+- Layer: real browser.
+- Traces: PRD-W6, PRD-S1.
 
 ## 7. The protocol route (API, milestone 3)
 
@@ -1629,6 +1649,7 @@ and `site/src/people.ts`.
 | FULL-04 | PRD-W6 |
 | FULL-05 | PRD-W6 |
 | FULL-06 | PRD-W6, PRD-S1, PRD-W4 |
+| FULL-07 | PRD-W6, PRD-S1 |
 | API-01 | PRD-W2 |
 | API-02 | PRD-W2 |
 | API-03 | PRD-W2 |
@@ -1686,9 +1707,9 @@ and `site/src/people.ts`.
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
 | PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode and the staff example with its three tabs; the deploy is `spec/release.md`'s REL-12, the documentation pages and the styling examples with their issues |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
-| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06 | in part: the table that `spec/table.md` sections 16 and 18 run on; the page's answers to intents other than the sort and its loading and failed states come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
+| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03 | in part: the token set, the density and the variants; `dir=rtl`, the spacing view, the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01, EXPAGE-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10 | in part: the orders route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; the people route adds multi-column sort and the global search over PRD-W3's rows (#596); column filters and the test-mode switches come with later parts; both order and page with PRD-B21's query function, as PRD 5.3 asks |
