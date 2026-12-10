@@ -16,7 +16,7 @@ import {
   type Shots,
 } from "./forced-checks.ts";
 
-export { clipOf, shot, style } from "./forced-checks.ts";
+export { clipOf, shot, style, type Clip } from "./forced-checks.ts";
 
 const START = new Date("2026-01-01T00:00:00Z");
 

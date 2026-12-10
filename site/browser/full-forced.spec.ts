@@ -26,6 +26,7 @@ import {
   shot,
   style,
   tabTo,
+  type Clip,
 } from "./forced.ts";
 import { tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
@@ -186,7 +187,7 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
             ? page.getByText(name, { exact: true })
             : page.getByRole("button", { name, exact: true });
       await inBoth(page, testInfo, async (forced) => {
-        // The first reading leaves the button focused, whose ring alone would tell shown from hidden
+        // An earlier reading leaves the button focused, whose ring alone would tell shown from hidden
         await page.locator("h1").click();
         await page.mouse.move(0, 0);
         for (const name of drawn)
@@ -275,8 +276,8 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
       const header = page.getByRole("columnheader", { name: label });
       const sorter = header.getByRole("button", { name: label, exact: true });
       const mark = header.locator("[data-sdt-direction]");
-      // Sorts by the lead columns, then presses the sort button of `label`; a second press (with Shift in a sort of
-      // more columns) turns it to descending, a third to unsorted
+      // Sorts by the lead columns, then presses the sort button of `label`: ascending; a second press (with Shift in a
+      // sort of more columns) turns it to descending, a third to unsorted
       for (const name of lead)
         await page
           .getByRole("columnheader", { name })
@@ -293,9 +294,37 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
           `could not check: ${label}'s mark is not ${direction}`,
         ).toHaveAttribute("data-sdt-direction", direction);
       };
+      // The planted break: the mark's own drawing taken away (its class, so the stylesheet draws no triangle, and its
+      // text) and the direction drawn by a box-shadow above or below the empty mark; then the mark is given back
+      const marked = async (clip: Clip, offset: string | null) => {
+        const handle = await mark.elementHandle();
+        if (!handle) throw new Error("could not check: no sort mark");
+        const classes = await handle.evaluate(
+          (el) => el.getAttribute("class") ?? "",
+        );
+        await handle.evaluate((el) => el.removeAttribute("class"));
+        const props = {
+          "font-size": "0",
+          display: "inline-block",
+          "inline-size": "8px",
+          "block-size": "8px",
+          "box-shadow":
+            offset === null ? "none" : `0 ${offset} 0 0 rgb(255, 0, 0)`,
+        };
+        await style(handle, props);
+        const broken = await shot(page, clip);
+        await style(
+          handle,
+          Object.fromEntries(Object.keys(props).map((name) => [name, null])),
+        );
+        await handle.evaluate(
+          (el, value) => el.setAttribute("class", value),
+          classes,
+        );
+        return broken;
+      };
       await inBoth(page, testInfo, async (forced) => {
-        // The first reading starts unsorted; the second from descending, which a press turns to unsorted
-        if (forced) await step();
+        // Each reading starts unsorted and ends so
         await press("asc");
         await expect(
           mark,
@@ -303,36 +332,35 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
         ).toHaveText(lead.length ? "2" : "");
         const clip = await clipOf(page, mark, 8);
         const asc = await shot(page, clip);
+        const brokenAsc = await marked(clip, "-3px");
+        const bareAsc = await marked(clip, null);
         await press("desc");
         const desc = await shot(page, clip);
+        const brokenDesc = await marked(clip, "3px");
         expect(asc.equals(desc), "ascending and descending look the same").toBe(
           false,
         );
-        if (!forced) return;
-        // The planted break: the mark's own drawing taken away (its class, so the stylesheet draws no triangle, and
-        // its text) and the direction drawn by a box-shadow above or below the empty mark
-        const marked = async (offset: string) => {
-          const handle = await mark.elementHandle();
-          if (!handle) throw new Error("could not check: no sort mark");
-          await handle.evaluate((el) => el.removeAttribute("class"));
-          await style(handle, {
-            "font-size": "0",
-            display: "inline-block",
-            "inline-size": "8px",
-            "block-size": "8px",
-            "box-shadow": `0 ${offset} 0 0 rgb(255, 0, 0)`,
-          });
-          return shot(page, clip);
-        };
-        const brokenDesc = await marked("3px");
-        // Descending turns to unsorted, then to ascending
+        if (forced)
+          expect(
+            brokenAsc.equals(brokenDesc),
+            "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
+          ).toBe(true);
+        // In the page's own colours the shadow is painted: the break with it differs from the break without, so the
+        // shots hold it
+        else
+          for (const [broken, bare] of [
+            [brokenAsc, bareAsc],
+            [brokenDesc, await marked(clip, null)],
+          ])
+            expect(
+              broken.equals(bare),
+              "could not check: the planted break's shadow is not inside the shots",
+            ).toBe(false);
         await step();
-        await press("asc");
-        const brokenAsc = await marked("-3px");
-        expect(
-          brokenAsc.equals(brokenDesc),
-          "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
-        ).toBe(true);
+        await expect(
+          mark,
+          `could not check: ${label} is not unsorted again (no direction mark)`,
+        ).toHaveCount(0);
       });
     });
 
