@@ -2,9 +2,9 @@
 // button, a sort mark, a filter button), site/filters.html (Region: sortable with a filter; Link: not
 // sortable, with a filter), site/table.html (Name: its label alone) and site/host-none.html?align=end (Code: aligned
 // end, not sortable, with a filter; with &resizable, 200 px wide and resizable). A part is found by its place in the
-// cell, not by its class or text, so a later sort mark of another shape keeps these rows; a column's separator, found
-// by its role, is no part. The sort button holds its label's text and its mark (THEME-30): the two are the parts, in
-// the button's place.
+// cell, not by its class, so a later sort mark of another shape keeps these rows; a column's separator, found by its
+// role, is no part. The sort button holds its label's text and its mark (THEME-30): the two are the parts, in the
+// button's place; it is found as the button holding text and an element hidden from assistive technology (SORT-13).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { headerOf, set } from "./columns-page.ts";
 

@@ -376,12 +376,18 @@ describe("SORT-09", () => {
     },
   );
 });
-// A header cell's mark (SORT-13): its sort button's one element child (THEME-30), read as the state the stylesheet draws
+// A header cell's mark (SORT-13): its sort button's one element child, after the label's text (THEME-30), read as the
+// state the stylesheet draws
 function markOf(label: string) {
   const header = screen.getByRole("columnheader", { name: label });
   const hidden = [...header.querySelectorAll('[aria-hidden="true"]')];
-  const children = within(header).queryByRole("button")?.children;
-  const mark = children?.length === 1 ? children[0] : null;
+  const button = within(header).queryByRole("button");
+  const last = button?.lastElementChild;
+  const afterLabel =
+    button?.children.length === 1 &&
+    last?.previousSibling?.nodeType === Node.TEXT_NODE &&
+    last.previousSibling.textContent?.trim() === label;
+  const mark = afterLabel ? last : null;
   return {
     hidden: hidden.length,
     isMark: mark !== undefined && mark !== null && hidden[0] === mark,

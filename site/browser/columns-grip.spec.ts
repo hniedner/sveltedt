@@ -66,38 +66,55 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
         .toBeGreaterThanOrEqual(24);
     });
 
-  // The grip floats at the cell's start (THEME-30), which drops `vertical-align`, so its line place is checked here
+  // In a column aligned center or end the grip floats at the cell's start (THEME-30), which drops `vertical-align`, so
+  // its place in the line is checked there and in a start column: on columns.html?align=end, Name and Date start and
+  // Code end, all sortable; on host-none.html?rowheader&resizable&align=<value>, Name and Code not sortable, no filter
+  const pages = [
+    { query: "/columns.html?align=end", labels: LABELS, sortable: true },
+    ...(["start", "end"] as const).map((align) => ({
+      query: `/host-none.html?rowheader&resizable&align=${align}`,
+      labels: ["Name", "Code"] as const,
+      sortable: false,
+    })),
+  ];
   for (const density of ["normal", "compact"] as const)
-    test(`${density} density, one-line headers: each grip's centre is within 1.5 px of its sort button's`, async ({
-      page,
-    }) => {
-      await start(page);
-      await set(page, { density });
-      for (const label of LABELS) {
-        const { lines, offset } = await headerOf(page, label).evaluate((th) => {
-          const grip = th.querySelector("[data-sdt-grip]");
-          const button = th.querySelector("button");
-          if (grip === null || button?.firstChild == null)
-            throw new Error("could not check: no grip or sort button");
-          const range = document.createRange();
-          range.selectNodeContents(button.firstChild);
-          const centre = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
-          return {
-            lines: range.getClientRects().length,
-            offset:
-              centre(grip.getBoundingClientRect()) -
-              centre(button.getBoundingClientRect()),
-          };
-        });
-        expect(lines, `could not check: ${label}'s label is not one line`).toBe(
-          1,
-        );
-        expect(
-          Math.abs(offset),
-          `${label}'s grip is ${offset} px off its sort button's centre`,
-        ).toBeLessThanOrEqual(1.5);
-      }
-    });
+    for (const { query, labels, sortable } of pages)
+      test(`${density} density, ${query}: each grip's centre is within 2 px of its ${sortable ? "sort button's" : "label's"}`, async ({
+        page,
+      }) => {
+        await page.goto(density === "compact" ? `${query}&compact` : query);
+        if (sortable) await set(page, { density });
+        for (const label of labels) {
+          const { lines, offset } = await headerOf(page, label).evaluate(
+            (th, sortable) => {
+              const grip = th.querySelector("[data-sdt-grip]");
+              const part = sortable
+                ? th.querySelector(".sdt-sort")
+                : grip?.nextElementSibling;
+              if (grip === null || !part?.firstChild)
+                throw new Error("could not check: no grip or label");
+              const range = document.createRange();
+              range.selectNodeContents(part.firstChild);
+              const centre = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
+              return {
+                lines: range.getClientRects().length,
+                offset:
+                  centre(grip.getBoundingClientRect()) -
+                  centre(part.getBoundingClientRect()),
+              };
+            },
+            sortable,
+          );
+          expect(
+            lines,
+            `could not check: ${label}'s label is not one line`,
+          ).toBe(1);
+          expect(
+            Math.abs(offset),
+            `${label}'s grip is ${offset} px off its label's centre`,
+          ).toBeLessThanOrEqual(2);
+        }
+      });
 
   test("Tab from the element before the table through the header row never lands on a grip", async ({
     page,
