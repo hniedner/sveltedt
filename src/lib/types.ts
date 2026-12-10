@@ -761,7 +761,11 @@ export interface PageSizeProps {
   messages?: Partial<PageSizeMessages>;
 }
 
-/** Where the rows shown stand among all rows: the numbers of the pager's information line (`PaginationProps`). */
+/**
+ * Where the rows shown stand among all rows: the numbers of the pager's information line (`PaginationProps`), checked
+ * as the pager checks them. `offset`, `total` and `unfilteredTotal` are whole numbers of 0 or more, `limit` one of 1 or
+ * more (each a safe integer); an `offset` past `total` is allowed, as the pager allows it.
+ */
 export interface DataTablePageInfo {
   /** Where the shown page starts, a row index. */
   readonly offset: number;
@@ -770,8 +774,9 @@ export interface DataTablePageInfo {
   /** The row count the pages cover. */
   readonly total: number;
   /** The row count before filtering; null (from a JSON answer) is taken as not given. */
-  readonly unfilteredTotal?: number | null;
+  readonly unfilteredTotal?: number;
 }
+
 /** The props of `Pagination`. */
 export interface PaginationProps {
   /** Where the shown page starts, a row index. */

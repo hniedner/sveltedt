@@ -507,7 +507,9 @@ The visible words of a chooser entry's button that makes its column one step wid
 
 ### DataTablePageInfo
 
-Where the rows shown stand among all rows: the numbers of the pager's information line (`PaginationProps`).
+Where the rows shown stand among all rows: the numbers of the pager's information line (`PaginationProps`), checked
+as the pager checks them. `offset`, `total` and `unfilteredTotal` are whole numbers of 0 or more, `limit` one of 1 or
+more (each a safe integer); an `offset` past `total` is allowed, as the pager allows it.
 
 #### Properties
 
@@ -531,7 +533,7 @@ The row count the pages cover.
 
 ##### unfilteredTotal?
 
-> `readonly` `optional` **unfilteredTotal?**: `number` \| `null`
+> `readonly` `optional` **unfilteredTotal?**: `number`
 
 The row count before filtering; null (from a JSON answer) is taken as not given.
 

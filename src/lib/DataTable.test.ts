@@ -96,6 +96,7 @@ const FAULT_TEXTS = {
   columnContentMissing: "A column has no value and no cell",
   statusUnknown: "Table status is not known",
   rowsNotList: "Table has no list of rows",
+  pageInfoInvalid: "The page position is not valid",
   rowIdEmpty: "A row id is empty",
   rowIdDuplicate: "Two rows share an id",
   rowIdUnreadable: "A row id could not be read",
@@ -836,6 +837,18 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
       "rowsNotList",
       "",
     ],
+    [
+      "rows is not an array and pageInfo is not valid: the rows' fault first",
+      { rows: undefined, pageInfo: { offset: 0, limit: 0, total: 57 } },
+      "rowsNotList",
+      "",
+    ],
+    [
+      "pageInfo is not valid and a row id is empty: the page position's fault first",
+      { getRowId: () => "", pageInfo: { offset: 0, limit: 0, total: 57 } },
+      "pageInfoInvalid",
+      "",
+    ],
     // The places of RND-05: the first pair is the first index whose id an earlier one has, with that earlier one; a
     // row's index counts the rows whose id cannot be read
     [
@@ -961,6 +974,11 @@ describe("RND-05", () => {
 
   it.each<[string, unknown]>([
     ["valid", info(10, 10, 57, 100)],
+    ["the first page of an empty answer", info(0, 10, 0)],
+    [
+      "valid with unfilteredTotal null",
+      { ...info(10, 10, 57), unfilteredTotal: null },
+    ],
     [
       "valid with the pager's other keys",
       { ...info(10, 10, 57), onpage: () => {}, onsize: () => {}, sizes: [10] },
