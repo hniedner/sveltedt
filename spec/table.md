@@ -4410,6 +4410,7 @@ MUST move nothing above that line.
   | 320 by 700 | with `widths` `{}`, Code's line open | the same, with the four buttons of Code's line |
   | 1280 by 800 | as served | press "More actions Code": every box, label and button above Code's open line at the place it had before |
   | 1280 by 800 | `dir="rtl"` on the page's `html` element | the rows above mirrored: reading order from the right, each line's last button at the content box's left edge |
+  | 320 by 700 | Code's label made "Code of the item as the supplier writes it on the delivery note" | Code's label text on more than one line, within its place between the box and "Move earlier Code"; the box and the three buttons on one line; the dialog's `scrollWidth` at most its `clientWidth` (WCAG 1.4.10) |
 
 - Reason: the entry reads as the controls of its column in order, the step buttons and the rarer actions at the edge
   the eye returns to (the owner's call on #816, 2026-12-10); an opened line pushes down only what follows it, so the
@@ -4443,6 +4444,7 @@ border, under the pointer and with focus too.
   | on a device that cannot hover (`hasTouch`), the pointer over "Move later Code", focus on the dialog | its `color` is muted |
   | Code moved first ("Move to start Code" pressed): "Move to start Code" focused and `aria-disabled="true"`, the pointer over it | its `color` is the disabled colour, its `opacity` 0.5, its `border-color` transparent; "Move earlier Code" at rest the same |
   | `--sdt-control-border` set on the root element, focus on the dialog | "Move later Code"'s `color` is the token's value |
+  | forced colours, under the bundled Chromium's emulation (`forcedColors: 'active'`), Code moved first, focus on the dialog | "Move earlier Code"'s `color` is `GrayText` and "Move later Code"'s is not; every one of Code's buttons has a `border-color` that is not transparent (forced colours paint the transparent border in a system colour, so each button shows its edge there) |
 
 - Reason: a glyph per button keeps the entry on one line (COL-42), as the column panels of the advisor's survey
   (#816) draw their actions; the words stay the name for screen readers and speech input, and the `title` shows them
@@ -4454,9 +4456,11 @@ border, under the pointer and with focus too.
   outline still shows where focus is. The border shows as a filter button's does (THEME-51). The open "More actions" keeps its border as its state beyond `aria-expanded`.
   Stated limits: the engines show a `title` neither on touch nor on keyboard focus, so those users have the glyph and
   the screen reader the name; whether a screen reader skips a description equal to the name is INFERRED, its check
-  deferred with NVDA's to PRD-A5's milestone.
-- Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-B10, PRD-B11, PRD-T17, PRD-A1, PRD-A2.
+  deferred with NVDA's to PRD-A5's milestone. In forced colours the glyph follows the button's text colour and the
+  disabled one keeps `GrayText`; every button shows its border there, which is the mode's own repaint and stays.
+- Layer: real browser (Chromium, Firefox, WebKit). The forced-colours row runs in the bundled Chromium only (A11Y-11's
+  stated limits, as COL-13's).
+- Traces: PRD-B10, PRD-B11, PRD-T17, PRD-A1, PRD-A2, PRD-A8.
 
 **COL-02** The column chooser MUST hold one checkbox per given column, named by its label, in the columns' order,
 checked exactly while the column is shown.
