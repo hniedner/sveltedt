@@ -28,9 +28,8 @@ Planned, in this order:
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
-- **Styling variants, and the sort mark at an aligned edge** (PRD-T13, PRD-T10, PRD-T14 in part; [#720], [#400]):
-  `orderColumn`, the proof that the compact view keeps the default view's accessibility, and the sort mark at the
-  edge a column's `align` names. Until then the public classes and the class hooks of the [styling guide](styling.md)
+- **Styling variants** (PRD-T13, PRD-T10; [#720]): `orderColumn` and the proof that the compact view keeps the
+  default view's accessibility. Until then the public classes and the class hooks of the [styling guide](styling.md)
   style the table.
 - **The test site's page with every feature** (PRD-W6, [#172]): the page needs the features above.
 - **The 50,000-row dataset on the site** (PRD-W3, [#596]): the generator and the synthetic-shape check of checked-in
@@ -79,7 +78,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#250]: https://github.com/hniedner/sveltedt/issues/250
 [#252]: https://github.com/hniedner/sveltedt/issues/252
 [#309]: https://github.com/hniedner/sveltedt/issues/309
-[#400]: https://github.com/hniedner/sveltedt/issues/400
 [#414]: https://github.com/hniedner/sveltedt/issues/414
 [#460]: https://github.com/hniedner/sveltedt/issues/460
 [#461]: https://github.com/hniedner/sveltedt/issues/461
