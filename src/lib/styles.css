@@ -258,7 +258,7 @@
 /* The sorted-column surface of each rank (THEME-25), the only surface with a value of its own on a cell: one
    element, after the cell rule above, which it ties with, so it wins over the row's surface and stripe, and over a
    sticky cell's weightless inherit (STK-18). The ranks sit between the stripe and the hover surface, so the pointer
-   never lightens a sorted cell */
+   never weakens a sorted cell's tint */
 /* @spec("THEME-25") */
 :where(.sdt-table > tbody > tr) > :is(td, th):where(.sdt-sorted-1) {
   background-color: var(

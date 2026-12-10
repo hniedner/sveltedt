@@ -168,7 +168,8 @@ A selected row shows `--sdt-selected` with its text in `--sdt-selected-text`, wi
 opaque surface, the first that applies of: the selected surface, the hover surface, the sorted-column surface, the
 stripe and the surface. So a sorted column shows no stripe, and the row under the pointer and a selected row show no
 sorted column. The sorted-column fallbacks lie between the stripe's and the hover surface's, so the pointer never
-lightens a sorted cell; keep that order when you set the tokens.
+weakens a sorted cell's tint (in a dark scheme the stronger tint is the lighter one); keep that order when you set
+the tokens.
 
 ## Example token set
 

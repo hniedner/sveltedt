@@ -22,7 +22,7 @@ Not breaking. The row boxes are now inside `td > label.sdt-box` and the header b
 instead of directly in their cell: a selector of yours that expects the checkbox as the cell's child (for example
 `td > input[type="checkbox"]` or `th > input[type="checkbox"]`) needs `.sdt-box > input` instead.
 
-Selected rows look different: they now show the selected surface, where before they showed the row's own. An
+A default look change: selected rows now show the selected surface, where before they showed the row's own. An
 application's row class with a background still wins over it, and a cell of a sorted column keeps its rank's surface
 over an application's row colour; set the five new tokens with the example set's others (`docs/styling.md`).
 

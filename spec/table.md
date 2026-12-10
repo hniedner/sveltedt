@@ -6490,7 +6490,7 @@ surface, the hover surface, the sorted-column surface of its rank, the stripe an
   selected and the pointer away: the cells of r5 show the sorted-column surfaces of rank 1, 2 and 3 as `CanvasText`
   mixed into `Canvas` at 7 %, 6.5 % and 6 %, and r1's cells the selected surface at 10 %, with `CanvasText` text of
   at least 4.5 on each; the ranks, the stripe (4 %) and the hover surface (8 %) compute to five different colours.
-  The ranks lie between the stripe and the hover surface, so the pointer never lightens a sorted cell, the outcome
+  The ranks lie between the stripe and the hover surface, so the pointer never weakens a sorted cell's tint, the outcome
   DataTables' added shades have (DEP-48).
 - Reason: DataTables paints the selected surface over hover, the sorted column and stripes (FETCHED 2026-11-19, the
   DataTables 2.3.2 stylesheet; the PRD's class names are those of 3.1.5), but as translucent tints that add up; one opaque token per cell lets the token pairs
