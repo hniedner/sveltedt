@@ -998,10 +998,12 @@ MUST be a change of the query as A11Y-05 counts one.
   | null or not given | 10 | "10 rows displayed" |
   | 10, 10, 57, with the pager's other keys (`onpage`, `onsize`, `sizes`) | 10 | "Showing 11 to 20 of 57 rows", no fault |
 
-  At mount the line is there at once, with no timer. The offset going from 0 to 10 empties it until 400 ms, then
-  "Showing 11 to 20 of 57 rows"; the limit going to 25 likewise; a new `pageInfo` object with the same values changes
-  nothing; a sort that keeps the line says it again. For the rows past the end and the empty filtered one, the line
-  equals the one a `Pagination` shows for the same numbers.
+  At mount the line is there at once, with no timer. The offset going from 60 to 70 (past the end, the same line)
+  empties it until 400 ms, then "Showing 0 to 0 of 57 rows" again; the limit going from 10 to 25 with total 5
+  likewise; the offset changing 300 ms into a sort's delay restarts it; while `status` is `loading` or `busy` is true
+  the region is empty, and the line comes 400 ms after the answer; a new `pageInfo` object with the same values
+  changes nothing; a sort that keeps the line says it again. For the rows past the end and the empty filtered one, the line
+  equals the one a `Pagination` with the default words shows for the same numbers.
 - Reason: PRD-A4 asks for the answer to the user's change: on a paged table, where the rows stand, as the pager's line
   shows it (one function builds both). Sources build a new `pageInfo` on each read, so values are compared.
 - Layer: component.

@@ -1529,26 +1529,81 @@ describe("A11Y-05", () => {
         expect(vi.getTimerCount()).toBe(0);
       });
 
-      it("after the offset changes, empties the line and speaks the new one 400 ms later", async () => {
-        const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
-        expect(said()).toBe("Showing 1 to 10 of 57 rows");
-        await rerender(paged(info(10, 10, 57)));
-        expect(said()).toBe("");
+      // Each change below keeps the line's text, so only the offset or limit trigger can empty it
+      it.each<
+        [
+          string,
+          ReturnType<typeof info>,
+          ReturnType<typeof info>,
+          number,
+          string,
+        ]
+      >([
+        [
+          "the offset changes past the end",
+          info(60, 10, 57),
+          info(70, 10, 57),
+          0,
+          "Showing 0 to 0 of 57 rows",
+        ],
+        [
+          "the limit changes",
+          info(0, 10, 5),
+          info(0, 25, 5),
+          5,
+          "Showing 1 to 5 of 5 rows",
+        ],
+      ])(
+        "after %s with the same line, empties it and speaks it again 400 ms later",
+        async (_name, before, after, rows, text) => {
+          const { rerender } = render(
+            DataTable<Item>,
+            paged(before, { rows: manyRows(rows) }),
+          );
+          expect(said()).toBe(text);
+          await rerender(paged(after, { rows: manyRows(rows) }));
+          expect(said()).toBe("");
+          await wait(399);
+          expect(said()).toBe("");
+          await wait(1);
+          expect(said()).toBe(text);
+        },
+      );
+
+      it("restarts the delay of a sort when the offset changes inside it", async () => {
+        const rows = { rows: manyRows(0) };
+        const { rerender } = render(
+          DataTable<Item>,
+          paged(info(60, 10, 57), rows),
+        );
+        await rerender(
+          paged(info(60, 10, 57), { ...rows, sort: byName("desc") }),
+        );
+        await wait(300);
+        await rerender(
+          paged(info(70, 10, 57), { ...rows, sort: byName("desc") }),
+        );
         await wait(399);
         expect(said()).toBe("");
         await wait(1);
-        expect(said()).toBe("Showing 11 to 20 of 57 rows");
+        expect(said()).toBe("Showing 0 to 0 of 57 rows");
       });
 
-      it("after the limit changes, empties the line and speaks the new one 400 ms later", async () => {
+      it("says nothing while loading or busy, and the line 400 ms after the answer", async () => {
         const { rerender } = render(DataTable<Item>, paged(info(0, 10, 57)));
-        expect(said()).toBe("Showing 1 to 10 of 57 rows");
-        await rerender(paged(info(0, 25, 57), { rows: manyRows(25) }));
-        expect(said()).toBe("");
-        await wait(399);
-        expect(said()).toBe("");
-        await wait(1);
-        expect(said()).toBe("Showing 1 to 25 of 57 rows");
+        for (const waiting of [
+          { status: "loading" as const },
+          { busy: true },
+        ]) {
+          await rerender(paged(info(10, 10, 57), waiting));
+          await wait(1000);
+          expect(said()).toBe("");
+          await rerender(paged(info(10, 10, 57)));
+          await wait(399);
+          expect(said()).toBe("");
+          await wait(1);
+          expect(said()).toBe("Showing 11 to 20 of 57 rows");
+        }
       });
 
       it("after pageInfo is given as a new object with the same values, never empties the line", async () => {
@@ -1642,7 +1697,9 @@ describe("A11Y-05", () => {
             ...info(10, 10, 57),
             onpage: noop,
             onsize: noop,
-            sizes: [10],
+            // Faults of a pager (a blank label, a limit not in sizes) are not the table's
+            sizes: [25],
+            label: "",
           }),
         );
         expect(said()).toBe("Showing 11 to 20 of 57 rows");
