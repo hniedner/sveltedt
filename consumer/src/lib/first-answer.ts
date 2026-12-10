@@ -16,8 +16,15 @@ export async function firstAnswer(
     if (!answer.ok) return fail(`the orders route answered ${answer.status}`);
     text = await answer.text();
   } catch (e) {
-    const { name, message } = e instanceof Error ? e : new Error(String(e));
-    return fail(`the request to the orders route failed (${name}: ${message})`);
+    // The name and the system's code only: a fetch error's message can repeat the whole address, a token included
+    const name = e instanceof Error ? e.name : typeof e;
+    const code: unknown =
+      e instanceof Error
+        ? (e.cause as { code?: unknown } | undefined)?.code
+        : undefined;
+    return fail(
+      `the request to the orders route failed (${name}${typeof code === "string" ? ` ${code}` : ""})`,
+    );
   }
   let body: unknown;
   try {

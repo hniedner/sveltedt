@@ -572,11 +572,11 @@ const SERVE_LOG = fileURLToPath(
   new URL("../../test-results/consumer-serve.log", import.meta.url),
 );
 const serveLog = () => readFileSync(SERVE_LOG, "utf8");
-// What the development server's log must say of each fault, after the time and the server's name
+// The line the development server's log must hold for each fault, after the time and the server's name
 const FAULTS = [
-  { fault: "status", says: /500/ },
-  { fault: "text", says: /not JSON/i },
-  { fault: "null", says: /not an object/i },
+  { fault: "status", says: "the orders route answered 500" },
+  { fault: "text", says: "the orders route's answer is not JSON" },
+  { fault: "null", says: "the orders route's answer is not an object" },
 ] as const;
 
 // @spec("CON-53")
@@ -602,8 +602,13 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
         );
         const before = serveLog().length;
         await test.step("the server's HTML is the table without rows, not an error page", async () => {
-          await page.goto(`${DEV}${path}`, { waitUntil: "domcontentloaded" });
+          const response = await page.goto(`${DEV}${path}`, {
+            waitUntil: "domcontentloaded",
+          });
+          expect(response?.status()).toBe(200);
           await expect.poll(() => held.length).toBeGreaterThan(0);
+          // What a load returns is written into the HTML: the faulty body never is
+          expect(await page.content()).not.toContain("sdt-secret-body");
           expect(await page.locator("#svelte-announcer").count()).toBe(0);
           await expect(table).toBeVisible();
           await expect(table.locator("tbody").getByRole("row")).toHaveCount(0);
@@ -634,23 +639,45 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
               )
               .map((line) => line.replace(/^\S+ the development server: /, ""));
           await expect
-            .poll(() => server().some((line) => says.test(line)))
+            .poll(() => server().filter((line) => line.includes(says)))
+            .toEqual([`The first page was not loaded: ${says}.`]);
+          // Read again once the log has stopped growing, so a line written after the first is read too
+          let size = -1;
+          await expect
+            .poll(() => size === (size = serveLog().length), {
+              intervals: [250],
+            })
             .toBe(true);
           expect(
-            server().filter((line) => line.includes("sdt-secret-body")),
-          ).toEqual([]);
+            server().filter(
+              (line) =>
+                line.includes("sdt-secret-body") ||
+                line.startsWith("The first page was not loaded"),
+            ),
+          ).toEqual([`The first page was not loaded: ${says}.`]);
         });
       });
-  test("without the cookie the planted route answers as the repository's: /first-page shows its rows", async ({
-    page,
+  for (const path of ["/first-page", "/url-query"])
+    test(`without the cookie the planted route answers as the repository's: ${path} shows its rows`, async ({
+      page,
+    }) => {
+      await page.goto(`${DEV}${path}`);
+      await expect(
+        page
+          .getByRole("table", { name: "Orders" })
+          .locator("tbody")
+          .getByRole("row"),
+      ).toHaveCount(5);
+    });
+  test("the production build has no plant: its orders route answers a page with the cookie set", async ({
+    request,
   }) => {
-    await page.goto(`${DEV}/first-page`);
-    await expect(
-      page
-        .getByRole("table", { name: "Orders" })
-        .locator("tbody")
-        .getByRole("row"),
-    ).toHaveCount(5);
+    const answer = await request.get(
+      `${PROD}/connection/orders?draw=1&start=0&length=5`,
+      { headers: { cookie: "sdt-fail=status" } },
+    );
+    expect(answer.status()).toBe(200);
+    expect(((await answer.json()) as { data: unknown[] }).data).toHaveLength(5);
   });
 });
 
