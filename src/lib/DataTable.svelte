@@ -610,13 +610,20 @@ The data table. Its props are {@link DataTableProps}.
       ? words.rowCount(rows.length)
       : "",
   );
-  // Spoken after the settle delay that follows a change of the query or the end of a load (A11Y-05). The query by value
-  // (offset and limit are not the table's), with whether the table is ready, so a load's end is a change too
+  // The table's query by value (offset and limit are not the table's); read only with valid input, which it needs
+  const asked = $derived(
+    queryKey({
+      sort: sort ?? [],
+      filters: filters ?? {},
+      search: search ?? "",
+      offset: 0,
+      limit: 0,
+    }),
+  );
+  // Spoken after the settle delay that follows a change of the query or the end of a load (A11Y-05): the query with
+  // whether the table is ready, so a load's end is a change too
   const live = new LiveCount(
-    () =>
-      fault === null
-        ? `${status === "ready" && !busy} ${queryKey({ sort: sort ?? [], filters: filters ?? {}, search: search ?? "", offset: 0, limit: 0 })}`
-        : "",
+    () => (fault === null ? `${status === "ready" && !busy} ${asked}` : ""),
     () => count,
   );
   // Loading or busy, with valid input: what the slow-load feedback waits on (STATE-09)

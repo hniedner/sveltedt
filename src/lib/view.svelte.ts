@@ -114,7 +114,8 @@ const SETTLE_MS = 400;
 // The live count's settle rule (A11Y-05), one per table: `quiet` empties the count. After mount, a new `asked` (the
 // query props by value and whether the table is ready, see DataTable.svelte) empties it until SETTLE_MS pass with no
 // newer one; a new `text` does the same only while no delay runs, whose end then shows the newer text. "" is no value:
-// a fault, or the count's own empty states, leave the last value, so a fault that clears restores the count at once
+// after a fault, or the count's own empty states, the next value is no change, so a fault that clears restores the
+// count at once
 export class LiveCount {
   quiet = $state(false);
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -139,14 +140,14 @@ export class LiveCount {
   }
 }
 
-// Runs `act` each time `read` gives a value other than its last one; the first value, at mount or once a fault clears,
-// is no change, and "" is no value
+// Runs `act` each time `read` gives a value other than its last one; "" is no value and forgets the last one, so the
+// first value, at mount or once a fault clears, is no change. Run before the markup updates, so a new count is never
+// written to the region before `act` empties it
 function onChange(read: () => string, act: () => void): void {
   let last: string | undefined;
-  $effect(() => {
+  $effect.pre(() => {
     const now = read();
-    if (now === "") return;
-    if (last !== undefined && now !== last) untrack(act);
-    last = now;
+    if (now !== "" && last !== undefined && now !== last) untrack(act);
+    last = now === "" ? undefined : now;
   });
 }

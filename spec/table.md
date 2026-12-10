@@ -935,8 +935,8 @@ snippet's controls, then the region while it is a stop, then the controls in the
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3.
 
-**A11Y-05** A polite live region MUST state the row count exactly when `status` is `ready` and `busy` is false, and
-after mount only once 400 ms have passed since the last change of the query or the end of a load.
+**A11Y-05** A polite live region MUST state the row count exactly when `status` is `ready`, `busy` is false and,
+after mount, 400 ms have passed since the last change of the query or the end of a load.
 - Examples (the test runs every row; in every row the live region is in the document, so a later count is
   announced; a `failed` row is also the "no count" of PRD-B15):
 
@@ -960,7 +960,8 @@ after mount only once 400 ms have passed since the last change of the query or t
   displayed" 400 ms later; after a sort, three rows given 300 ms later show 100 ms after that; a sort and `busy` true
   together, then three rows and `busy` false at 700 ms: "3 rows displayed" at 1100 ms and no other text in between;
   `busy` true again inside the delay keeps it empty and restarts the delay when it ends; an unmount inside the delay
-  leaves no timer. A fault that clears (invalid input made valid) shows the count again at once, with no timer.
+  leaves no timer; the new count is never written to the region before its delay ends. A fault that clears (invalid
+  input made valid) shows the count again at once, with no timer, even when the query or the rows changed meanwhile.
   Stated limits: a consumer that loads without setting `busy` changes the query props at the press, so the delay may
   end before the answer: the old count is spoken and the new one, if its number is the same, never is (the `busy`
   doc says to set it while an answer is on its way). Rows that arrive later without `status 'loading'` are a change

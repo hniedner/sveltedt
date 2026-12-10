@@ -1241,6 +1241,23 @@ describe("A11Y-05", () => {
     });
 
     it.each<[string, Partial<DataTableProps<Item>>]>([
+      ["sort", { sort: byName("desc") }],
+      ["filters", { filters: textFilter("b") }],
+      ["search", { search: "b" }],
+    ])(
+      "after a change of %s alone, empties the count at once and speaks it 400 ms later",
+      async (_name, changed) => {
+        const { rerender } = render(DataTable<Item>, query());
+        await rerender(query(changed));
+        expect(said()).toBe("");
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("2 rows displayed");
+      },
+    );
+
+    it.each<[string, Partial<DataTableProps<Item>>]>([
       ["sort", { sort: byName("asc") }],
       ["filters", { filters: textFilter("a") }],
       ["search", { search: "a" }],
@@ -1277,6 +1294,46 @@ describe("A11Y-05", () => {
       expect(said()).toBe("");
       await wait(1);
       expect(said()).toBe("3 rows displayed");
+    });
+
+    it("after a delay has ended, a new count empties the count again and speaks it 400 ms later", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      await rerender(query({ sort: byName("desc") }));
+      await wait(400);
+      expect(said()).toBe("2 rows displayed");
+      await rerender(query({ sort: byName("desc"), rows: manyRows(3) }));
+      expect(said()).toBe("");
+      await wait(399);
+      expect(said()).toBe("");
+      await wait(1);
+      expect(said()).toBe("3 rows displayed");
+    });
+
+    it("never writes a new count into the region before its delay ends", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      const region = liveCount(document.body) as Node;
+      // Every text the region held: each change's old value and each node it added
+      const written: string[] = [];
+      const note = (records: MutationRecord[]): void => {
+        for (const record of records)
+          written.push(
+            record.oldValue ?? "",
+            ...[...record.addedNodes].map((node) => node.textContent ?? ""),
+          );
+      };
+      const watch = new MutationObserver(note);
+      watch.observe(region, {
+        childList: true,
+        characterData: true,
+        characterDataOldValue: true,
+        subtree: true,
+      });
+      await rerender(query({ rows: manyRows(3) }));
+      await rerender(query({ rows: manyRows(3), busy: true }));
+      await rerender(query({ rows: manyRows(3), busy: false }));
+      note(watch.takeRecords());
+      watch.disconnect();
+      expect(written.filter((text) => text.includes("3"))).toEqual([]);
     });
 
     it("keeps the count empty while busy and speaks it 400 ms after busy ends", async () => {
@@ -1354,6 +1411,15 @@ describe("A11Y-05", () => {
       expect(said()).toBe("");
       await rerender(query());
       expect(said()).toBe("2 rows displayed");
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("when invalid input with a changed sort turns valid again, restores the count at once and starts no timer", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      await rerender(query({ columns: [] }));
+      await rerender(query({ columns: [], sort: byName("desc") }));
+      await rerender(query({ sort: byName("desc"), rows: manyRows(3) }));
+      expect(said()).toBe("3 rows displayed");
       expect(vi.getTimerCount()).toBe(0);
     });
   });
