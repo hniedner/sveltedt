@@ -1097,11 +1097,16 @@ describe("COL-44 to COL-46, the chooser's find field in the simulated DOM", () =
   }
 
   it.each<[string, number, string[], boolean]>([
-    ["10 entries", 10, [], false],
-    ["11 entries", 11, [], true],
-    ["11 entries, three hidden", 11, ["code", "date", "extra-1"], true],
+    ["10 entries: no find field", 10, [], false],
+    ["11 entries: a find field", 11, [], true],
+    [
+      "11 entries, three hidden: a find field",
+      11,
+      ["code", "date", "extra-1"],
+      true,
+    ],
   ])(
-    "%s: a find field %s, named Find columns, before the first box",
+    "%s, named Find columns, before the first box",
     async (_, count, hidden, present) => {
       const table = withColumns(count, { columnState: { hidden } });
       await beforeToggle(table, "open");
@@ -1158,6 +1163,43 @@ describe("COL-44 to COL-46, the chooser's find field in the simulated DOM", () =
     await beforeToggle(table, "open");
     expect(findOf(table)?.value).toBe("");
     expect(shown(table)).toHaveLength(11);
+  });
+
+  it("hides an entry's open line with its entry and shows it again with it", async () => {
+    const table = withColumns(11);
+    await beforeToggle(table, "open");
+    moreOf(table, "Code").click();
+    await tick();
+    const far = () =>
+      within(dialogOf(table)).queryByRole("button", {
+        name: "Move to start Code",
+        hidden: true,
+      });
+    expect(far(), "could not check: Code's line did not open").not.toBeNull();
+    await type(table, "name");
+    expect(far()).toBeNull();
+    await type(table, "code");
+    expect(far()).not.toBeNull();
+  });
+
+  it("a box pressed in a narrowed list hides its column among all of them", async () => {
+    const table = withColumns(11);
+    await beforeToggle(table, "open");
+    await type(table, "date");
+    box(table, "Date").click();
+    await tick();
+    expect(table.oncolumnstate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ hidden: ["date"] }),
+    );
+  });
+
+  it("shows every entry again when the columns drop to 10 with text typed", async () => {
+    const table = withColumns(11);
+    await beforeToggle(table, "open");
+    await type(table, "extra 1");
+    await table.rerender({ columns: listOf(10) });
+    expect(findOf(table)).toBeNull();
+    expect(shown(table)).toHaveLength(10);
   });
 
   it("a move button of a narrowed list moves in the whole order", async () => {

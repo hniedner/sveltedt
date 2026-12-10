@@ -61,7 +61,7 @@ export const release: Release = {
     {
       name: "A find field in the column chooser",
       sentence:
-        "With more than 10 columns the column chooser opens with focus on a field Find columns above its entries; typing narrows the entries shown to those whose label holds the text, and No columns match. is said when none does.",
+        "With more than 10 columns the column chooser opens with focus on a field Find columns above its entries (on the columns page with 11 columns, open Columns); typing narrows the entries shown to those whose label holds the text, and No columns match. is said when none does.",
       views: [
         {
           label: "The columns page with 11 columns",

@@ -77,10 +77,10 @@
   });
   // A find field above the entries while there are more than 10 (COL-44). It hides the entries it does not match and
   // leaves the list whole, so every entry's index, its move's target and its line's id stay those of all the columns
-  // (COL-45)
+  // (COL-45); with the field gone, its text hides nothing
   const finds = $derived(findable(columns.length));
   const matches = $derived(
-    new Set(narrowed(columns, find).map((column) => column.id)),
+    new Set(narrowed(columns, finds ? find : "").map((column) => column.id)),
   );
   const isShown = (id: string) => !hidden.includes(id);
   // The one column left shown cannot be hidden (COL-03)
@@ -212,8 +212,9 @@
 {/snippet}
 
 <!-- The button "Columns" and the column chooser, a popover dialog named "Columns" that follows it in the document
-     (section 12 of spec/table.md): one box per given column, in the columns' order, checked while it is shown (COL-02).
-     The boxes exist only while the dialog is open, as a filter dialog's fields. tabindex -1: a press inside the dialog
+     (section 12 of spec/table.md): one box per given column, in the columns' order, checked while it is shown (COL-02),
+     and over 10 columns a find field above them and a status line below (COL-44, COL-46). The boxes exist only while
+     the dialog is open, as a filter dialog's fields. tabindex -1: a press inside the dialog
      that lands on no box keeps focus in it, where Escape is heard (COL-28, as FILT-36) -->
 <button
   class="sdt-button"

@@ -41,7 +41,7 @@ async function open(
   // The chooser puts focus on its first field on its toggle, which Chromium sends as late as the next frame (COL-26),
   // and that focus could scroll the page: the boxes are read after it, in one turn. The first field is a box, or the
   // find field with `?many` (COL-44)
-  await expect(chooser(page).locator("input:focus")).toHaveCount(1);
+  await expect(chooser(page).locator("input").first()).toBeFocused();
   const { button, box, view } = await page.evaluate(() => {
     const rect = (element: Element | null) => {
       if (element === null) throw new Error("could not check: no such element");

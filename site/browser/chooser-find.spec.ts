@@ -19,6 +19,12 @@ const ALL = ["Name", "Code", "Date", ...EXTRAS];
 
 const findOf = (page: Page) =>
   chooser(page).getByLabel("Find columns", { exact: true });
+// The first button of the line "More actions Code" opens (COL-41)
+const farCode = (page: Page) =>
+  chooser(page).getByRole("button", {
+    name: "Move to start Code",
+    exact: true,
+  });
 // The table's announcement region (A11Y-14), not the chooser's own status element
 const announcements = (page: Page) =>
   page.locator('[role="status"]:not([popover] *)');
@@ -146,11 +152,28 @@ test.describe("COL-45, typing in the find field narrows the entries shown and em
         await pressMore(page, "Code");
         await find.pressSequentially("name");
         await shows(page, ["Name"]);
+        await expect(farCode(page)).toHaveCount(0);
         await find.clear();
       },
       shown: ALL,
-      after: (page) =>
-        expect(more(page, "Code")).toHaveAttribute("aria-expanded", "true"),
+      after: async (page) => {
+        await expect(more(page, "Code")).toHaveAttribute(
+          "aria-expanded",
+          "true",
+        );
+        await expect(farCode(page)).toHaveCount(1);
+      },
+    },
+    {
+      title: 'type "date", press the box "Date" (the state follows)',
+      steps: async (page, find) => {
+        await find.pressSequentially("date");
+        await box(page, "Date").click();
+        await expect.poll(() => emitted(page)).toHaveLength(1);
+      },
+      shown: ["Date"],
+      emitted: [{ hidden: ["date"] }],
+      after: (page) => expect(box(page, "Date")).not.toBeChecked(),
     },
     {
       title: 'type "extra 1", press Escape, press "Columns"',

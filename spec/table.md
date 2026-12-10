@@ -4695,9 +4695,9 @@ more than 10 entries, one per given column (COL-02), those of hidden columns inc
 
 **COL-45** Typing in the chooser's find field MUST narrow the entries shown to those whose column label contains the
 text, ignoring case, an entry's open line (COL-41) shown with it, and MUST NOT emit anything, change a box, the order
-or the open line; the text MUST be dropped when the chooser closes. Every box, move and width button acts on all
-columns: a move goes to the place of COL-08 in the whole order and is announced with the position among all of them
-(COL-12).
+or the open line; the text MUST be dropped when the chooser closes, and MUST hide no entry while the field is not
+shown (the columns dropping to 10 with the chooser open). Every box, move and width button acts on all columns: a move
+goes to the place of COL-08 in the whole order and is announced with the position among all of them (COL-12).
 - Examples (the test runs every row; `many` 8; press "Columns", then the steps; "Find columns" holds the text):
 
   | Steps | Entries shown | Also |
@@ -4706,8 +4706,9 @@ columns: a move goes to the place of COL-08 in the whole order and is announced 
   | type "NAME" | Name only | no callback called |
   | type "a" | all but Code | no callback called |
   | press the checkbox "Code" (Code hidden, the state follows); type "a", then clear the field | all 11, Code's box unchecked | one `oncolumnstate` call, the press's |
-  | press "More actions Code", type "name", then clear the field | all 11, Code's line open ("More actions Code" has `aria-expanded="true"`) | no callback called after the press |
+  | press "More actions Code", type "name", then clear the field | Name only, Code's line gone with its entry; then all 11, Code's line open ("More actions Code" has `aria-expanded="true"`, "Move to start Code" shown) | no callback called after the press |
   | type "extra 1", press Escape, press "Columns" | all 11, and the field is empty | no callback called |
+  | type "date", press the checkbox "Date" (the state follows) | Date only, its box unchecked | one `oncolumnstate` call: `{ hidden: ['date'] }` |
   | type "extra 1", press "Move earlier Extra 1" (the state follows) | Extra 1 only | one `oncolumnstate` call whose `order` begins `['name', 'code', 'extra-1', 'date', 'extra-2']`; the status region holds "Extra 1 moved to position 3 of 11"; focus is on "Move earlier Extra 1" |
 
   In the last row "Move earlier Extra 1" has no `aria-disabled` before the press: Extra 1 is the first entry shown but
@@ -4716,7 +4717,8 @@ columns: a move goes to the place of COL-08 in the whole order and is announced 
   filter's find field (FILT-18). A move among the shown entries only would jump several places in the real order, so
   moves keep the whole order; a step past an entry the text hides changes nothing on screen, which is not a defect: the
   announcement gives the real position, and focus stays on the button (COL-11) (agreed with the advisor, 2026-12-10).
-- Layer: real browser (Chromium, Firefox, WebKit).
+- Layer: real browser (Chromium, Firefox, WebKit); the columns dropping to 10 with text typed by component test, as the
+  test page cannot change its columns while the chooser is open.
 - Traces: PRD-B10, PRD-B11, PRD-A1.
 
 **COL-46** While the chooser's find field matches no entry, the chooser MUST say so in a status message: the text "No
