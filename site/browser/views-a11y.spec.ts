@@ -7,6 +7,7 @@ import { clipping, type Clipping } from "./clipping.ts";
 import { expectSpacing } from "./spacing.ts";
 import { pressLabel, tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
+import { openPaused } from "./forced.ts";
 
 const DEFAULT = { viewport: { width: 1280, height: 800 } };
 const NARROW = { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 };
@@ -424,14 +425,29 @@ async function withBadges(page: Page): Promise<void> {
   await expect(page.locator("table tbody tr").first()).toBeVisible();
 }
 
-// The progress indicator half of A11Y-40's and A11Y-41's examples ("Still loading", "Cancel") needs the full page's
-// loading state and comes later: the spec's trace row gives PRD-A11 in part until then
+// The full page's loading state (FULL-07), the page clock run 6 seconds, so the progress indicator shows "Still
+// loading" and "Cancel" (STATE-12)
+async function loading(page: Page, query = ""): Promise<void> {
+  await openPaused(page, `/full.html?status=loading${query}`);
+  await page.clock.runFor(6000);
+  await expect(page.getByText("Still loading")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Cancel", exact: true }),
+  ).toBeVisible();
+}
+
 // @spec("A11Y-40")
 test.describe("A11Y-40: in the zoom view the clipping check passes", () => {
   test.use(ZOOM);
   test("the full page with two filters applied", async ({ page }) => {
     await start(page);
     await withBadges(page);
+    expectClear(await clipping(page));
+  });
+  test("the full page loading: the progress indicator, Still loading and Cancel", async ({
+    page,
+  }) => {
+    await loading(page);
     expectClear(await clipping(page));
   });
 });
@@ -451,9 +467,16 @@ test.describe("A11Y-41: in the 320 view the clipping check passes", () => {
     ).toBe(true);
     expectClear(await clipping(page));
   });
+  test("the full page loading: the progress indicator, Still loading and Cancel", async ({
+    page,
+  }) => {
+    await loading(page);
+    expectClear(await clipping(page));
+  });
 });
 
-// The spacing view, with its values asserted first; its progress indicator half comes later, as A11Y-40's
+// The spacing view, with its values asserted first: on r1's Name cell, and while loading, with no body row, on the
+// Name header cell
 // @spec("A11Y-42")
 test.describe("A11Y-42: in the spacing view the clipping check passes", () => {
   test.use(SPACING);
@@ -461,6 +484,13 @@ test.describe("A11Y-42: in the spacing view the clipping check passes", () => {
     await start(page, "?spacing");
     await expectSpacing(page);
     await withBadges(page);
+    expectClear(await clipping(page));
+  });
+  test("the full page loading: the progress indicator, Still loading and Cancel", async ({
+    page,
+  }) => {
+    await loading(page, "&spacing");
+    await expectSpacing(page, "table thead tr > :nth-child(3)");
     expectClear(await clipping(page));
   });
 });
