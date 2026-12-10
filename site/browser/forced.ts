@@ -5,7 +5,7 @@
 //   "differ": two shots of the same box differ
 import { expect, type ElementHandle, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
-import { forcedChecks, type Shots } from "./forced-checks.ts";
+import { clipOf, forcedChecks, shot, type Shots } from "./forced-checks.ts";
 
 export { clipOf, shot, style } from "./forced-checks.ts";
 
@@ -32,10 +32,11 @@ const shots: Shots = (alike, [a, b], message) => {
   return Promise.resolve();
 };
 
-export const { expectDrawn, expectStatesDiffer, focusShots } = forcedChecks({
-  expect,
-  shots,
-});
+export const { expectDrawn, expectPainted, expectStatesDiffer, focusShots } =
+  forcedChecks({
+    expect,
+    shots,
+  });
 
 // A focus row on the control that holds the keyboard focus, as failures by `name`: focused and unfocused differ; and,
 // with its outline and border taken away and a box-shadow ring in their place (the planted break), they do not. Focus
@@ -58,6 +59,25 @@ export async function focusShown(
     (el as HTMLElement).focus({ preventScroll: true }),
   );
   return failures;
+}
+
+// A focus row in the page's own colours, as failures by `name`: focused and unfocused differ. No planted break: a
+// box-shadow ring is painted there, so the break would differ too. Focus is given back, for the next Tab
+export async function focusDiffers(
+  page: Page,
+  name: string,
+  element: ElementHandle,
+): Promise<string[]> {
+  const clip = await clipOf(page, element, 8);
+  const focused = await shot(page, clip);
+  await element.evaluate((el) => (el as HTMLElement).blur());
+  const unfocused = await shot(page, clip);
+  await element.evaluate((el) =>
+    (el as HTMLElement).focus({ preventScroll: true }),
+  );
+  return focused.equals(unfocused)
+    ? [`${name}: focused and unfocused look the same in the page's own colours`]
+    : [];
 }
 
 // Tab until the focused control is the one `named` (its accessible name by aria-label or text, or its role "region"

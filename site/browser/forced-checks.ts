@@ -168,24 +168,38 @@ export function forcedChecks({
     ];
   }
 
-  // "Drawn", and not drawn when the element is the planted break (a mark by box-shadow only). A finite animation (the
-  // progress indicator grows from its centre in 5 s of real time) is run to its end first, so the box measured is the
-  // box shot. `unclassed`: the element's mark is a pseudo-element, which the CSSOM cannot style (a separator's line is
-  // its ::before's border), so the planted break also takes the element's class away; the box the class gave it is
-  // kept inline, so the break is shot in the same box as the element
-  async function expectDrawn(
+  // "Drawn", without the planted break: the reading in the page's own colours, where a box-shadow is painted and the
+  // break would be drawn too. A finite animation (the progress indicator grows from its centre in 5 s of real time) is
+  // run to its end first, so the box measured is the box shot. The element's handle
+  async function expectPainted(
     found: Locator,
     name: string,
-    unclassed = false,
-  ): Promise<void> {
+  ): Promise<ElementHandle<HTMLElement | SVGElement>> {
     await expect(found, `could not check: ${name} is not shown`).toBeVisible();
-    const page = found.page();
     const element = await found.elementHandle();
     if (!element) throw new Error(`could not check: no ${name}`);
     await element.evaluate((el) => {
       for (const animation of el.getAnimations()) animation.finish();
     });
-    await shots(false, await drawn(page, element), `${name} is not drawn`);
+    await shots(
+      false,
+      await drawn(found.page(), element),
+      `${name} is not drawn`,
+    );
+    return element;
+  }
+
+  // "Drawn", and not drawn when the element is the planted break (a mark by box-shadow only). `unclassed`: the
+  // element's mark is a pseudo-element, which the CSSOM cannot style (a separator's line is its ::before's border), so
+  // the planted break also takes the element's class away; the box the class gave it is kept inline, so the break is
+  // shot in the same box as the element
+  async function expectDrawn(
+    found: Locator,
+    name: string,
+    unclassed = false,
+  ): Promise<void> {
+    const page = found.page();
+    const element = await expectPainted(found, name);
     const classes = await element.evaluate(
       (el) => el.getAttribute("class") ?? "",
     );
@@ -224,13 +238,14 @@ export function forcedChecks({
       );
   }
 
-  // A box's states differ pairwise, and its planted break's do not. `states` puts the box in each state, in order; the
-  // box is unfocused and the pointer outside for each shot, and every shot is of the box's box as found, once two reads
-  // a frame apart agree (an opened dialog may still be placed), which no state may move
+  // A box's states differ pairwise, and, `planted` (forced colours), its planted break's do not. `states` puts the box in
+  // each state, in order; the box is unfocused and the pointer outside for each shot, and every shot is of the box's box
+  // as found, once two reads a frame apart agree (an opened dialog may still be placed), which no state may move
   async function expectStatesDiffer(
     found: Locator,
     name: string,
     states: [string, () => Promise<void>][],
+    planted = true,
   ): Promise<void> {
     if (states.length > STATE_SHADOWS.length)
       throw new Error(`could not check: ${name} has more states than shadows`);
@@ -249,7 +264,7 @@ export function forcedChecks({
         return JSON.stringify(clip) === JSON.stringify(last);
       }, `could not check: ${name} does not keep still`)
       .toBe(true);
-    const all: { real: [string, Buffer]; broken: [string, Buffer] }[] = [];
+    const all: { real: [string, Buffer]; broken?: [string, Buffer] }[] = [];
     for (const [i, [state, enter]] of states.entries()) {
       await enter();
       await element.evaluate((el) => (el as HTMLElement).blur());
@@ -259,6 +274,10 @@ export function forcedChecks({
         `could not check: ${name} moved when ${state}`,
       ).toEqual(clip);
       const real: [string, Buffer] = [state, await shot(page, clip)];
+      if (!planted) {
+        all.push({ real });
+        continue;
+      }
       await style(element, {
         ...SHADOW_ONLY,
         "box-shadow": STATE_SHADOWS[i] ?? "none",
@@ -274,13 +293,14 @@ export function forcedChecks({
           [a.real, b.real],
           `${name}: ${a.real[0]} and ${b.real[0]} look the same`,
         );
-        await shots(
-          true,
-          [a.broken, b.broken],
-          `${name}: the planted break (${a.real[0]} and ${b.real[0]} told apart by box-shadow only) still differs, so the check cannot fail`,
-        );
+        if (a.broken && b.broken)
+          await shots(
+            true,
+            [a.broken, b.broken],
+            `${name}: the planted break (${a.real[0]} and ${b.real[0]} told apart by box-shadow only) still differs, so the check cannot fail`,
+          );
       }
   }
 
-  return { expectDrawn, expectStatesDiffer, focusShots };
+  return { expectDrawn, expectPainted, expectStatesDiffer, focusShots };
 }

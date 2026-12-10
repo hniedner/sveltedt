@@ -3,16 +3,21 @@
 // states, sort marks, a column separator, the progress indicator, "Still loading", "Cancel" and "Try again" stay
 // visible. Each row's check also runs on a planted break of the same element, which it must fail (forced.ts).
 //
-// Stated limits: the rendered proof runs in the bundled Chromium only, whose emulation paints (MEASURED 2026-12-05,
-// #441; sort-mark.spec.ts); Firefox's emulation flips only the media query, headed Chrome's and Edge's paints nothing,
-// and WebKit has none (A11Y-11's reason). Under the Windows contrast theme windows/contrast.ts holds the rows the test
+// Every test first reads, in each engine, the comparison its forced row is held to in the page's own colours (drawn;
+// focused and unfocused differ; states differ), with no planted break: a box-shadow is painted there, so the break
+// would pass too. Then, in Chromium alone, it turns forced colours on and reads the row with its planted break. Stated
+// limits: the rendered proof runs in the bundled Chromium only, whose emulation paints (MEASURED 2026-12-05, #441;
+// sort-mark.spec.ts); Firefox's emulation flips only the media query, headed Chrome's and Edge's paints nothing, and
+// WebKit has none (A11Y-11's reason). Under the Windows contrast theme windows/contrast.ts holds the rows the test
 // site serves. Not here: the skip link's row, since the skip link is not built yet (#100).
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Page, type TestInfo } from "./fixture.ts";
 import { open } from "./csp.ts";
 import {
   expectDrawn,
   expectForcedColours,
+  expectPainted,
   expectStatesDiffer,
+  focusDiffers,
   focusShown,
   openPaused,
   clipOf,
@@ -24,131 +29,172 @@ import { tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
 
 const DIALOGS = ["Filter Name", "Filter Code", "Columns"] as const;
+const NONE = { failures: [], missed: [] };
+
+// The page's own colours (`false`) in every engine; then forced colours (`true`) in Chromium alone, the page as the
+// first reading left it
+async function inBoth(
+  page: Page,
+  testInfo: TestInfo,
+  check: (forced: boolean) => Promise<void>,
+): Promise<void> {
+  await check(false);
+  if (testInfo.project.name !== "chromium") return;
+  await page.emulateMedia({ forcedColors: "active" });
+  await expectForcedColours(page);
+  await check(true);
+}
+
+// The focus row of one control: with its planted break in forced colours, without it in the page's own
+const focusRow = (page: Page, forced: boolean) =>
+  (forced ? focusShown : focusDiffers).bind(null, page);
 
 // @spec("A11Y-11")
 test.describe("A11Y-11: in forced colours, focus indicators, box states, sort marks, separators, the progress indicator, Cancel and Try again stay visible", () => {
-  test.use({
-    forcedColors: "active",
-    viewport: { width: 1280, height: 800 },
-  });
-  // Chromium only: playwright.config.ts leaves this file out of the other projects (A11Y-11's stated limits)
+  test.use({ viewport: { width: 1280, height: 800 } });
 
   // The full page, 30 rows drawn, the pointer outside the component
   async function start(page: Page): Promise<void> {
     await open(page, "/full.html");
     await expect(page.locator("table tbody tr")).toHaveCount(30);
-    await expectForcedColours(page);
     await page.mouse.move(0, 0);
   }
-  const each =
-    (page: Page) => (name: string, element: Parameters<typeof focusShown>[2]) =>
-      focusShown(page, name, element);
 
   // Every control A11Y-45 reaches by Tab, the separators included: focused and unfocused differ
   test("every control of the plain rows: focused and unfocused differ", async ({
     page,
     browserName,
-  }) => {
+  }, testInfo) => {
     await start(page);
-    await page.locator("h1").click();
-    await page.mouse.move(0, 0);
-    expect(
-      await walk(page, page.locator("main"), tabKey(browserName), {
-        indicator: false,
-        each: each(page),
-      }),
-    ).toEqual({ failures: [], missed: [] });
+    await inBoth(page, testInfo, async (forced) => {
+      await page.locator("h1").click();
+      await page.mouse.move(0, 0);
+      expect(
+        await walk(page, page.locator("main"), tabKey(browserName), {
+          indicator: false,
+          each: focusRow(page, forced),
+        }),
+      ).toEqual(NONE);
+    });
   });
 
   test("every control with the first row selected: focused and unfocused differ", async ({
     page,
     browserName,
-  }) => {
+  }, testInfo) => {
     await start(page);
     const box = page.getByRole("checkbox", { name: "Select r1", exact: true });
     await box.check();
     await expect(box).toBeChecked();
-    await page.locator("h1").click();
-    await page.mouse.move(0, 0);
-    expect(
-      await walk(page, page.locator("main"), tabKey(browserName), {
-        indicator: false,
-        each: each(page),
-      }),
-    ).toEqual({ failures: [], missed: [] });
+    await inBoth(page, testInfo, async (forced) => {
+      await page.locator("h1").click();
+      await page.mouse.move(0, 0);
+      expect(
+        await walk(page, page.locator("main"), tabKey(browserName), {
+          indicator: false,
+          each: focusRow(page, forced),
+        }),
+      ).toEqual(NONE);
+    });
   });
 
+  // The walk Tabs out of the dialog at its end, which closes it: each reading opens it
   for (const name of DIALOGS)
     test(`every control of the dialog of "${name}": focused and unfocused differ`, async ({
       page,
       browserName,
-    }) => {
+    }, testInfo) => {
       await start(page);
-      await page.getByRole("button", { name, exact: true }).focus();
-      await page.keyboard.press("Enter");
-      const dialog = page.getByRole("dialog");
-      await expect(dialog).toBeVisible();
-      await expect
-        .poll(() =>
-          dialog.evaluate((element) =>
-            element.contains(document.activeElement),
-          ),
-        )
-        .toBe(true);
-      await page.mouse.move(0, 0);
-      expect(
-        await walk(page, dialog, tabKey(browserName), {
-          indicator: false,
-          each: each(page),
-        }),
-      ).toEqual({ failures: [], missed: [] });
+      await inBoth(page, testInfo, async (forced) => {
+        await page.getByRole("button", { name, exact: true }).focus();
+        await page.keyboard.press("Enter");
+        const dialog = page.getByRole("dialog");
+        await expect(dialog).toBeVisible();
+        await expect
+          .poll(() =>
+            dialog.evaluate((element) =>
+              element.contains(document.activeElement),
+            ),
+          )
+          .toBe(true);
+        await page.mouse.move(0, 0);
+        expect(
+          await walk(page, dialog, tabKey(browserName), {
+            indicator: false,
+            each: focusRow(page, forced),
+          }),
+        ).toEqual(NONE);
+      });
     });
 
   // The region, on A11Y-07's 30-column table in a 600 px viewport, once it is a Tab stop
   test("the region of the 30-column table at 600 px: focused and unfocused differ", async ({
     page,
     browserName,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 600, height: 720 });
-    await open(page, "/table.html?cols=30");
-    await expectForcedColours(page);
-    const region = page.getByRole("region", { name: "Orders table" });
-    await expect(region).toBeVisible();
-    // The observer makes the region a Tab stop once its content overflows
-    await expect(region).toHaveAttribute("tabindex", "0");
-    await page.mouse.move(0, 0);
-    const handle = await tabTo(page, tabKey(browserName), "Orders table");
-    expect(
-      await handle.evaluate((el) => (el as Element).getAttribute("role")),
-    ).toBe("region");
-    expect(await focusShown(page, "the region", handle)).toEqual([]);
+    // The page has no heading to click, so each reading loads it again (the emulated forced colours stay on), and Tab
+    // starts from the document
+    await inBoth(page, testInfo, async (forced) => {
+      await open(page, "/table.html?cols=30");
+      if (forced) await expectForcedColours(page);
+      const region = page.getByRole("region", { name: "Orders table" });
+      await expect(region).toBeVisible();
+      // The observer makes the region a Tab stop once its content overflows
+      await expect(region).toHaveAttribute("tabindex", "0");
+      await page.mouse.move(0, 0);
+      const handle = await tabTo(page, tabKey(browserName), "Orders table");
+      expect(
+        await handle.evaluate((el) => (el as Element).getAttribute("role")),
+      ).toBe("region");
+      expect(await focusRow(page, forced)("the region", handle)).toEqual([]);
+    });
   });
 
-  // "Cancel" (status loading, 6 seconds of the page clock) and "Try again" (status stopped)
-  for (const [address, button] of [
-    ["/full.html?status=loading", "Cancel"],
-    ["/full.html?status=stopped", "Try again"],
-  ] as const)
-    test(`${address}: "${button}" focused and unfocused differ`, async ({
+  // The loading state after 6 seconds of the page clock, and the stopped state: what each draws, then its button's
+  // focus row
+  for (const { address, wait, drawn, button } of [
+    {
+      address: "/full.html?status=loading",
+      wait: 6000,
+      drawn: ["the progress indicator", "Still loading", "Cancel"],
+      button: "Cancel",
+    },
+    {
+      address: "/full.html?status=stopped",
+      wait: 0,
+      drawn: ["Try again"],
+      button: "Try again",
+    },
+  ])
+    test(`${address}: ${drawn.join(", ")} drawn; "${button}" focused and unfocused differ`, async ({
       page,
       browserName,
-    }) => {
+    }, testInfo) => {
       await openPaused(page, address);
-      if (button === "Cancel") await page.clock.runFor(6000);
-      await expect(
-        page.getByRole("button", { name: button, exact: true }),
-      ).toBeVisible();
-      await expectForcedColours(page);
-      await page.locator("h1").click();
-      await page.mouse.move(0, 0);
-      const handle = await tabTo(page, tabKey(browserName), button);
-      expect(await focusShown(page, button, handle)).toEqual([]);
+      if (wait) await page.clock.runFor(wait);
+      const shown = (name: string) =>
+        name === "the progress indicator"
+          ? page.locator("[data-sdt-progress]")
+          : name === "Still loading"
+            ? page.getByText(name, { exact: true })
+            : page.getByRole("button", { name, exact: true });
+      await inBoth(page, testInfo, async (forced) => {
+        await page.mouse.move(0, 0);
+        for (const name of drawn)
+          if (forced) await expectDrawn(shown(name), name);
+          else await expectPainted(shown(name), name);
+        await page.locator("h1").click();
+        await page.mouse.move(0, 0);
+        const handle = await tabTo(page, tabKey(browserName), button);
+        expect(await focusRow(page, forced)(button, handle)).toEqual([]);
+      });
     });
 
-  // A row box: unchecked, checked and, for the header box, mixed differ pairwise
+  // A row box: unchecked, checked and, for the header box, mixed differ pairwise. Each reading leaves both unchecked
   test("the header box and a row box: unchecked, checked and mixed differ pairwise", async ({
     page,
-  }) => {
+  }, testInfo) => {
     await start(page);
     const header = page.getByRole("checkbox", {
       name: "Select all rows on this page",
@@ -164,30 +210,47 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
           ]),
         )
         .toEqual([checked, mixed]);
-    await expectStatesDiffer(header, "the header box", [
-      ["unchecked", () => shows(header, false)],
-      [
-        "mixed",
-        async () => (
-          await row.press("Space"),
-          await shows(header, false, true)
-        ),
-      ],
-      [
-        "checked",
-        async () => (await header.press("Space"), await shows(header, true)),
-      ],
-    ]);
-    // The header box cleared the rows again, and the first row's box is the one differing pair
-    await header.press("Space");
-    await shows(header, false);
-    await expectStatesDiffer(row, "the row box", [
-      ["unchecked", () => shows(row, false)],
-      [
-        "checked",
-        async () => (await row.press("Space"), await shows(row, true)),
-      ],
-    ]);
+    await inBoth(page, testInfo, async (forced) => {
+      await expectStatesDiffer(
+        header,
+        "the header box",
+        [
+          ["unchecked", () => shows(header, false)],
+          [
+            "mixed",
+            async () => (
+              await row.press("Space"),
+              await shows(header, false, true)
+            ),
+          ],
+          [
+            "checked",
+            async () => (
+              await header.press("Space"),
+              await shows(header, true)
+            ),
+          ],
+        ],
+        forced,
+      );
+      // The header box cleared the rows again, and the first row's box is the one differing pair
+      await header.press("Space");
+      await shows(header, false);
+      await expectStatesDiffer(
+        row,
+        "the row box",
+        [
+          ["unchecked", () => shows(row, false)],
+          [
+            "checked",
+            async () => (await row.press("Space"), await shows(row, true)),
+          ],
+        ],
+        forced,
+      );
+      await row.press("Space");
+      await shows(row, false);
+    });
   });
 
   // The mark of a sort of one column, and the mark of a sort with rank "2": ascending and descending differ. The header
@@ -196,14 +259,16 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
     { title: "the one-column sort mark", lead: [] },
     { title: "the rank-2 sort mark", lead: ["Name"] },
   ])
-    test(`${title}: ascending and descending differ`, async ({ page }) => {
+    test(`${title}: ascending and descending differ`, async ({
+      page,
+    }, testInfo) => {
       await start(page);
       const label = lead.length ? "Code" : "Name";
       const header = page.getByRole("columnheader", { name: label });
       const sorter = header.getByRole("button", { name: label, exact: true });
       const mark = header.locator("[data-sdt-direction]");
       // Sorts by the lead columns, then presses the sort button of `label`; a second press (with Shift in a sort of
-      // more columns) turns it to descending
+      // more columns) turns it to descending, a third to unsorted
       for (const name of lead)
         await page
           .getByRole("columnheader", { name })
@@ -220,83 +285,59 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
           `could not check: ${label}'s mark is not ${direction}`,
         ).toHaveAttribute("data-sdt-direction", direction);
       };
-      await press("asc");
-      await expect(
-        mark,
-        "could not check: the mark is not the expected one",
-      ).toHaveText(lead.length ? "2" : "");
-      const clip = await clipOf(page, header);
-      const asc = await shot(page, clip);
-      await press("desc");
-      const desc = await shot(page, clip);
-      expect(asc.equals(desc), "ascending and descending look the same").toBe(
-        false,
-      );
-      // The planted break: the mark's own drawing taken away (its class, so the stylesheet draws no triangle, and its
-      // text) and the direction drawn by a box-shadow above or below the empty mark
-      const marked = async (offset: string) => {
-        const handle = await mark.elementHandle();
-        if (!handle) throw new Error("could not check: no sort mark");
-        await handle.evaluate((el) => el.removeAttribute("class"));
-        await style(handle, {
-          "font-size": "0",
-          display: "inline-block",
-          "inline-size": "8px",
-          "block-size": "8px",
-          "box-shadow": `0 ${offset} 0 0 rgb(255, 0, 0)`,
-        });
-        return shot(page, clip);
-      };
-      const brokenDesc = await marked("3px");
-      // Descending turns to unsorted, then to ascending
-      await step();
-      await press("asc");
-      const brokenAsc = await marked("-3px");
-      expect(
-        brokenAsc.equals(brokenDesc),
-        "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
-      ).toBe(true);
+      await inBoth(page, testInfo, async (forced) => {
+        // The first reading starts unsorted; the second from descending, which a press turns to unsorted
+        if (forced) await step();
+        await press("asc");
+        await expect(
+          mark,
+          "could not check: the mark is not the expected one",
+        ).toHaveText(lead.length ? "2" : "");
+        const clip = await clipOf(page, header);
+        const asc = await shot(page, clip);
+        await press("desc");
+        const desc = await shot(page, clip);
+        expect(asc.equals(desc), "ascending and descending look the same").toBe(
+          false,
+        );
+        if (!forced) return;
+        // The planted break: the mark's own drawing taken away (its class, so the stylesheet draws no triangle, and
+        // its text) and the direction drawn by a box-shadow above or below the empty mark
+        const marked = async (offset: string) => {
+          const handle = await mark.elementHandle();
+          if (!handle) throw new Error("could not check: no sort mark");
+          await handle.evaluate((el) => el.removeAttribute("class"));
+          await style(handle, {
+            "font-size": "0",
+            display: "inline-block",
+            "inline-size": "8px",
+            "block-size": "8px",
+            "box-shadow": `0 ${offset} 0 0 rgb(255, 0, 0)`,
+          });
+          return shot(page, clip);
+        };
+        const brokenDesc = await marked("3px");
+        // Descending turns to unsorted, then to ascending
+        await step();
+        await press("asc");
+        const brokenAsc = await marked("-3px");
+        expect(
+          brokenAsc.equals(brokenDesc),
+          "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
+        ).toBe(true);
+      });
     });
 
   // A column separator: drawn (its line is a pseudo-element's border)
-  test("a column separator is drawn", async ({ page }) => {
+  test("a column separator is drawn", async ({ page }, testInfo) => {
     await start(page);
-    await expectDrawn(
-      page.getByRole("separator", { name: "Code width", exact: true }),
-      "Code's separator",
-      true,
-    );
-  });
-
-  // The progress indicator, "Still loading" and "Cancel", after 6 seconds of loading
-  test("/full.html?status=loading after 6 seconds: the progress indicator, Still loading and Cancel are drawn", async ({
-    page,
-  }) => {
-    await openPaused(page, "/full.html?status=loading");
-    await page.clock.runFor(6000);
-    await expectForcedColours(page);
-    await page.mouse.move(0, 0);
-    await expectDrawn(
-      page.locator("[data-sdt-progress]"),
-      "the progress indicator",
-    );
-    await expectDrawn(
-      page.getByText("Still loading", { exact: true }),
-      "Still loading",
-    );
-    await expectDrawn(
-      page.getByRole("button", { name: "Cancel", exact: true }),
-      "Cancel",
-    );
-  });
-
-  test("/full.html?status=stopped: Try again is drawn", async ({ page }) => {
-    await openPaused(page, "/full.html?status=stopped");
-    await expectForcedColours(page);
-    await page.mouse.move(0, 0);
-    await expectDrawn(
-      page.getByRole("button", { name: "Try again", exact: true }),
-      "Try again",
-    );
+    const separator = page.getByRole("separator", {
+      name: "Code width",
+      exact: true,
+    });
+    await inBoth(page, testInfo, async (forced) => {
+      if (forced) await expectDrawn(separator, "Code's separator", true);
+      else await expectPainted(separator, "Code's separator");
+    });
   });
 });

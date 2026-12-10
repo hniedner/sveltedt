@@ -3,30 +3,15 @@ import { defineConfig, devices } from "@playwright/test";
 // The real-browser layer (spec/site.md): the site's build served by its own server on its one address, in the three
 // engines (the browser step runs these three names; the chromium, firefox and webkit steps one each). A test that
 // needs another setting (reduced motion, say) sets it for its describe with `test.use`, in each of the three engines.
-// Chromium's forced-colours emulation is the only one that paints (A11Y-11's stated limits: Firefox's flips the media
-// query only, WebKit has none, headed branded Chrome leaves the paint unchanged), so its spec runs in Chromium alone
-const FORCED_ONLY_IN_CHROMIUM = ["**/full-forced.spec.ts"];
 const ENGINES = [
   { name: "chromium", use: devices["Desktop Chrome"] },
-  {
-    name: "firefox",
-    use: devices["Desktop Firefox"],
-    testIgnore: FORCED_ONLY_IN_CHROMIUM,
-  },
-  {
-    name: "webkit",
-    use: devices["Desktop Safari"],
-    testIgnore: FORCED_ONLY_IN_CHROMIUM,
-  },
+  { name: "firefox", use: devices["Desktop Firefox"] },
+  { name: "webkit", use: devices["Desktop Safari"] },
 ];
 // The shipped Chrome, installed on the machine (PRD-E1): CI's branded step runs this name. Run the specs through
 // check-repo's steps, which pick the projects; a bare `playwright test` also needs Chrome installed.
 const BRANDED = [
-  {
-    name: "chrome",
-    use: { ...devices["Desktop Chrome"], channel: "chrome" },
-    testIgnore: FORCED_ONLY_IN_CHROMIUM,
-  },
+  { name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
 ];
 
 // SDT_SITE_ONLY=1 (#475): only the site's server, for a local run of one spec; the consumer's spec and its servers
