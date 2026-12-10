@@ -243,9 +243,9 @@
 }
 
 /* A selected row's surface and text (THEME-41), after the hover rule, which it ties with, so it wins on the row under
-   the pointer. No-token: a mix of CanvasText into Canvas, as the stripe and the hover (forced colours give the cells
-   Canvas by the rule below); not Highlight, which is translucent in Chromium and WebKit and in Firefox's dark scheme (MEASURED: a mix of it is
-   not opaque), and which colours the text the user selects in the row */
+   the pointer. No-token: a mix of CanvasText into Canvas, as the stripe and the hover (forced colours give the rows
+   Canvas by the rule below); not Highlight, which is translucent in Chromium and WebKit and in Firefox's dark scheme
+   (MEASURED: a mix of it is not opaque), and which colours the text the user selects in the row */
 /* @spec("THEME-41") */
 :where(.sdt-table > tbody) > tr:where(.sdt-selected) {
   background-color: var(
@@ -298,15 +298,23 @@
   background-color: inherit;
 }
 
-/* Forced colours: every body row and cell shows Canvas, after the surface rules above, which they tie with, and over a
-   sticky cell's weightless inherit (STK-18). Without it the engines differ: Chrome and Edge reset the stripe, hover,
-   sorted and selected surfaces, Firefox keeps their mixes of system colours (MEASURED under a Windows contrast
-   theme), so a selected row's box would sit on a surface of its own. States keep their own marks (THEME-45) */
+/* Forced colours: every body row shows Canvas with CanvasText, and its cells take the row's surface again, after the
+   surface rules above, which they tie with, and over a sticky cell's weightless inherit (STK-18). Without it the
+   engines differ: Chrome and Edge reset the stripe, hover, sorted and selected surfaces, Firefox keeps their mixes of
+   system colours (MEASURED under a Windows contrast theme), so a selected row's box would sit on a surface of its own.
+   The text colour goes with the surface, so a table under `forced-color-adjust: none` never puts a token's text on
+   the system's Canvas. An application's row or cell class still wins (THEME-11); states keep their own marks
+   (THEME-45) */
 @media (forced-colors: active) {
   /* @spec("THEME-41") */
-  :where(.sdt-table > tbody) > tr,
-  :where(.sdt-table > tbody > tr) > :is(td, th) {
+  :where(.sdt-table > tbody) > tr {
     background-color: Canvas;
+    color: CanvasText;
+  }
+
+  /* @spec("THEME-41") */
+  :where(.sdt-table > tbody > tr) > :is(td, th) {
+    background-color: inherit;
   }
 }
 

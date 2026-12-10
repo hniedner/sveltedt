@@ -286,44 +286,93 @@ test.describe("THEME-41", () => {
       expect(surface).not.toBe(selected);
     });
 
-  // Forced colours: the stylesheet gives every body cell Canvas, as Chrome and Edge reset the surfaces by themselves;
-  // Firefox keeps a mix of system colours, under a real Windows contrast theme too (MEASURED, #720's Windows run). In
-  // every engine the four cells first show their own surfaces, not Canvas; the emulation flips the media query in
-  // Chromium and Firefox, and WebKit has none, so its test ends there
-  test("forced colours, the no-token view: a striped, a selected, a sorted and a hovered cell show Canvas", async ({
-    page,
-    browserName,
-  }) => {
-    await open(page, "/full.html?tokens=none&orderColumn");
-    await sortBy(page, "Name");
-    const rows = bodyRows(page);
-    await rows.nth(1).getByRole("checkbox").click();
-    const cells: [string, Locator][] = [
-      ["the striped", cell(rows.nth(0), "code")],
-      ["the selected", cell(rows.nth(1), "code")],
-      ["the sorted", cell(rows.nth(2), "name")],
-      ["the hovered", cell(rows.nth(3), "code")],
-    ];
-    const read = async () => {
-      await overRow(rows.nth(3));
-      const canvas = await computed(page, "Canvas");
-      return Promise.all(
-        cells.map(async ([name, target]) => ({
-          name,
-          background: await backgroundOf(target),
-          canvas,
-        })),
-      );
-    };
-    for (const { name, background, canvas } of await read())
-      expect(background, `${name} cell's own surface`).not.toBe(canvas);
-    if (browserName === "webkit") return;
+  // Forced colours: the stylesheet gives every body row Canvas with CanvasText, and its cells the row's surface, as
+  // Chrome and Edge reset the surfaces by themselves; Firefox keeps a mix of system colours, under a real Windows
+  // contrast theme too (MEASURED, #720's Windows run). In every engine the four cells first show their own surfaces;
+  // the emulation flips the media query in Chromium and Firefox, and WebKit has none, so its test ends there. Stated
+  // limit: Chromium resets the surfaces without the rule, so only Firefox's run can fail on its absence, and Firefox's
+  // emulation proves the cascade, not its paint (the Windows run proves that)
+  const forcedOn = async (page: Page) => {
     await page.emulateMedia({ forcedColors: "active" });
     expect(
       await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
       "could not check: forced colours is not on",
     ).toBe(true);
-    for (const { name, background, canvas } of await read())
-      expect(background, `${name} cell under forced colours`).toBe(canvas);
+  };
+  // Sorted by Name, the second row selected, the pointer over the fourth: the Code cells of the first (striped), the
+  // second (selected) and the fourth (hovered) rows, and the third row's Name cell (rank 1 over its stripe)
+  async function fourCells(page: Page, url: string) {
+    await open(page, url);
+    await sortBy(page, "Name");
+    const rows = bodyRows(page);
+    await rows.nth(1).getByRole("checkbox").click();
+    const cells = {
+      striped: cell(rows.nth(0), "code"),
+      selected: cell(rows.nth(1), "code"),
+      sorted: cell(rows.nth(2), "name"),
+      hovered: cell(rows.nth(3), "code"),
+    };
+    return async () => {
+      await overRow(rows.nth(3));
+      return Promise.all(
+        Object.entries(cells).map(async ([name, target]) => ({
+          name,
+          background: await backgroundOf(target),
+          colour: await colourOf(target),
+        })),
+      );
+    };
+  }
+  const expectCanvas = async (
+    page: Page,
+    read: Awaited<ReturnType<typeof fourCells>>,
+  ) => {
+    const canvas = await computed(page, "Canvas");
+    const text = await computed(page, "CanvasText");
+    for (const { name, background, colour } of await read()) {
+      expect(background, `the ${name} cell under forced colours`).toBe(canvas);
+      expect(colour, `the ${name} cell's text under forced colours`).toBe(text);
+    }
+  };
+
+  test("forced colours, the no-token view: a striped, a selected, a sorted and a hovered cell show Canvas", async ({
+    page,
+    browserName,
+  }) => {
+    const read = await fourCells(page, "/full.html?tokens=none&orderColumn");
+    const own = {
+      striped: await computed(page, NO_TOKEN.stripe),
+      selected: await computed(page, NO_TOKEN.selected),
+      sorted: await computed(page, NO_TOKEN.ranks[0]),
+      hovered: await computed(page, NO_TOKEN.hover),
+    } as Record<string, string>;
+    for (const { name, background } of await read())
+      expect(background, `the ${name} cell's own surface`).toBe(own[name]);
+    if (browserName === "webkit") return;
+    await forcedOn(page);
+    await expectCanvas(page, read);
+  });
+
+  // A page that opts its table out of forced colours (`forced-color-adjust: none`, inherited) keeps the token surfaces
+  // without the rule; with it each cell's text goes with the Canvas it shows, never a token's text on the system's
+  test("forced colours under forced-color-adjust none, the example tokens: the four cells show Canvas with CanvasText", async ({
+    page,
+    browserName,
+  }) => {
+    const read = await fourCells(page, "/full.html?orderColumn");
+    const own = {
+      striped: await computed(page, value("--sdt-stripe")),
+      selected: await computed(page, value("--sdt-selected")),
+      sorted: await computed(page, value("--sdt-sorted-1")),
+      hovered: await computed(page, value("--sdt-hover")),
+    } as Record<string, string>;
+    for (const { name, background } of await read())
+      expect(background, `the ${name} cell's own surface`).toBe(own[name]);
+    if (browserName === "webkit") return;
+    await page.evaluate(() =>
+      document.documentElement.style.setProperty("forced-color-adjust", "none"),
+    );
+    await forcedOn(page);
+    await expectCanvas(page, read);
   });
 });

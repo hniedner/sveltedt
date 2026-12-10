@@ -6467,7 +6467,8 @@ one).
 - Traces: PRD-T4, PRD-A12.
 
 **THEME-41** Each body cell of a data row MUST show exactly one opaque surface: the first that applies of the selected
-surface, the hover surface, the sorted-column surface of its rank, the stripe and the surface.
+surface, the hover surface, the sorted-column surface of its rank, the stripe and the surface; under forced colours,
+`Canvas` with `CanvasText` text.
 - Examples (the test runs every row in the light view with `striped`, `hover` and `orderColumn` on, sorted by Name; in a
   desktop context without touch; r1 is on a striped place; the test first asserts that the values of the surface, the
   stripe, rank 1, hover, the selected surface, body text and selected text colours differ pairwise; each cell's computed
@@ -6493,12 +6494,14 @@ surface, the hover surface, the sorted-column surface of its rank, the stripe an
   The ranks lie between the stripe and the hover surface, so the pointer never weakens a sorted cell's tint, the outcome
   DataTables' added shades have (DEP-48).
 
-  Under forced colours every body cell's surface is `Canvas`: in the no-token view, sorted by Name, with the second row
-  selected and the pointer over the fourth, the first row's Code cell (striped), the second's (selected), the third's
-  Name cell (sorted) and the fourth's Code cell (hovered) each first show a surface other than `Canvas`, and under
-  forced colours each computes to `Canvas`. Stated limit: the emulation flips the media query in Chromium and Firefox,
-  and WebKit has none; under a real Windows contrast theme windows/contrast.ts holds the row boxes these surfaces sit
-  behind.
+  Under forced colours every body cell shows `Canvas` with `CanvasText` text: in the no-token view, sorted by Name,
+  with the second row selected and the pointer over the fourth, the first row's Code cell first shows the stripe, the
+  second's the selected surface, the third's Name cell rank 1 and the fourth's Code cell the hover surface, and under
+  forced colours each shows `Canvas` with `CanvasText`; the same with the example tokens and `forced-color-adjust:
+  none` on the page, so no token's text is left on the system's `Canvas`. Stated limits: the emulation flips the
+  media query in Chromium and Firefox, and WebKit has none; Chromium resets the surfaces without the rule, so on the
+  surfaces only Firefox's run fails without it, and it proves the cascade, not the paint; the paint under a real Windows contrast
+  theme is proved by windows/contrast.ts, whose row boxes' planted break sits on these surfaces.
 - Reason: DataTables paints the selected surface over hover, the sorted column and stripes (FETCHED 2026-11-19, the
   DataTables 2.3.2 stylesheet; the PRD's class names are those of 3.1.5), but as translucent tints that add up; one opaque token per cell lets the token pairs
   decide contrast (PRD-A12, DEP-48). Under forced colours the engines differ without a rule (Firefox keeps the
