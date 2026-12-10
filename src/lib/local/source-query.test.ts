@@ -103,6 +103,17 @@ describe("LOCAL-52", () => {
     await tick();
     expect(watch).toHaveBeenCalledTimes(2);
   });
+  it("gives the same object for a write whose offset past the total starts at the page held", async () => {
+    const { probe, onerror } = mount();
+    const before = probe.source().query;
+    const rowsBefore = probe.source().table.rows;
+    expect(before).toEqual(full({ limit: 10 }));
+    await write(probe, { offset: 30, limit: 10 });
+    expect(onerror).not.toHaveBeenCalled();
+    expect(ids()).toEqual(range(0, 9));
+    expect(probe.source().query).toBe(before);
+    expect(probe.source().table.rows).toBe(rowsBefore);
+  });
   it("gives the same object after a refused intent", async () => {
     const { probe, onerror } = mount();
     const before = probe.source().query;
@@ -379,6 +390,15 @@ describe("LOCAL-55", () => {
     expect(onerror).toHaveBeenCalledTimes(1);
     expect(probe.source().table.status).toBe("failed");
   });
+  it("does nothing for the query held when its two sort entries are of their type but failed: reported once", async () => {
+    const created = { sort: [idDesc, objAsc], limit: 10 };
+    const { probe, onerror } = mount({ query: created });
+    expect(probe.source().query).toEqual(full(created));
+    expect(onerror).toHaveBeenCalledTimes(1);
+    await write(probe, created);
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(probe.source().table.status).toBe("failed");
+  });
   it("answers the query held when it fails again: the limit 0 is reported once more", async () => {
     const created = { limit: 0 };
     const { probe, onerror } = mount({ query: created });
@@ -428,6 +448,7 @@ describe("LOCAL-35, a reset after a write over a failed creation", () => {
   it.each([
     ["a text", "name"],
     ["one naming a column twice", [idDesc, { id: "id", direction: "asc" }]],
+    ["one with an entry of its type and one not", [idDesc, { id: "obj" }]],
   ])(
     "shows the first page for an initial sort that is %s, the sort restored being none, with no onerror after creation's",
     async (_sort, sort) => {
