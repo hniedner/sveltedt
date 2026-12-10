@@ -35,7 +35,7 @@ export const release: Release = {
         {
           label: "The selection page, without resizable columns",
           href: "/select.html",
-          shows: "Selection and child rows",
+          shows: "Go Beta",
         },
       ],
     },
