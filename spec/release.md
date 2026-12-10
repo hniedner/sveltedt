@@ -537,6 +537,7 @@ fails.
   | no base, `feat`, the task script marks no row | the NVDA lines name N15 | finding |
   | no base, `feat`, the task script marks N12 and N15 | the NVDA lines name `N12 (#753), N15 (#753)` | `0.1.0`; in the other order, a finding |
   | no base, `feat` | the task script removed, or unreadable | could not check (exit 3), naming the file |
+  | no base, `feat`, the task script removed | every pair `not run, <reason>` | `0.1.0` (no run line reads it) |
   | no base, `feat` | an NVDA line wrapped onto an indented second line | `0.1.0` |
 - Reason: PRD-S7 and PRD-K3: a release's notes say in words what changed, what an upgrade costs and which
   vulnerabilities it fixes (OpenSSF `release_notes`, `release_notes_vulns`); a generated list alone does not. Checking

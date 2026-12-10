@@ -213,6 +213,17 @@ const VARIANTS: Record<string, string | null> = {
     "None.",
     readers([...PAIRS, "", "More words after the list."]),
   ),
+  rdAllNotRun: section(
+    GOOD_WHAT,
+    "None.",
+    "None.",
+    readers([
+      ...["Firefox", "Chrome", "Edge"].map(
+        (b) => `- NVDA with ${b}: not run, the job failed in ${LINK}.`,
+      ),
+      VOICEOVER,
+    ]),
+  ),
   rdEmpty: `${three(GOOD_WHAT, "None.", "None.")}\n## Screen readers\n`,
   preamble: `Intro line.\n\n${section(GOOD_WHAT, "None.", "None.")}`,
   secNothing: section(GOOD_WHAT, "None.", "Nothing to report."),
@@ -800,6 +811,11 @@ const TAG_FINDINGS: [string, string, Finding][] = [
     /VoiceOver with Safari: the line must say "not run, <reason>"/,
   ],
   [
+    "pairs out of order while the task script is gone: the shape finding comes first",
+    "chore: start; tasks gone; feat: a; summary rdOrder",
+    /not NVDA with Chrome, NVDA with Firefox, NVDA with Edge, VoiceOver with Safari$/,
+  ],
+  [
     "run lines without the tail while the task script marks N15",
     "chore: start; tasks N15; feat: a",
     /NVDA with Firefox: the line must name "rows not run: N15 \(#753\)".*not "none"/,
@@ -848,8 +864,8 @@ for (const [name, history, reason] of TAG_FINDINGS)
 
 // A task script the run lines cannot be held to stops the release: could not check (exit 3), the file named
 for (const [name, tasks, reason] of [
-  ["removed", "gone", /not exist|does not exist|exists on disk, but not in/],
-  ["unreadable", "broken", /not 7 cells|outside backticks|the table has/],
+  ["removed", "gone", /does not exist in 'HEAD'/],
+  ["unreadable", "broken", /N1: text outside backticks/],
 ] as const)
   test(`REL-09: a task script ${name} at HEAD, with run lines in Screen readers, could not be checked (exit 3)`, () => {
     const r = run(`chore: start; tasks ${tasks}; feat: a`);
@@ -944,6 +960,12 @@ const TAG_PASSES: [string, string, string, string][] = [
   [
     "Screen readers naming two rows the task script marks, in its order",
     "chore: start; tasks N12+N15; feat: a; summary rdTwoMarks",
+    "",
+    "0.1.0",
+  ],
+  [
+    "every pair not run: the task script is not read, so one that is gone stops nothing",
+    "chore: start; tasks gone; feat: a; summary rdAllNotRun",
     "",
     "0.1.0",
   ],

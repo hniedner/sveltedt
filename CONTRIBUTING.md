@@ -158,9 +158,9 @@ holds exactly four sections:
   - VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).
   ```
 
-  Take the run: the releasing pull request's own Windows run when it ran (on a pull request into `main` or a `feat/`
-  branch whose change touches a path in the `paths` of `.github/workflows/windows.yml`; a later commit that changes
-  only the release summary does not run it again), otherwise the last run on `main` whose three `nvda` jobs passed.
+  Take the run: the releasing pull request's latest Windows run when it has one (it runs on a pull request into `main`
+  or a `feat/` branch whose change touches a path in the `paths` of `.github/workflows/windows.yml`, again on each
+  push), otherwise the last run on `main` whose three `nvda` jobs passed. Replace `<id>` with that run's id.
   Copy from each `nvda` job's log, which prints every test's record: `nvda` is `<Guidepup build>-<NVDA version>`, and
   the line takes the NVDA version after the hyphen; `browser`, `windows` and `image` as they are. `rows not run` names
   every row the [task script](docs/screen-reader-tasks.md) marks `not run: #N`, with its issue, in the table's order,
