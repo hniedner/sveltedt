@@ -1046,17 +1046,8 @@
   gap: 0.5rem;
 }
 
-/* @spec("COL-40") */
-:where(.sdt-option) > .sdt-button {
-  min-block-size: 24px;
-  padding: 0.125rem 0.5rem;
-  font-size: 0.875em;
-}
-
-/* A chooser entry's line of step buttons and "More actions", and the line that opens, each at the dialog's inline end,
-   wrapping where the dialog is narrow (COL-42) */
+/* The line "More actions" opens, at the dialog's inline end, wrapping where the dialog is narrow (COL-42) */
 /* @spec("COL-42") */
-.sdt-moves,
 .sdt-sizes {
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -1067,6 +1058,60 @@
 .sdt-button:where([aria-disabled="true"]) {
   color: var(--sdt-control-disabled, GrayText);
   border-color: var(--sdt-control-disabled, GrayText);
+}
+
+/* A chooser button shows its glyph in a 24 px box, whole whatever a host's padding or line height (A11Y-39), muted
+   and with no border until in use, as a grip's mark (COL-13) and a filter button's border (THEME-51). After the rule
+   above, which these tie with */
+/* @spec("COL-43") */
+:where(.sdt-option) > .sdt-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+  border-color: transparent;
+}
+
+/* Full, with the controls' border, under the pointer where it can hover and with focus, unless it cannot act */
+@media (hover: hover) {
+  /* @spec("COL-43") */
+  :where(.sdt-option) > .sdt-button:where(:not([aria-disabled="true"]):hover) {
+    color: inherit;
+    border-color: var(
+      --sdt-control-border,
+      color-mix(in srgb, CanvasText 55%, Canvas)
+    );
+  }
+}
+
+/* @spec("COL-43") */
+:where(.sdt-option) > .sdt-button:where(:not([aria-disabled="true"]):focus) {
+  color: inherit;
+  border-color: var(
+    --sdt-control-border,
+    color-mix(in srgb, CanvasText 55%, Canvas)
+  );
+}
+
+/* The open "More actions" keeps its border, its state beyond aria-expanded */
+/* @spec("COL-43") */
+:where(.sdt-option) > .sdt-button:where([aria-expanded="true"]) {
+  border-color: var(
+    --sdt-control-border,
+    color-mix(in srgb, CanvasText 55%, Canvas)
+  );
+}
+
+/* One that cannot act: the disabled colour at half opacity, since the muted one is near it, and no border */
+/* @spec("COL-43") */
+:where(.sdt-option) > .sdt-button:where([aria-disabled="true"]) {
+  color: var(--sdt-control-disabled, GrayText);
+  border-color: transparent;
+  opacity: 0.5;
 }
 
 /* The pager's line (PRD-T17): the page-size select and the information at its start, the buttons at its end, set

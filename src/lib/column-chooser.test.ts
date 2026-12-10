@@ -898,7 +898,9 @@ const sized = (name: number, rest: object = {}): DataTableColumnState =>
 const widthButtons = (table: Table) =>
   within(dialogOf(table))
     .queryAllByRole("button", { hidden: true })
-    .filter((element) => /^(Narrower|Wider) /.test(element.textContent ?? ""));
+    .filter((element) =>
+      /^(Narrower|Wider) /.test((element.textContent ?? "").trim()),
+    );
 const sizeButton = (table: Table, name: string) => lineButton(table, name);
 
 describe("COL-21, the chooser holds no Narrower or Wider while the columns are not resizable", () => {
@@ -924,7 +926,9 @@ describe("COL-21, the chooser holds no Narrower or Wider while the columns are n
     const found: string[] = [];
     await eachLine(table, ["Name", "Code", "Date"], (label) => {
       found.push(
-        ...widthButtons(table).map((element) => element.textContent ?? ""),
+        ...widthButtons(table).map((element) =>
+          (element.textContent ?? "").trim(),
+        ),
       );
       expect(lineNames(table, label)).toEqual([
         `Move to start ${label}`,

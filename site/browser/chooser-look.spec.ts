@@ -364,7 +364,9 @@ test.describe("COL-40, the chooser's look", () => {
       // entry holds below do not move the next entry's places
       let top = absolute ? origin.y : 0;
       return [...dialog.querySelectorAll("input, label, button")]
-        .filter((el) => !/^(Narrower|Wider) /.test(el.textContent ?? ""))
+        .filter(
+          (el) => !/^(Narrower|Wider) /.test((el.textContent ?? "").trim()),
+        )
         .map((element) => {
           const at = element.getBoundingClientRect();
           if (!absolute && element.matches("label")) top = at.y;

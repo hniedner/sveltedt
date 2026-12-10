@@ -950,7 +950,7 @@ test.describe("THEME-16", () => {
       await expectEach(
         buttons,
         // THEME-10's region values and `appearance`, with the box COL-43 sets whole in place of the font row
-        box("inline-flex", ["0px"], ["0px"], LINE, {
+        box("flex", ["0px"], ["0px"], LINE, {
           appearance: "none",
           "align-items": "center",
           "justify-content": "center",

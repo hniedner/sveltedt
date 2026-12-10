@@ -5,8 +5,8 @@
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import {
   chooser,
-  columnsButton,
   lineButton,
+  openChooser,
   pressMore,
   set,
 } from "./columns-page.ts";
@@ -34,20 +34,8 @@ async function start(page: Page, scheme?: string) {
     await page.evaluate((value) => {
       document.documentElement.style.colorScheme = value;
     }, scheme);
-  await columnsButton(page).click();
-  await expect(
-    chooser(page),
-    "could not check: the chooser is not open",
-  ).toHaveCount(1);
-  await expect(
-    chooser(page).locator("input:focus"),
-    "could not check: the chooser gave no box focus",
-  ).toHaveCount(1);
+  await openChooser(page);
   await pressMore(page, "Code");
-  await expect(
-    chooser(page).getByRole("button"),
-    "could not check: Code's entry does not show seven buttons",
-  ).toHaveCount(3 * 3 + 4);
   await outside(page);
 }
 // The pointer at the page's corner and focus on the dialog
@@ -84,98 +72,112 @@ const styleOf = (button: Locator) =>
   });
 const sides = (colour: string): string[] => Array<string>(4).fill(colour);
 // The values retry until they hold: a state the press or the pointer set shows on the next frame
-const expectStyle = (
+const expectStyle = async (
   button: Locator,
   expected: { color: string; border: string; opacity?: string },
-) =>
-  expect
-    .poll(() => styleOf(button), { message: "the button's colours" })
+) => {
+  const name = await button.getAttribute("title");
+  await expect
+    .poll(() => styleOf(button), { message: `${name ?? "a button"}'s colours` })
     .toEqual({
       color: expected.color,
       border: sides(expected.border),
       opacity: expected.opacity ?? "1",
     });
+};
 // The dialog's text colour, which a button in use takes (COL-13's full)
 const full = (page: Page) =>
   chooser(page).evaluate((dialog) => getComputedStyle(dialog).color);
 
 // @spec("COL-43")
 test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 by 24 box, muted until in use", () => {
-  for (const words of SEVEN) {
-    const name = `${words} Code`;
-
-    test(`${name}: one aria-hidden svg and no visible words`, async ({
-      page,
-    }) => {
-      await start(page);
-      const button = await lineButton(page, name);
-      const svg = button.locator("svg");
-      await expect(svg).toHaveCount(1);
-      await expect(svg).toHaveAttribute("aria-hidden", "true");
-      await expect(svg).toHaveAttribute("focusable", "false");
-      // Each text node lies in an element clipped to at most 1 by 1 CSS px
-      const sizes = await button.evaluate((element) => {
-        const found: { width: number; height: number }[] = [];
-        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  // Each of Code's buttons as the page draws it, by its words and label (its hidden text, which is its name)
+  const codeButtons = (page: Page) =>
+    chooser(page).evaluate((dialog) =>
+      [...dialog.querySelectorAll("button")].flatMap((button) => {
+        const name = (button.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (!name.endsWith(" Code")) return [];
+        const svgs = button.querySelectorAll("svg");
+        const own = button.getBoundingClientRect();
+        const glyph = svgs[0]?.getBoundingClientRect();
+        // Each text node's element clipped to at most 1 by 1 CSS px
+        const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+        let wordsShow = false;
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if ((node.textContent ?? "").trim() === "") continue;
-          const { width, height } = (
-            node.parentElement as Element
-          ).getBoundingClientRect();
-          found.push({ width, height });
+          const at = node.parentElement?.getBoundingClientRect();
+          if ((node.textContent ?? "").trim() !== "" && at)
+            wordsShow ||= at.width > 1 || at.height > 1;
         }
-        return found;
-      });
-      for (const { width, height } of sizes) {
-        expect(width, "a word is visible").toBeLessThanOrEqual(1);
-        expect(height, "a word is visible").toBeLessThanOrEqual(1);
-      }
-    });
+        return [
+          {
+            name,
+            glyph: [
+              svgs.length,
+              svgs[0]?.getAttribute("aria-hidden"),
+              svgs[0]?.getAttribute("focusable"),
+              wordsShow,
+            ],
+            box: [
+              own.width,
+              own.height,
+              glyph !== undefined &&
+                Math.abs(own.x + own.width / 2 - glyph.x - glyph.width / 2) <=
+                  1 &&
+                Math.abs(own.y + own.height / 2 - glyph.y - glyph.height / 2) <=
+                  1,
+            ],
+          },
+        ];
+      }),
+    );
+  const NAMES = SEVEN.map((words) => `${words} Code`);
 
-    test(`${name}: its title equals its accessible name`, async ({ page }) => {
-      await start(page);
+  test("each of Code's seven buttons: one aria-hidden svg and no visible words", async ({
+    page,
+  }) => {
+    await start(page);
+    expect(
+      (await codeButtons(page)).map(({ name, glyph }) => [name, ...glyph]),
+    ).toEqual(NAMES.map((name) => [name, 1, "true", "false", false]));
+  });
+
+  test("each of Code's seven buttons: a box of 24 by 24 CSS px with its glyph centred", async ({
+    page,
+  }) => {
+    await start(page);
+    expect(
+      (await codeButtons(page)).map(({ name, box }) => [name, ...box]),
+    ).toEqual(NAMES.map((name) => [name, 24, 24, true]));
+  });
+
+  test("each of Code's seven buttons: its title equals its accessible name", async ({
+    page,
+  }) => {
+    await start(page);
+    for (const name of NAMES)
       // lineButton finds it by its role and name
-      await expect(await lineButton(page, name)).toHaveAttribute("title", name);
-    });
-
-    test(`${name}: a box of 24 by 24 CSS px with its glyph centred`, async ({
-      page,
-    }) => {
-      await start(page);
-      const button = await lineButton(page, name);
-      await expect(button.locator("svg")).toHaveCount(1);
-      const [own, glyph] = await Promise.all([
-        button.boundingBox(),
-        button.locator("svg").boundingBox(),
-      ]);
-      if (own === null || glyph === null)
-        throw new Error("could not check: no box");
-      expect([own.width, own.height]).toEqual([24, 24]);
-      expect(
-        Math.abs(own.x + own.width / 2 - glyph.x - glyph.width / 2),
-      ).toBeLessThanOrEqual(1);
-      expect(
-        Math.abs(own.y + own.height / 2 - glyph.y - glyph.height / 2),
-      ).toBeLessThanOrEqual(1);
-    });
-  }
+      await expect(await lineButton(page, name), name).toHaveAttribute(
+        "title",
+        name,
+      );
+  });
 
   for (const scheme of ["light", "dark"])
-    for (const words of ["Move later", "Move to end"])
-      test(`${words} Code, the pointer outside, the ${scheme} colour scheme: muted, at least 3:1 against the dialog, a transparent border`, async ({
-        page,
-      }) => {
-        await start(page, scheme);
-        const muted = await computed(page, EDGE);
+    test(`Move later Code and Move to end Code, the pointer outside, the ${scheme} colour scheme: muted, at least 3:1 against the dialog, a transparent border`, async ({
+      page,
+    }) => {
+      await start(page, scheme);
+      const muted = await computed(page, EDGE);
+      for (const words of ["Move later", "Move to end"])
         await expectStyle(await lineButton(page, `${words} Code`), {
           color: muted,
           border: TRANSPARENT,
         });
-        const background = await chooser(page).evaluate(
-          (dialog) => getComputedStyle(dialog).backgroundColor,
-        );
-        expect(contrast(muted, background)).toBeGreaterThanOrEqual(3);
-      });
+      const background = await chooser(page).evaluate(
+        (dialog) => getComputedStyle(dialog).backgroundColor,
+      );
+      expect(contrast(muted, background)).toBeGreaterThanOrEqual(3);
+    });
 
   test("More actions Code, open, the pointer outside: muted, the border the control border", async ({
     page,
@@ -266,16 +268,12 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
       opacity: "0.5",
     });
 
-    test("the pointer over it: the disabled colour, opacity 0.5, a transparent border", async ({
+    test("the pointer over it: the disabled colour, opacity 0.5, a transparent border; Move earlier Code at rest the same", async ({
       page,
     }) => {
       const first = await moveFirst(page);
       await first.hover();
       await expectStyle(first, await disabled(page));
-    });
-
-    test("Move earlier Code at rest: the same", async ({ page }) => {
-      await moveFirst(page);
       const earlier = await lineButton(page, "Move earlier Code");
       await expect(earlier).toHaveAttribute("aria-disabled", "true");
       await expectStyle(earlier, await disabled(page));
