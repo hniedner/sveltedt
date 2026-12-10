@@ -363,3 +363,54 @@ test("the pager, a blocked step and the current page", async ({
     await keepLog(nvda, browser, testInfo, rows);
   }
 });
+
+test("a filter: its button, its dialog, an option and its badge", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  try {
+    // ?answer: the page applies each onfilters record at once, as an application does, so the badge shows
+    await open(page, nvda, "/filter-dialog.html?answer", rows, testInfo);
+    await nvda.press("Tab");
+    check(rows, "N12", await nvda.lastSpokenPhrase());
+    await nvda.press("Enter");
+    check(rows, "N13", await nvda.lastSpokenPhrase());
+    // The field put NVDA in focus mode; the first Escape only leaves it, says nothing and never reaches the page
+    // (measured in all three browsers, #638), so it is not captured: a capture that heard nothing would wait 15 s. Were
+    // a later NVDA to pass that key to the page, the dialog would close on it and N14 would fail as a silent key
+    await nvda.press("Escape", { capture: false });
+    await nvda.press("Escape");
+    const closed = await nvda.lastSpokenPhrase();
+    check(rows, "N14", closed);
+    check(rows, "N15", closed);
+    await nvda.press("Tab");
+    await nvda.press("Enter");
+    check(rows, "N16", await nvda.lastSpokenPhrase());
+    await nvda.press("Space");
+    const toggled = await nvda.lastSpokenPhrase();
+    check(rows, "N17", toggled);
+    // "checked" is also inside "not checked", which a toggle that failed would say
+    expect
+      .soft(toggled, 'N17: not "not checked"')
+      .not.toMatch(words("not checked"));
+    // Escape on a check box reaches the page: NVDA stays in browse mode there
+    await nvda.press("Escape");
+    for (let i = 0; i < 3; i++) await nvda.press("Shift+Tab");
+    check(rows, "N18", await nvda.lastSpokenPhrase());
+    await nvda.press("Enter");
+    check(rows, "N19", await nvda.lastSpokenPhrase());
+    // The press removed the filter: the page applied the record the press emitted (FILT-09), so the badge is gone
+    await expect
+      .soft(
+        page.getByRole("button", { name: "Clear filter Status: Active" }),
+        "N19: the badge is gone",
+      )
+      .toHaveCount(0);
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.filters);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
