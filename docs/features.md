@@ -153,7 +153,11 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   `oncolumnstate`, the button "Columns" opens the column chooser, a dialog with a checkbox per column (the last shown
   column cannot be hidden) and, on each entry's line, icon buttons named "Move earlier", "Move later" and "More
   actions", the last opening a line with "Move to start" and "Move to end" and, while the columns are resizable,
-  "Narrower" and "Wider"; each header cell holds a grip that takes mouse, pen and touch drags to reorder. With
+  "Narrower" and "Wider". With more than 10 columns, hidden ones included, a find field "Find columns" above the
+  entries narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
+  columns match." when none does (in a status region), and is empty again when the chooser reopens; a box or move
+  pressed while it narrows acts on all columns, and a move is announced with the column's place among all of them.
+  Each header cell holds a grip that takes mouse, pen and touch drags to reorder. With
   `widths` the columns are resizable: each header cell ends with a separator, a Tab stop that Left and Right move in
   steps of 10 px, Home and End to the narrowest (50 px) and the widest (1000 px), and that takes a drag; the
   chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way with one press and a way

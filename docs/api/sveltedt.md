@@ -255,6 +255,12 @@ The visible label and the name of a text filter's field, called with the column'
 
 `string`
 
+##### findColumns
+
+> `readonly` **findColumns**: `string`
+
+The name of the column chooser's find field, shown while it lists more than 10 columns.
+
 ##### findOptions
 
 > `readonly` **findOptions**: (`label`) => `string`
@@ -336,6 +342,12 @@ stay in front, so the column comes first after them. The move is announced with 
 
 The words of a chooser entry's icon button that makes its column one step narrower; with the label they are its
 name and `title`.
+
+##### noColumns
+
+> `readonly` **noColumns**: `string`
+
+The status message in the column chooser while its find field matches no column.
 
 ##### noMatch
 

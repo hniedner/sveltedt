@@ -4237,6 +4237,7 @@ form the table sits in (the Enter that ends a composition is the input method's,
   | "Find Kind options", in Kind's open dialog (FILT-52) | 0 | none |
   | the checkbox "Active", in Status's open dialog | 0 | none |
   | the checkbox "Name", in the open column chooser (section 12) | 0 | none |
+  | "Find columns", in the open column chooser with `many` 8 (COL-44) | 0 | none |
 
   Enter in a text field of the application in the same form submits it once: the engine submits on Enter there.
 - Reason: Enter in a search box applies the search (FILT-41), and in a filter dialog it acts on the dialog; submitting
@@ -4343,9 +4344,10 @@ document order.
 - Layer: component.
 - Traces: PRD-B10, PRD-A3.
 
-**COL-26** A press on "Columns" MUST open one dialog named "Columns" and move focus to its first checkbox.
-- Example: press "Columns": one element with role `dialog` and name "Columns" is open, "Columns" has
-  `aria-expanded="true"`, and focus is on the checkbox "Name".
+**COL-26** A press on "Columns" MUST open one dialog named "Columns" and move focus to its first field.
+- Examples (the test runs every row): press "Columns": one element with role `dialog` and name "Columns" is open,
+  "Columns" has `aria-expanded="true"`, and focus is on the checkbox "Name"; with `many` 8 (COL-44), focus is on
+  "Find columns", as FILT-12's on "Find Kind options".
 - Reason: a screen reader says where the user is, and keyboard users land where they act (PRD-A1).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-A1.
@@ -4679,6 +4681,8 @@ the code the examples below list.
   | Message | English default | Shown by |
   |---|---|---|
   | `columns` | "Columns", the button and its dialog | COL-24, COL-26 |
+  | `findColumns` | "Find columns" | COL-44 |
+  | `noColumns` | "No columns match." | COL-46 |
   | `hiddenColumn` (a function of the label) | "Code (hidden column)" for "Code" | FILT-23, SORT-08 |
   | `sortSummary` (a function of `{ entries }`, the order's entries, the lead first, each `{ id, direction, label, displayLabel, hidden }`) | "Sort: Code (hidden column) ascending, then Name descending" | SORT-08 |
 
@@ -4690,6 +4694,78 @@ the code the examples below list.
 - Reason: consumers translate and reword without forking the component (PRD-I1).
 - Layer: real browser (Chromium, Firefox, WebKit), since the dialog's name is among the words.
 - Traces: PRD-I1.
+
+### The chooser's find field (#827)
+
+In these statements `many` is the number of columns "Extra 1", "Extra 2", ... (ids `extra-1`, `extra-2`, ...), with
+no sort or filter, given after Date, so `many` 8 gives 11 columns: Name, Code, Date and Extra 1 to Extra 8.
+
+**COL-44** The column chooser MUST show the find field "Find columns" above its first entry exactly while it lists
+more than 10 entries, one per given column (COL-02), those of hidden columns included.
+- Examples (the test runs every row; press "Columns"):
+
+  | Columns | Find field |
+  |---|---|
+  | Name, Code and Date | none |
+  | `many` 7: 10 columns | none |
+  | `many` 8: 11 columns | "Find columns", before the checkbox "Name" in document order |
+  | `many` 8, `hidden` `['code', 'date', 'extra-1']` | "Find columns": a hidden column's entry counts |
+
+- Reason: a long list needs a way to reach an entry and a short one needs none, as for a filter's options (FILT-52);
+  the count is FILT-52's (the owner's direction on #816, 2026-12-10: "a find field above the list from the same column
+  count as FILT-52"). It counts the entries the chooser lists, so the field does not come and go as boxes are pressed
+  (agreed with the advisor, 2026-12-10). Practice: MUI X's columns panel and AG Grid's columns tool panel offer a
+  column search (FETCHED 2026-12-10); neither page states a count.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B10, PRD-A1.
+
+**COL-45** Typing in the chooser's find field MUST narrow the entries shown to those whose column label contains the
+text, ignoring case, an entry's open line (COL-41) shown with it, and MUST NOT emit anything, change a box, the order
+or the open line; the text MUST be dropped when the chooser closes, and MUST hide no entry while the field is not
+shown (the columns dropping to 10 with the chooser open). Every box, move and width button acts on all columns: a move
+goes to the place of COL-08 in the whole order and is announced with the position among all of them (COL-12).
+- Examples (the test runs every row; `many` 8; press "Columns", then the steps; "Find columns" holds the text):
+
+  | Steps | Entries shown | Also |
+  |---|---|---|
+  | type "extra 1" | Extra 1 only | no callback called |
+  | type "NAME" | Name only | no callback called |
+  | type "a" | all but Code | no callback called |
+  | press the checkbox "Code" (Code hidden, the state follows); type "a", then clear the field | all 11, Code's box unchecked | one `oncolumnstate` call, the press's |
+  | press "More actions Code", type "name", then clear the field | Name only, Code's line gone with its entry; then all 11, Code's line open ("More actions Code" has `aria-expanded="true"`, "Move to start Code" shown) | no callback called after the press |
+  | type "extra 1", press Escape, press "Columns" | all 11, and the field is empty | no callback called |
+  | type "date", press the checkbox "Date" (the state follows) | Date only, its box unchecked | one `oncolumnstate` call: `{ hidden: ['date'] }` |
+  | type "extra 1", press "Move earlier Extra 1" (the state follows) | Extra 1 only | one `oncolumnstate` call whose `order` begins `['name', 'code', 'extra-1', 'date', 'extra-2']`; the status region holds "Extra 1 moved to position 3 of 11"; focus is on "Move earlier Extra 1" |
+
+  In the last row "Move earlier Extra 1" has no `aria-disabled` before the press: Extra 1 is the first entry shown but
+  the fourth column.
+- Reason: the field helps the user reach an entry; it is no view of its own, and its text goes with the chooser, as a
+  filter's find field (FILT-18). A move among the shown entries only would jump several places in the real order, so
+  moves keep the whole order; a step past an entry the text hides changes nothing on screen, which is not a defect: the
+  announcement gives the real position, and focus stays on the button (COL-11) (agreed with the advisor, 2026-12-10).
+- Layer: real browser (Chromium, Firefox, WebKit); the columns dropping to 10 with text typed by component test, as the
+  test page cannot change its columns while the chooser is open.
+- Traces: PRD-B10, PRD-B11, PRD-A1.
+
+**COL-46** While the chooser's find field matches no entry, the chooser MUST say so in a status message: the text "No
+columns match." inside an element with role `status` that is in the chooser whenever the field is, and is empty while
+an entry is shown. axe MUST find no serious or critical violation in the chooser with the field shown.
+- Examples (the test runs every row; `many` 8; press "Columns", then the steps):
+
+  | Steps | The chooser's element with role `status` |
+  |---|---|
+  | none | there, empty |
+  | type "a" | there, empty (entries shown) |
+  | type "xyz" | the same element, holding "No columns match."; no entry shown |
+  | type "xyz", then clear the field | the same element, empty |
+  | type "xyz"; axe on the page (an *incomplete* item is listed for the maintainer's review, as A11Y-06) | no serious or critical violation |
+
+  With Name, Code and Date the chooser holds no element with role `status`.
+- Reason: as FILT-64: a search that returns nothing is a status message (WCAG 2.2 SC 4.1.3), in an element there before
+  its text, so a screen-reader user typing in the field learns the list is empty without leaving it. No other
+  statement opens the chooser under axe; the row checks the field's name and the status together. Limit: as FILT-64's.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B10, PRD-A1, PRD-A4.
 
 ### Column order: the chooser's move buttons and their announcement (milestone 5)
 
@@ -7734,6 +7810,12 @@ records'.
 | FILT-51 | PRD-B8, PRD-B10 |
 | COL-25 | PRD-B16, PRD-B10, PRD-B11, PRD-B12 |
 | COL-23 | PRD-I1 |
+| COL-41 | PRD-B10, PRD-B11, PRD-B12, PRD-B32, PRD-A1 |
+| COL-42 | PRD-B10, PRD-T17, PRD-A1 |
+| COL-43 | PRD-B10, PRD-B11, PRD-T17, PRD-A1, PRD-A2, PRD-A8 |
+| COL-44 | PRD-B10, PRD-A1 |
+| COL-45 | PRD-B10, PRD-B11, PRD-A1 |
+| COL-46 | PRD-B10, PRD-A1, PRD-A4 |
 | COL-09 | PRD-B11, PRD-B2 |
 | COL-08 | PRD-B11, PRD-B32, PRD-B2, PRD-A1, PRD-A7 |
 | COL-10 | PRD-B11, PRD-A1 |
@@ -7917,8 +7999,8 @@ state in their own statements.
 | PRD-B5 | SORT-09, SORT-13, SORT-29, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
 | PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60, FILT-70 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62, FILT-70 | in full for the columns so far |
-| PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27 | in full |
-| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08, FTR-09 | in full |
+| PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27, COL-41, COL-42, COL-43, COL-44, COL-45, COL-46 | in full |
+| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08, FTR-09, COL-41, COL-43, COL-45 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
@@ -7944,10 +8026,10 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52, COL-44, COL-45, COL-46 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
-| PRD-A4 | A11Y-05, A11Y-53, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
+| PRD-A4 | A11Y-05, A11Y-53, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08, COL-46 | in full |
 | PRD-A5 | A11Y-50 | in part: NVDA in Chrome and Edge runs the task script, and in Firefox until the last milestone before 1.0.0 only on a workflow dispatch with `firefox` (#789) (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); loading, selection, moving a column, a sort's rank and `aria-sort` through table navigation, and a filter's alert, status, description, row count and "Clear column filters" are not in the script yet (#749 to #752, #754), the closed-dialog row N15 is not run while Firefox says "expanded" (#753), VoiceOver is not driven in CI (decision 011), and the trace does not read the Windows run (#759); the release statement of the reader runs and the versions per release are REL-09 of `spec/release.md`; no reader is run by hand before 1.0 |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again", the row boxes' states on the selection page and the column chooser, the column separators, and every Tab stop of the full page with its dialogs opened); the skip link comes with its control (#747, #100); Chromium's emulation holds every row on the full page (its loading and stopped states by FULL-07) and A11Y-07's 30-column table but the skip link, which comes with it (#100); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
