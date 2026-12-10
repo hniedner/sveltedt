@@ -21,7 +21,6 @@ async function start(page: Page, path: string): Promise<void> {
   ).toHaveCount(10);
 }
 
-// "light" or "dark" by the first body cell's computed background: relative luminance above 0.5, below 0.1
 // "light" or "dark" when the first body cell and the card or page the table stands on are both of that lightness:
 // relative luminance above 0.5, below 0.1
 async function painted(page: Page): Promise<string> {

@@ -1673,7 +1673,8 @@ and `site/src/people.ts`.
 the seven public ones.
 - Examples (the test runs every row; in a stylesheet it reads each class name of the selectors that starts with `sdt`,
   written as a class or as an attribute selector on `class`, and reports "could not check" when the file names no
-  public class; in a component, each word `sdt` or `sdt-...` outside its comments, a token `--sdt-...` being none):
+  public class; in a component, each word `sdt` or `sdt-...` or a bare `sdt-` outside its comments, a token
+  `--sdt-...` being none):
 
   | The file | Result |
   |---|---|
