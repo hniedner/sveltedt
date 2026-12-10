@@ -1,13 +1,14 @@
 // What A11Y-11's rows (spec/table.md) read in Chromium's forced-colours emulation: the shots, and the checks that each
 // run also on a planted break of the same element, which they must fail (the statement's canary rule). The same
 // checks as windows/contrast.ts, which runs them under a real Windows contrast theme: the checks themselves are
-// written once, in forced-checks.ts, and this file gives them Chromium's `expect` and a plain comparison of two shots.
+// written once, in forced-checks.ts, and this file gives them Chromium's `expect` and the comparison of two shots, `alike`.
 // The specs also read some of them in the page's own colours in every engine, without the planted break
 // (`expectPainted`, `focusDiffers`, `expectStatesDiffer` with `planted` false); windows/contrast.ts does not.
-//   "differ": two shots of the same box differ
+//   "differ": two shots of the same box are not `alike` (forced-checks.ts)
 import { expect, type ElementHandle, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
 import {
+  alike,
   clipOf,
   forcedChecks,
   shot,
@@ -36,8 +37,8 @@ export async function expectForcedColours(page: Page): Promise<void> {
   ).resolves.toBe(true);
 }
 
-const shots: Shots = (alike, [a, b], message) => {
-  expect(a[1].equals(b[1]), message).toBe(alike);
+const shots: Shots = (same, [a, b], message) => {
+  expect(alike(a[1], b[1]), message).toBe(same);
   return Promise.resolve();
 };
 
@@ -58,9 +59,9 @@ export async function focusShown(
   const failures: string[] = [];
   const { focused, unfocused, brokenFocused, brokenUnfocused } =
     await focusShots(page, name, element);
-  if (focused.equals(unfocused))
+  if (alike(focused, unfocused))
     failures.push(`${name}: focused and unfocused look the same`);
-  if (!brokenFocused.equals(brokenUnfocused))
+  if (!alike(brokenFocused, brokenUnfocused))
     failures.push(
       `${name}: the planted break (a focus ring drawn by box-shadow only) still differs, so the check cannot fail`,
     );
@@ -87,7 +88,7 @@ export async function focusDiffers(
     await element.evaluate((el) =>
       (el as HTMLElement).focus({ preventScroll: true }),
     );
-    return focused.equals(unfocused);
+    return alike(focused, unfocused);
   };
   if (await pair(await clipOf(page, element, 8)))
     failures.push(

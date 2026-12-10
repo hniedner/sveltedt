@@ -2,10 +2,11 @@
 // windows/contrast.ts (a real Windows contrast theme) both run, written once. The two runs load @playwright/test from
 // different installs (the root's, and windows/'s own, which has no root beside it on the Windows runner), so this
 // module imports nothing at run time: only types, erased; the run's `expect` and the way it reports two shots come in
-// as arguments of `forcedChecks`.
+// as arguments of `forcedChecks`. Node's own modules are imported, which both installs resolve.
 //   "drawn": a shot of the element's box differs from a shot of the same box with the element `visibility: hidden`
 //   a focus row's box: the control's box grown by 8 CSS px on each side
 import type { ElementHandle, Expect, Locator, Page } from "@playwright/test";
+import { inflateSync } from "node:zlib";
 
 export type Clip = { x: number; y: number; width: number; height: number };
 
@@ -15,6 +16,105 @@ export type Shots = (
   pair: [[string, Buffer], [string, Buffer]],
   message: string,
 ) => Promise<void>;
+
+// The most two shots of one state may differ by in any channel of any pixel and still count as alike: a redraw of the
+// same glyph edge (MEASURED: 1 level in 2 pixels, runs 48477575915 Chrome and 48479038610 Edge); a ring differs by tens
+const ALIKE_LEVELS = 2;
+
+const refuse = (why: string): never => {
+  throw new Error(`could not check: ${why}`);
+};
+
+// A PNG shot's header and its inflated data. Playwright's shots are 8-bit RGB or RGBA PNGs, not interlaced (colour types
+// 2 and 6); any other PNG cannot be checked rather than be compared wrongly
+function chunks(png: Buffer) {
+  if (
+    !png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+  )
+    refuse("a shot is no PNG");
+  let header: Buffer | undefined;
+  const data: Buffer[] = [];
+  for (let at = 8; at + 8 <= png.length;) {
+    const length = png.readUInt32BE(at);
+    const name = png.toString("ascii", at + 4, at + 8);
+    const body = png.subarray(at + 8, at + 8 + length);
+    if (name === "IHDR") header = body;
+    else if (name === "IDAT") data.push(body);
+    at += 12 + length;
+  }
+  if (header === undefined || data.length === 0)
+    return refuse("a PNG shot without its header or data");
+  const [depth, type, , , interlace] = header.subarray(8, 13);
+  if (depth !== 8 || (type !== 2 && type !== 6) || interlace !== 0)
+    refuse(
+      `a PNG shot of bit depth ${depth}, colour type ${type}, interlace ${interlace} (only 8-bit RGB or RGBA)`,
+    );
+  return {
+    width: header.readUInt32BE(0),
+    height: header.readUInt32BE(4),
+    channels: type === 6 ? 4 : 3,
+    raw: inflateSync(Buffer.concat(data)),
+  };
+}
+
+// The byte a filtered PNG byte stands for, from its left, upper and upper-left neighbours (PNG specification, 9.2)
+function unfiltered(
+  filter: number,
+  value: number,
+  left: number,
+  up: number,
+  upLeft: number,
+): number {
+  const p = left + up - upLeft;
+  const [pa, pb, pc] = [
+    Math.abs(p - left),
+    Math.abs(p - up),
+    Math.abs(p - upLeft),
+  ];
+  const paeth = pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft;
+  const predicted = [0, left, up, Math.floor((left + up) / 2), paeth][filter];
+  return predicted === undefined
+    ? refuse(`a PNG row of filter type ${filter}`)
+    : (value + predicted) % 256;
+}
+
+// A shot's pixels as RGBA bytes, each row's filter undone
+function pixels(png: Buffer): {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+} {
+  const { width, height, channels, raw } = chunks(png);
+  const stride = width * channels;
+  const rows = new Uint8Array(stride * height);
+  const byte = (y: number, i: number) =>
+    y >= 0 && i >= 0 ? (rows[y * stride + i] ?? 0) : 0;
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[y * (stride + 1)] ?? -1;
+    for (let i = 0; i < stride; i += 1)
+      rows[y * stride + i] = unfiltered(
+        filter,
+        raw[y * (stride + 1) + 1 + i] ?? 0,
+        byte(y, i - channels),
+        byte(y - 1, i),
+        byte(y - 1, i - channels),
+      );
+  }
+  const rgba = new Uint8Array(width * height * 4).fill(255);
+  for (let k = 0; k < width * height; k += 1)
+    rgba.set(rows.subarray(k * channels, k * channels + channels), k * 4);
+  return { width, height, rgba };
+}
+
+// Two shots look alike: the same size, and no channel of any pixel more than ALIKE_LEVELS apart
+export function alike(a: Buffer, b: Buffer): boolean {
+  const one = pixels(a);
+  const other = pixels(b);
+  if (one.width !== other.width || one.height !== other.height) return false;
+  return one.rgba.every(
+    (value, i) => Math.abs(value - (other.rgba[i] ?? 0)) <= ALIKE_LEVELS,
+  );
+}
 
 export const shot = (page: Page, clip: Clip) =>
   page.screenshot({ clip, animations: "disabled", caret: "hide" });
