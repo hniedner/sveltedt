@@ -98,9 +98,10 @@ body {
   @apply bg-zinc-100 dark:bg-zinc-950;
 }
 
-/* The pager's current page in the accent: the pager has no class hook, so its public class and state attribute */
+/* The pager's current page in the accent: the pager has no class hook, so its public class and state attribute. Light
+   is sky-700, not sky-600: white on sky-600 is 4.02:1, under 4.5:1 */
 @layer components {
   nav.sdt-pager button[aria-current="page"] {
-    @apply border-sky-600 bg-sky-600 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-zinc-950;
+    @apply border-sky-700 bg-sky-700 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-zinc-950;
   }
 }

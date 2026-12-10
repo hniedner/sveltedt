@@ -1,7 +1,7 @@
-// The checks every styling example of the gallery shares (spec/site.md, section 14: GAL-08, GAL-12, GAL-14 and
-// GAL-16, the stylesheet tabs GAL-09, GAL-13, GAL-15 and GAL-17): axe, the styling guide's token pairs against their
-// ratios, the body cells in the scheme's lightness and the policy, in the light and the dark scheme; and a tab that
-// holds a file's exact text.
+// The checks every styling example of the gallery shares (spec/site.md, section 14: GAL-08, GAL-12, GAL-14, GAL-16 and
+// GAL-18, the stylesheet tabs GAL-09, GAL-13, GAL-15, GAL-17 and GAL-19): axe, the styling guide's token pairs against
+// their ratios, the body cells in the scheme's lightness and the policy, in the light and the dark scheme; and a tab
+// that holds a file's exact text.
 import { readFileSync } from "node:fs";
 import { expect, type Page, type TestInfo } from "./fixture.ts";
 import { channels, contrast } from "./colours.ts";
@@ -23,17 +23,21 @@ const PAIRS: [string, string, string, number][] = [
   ["the placeholder", "--sdt-control-border", "page", 4.5],
 ];
 
-// Opens an example page and waits for its first ten rows
+// Opens an example page and waits for its first ten rows and the pager's current page
 export async function startExample(page: Page, path: string): Promise<void> {
   await open(page, path);
   await expect(
     page.getByRole("table", { name: "Staff" }).locator("tbody tr"),
   ).toHaveCount(10);
+  await expect(
+    page.locator('nav.sdt-pager button[aria-current="page"]'),
+  ).toBeVisible();
 }
 
 // Each token as the table's root computes it; "page", the background of the table root's nearest ancestor that paints
-// an opaque one; and the first body cell's background. Each colour is drawn on a canvas and read back as sRGB, so any
-// colour syntax an engine computes (rgb(), color(srgb ...), oklch()) reads alike.
+// an opaque one; the first body cell's background; and the pager's current page, its text and background as painted
+// (each example draws it with a rule of its own, not with the button tokens). Each colour is drawn on a canvas and read
+// back as sRGB, so any colour syntax an engine computes (rgb(), color(srgb ...), oklch()) reads alike.
 const colours = (page: Page) =>
   page.evaluate(
     (names) => {
@@ -85,6 +89,12 @@ const colours = (page: Page) =>
       read.page = background(under);
       const cell = document.querySelector("tbody td");
       read.cell = cell === null ? "" : background(cell);
+      const current = document.querySelector(
+        'nav.sdt-pager button[aria-current="page"]',
+      );
+      read.current =
+        current === null ? "" : rgb(getComputedStyle(current).color);
+      read.currentBackground = current === null ? "" : background(current);
       return read;
     },
     [...new Set(PAIRS.flatMap(([, one, two]) => [one, two]))].filter(
@@ -107,9 +117,9 @@ export const luminance = (colour: string) => {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 };
 
-// The rows of GAL-08, GAL-12, GAL-14 and GAL-16 for the example page at `path`, each a test body (the scheme is the
-// test's); the statement's spec file declares the tests itself, under its marker (the trace counts a test by the line
-// of its own call)
+// The rows of GAL-08, GAL-12, GAL-14, GAL-16 and GAL-18 for the example page at `path`, each a test body (the scheme
+// is the test's); the statement's spec file declares the tests itself, under its marker (the trace counts a test by
+// the line of its own call)
 export const lookAxe = async (page: Page, testInfo: TestInfo, path: string) => {
   await startExample(page, path);
   await axeClean(page, testInfo, "color-contrast");
@@ -141,11 +151,25 @@ async function expectPairs(
   scheme: "light" | "dark",
 ): Promise<void> {
   const read = await colours(page);
-  const low = PAIRS.map(([role, one, two, ratio]) => ({
-    pair: `${role}: ${one} on ${two}`,
-    ratio: contrast(read[one] ?? "", read[two] ?? ""),
-    wanted: ratio,
-  })).filter(({ ratio, wanted }) => ratio < wanted);
+  for (const name of ["current", "currentBackground"]) {
+    const colour = read[name] ?? "";
+    if (colour === "")
+      throw new Error("could not check: no current page in the pager");
+    if (!colour.endsWith(", 1)"))
+      throw new Error(
+        `could not check: the pager's current page is not opaque (${colour})`,
+      );
+  }
+  const low = [
+    ...PAIRS,
+    ["the pager's current page", "current", "currentBackground", 4.5] as const,
+  ]
+    .map(([role, one, two, ratio]) => ({
+      pair: `${role}: ${one} on ${two}`,
+      ratio: contrast(read[one] ?? "", read[two] ?? ""),
+      wanted: ratio,
+    }))
+    .filter(({ ratio, wanted }) => ratio < wanted);
   expect(low).toEqual([]);
   const cell = luminance(read.cell ?? "");
   if (scheme === "light") expect(cell).toBeGreaterThan(0.5);
