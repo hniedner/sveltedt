@@ -6375,10 +6375,10 @@ names.
   button taller than 24 px) the grip sits at the line's top, up to (line − 24 px) / 2 off its centre (MEASURED
   2026-12-10: 4 px beside the 32 px filter button of `site/host-none.html`); the label of such a column that is no
   sort button is one box of at least 24 px, as a sort button is, so a long label wraps inside its box and a filter
-  button follows the box, not its last line; and where the header cell's content box is narrower than
-  the 24 px grip, Chromium sets the sort button beside the grip, outside the cell, where Firefox and WebKit set it below
-  (MEASURED 2026-12-10); the minimum column width of 50 px leaves a content box of at least 30 px at the default
-  padding, so only a cell padding above about 13 px a side at that width reaches it.
+  button follows the box, not its last line (INFERRED from the stylesheet, not measured); and where the header cell's
+  content box is narrower than the 24 px grip, Chromium sets the sort button beside the grip, outside the cell, where
+  Firefox and WebKit set it below (MEASURED 2026-12-10); the minimum column width of 50 px leaves a content box of at
+  least 30 px at the default padding, so only a cell padding above about 13 px a side at that width reaches it.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T14, PRD-I3.
 
