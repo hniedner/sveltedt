@@ -1,14 +1,21 @@
-import { onMount } from "svelte";
+import { onMount, untrack } from "svelte";
 import type {
   DataTableFilterState,
+  DataTableQuery,
   DataTableSortEntry,
   DataTableStatus,
 } from "../types.ts";
-import { nextQuery } from "../intents.js";
-import type { QueryIntent } from "../intents.ts";
+import { hold, nextQuery, sameQuery } from "../intents.js";
+import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
-import { buildRequest, refusal, toParams, withDefaults } from "./request.js";
+import {
+  buildRequest,
+  misfit,
+  refusal,
+  refusalOf,
+  toParams,
+} from "./request.js";
 import type {
   Connection,
   ConnectionOptions,
@@ -25,11 +32,12 @@ import type {
  * `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
  * `table.onretry` and `reload()` (none when a sort or a filter is refused), and maps each answer; a
  * later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each
- * request, except the query: it is read once, at creation, and then held by the helper.
+ * request, except the query: it is read once, at creation, and then held by the helper, which `query` reads and writes.
  *
  * Read `pager` from the returned object, never destructured from it: it is a getter, so a copy would hold the value it
  * had when it was copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`,
- * `table.status`, `table.busy`, `table.sort`, `table.filters` and `table.search` from it, not destructured.
+ * `table.status`, `table.busy`, `table.sort`, `table.filters` and `table.search` from it, not destructured; and so
+ * `query`, a getter and a setter.
  */
 export function createConnection<Row = unknown>(
   options: ConnectionOptions,
@@ -39,19 +47,16 @@ export function createConnection<Row = unknown>(
   let status = $state<DataTableStatus>("loading");
   // True while a request runs with an answer on screen to keep
   let busy = $state(false);
-  const initial = withDefaults(options.query);
-  let offset = $state(initial.offset);
-  let limit = $state(initial.limit);
+  // The current query, one object replaced as a whole, so a read gets the same object until it changes (CONN-46). Not
+  // a `$derived` over five fields: on the server a derived created during the render is computed once, so a write in
+  // the script would not reach it, and after unmount a derived is no longer recomputed
+  let query = $state.raw<HeldQuery>(hold(options.query));
   // The sort of the query, which a reset restores (CONN-14)
-  const initialSort = initial.sort;
-  let sort = $state.raw<readonly DataTableSortEntry[]>(initialSort);
-  let filters = $state.raw<Readonly<Record<string, DataTableFilterState>>>(
-    initial.filters,
-  );
-  let search = $state(initial.search);
+  const initialSort = query.sort;
+  // Whether a first page was given and still answers the query: the mount below follows what creation did, unless a
+  // different query written before it dropped the page (CONN-52)
+  let given = options.answer !== undefined;
   // The draw of the last request sent, 0 before the first; a given answer counts as draw 1 (CONN-40)
-  // Whether a first page was given, read once: the mount below follows what creation did
-  const given = options.answer !== undefined;
   let draw = given ? 1 : 0;
   // The controller of the request now running; none once it settled
   let controller: AbortController | undefined;
@@ -65,7 +70,7 @@ export function createConnection<Row = unknown>(
           signal,
         });
   function load(): void {
-    const refused = refusal(options.columns, sort, Object.keys(filters));
+    const refused = refusalOf(options.columns, query);
     if (refused !== undefined) {
       status = "failed";
       options.onerror(refused);
@@ -80,7 +85,7 @@ export function createConnection<Row = unknown>(
       status = "loading";
       busy = false;
     }
-    const asked = { sort, filters, search, offset, limit };
+    const asked = query;
     const request = buildRequest(options.columns, asked, sent);
     const { signal } = controller;
     // A request that fails for any reason ends the same way: not busy, `'failed'`, then one call of `onerror`. The
@@ -108,10 +113,9 @@ export function createConnection<Row = unknown>(
   }
   // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it
   function apply(intent: QueryIntent): void {
-    ({ sort, filters, search, offset, limit } = nextQuery(
-      { sort, filters, search, offset, limit },
-      intent,
-    ));
+    const next = nextQuery(query, intent);
+    // An intent that changes no field keeps the object, so a reader of `query` sees no change (CONN-46)
+    if (!sameQuery(next, query)) query = next;
     load();
   }
   const onpage = (next: number): void => apply({ kind: "page", offset: next });
@@ -147,32 +151,70 @@ export function createConnection<Row = unknown>(
       busy = false;
       // The rows on screen are that answer's again, so a failure written meanwhile (a refused load) no longer holds
       status = "ready";
-      sort = answer.asked.sort;
-      filters = answer.asked.filters;
-      search = answer.asked.search;
-      offset = answer.asked.offset;
-      limit = answer.asked.limit;
+      query = answer.asked;
     } else status = "stopped";
   }
-  // The failure of a given answer, or of a query it cannot send, reported at mount: never on the server (CONN-41)
-  let unreported: Error | undefined;
-  if (given) {
-    const asked = { sort, filters, search, offset, limit };
-    const read =
-      refusal(options.columns, sort, Object.keys(filters)) ??
-      readAnswer<Row>(options.answer, undefined);
+  // The failures reported at mount, never on the server, in this order: a given answer that cannot be read (CONN-41),
+  // then each write refused before mount (CONN-53); a refused initial query follows them
+  const unreported: Error[] = [];
+  // The refusal of a query a given answer cannot answer, reported at mount unless a write replaced the query (CONN-41)
+  const sendable = (): Error | undefined => refusalOf(options.columns, query);
+  // Shows a given answer from creation, or the failed state when it cannot be read or its query cannot be sent
+  function showGiven(): void {
+    const asked = query;
+    const refused = sendable();
+    const read = refused ?? readAnswer<Row>(options.answer, undefined);
     if (read instanceof Error) {
       status = "failed";
-      unreported = read;
+      if (refused === undefined) unreported.push(read);
     } else {
       answer = { ...read, asked };
       status = "ready";
     }
   }
+  if (given) showGiven();
+
+  // Sets the query without sending it
+  const set = (next: HeldQuery): void => {
+    query = next;
+  };
+  // A write before mount (in the script, or during a server render) only sets the query; one that differs from a given
+  // first page's drops that page, so the mount loads (CONN-51, CONN-52)
+  let write = (next: HeldQuery): void => {
+    if (given) {
+      given = false;
+      answer = undefined;
+      status = "loading";
+    }
+    set(next);
+  };
+  // A write while mounted is refused as an intent is, or sets the query and sends it (CONN-47, CONN-48)
+  function submit(next: HeldQuery): void {
+    const refused = refusalOf(options.columns, next);
+    if (refused !== undefined) return options.onerror(refused);
+    set(next);
+    load();
+  }
+  // A refused write is reported at once while mounted, kept for the mount before it, and dropped after unmount
+  // (CONN-53, CONN-51)
+  let refuse = (error: Error): void => {
+    unreported.push(error);
+  };
   onMount(() => {
+    write = submit;
+    refuse = (error) => options.onerror(error);
+    for (const error of unreported) options.onerror(error);
     if (!given) load();
-    else if (unreported !== undefined) options.onerror(unreported);
-    return () => controller?.abort();
+    else {
+      const refused = sendable();
+      if (refused !== undefined) options.onerror(refused);
+    }
+    return () => {
+      // After unmount a write only sets the query, and a refused one changes nothing
+      write = set;
+      refuse = () => {};
+      controller?.abort();
+    };
   });
   return {
     table: {
@@ -186,14 +228,14 @@ export function createConnection<Row = unknown>(
         return busy;
       },
       get sort() {
-        return sort;
+        return query.sort;
       },
       onsort,
       get filters() {
-        return filters;
+        return query.filters;
       },
       get search() {
-        return search;
+        return query.search;
       },
       onfilters,
       onsearch,
@@ -204,14 +246,26 @@ export function createConnection<Row = unknown>(
     get pager() {
       return (
         answer && {
-          offset,
-          limit,
+          offset: query.offset,
+          limit: query.limit,
           total: answer.total,
           unfilteredTotal: answer.unfilteredTotal,
           onpage,
           onsize,
         }
       );
+    },
+    get query(): HeldQuery {
+      return query;
+    },
+    // Untracked, so a write in an effect never makes the effect depend on the helper's state (CONN-50); an equal query
+    // does nothing (CONN-49)
+    set query(written: DataTableQuery) {
+      untrack(() => {
+        const next = misfit(written);
+        if (next instanceof Error) return refuse(next);
+        if (!sameQuery(next, query)) write(next);
+      });
     },
     reload: load,
   };

@@ -200,3 +200,31 @@ The helper shows that answer from the start, in the server's HTML too, and sends
 on a page, sort, filter or search change, sends `draw=2`, as DataTables does after `deferLoading`. An `answer` the
 helper cannot read, such as one with `error` set, is a failure like any other: the table starts in its failed state
 with "Try again", and `onerror` is called once, in the browser.
+
+## Reading and writing the query
+
+`connection.query` is the current query, with every field given: `sort`, `filters`, `search`, `offset` and `limit`.
+It is the same object until the query changes, so an effect that copies it somewhere (the address bar, a store) runs
+once per change. Read it from `connection`, never destructured: it is a getter.
+
+Writing `connection.query = { ... }` replaces the whole query. A field you leave out takes its default, not its
+current value: change one field with `connection.query = { ...connection.query, offset: 20 }`. The helper sends one
+request for the new query, aborting one still running. A query equal to the current one does nothing; `reload()`
+sends the same query again. A query whose fields break its type, or that sorts or filters by a column the map does
+not serve, is refused: `onerror` is called once, and nothing changes. The helper keeps the lists and objects you
+give it, so replace them rather than change them in place.
+
+A query read from the page's address is text anyone can put in a link. Build it field by field from what you parsed:
+sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds and options
+each column's filter has; a limit from your page sizes. Never pass parsed JSON through, neither as the helper's `query`
+option nor to `createConnectionRequest`: unlike a written query, those two are not checked against the query's type. A
+query the table cannot show makes it show its invalid-input alert, and your backend checks every request in any case,
+as the section above says.
+
+A write in the component's script, before mount, only sets the query: the mount sends it. With `answer` given, a
+different query written there drops that first page, because it no longer answers the query; the table starts loading
+and the mount sends the new query. Write a query that only the browser knows, such as one saved in `localStorage`, in
+an `$effect`, so the server's HTML and the hydrated page agree; that write comes after the mount's own request, which
+it aborts. A write in an `$effect` never makes that effect depend on the helper; read `connection.query` inside
+`untrack` when the effect spreads it, or the effect runs again on each change the user makes. "Reset table" still
+restores the sort of the query you created the helper with.

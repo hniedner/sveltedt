@@ -1,4 +1,12 @@
-import type { DataTableFilterState, DataTableSortEntry } from "../types.ts";
+import { firstFault, isObject, isSortEntry } from "../checks.js";
+import { hold } from "../intents.js";
+import type { HeldQuery } from "../intents.ts";
+import { isCount } from "../pager.js";
+import type {
+  DataTableFilterState,
+  DataTableQuery,
+  DataTableSortEntry,
+} from "../types.ts";
 import type {
   ConnectionColumn,
   ConnectionQuery,
@@ -15,17 +23,6 @@ export const servedIndex = (
   columns: readonly ConnectionColumn[],
   id: string | undefined,
 ): number => (id === undefined ? -1 : columns.findIndex((c) => c.id === id));
-
-// The query with each default the helper applies, field by field (a field given as undefined takes its default too)
-export const withDefaults = (
-  query: ConnectionQuery,
-): Required<ConnectionQuery> => ({
-  sort: query.sort ?? [],
-  filters: query.filters ?? {},
-  search: query.search ?? "",
-  offset: query.offset ?? 0,
-  limit: query.limit,
-});
 
 // The refusal when an entry of `entries`, or an id of `ids`, names a column that no map entry serves; none otherwise
 // (CONN-16, CONN-29)
@@ -44,6 +41,49 @@ export function refusal(
   return new Error(
     `No column map entry serves the filter's column id ${JSON.stringify(id)}.`,
   );
+}
+
+// The refusal of a whole query: the first sort entry, then the first filter, whose column id no map entry serves
+export const refusalOf = (
+  columns: readonly ConnectionColumn[],
+  query: HeldQuery,
+): Error | undefined =>
+  refusal(columns, query.sort, Object.keys(query.filters));
+
+// A filter state as its type says: a text filter's text, or a categorical filter's selected values, each a string
+const isFilterState = (state: unknown): boolean =>
+  isObject(state) &&
+  (state["kind"] === "text"
+    ? typeof state["text"] === "string"
+    : state["kind"] === "categorical" && isTexts(state["selected"]));
+// A list each of whose places holds a value `test` accepts: a hole is a place too, so a sparse list fails
+const isListOf = (
+  values: unknown,
+  test: (value: unknown) => boolean,
+): boolean => Array.isArray(values) && Array.from(values).every(test);
+const isTexts = (values: unknown): boolean =>
+  isListOf(values, (value) => typeof value === "string");
+
+// A written query with its defaults filled, read once, or its refusal when it breaks its type, in plain JavaScript or
+// parsed from text (CONN-53): the refusal names the first field, in the query's order, that the type does not allow
+export function misfit(query: unknown): HeldQuery | Error {
+  if (!isObject(query)) return new Error("The query written is not an object.");
+  const held = hold(query as unknown as DataTableQuery);
+  const field = firstFault<string>([
+    ["sort", () => !isListOf(held.sort, isSortEntry)],
+    [
+      "filters",
+      () =>
+        !isObject(held.filters) ||
+        !Object.values(held.filters).every(isFilterState),
+    ],
+    ["search", () => typeof held.search !== "string"],
+    ["offset", () => !isCount(held.offset)],
+    ["limit", () => !isCount(held.limit) || held.limit === 0],
+  ]);
+  return field === null
+    ? held
+    : new Error(`The query written has a ${field} its type does not allow.`);
 }
 
 // A new empty search for each use: in the JSON form the application holds the request, and an edit must reach no other
@@ -133,18 +173,15 @@ export function toParams(
  * bracketed (default) or dotted form, the plain object for `form: "json"` ({@link ConnectionRequestFor}).
  *
  * Throws, with the message `onerror` would receive, when a sort entry or a filter names a column id that no map entry
- * serves. Exported from `./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not
- * built by a Svelte-aware bundler cannot import it.
+ * serves. It does not check `query` against its type: build a query read from the page's address field by field, as
+ * the connection guide's "Reading and writing the query" says. Exported from `./connection`, whose `svelte` condition a
+ * SvelteKit server resolves; a server that is not built by a Svelte-aware bundler cannot import it.
  */
 export function createConnectionRequest<
   Options extends ConnectionRequestOptions,
 >(options: Options, query: ConnectionQuery): ConnectionRequestFor<Options> {
-  const held = withDefaults(query);
-  const refused = refusal(
-    options.columns,
-    held.sort,
-    Object.keys(held.filters),
-  );
+  const held = hold(query);
+  const refused = refusalOf(options.columns, held);
   if (refused !== undefined) throw refused;
   const request = buildRequest(options.columns, held, 1);
   return (
