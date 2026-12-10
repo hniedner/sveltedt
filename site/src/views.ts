@@ -1,5 +1,5 @@
 // The views by URL parameter (spec/site.md section 5), read the same way by the list page (main.ts) and the full page
-// (full.ts)
+// (full.ts); the direction (FULL-08) by the full page alone
 
 // The token set by URL (VIEW-01): `light`, the default, or `dark` marks the root element for the example token set;
 // `none` defines no token. Returns any other value, which the page shows instead of its table (VIEW-03), or undefined
@@ -9,6 +9,16 @@ export function tokensOf(params: URLSearchParams): string | undefined {
   if (tokens !== "light" && tokens !== "dark" && tokens !== "none")
     return tokens;
   if (tokens !== "none") document.documentElement.dataset.theme = tokens;
+  return undefined;
+}
+
+// The direction by URL (FULL-08): `rtl` sets the root element right to left; absent, the page keeps its default.
+// Returns any other value, which the page shows instead of its table, or undefined for a known one
+export function directionOf(params: URLSearchParams): string | undefined {
+  const dir = params.get("dir");
+  if (dir === null) return undefined;
+  if (dir !== "rtl") return dir;
+  document.documentElement.dir = dir;
   return undefined;
 }
 

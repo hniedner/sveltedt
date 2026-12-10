@@ -1,7 +1,7 @@
 // The views statements of spec/table.md section 16 on the full page (spec/site.md FULL-01): every feature on, 30 rows,
 // no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39), the focus indicator of every
-// control (A11Y-45) and the clipping check in the zoom and 320 views (A11Y-40, A11Y-41, A11Y-49). The spacing view,
-// right to left and the loading states come later.
+// control (A11Y-45) and the clipping check in the zoom and 320 views (A11Y-40, A11Y-41, A11Y-49). Right to left is
+// rtl.spec.ts's; the spacing view and the loading states come later.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
 import { pressLabel, tabKey } from "./reads.ts";

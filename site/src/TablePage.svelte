@@ -12,12 +12,13 @@
   // a refetch would). ?status= mounts in that status (an unknown one is the invalid-input alert) and ?busy with busy;
   // ?long puts 2000 px above and below a box of fixed height and leaves the table unmounted until a test sets mounted;
   // ?panels fills the panels snippet with a block holding the button "Apply search" (EXP-05); ?cellBorders sets
-  // cellBorders (THEME-36)
+  // cellBorders (THEME-36); ?dir=rtl sets the page right to left (I18N-03)
   interface Item {
     id: string;
     name: string;
   }
   const params = new URLSearchParams(location.search);
+  if (params.get("dir") === "rtl") document.documentElement.dir = "rtl";
   const table = $state({
     cols: Number(params.get("cols") ?? 3),
     rows: Number(params.get("rows") ?? 25),

@@ -1,6 +1,6 @@
-// The full page's views by URL parameter, its rows, its sticky Name column and its policy (spec/site.md section 6:
-// FULL-03 to FULL-07), on site/full.html: the second fixed list (site/src/full-list.ts) with every feature on, a box
-// and a details column before Name.
+// The full page's views by URL parameter, its rows, its sticky Name column, its states, its direction and its policy
+// (spec/site.md section 6: FULL-03 to FULL-08), on site/full.html: the second fixed list (site/src/full-list.ts) with
+// every feature on, a box and a details column before Name.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
@@ -207,6 +207,34 @@ test.describe("FULL-04, the full page shows the rows its rows, pageSize and page
   });
 });
 
+// The `dir` attribute of the page's html element, null when it has none
+const dirOf = (page: Page) =>
+  page.evaluate(() => document.documentElement.getAttribute("dir"));
+
+// @spec("FULL-08")
+test.describe("FULL-08, the full page takes its direction from its URL", () => {
+  for (const [url, dir] of [
+    ["/full.html?dir=rtl", "rtl"],
+    ["/full.html", null],
+  ] as const)
+    test(`${url}: the table, and ${dir === null ? "no dir attribute" : `dir ${dir}`}`, async ({
+      page,
+    }) => {
+      await page.goto(url);
+      await drawn(page, "table");
+      expect(await dirOf(page)).toBe(dir);
+    });
+
+  test('/full.html?dir=rlt: "Unknown dir value: rlt", no table and no dir', async ({
+    page,
+  }) => {
+    await page.goto("/full.html?dir=rlt");
+    await expect(unknownText(page)).toHaveText("Unknown dir value: rlt");
+    await expect(page.locator("table")).toHaveCount(0);
+    expect(await dirOf(page)).toBeNull();
+  });
+});
+
 // @spec("FULL-05")
 test.describe("FULL-05, the full page's Name column is sticky", () => {
   test.use({ viewport: { width: 320, height: 640 } });
@@ -284,6 +312,8 @@ test.describe("FULL-06, no policy violation on the full page's URLs", () => {
     ["/full.html?pageSize=3", "table"],
     ["/full.html?rows=some", "text"],
     ["/full.html?pageSize=4", "pager alert"],
+    ["/full.html?dir=rtl", "table"],
+    ["/full.html?dir=rlt", "text"],
   ];
   for (const [url, what] of ROWS)
     test(url, async ({ page }) => {
