@@ -30,16 +30,22 @@ function ids(element: Element): string[] {
   return [...element.querySelectorAll("[id]")].map((node) => node.id);
 }
 
-// Every id an element's references name, as "attribute=id", in document order
+// Every id an element's references name, as "attribute=id", in document order; then the skip link's fragment
+// (A11Y-48), as "href=id"
 function referenced(element: Element): string[] {
-  return references.flatMap((name) =>
-    [...element.querySelectorAll(`[${name}]`)].flatMap((node) =>
-      (node.getAttribute(name) ?? "")
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((id) => `${name}=${id}`),
+  return [
+    ...references.flatMap((name) =>
+      [...element.querySelectorAll(`[${name}]`)].flatMap((node) =>
+        (node.getAttribute(name) ?? "")
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((id) => `${name}=${id}`),
+      ),
     ),
-  );
+    ...[...element.querySelectorAll('a[href^="#"]')].map(
+      (node) => `href=${(node.getAttribute("href") ?? "").slice(1)}`,
+    ),
+  ];
 }
 
 // Each instance's ids and references, by instance name: the comparison of ID-03
