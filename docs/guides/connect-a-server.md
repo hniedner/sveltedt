@@ -214,11 +214,13 @@ sends the same query again. A query whose fields break its type, or that sorts o
 not serve, is refused: `onerror` is called once, and nothing changes. The helper keeps the lists and objects you
 give it, so replace them rather than change them in place.
 
-A query read from the page's address is text anyone can put in a link. Build it field by field from what you parsed,
-with the directions `asc` and `desc` and a limit from your page sizes, and never pass parsed JSON through; your
-backend checks every request in any case, as the section above says.
+A query read from the page's address is text anyone can put in a link. Build it field by field from what you parsed:
+sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds and options
+each column's filter has; a limit from your page sizes. Never pass parsed JSON through, also not as the helper's
+`query` option, which is not checked as a written query is. A query the table cannot show makes it show its
+invalid-input alert, and your backend checks every request in any case, as the section above says.
 
-Give a query you know when the component is created as the helper's `query` option. A write in the component's
+A write in the component's
 script, before mount, only sets the query: the mount sends it. With `answer` given, a different query written there
 drops that first page, because it no longer answers the query; the table starts loading and the mount sends the new
 query. Write a query that only the browser knows, such as one saved in `localStorage`, in an `$effect`, so the

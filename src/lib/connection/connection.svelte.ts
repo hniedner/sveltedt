@@ -152,21 +152,27 @@ export function createConnection<Row = unknown>(
       query = answer.asked;
     } else status = "stopped";
   }
-  // The failure of a given answer, or of a query it cannot send, reported at mount: never on the server (CONN-41)
-  let unreported: Error | undefined;
-  if (given) {
+  // The failures reported at mount, never on the server, in the order they arose: a given answer that cannot be read
+  // (CONN-41), and each write refused before mount (CONN-53)
+  const unreported: Error[] = [];
+  // The refusal of a query a given answer cannot answer, reported at mount unless a write replaced the query (CONN-41)
+  const sendable = (): Error | undefined =>
+    refusal(options.columns, query.sort, Object.keys(query.filters));
+  // Shows a given answer from creation, or the failed state when it cannot be read or its query cannot be sent
+  function showGiven(): void {
     const asked = query;
-    const read =
-      refusal(options.columns, query.sort, Object.keys(query.filters)) ??
-      readAnswer<Row>(options.answer, undefined);
+    const refused = sendable();
+    const read = refused ?? readAnswer<Row>(options.answer, undefined);
     if (read instanceof Error) {
       status = "failed";
-      unreported = read;
+      if (refused === undefined) unreported.push(read);
     } else {
       answer = { ...read, asked };
       status = "ready";
     }
   }
+  if (given) showGiven();
+
   // Sets the query without sending it
   const set = (next: HeldQuery): void => {
     query = next;
@@ -192,18 +198,24 @@ export function createConnection<Row = unknown>(
     set(next);
     load();
   }
-  // A refused write is reported at once while mounted; before mount the first is kept for the mount (CONN-53)
+  // A refused write is reported at once while mounted, kept for the mount before it, and dropped after unmount
+  // (CONN-53, CONN-51)
   let refuse = (error: Error): void => {
-    unreported ??= error;
+    unreported.push(error);
   };
   onMount(() => {
     write = submit;
     refuse = options.onerror;
+    for (const error of unreported) options.onerror(error);
     if (!given) load();
-    if (unreported !== undefined) options.onerror(unreported);
+    else {
+      const refused = sendable();
+      if (refused !== undefined) options.onerror(refused);
+    }
     return () => {
-      // After unmount a write only sets the query
+      // After unmount a write only sets the query, and a refused one changes nothing
       write = set;
+      refuse = () => {};
       controller?.abort();
     };
   });
@@ -253,9 +265,8 @@ export function createConnection<Row = unknown>(
     // does nothing (CONN-49)
     set query(written: DataTableQuery) {
       untrack(() => {
-        const wrong = misfit(written);
-        if (wrong !== undefined) return refuse(wrong);
-        const next = hold(written);
+        const next = misfit(written);
+        if (next instanceof Error) return refuse(next);
         if (!sameQuery(next, query)) write(next);
       });
     },

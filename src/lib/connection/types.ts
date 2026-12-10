@@ -93,7 +93,10 @@ export interface ConnectionRequest {
 interface ConnectionBaseOptions {
   /** The column map: entry `i` describes the backend's column `i`. */
   readonly columns: readonly ConnectionColumn[];
-  /** The initial query, read once, at creation. */
+  /**
+   * The initial query, read once, at creation. Unlike a written `query`, it is not checked against its type: build one
+   * read from the page's address field by field, as the returned `query`'s setter says.
+   */
   readonly query: ConnectionQuery;
   /**
    * The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the
@@ -233,15 +236,15 @@ export interface Connection<Row> {
    * the offset is taken as given. "Reset table" still restores the sort of `options.query`.
    *
    * A query read from the page's address is text anyone can put in a link: build it field by field from what you
-   * parsed (directions `asc` or `desc`, a limit from your page sizes), never pass parsed JSON through; your backend
-   * checks every request in any case.
+   * parsed (sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds
+   * and options each column's filter has; a limit from your page sizes), never pass parsed JSON through. A query the
+   * table cannot show makes it show its invalid-input alert, and your backend checks every request in any case.
    *
    * Before mount (in the component's script, or during a server render) a write only sets the query: the mount sends
    * it, or reports its refusal then, so a server render never calls `onerror`. A different query written then drops a
    * given `answer`, which no longer answers it: the table starts loading and the mount sends the query (an `answer`
-   * that could not be read is still reported at mount). After unmount a write only sets the query. A query known at
-   * creation belongs in `options.query`; one known only in the browser (saved in `localStorage`) is written in an
-   * `$effect`, so the server's HTML and the hydrated page agree, and that write, after the mount's own request,
+   * that could not be read is still reported at mount). After unmount a write only sets the query, and a refused one
+   * changes nothing. A query known only in the browser (saved in `localStorage`) is written in an `$effect`, so the server's HTML and the hydrated page agree, and that write, after the mount's own request,
    * aborts it and sends the query written. A write never makes an `$effect` depend on the helper's state; read
    * `query` inside `untrack` when the effect spreads it, or the effect runs again on each change the user makes.
    *

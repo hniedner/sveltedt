@@ -1,5 +1,6 @@
 import { firstFault, isObject, isSortEntry } from "../checks.js";
 import { hold } from "../intents.js";
+import type { HeldQuery } from "../intents.ts";
 import { isCount } from "../pager.js";
 import type {
   DataTableFilterState,
@@ -48,16 +49,22 @@ const isFilterState = (state: unknown): boolean =>
   (state["kind"] === "text"
     ? typeof state["text"] === "string"
     : state["kind"] === "categorical" && isTexts(state["selected"]));
+// A list each of whose places holds a value `test` accepts: a hole is a place too, so a sparse list fails
+const isListOf = (
+  values: unknown,
+  test: (value: unknown) => boolean,
+): boolean =>
+  Array.isArray(values) && Array.from(values as unknown[]).every(test);
 const isTexts = (values: unknown): boolean =>
-  Array.isArray(values) && values.every((value) => typeof value === "string");
+  isListOf(values, (value) => typeof value === "string");
 
-// The refusal of a written query that breaks its type, in plain JavaScript or parsed from text (CONN-53): it names the
-// first field, in the query's order, that the type does not allow; none when every field is as typed
-export function misfit(query: unknown): Error | undefined {
+// A written query with its defaults filled, read once, or its refusal when it breaks its type, in plain JavaScript or
+// parsed from text (CONN-53): the refusal names the first field, in the query's order, that the type does not allow
+export function misfit(query: unknown): HeldQuery | Error {
   if (!isObject(query)) return new Error("The query written is not an object.");
   const held = hold(query as unknown as DataTableQuery);
   const field = firstFault<string>([
-    ["sort", () => !Array.isArray(held.sort) || !held.sort.every(isSortEntry)],
+    ["sort", () => !isListOf(held.sort, isSortEntry)],
     [
       "filters",
       () =>
@@ -69,7 +76,7 @@ export function misfit(query: unknown): Error | undefined {
     ["limit", () => !isCount(held.limit) || held.limit === 0],
   ]);
   return field === null
-    ? undefined
+    ? held
     : new Error(`The query written has a ${field} its type does not allow.`);
 }
 

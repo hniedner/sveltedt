@@ -994,6 +994,7 @@ and call no `onerror`; the mount then sends that query, or refuses it there.
   | `{ limit: 25 }` in the script | `query` read in the script has the defaults and `limit` 25; after mount one `send` call: `draw=1`, `start=0`, `length=25`, no `order` key; `onerror` not called |
   | sort `[code asc]` in the script, map M without entry 1's `id` | `query` read in the script holds that sort; `onerror` not called in the script, then once at mount, message holds `code`; `'failed'`; no `send` call |
   | `{ limit: 25 }` after A1 and an unmount | `query` has `limit` 25; one `send` call in all; `onerror` not called |
+  | `{ limit: -5 }` (refused, CONN-53) after A1 and an unmount | `query` the object read before it; `onerror` not called |
 
 - Reason: a page may restore its query in its script, on the server too, where no effect runs and no request can be
   sent; the mount is where the browser takes over (CONN-41 reports a refused initial query the same way). After
@@ -1011,6 +1012,7 @@ first page that could not be read is still reported at mount.
   | A1; `{ limit: 10, offset: 10 }` | in the script: `'loading'`, `rows` `[]`, `pager` `undefined`; after mount one request, `draw=2`, `start=10`, `length=10`; `onerror` not called |
   | `null`; `{ limit: 5 }` | after mount one request, `draw=2`, `length=5`; `onerror` not called in the script, then once at mount (CONN-41's message) |
   | A1; a copy of Q0 | the page kept: `rows === D`, no `send` call (CONN-49) |
+  | A1 with sort `[code asc]`, map M without entry 1's `id` (failed at creation, CONN-41); `{ limit: 10 }` | after mount one request, `draw=2`; `onerror` not called: the refused query is gone |
   | A1, and `null`; `{ limit: 10, offset: 10 }`, rendered by `svelte/server` | the body holds the loading message (`messages.loading`), no row, no pager, not the failed message; `send` and `onerror` not called |
 
   A query known only in the browser (one saved in `localStorage`) is written in an `$effect`, so the server's HTML
@@ -1023,7 +1025,8 @@ first page that could not be read is still reported at mount.
 
 **CONN-53** A written query whose fields break its type MUST be refused: nothing changes, nothing is sent, and
 `onerror` is called once with an `Error` naming the first such field (in the order sort, filters, search, offset,
-limit); before mount the query is kept and the refusal reported at mount, and a server render calls no `onerror`.
+limit); before mount the query is kept and the refusal reported at mount, and a server render calls no `onerror`;
+after unmount a refused write changes nothing.
 - Examples (the test runs every row; A1 settled first; the write in plain JavaScript or as parsed text):
 
   | Write | The message holds |
@@ -1033,13 +1036,21 @@ limit); before mount the query is kept and the refusal reported at mount, and a 
   | search `{ $ne: '' }` | `search` |
   | filters `{ name: null }` | `filters` |
   | filters `{ status: { kind: 'categorical', selected: 'a' } }` | `filters` |
+  | filters `{ name: { kind: 'text', text: { $ne: '' } } }`; `{ name: { kind: 'regex' } }`; `{ status: { kind: 'categorical', selected: ['a', 1] } }`; filters 5 | `filters` |
+  | sort a list with a hole (`new Array(1)`) | `sort` |
   | offset -1; offset `'10'` | `offset` |
   | limit 0; limit `NaN` | `limit` |
   | `null` | `not an object` |
 
-  In every row `query` is the object read before it, one `send` call in all, `'ready'`. Written `{ limit: -5 }` in
-  the script: `query` stays Q0's, `onerror` not called in the script, then once at mount, message holds `limit`, and
-  the mount sends Q0. Rendered by `svelte/server` with that write: `send` and `onerror` not called.
+  In every row `query` is the object read before it, one `send` call in all, `'ready'`. Not refused: every field at
+  its emptiest (sort `[]`, Status selected `[]`, Name's text `""`, search `""`, offset 0), and sort and search given
+  as `null`, which take their defaults as `undefined` does.
+
+  Written `{ limit: -5 }` in the script: `query` stays Q0's, `onerror` not called in the script, then once at mount,
+  message holds `limit`, and the mount sends Q0; with A1 given, the page kept and no `send` call. With `answer`
+  `null` and the script writing `{ limit: -5 }`, then `{ offset: -1, limit: 10 }`: at mount `onerror` three times, in
+  that order: the answer's failure (CONN-41), `limit`, `offset`. Rendered by `svelte/server` with a refused write:
+  `send` and `onerror` not called.
 - Reason: a query parsed from the page's address is text anyone can put in a link; without the check it would reach
   the backend as typed by the link (a direction a backend writes into its SQL, an object in place of a search text),
   or throw from the page's effect. The backend checks every request anyway (PRD-B20; the guide's server section); the

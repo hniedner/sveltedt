@@ -439,6 +439,25 @@ describe("CONN-52", () => {
       "not an object",
     );
   });
+  it("reports no refusal of the initial query once a written query replaced it", () => {
+    const probe = mount(
+      {
+        ...withAnswer(A1()),
+        columns: MNoCode,
+        query: { sort: [codeAsc], limit: 10 },
+      },
+      undefined,
+      {
+        inScript: (connection) => {
+          expect(connection.table.status).toBe("failed");
+          connection.query = { limit: 10 };
+        },
+      },
+    );
+    expect(probe.connection.query).toEqual(full({ limit: 10 }));
+    expect(probe.onerror).not.toHaveBeenCalled();
+    expect(sent(probe)).toEqual([expect.objectContaining({ draw: "2" })]);
+  });
   it("keeps the given page for a copy of its query written in the script", () => {
     const probe = mount(withAnswer(A1()), undefined, {
       inScript: (connection) => {
@@ -507,6 +526,26 @@ describe("CONN-53", () => {
       },
       "filters",
     ],
+    [
+      "a text filter whose text is an object",
+      { filters: { name: { kind: "text", text: { $ne: "" } } }, limit: 10 },
+      "filters",
+    ],
+    [
+      "a filter of an unknown kind",
+      { filters: { name: { kind: "regex" } }, limit: 10 },
+      "filters",
+    ],
+    [
+      "selected values holding a number",
+      {
+        filters: { status: { kind: "categorical", selected: ["a", 1] } },
+        limit: 10,
+      },
+      "filters",
+    ],
+    ["filters given as a number", { filters: 5, limit: 10 }, "filters"],
+    ["a sort list with a hole", { sort: new Array(1), limit: 10 }, "sort"],
     ["an offset of -1", { offset: -1, limit: 10 }, "offset"],
     ["an offset given as text", { offset: "10", limit: 10 }, "offset"],
     ["a limit of 0", { limit: 0 }, "limit"],
@@ -530,6 +569,70 @@ describe("CONN-53", () => {
       expect(probe.connection.table.status).toBe("ready");
     },
   );
+  it("takes a query with every field at its emptiest, and one with sort and search given as null", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    expect(probe.connection.query).toEqual(full(Q0));
+    const emptiest: DataTableQuery = {
+      sort: [],
+      filters: {
+        status: { kind: "categorical", selected: [] },
+        name: { kind: "text", text: "" },
+      },
+      search: "",
+      offset: 0,
+      limit: 10,
+    };
+    probe.connection.query = emptiest;
+    expect(probe.connection.query).toEqual(emptiest);
+    probe.connection.query = {
+      sort: null,
+      search: null,
+      limit: 25,
+    } as unknown as DataTableQuery;
+    expect(probe.connection.query).toEqual(full({ limit: 25 }));
+    expect(probe.send).toHaveBeenCalledTimes(3);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
+  it("changes nothing and calls no onerror for a refused write after unmount", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.unmount();
+    const before = probe.connection.query;
+    expect(before).toEqual(full(Q0));
+    probe.connection.query = { limit: -5 };
+    expect(probe.connection.query).toBe(before);
+    expect(probe.onerror).not.toHaveBeenCalled();
+    expect(probe.send).toHaveBeenCalledTimes(1);
+  });
+  it("keeps a given first page for a refused write in the script and reports it at mount", () => {
+    const probe = mount(withAnswer(A1()), undefined, {
+      inScript: (connection) => {
+        connection.query = { limit: -5 };
+      },
+    });
+    expect(probe.connection.query).toEqual(full(Q0));
+    expect(probe.connection.table.rows).toBe(D);
+    expect(probe.send).not.toHaveBeenCalled();
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+  });
+  it("reports at mount, in order, an unreadable first page and each refused write in the script", () => {
+    const probe = mount(withAnswer(null), undefined, {
+      inScript: (connection) => {
+        connection.query = { limit: -5 };
+        connection.query = { offset: -1, limit: 10 };
+      },
+    });
+    expect(probe.errorsAtConnect()).toBe(0);
+    expect(
+      probe.onerror.mock.calls.map(([error]) => (error as Error).message),
+    ).toEqual([
+      expect.stringContaining("not an object"),
+      expect.stringContaining("limit"),
+      expect.stringContaining("offset"),
+    ]);
+    expect(probe.send).not.toHaveBeenCalled();
+  });
   it("reports a refusal written in the script at mount, keeping the query", () => {
     let atScript: unknown;
     const probe = mount({}, undefined, {
