@@ -1,7 +1,8 @@
 // The query rules shared by the helpers that hold a query for `DataTable` and `Pagination`: what each change the table
-// or the pager asks for does to the query, and the whole next value a table callback emits. Pure: the caller holds
-// the query and decides when to apply the result.
-import { rowKey } from "./checks.js";
+// or the pager asks for does to the query, the whole next value a table callback emits, and whether a query is of its
+// type. Pure: the caller holds the query and decides when to apply the result.
+import { firstFault, isObject, isSortEntry, rowKey } from "./checks.js";
+import { isCount } from "./pager.js";
 import type {
   DataTableFilterState,
   DataTableQuery,
@@ -44,6 +45,42 @@ const queryKey = (query: HeldQuery): string =>
 /** Whether two held queries are the same in value: the same request, the same page (CONN-49). */
 export const sameQuery = (a: HeldQuery, b: HeldQuery): boolean =>
   queryKey(a) === queryKey(b);
+
+// A filter state as its type says: a text filter's text, or a categorical filter's selected values, each a string
+const isFilterState = (state: unknown): boolean =>
+  isObject(state) &&
+  (state["kind"] === "text"
+    ? typeof state["text"] === "string"
+    : state["kind"] === "categorical" && isTexts(state["selected"]));
+// A list each of whose places holds a value `test` accepts: a hole is a place too, so a sparse list fails
+const isListOf = (
+  values: unknown,
+  test: (value: unknown) => boolean,
+): boolean => Array.isArray(values) && Array.from(values).every(test);
+const isTexts = (values: unknown): boolean =>
+  isListOf(values, (value) => typeof value === "string");
+
+// A written query with its defaults filled, read once, or its refusal when it breaks its type, in plain JavaScript or
+// parsed from text (CONN-53): the refusal names the first field, in the query's order, that the type does not allow
+export function misfit(query: unknown): HeldQuery | Error {
+  if (!isObject(query)) return new Error("The query is not an object.");
+  const held = hold(query as unknown as DataTableQuery);
+  const field = firstFault<string>([
+    ["sort", () => !isListOf(held.sort, isSortEntry)],
+    [
+      "filters",
+      () =>
+        !isObject(held.filters) ||
+        !Object.values(held.filters).every(isFilterState),
+    ],
+    ["search", () => typeof held.search !== "string"],
+    ["offset", () => !isCount(held.offset)],
+    ["limit", () => !isCount(held.limit) || held.limit === 0],
+  ]);
+  return field === null
+    ? held
+    : new Error(`The query has a ${field} its type does not allow.`);
+}
 
 /** One change of the query, as the table's and the pager's callbacks ask for it. */
 export type QueryIntent =
