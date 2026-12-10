@@ -185,7 +185,8 @@ export function createConnection<Row = unknown>(
   // first page's drops that page, so the mount loads (CONN-51, CONN-52)
   let write = (next: HeldQuery): void => {
     // Stryker disable next-line ConditionalExpression: `true` is equivalent: with no given page, before mount the
-    // answer is already none and the status "loading", the values this branch sets
+    // answer is none and the status "loading", the values this branch sets, unless an intent ran in the script, which
+    // would send a request there; even then the mount's load sets both again
     if (given) {
       given = false;
       answer = undefined;
