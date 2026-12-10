@@ -4450,7 +4450,8 @@ border, under the pointer and with focus too.
   (#816) draw their actions; the words stay the name for screen readers and speech input, and the `title` shows them
   to a pointer user who hovers, so no custom tooltip adds an Escape that would collide with the dialog's. Muted as the
   grip (COL-13), the buttons recede behind the labels until in use; the glyph is a graphical object, so it keeps 3:1
-  (WCAG 1.4.11) at rest. A button that cannot act takes the disabled colour that every step button has (PAGE-36) and
+  (WCAG 1.4.11) at rest (MEASURED 2026-12-10 against the dialog's `Canvas`: 4.74 light in all three engines; dark 6.18
+  in Chromium, 5.82 in Firefox, 5.92 in WebKit). A button that cannot act takes the disabled colour that every step button has (PAGE-36) and
   half opacity, since the muted and the disabled colours are near each other; WCAG 1.4.11 does not apply to it. Its
   border stays transparent with focus, so a button that cannot act never looks as one that can; the engine's focus
   outline still shows where focus is. The border shows as a filter button's does (THEME-51). The open "More actions" keeps its border as its state beyond `aria-expanded`.
@@ -5168,7 +5169,7 @@ for them below, the computed value that the literal table of its test states.
   | the label of the chooser's checkbox with `aria-disabled="true"` (COL-03), Name and Code hidden | `color` is `GrayText`, by THEME-52's reference element, and the other labels' the dialog's text colour; with `--sdt-control-disabled` set on the root element, `color` is the token's value |
   | each label of the chooser | `display` (`flex`) and `align-items` (`center`); its text starts 8px (0.5rem) after its box's inline end, as a filter dialog's option's (THEME-52) |
   | every element above but the chooser's buttons, and each label of the chooser | `font-family`, `font-size` and `line-height` equal those of its parent element |
-  | the chooser's buttons | `display` (`inline-flex`), `align-items` and `justify-content` (`center`), `box-sizing` (`border-box`), `width` and `height` (`24px`) and each `padding-*` (`0px`) (COL-43) |
+  | the chooser's buttons | `display` (`flex`, as a flex item's), `align-items` and `justify-content` (`center`), `box-sizing` (`border-box`), `width` and `height` (`24px`) and each `padding-*` (`0px`) (COL-43) |
 
   A checkbox keeps the engine's margin and font where no reset reaches it (MEASURED 2026-12-05: margin 3px 3px 3px
   4px in Chromium and Firefox, 3px 2px in WebKit, and the engine's font; Bootstrap 5.3's reboot gives 0 and the
