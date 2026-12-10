@@ -6492,9 +6492,18 @@ surface, the hover surface, the sorted-column surface of its rank, the stripe an
   at least 4.5 on each; the ranks, the stripe (4 %) and the hover surface (8 %) compute to five different colours.
   The ranks lie between the stripe and the hover surface, so the pointer never weakens a sorted cell's tint, the outcome
   DataTables' added shades have (DEP-48).
+
+  Under forced colours every body cell's surface is `Canvas`: in the no-token view, sorted by Name, with the second row
+  selected and the pointer over the fourth, the first row's Code cell (striped), the second's (selected), the third's
+  Name cell (sorted) and the fourth's Code cell (hovered) each first show a surface other than `Canvas`, and under
+  forced colours each computes to `Canvas`. Stated limit: the emulation flips the media query in Chromium and Firefox,
+  and WebKit has none; under a real Windows contrast theme windows/contrast.ts holds the row boxes these surfaces sit
+  behind.
 - Reason: DataTables paints the selected surface over hover, the sorted column and stripes (FETCHED 2026-11-19, the
   DataTables 2.3.2 stylesheet; the PRD's class names are those of 3.1.5), but as translucent tints that add up; one opaque token per cell lets the token pairs
-  decide contrast (PRD-A12, DEP-48).
+  decide contrast (PRD-A12, DEP-48). Under forced colours the engines differ without a rule (Firefox keeps the
+  mixes of system colours, Chrome and Edge reset them), and a surface left behind a row's box tells its states apart
+  where only the box should (A11Y-11, THEME-45).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T6, PRD-T13, PRD-A12.
 

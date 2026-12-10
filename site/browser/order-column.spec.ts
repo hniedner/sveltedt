@@ -285,4 +285,45 @@ test.describe("THEME-41", () => {
       }
       expect(surface).not.toBe(selected);
     });
+
+  // Forced colours: the stylesheet gives every body cell Canvas, as Chrome and Edge reset the surfaces by themselves;
+  // Firefox keeps a mix of system colours, under a real Windows contrast theme too (MEASURED, #720's Windows run). In
+  // every engine the four cells first show their own surfaces, not Canvas; the emulation flips the media query in
+  // Chromium and Firefox, and WebKit has none, so its test ends there
+  test("forced colours, the no-token view: a striped, a selected, a sorted and a hovered cell show Canvas", async ({
+    page,
+    browserName,
+  }) => {
+    await open(page, "/full.html?tokens=none&orderColumn");
+    await sortBy(page, "Name");
+    const rows = bodyRows(page);
+    await rows.nth(1).getByRole("checkbox").click();
+    const cells: [string, Locator][] = [
+      ["the striped", cell(rows.nth(0), "code")],
+      ["the selected", cell(rows.nth(1), "code")],
+      ["the sorted", cell(rows.nth(2), "name")],
+      ["the hovered", cell(rows.nth(3), "code")],
+    ];
+    const read = async () => {
+      await overRow(rows.nth(3));
+      const canvas = await computed(page, "Canvas");
+      return Promise.all(
+        cells.map(async ([name, target]) => ({
+          name,
+          background: await backgroundOf(target),
+          canvas,
+        })),
+      );
+    };
+    for (const { name, background, canvas } of await read())
+      expect(background, `${name} cell's own surface`).not.toBe(canvas);
+    if (browserName === "webkit") return;
+    await page.emulateMedia({ forcedColors: "active" });
+    expect(
+      await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+      "could not check: forced colours is not on",
+    ).toBe(true);
+    for (const { name, background, canvas } of await read())
+      expect(background, `${name} cell under forced colours`).toBe(canvas);
+  });
 });
