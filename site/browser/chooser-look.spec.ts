@@ -371,9 +371,10 @@ test.describe("COL-40, the chooser's look", () => {
 
   // @spec("COL-42")
   test.describe("COL-42, an entry reads box, label and its buttons in order, the last button of each line at the inline end", () => {
-    const openPage = async (page: Page, rtl: boolean) => {
+    const openPage = async (page: Page, rtl: boolean, widths = false) => {
       await page.goto("/columns.html");
       await expect(columnsButton(page)).toBeVisible();
+      if (widths) await set(page, { columnState: { hidden: [], widths: {} } });
       if (rtl)
         await page.evaluate(() => {
           document.documentElement.dir = "rtl";
@@ -387,6 +388,7 @@ test.describe("COL-40, the chooser's look", () => {
       page: Page,
       rtl: boolean,
       opened: number | null,
+      line = 2,
     ) => {
       const found = await rowsOf(page, rtl);
       expect(found.entries, "could not check: not three entries").toHaveLength(
@@ -397,7 +399,7 @@ test.describe("COL-40, the chooser's look", () => {
         "could not check: the buttons are missing",
       ).toBeGreaterThanOrEqual(9);
       expect(found.entries.map(({ names }) => names.length)).toEqual(
-        [0, 1, 2].map((index) => (index === opened ? 5 : 3)),
+        [0, 1, 2].map((index) => (index === opened ? 3 + line : 3)),
       );
       expect(found.entries.map(({ names }) => names.slice(0, 3))).toEqual(
         ["Name", "Code", "Date"].map((label) => [
@@ -442,6 +444,17 @@ test.describe("COL-40, the chooser's look", () => {
           await expectEntries(page, false, 1);
         });
       });
+
+    test.describe("320 by 700, widths {}", () => {
+      test.use({ viewport: { width: 320, height: 700 } });
+      test("Code's line open: the same, with four buttons in Code's line, its last button at the inline end", async ({
+        page,
+      }) => {
+        await openPage(page, false, true);
+        await pressCode(page);
+        await expectEntries(page, false, 1, 4);
+      });
+    });
 
     test("press More actions Code: every box, label and button above Code's open line is where it was", async ({
       page,

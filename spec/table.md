@@ -4356,34 +4356,15 @@ has room for it, and be shown whole and next to the button where it has not, and
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-T17, PRD-A1.
 
-**COL-42** In each entry of the open column chooser, its box, its label and the buttons of its line (COL-08, COL-41)
-MUST follow in reading order, the last button of each line with its inline-end edge at the inline-end edge of the
-dialog's content box, with every entry's line closed and with one open; opening an entry's line MUST move nothing
-above that line.
-- Examples (the columns page; the test runs every row; positions within 1 px; the content box is the dialog's border
-  box less its border and padding):
-
-  | Viewport | Page | Then |
-  |---|---|---|
-  | 1280 by 800, 320 by 700 | as served, every line closed | in each entry: the box, the label, "Move earlier", "Move later", "More actions" in reading order; each line's last button at the content box's inline end |
-  | 1280 by 800, 320 by 700 | as served, Code's line open | the same, and Code's open line below "More actions Code", its last button at the content box's inline end |
-  | 1280 by 800 | as served | press "More actions Code": every box, label and button above Code's open line at the place it had before |
-  | 1280 by 800 | `dir="rtl"` on the page's `html` element | the rows above mirrored: reading order from the right, each line's last button at the content box's left edge |
-
-- Reason: the entry reads as the controls of its column in order, the step buttons and the rarer actions at the edge
-  the eye returns to (the owner's call on #816, 2026-12-10); an opened line pushes down only what follows it, so the
-  control under the pointer stays put. The CSS values that draw it (font size, gaps, line breaks) are left to the
-  look, which the owner judges in the release preview; the targets' size is A11Y-39's.
-- Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-B10, PRD-T17, PRD-A1.
-
 **COL-41** A chooser entry with a move or width button beyond "Move earlier" and "Move later" MUST hold the button
 "More actions", named by its words and the column's label, with `aria-expanded`. A press on it MUST open the entry's
 line holding those buttons (COL-08's "Move to start" and "Move to end", then COL-32's "Narrower" and "Wider"), set
 `aria-expanded="true"` and `aria-controls` to that line's id, close any other entry's line, and leave focus on the
 pressed button; a press on the open one closes its line. A closed "More actions" has `aria-expanded="false"` and no
 `aria-controls`. The open line stays open on its column's entry across a move, focus on the pressed button (COL-11),
-and a chooser opened again shows every line closed.
+and a chooser opened again shows every line closed. An entry whose line can no longer hold a button (its column made
+`sticky` while the columns are not resizable) has its line closed, and focus that was on its buttons goes to the
+dialog.
 - Examples (the test runs every row; the columns page unless named; "Columns" pressed first):
 
   | Page | Steps | Then |
@@ -4397,6 +4378,7 @@ and a chooser opened again shows every line closed.
   | as served | press "More actions Code", then Escape (the chooser closes), then "Columns" | no line open |
   | sticky (Name and Code `sticky`) | none | no button "More actions Name" or "More actions Code"; "More actions Date" there |
   | sticky (Name and Code `sticky`), its columns resizable | press "More actions Name" | that line holds only "Narrower Name" and "Wider Name" |
+  | sticky (Name and Code `sticky`), not resizable | press "More actions Date", then make Date `sticky` | no "More actions Date" and no open line; focus on the dialog |
 
   Tab order (WCAG 2.4.3), with `widths` `{}`: from Code's box, Tab reaches "Move earlier Code", "Move later Code" and
   "More actions Code"; with Code's line open, then "Move to start Code", "Move to end Code", "Narrower Code" and
@@ -4409,6 +4391,28 @@ and a chooser opened again shows every line closed.
   short; WebKit gives a pressed button no focus, so the press focuses it (as COL-10).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-B11, PRD-B12, PRD-B32, PRD-A1.
+
+**COL-42** In each entry of the open column chooser, its box, its label and the buttons of its line (COL-08, COL-41)
+MUST follow in reading order, the last button of each line with its inline-end edge at the inline-end edge of the
+dialog's content box, with every entry's line closed and with one open; opening an entry's line MUST move nothing
+above that line.
+- Examples (the columns page; the test runs every row; positions within 1 px; the content box is the dialog's border
+  box less its border and padding):
+
+  | Viewport | Page | Then |
+  |---|---|---|
+  | 1280 by 800, 320 by 700 | as served, every line closed | in each entry: the box, the label, "Move earlier", "Move later", "More actions" in reading order; each line's last button at the content box's inline end |
+  | 1280 by 800, 320 by 700 | as served, Code's line open | the same, and Code's open line below "More actions Code", its last button at the content box's inline end |
+  | 320 by 700 | with `widths` `{}`, Code's line open | the same, with the four buttons of Code's line |
+  | 1280 by 800 | as served | press "More actions Code": every box, label and button above Code's open line at the place it had before |
+  | 1280 by 800 | `dir="rtl"` on the page's `html` element | the rows above mirrored: reading order from the right, each line's last button at the content box's left edge |
+
+- Reason: the entry reads as the controls of its column in order, the step buttons and the rarer actions at the edge
+  the eye returns to (the owner's call on #816, 2026-12-10); an opened line pushes down only what follows it, so the
+  control under the pointer stays put. The CSS values that draw it (font size, gaps, line breaks) are left to the
+  look, which the owner judges in the release preview; the targets' size is A11Y-39's.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B10, PRD-T17, PRD-A1.
 
 **COL-02** The column chooser MUST hold one checkbox per given column, named by its label, in the columns' order,
 checked exactly while the column is shown.
@@ -4605,8 +4609,8 @@ same order.
 **COL-08** The chooser entry of each column that is not `sticky` (section 14) MUST hold the buttons "Move earlier" and
 "Move later", in that order, and in the line its "More actions" opens (COL-41) "Move to start" and "Move to end", in
 that order, each named by its words and the column's label, and a press MUST emit `oncolumnstate` once with the whole
-next state. "Move to start" puts the column first among the
-columns that are not `sticky` and "Move to end" last, the others keeping their order.
+next state. "Move to start" puts the column first among the columns that are not `sticky` and "Move to end" last, the
+others keeping their order.
 - Examples (the test runs every row; `order` not given; one press, as "emits once" defines it):
 
   | Press | `oncolumnstate` receives |
@@ -5030,8 +5034,9 @@ the width `columnState` gives.
 - Traces: PRD-B12, PRD-B2.
 
 **COL-32** Each column's entry in the chooser MUST hold, in the line its "More actions" opens (COL-41), the buttons
-"Narrower" and "Wider", each named by its words and the column's label, and a press MUST emit `oncolumnstate` once with the width one step narrower or wider, and nothing,
-with the button `aria-disabled="true"` and keeping focus, at the bound it cannot pass.
+"Narrower" and "Wider", each named by its words and the column's label, and a press MUST emit `oncolumnstate` once
+with the width one step narrower or wider, and nothing, with the button `aria-disabled="true"` and keeping focus, at
+the bound it cannot pass.
 - Examples (the test runs every row; one press, as "emits once" defines it):
 
   | `widths.name` | Press | Result |
@@ -6050,7 +6055,7 @@ target is the `label` that wraps it, which every checkbox of the component has.
   |---|---|
   | default | at least 24 by 24 |
   | 320, no dialog open | at least 24 by 24 |
-  | default, the column chooser open with Name's line open (COL-41) | at least 24 by 24 |
+  | default, the column chooser open with Code's line open (COL-41: its far moves and width buttons) | at least 24 by 24 |
 
   Spacing between targets is not relied on, which is stricter than PRD-A6 allows. A press on a box's label away
   from the box is the box's: on a row box's label it emits one `onselectrow`, on the header box's one `onselectpage`,
@@ -6118,7 +6123,7 @@ hidden elements wherever they are, reaches past the viewport's right edge in a l
 
 **A11Y-49** With each dialog open in turn, the clipping check MUST pass in the zoom, 320 and spacing views.
 - Examples (the test runs every row with each of the dialogs; a dialog is opened by its trigger and left open while
-  the check runs; the column chooser runs once more with Name's line open, COL-41):
+  the check runs; the column chooser runs once more with Code's line open, COL-41):
 
   | View | Result |
   |---|---|

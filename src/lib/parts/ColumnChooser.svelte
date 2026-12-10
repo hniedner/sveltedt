@@ -124,15 +124,19 @@
     if (next !== size.now) size.resize(next);
   };
   // The list moves an entry by taking it out of the document, which drops focus from its button: after the new order
-  // is drawn, focus goes back to the pressed button, the moved column's (COL-11), unless it has gone elsewhere since
+  // is drawn, focus goes back to the pressed button, the moved column's (COL-11), unless it has gone elsewhere since.
+  // Where the focused control itself is gone (its column's line can no longer exist), focus stays in the dialog
+  // (COL-41)
   $effect(() => {
     void columns;
     untrack(() => {
       const lost = [document.body, null, pop.dialog].includes(
         document.activeElement as HTMLElement | null,
       );
-      if (pressed?.isConnected && pop.open && lost)
-        pressed.focus({ preventScroll: true });
+      if (pop.open && lost)
+        (pressed?.isConnected ? pressed : pop.dialog).focus({
+          preventScroll: true,
+        });
       pressed = null;
     });
   });
@@ -189,7 +193,8 @@
     {#each columns as column, index (column.id)}
       {@const size = widthOf(column.id)}
       {@const movable = column.sticky !== true}
-      {@const open = openId === column.id}
+      <!-- Open only while the line can hold a button: a column made sticky with no widths leaves none (COL-41) -->
+      {@const open = openId === column.id && (movable || size !== undefined)}
       <div class="sdt-option">
         <label class={[locked(column.id) && "sdt-locked"]}>
           <input

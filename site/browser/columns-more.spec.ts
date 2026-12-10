@@ -230,6 +230,27 @@ test.describe("COL-41, the entry's More actions opens the line of its rarer butt
       await expect(more(page, "Code")).toHaveCount(0);
     });
 
+    // The line of a column that becomes sticky while open goes with its "More actions": no empty line stays, and focus
+    // is on the dialog, not dropped to the page
+    test("not resizable: Date's line open, Date made sticky: no More actions Date, no line, focus on the dialog", async ({
+      page,
+    }) => {
+      await start(page, "?stickyCols=name,code&state");
+      await pressMore(page, "Date");
+      await expect(
+        more(page, "Date"),
+        "could not check: Date's line did not open",
+      ).toHaveAttribute("aria-expanded", "true");
+      await expect(more(page, "Date")).toBeFocused();
+      await set(page, { sticky: ["name", "code", "date"] });
+      await expect(
+        more(page, "Date"),
+        "could not check: Date is still movable",
+      ).toHaveCount(0);
+      await expect(chooser(page).locator(".sdt-sizes")).toHaveCount(0);
+      await expect(chooser(page)).toBeFocused();
+    });
+
     test("resizable: press More actions Name, the line holds only Narrower Name and Wider Name", async ({
       page,
     }) => {

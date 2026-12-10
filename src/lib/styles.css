@@ -1023,8 +1023,8 @@
 }
 
 /* A chooser entry's line of step buttons and "More actions", and the line that opens, each at the dialog's inline end,
-   wrapping where the dialog is narrow (COL-40, COL-41) */
-/* @spec("COL-40") */
+   wrapping where the dialog is narrow (COL-42) */
+/* @spec("COL-42") */
 .sdt-moves,
 .sdt-sizes {
   flex-wrap: wrap;

@@ -104,20 +104,23 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
       });
 
     // The chooser's line holds more buttons (COL-41)
-    test("the dialog of Columns open with Name's line open: its controls", async ({
+    // Code's, not Name's: Name is sticky on this page and its line holds only Narrower and Wider, while Code's holds the
+    // far moves as well
+    test("the dialog of Columns open with Code's line open: its controls", async ({
       page,
     }) => {
       await start(page);
       const dialog = await openDialog(page, "Columns");
-      await pressMore(page, "Name");
+      await pressMore(page, "Code");
       await expect(
-        more(page, "Name"),
-        "could not check: Name's line did not open",
+        more(page, "Code"),
+        "could not check: Code's line did not open",
       ).toHaveAttribute("aria-expanded", "true");
-      await expect(
-        dialog.getByRole("button", { name: "Narrower Name" }),
-        "could not check: the line shows no button",
-      ).toHaveCount(1);
+      for (const name of ["Move to start Code", "Narrower Code"])
+        await expect(
+          dialog.getByRole("button", { name, exact: true }),
+          `could not check: Code's line shows no ${name}`,
+        ).toHaveCount(1);
       expect(small(await sizes(dialog))).toEqual([]);
     });
 
@@ -536,19 +539,24 @@ test.describe("A11Y-49: with each dialog open the clipping check passes and the 
           await openDialog(page, name);
           expectClear(await clipping(page), true);
         });
-      // The chooser with Name's line open (COL-41): its buttons are in the check too
-      test('the dialog of "Columns" open with Name\'s line open', async ({
+      // The chooser with Code's line open (COL-41), which holds the far moves and the widths: its buttons are in the
+      // check too (Name is sticky on this page, its line holds Narrower and Wider only)
+      test('the dialog of "Columns" open with Code\'s line open', async ({
         page,
       }) => {
         await start(page, query);
         if (query !== "") await expectSpacing(page);
-        await openDialog(page, "Columns");
-        await pressMore(page, "Name");
-        // Name is sticky on this page: its line holds Narrower and Wider only
+        const dialog = await openDialog(page, "Columns");
+        await pressMore(page, "Code");
         await expect(
-          more(page, "Name"),
-          "could not check: Name's line did not open",
+          more(page, "Code"),
+          "could not check: Code's line did not open",
         ).toHaveAttribute("aria-expanded", "true");
+        for (const name of ["Move to start Code", "Narrower Code"])
+          await expect(
+            dialog.getByRole("button", { name, exact: true }),
+            `could not check: Code's line shows no ${name}`,
+          ).toHaveCount(1);
         expectClear(await clipping(page), true);
       });
     });
