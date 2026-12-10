@@ -8,7 +8,10 @@ import { defineConfig, devices } from "@playwright/test";
 // file is not named .spec or .test, so the repository's own test runs and its trace never take it for one of theirs.
 // The trace has no screenshots: stopping their screencast on a live page at the end of a test (Page.stopScreencast)
 // went unanswered in 3 of 312 Firefox tests on the runner, and Firefox answered nothing after it until it was killed
-// (MEASURED, #497). A failed shot pair is attached to the report on its own (expectShots).
+// (MEASURED, #497). A failed shot pair is attached to the report on its own (expectShots). Firefox's overlay
+// scrollbars stay drawn (layout.testing.overlay-scrollbars.always-visible): a pair's crop can take in a scrolled
+// region's scrollbar, whose thumb changed shade between the two shots and failed a planted break (MEASURED, run
+// 48623055934; that it was the overlay fading is INFERRED).
 const theme = {
   forcedColors: null,
   contrast: null,
@@ -34,7 +37,10 @@ export default defineConfig({
         ...devices["Desktop Firefox"],
         ...theme,
         launchOptions: {
-          firefoxUserPrefs: { "ui.use_standins_for_native_colors": false },
+          firefoxUserPrefs: {
+            "ui.use_standins_for_native_colors": false,
+            "layout.testing.overlay-scrollbars.always-visible": true,
+          },
         },
       },
     },
