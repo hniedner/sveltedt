@@ -1,10 +1,11 @@
 /* SvelteDT styling example: plain CSS, imported after "@coding_doc/sveltedt/styles.css".
 
-   It sets the stylesheet's colour and size tokens, in a light set and a dark set that follows the user's preference,
-   and restyles a few parts through the public classes (sdt, sdt-table, sdt-head-row, sdt-th, sdt-row, sdt-cell,
-   sdt-pager) and the state attributes (aria-sort, aria-current). It names no other sdt- class: those can change in
-   any release. Each rule names an element with its class, so it beats the stylesheet's own in any load order. Every
-   token pair keeps the contrast ratio of the styling guide's token-pair table.
+   It sets the stylesheet's colour and size tokens, in a light set and a dark set that follows the user's preference or
+   the page's data-scheme attribute (the gallery's scheme switch), and restyles a few parts through the public classes
+   (sdt, sdt-table, sdt-head-row, sdt-th, sdt-row, sdt-cell, sdt-pager) and the state attributes (aria-sort,
+   aria-current). It names no other sdt- class: those can change in any release. Each rule names an element with its
+   class, so it beats the stylesheet's own in any load order. Every token pair keeps the contrast ratio of the styling
+   guide's token-pair table.
 
    The properties without the sdt- prefix (--page, --card..., --heading..., --accent...) and the rules for body and
    .card belong to this page's own markup: the page's background and the card around the table and its pager. */
@@ -44,8 +45,11 @@
   --sdt-input-padding-inline: 0.75rem;
 }
 
+/* The dark set, twice: under the user's dark preference unless the page's scheme switch chose light, and wherever
+   it chose dark. One set written once would need light-dark(), which is newer than the table's Baseline 2022 floor;
+   the repeated list is the price of keeping that floor. Without a switch, keep the first block only, as :root. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-scheme="light"]) {
     color-scheme: dark;
     --page: #020617;
     --card: #0f172a;
@@ -72,6 +76,34 @@
     --sdt-dialog-text: #f1f5f9;
     --sdt-dialog-shadow: rgb(0 0 0 / 0.5);
   }
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --page: #020617;
+  --card: #0f172a;
+  --card-border: #1e293b;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.3);
+  --heading: #94a3b8;
+  --heading-surface: #111a2e;
+  --accent: #a5b4fc;
+  --accent-surface: #818cf8;
+  --accent-text: #0f172a;
+
+  --sdt-surface: #0f172a;
+  --sdt-text: #e2e8f0;
+  --sdt-stripe: #131c31;
+  --sdt-hover: #1e1b4b;
+  --sdt-border: #1e293b;
+  --sdt-header-border: #334155;
+  --sdt-progress: #818cf8;
+  --sdt-control-border: #8b96a8;
+  --sdt-control-disabled: #64748b;
+  --sdt-button-background: #1e293b;
+  --sdt-button-text: #f1f5f9;
+  --sdt-dialog-background: #1e293b;
+  --sdt-dialog-text: #f1f5f9;
+  --sdt-dialog-shadow: rgb(0 0 0 / 0.5);
 }
 
 body {

@@ -6,6 +6,7 @@
   import stylesheet from "./plain.css?raw";
   import StaffExample from "./StaffExample.svelte";
   import component from "./StaffExample.svelte?raw";
+  import SchemeSwitch from "./SchemeSwitch.svelte";
   import Tabs from "./Tabs.svelte";
 
   const send = createStaticSend(() => {});
@@ -17,6 +18,7 @@
 </script>
 
 <main>
+  <SchemeSwitch />
   <h1>Plain CSS</h1>
   <p><a href="index.html">All examples</a></p>
   <div class="card">
