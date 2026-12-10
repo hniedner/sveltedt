@@ -789,10 +789,11 @@ holding the first row shown; a reset restores the initial sort and clears the fi
   the query function's: each column at most once), as the connection helper's does for its own (CONN-54, which takes
   a sort naming a column twice). Stated limit, as the connection helper's: an initial sort of its type that the rows
   cannot answer (an id the map lacks, a column no sort orders) is restored by a reset and refused again.
-  On "page 2" the live count reads "10 rows displayed" before and after; so it does from R's first page, `{ limit: 10
-  }`, for the search "r1" and for the text filter id "r1" (each: r1 and r10 to r18, "Showing 1 to 10 of 11 rows
-  (filtered from 25 total rows)"). A page change, search or filter that keeps the count is not announced (A11Y-05
-  announces the count, not the page; the source never sets `busy`). Stated limit, in `docs/features.md`.
+  On "page 2" the live count reads "10 rows displayed" before and after: a page change that keeps the count is not
+  announced (A11Y-05 announces the count, not the page; the source never sets `busy`). Stated limit, in
+  `docs/features.md`. From R's first page, `{ limit: 10 }`, the search "r1" and the text filter id "r1" (each: r1 and
+  r10 to r18, "Showing 1 to 10 of 11 rows (filtered from 25 total rows)") empty the live count at once and show "10
+  rows displayed" again 400 ms later (A11Y-05).
 - Reason: one set of query rules for every helper (PRD-B21: "the same table props, pager props and query").
 - Layer: component.
 - Traces: PRD-B21.

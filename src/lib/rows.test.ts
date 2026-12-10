@@ -632,6 +632,9 @@ describe("ROWS-09", () => {
       }
       await vi.advanceTimersByTimeAsync(wait);
       expect(drawn(container)).toBe(ids(then));
+      // A new count after mount starts the live count's settle delay (A11Y-05), which ends 400 ms later
+      expect(vi.getTimerCount()).toBe(before ? 1 : 0);
+      await vi.advanceTimersByTimeAsync(400);
       expect(vi.getTimerCount()).toBe(0);
     },
   );

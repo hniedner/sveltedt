@@ -363,7 +363,10 @@ export interface DataTableProps<Row> {
   regionLabel: string;
   /** Where the rows stand; default `'ready'`. */
   status?: DataTableStatus;
-  /** A newer answer is on its way while the rows shown stay; default false. */
+  /**
+   * A newer answer is on its way while the rows shown stay; default false. Set it while an answer is on its way, or the
+   * table announces the rows it still shows: the live count speaks 400 ms after a change of the query (A11Y-05).
+   */
   busy?: boolean;
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
