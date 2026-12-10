@@ -14,7 +14,7 @@ None.
 
 The versions come from the Windows run of the pull request that adds the skip link.
 
-- NVDA with Firefox: not run, deferred to the last milestone before 1.0.0 (owner, 2026-12-09).
+- NVDA with Firefox: not run, deferred to the last milestone before 1.0.0 (PRD-A5).
 - NVDA with Chrome: not run, the pull request's Windows run has not finished.
 - NVDA with Edge: not run, the pull request's Windows run has not finished.
 - VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).
