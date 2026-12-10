@@ -5936,10 +5936,10 @@ themselves, and asserts that the element at the centre of each dialog control it
 Fourth, the cells of the other columns scroll under a sticky column (FULL-05): (c) does not compare a control in a
 sticky column's cell with one in a cell that scrolls under it, and asserts that the element at the centre of each
 such sticky control is that control or inside it, unless an open dialog covers that point. A centre outside the
-viewport is not drawn and is not read; at least one such centre is read in each check. A reading of (a) for a dialog
-that scrolls by design is A11Y-49's. "The dialogs" are the filter dialog of the text filter's column, the filter
-dialog of the categorical filter's column and the column chooser. The views with density "compact" and the variants
-are section 18's (THEME-22, THEME-42 to THEME-45).
+viewport is not drawn and is not read; each check reads at least one centre inside the viewport. A reading of (a)
+for a dialog that scrolls by design is A11Y-49's. "The dialogs" are the filter dialog of the text filter's column,
+the filter dialog of the categorical filter's column and the column chooser. The views with density "compact" and the
+variants are section 18's (THEME-22, THEME-42 to THEME-45).
 
 **A11Y-39** Every pointer target of the component MUST be at least 24 by 24 CSS px while it is shown.
 - Examples (the test runs every row; every button, link, checkbox, field, separator and grip the component renders
