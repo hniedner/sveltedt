@@ -46,3 +46,9 @@ html.smooth {
 .page-end {
   block-size: 100vh;
 }
+
+/* ?tall: a control taller than the room below the header in the zoom view (STK-08) */
+.tall {
+  display: block;
+  block-size: 300px;
+}

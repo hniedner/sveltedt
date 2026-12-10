@@ -113,6 +113,18 @@
   }
   const detailName = ({ row }: { row: FullRow }): string =>
     `Details for ${row.id}`;
+
+  // Test-site plumbing, not an application pattern: each callback the page passes is logged by name in
+  // window.__calls, so a test can tell that a key called none (A11Y-43); the no-op "Cancel" and "Try again" of the
+  // loading and stopped states above are not, as no such test runs in them
+  const calls: string[] = [];
+  Object.assign(window, { __calls: calls });
+  const logged =
+    <A extends unknown[]>(name: string, call: (...args: A) => void) =>
+    (...args: A): void => {
+      calls.push(name);
+      call(...args);
+    };
 </script>
 
 <!-- The code, then the row's further lines, one per line (r2's five lines) -->
@@ -136,19 +148,29 @@
     <DataTable
       {...source.table}
       {...phase}
+      onsort={logged("onsort", source.table.onsort)}
+      onfilters={logged("onfilters", source.table.onfilters)}
+      onsearch={logged("onsearch", source.table.onsearch)}
+      onreset={logged("onreset", source.table.onreset)}
       {columns}
       {getRowId}
       caption="Trees"
       regionLabel="Trees table"
       {columnState}
-      oncolumnstate={(next: DataTableColumnState) => (columnState = next)}
+      oncolumnstate={logged(
+        "oncolumnstate",
+        (next: DataTableColumnState) => (columnState = next),
+      )}
       {selection}
-      {onselectrow}
-      {onselectpage}
+      onselectrow={logged("onselectrow", onselectrow)}
+      onselectpage={logged("onselectpage", onselectpage)}
       {detail}
       {detailName}
       {expanded}
-      onexpand={(next: (string | number)[]) => (expanded = next)}
+      onexpand={logged(
+        "onexpand",
+        (next: (string | number)[]) => (expanded = next),
+      )}
       striped={striped as boolean | undefined}
       hover={hover as boolean | undefined}
       cellBorders={cellBorders as boolean | undefined}
@@ -156,7 +178,13 @@
       density={density as DataTableDensity | undefined}
     />
     {#if source.pager}
-      <Pagination {...source.pager} label="Trees pages" sizes={[3, 30]} />
+      <Pagination
+        {...source.pager}
+        onpage={logged("onpage", source.pager.onpage)}
+        onsize={logged("onsize", source.pager.onsize)}
+        label="Trees pages"
+        sizes={[3, 30]}
+      />
     {/if}
   {/if}
 </main>

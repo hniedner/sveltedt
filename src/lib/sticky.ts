@@ -63,7 +63,9 @@ export function clearance(
 
 // The shift that brings [start, end] inside [from, to], the start first
 function into(start: number, end: number, from: number, to: number): number {
+  // Stryker disable next-line EqualityOperator: equivalent, at equality both branches give 0
   if (start < from) return start - from;
+  // Stryker disable next-line EqualityOperator: equivalent, at equality min(0, start - from) is 0 (start >= from here)
   if (end > to) return Math.min(end - to, start - from);
   return 0;
 }
