@@ -249,7 +249,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   function, `createLocalQuery` from `@coding_doc/sveltedt/query`, answers the same query in plain Node. Text sorts by
   a collator for the given locale, and the search is DataTables' smart search. The test site's local page
   (`/local.html`) sorts, searches and filters its items with it, proved in Chromium, Firefox and WebKit. Limit: a page
-  change, search or filter that keeps the number of rows on the page is not announced (LOCAL-35). Its
+  change that keeps the number of rows on the page is not announced (LOCAL-35). Its
   options, failures and server use are in [Rows the application holds](guides/local-rows.md);
 - column footers: a column's `footer`, text (shown as text, never as HTML) or a snippet given `{ column }`; while a
   shown column has a non-empty one, the table ends with one footer row, a `tfoot` of `td` cells, each under its

@@ -24,7 +24,7 @@ export const hold = (query: DataTableQuery): HeldQuery => ({
 // The query as one text: its sort entries by id and direction, its filters by id in sorted order, each by its kind and
 // its text or its selected values in their order (another order is another request, CONN-10), then the search, the
 // offset and the limit
-const queryKey = (query: HeldQuery): string =>
+export const queryKey = (query: HeldQuery): string =>
   JSON.stringify([
     query.sort.map(({ id, direction }) => [id, direction]),
     Object.keys(query.filters)

@@ -935,7 +935,8 @@ snippet's controls, then the region while it is a stop, then the controls in the
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3.
 
-**A11Y-05** A polite live region MUST state the row count exactly when `status` is `ready` and `busy` is false.
+**A11Y-05** A polite live region MUST state the row count exactly when `status` is `ready`, `busy` is false and,
+after mount, 400 ms have passed since the last change of the query or the end of a load.
 - Examples (the test runs every row; in every row the live region is in the document, so a later count is
   announced; a `failed` row is also the "no count" of PRD-B15):
 
@@ -948,7 +949,28 @@ snippet's controls, then the region while it is a stop, then the controls in the
   | `loading` | false | 2 | empty |
   | `failed` | false | 0 | empty |
 
-- Reason: a count announced while the next answer is on its way, or after a failure, would be wrong.
+  At mount, and in the server render, the count is there at once and no timer runs, so nothing is spoken on a page
+  load. After mount, each of these empties it at once and restarts a 400 ms delay, after which it shows the count of
+  the rows then given: `sort`, `filters` or `search` changing in value (a new object with the same values is no
+  change), `busy` turning false, `status` turning `ready`, and the count's own text changing while no delay runs (rows
+  given with another count; inside a delay the end of that delay shows it). Examples, from `status 'ready'` and two
+  rows: a sort change empties the count, which is still empty at 399 ms and "2 rows displayed" at 400 ms; a sort,
+  a filter and a search change 100 ms apart are spoken once, 400 ms after the search; `sort` rerendered as a new
+  object with the same entries changes nothing in the region; rows replaced by three empty it and show "3 rows
+  displayed" 400 ms later; after a sort, three rows given 300 ms later show 100 ms after that; a sort and `busy` true
+  together, then three rows and `busy` false at 700 ms: "3 rows displayed" at 1100 ms and no other text in between;
+  `busy` true again inside the delay keeps it empty and restarts the delay when it ends; an unmount inside the delay
+  leaves no timer; the new count is never written to the region before its delay ends. A fault that clears (invalid
+  input made valid) shows the count again at once, with no timer, even when the query or the rows changed meanwhile.
+  Stated limits: a consumer that loads without setting `busy` changes the query props at the press, so the delay may
+  end before the answer: the old count is spoken and the new one, if its number is the same, never is (the `busy`
+  doc says to set it while an answer is on its way). Rows that arrive later without `status 'loading'` are a change
+  of the count's text, spoken only when the number changes.
+- Reason: a count announced while the next answer is on its way, or after a failure, would be wrong. A change the
+  user asked for is answered by the count again, even when the number stays the same (emptying the region, then
+  filling it, makes the same text a new announcement), while a page load says nothing. 400 ms is the table's own
+  `searchDelay` default, so an answer from a local source is spoken as late as one from a server at no latency, and
+  quick steps (typing, a sort pressed twice) are spoken once.
 - Layer: component.
 - Traces: PRD-A4, PRD-B15.
 
@@ -7132,13 +7154,13 @@ given row, drawn or not.
 - Traces: PRD-P6, PRD-A4, PRD-B13, PRD-B27.
 
 **ROWS-09** Once its rows are all drawn, at once or in parts, the table MUST leave no frame or timer callback of its
-own pending.
+own pending, the live count's settle timer excepted, which ends 400 ms after its last change (A11Y-05).
 - Examples (the test runs every row; pending read after the microtasks that follow the last row drawn):
 
   | Change | Drawn | Pending then |
   |---|---|---|
   | a mount with 250 rows | 250, at once | none |
-  | 100 rows drawn, then `rows` changes to those 100 and 250 rows with new ids | 350, at once | none |
+  | 100 rows drawn, then `rows` changes to those 100 and 250 rows with new ids | 350, at once | the settle timer only; none 400 ms later |
   | a mount with 600 rows | 600, after two frames: the last part ends on the last row | none |
 
   Break that turns it red: the table asking for one more part after the last one.

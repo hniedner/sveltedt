@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { hydrate, tick, unmount } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import Probe from "../../../test/LocalSourceProbe.svelte";
 import FetchProbe from "../../../test/LocalFetchProbe.svelte";
 import type {
@@ -243,9 +243,15 @@ describe("LOCAL-35", () => {
     ],
   ];
   it("changes the held query by each intent and shows its answer at once", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     mount();
     firstPage();
     for (const [intent, act, shown, info] of steps) {
+      // The sort before it is spoken after A11Y-05's settle delay
+      if (intent === "page 2") await vi.advanceTimersByTimeAsync(400);
       if (intent === "page 2") expect(live()).toBe("10 rows displayed");
       await act();
       if (intent === "page 2") expect(live()).toBe("10 rows displayed");
@@ -260,26 +266,23 @@ describe("LOCAL-35", () => {
     ["search r1", () => search("r1")],
     ["text filter id r1", () => filterId("r1")],
   ])(
-    "leaves the live count unchanged after a %s that still fills the page",
+    "empties the live count after a %s that still fills the page and states it again 400 ms later",
     async (_intent, act) => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
       mount();
       expect(live()).toBe("10 rows displayed");
-      // A polite live region announces a change of its content: none is made
-      const changes: MutationRecord[] = [];
-      const watch = new MutationObserver((records) => changes.push(...records));
-      watch.observe(document.querySelector('[aria-live="polite"]') as Node, {
-        childList: true,
-        characterData: true,
-        subtree: true,
-      });
       await act();
       expect(ids()).toEqual(["r1", ...range(10, 18)]);
       expect(line()).toBe(
         "Showing 1 to 10 of 11 rows (filtered from 25 total rows)",
       );
-      changes.push(...watch.takeRecords());
-      watch.disconnect();
-      expect(changes).toEqual([]);
+      expect(live()).toBeNull();
+      await vi.advanceTimersByTimeAsync(399);
+      expect(live()).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
       expect(live()).toBe("10 rows displayed");
     },
   );
@@ -648,7 +651,10 @@ describe("LOCAL-43", () => {
     });
     expect(screen.getByRole("navigation")).toBeTruthy();
     expect(line()).toBe("Showing 1 to 10 of 25 rows");
-    expect(live()).toBe("10 rows displayed");
+    // Spoken after A11Y-05's settle delay that follows the load's end
+    await vi.waitFor(() => {
+      expect(live()).toBe("10 rows displayed");
+    });
     expect(screen.queryByText("Loading data…")).toBeNull();
     expect(onerror).not.toHaveBeenCalled();
   });

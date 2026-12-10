@@ -1,3 +1,5 @@
+import { untrack } from "svelte";
+
 // A focus by script on a region that is no Tab stop: tabindex -1 for that focus, gone when the region loses it, unless
 // A11Y-12 has made it a stop (0) meanwhile. Once per focus: a region that already holds -1 has its blur listener
 function holdFocus(box: HTMLElement): void {
@@ -103,4 +105,49 @@ export class TableView {
     if (!box.hasAttribute("tabindex")) holdFocus(box);
     box.focus();
   }
+}
+
+// The live count's delay after a change (A11Y-05): the table's own `searchDelay` default, so an answer from a local
+// source is spoken as late as one from a server at no latency
+const SETTLE_MS = 400;
+
+// The live count's settle rule (A11Y-05), one per table: `quiet` empties the count. After mount, a new `asked` (the
+// query props by value and whether the table is ready, see DataTable.svelte) empties it until SETTLE_MS pass with no
+// newer one; a new `text` does the same only while no delay runs, whose end then shows the newer text. "" is no value:
+// after a fault, or the count's own empty states, the next value is no change, so a fault that clears restores the
+// count at once
+export class LiveCount {
+  quiet = $state(false);
+  #timer: ReturnType<typeof setTimeout> | undefined;
+
+  // Built only while a component initialises (its effects need that context)
+  constructor(asked: () => string, text: () => string) {
+    onChange(asked, () => this.#hush());
+    onChange(text, () => {
+      if (this.#timer === undefined) this.#hush();
+    });
+    // An unmount inside the delay ends it
+    $effect(() => () => clearTimeout(this.#timer));
+  }
+
+  #hush(): void {
+    clearTimeout(this.#timer);
+    this.quiet = true;
+    this.#timer = setTimeout(() => {
+      this.quiet = false;
+      this.#timer = undefined;
+    }, SETTLE_MS);
+  }
+}
+
+// Runs `act` each time `read` gives a value other than its last one; "" is no value and forgets the last one, so the
+// first value, at mount or once a fault clears, is no change. Run before the markup updates, so a new count is never
+// written to the region before `act` empties it
+function onChange(read: () => string, act: () => void): void {
+  let last: string | undefined;
+  $effect.pre(() => {
+    const now = read();
+    if (now !== "" && last !== undefined && now !== last) untrack(act);
+    last = now === "" ? undefined : now;
+  });
 }

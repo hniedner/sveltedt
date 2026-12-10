@@ -13,7 +13,7 @@ The data table. Its props are {@link DataTableProps}.
   import { stickyWarning } from "./faults.js";
   import { handOver } from "./hand-over.svelte.js";
   import { appliedFilter, applies } from "./filters.js";
-  import { nextExpanded, nextFilters } from "./intents.js";
+  import { nextExpanded, nextFilters, queryKey } from "./intents.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
@@ -26,7 +26,7 @@ The data table. Its props are {@link DataTableProps}.
     DataTableProps,
   } from "./types.js";
   import { tableFaultLine, validateTable } from "./validate.js";
-  import { TableView } from "./view.svelte.js";
+  import { LiveCount, TableView } from "./view.svelte.js";
   import {
     CONTROL_WIDTH,
     draggedWidth,
@@ -610,6 +610,22 @@ The data table. Its props are {@link DataTableProps}.
       ? words.rowCount(rows.length)
       : "",
   );
+  // The table's query by value (offset and limit are not the table's); read only with valid input, which it needs
+  const asked = $derived(
+    queryKey({
+      sort: sort ?? [],
+      filters: filters ?? {},
+      search: search ?? "",
+      offset: 0,
+      limit: 0,
+    }),
+  );
+  // Spoken after the settle delay that follows a change of the query or the end of a load (A11Y-05): the query with
+  // whether the table is ready, so a load's end is a change too
+  const live = new LiveCount(
+    () => (fault === null ? `${status === "ready" && !busy} ${asked}` : ""),
+    () => count,
+  );
   // Loading or busy, with valid input: what the slow-load feedback waits on (STATE-09)
   const pending = $derived(fault === null && (status === "loading" || busy));
   // With the sticky header and valid input the region scrolls nothing and the document scrolls the table (STK-09,
@@ -950,7 +966,7 @@ The data table. Its props are {@link DataTableProps}.
         aria-hidden="true"
       ></div>{/if}
   </div>
-  <div class="sdt-sr-only" aria-live="polite">{count}</div>
+  <div class="sdt-sr-only" aria-live="polite">{live.quiet ? "" : count}</div>
   {#if fault !== null}
     <div role="alert">{words.invalidInput}</div>
   {:else}

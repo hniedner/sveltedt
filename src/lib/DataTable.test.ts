@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/svelte";
 import type { Snippet } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CellSnippetTable from "../../test/CellSnippetTable.svelte";
 import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
 import SnippetsTable from "../../test/SnippetsTable.svelte";
@@ -1143,6 +1143,286 @@ describe("A11Y-05", () => {
       expect(live?.textContent.trim()).toBe(text);
     },
   );
+
+  // After mount the count is empty from a trigger until 400 ms pass with no newer trigger, then it speaks
+  describe("the settle delay", () => {
+    const sortable: DataTableColumn<Item> = {
+      ...nameColumn,
+      sortable: ["asc", "desc"],
+      filter: { kind: "text" },
+    };
+    const byName = (direction: "asc" | "desc") => [{ id: "name", direction }];
+    const textFilter = (text: string) => ({
+      name: { kind: "text" as const, text },
+    });
+    // The props of a table whose query the application owns, over two rows
+    const query = (
+      props: Partial<DataTableProps<Item>> = {},
+    ): DataTableProps<Item> =>
+      state({
+        columns: [sortable],
+        rows: twoRows,
+        sort: byName("asc"),
+        filters: textFilter("a"),
+        search: "a",
+        onsort: () => {},
+        onfilters: () => {},
+        onsearch: () => {},
+        ...props,
+      });
+    const said = (): string =>
+      liveCount(document.body)?.textContent.trim() ?? "";
+    const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+    // The text the region held after each batch of changes
+    function watchTexts(): { texts: () => string[]; stop: () => void } {
+      const seen: string[] = [];
+      const region = liveCount(document.body) as Node;
+      const watch = new MutationObserver(() => seen.push(said()));
+      watch.observe(region, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      return {
+        texts: () => {
+          watch.takeRecords().forEach(() => seen.push(said()));
+          return seen;
+        },
+        stop: () => watch.disconnect(),
+      };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("holds the count at once at mount and starts no timer", () => {
+      render(DataTable<Item>, query());
+      expect(said()).toBe("2 rows displayed");
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("after a sort change that keeps the rows, empties the count at once and speaks it 400 ms later", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      expect(said()).toBe("2 rows displayed");
+      await rerender(query({ sort: byName("desc") }));
+      expect(said()).toBe("");
+      await wait(399);
+      expect(said()).toBe("");
+      await wait(1);
+      expect(said()).toBe("2 rows displayed");
+    });
+
+    it("after a sort, a filter and a search change 100 ms apart, speaks the count once, 400 ms after the last", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      const watch = watchTexts();
+      await rerender(query({ sort: byName("desc") }));
+      await wait(100);
+      await rerender(query({ sort: byName("desc"), filters: textFilter("b") }));
+      await wait(100);
+      await rerender(
+        query({
+          sort: byName("desc"),
+          filters: textFilter("b"),
+          search: "b",
+        }),
+      );
+      await wait(399);
+      expect(said()).toBe("");
+      await wait(1);
+      expect(said()).toBe("2 rows displayed");
+      expect(watch.texts().filter((text) => text !== "")).toEqual([
+        "2 rows displayed",
+      ]);
+      watch.stop();
+    });
+
+    it.each<[string, Partial<DataTableProps<Item>>]>([
+      ["sort", { sort: byName("desc") }],
+      ["filters", { filters: textFilter("b") }],
+      ["search", { search: "b" }],
+    ])(
+      "after a change of %s alone, empties the count at once and speaks it 400 ms later",
+      async (_name, changed) => {
+        const { rerender } = render(DataTable<Item>, query());
+        await rerender(query(changed));
+        expect(said()).toBe("");
+        await wait(399);
+        expect(said()).toBe("");
+        await wait(1);
+        expect(said()).toBe("2 rows displayed");
+      },
+    );
+
+    it.each<[string, Partial<DataTableProps<Item>>]>([
+      ["sort", { sort: byName("asc") }],
+      ["filters", { filters: textFilter("a") }],
+      ["search", { search: "a" }],
+    ])(
+      "after a %s given as a new object with the same values, never empties the count",
+      async (_name, same) => {
+        const { rerender } = render(DataTable<Item>, query());
+        const watch = watchTexts();
+        await rerender(query(structuredClone(same)));
+        await wait(1000);
+        expect(watch.texts()).toEqual([]);
+        expect(said()).toBe("2 rows displayed");
+        watch.stop();
+      },
+    );
+
+    it("without pageInfo, after the rows are replaced by another count, empties the count at once and speaks the new one 400 ms later", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      await rerender(query({ rows: manyRows(3) }));
+      expect(said()).toBe("");
+      await wait(399);
+      expect(said()).toBe("");
+      await wait(1);
+      expect(said()).toBe("3 rows displayed");
+    });
+
+    it("keeps the timer of a sort when the rows are replaced inside the delay, and speaks the new count 400 ms after the sort", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      await rerender(query({ sort: byName("desc") }));
+      await wait(300);
+      await rerender(query({ sort: byName("desc"), rows: manyRows(3) }));
+      expect(said()).toBe("");
+      await wait(99);
+      expect(said()).toBe("");
+      await wait(1);
+      expect(said()).toBe("3 rows displayed");
+    });
+
+    it("after a delay has ended, a new count empties the count again and speaks it 400 ms later", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      await rerender(query({ sort: byName("desc") }));
+      await wait(400);
+      expect(said()).toBe("2 rows displayed");
+      await rerender(query({ sort: byName("desc"), rows: manyRows(3) }));
+      expect(said()).toBe("");
+      await wait(399);
+      expect(said()).toBe("");
+      await wait(1);
+      expect(said()).toBe("3 rows displayed");
+    });
+
+    it("never writes a new count into the region before its delay ends", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      const region = liveCount(document.body) as Node;
+      // Every text the region held: each change's old value and each node it added
+      const written: string[] = [];
+      const note = (records: MutationRecord[]): void => {
+        for (const record of records)
+          written.push(
+            record.oldValue ?? "",
+            ...[...record.addedNodes].map((node) => node.textContent ?? ""),
+          );
+      };
+      const watch = new MutationObserver(note);
+      watch.observe(region, {
+        childList: true,
+        characterData: true,
+        characterDataOldValue: true,
+        subtree: true,
+      });
+      await rerender(query({ rows: manyRows(3) }));
+      await rerender(query({ rows: manyRows(3), busy: true }));
+      await rerender(query({ rows: manyRows(3), busy: false }));
+      note(watch.takeRecords());
+      watch.disconnect();
+      expect(written.filter((text) => text.includes("3"))).toEqual([]);
+    });
+
+    it("keeps the count empty while busy and speaks it 400 ms after busy ends", async () => {
+      const { rerender } = render(DataTable<Item>, query({ busy: true }));
+      expect(said()).toBe("");
+      await rerender(query({ busy: false }));
+      expect(said()).toBe("");
+      await wait(399);
+      expect(said()).toBe("");
+      await wait(1);
+      expect(said()).toBe("2 rows displayed");
+    });
+
+    it("empties the count when busy starts again inside the delay and restarts the delay at the next ready", async () => {
+      const { rerender } = render(DataTable<Item>, query({ busy: true }));
+      await rerender(query({ busy: false }));
+      await wait(300);
+      await rerender(query({ busy: true }));
+      expect(said()).toBe("");
+      await wait(1000);
+      expect(said()).toBe("");
+      await rerender(query({ busy: false }));
+      await wait(399);
+      expect(said()).toBe("");
+      await wait(1);
+      expect(said()).toBe("2 rows displayed");
+    });
+
+    it("when a sort and busy come in one tick and the answer 700 ms later, speaks the new count once, 400 ms after the answer", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      const watch = watchTexts();
+      await rerender(query({ sort: byName("desc"), busy: true }));
+      await wait(700);
+      expect(said()).toBe("");
+      await rerender(
+        query({ sort: byName("desc"), busy: false, rows: manyRows(3) }),
+      );
+      await wait(399);
+      expect(said()).toBe("");
+      await wait(1);
+      expect(said()).toBe("3 rows displayed");
+      expect(watch.texts().filter((text) => text !== "")).toEqual([
+        "3 rows displayed",
+      ]);
+      watch.stop();
+    });
+
+    it("speaks the count 400 ms after the status turns from loading to ready", async () => {
+      const { rerender } = render(
+        DataTable<Item>,
+        query({ status: "loading" }),
+      );
+      expect(said()).toBe("");
+      await rerender(query({ status: "ready" }));
+      expect(said()).toBe("");
+      await wait(399);
+      expect(said()).toBe("");
+      await wait(1);
+      expect(said()).toBe("2 rows displayed");
+    });
+
+    it("when unmounted inside the delay, leaves no timer and throws nothing", async () => {
+      const { rerender, unmount } = render(DataTable<Item>, query());
+      await rerender(query({ sort: byName("desc") }));
+      await wait(100);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+      await wait(1000);
+    });
+
+    it("when invalid input turns valid again, restores the count at once and starts no timer", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      await rerender(query({ columns: [] }));
+      expect(said()).toBe("");
+      await rerender(query());
+      expect(said()).toBe("2 rows displayed");
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("when invalid input with a changed sort turns valid again, restores the count at once and starts no timer", async () => {
+      const { rerender } = render(DataTable<Item>, query());
+      await rerender(query({ columns: [] }));
+      await rerender(query({ columns: [], sort: byName("desc") }));
+      await rerender(query({ sort: byName("desc"), rows: manyRows(3) }));
+      expect(said()).toBe("3 rows displayed");
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
 });
 
 // @spec("A11Y-14")

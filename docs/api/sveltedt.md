@@ -528,7 +528,8 @@ Rendered after `heading`: the application's own actions.
 
 > `optional` **busy?**: `boolean`
 
-A newer answer is on its way while the rows shown stay; default false.
+A newer answer is on its way while the rows shown stay; default false. Set it while an answer is on its way, or the
+table announces the rows it still shows: the live count speaks 400 ms after a change of the query (A11Y-05).
 
 ##### caption
 
