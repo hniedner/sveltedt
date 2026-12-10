@@ -6439,7 +6439,8 @@ one).
   | the filter dialog's border | the filter dialog's background | 3 |
 
   A checked row box is the browser's native box, a filled accent square with no border of its own: on the selected
-  surface its pair is that square against the surface.
+  surface its pair is that square against the surface. The browser draws the box and the focus ring, so the check of
+  this table reads the row only; their ratios on each surface are measured by hand (stated limit).
 
 - Reason: the PRD names these pairs for 1.4.3 and 1.4.11 (section 4.3); a table that drops one leaves a pair no check
   reads (PRD-T4, PRD-A12). Each cell shows one opaque surface (THEME-41), so "selected over stripe" is the selected

@@ -128,8 +128,10 @@ A colour you set on a token should keep at least this contrast ratio against its
 | body text                                                                                     | `--sdt-text`           | the sorted column, rank 2      | `--sdt-sorted-2`          | 4.5   |
 | body text                                                                                     | `--sdt-text`           | the sorted column, rank 3      | `--sdt-sorted-3`          | 4.5   |
 | the selected text                                                                             | `--sdt-selected-text`  | the selected surface           | `--sdt-selected`          | 4.5   |
-| the focus ring, a row box's border and its checked mark (the browser's)                       | none                   | the selected surface           | `--sdt-selected`          | 3     |
-| the focus ring, a row box's border and its checked mark (the browser's)                       | none                   | the sorted column, rank 1 to 3 | `--sdt-sorted-1` to `-3`  | 3     |
+| a checked row box's accent square (the browser's)                                             | none                   | the selected surface           | `--sdt-selected`          | 3     |
+| the focus ring: the browser's own (Chromium light 4.8-4.9; elsewhere not isolated)            | none                   | the selected surface           | `--sdt-selected`          | 3     |
+| a row box's border and its checked mark (the browser's)                                       | none                   | the sorted column, rank 1 to 3 | `--sdt-sorted-1` to `-3`  | 3     |
+| the focus ring: the browser's own (not isolated)                                              | none                   | the sorted column, rank 1 to 3 | `--sdt-sorted-1` to `-3`  | 3     |
 | the progress indicator                                                                        | `--sdt-progress`       | the page                       | none                      | 3     |
 | the border of a button or a field (not the sort buttons), "Cancel" and "Try again" among them | `--sdt-control-border` | the page                       | none                      | 3     |
 | a button's text, on the line above the region, "Try again" or the current page                | `--sdt-button-text`    | a button's surface             | `--sdt-button-background` | 4.5   |
