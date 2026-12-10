@@ -22,7 +22,7 @@ export function applyScheme(scheme: Scheme): void {
   try {
     sessionStorage.setItem(KEY, scheme);
   } catch {
-    // Not kept: the page still shows the choice until it is left
+    // Not kept: the page shows the choice until it is left or the browser's scheme changes
   }
   if (scheme === "system") delete root.dataset.scheme;
   else root.dataset.scheme = scheme;
