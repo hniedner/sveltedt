@@ -1,12 +1,13 @@
 // The views statements of spec/table.md section 16 on the full page (spec/site.md FULL-01): every feature on, 30 rows,
 // no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39), the focus indicator of every
-// control (A11Y-45) and the clipping check in the zoom, 320 and spacing views (A11Y-40, A11Y-41, A11Y-42, A11Y-49).
-// Right to left is rtl.spec.ts's; the loading states come later.
+// control (A11Y-45) and the clipping check in the zoom, 320 and spacing views, loading too (A11Y-40, A11Y-41, A11Y-42,
+// A11Y-49). Right to left is rtl.spec.ts's.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
 import { expectSpacing } from "./spacing.ts";
 import { pressLabel, tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
+import { openPaused } from "./forced.ts";
 
 const DEFAULT = { viewport: { width: 1280, height: 800 } };
 const NARROW = { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 };
@@ -424,14 +425,31 @@ async function withBadges(page: Page): Promise<void> {
   await expect(page.locator("table tbody tr").first()).toBeVisible();
 }
 
-// The progress indicator half of A11Y-40's and A11Y-41's examples ("Still loading", "Cancel") needs the full page's
-// loading state and comes later: the spec's trace row gives PRD-A11 in part until then
+// The full page's loading state (FULL-07), the page clock run 6 seconds, so the progress indicator shows "Still
+// loading" and "Cancel" (STATE-12)
+async function loading(page: Page, query = ""): Promise<void> {
+  await openPaused(page, `/full.html?status=loading${query}`);
+  await page.clock.runFor(6000);
+  // The bar is 0 tall and animates its width in real time: attached, not visible
+  await expect(page.locator("[data-sdt-progress]")).toBeAttached();
+  await expect(page.getByText("Still loading")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Cancel", exact: true }),
+  ).toBeVisible();
+}
+
 // @spec("A11Y-40")
 test.describe("A11Y-40: in the zoom view the clipping check passes", () => {
   test.use(ZOOM);
   test("the full page with two filters applied", async ({ page }) => {
     await start(page);
     await withBadges(page);
+    expectClear(await clipping(page));
+  });
+  test("the full page loading: the progress indicator, Still loading and Cancel", async ({
+    page,
+  }) => {
+    await loading(page);
     expectClear(await clipping(page));
   });
 });
@@ -451,9 +469,16 @@ test.describe("A11Y-41: in the 320 view the clipping check passes", () => {
     ).toBe(true);
     expectClear(await clipping(page));
   });
+  test("the full page loading: the progress indicator, Still loading and Cancel", async ({
+    page,
+  }) => {
+    await loading(page);
+    expectClear(await clipping(page));
+  });
 });
 
-// The spacing view, with its values asserted first; its progress indicator half comes later, as A11Y-40's
+// The spacing view, with its values asserted first. They are read on r1's Name cell; the loading state shows no body
+// row, so there they are read on the Name header cell (the box and details columns come first)
 // @spec("A11Y-42")
 test.describe("A11Y-42: in the spacing view the clipping check passes", () => {
   test.use(SPACING);
@@ -461,6 +486,13 @@ test.describe("A11Y-42: in the spacing view the clipping check passes", () => {
     await start(page, "?spacing");
     await expectSpacing(page);
     await withBadges(page);
+    expectClear(await clipping(page));
+  });
+  test("the full page loading: the progress indicator, Still loading and Cancel", async ({
+    page,
+  }) => {
+    await loading(page, "&spacing");
+    await expectSpacing(page, "table thead tr > :nth-child(3)");
     expectClear(await clipping(page));
   });
 });
