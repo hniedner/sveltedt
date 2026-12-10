@@ -46,6 +46,8 @@
   (PRD-D6, in part).
   CON-51 states the connection helper's first page loaded on the server in the consumer's production build (PRD-B20,
   in part).
+  CON-52 states the connection helper's query kept in the page's address, with its first page loaded on the server
+  (PRD-B20, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
   SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
@@ -86,7 +88,7 @@
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to
   CON-30 name the plain app, and CON-31 to CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two
-  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-51 are the Tailwind 4 app's. Each
+  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-52 are the Tailwind 4 app's. Each
   member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
@@ -443,7 +445,7 @@ back to it.
 
   | App | Pages | Entries |
   |---|---|---|
-  | the Tailwind 4 app | `/`, `/connection`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap` | none |
+  | the Tailwind 4 app | `/`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query` | none |
   | the plain app | `/`, `/hook` | none |
   | the Bootstrap app | `/`, `/theme`, `/theme?rows=0`, `/theme?app` | none |
 
@@ -1121,6 +1123,55 @@ request, and send the helper's first request, `draw=2`, on a press of "Page 2".
 - Layer: consumer browser.
 - Traces: PRD-B20, PRD-W8.
 
+**CON-52** The consumer's address page, built for production, MUST keep the connection helper's query in the page's
+address: its server load fetches the first page of the address's query, a change of the query by the table or the
+pager writes it to the address, and Back and Forward show the query of the address they reach, each without a request
+for the page's server data.
+- Example (consumer browser): the address page is the consumer's page at `/url-query`. One module,
+  `src/lib/url-query.ts`, holds the column map of the connection page, the page size 5, and `parse` and `format`, which
+  read a query from the address's parameters and write one as them. The keys, in this order, each left out while its
+  field has its default: `sort`, `name` for the lead column `name` ascending or `-name` descending; `name`, the Order
+  column's text filter; `search`, the global search; `offset`, the page's first row. `parse` reads the address as
+  untrusted text: a `sort` other than those two, a `name` or `search` longer than 255 code points, or an `offset` that
+  is not one to nine digits gives that field's default, and other keys are ignored. Its server load (`+page.server.ts`)
+  reads the address inside `untrack`, builds the request of its query with `createConnectionRequest` (which cannot throw
+  for a query `parse` built), fetches `/connection/orders` with it and returns of the answer what CON-51's load returns.
+  The page creates the helper with that query and answer, and renders `DataTable` (caption "Orders", the Order column
+  sortable ascending and descending, with its text filter) and `Pagination` ("Orders pages"). One `$effect` writes the
+  address's query to `connection.query` (an equal query does nothing); another writes the helper's query to the address
+  with `goto` when its `format` differs from the address's, with `reset: false` so focus and scroll stay where they are,
+  and `replace` when the search differs from the address's (no history entry per word typed), else a new history entry.
+  CON-15's orders route sorts by the name column when the request's first order entry names it, as DataTables'
+  server-side processing does. The test records every request to `/connection/orders` and every request for the page's
+  server data (`__data.json`) from before it opens the page:
+
+  | Step | The table's body rows (first cells) | The address's query | Requests |
+  |---|---|---|---|
+  | open `/url-query?sort=-name&name=1&offset=5`: the server's HTML, then the hydrated page | "Order 14", "Order 13", "Order 12", "Order 11", "Order 10", in both | as opened | none |
+  | a press of "Page 3" | "Order 01" | `sort=-name&name=1&offset=10`, a new history entry; focus on the button pressed | one to the orders route, `draw=2`, `start=10` |
+  | Back | "Order 14" to "Order 10" again | `sort=-name&name=1&offset=5` | one to the orders route |
+  | Forward | "Order 01" again | `sort=-name&name=1&offset=10` | one to the orders route |
+  | open `/url-query`, type "1" in the Order filter | "Order 15", "Order 01", "Order 11", "Order 18", "Order 13" | `name=1`, a new history entry | one to the orders route |
+  | then a press of "Page 2" | "Order 17", "Order 14", "Order 10", "Order 19", "Order 12" | `name=1&offset=5`, a new history entry | one to the orders route |
+  | then type "Order 1" in the search field | "Order 15", "Order 11", "Order 18", "Order 13", "Order 17" | `name=1&search=Order+1` (a search starts at the first page), replacing the entry | one to the orders route |
+  | then a press of "Order", and a second | "Order 10" to "Order 14", then "Order 19" to "Order 15" | `sort=name&name=1&search=Order+1`, then `sort=-name&…`, a new history entry each | one to the orders route each, the first with `order[0][dir]=asc` |
+  | open `/url-query?sort=up&offset=-3&x=1` | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20", no alert | `sort=up&offset=-3&x=1`, unchanged: no navigation | none |
+
+  No step sends a request for `__data.json`. Breaks that turn it red: a `parse` that drops the filter (the row after
+  "Page 2" loses it), a load that reads the address outside `untrack` (Back and the page press request `__data.json`),
+  a raw text compare (opening the last address navigates), `goto` without `reset: false` (focus leaves the button), a
+  route that ignores the order (the first row's rows).
+- Contract check, under this statement (no page): `parse(format(q))` equals `q` for every query the page can reach: sort
+  none, `name` ascending or descending; a filter and a search each absent or holding text with a lone space, spaces,
+  `&`, `=`, `+`, `%`, `#` and non-ASCII letters, up to 255 code points; offsets 0, 5 and 10. `parse` of each untrusted
+  value above (a `sort` of `up`, `name,-name` or `-id`; a `name` or `search` of 256 code points; an `offset` of `-3`,
+  `1.5`, `5e2`, ten digits or empty) gives that field's default, the other fields kept.
+- Reason: keeping the query in the address is the helper's main use of its writable `query` (#711), and its traps (a
+  lossy `parse`, a load that runs again on each navigation, a raw text compare that navigates during hydration, focus
+  moved on each page press) are only shown by a consumer's production build of the packed package.
+- Layer: consumer browser.
+- Traces: PRD-B20, PRD-W8.
+
 **CON-49** In the consumer's slow page, built for production, when "Cancel" goes while it has focus, focus MUST move
 to the `table` element without scrolling, as A11Y-28 of `spec/table.md` states.
 - Examples (the slow page is the consumer's page at `/slow`; it renders a `DataTable` with the caption "Orders",
@@ -1782,6 +1833,7 @@ package.
 | CON-49 | PRD-K2, PRD-B23 |
 | CON-50 | PRD-D6, PRD-W8 |
 | CON-51 | PRD-B20, PRD-W8 |
+| CON-52 | PRD-B20, PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8, PRD-D6 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
@@ -1814,7 +1866,7 @@ package.
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
 | PRD-D3 | CON-14, CON-30 | in part: the development warning is absent from a production build, and the control run names an allowance that is no longer needed (CON-30); the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
-| PRD-B20 | PKG-01, CON-15, CON-19, CON-51 | in part: the rest is `spec/connection.md` |
+| PRD-B20 | PKG-01, CON-15, CON-19, CON-51, CON-52 | in part: the rest is `spec/connection.md` |
 | PRD-B21 | PKG-01, PKG-11, CON-48 | in part: the export paths, a plain Node import and the wrapper in a consumer's production build; the rest is `spec/local.md` |
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
 | PRD-T3 | PKG-01, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-01), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
