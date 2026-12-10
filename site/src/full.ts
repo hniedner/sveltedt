@@ -9,6 +9,9 @@ import { directionOf, tokensOf, variant } from "./views.ts";
 // as the list page reads them; `dir` and `rows` take only `rtl` and `none` (the table is given no rows), any other
 // value is shown instead of the table; `pageSize` and `page`, numbers, reach the source and the pager unchecked
 const params = new URLSearchParams(location.search);
+// The spacing view (FULL-09): the spacing stylesheet, a file of the build that the import links from the page's origin,
+// before the table is mounted
+if (params.has("spacing")) await import("./spacing.css");
 const tokens = tokensOf(params);
 const dir = directionOf(params);
 const rows = params.get("rows");

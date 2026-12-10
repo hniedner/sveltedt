@@ -1,6 +1,6 @@
-// The full page's views by URL parameter, its rows, its sticky Name column, its states, its direction and its policy
-// (spec/site.md section 6: FULL-03 to FULL-08), on site/full.html: the second fixed list (site/src/full-list.ts) with
-// every feature on, a box and a details column before Name.
+// The full page's views by URL parameter, its rows, its sticky Name column, its states, its direction, its spacing
+// view and its policy (spec/site.md section 6: FULL-03 to FULL-09), on site/full.html: the second fixed list
+// (site/src/full-list.ts) with every feature on, a box and a details column before Name.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
@@ -10,6 +10,7 @@ import { listOf, open } from "./csp.ts";
 import { openPaused } from "./forced.ts";
 import { tokensOn, values } from "./tokens.ts";
 import { fullList } from "../src/full-list.ts";
+import { expectSpacing, spacingOf } from "./spacing.ts";
 
 const light = exampleSets(
   readFileSync(join(import.meta.dirname, "..", "..", TOKEN_SET), "utf8"),
@@ -235,6 +236,23 @@ test.describe("FULL-08, the full page takes its direction from its URL", () => {
   });
 });
 
+// @spec("FULL-09")
+test.describe("FULL-09, the full page links the spacing stylesheet while its URL has spacing", () => {
+  test("/full.html?spacing: the WCAG spacing values", async ({ page }) => {
+    await page.goto("/full.html?spacing");
+    await drawn(page, "table");
+    await expectSpacing(page);
+  });
+
+  test("/full.html: no spacing", async ({ page }) => {
+    await page.goto("/full.html");
+    await drawn(page, "table");
+    const { f, letter, linked } = await spacingOf(page);
+    expect(Math.abs(letter - 0.12 * f)).toBeGreaterThan(0.5);
+    expect(linked).toBe(false);
+  });
+});
+
 // @spec("FULL-05")
 test.describe("FULL-05, the full page's Name column is sticky", () => {
   test.use({ viewport: { width: 320, height: 640 } });
@@ -314,6 +332,7 @@ test.describe("FULL-06, no policy violation on the full page's URLs", () => {
     ["/full.html?pageSize=4", "pager alert"],
     ["/full.html?dir=rtl", "table"],
     ["/full.html?dir=rlt", "text"],
+    ["/full.html?spacing", "table"],
   ];
   for (const [url, what] of ROWS)
     test(url, async ({ page }) => {

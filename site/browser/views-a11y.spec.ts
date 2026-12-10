@@ -1,9 +1,10 @@
 // The views statements of spec/table.md section 16 on the full page (spec/site.md FULL-01): every feature on, 30 rows,
 // no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39), the focus indicator of every
-// control (A11Y-45) and the clipping check in the zoom and 320 views (A11Y-40, A11Y-41, A11Y-49). Right to left is
-// rtl.spec.ts's; the spacing view and the loading states come later.
+// control (A11Y-45) and the clipping check in the zoom, 320 and spacing views (A11Y-40, A11Y-41, A11Y-42, A11Y-49).
+// Right to left is rtl.spec.ts's; the loading states come later.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
+import { expectSpacing } from "./spacing.ts";
 import { pressLabel, tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
 
@@ -17,8 +18,8 @@ const TARGETS = 'button, a[href], input, select, [role="separator"], .sdt-grip';
 // The dialogs: the text filter's, the categorical filter's and the column chooser
 const DIALOGS = ["Filter Name", "Filter Code", "Columns"] as const;
 
-async function start(page: Page): Promise<void> {
-  await page.goto("/full.html");
+async function start(page: Page, query = ""): Promise<void> {
+  await page.goto(`/full.html${query}`);
   await expect(page.locator("table tbody tr")).toHaveCount(30);
 }
 
@@ -373,6 +374,8 @@ test.describe("A11Y-45: every control but the region shows a visible focus indic
 
 // The zoom view (200 %) of PRD section 4.3 (the 320 view, NARROW, is above)
 const ZOOM = { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 };
+// The spacing view: the default view's size, the page's spacing stylesheet linked (spec/site.md FULL-09)
+const SPACING = DEFAULT;
 
 // A pass: nothing found, and each part measured something, so a check that finds nothing to measure fails (the on-top
 // checks skipped off the viewport are named in that failure); with a dialog open, its text and its controls were read
@@ -450,18 +453,32 @@ test.describe("A11Y-41: in the 320 view the clipping check passes", () => {
   });
 });
 
-// Each dialog opened by its trigger and left open while the check runs; the spacing view's row comes later
+// The spacing view, with its values asserted first; its progress indicator half comes later, as A11Y-40's
+// @spec("A11Y-42")
+test.describe("A11Y-42: in the spacing view the clipping check passes", () => {
+  test.use(SPACING);
+  test("the full page with two filters applied", async ({ page }) => {
+    await start(page, "?spacing");
+    await expectSpacing(page);
+    await withBadges(page);
+    expectClear(await clipping(page));
+  });
+});
+
+// Each dialog opened by its trigger and left open while the check runs
 // @spec("A11Y-49")
 test.describe("A11Y-49: with each dialog open the clipping check passes and the dialog lies within the viewport", () => {
-  for (const [view, use] of [
-    ["zoom", ZOOM],
-    ["320", NARROW],
+  for (const [view, use, query] of [
+    ["zoom", ZOOM, ""],
+    ["320", NARROW, ""],
+    ["spacing", SPACING, "?spacing"],
   ] as const)
     test.describe(`the ${view} view`, () => {
       test.use(use);
       for (const name of DIALOGS)
         test(`the dialog of "${name}" open`, async ({ page }) => {
-          await start(page);
+          await start(page, query);
+          if (query !== "") await expectSpacing(page);
           await openDialog(page, name);
           expectClear(await clipping(page), true);
         });
