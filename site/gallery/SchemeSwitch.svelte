@@ -5,7 +5,7 @@
   let scheme = $state<Scheme>(storedScheme());
 </script>
 
-<p class="scheme">
+<p>
   <label>
     Colour scheme
     <select

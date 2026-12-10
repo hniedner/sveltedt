@@ -57,6 +57,11 @@ test.describe("GAL-11: the scheme switch sets the scheme each example page is pa
       test("dark browser, Light chosen: light", async ({ page }) => {
         await page.emulateMedia({ colorScheme: "dark" });
         await start(page, path);
+        await expect
+          .poll(() => painted(page), {
+            message: "could not check: not dark at first",
+          })
+          .toBe("dark");
         await choose(page, "Light");
         await expect.poll(() => painted(page)).toBe("light");
       });
@@ -65,8 +70,6 @@ test.describe("GAL-11: the scheme switch sets the scheme each example page is pa
         await page.emulateMedia({ colorScheme: "dark" });
         await start(page, path);
         await expect(control(page)).toHaveValue("system");
-        await choose(page, "Light");
-        await choose(page, "System");
         await expect.poll(() => painted(page)).toBe("dark");
       });
 
@@ -84,14 +87,24 @@ test.describe("GAL-11: the scheme switch sets the scheme each example page is pa
         expect(await painted(page)).toBe("dark");
       });
 
-      test("Dark chosen, then the browser dark and System chosen: dark", async ({
+      test("light browser, Dark chosen, then System chosen: light", async ({
         page,
       }) => {
         await page.emulateMedia({ colorScheme: "light" });
         await start(page, path);
         await choose(page, "Dark");
-        await page.emulateMedia({ colorScheme: "dark" });
+        await expect.poll(() => painted(page)).toBe("dark");
         await choose(page, "System");
+        await expect.poll(() => painted(page)).toBe("light");
+      });
+
+      test("light browser, System, then the browser's scheme set to dark: dark", async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: "light" });
+        await start(page, path);
+        await expect.poll(() => painted(page)).toBe("light");
+        await page.emulateMedia({ colorScheme: "dark" });
         await expect.poll(() => painted(page)).toBe("dark");
       });
 

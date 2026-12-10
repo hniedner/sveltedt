@@ -1545,7 +1545,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - "The scheme switch" is the gallery frame's select "Colour scheme" on each example page (the staff page and the plain
   CSS page), above the heading, with the options "System" (the default), "Light" and "Dark". "Light" and "Dark" set
   the root element's `data-scheme` to `light` or `dark`; "System" removes it. The choice is kept in the session's
-  storage and read again when a page of the gallery loads. A styling example's stylesheet honours `data-scheme` beside
+  storage and read again when an example page loads. A styling example's stylesheet honours `data-scheme` beside
   its `prefers-color-scheme` query; the staff page, whose example token set reads `data-theme`, sets `data-theme` to
   the scheme in effect (for "System", the browser's `prefers-color-scheme`).
 - GAL-02 to GAL-06, GAL-08, GAL-09 and GAL-11 run on the site's server (`/gallery/`).
@@ -1685,13 +1685,15 @@ and `site/src/people.ts`.
   | The browser's `prefers-color-scheme`, then | The table |
   |---|---|
   | `light`, "Dark" chosen | dark |
-  | `dark`, "Light" chosen | light |
-  | `dark`, "System" chosen (the default) | dark |
+  | `dark` (the table dark first), "Light" chosen | light |
+  | `dark`, "System" (the default), nothing chosen | dark |
   | `light`, "Dark" chosen, then the page reloaded | dark, and the switch reads "Dark" |
-  | `light`, "Dark" chosen, then the browser's scheme set to `dark` and "System" chosen | dark |
+  | `light`, "Dark" chosen, then "System" chosen | light |
+  | `light`, "System", then the browser's scheme set to `dark` | dark |
 
   With "Dark" chosen, axe reports no violation and the policy none.
-  - Break that turns it red: `plain.css`'s dark set under the media query only.
+  - Breaks that turn it red: `plain.css`'s dark set under the media query only; the staff page's `data-theme` left as
+    its HTML gives it.
 - Reason: the owner judges each styling example in both schemes at the release preview (PRD-W10); a switch on the
   page shows both without changing the operating system's setting.
 - Layer: real browser, in Chromium, Firefox and WebKit.

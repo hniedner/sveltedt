@@ -7,14 +7,23 @@ export type Scheme = "system" | "light" | "dark";
 const KEY = "sveltedt-gallery-scheme";
 const prefersDark = () => matchMedia("(prefers-color-scheme: dark)");
 
+// Storage a browser blocks (a privacy mode) throws: the page then shows the browser's scheme and keeps no choice
 export function storedScheme(): Scheme {
-  const stored = sessionStorage.getItem(KEY);
-  return stored === "light" || stored === "dark" ? stored : "system";
+  try {
+    const stored = sessionStorage.getItem(KEY);
+    return stored === "light" || stored === "dark" ? stored : "system";
+  } catch {
+    return "system";
+  }
 }
 
 export function applyScheme(scheme: Scheme): void {
   const root = document.documentElement;
-  sessionStorage.setItem(KEY, scheme);
+  try {
+    sessionStorage.setItem(KEY, scheme);
+  } catch {
+    // Not kept: the page still shows the choice until it is left
+  }
   if (scheme === "system") delete root.dataset.scheme;
   else root.dataset.scheme = scheme;
   if (root.dataset.theme !== undefined)

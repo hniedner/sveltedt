@@ -63,3 +63,12 @@ a {
   padding: 1rem;
   font-size: 0.875rem;
 }
+
+/* The browser's own controls (the scheme switch's select) follow the example token set's scheme on the staff page */
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
