@@ -302,8 +302,9 @@ column is drawn at the dragged width through the same CSSOM route. Two limits: t
 by 14 px, so an end-aligned header sits 14 px (a centred one 7 px) off its data; and Chrome and Edge 114 to 117 place it
 by a `dir="rtl"` around the table, not by a direction set in CSS alone.
 
-In the column chooser, the line an entry's "More actions" opens (`sdt-option sdt-sizes`) then holds "Narrower" and
-"Wider" after "Move to start" and "Move to end", at the dialog's inline end, on every entry, a hidden column's too.
+In the column chooser, the line an entry's "More actions" opens (`sdt-option sdt-sizes`, one entry's at a time) then
+holds "Narrower" and "Wider", after "Move to start" and "Move to end" where the column is not sticky, at the dialog's
+inline end, wrapping in a narrow dialog.
 
 ## Filter dialog placement
 

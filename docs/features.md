@@ -152,7 +152,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - the columns, driven by the application's `columnState` (`hidden`, `order`, `widths`), which it keeps and stores: with
   `oncolumnstate`, the button "Columns" opens the column chooser, a dialog with a checkbox per column (the last shown
   column cannot be hidden) and, on each entry's line, icon buttons named "Move earlier", "Move later" and "More
-  actions", the last opening a line with "Move to start" and "Move to end"; each header cell holds a grip that takes mouse, pen and touch drags to reorder. With
+  actions", the last opening a line with "Move to start" and "Move to end" and, while the columns are resizable,
+  "Narrower" and "Wider"; each header cell holds a grip that takes mouse, pen and touch drags to reorder. With
   `widths` the columns are resizable: each header cell ends with a separator, a Tab stop that Left and Right move in
   steps of 10 px, Home and End to the narrowest (50 px) and the widest (1000 px), and that takes a drag; the
   chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way with one press and a way
