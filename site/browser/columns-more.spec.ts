@@ -13,6 +13,7 @@ import {
   pressMore,
   set,
 } from "./columns-page.ts";
+import { tabKey } from "./reads.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
 const boxAt = (page: Page, index: number) =>
@@ -173,6 +174,38 @@ test.describe("COL-41, the entry's More actions opens the line of its rarer butt
       "could not check: the chooser did not open again",
     ).toHaveCount(1);
     await expectAllClosed(page);
+  });
+
+  // WCAG 2.4.3: with `widths` {}, from Code's box the step buttons and "More actions", and with the line open its buttons
+  test("widths {}: Tab goes from Code's box through Move earlier, Move later and More actions, and with the line open on to Move to start, Move to end, Narrower and Wider", async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto("/columns.html");
+    await set(page, { columnState: { hidden: [], widths: {} } });
+    await openChooser(page);
+    const walk = async (names: string[]) => {
+      for (const name of names) {
+        await page.keyboard.press(tabKey(browserName));
+        await expect(
+          chooser(page).getByRole("button", { name, exact: true }),
+        ).toBeFocused();
+      }
+    };
+    await chooser(page).getByRole("checkbox", { name: "Code" }).focus();
+    await walk(["Move earlier Code", "Move later Code", "More actions Code"]);
+    await page.keyboard.press("Enter");
+    await expect(
+      more(page, "Code"),
+      "could not check: Enter did not open Code's line",
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(more(page, "Code")).toBeFocused();
+    await walk([
+      "Move to start Code",
+      "Move to end Code",
+      "Narrower Code",
+      "Wider Code",
+    ]);
   });
 
   test.describe("sticky columns (Name and Code sticky)", () => {

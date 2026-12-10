@@ -4,7 +4,7 @@
 // A11Y-49). Right to left is rtl.spec.ts's.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
-import { pressMore } from "./columns-page.ts";
+import { more, pressMore } from "./columns-page.ts";
 import { expectSpacing } from "./spacing.ts";
 import { pressLabel, tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
@@ -102,6 +102,24 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
         const dialog = await openDialog(page, name);
         expect(small(await sizes(dialog))).toEqual([]);
       });
+
+    // The chooser's line holds more buttons (COL-41)
+    test("the dialog of Columns open with Name's line open: its controls", async ({
+      page,
+    }) => {
+      await start(page);
+      const dialog = await openDialog(page, "Columns");
+      await pressMore(page, "Name");
+      await expect(
+        more(page, "Name"),
+        "could not check: Name's line did not open",
+      ).toHaveAttribute("aria-expanded", "true");
+      await expect(
+        dialog.getByRole("button", { name: "Narrower Name" }),
+        "could not check: the line shows no button",
+      ).toHaveCount(1);
+      expect(small(await sizes(dialog))).toEqual([]);
+    });
 
     // A box's target is its label: a press in the label's corner, away from the box, toggles it
     const PRESSES = [
@@ -524,12 +542,13 @@ test.describe("A11Y-49: with each dialog open the clipping check passes and the 
       }) => {
         await start(page, query);
         if (query !== "") await expectSpacing(page);
-        const dialog = await openDialog(page, "Columns");
+        await openDialog(page, "Columns");
         await pressMore(page, "Name");
+        // Name is sticky on this page: its line holds Narrower and Wider only
         await expect(
-          dialog.getByRole("button", { name: "Move to start Name" }),
+          more(page, "Name"),
           "could not check: Name's line did not open",
-        ).toHaveCount(1);
+        ).toHaveAttribute("aria-expanded", "true");
         expectClear(await clipping(page), true);
       });
     });

@@ -4331,12 +4331,8 @@ FILT-63).
 - Traces: PRD-B19, PRD-B10.
 
 **COL-40** The open column chooser MUST lie under "Columns" with its inline-end edge at the button's where the viewport
-has room for it, and be shown whole and next to the button where it has not; it MUST have the filter dialog's look
-(THEME-52), and in each of its entries the label MUST take the free width, with the buttons of each of the entry's
-lines at the dialog's inline end, each at least 24 by 24 CSS px and its words on one line. An entry's first line
-holds its box and label; its buttons "Move earlier", "Move later" (COL-08) and "More actions" (COL-41) follow, and
-the line that "More actions" opens comes last. With the columns resizable, the entries are laid out as without it
-while every line is closed.
+has room for it, and be shown whole and next to the button where it has not, and it MUST have the filter dialog's look
+(THEME-52). Its entries are laid out as COL-42 states.
 - Examples (the columns page; the test runs every row; positions within 1 px; "whole" is FILT-34's check of the four
   edges and "next to" FILT-69's; "inset" means the page's `main` element given a padding of 100 px at its inline end
   through the CSSOM, so "Columns" ends 100 px before the viewport's edge):
@@ -4348,24 +4344,36 @@ while every line is closed.
   | 1280 by 800 | inset, `dir="rtl"` on the page's `html` element | its top edge at the button's bottom edge, its left edge at the button's left edge, whole |
   | 320 by 700 | inset | next to the button, whole |
   | 1280 by 800 | as served | its `box-sizing`, `padding-*`, `border-*-width`, `border-*-style`, `border-*-color`, `border-*-radius`, `box-shadow`, `background-color` and `color` equal those of the open "Name filter" on the same page |
-  | 1280 by 800 | as served, and with `widths` `{}` | in each line of an entry, the last button's inline-end edge at the inline-end edge of the dialog's content box (its border box less its border and padding); each of the entry's buttons at least 24 by 24 CSS px, its `font-size` 0.875 times the dialog's |
-  | 1280 by 800 | with `widths` `{}` | each entry's box, label and move buttons at the places they have without `widths` |
-  | 1280 by 800, 320 by 700 | as served | in each entry of Code and Date, the box and the label on one line; each button one line of text high; with the entry's line open (COL-41), "Move to start" and "Move to end" below "More actions" |
   | 320 by 700 | with `widths` `{}`, the page's 1000 columns (`?many`) | whole, its content scrolling inside it |
 
-  The placement rows run also with `widths` `{}`. With `widths` `{}`, Tab from an entry's box reaches "Move earlier",
-  "Move later" and "More actions" in that order; with the entry's line open, then "Move to start", "Move to end",
-  "Narrower" and "Wider"; a press on a box changes no entry's height. At 320 by 700
-  inset, the chooser is wider than the room before the button's end, so it takes FILT-69's fallbacks. A browser below
-  anchor positioning centres it as FILT-69 states, with FILT-69's stated limits.
-- Reason: the step buttons stay in every entry and the rarer moves and the widths wait behind "More actions" (COL-41),
-  so a closed entry is as short as the controls of its own line allow and a press on a box moves no entry under the
-  pointer (the owner's call on #816, 2026-12-10).
-  "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
+  The placement rows run also with `widths` `{}`. At 320 by 700 inset, the chooser is wider than the room before the
+  button's end, so it takes FILT-69's fallbacks. A browser below anchor positioning centres it as FILT-69 states, with
+  FILT-69's stated limits.
+- Reason: "Columns" sits at the end of the line above the table (THEME-60), so a chooser that opens from the button's
   start runs past the viewport and its fallback leaves it at the viewport's edge, away from a button that is not
   (MEASURED 2026-12-05: 100 px apart at 1280 wide, inset, in all three engines). The look is the one the owner
-  approved on the mock of PRD-T17 (#452): one dialog look for the table, and compact buttons beside a label that takes
-  the free width, which keep the 24 by 24 target of WCAG 2.5.8 (A11Y-39).
+  approved on the mock of PRD-T17 (#452): one dialog look for the table.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B10, PRD-T17, PRD-A1.
+
+**COL-42** In each entry of the open column chooser, its box, its label and the buttons of its line (COL-08, COL-41)
+MUST follow in reading order, the last button of each line with its inline-end edge at the inline-end edge of the
+dialog's content box, with every entry's line closed and with one open; opening an entry's line MUST move nothing
+above that line.
+- Examples (the columns page; the test runs every row; positions within 1 px; the content box is the dialog's border
+  box less its border and padding):
+
+  | Viewport | Page | Then |
+  |---|---|---|
+  | 1280 by 800, 320 by 700 | as served, every line closed | in each entry: the box, the label, "Move earlier", "Move later", "More actions" in reading order; each line's last button at the content box's inline end |
+  | 1280 by 800, 320 by 700 | as served, Code's line open | the same, and Code's open line below "More actions Code", its last button at the content box's inline end |
+  | 1280 by 800 | as served | press "More actions Code": every box, label and button above Code's open line at the place it had before |
+  | 1280 by 800 | `dir="rtl"` on the page's `html` element | the rows above mirrored: reading order from the right, each line's last button at the content box's left edge |
+
+- Reason: the entry reads as the controls of its column in order, the step buttons and the rarer actions at the edge
+  the eye returns to (the owner's call on #816, 2026-12-10); an opened line pushes down only what follows it, so the
+  control under the pointer stays put. The CSS values that draw it (font size, gaps, line breaks) are left to the
+  look, which the owner judges in the release preview; the targets' size is A11Y-39's.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-T17, PRD-A1.
 
@@ -4386,9 +4394,13 @@ and a chooser opened again shows every line closed.
   | as served | press "More actions Code", then "More actions Date" | Code's line gone and its button `aria-expanded="false"`; Date's line open |
   | as served | press "More actions Code" twice | no line open; focus on "More actions Code" |
   | as served | press "More actions Code", then "Move to end Code" | Code's entry last, its line open, focus on "Move to end Code" |
-  | as served | press "More actions Code", Escape, then "Columns" | no line open |
+  | as served | press "More actions Code", then Escape (the chooser closes), then "Columns" | no line open |
   | sticky (Name and Code `sticky`) | none | no button "More actions Name" or "More actions Code"; "More actions Date" there |
   | sticky (Name and Code `sticky`), its columns resizable | press "More actions Name" | that line holds only "Narrower Name" and "Wider Name" |
+
+  Tab order (WCAG 2.4.3), with `widths` `{}`: from Code's box, Tab reaches "Move earlier Code", "Move later Code" and
+  "More actions Code"; with Code's line open, then "Move to start Code", "Move to end Code", "Narrower Code" and
+  "Wider Code".
 
 - Reason: the rarer actions leave the entry's line, as the column panels of Material React Table, AG Grid, MUI X and
   shadcn-style tables show a column as one line of controls (the advisor's survey, #816), while the moves stay
@@ -6038,6 +6050,7 @@ target is the `label` that wraps it, which every checkbox of the component has.
   |---|---|
   | default | at least 24 by 24 |
   | 320, no dialog open | at least 24 by 24 |
+  | default, the column chooser open with Name's line open (COL-41) | at least 24 by 24 |
 
   Spacing between targets is not relied on, which is stricter than PRD-A6 allows. A press on a box's label away
   from the box is the box's: on a row box's label it emits one `onselectrow`, on the header box's one `onselectpage`,
@@ -6105,7 +6118,7 @@ hidden elements wherever they are, reaches past the viewport's right edge in a l
 
 **A11Y-49** With each dialog open in turn, the clipping check MUST pass in the zoom, 320 and spacing views.
 - Examples (the test runs every row with each of the dialogs; a dialog is opened by its trigger and left open while
-  the check runs):
+  the check runs; the column chooser runs once more with Name's line open, COL-41):
 
   | View | Result |
   |---|---|

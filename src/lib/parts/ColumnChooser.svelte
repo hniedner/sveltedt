@@ -21,6 +21,7 @@
       | "moveEarlier"
       | "moveLater"
       | "moveToEnd"
+      | "columnMore"
       | "narrower"
       | "wider"
     >;
@@ -44,8 +45,12 @@
   const SPACE = " ";
   // Ties the button to its dialog, unique per table on the page
   const dialogId = $props.id();
-  // The button and its dialog, and how they open and close, as a filter dialog's (COL-27, COL-28)
-  const pop = new Popover();
+  // The entry whose line of rarer actions is open, by its column's id so the line follows a move; one at a time
+  // (COL-41)
+  let openId = $state<string | null>(null);
+  // The button and its dialog, and how they open and close, as a filter dialog's (COL-27, COL-28); a chooser opened
+  // again shows every line closed (COL-41)
+  const pop = new Popover(() => (openId = null));
   const isShown = (id: string) => !hidden.includes(id);
   // The one column left shown cannot be hidden (COL-03)
   const lastShown = $derived(
@@ -73,6 +78,9 @@
     { words: "moveLater", to: (index: number) => index + 1 },
     { words: "moveToEnd", to: () => columns.length - 1 },
   ] as const;
+  // The step moves stay on the entry's line; the far ones wait in the line "More actions" opens (COL-08, COL-41)
+  const STEP_MOVES = [MOVES[1], MOVES[2]];
+  const FAR_MOVES = [MOVES[0], MOVES[3]];
   // A move that leaves the column where it is, or puts it among the sticky ones or past the last, cannot happen: the
   // first entry after the sticky ones cannot move to the start or earlier, the last later or to the end (COL-10)
   const atEnd = (index: number, to: number) =>
@@ -93,6 +101,17 @@
   };
   // "Narrower", then "Wider"
   const STEPS = [-1, 1] as const;
+  // The id of an entry's open line, which its "More actions" controls (COL-41)
+  const lineId = (index: number) => `${dialogId}-line-${String(index)}`;
+  // A press on "More actions" focuses it, as a move's does (WebKit focuses no pressed button), and opens its entry's
+  // line, closing any other, or closes its own (COL-41)
+  const toggleLine = (
+    event: MouseEvent & { currentTarget: HTMLButtonElement },
+    id: string,
+  ) => {
+    event.currentTarget.focus({ preventScroll: true });
+    openId = openId === id ? null : id;
+  };
   // A press on "Narrower" or "Wider" focuses the button, as a move's does, and emits the width one step on, unless the
   // column is at that bound (COL-32); the table shows it only once `columnState` does (COL-35)
   const resize = (
@@ -118,6 +137,24 @@
     });
   });
 </script>
+
+{#snippet moveButton(
+  step: (typeof MOVES)[number],
+  index: number,
+  label: string,
+)}
+  {@const to = step.to(index)}
+  <button
+    class="sdt-button"
+    type="button"
+    aria-disabled={atEnd(index, to) ? "true" : undefined}
+    onclick={(event) => move(event, index, to)}
+  >
+    {words[step.words]}{SPACE}<span class="sdt-sr-only">
+      {label}
+    </span>
+  </button>
+{/snippet}
 
 <!-- The button "Columns" and the column chooser, a popover dialog named "Columns" that follows it in the document
      (section 12 of spec/table.md): one box per given column, in the columns' order, checked while it is shown (COL-02).
@@ -151,6 +188,8 @@
   {#if pop.open}
     {#each columns as column, index (column.id)}
       {@const size = widthOf(column.id)}
+      {@const movable = column.sticky !== true}
+      {@const open = openId === column.id}
       <div class="sdt-option">
         <label class={[locked(column.id) && "sdt-locked"]}>
           <input
@@ -162,44 +201,55 @@
           {column.label}
         </label>
       </div>
-      <!-- A column that can move: its four move buttons on a line of their own, two to a line (COL-40) -->
-      {#if column.sticky !== true}
+      <!-- The entry's line: a column that can move has its step buttons, and an entry with a far move or a width has
+           "More actions" (COL-08, COL-41) -->
+      {#if movable || size}
         <div class="sdt-option sdt-moves">
-          {#each MOVES as step (step.words)}
-            {@const to = step.to(index)}
-            <button
-              class="sdt-button"
-              type="button"
-              aria-disabled={atEnd(index, to) ? "true" : undefined}
-              onclick={(event) => move(event, index, to)}
-            >
-              {words[step.words]}{SPACE}<span class="sdt-sr-only">
-                {column.label}
-              </span>
-            </button>
-          {/each}
+          {#if movable}
+            {#each STEP_MOVES as step (step.words)}
+              {@render moveButton(step, index, column.label)}
+            {/each}
+          {/if}
+          <button
+            class="sdt-button"
+            type="button"
+            aria-expanded={open}
+            aria-controls={open ? lineId(index) : undefined}
+            onclick={(event) => toggleLine(event, column.id)}
+          >
+            {words.columnMore}{SPACE}<span class="sdt-sr-only">
+              {column.label}
+            </span>
+          </button>
         </div>
       {/if}
-      <!-- While the columns are resizable, the entry's second line: its width buttons at the dialog's inline end, on
-           every entry, so toggling a box never changes an entry's height (COL-40) -->
-      {#if size}
-        <div class="sdt-option sdt-sizes">
-          {#each STEPS as step (step)}
-            <button
-              class="sdt-button"
-              type="button"
-              aria-disabled={steppedWidth(size.now, step) === size.now
-                ? "true"
-                : undefined}
-              onclick={(event) => resize(event, size, step)}
-            >
-              {step < 0 ? words.narrower : words.wider}{SPACE}<span
-                class="sdt-sr-only"
+      <!-- The line "More actions" opened: the far moves, then the width buttons while the columns are resizable, at the
+           dialog's inline end (COL-41, COL-32) -->
+      {#if open}
+        <div class="sdt-option sdt-sizes" id={lineId(index)}>
+          {#if movable}
+            {#each FAR_MOVES as step (step.words)}
+              {@render moveButton(step, index, column.label)}
+            {/each}
+          {/if}
+          {#if size}
+            {#each STEPS as step (step)}
+              <button
+                class="sdt-button"
+                type="button"
+                aria-disabled={steppedWidth(size.now, step) === size.now
+                  ? "true"
+                  : undefined}
+                onclick={(event) => resize(event, size, step)}
               >
-                {column.label}
-              </span>
-            </button>
-          {/each}
+                {step < 0 ? words.narrower : words.wider}{SPACE}<span
+                  class="sdt-sr-only"
+                >
+                  {column.label}
+                </span>
+              </button>
+            {/each}
+          {/if}
         </div>
       {/if}
     {/each}
