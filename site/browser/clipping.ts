@@ -213,7 +213,7 @@ export async function clipping(page: Page): Promise<Clipping> {
         ...[...passedUnder].filter((el) => !frame || beyond(centre(el), frame)),
       ];
       // The centre is read at whole CSS px, without tolerance: elementFromPoint finds nothing past the viewport's edge,
-      // and Chromium rounds the point (MEASURED: nothing at y 254.84 in a viewport 255 px high)
+      // and in Chromium nothing at y 254.84 in a viewport 255 px high either (MEASURED; the point is rounded, inferred)
       const point = (el: Element) => {
         const { x, y } = centre(el);
         return { x: Math.floor(x), y: Math.floor(y) };
