@@ -252,6 +252,10 @@ export interface DataTableMessages extends Pick<
    * label they are its name and `title`.
    */
   readonly columnMore: string;
+  /** The name of the column chooser's find field, shown while it lists more than 10 columns. */
+  readonly findColumns: string;
+  /** The status message in the column chooser while its find field matches no column. */
+  readonly noColumns: string;
   /**
    * The words the status region adds once a move, by the chooser or a grip, shows in `columnState`, called with the
    * moved column's label, its new position (from 1) among all given columns, hidden ones included, as the chooser
