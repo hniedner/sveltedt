@@ -6,7 +6,7 @@ import type {
   DataTableSortEntry,
   PaginationQueryProps,
 } from "../types.ts";
-import { nextQuery } from "../intents.js";
+import { hold, nextQuery } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { createLocalQuery } from "./query.js";
 import type { LocalColumns, LocalPage } from "./query.ts";
@@ -70,15 +70,6 @@ const atStart: Place = (offset, total) => (offset < total ? offset : 0);
 const atLast: Place = (offset, total, limit) =>
   offset < total ? offset : Math.max(0, Math.ceil(total / limit) - 1) * limit;
 const asAsked: Place = (offset) => offset;
-
-// The query with each default applied, field by field (a field given as undefined takes its default too)
-const hold = (query: DataTableQuery): HeldQuery => ({
-  sort: query.sort ?? [],
-  filters: query.filters ?? {},
-  search: query.search ?? "",
-  offset: query.offset ?? 0,
-  limit: query.limit,
-});
 
 /**
  * Sorts, filters, searches and pages rows the application holds, for `DataTable` and `Pagination` (PRD-B21): the same

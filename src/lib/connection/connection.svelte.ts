@@ -4,11 +4,11 @@ import type {
   DataTableSortEntry,
   DataTableStatus,
 } from "../types.ts";
-import { nextQuery } from "../intents.js";
+import { hold, nextQuery } from "../intents.js";
 import type { QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
-import { buildRequest, refusal, toParams, withDefaults } from "./request.js";
+import { buildRequest, refusal, toParams } from "./request.js";
 import type {
   Connection,
   ConnectionOptions,
@@ -39,7 +39,7 @@ export function createConnection<Row = unknown>(
   let status = $state<DataTableStatus>("loading");
   // True while a request runs with an answer on screen to keep
   let busy = $state(false);
-  const initial = withDefaults(options.query);
+  const initial = hold(options.query);
   let offset = $state(initial.offset);
   let limit = $state(initial.limit);
   // The sort of the query, which a reset restores (CONN-14)

@@ -11,6 +11,15 @@ import type {
 /** The query a helper holds: every field of `DataTableQuery`, its defaults applied. */
 export type HeldQuery = Required<DataTableQuery>;
 
+/** `query` with each default applied, field by field: a field given as `undefined` takes its default too. */
+export const hold = (query: DataTableQuery): HeldQuery => ({
+  sort: query.sort ?? [],
+  filters: query.filters ?? {},
+  search: query.search ?? "",
+  offset: query.offset ?? 0,
+  limit: query.limit,
+});
+
 /** One change of the query, as the table's and the pager's callbacks ask for it. */
 export type QueryIntent =
   | { readonly kind: "sort"; readonly sort: readonly DataTableSortEntry[] }

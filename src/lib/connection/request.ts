@@ -1,3 +1,4 @@
+import { hold } from "../intents.js";
 import type { DataTableFilterState, DataTableSortEntry } from "../types.ts";
 import type {
   ConnectionColumn,
@@ -15,17 +16,6 @@ export const servedIndex = (
   columns: readonly ConnectionColumn[],
   id: string | undefined,
 ): number => (id === undefined ? -1 : columns.findIndex((c) => c.id === id));
-
-// The query with each default the helper applies, field by field (a field given as undefined takes its default too)
-export const withDefaults = (
-  query: ConnectionQuery,
-): Required<ConnectionQuery> => ({
-  sort: query.sort ?? [],
-  filters: query.filters ?? {},
-  search: query.search ?? "",
-  offset: query.offset ?? 0,
-  limit: query.limit,
-});
 
 // The refusal when an entry of `entries`, or an id of `ids`, names a column that no map entry serves; none otherwise
 // (CONN-16, CONN-29)
@@ -139,7 +129,7 @@ export function toParams(
 export function createConnectionRequest<
   Options extends ConnectionRequestOptions,
 >(options: Options, query: ConnectionQuery): ConnectionRequestFor<Options> {
-  const held = withDefaults(query);
+  const held = hold(query);
   const refused = refusal(
     options.columns,
     held.sort,
