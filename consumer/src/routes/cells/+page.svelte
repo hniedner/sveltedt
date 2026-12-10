@@ -65,6 +65,7 @@
 </script>
 
 {#snippet orderLink({ row }: { readonly row: Sale })}
+  <!-- The order's own page in your application -->
   <a href={`/orders/${row.id}`}>{row.name}</a>
 {/snippet}
 

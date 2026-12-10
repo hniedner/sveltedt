@@ -1311,6 +1311,9 @@ test("CON-54: the production cells page renders its cell, heading and actions sn
     );
     await expect(pager).toContainText("Showing 1 to 10 of 20 rows");
   });
+  // The amounts are the order's number times 125, so the first ten sorted hold "$1,000.00" and "$1,250.00": the
+  // collation compares digit groups by value, and the comma ends their first group, 1, so a sort by the shown text
+  // puts them before "$125.00". Amounts under $1,000 sort alike either way, and this step could not fail
   await test.step("a press of Amount's sort button", async () => {
     await page.getByRole("button", { name: "Amount", exact: true }).click();
     await expect(column(1)).toHaveText(
@@ -1319,7 +1322,9 @@ test("CON-54: the production cells page renders its cell, heading and actions sn
     await expect(column(3).first()).toHaveText("$125.00");
   });
   await test.step('"Tools" selected in Category\'s filter', async () => {
-    await page.getByRole("button", { name: "Filter Category" }).click();
+    await page
+      .getByRole("button", { name: "Filter Category", exact: true })
+      .click();
     await page
       .getByRole("dialog", { name: "Category filter" })
       .getByRole("checkbox", { name: "Tools", exact: true })
@@ -1338,7 +1343,9 @@ test("CON-54: the production cells page renders its cell, heading and actions sn
     );
   });
   await test.step('then "Order 1" applied in Order\'s filter', async () => {
-    await page.getByRole("button", { name: "Filter Order" }).click();
+    await page
+      .getByRole("button", { name: "Filter Order", exact: true })
+      .click();
     const field = page.getByLabel("Filter Order text");
     await field.fill("Order 1");
     await field.press("Enter");
@@ -1357,6 +1364,12 @@ test("CON-54: the production cells page renders its cell, heading and actions sn
       .getByRole("button", { name: "Clear column filters", exact: true })
       .click();
     await expect(badges).toHaveCount(0);
+    // Every row is back, still sorted by Amount ten to a page: the clear lifted both filters, not only their badges
+    await expect(column(1)).toHaveText(
+      numbers([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+    );
+    await expect(pager).toContainText("Showing 1 to 10 of 20 rows");
+    await expect(pager).not.toContainText("filtered from");
     await page
       .getByRole("searchbox", { name: "Search", exact: true })
       .fill("$1,000.00");

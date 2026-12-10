@@ -1238,8 +1238,22 @@ installed package, and answer the page size, the sort, both filters and the sear
   | then "Order 1" applied in Order's filter | "Order 11", "Order 14", "Order 17" | a badge for each filter |
   | a press of "Clear column filters", then the search "$1,000.00" | "Order 08" | no badge |
 
-  Breaks that turn it red: Amount's map entry sorting by the shown text (the collation then reads "$1,000.00" as 1 before 125, so "Order 08" leads the sort); its
+  Breaks that turn it red: Amount's map entry sorting by the shown text (the comma ends "$1,000.00"'s first digit
+  group, 1, which the collation puts before 125, so "Order 08" leads the sort); its
   `filterValue` left out (then the search finds no row); the Order cell's link replaced by the text.
+- Contract check, under this statement (no page): the guide's `restoredSelection(restored, filter)`, from
+  `src/lib/restored-selection.ts`, keeps the restored values that are options of the categorical filter, in their
+  restored order, and `''` only while `emptyOption` is true, and gives `undefined` when it keeps none (so the page
+  leaves the column's entry out of `filters`):
+
+  | `restored` | The filter's options, `emptyOption` | The result |
+  |---|---|---|
+  | "Tools", "Nope", "Books" | Books, Games, Tools; absent | `{ kind: 'categorical', selected: ['Tools', 'Books'] }` |
+  | "", "Games" | Books, Games, Tools; absent | `{ kind: 'categorical', selected: ['Games'] }` |
+  | "", "Games" | Books, Games, Tools; true | `{ kind: 'categorical', selected: ['', 'Games'] }` |
+  | "Tools" | none; absent | `undefined` |
+  | "Nope" | Books, Games, Tools; absent | `undefined` |
+
 - Reason: the guide shows the first things an adopter does after the quick start (a link and a formatted number in a
   cell, a categorical filter, the heading and actions snippets); this test runs the page the guide shows, with the
   installed package in a production build.
@@ -1352,6 +1366,7 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | `docs/guides/connect-a-server.md` | `consumer/src/lib/first-page.ts` |
   | `docs/guides/connect-a-server.md` | `consumer/src/routes/first-page/+page.server.ts` |
   | `docs/guides/cells-and-filters.md` | `consumer/src/routes/cells/+page.svelte` |
+  | `docs/guides/cells-and-filters.md` | `consumer/src/lib/restored-selection.ts` |
   | `docs/guides/local-rows.md` | `consumer/src/routes/local/+page.svelte` |
   | `docs/guides/own-server.md` | `consumer/src/routes/transport/+page.svelte` |
   | `docs/guides/own-server.md` | `consumer/src/routes/transport/orders/+server.ts` |
