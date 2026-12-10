@@ -1,5 +1,5 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
-// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-52, and the
+// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-53, and the
 // last row of ROWS-04 in spec/table.md), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
@@ -14,6 +14,8 @@ import {
   type Page,
   type Route,
 } from "./fixture.ts";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
@@ -561,6 +563,121 @@ test("CON-51: the production first-page page shows the server load's first page,
       start: "5",
       length: "5",
     });
+  });
+});
+
+// CON-53: the development server's copy plants a failure into the orders route, chosen by the cookie sdt-fail; its
+// server lines go to the log that consumer-serve writes (timed, named by server)
+const SERVE_LOG = fileURLToPath(
+  new URL("../../test-results/consumer-serve.log", import.meta.url),
+);
+const serveLog = () => readFileSync(SERVE_LOG, "utf8");
+// The line the development server's log must hold for each fault, after the time and the server's name
+const FAULTS = [
+  { fault: "status", says: "the orders route answered 500" },
+  { fault: "text", says: "the orders route's answer is not JSON" },
+  { fault: "null", says: "the orders route's answer is not an object" },
+] as const;
+
+// @spec("CON-53")
+test.describe("CON-53: when the orders route fails, the first-page and address loads log it without the body and the page shows the table's failed state", () => {
+  for (const path of ["/first-page", "/url-query"])
+    for (const { fault, says } of FAULTS)
+      test(`${path}, route fault ${fault}`, async ({ page, context }) => {
+        await context.addCookies([
+          { name: "sdt-fail", value: fault, url: DEV },
+        ]);
+        const table = page.getByRole("table", { name: "Orders" });
+        const sent: URL[] = [];
+        page.on("request", (request) => {
+          const url = new URL(request.url());
+          if (url.pathname === "/connection/orders") sent.push(url);
+        });
+        // The development server has no _app/immutable/entry: its page starts from the generated client app
+        const held: Route[] = [];
+        let hold = true;
+        await page.route(
+          "**/.svelte-kit/generated/dev/client/app.js",
+          (route) => (hold ? held.push(route) : route.continue()),
+        );
+        const before = serveLog().length;
+        await test.step("the server's HTML is the table without rows, not an error page", async () => {
+          const response = await page.goto(`${DEV}${path}`, {
+            waitUntil: "domcontentloaded",
+          });
+          expect(response?.status()).toBe(200);
+          await expect.poll(() => held.length).toBeGreaterThan(0);
+          // What a load returns is written into the HTML: the faulty body never is
+          expect(await page.content()).not.toContain("sdt-secret-body");
+          expect(await page.locator("#svelte-announcer").count()).toBe(0);
+          await expect(table).toBeVisible();
+          await expect(table.locator("tbody").getByRole("row")).toHaveCount(0);
+          await expect(
+            page.getByRole("heading", { name: /^50[02]$/ }),
+          ).toHaveCount(0);
+        });
+        await test.step("once hydrated, one request fails and the table shows Try again", async () => {
+          hold = false;
+          for (const route of held) await route.continue();
+          await hydrated(page);
+          await expect(
+            page.getByRole("button", { name: "Try again" }),
+          ).toBeVisible();
+          expect(sent).toHaveLength(1);
+        });
+        await test.step("the server's log names the failure and never the body", async () => {
+          // The server's own lines: the development server also echoes the browser's console, marked (client), where
+          // the page's onerror reports the browser's failed request; that body already reached the reader's browser
+          const server = () =>
+            serveLog()
+              .slice(before)
+              .split("\n")
+              .filter(
+                (line) =>
+                  / the development server: /.test(line) &&
+                  !line.includes("(client)"),
+              )
+              .map((line) => line.replace(/^\S+ the development server: /, ""));
+          await expect
+            .poll(() => server().filter((line) => line.includes(says)))
+            .toEqual([`The first page was not loaded: ${says}.`]);
+          // Read again once the log has stopped growing, so a line written after the first is read too
+          let size = -1;
+          await expect
+            .poll(() => size === (size = serveLog().length), {
+              intervals: [250],
+            })
+            .toBe(true);
+          expect(
+            server().filter(
+              (line) =>
+                line.includes("sdt-secret-body") ||
+                line.startsWith("The first page was not loaded"),
+            ),
+          ).toEqual([`The first page was not loaded: ${says}.`]);
+        });
+      });
+  for (const path of ["/first-page", "/url-query"])
+    test(`without the cookie the planted route answers as the repository's: ${path} shows its rows`, async ({
+      page,
+    }) => {
+      await page.goto(`${DEV}${path}`);
+      await expect(
+        page
+          .getByRole("table", { name: "Orders" })
+          .locator("tbody")
+          .getByRole("row"),
+      ).toHaveCount(5);
+    });
+  test("the production build has no plant: its orders route answers a page with the cookie set", async ({
+    request,
+  }) => {
+    const answer = await request.get(
+      `${PROD}/connection/orders?draw=1&start=0&length=5`,
+      { headers: { cookie: "sdt-fail=status" } },
+    );
+    expect(answer.status()).toBe(200);
+    expect(((await answer.json()) as { data: unknown[] }).data).toHaveLength(5);
   });
 });
 
