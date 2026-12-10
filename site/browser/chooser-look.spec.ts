@@ -2,7 +2,7 @@
 // dialog's look, and gives each entry's label the free width (spec/table.md section 12), against site/columns.html.
 // "Widths given" sets `columnState.widths` `{}`, so each entry holds a second line with "Narrower" and "Wider".
 import { expect, test, type Page } from "./fixture.ts";
-import { chooser, columnsButton, set } from "./columns-page.ts";
+import { chooser, columnsButton, eachLine, set } from "./columns-page.ts";
 import { edgesShown, tabKey } from "./reads.ts";
 
 const TOLERANCE = 1;
@@ -233,9 +233,11 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     );
   });
 
-  // Each line of the chooser: its buttons' sizes, fonts and whether the last ends at the dialog's content edge (its
-  // border box less its border and padding), the width of its label's content, and each child's place in the line
-  const linesOf = (page: Page) =>
+  // The chooser's buttons by the row they sit in (buttons whose vertical centres are within half a button's height
+  // belong to one row): whether each row's last button ends at the dialog's content edge (its border box less its
+  // border and padding), each button's size and its font, and the width of each
+  // label's content. The rows are the lines as drawn, whatever an entry's structure
+  const rowsOf = (page: Page) =>
     chooser(page).evaluate((dialog) => {
       const style = getComputedStyle(dialog);
       const contentEnd =
@@ -243,39 +245,61 @@ test.describe("COL-40, the chooser's look and its entries", () => {
         parseFloat(style.borderRightWidth) -
         parseFloat(style.paddingRight);
       const font = parseFloat(style.fontSize);
-      return [...dialog.children].map((line) => {
-        const box = line.getBoundingClientRect();
-        const buttons = [...line.querySelectorAll(":scope > button")];
-        // The box's line holds no button since the move buttons have a line of their own: it ends at its label
-        const last = buttons.at(-1) ?? line.querySelector(":scope > label");
-        if (last === null)
-          throw new Error("could not check: no button or label");
-        const label = line.querySelector(":scope > label");
-        // The width of the label's content, which the free width would not change
-        const range = document.createRange();
-        if (label !== null) range.selectNodeContents(label);
+      const buttons = [...dialog.querySelectorAll("button")].map((button) => {
+        const at = button.getBoundingClientRect();
         return {
-          label: label === null ? null : range.getBoundingClientRect().width,
-          places: [...line.children].map((child) => {
-            const at = child.getBoundingClientRect();
-            // Whole px: the statement's positions are within 1 px, and a reopened dialog may sit at another fraction
-            return [at.x - box.x, at.y - box.y, at.width, at.height].map(
-              Math.round,
-            );
-          }),
-          end: Math.abs(last.getBoundingClientRect().right - contentEnd) <= 1,
-          sizes: buttons.every((button) => {
-            const at = button.getBoundingClientRect();
-            return at.width >= 24 && at.height >= 24;
-          }),
-          fonts: buttons.every(
-            (button) =>
-              Math.abs(
-                parseFloat(getComputedStyle(button).fontSize) - 0.875 * font,
-              ) <= 0.01,
-          ),
+          centre: (at.top + at.bottom) / 2,
+          height: at.height,
+          right: at.right,
+          big: at.width >= 24 && at.height >= 24,
+          font:
+            Math.abs(
+              parseFloat(getComputedStyle(button).fontSize) - 0.875 * font,
+            ) <= 0.01,
         };
       });
+      const rows: (typeof buttons)[] = [];
+      for (const button of [...buttons].sort((a, b) => a.centre - b.centre)) {
+        const row = rows.at(-1);
+        if (row && button.centre - row[0].centre <= button.height / 2)
+          row.push(button);
+        else rows.push([button]);
+      }
+      const labels = [...dialog.querySelectorAll("label")].map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return range.getBoundingClientRect().width;
+      });
+      return {
+        labels,
+        count: buttons.length,
+        rowSizes: rows.map((row) => row.length),
+        ends: rows.map(
+          (row) =>
+            Math.abs(
+              Math.max(...row.map((button) => button.right)) - contentEnd,
+            ) <= 1,
+        ),
+        sizes: buttons.every((button) => button.big),
+        fonts: buttons.every((button) => button.font),
+      };
+    });
+  // Every box, label and button but the width buttons: its place (whole px, as the statement's positions are within 1 px)
+  const placesOf = (page: Page) =>
+    chooser(page).evaluate((dialog) => {
+      const origin = dialog.getBoundingClientRect();
+      // Each entry starts at its label: the places are across the dialog and down from that label, so the lines an
+      // entry holds below do not move the next entry's places
+      let top = 0;
+      return [...dialog.querySelectorAll("input, label, button")]
+        .filter((el) => !/^(Narrower|Wider) /.test(el.textContent ?? ""))
+        .map((element) => {
+          const at = element.getBoundingClientRect();
+          if (element.matches("label")) top = at.y;
+          return [at.x - origin.x, at.y - top, at.width, at.height].map(
+            Math.round,
+          );
+        });
     });
   const openOn = async (page: Page, widths: boolean) => {
     await page.goto("/columns.html");
@@ -286,31 +310,29 @@ test.describe("COL-40, the chooser's look and its entries", () => {
   };
 
   for (const widths of [false, true])
-    test(`${widths ? "widths given" : "no widths"}: each line's buttons end at the dialog's content edge, each at least 24 by 24, at 0.875 of its font`, async ({
+    test(`${widths ? "widths given" : "no widths"}: each row of buttons ends at the dialog's content edge, each at least 24 by 24, at 0.875 of its font; the move buttons two to a row`, async ({
       page,
     }) => {
       await openOn(page, widths);
-      const found = await linesOf(page);
-      // Three entries, each a line of its box and label and a move line; with widths each has a last line of two
-      // buttons too. The lines with buttons hold no label
-      expect(
-        found.map((line) => (line.label === null ? 2 : 1)),
-        "could not check: the chooser has not the lines it should",
-      ).toEqual(widths ? [1, 2, 2, 1, 2, 2, 1, 2, 2] : [1, 2, 1, 2, 1, 2]);
-      // Labels of one width would end their buttons alike without the free width: the row needs them apart
-      const texts = found.flatMap((line) =>
-        line.label === null ? [] : [line.label],
-      );
-      expect(
-        Math.max(...texts) - Math.min(...texts),
-        "could not check: the labels are of one width",
-      ).toBeGreaterThan(1);
-      for (const { end, sizes, fonts } of found)
-        expect({ end, sizes, fonts }).toEqual({
-          end: true,
-          sizes: true,
-          fonts: true,
-        });
+      // Each entry: its move buttons in two rows of two and, with widths, a row of Narrower and Wider
+      const rows = widths ? 9 : 6;
+      await eachLine(page, ["Name", "Code", "Date"], async () => {
+        const found = await rowsOf(page);
+        expect(
+          found.rowSizes,
+          "could not check: the chooser has not the rows it should",
+        ).toEqual(Array<number>(rows).fill(2));
+        // Labels of one width would end their buttons alike without the free width: the row needs them apart
+        expect(
+          Math.max(...found.labels) - Math.min(...found.labels),
+          "could not check: the labels are of one width",
+        ).toBeGreaterThan(1);
+        expect({
+          ends: found.ends.every(Boolean),
+          sizes: found.sizes,
+          fonts: found.fonts,
+        }).toEqual({ ends: true, sizes: true, fonts: true });
+      });
     });
 
   test("widths given: Tab goes from a box through Move to start, Move earlier, Move later, Move to end, Narrower and Wider", async ({
@@ -359,17 +381,17 @@ test.describe("COL-40, the chooser's look and its entries", () => {
     page,
   }) => {
     await openOn(page, false);
-    const without = await linesOf(page);
+    const without = await placesOf(page);
     await page.keyboard.press("Escape");
     await expect(chooser(page)).toBeHidden();
     await set(page, { columnState: { hidden: [], widths: {} } });
     await columnsButton(page).click();
     await expect(chooser(page).getByRole("checkbox").first()).toBeFocused();
-    // Each entry's lines are its box's, its move line and its widths' line: all but each third
-    const others = (await linesOf(page)).filter((_, index) => index % 3 !== 2);
-    expect(others.map((line) => line.places)).toEqual(
-      without.map((line) => line.places),
-    );
+    expect(
+      without.length,
+      "could not check: the chooser holds no controls",
+    ).toBeGreaterThan(0);
+    expect(await placesOf(page)).toEqual(without);
   });
 });
 
