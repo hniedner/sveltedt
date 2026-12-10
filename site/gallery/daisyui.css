@@ -1,0 +1,150 @@
+/* SvelteDT styling example: daisyUI's themes mapped onto the table's tokens, imported after
+   "@coding_doc/sveltedt/styles.css". No daisyUI code runs and no daisyui package is needed: a theme is CSS variables an
+   application on daisyUI already has, and this file maps them onto the --sdt-* tokens and follows daisyUI's table
+   (components/table.css: cells px-4 py-3, the head in base-content at 60% and weight 600, rows divided by
+   base-content at 5%, .table-zebra's base-200 stripe and base-300 hover). It names no sdt- class but the public ones
+   (sdt-th, sdt-row, sdt-cell, sdt-pager) and the state attribute aria-current; the others can change in any release.
+
+   The themes below are daisyUI's "light" and "dark" (packages/daisyui/src/themes at commit 42c76795), the variables
+   this file reads, unchanged. In an application they follow daisyUI's data-theme attribute; here, as in the gallery's
+   other examples, the dark one follows the user's preference and the page's data-scheme attribute (the gallery's
+   scheme switch), so it is written twice. The browser floor is daisyUI's: its colours are oklch(), and the borders mix
+   them with color-mix(), both newer than the table's Baseline 2022.
+
+   Two places the map leaves daisyUI's look, each for a contrast the table must keep:
+   - daisyUI draws a field's border in base-content at 20% (1.62:1 on base-100) and its placeholder at 50% (under
+     4.5:1); the table's --sdt-control-border paints both and must hold the placeholder's 4.5:1, so it is base-content
+     at 60% (5.37:1 light, 5.68:1 dark), and the fields' borders are heavier than daisyUI's (#797).
+   - The pager's current page is daisyUI's neutral button, not its primary one: in the dark theme primary-content on
+     primary is 4.14:1, under WCAG's 4.5:1 for text, so a primary current page would fail there. Keep it neutral.
+
+   The themes' values are from daisyUI, under the MIT License:
+
+   MIT License
+
+   Copyright (c) 2020 Pouya Saadeghi
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+   documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+   the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+   permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+   the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+   THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE. */
+
+/* daisyUI's "light" theme */
+:root {
+  color-scheme: light;
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(98% 0 0);
+  --color-base-300: oklch(95% 0 0);
+  --color-base-content: oklch(21% 0.006 285.885);
+  --color-primary: oklch(45% 0.24 277.023);
+  --color-neutral: oklch(14% 0.005 285.823);
+  --color-neutral-content: oklch(92% 0.004 286.32);
+  --radius-field: 0.25rem;
+  --radius-box: 0.5rem;
+}
+
+/* Its "dark" theme, under the dark preference unless the switch chose light, and wherever it chose dark */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme="light"]) {
+    color-scheme: dark;
+    --color-base-100: oklch(25.33% 0.016 252.42);
+    --color-base-200: oklch(23.26% 0.014 253.1);
+    --color-base-300: oklch(21.15% 0.012 254.09);
+    --color-base-content: oklch(97.807% 0.029 256.847);
+    --color-primary: oklch(58% 0.233 277.117);
+    --color-neutral: oklch(14% 0.005 285.823);
+    --color-neutral-content: oklch(92% 0.004 286.32);
+    --radius-field: 0.25rem;
+    --radius-box: 0.5rem;
+  }
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --color-base-100: oklch(25.33% 0.016 252.42);
+  --color-base-200: oklch(23.26% 0.014 253.1);
+  --color-base-300: oklch(21.15% 0.012 254.09);
+  --color-base-content: oklch(97.807% 0.029 256.847);
+  --color-primary: oklch(58% 0.233 277.117);
+  --color-neutral: oklch(14% 0.005 285.823);
+  --color-neutral-content: oklch(92% 0.004 286.32);
+  --radius-field: 0.25rem;
+  --radius-box: 0.5rem;
+}
+
+/* The map: the table's tokens from the theme's variables, written once, so both themes reach the table */
+:root {
+  --sdt-surface: var(--color-base-100);
+  --sdt-text: var(--color-base-content);
+  --sdt-stripe: var(--color-base-200);
+  --sdt-hover: var(--color-base-300);
+  --sdt-border: color-mix(in oklch, var(--color-base-content) 5%, transparent);
+  --sdt-header-border: color-mix(
+    in oklch,
+    var(--color-base-content) 5%,
+    transparent
+  );
+  --sdt-progress: var(--color-primary);
+  --sdt-control-border: color-mix(
+    in oklab,
+    var(--color-base-content) 60%,
+    var(--color-base-100)
+  );
+  --sdt-control-disabled: color-mix(
+    in oklab,
+    var(--color-base-content) 40%,
+    var(--color-base-100)
+  );
+  --sdt-button-background: var(--color-base-200);
+  --sdt-button-text: var(--color-base-content);
+  --sdt-dialog-background: var(--color-base-100);
+  --sdt-dialog-text: var(--color-base-content);
+  --sdt-dialog-shadow: rgb(0 0 0 / 0.15);
+  --sdt-radius: var(--radius-field);
+  --sdt-cell-padding-inline: 1rem;
+  --sdt-cell-padding-block: 0.75rem;
+  --sdt-header-font-size: 0.875rem;
+  --sdt-body-font-size: 0.875rem;
+}
+
+/* The page around the example: daisyUI's base-200 page and the card (bg-base-100, rounded-box, a shadow) */
+body {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+
+.card {
+  padding: 1.5rem;
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.1),
+    0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+/* daisyUI's table head: base-content at 60%, weight 600 */
+th.sdt-th {
+  color: color-mix(
+    in oklab,
+    var(--color-base-content) 60%,
+    var(--color-base-100)
+  );
+  font-weight: 600;
+}
+
+/* The pager's current page as daisyUI's neutral button (see above: not primary) */
+nav.sdt-pager button[aria-current="page"] {
+  border-color: var(--color-neutral);
+  background: var(--color-neutral);
+  color: var(--color-neutral-content);
+}

@@ -16,14 +16,15 @@ Planned, in this order:
 - **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change, search
   or filter that leaves the number of rows on the page unchanged is not announced (LOCAL-35); the live count
   changes only with that number, as the source never sets `busy`.
-- **Screen-reader runs beyond the first task script** (PRD-A5, [#749], [#750], [#751], [#752], [#753], [#754],
-  [#759]): NVDA runs the first part of the [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and
-  Edge in the Windows workflow, which is not a required check; a filter's alert, status, description and row count,
-  "Clear column filters", loading, selection, moving a column, a sort's rank and `aria-sort` heard through table
-  navigation are not in the script yet, one filter row (a closed dialog's button heard as collapsed) is not run in any
-  browser while Firefox says "expanded", VoiceOver is not driven in CI, the trace does not read the Windows run's
-  results, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
-  and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
+- **Screen-reader runs beyond the first task script** (PRD-A5, [#749], [#750], [#751], [#752], [#753], [#754], [#759]):
+  NVDA runs the first part of the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in the Windows
+  workflow (Firefox, until the last milestone before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is
+  not a required check; a filter's alert, status, description and row count, "Clear column filters", loading, selection,
+  moving a column, a sort's rank and `aria-sort` heard through table navigation are not in the script yet, one filter
+  row (a closed dialog's button heard as collapsed) is not run in any browser while Firefox says "expanded", VoiceOver
+  is not driven in CI, the trace does not read the Windows run's results, and no screen reader is run by hand before the
+  1.0 release. Each release's summary names the reader runs and their versions; they are copied by hand, and the check
+  holds their shape, not that they are the run's ([#760]).
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.

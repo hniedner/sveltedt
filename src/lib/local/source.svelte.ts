@@ -182,6 +182,7 @@ export function createLocalSource<Row = unknown>(
   const failed = (): void => {
     page = undefined;
   };
+  // Stryker disable next-line BooleanLiteral: `true` is equivalent, at creation no page is held, so `answered` is false
   untrack(() => settle(() => held, atStart, failed, false));
   // An intent's failure changes nothing
   const apply = (intent: QueryIntent): void =>

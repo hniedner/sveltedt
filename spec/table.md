@@ -5982,13 +5982,22 @@ cell's computed `line-height` and `letter-spacing` equal them). "The clipping ch
 where computed overflow is not `visible`, `scrollWidth <= clientWidth + 1` and `scrollHeight <= clientHeight + 1`;
 (b) for every header and body cell, the bounding box of a text range over its contents lies within the cell's border
 box (+-1 px); (c) the bounding boxes of visible controls in the toolbar, header cells, badges and pager intersect by at
-most 1 px; (d) at horizontal scroll 0, every element outside the table lies within the viewport width. One reading
-of (a) this spec fixes, of the PRD's own exception for what is clipped by design: the caption, the live regions and
-the skip link while not focused are visually hidden on purpose, hold no visible text and are left out, and the test
-asserts that each of them is hidden as A11Y-46 states for the skip link (outside the viewport or at most 1 by 1 CSS
-px). A second reading of (a), for a dialog that scrolls by design, is A11Y-49's. "The dialogs" are the filter
-dialog of the text filter's column, the filter dialog of the categorical filter's column and the column chooser. The
-views with density "compact" and the variants are section 18's (THEME-22, THEME-42 to THEME-45).
+most 1 px; (d) at horizontal scroll 0, every element of the component and its pager outside the table lies within
+the viewport width. This spec fixes four readings of what is clipped or covered by design. First, the visually hidden
+parts: the caption, the live regions, every text of the class `sdt-sr-only` and the skip link while not focused hold
+no visible text and are left out of (a), (b)'s text, (c) and (d), and the test asserts that each of them is hidden:
+the skip link as A11Y-46 states, the others at most 1 by 1 CSS px with a computed `clip` of `rect(0px, 0px, 0px, 0px)`
+or `clip-path` of `inset(50%)`, so the class cannot hide a visible element from the check. Second, (b) reads a cell's
+text without an open dialog inside it; the dialog's own text is read against its own boxes (A11Y-49). Third, an open
+dialog lies over the page on purpose: (c) compares the dialog's controls among themselves and the page's among
+themselves, and asserts that the element at the centre of each dialog control it draws is that control or inside it.
+Fourth, the cells of the other columns scroll under a sticky column (FULL-05): (c) does not compare a control in a
+sticky column's cell with one in a cell that scrolls under it, and asserts that the element at the centre of each
+such sticky control is that control or inside it, unless an open dialog covers that point. A centre outside the
+viewport is not drawn and is not read; each check reads at least one centre inside the viewport. A reading of (a)
+for a dialog that scrolls by design is A11Y-49's. "The dialogs" are the filter dialog of the text filter's column,
+the filter dialog of the categorical filter's column and the column chooser. The views with density "compact" and the
+variants are section 18's (THEME-22, THEME-42 to THEME-45).
 
 **A11Y-39** Every pointer target of the component MUST be at least 24 by 24 CSS px while it is shown. A checkbox's
 target is the `label` that wraps it, which every checkbox of the component has.
@@ -6021,8 +6030,9 @@ target is the `label` that wraps it, which every checkbox of the component has.
 - Traces: PRD-A6, PRD-A1.
 
 **A11Y-40** In the zoom view, the clipping check MUST pass.
-- Example: the zoom view, then the progress indicator with "Still loading" and "Cancel" shown (`oncancel` passed,
-  `status 'loading'` for 6 seconds, fake timers): the clipping check passes in both.
+- Example: the zoom view with a text filter on Name and one option of Code's filter applied, so the badges show, then
+  the progress indicator with "Still loading" and "Cancel" shown (`oncancel` passed, `status 'loading'` for 6 seconds,
+  fake timers): the clipping check passes in both.
 - Reason: WCAG 1.4.4 (PRD-A11).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A11, PRD-A1.
@@ -6085,7 +6095,8 @@ hidden elements wherever they are, reaches past the viewport's right edge in a l
 - Traces: PRD-A11, PRD-A1.
 
 **A11Y-50** NVDA, driven by Guidepup, MUST say each phrase of every row of the screen-reader task script
-(`docs/screen-reader-tasks.md`) in Firefox, Chrome and Edge, in the one announcement that row's last key produced.
+(`docs/screen-reader-tasks.md`) in Chrome and Edge, and in Firefox when run (until the last milestone before 1.0.0 only
+on a workflow dispatch with `firefox`, PRD-A5), in the one announcement that row's last key produced.
 - Examples: the task table's rows N1 to N19 on the test site's `table-plain`, `sort-plain`, `pager-plain` and
   `filter-dialog` pages,
   for instance N10: from "Previous page", Down Arrow in browse mode says `Page 1` and `current page`. The test reads
@@ -6100,8 +6111,9 @@ hidden elements wherever they are, reaches past the viewport's right edge in a l
   machine (`scripts/screen-reader-tasks.test.ts`).
 - Reason: automated accessibility checks cannot hear what is announced; a reader driven in CI can (PRD-A5). No retry:
   a phrase that does not repeat is a finding, not noise to hide.
-- Layer: Windows runner (`windows/nvda-tasks.ts`, the Windows workflow's `nvda` job, one per browser). The trace step
-  does not read its results, so it lists the statement as not yet tested.
+- Layer: Windows runner (`windows/nvda-tasks.ts`, the Windows workflow's `nvda` job, one per browser; Firefox's only on
+  a dispatch with `firefox` until the last milestone before 1.0.0). The trace step does not read its results, so it
+  lists the statement as not yet tested.
 - Traces: PRD-A5.
 
 **A11Y-45** Every control of the component but the region MUST show a visible focus indicator when it is focused by
@@ -7748,7 +7760,7 @@ state in their own statements.
 | PRD-B13 | SEL-01, SEL-06, SEL-02, SEL-03, SEL-07, SEL-08, SEL-04, SEL-05, SEL-09, SEL-10, SEL-12, SEL-13, SEL-14, ROWS-08 | in full |
 | PRD-B14 | STK-01, STK-04, STK-09, STK-10, STK-03, STK-05, STK-06, STK-07, STK-08, STK-11, STK-13, STK-16, STK-17, STK-18, STK-19 | in part: the warning's absence from a production build is CON-14 of `spec/package.md` |
 | PRD-D3 | STK-10 | in part: the warning for design D's layout duty; the accessibility statement itself comes with the documentation group |
-| PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, A11Y-52, THEME-42 | in full, by the clipping check of PRD section 4.3, which tests overlap between controls only |
+| PRD-A11 | STK-04, A11Y-40, A11Y-41, A11Y-42, A11Y-49, A11Y-52, THEME-42 | in part, by the clipping check of PRD section 4.3, which tests overlap between controls only: the progress indicator examples of A11Y-40 and A11Y-41 come with a later part (#771) |
 | PRD-B28 | FTR-01, FTR-02, FTR-03, FTR-04, FTR-05, FTR-06, FTR-07, FTR-08, FTR-09, STK-19 | in full |
 | PRD-B27 | CHILD-01, CHILD-02, CHILD-03, CHILD-04, CHILD-05, CHILD-17, CHILD-14, CHILD-15, CHILD-11, CHILD-06, CHILD-07, CHILD-13, CHILD-08, CHILD-12, CHILD-20, CHILD-16, CHILD-18, CHILD-19, CHILD-09, CHILD-10, ROWS-08, A11Y-51 | in full |
 | PRD-B25 | FILT-40, FILT-41, FILT-42, FILT-48, FILT-43, FILT-44, FILT-49, FILT-57, FILT-58, FILT-45, FILT-46, FILT-32, FILT-55, FILT-54, FILT-71, THEME-66 | in full |
@@ -7770,7 +7782,7 @@ state in their own statements.
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
-| PRD-A5 | A11Y-50 | in part: NVDA in Firefox, Chrome and Edge runs the task script (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); loading, selection, moving a column, a sort's rank and `aria-sort` through table navigation, and a filter's alert, status, description, row count and "Clear column filters" are not in the script yet (#749 to #752, #754), the closed-dialog row N15 is not run while Firefox says "expanded" (#753), VoiceOver is not driven in CI (decision 011), and the trace does not read the Windows run (#759); the release statement of the reader runs and the versions per release are REL-09 of `spec/release.md`; no reader is run by hand before 1.0 |
+| PRD-A5 | A11Y-50 | in part: NVDA in Chrome and Edge runs the task script, and in Firefox until the last milestone before 1.0.0 only on a workflow dispatch with `firefox` (#789) (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); loading, selection, moving a column, a sort's rank and `aria-sort` through table navigation, and a filter's alert, status, description, row count and "Clear column filters" are not in the script yet (#749 to #752, #754), the closed-dialog row N15 is not run while Firefox says "expanded" (#753), VoiceOver is not driven in CI (decision 011), and the trace does not read the Windows run (#759); the release statement of the reader runs and the versions per release are REL-09 of `spec/release.md`; no reader is run by hand before 1.0 |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again", the row boxes' states on the selection page and the column chooser, the column separators, and every Tab stop of the full page with its dialogs opened); the skip link comes with its control (#747, #100); Chromium's emulation holds every row on the full page (its loading and stopped states by FULL-07) and A11Y-07's 30-column table but the skip link, which comes with it (#100); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47, STATE-30, FILT-71 | in part: later groups state their own words in their own statements |

@@ -1,4 +1,4 @@
-// The statements of the wide table's keyboard and focus that need an engine (spec/table.md: A11Y-12), against
+// The statements of the wide table's keyboard and focus that need an engine (spec/table.md: A11Y-12, I18N-03), against
 // site/table.html: its tables overflow only because every column is at least 120 px wide (site/src/table.css).
 // MEASURED when A11Y-08 was built, not a proof on the current head: with the effect's attribute writes deleted by hand,
 // A11Y-12's five rows in three engines gave Chromium failing row 5 (a cell link), WebKit failing rows 2-5, and Firefox
@@ -202,6 +202,39 @@ test("A11Y-08: the arrow keys scroll the focused region sideways", async ({
     .toBe(true);
   await expect
     .poll(pressUntil(page, "ArrowLeft", (position) => position < right))
+    .toBe(true);
+});
+
+// @spec("I18N-03")
+test("I18N-03: under dir=rtl the arrow keys scroll the focused region the way they point", async ({
+  page,
+  browserName,
+}) => {
+  await start(page, 600, "?cols=30&dir=rtl");
+  expect(
+    await page.evaluate(() => document.documentElement.dir),
+    "could not check: the page is not right to left",
+  ).toBe("rtl");
+  await expectOverflow(page, true);
+  await expectStop(page, browserName);
+  expect(await left(page), "could not check: the region starts scrolled").toBe(
+    0,
+  );
+  // Right to left, the columns at the inline end lie to the left: scrollLeft runs from 0 to negative values. A scroll
+  // counts from half of WebKit's arrow step (MEASURED: 40 px): WebKit reports -1 for an ArrowLeft at the start of a
+  // left-to-right region, which scrolls nothing
+  const moved = (position: number) => position <= -20;
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+  await expect.poll(pressUntil(page, "ArrowLeft", moved)).toBe(true);
+  let end = NaN;
+  await expect
+    .poll(async () => {
+      end = await settledLeft(page);
+      return moved(end);
+    })
+    .toBe(true);
+  await expect
+    .poll(pressUntil(page, "ArrowRight", (position) => position > end))
     .toBe(true);
 });
 

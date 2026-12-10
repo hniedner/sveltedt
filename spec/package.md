@@ -46,6 +46,9 @@
   (PRD-D6, in part).
   CON-51 states the connection helper's first page loaded on the server in the consumer's production build (PRD-B20,
   in part).
+  CON-52 states the connection helper's query kept in the page's address, with its first page loaded on the server
+  (PRD-B20, in part).
+  CON-53 states the first-page and address loads' fallback when the data route fails (PRD-B20, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
   SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
@@ -86,7 +89,7 @@
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to
   CON-30 name the plain app, and CON-31 to CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two
-  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-51 are the Tailwind 4 app's. Each
+  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-53 are the Tailwind 4 app's. Each
   member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
@@ -443,7 +446,7 @@ back to it.
 
   | App | Pages | Entries |
   |---|---|---|
-  | the Tailwind 4 app | `/`, `/connection`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap` | none |
+  | the Tailwind 4 app | `/`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query` | none |
   | the plain app | `/`, `/hook` | none |
   | the Bootstrap app | `/`, `/theme`, `/theme?rows=0`, `/theme?app` | none |
 
@@ -1095,12 +1098,12 @@ same row elements; and answer a press of the pager and of the sort header.
 server load fetched with the request `createConnectionRequest` builds, hydrate with the same row elements without a
 request, and send the helper's first request, `draw=2`, on a press of "Page 2".
 - Example (consumer browser): the first-page page is the consumer's page at `/first-page`. Its server load
-  (`+page.server.ts`) imports `createConnectionRequest` from `@coding_doc/sveltedt/connection` of the installed
-  package, builds the request of the query `{ limit: 5 }` with the connection page's column map, fetches
-  `/connection/orders` with it (CON-15's route) and returns of the answer only `data`, `recordsTotal`,
-  `recordsFiltered`, whether it reports an error and `errorCode` when it is a string; the page passes that as `answer`,
-  with the same query and map, to `createConnection`, and renders `DataTable` (caption "Orders") and `Pagination`
-  ("Orders pages") as the connection page does. The test records every request the page sends to
+  (`+page.server.ts`) imports `createConnectionRequest` from `@coding_doc/sveltedt/connection` of the installed package,
+  builds the request of the query `{ limit: 5 }` with the connection page's column map and passes it to `firstAnswer`
+  (CON-53), which fetches `/connection/orders` with it (CON-15's route) and gives of the answer only `data`,
+  `recordsTotal`, `recordsFiltered`, whether it reports an error and `errorCode` when it is a string; the page passes
+  that as `answer`, with the same query and map, to `createConnection`, and renders `DataTable` (caption "Orders") and
+  `Pagination` ("Orders pages") as the connection page does. The test records every request the page sends to
   `/connection/orders` from before it opens the page, opens `/first-page` in each engine with the page's entry scripts
   held, as CON-48's, reads the table, then releases the scripts and reads it again once the page is hydrated and two
   frames have passed:
@@ -1118,6 +1121,96 @@ request, and send the helper's first request, `draw=2`, on a press of "Page 2".
 - Reason: the option exists so the server's HTML shows rows and the browser sends nothing for them (PRD-B20);
   CONN-42 and CONN-43 prove it with the repository's source, this with a consumer's production build of the packed
   package, its server load and its hydration.
+- Layer: consumer browser.
+- Traces: PRD-B20, PRD-W8.
+
+**CON-52** The consumer's address page, built for production, MUST keep the connection helper's query in the page's
+address: its server load fetches the first page of the address's query, a change of the query by the table or the
+pager writes it to the address, and Back and Forward show the query of the address they reach, each without a request
+for the page's server data.
+- Example (consumer browser): the address page is the consumer's page at `/url-query`. One module,
+  `src/lib/url-query.ts`, holds the column map of the connection page, the page size 5, and `parse` and `format`, which
+  read a query from the address's parameters and write one as them. The keys, in this order, each left out while its
+  field has its default: `sort`, `name` for the lead column `name` ascending or `-name` descending; `name`, the Order
+  column's text filter; `search`, the global search; `offset`, the page's first row. `parse` reads the address as
+  untrusted text: a `sort` other than those two, a `name` or `search` longer than 255 code points, or an `offset` that
+  is not one to nine digits gives that field's default, and other keys are ignored. Its server load (`+page.server.ts`)
+  reads the address inside `untrack`, builds the request of its query with `createConnectionRequest` (which cannot throw
+  for a query `parse` built) and passes it to `firstAnswer`, as CON-51's load does. The page creates the helper with
+  that query and answer, and renders `DataTable` (caption "Orders", the Order column sortable ascending and descending,
+  with its text filter) and `Pagination` ("Orders pages"). One `$effect` writes the address's query to
+  `connection.query` (an equal query does nothing); another writes the helper's query to the address with `goto` when
+  its `format` differs from the address's, with `reset: false` so focus and scroll stay where they are, and `replace`
+  when the search differs from the address's (no history entry per word typed), else a new history entry. CON-15's
+  orders route sorts by the name column when the request's first order entry names it, as DataTables' server-side
+  processing does. The test records every request to `/connection/orders` and every request for the page's server data
+  (`__data.json`) from before it opens the page:
+
+  | Step | The table's body rows (first cells) | The address's query | Requests |
+  |---|---|---|---|
+  | open `/url-query?sort=-name&name=1&offset=5`: the server's HTML, then the hydrated page | "Order 14", "Order 13", "Order 12", "Order 11", "Order 10", in both | as opened | none |
+  | a press of "Page 3" | "Order 01" | `sort=-name&name=1&offset=10`, a new history entry; focus on the button pressed | one to the orders route, `draw=2`, `start=10` |
+  | Back | "Order 14" to "Order 10" again | `sort=-name&name=1&offset=5` | one to the orders route |
+  | Forward | "Order 01" again | `sort=-name&name=1&offset=10` | one to the orders route |
+  | open `/url-query`, type "1" in the Order filter | "Order 15", "Order 01", "Order 11", "Order 18", "Order 13" | `name=1`, a new history entry | one to the orders route |
+  | then a press of "Page 2" | "Order 17", "Order 14", "Order 10", "Order 19", "Order 12" | `name=1&offset=5`, a new history entry | one to the orders route |
+  | then type "Order 1" in the search field | "Order 15", "Order 11", "Order 18", "Order 13", "Order 17" | `name=1&search=Order+1` (a search starts at the first page), replacing the entry | one to the orders route |
+  | then a press of "Order", and a second | "Order 10" to "Order 14", then "Order 19" to "Order 15" | `sort=name&name=1&search=Order+1`, then `sort=-name&…`, a new history entry each | one to the orders route each, the first with `order[0][dir]=asc` |
+  | open `/url-query?sort=up&offset=-3&x=1` | "Order 07", "Order 03", "Order 15", "Order 01", "Order 20", no alert | `sort=up&offset=-3&x=1`, unchanged: no navigation | none |
+
+  No step sends a request for `__data.json`. Breaks that turn it red: a `parse` that drops the filter (the row after
+  "Page 2" loses it), a load that reads the address outside `untrack` (Back and the page press request `__data.json`),
+  a raw text compare (opening the last address navigates), `goto` without `reset: false` (focus leaves the button), a
+  route that ignores the order (the first row's rows).
+- Contract check, under this statement (no page): `parse(format(q))` equals `q` for every query the page can reach: sort
+  none, `name` ascending or descending; a filter and a search each absent or holding text with a lone space, spaces,
+  `&`, `=`, `+`, `%`, `#` and non-ASCII letters, up to 255 code points; offsets 0, 5 and 10. `parse` of each untrusted
+  value above (a `sort` of `up`, `name,-name` or `-id`; a `name` or `search` of 256 code points; an `offset` of `-3`,
+  `1.5`, `5e2`, ten digits or empty) gives that field's default, the other fields kept.
+- Reason: keeping the query in the address is the helper's main use of its writable `query` (#711), and its traps (a
+  lossy `parse`, a load that runs again on each navigation, a raw text compare that navigates during hydration, focus
+  moved on each page press) are only shown by a consumer's production build of the packed package.
+- Layer: consumer browser.
+- Traces: PRD-B20, PRD-W8.
+
+**CON-53** When the orders route fails, the consumer's first-page and address loads MUST log the failure on the server
+without the route's answer body and return no answer, so the page loads its first page in the browser and shows the
+table's own failed state, not an error page; an answer that reports an error goes to the page, as CON-51 allows.
+- Example (consumer browser, the development server): both loads get the answer through one module,
+  `src/lib/first-answer.ts`, whose `firstAnswer(fetch, request)` fetches `/connection/orders` with the request and gives
+  the fields CON-51's load returns, or `undefined` after one `console.error` line that names the failure: the status of
+  an answer that is not OK, the name and the system's code of an error the fetch throws (its message can repeat the
+  address, a token included), or that the body is not JSON, not an object, or an object that is no page (a list `data`
+  and two counts). An answer that reports an `error` is the backend's own failure: it goes to the page, which starts
+  failed with "Try again" as CON-51's statement allows, after one line saying it was an error answer. The line never
+  holds the body, an error answer's text, a parser's message about the body or the address. In the copy the development
+  server runs (not in its build, nor in the repository's route), the orders route is planted to fail while the request
+  carries the cookie `sdt-fail`; SvelteKit's server fetch passes the page's cookies on, so the load and the browser's
+  own request both meet the fault. Each faulty body holds the text `sdt-secret-body`. For each page, `/first-page` and
+  `/url-query`, and each fault, with the cookie set before the page opens, in each engine:
+
+  | `sdt-fail` | The route answers | The server's log, from the load | The page |
+  |---|---|---|---|
+  | `status` | 500, body `sdt-secret-body` | one line naming 500 | the server's HTML holds no body row; once hydrated, one request to the route and the table's failed state with "Try again"; no error page |
+  | `text` | 200, the text `sdt-secret-body` | one line saying the body is not JSON | the same |
+  | `null` | 200, the JSON `null` | one line saying the body is not an object | the same |
+
+  In no row does the log or the server's HTML hold `sdt-secret-body` (the `null` row's body cannot hold it: that row
+  shows the line's wording). The log is read for the development server's own lines; it also echoes the browser's
+  console, marked `(client)`, where the page's `onerror` reports the browser's own failed request. Without the cookie
+  the planted route answers as the repository's does, on both pages, and the production server's route answers a page
+  with the cookie set (CON-15, CON-51 and CON-52 run on the production build, which has no plant).
+- Contract check, under this statement (no page): `firstAnswer` with a stub `fetch` gives no answer and exactly one
+  line, worded as above, for an error status, a thrown fetch whose message holds a secret address, a body that is not
+  JSON, a JSON `null`, a JSON list, an object with no `data` and a page whose count is no count, none of which the line
+  repeats; for an error answer it gives the fields, `error` true, and one line without its text; for a page it gives the
+  fields and logs nothing.
+- Contract check, under this statement: the planted route exists only in the development server's copy:
+  `consumer/src/routes/connection/orders/+server.ts` and the guide that shows it hold no `sdt-fail`, and the plant is
+  written into the copy after the production build was made, so that build has none.
+- Reason: the loads are code adopters copy. A failure that becomes an error page with nothing logged leaves the reader
+  with no table and the operator with no cause; a backend's error body can carry internals, so the line names only
+  the kind of failure.
 - Layer: consumer browser.
 - Traces: PRD-B20, PRD-W8.
 
@@ -1782,6 +1875,8 @@ package.
 | CON-49 | PRD-K2, PRD-B23 |
 | CON-50 | PRD-D6, PRD-W8 |
 | CON-51 | PRD-B20, PRD-W8 |
+| CON-52 | PRD-B20, PRD-W8 |
+| CON-53 | PRD-B20, PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8, PRD-D6 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
@@ -1808,13 +1903,13 @@ package.
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36, CON-49 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor, and CON-49 holds A11Y-28 there; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K3 | PKG-01 | in part: removing an `exports` path or condition fails PKG-01's table; the rest of PRD-K3 is not this file's (`spec/table.md` states the public classes, the ARIA state selectors and the props' one-object arguments; REL-09 and REL-11 of `spec/release.md` the release notes, the mark of a breaking change, the deprecation rule and a token's fallback value) |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, CON-50, CON-51, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, CON-50, CON-51, CON-52, CON-53, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
 | PRD-D3 | CON-14, CON-30 | in part: the development warning is absent from a production build, and the control run names an allowance that is no longer needed (CON-30); the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
-| PRD-B20 | PKG-01, CON-15, CON-19, CON-51 | in part: the rest is `spec/connection.md` |
+| PRD-B20 | PKG-01, CON-15, CON-19, CON-51, CON-52, CON-53 | in part: the rest is `spec/connection.md` |
 | PRD-B21 | PKG-01, PKG-11, CON-48 | in part: the export paths, a plain Node import and the wrapper in a consumer's production build; the rest is `spec/local.md` |
 | PRD-L1 | PKG-04 | in part: the files' presence and text in the repository and `"license"` in `package.json` are not this file's |
 | PRD-T3 | PKG-01, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-01), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |

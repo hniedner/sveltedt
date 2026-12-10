@@ -1,7 +1,9 @@
 // The views statements of spec/table.md section 16 on the full page (spec/site.md FULL-01): every feature on, 30 rows,
-// no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39) and the focus indicator of
-// every control (A11Y-45). The clipping check, the spacing view, right to left and the loading states come later.
+// no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39), the focus indicator of every
+// control (A11Y-45) and the clipping check in the zoom and 320 views (A11Y-40, A11Y-41, A11Y-49). Right to left is
+// rtl.spec.ts's; the spacing view and the loading states come later.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { clipping, type Clipping } from "./clipping.ts";
 import { pressLabel, tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
 
@@ -23,10 +25,16 @@ async function start(page: Page): Promise<void> {
 const trigger = (page: Page, name: (typeof DIALOGS)[number]) =>
   page.getByRole("button", { name, exact: true });
 
+// Opens the dialog by its trigger and waits until focus has moved into it, so its placement has settled
 async function openDialog(page: Page, name: (typeof DIALOGS)[number]) {
   await trigger(page, name).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  await expect
+    .poll(() =>
+      dialog.evaluate((element) => element.contains(document.activeElement)),
+    )
+    .toBe(true);
   return dialog;
 }
 
@@ -363,5 +371,102 @@ test.describe("A11Y-45: every control but the region shows a visible focus indic
         failures: [],
         missed: [],
       });
+    });
+});
+
+// The zoom view (200 %) of PRD section 4.3 (the 320 view, NARROW, is above)
+const ZOOM = { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 };
+
+// A pass: nothing found, and each part measured something, so a check that finds nothing to measure fails (the on-top
+// checks skipped off the viewport are named in that failure); with a dialog open, its text and its controls were read
+function expectClear(found: Clipping, dialogOpen = false): void {
+  const { measured, skipped, inDialog, ...lists } = found;
+  expect(lists).toEqual({
+    overflow: [],
+    spill: [],
+    overlap: [],
+    outside: [],
+    dialog: "",
+    shownHidden: [],
+  });
+  for (const [part, count] of Object.entries(measured))
+    expect(
+      count,
+      `could not check: part ${part} measured nothing (${skipped} on-top checks skipped off the viewport)`,
+    ).toBeGreaterThan(0);
+  if (dialogOpen)
+    for (const [part, count] of Object.entries(inDialog))
+      expect(
+        count,
+        `could not check: the dialog's ${part} read nothing`,
+      ).toBeGreaterThan(0);
+  else expect(inDialog).toEqual({ text: 0, onTop: 0 });
+}
+
+// One text filter on Name and one option of Code's categorical filter, applied through their dialogs, so the badges
+// show for parts (c) and (d)
+async function withBadges(page: Page): Promise<void> {
+  await trigger(page, "Filter Name").click();
+  await page.getByLabel("Filter Name text").fill("a");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await trigger(page, "Filter Code").click();
+  await page.getByRole("dialog").getByRole("checkbox", { name: "K-1" }).check();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const badges = page.getByRole("button", { name: /^Clear filter / });
+  await expect(badges, "could not check: the badges do not show").toHaveCount(
+    2,
+  );
+  for (const badge of await badges.all()) await expect(badge).toBeVisible();
+  // The filtered rows have arrived: fewer than the list's 30, at least one
+  await expect(page.locator("table tbody tr")).not.toHaveCount(30);
+  await expect(page.locator("table tbody tr").first()).toBeVisible();
+}
+
+// The progress indicator half of A11Y-40's and A11Y-41's examples ("Still loading", "Cancel") needs the full page's
+// loading state and comes later: the spec's trace row gives PRD-A11 in part until then
+// @spec("A11Y-40")
+test.describe("A11Y-40: in the zoom view the clipping check passes", () => {
+  test.use(ZOOM);
+  test("the full page with two filters applied", async ({ page }) => {
+    await start(page);
+    await withBadges(page);
+    expectClear(await clipping(page));
+  });
+});
+
+// @spec("A11Y-41")
+test.describe("A11Y-41: in the 320 view the clipping check passes", () => {
+  test.use(NARROW);
+  test("the full page with two filters applied", async ({ page }) => {
+    await start(page);
+    await withBadges(page);
+    // The table scrolls sideways inside the region, which WCAG 1.4.10 exempts; what surrounds it must not
+    expect(
+      await page
+        .locator(".sdt-region")
+        .evaluate((region) => region.scrollWidth > region.clientWidth),
+      "could not check: the table fits the 320 view",
+    ).toBe(true);
+    expectClear(await clipping(page));
+  });
+});
+
+// Each dialog opened by its trigger and left open while the check runs; the spacing view's row comes later
+// @spec("A11Y-49")
+test.describe("A11Y-49: with each dialog open the clipping check passes and the dialog lies within the viewport", () => {
+  for (const [view, use] of [
+    ["zoom", ZOOM],
+    ["320", NARROW],
+  ] as const)
+    test.describe(`the ${view} view`, () => {
+      test.use(use);
+      for (const name of DIALOGS)
+        test(`the dialog of "${name}" open`, async ({ page }) => {
+          await start(page);
+          await openDialog(page, name);
+          expectClear(await clipping(page), true);
+        });
     });
 });
