@@ -693,8 +693,9 @@ The data table. Its props are {@link DataTableProps}.
   // A focused button about to go hands focus to the table, which takes it without scrolling (A11Y-28, A11Y-30). The
   // tabindex is set only for this focus and goes with the table's `onblur`. With invalid
   // input there is no table. It must run before the button leaves the DOM
-  // The button is still drawn when its callback goes, and on the hand-off's first run, before any button, `table` is
-  // null: `?.` never meets a null button (a plant of `button.matches` failed no vitest row and no slow-load.spec.ts row)
+
+  // `?.` never meets a null button: the hand-off runs while the going button is still drawn, and on its first run,
+  // before any button is drawn, `table` is null and `table &&` stops first (a plant without `?.` failed no row)
   function keepFocus(button: HTMLElement | null): void {
     // Stryker disable next-line OptionalChaining: unreachable, see above
     if (table && button?.matches(":focus")) {
@@ -823,8 +824,9 @@ The data table. Its props are {@link DataTableProps}.
     void shownColumns;
     void selection;
     void detail;
-    // Watching every cell, or setting equal offsets again, places the same offsets (equivalent); `every` in place of
-    // `some` is held by STK-05's rows in the browser (sticky-columns.spec.ts)
+    // Watching every cell, or setting equal offsets again, places the same offsets, as the effect below reads only the
+    // first `stickyCount` (equivalent). `every` in place of `some` is held by STK-05's rows in the browser
+    // (sticky-columns.spec.ts); the condition made false sets no offset, which FOOT-02's row catches
     // Stryker disable next-line MethodExpression: see above
     const cells = [...row.cells].slice(0, count);
     // Equal offsets are not set again, so a resize that moves no sticky cell rewrites none
@@ -861,7 +863,8 @@ The data table. Its props are {@link DataTableProps}.
   // (STK-08), while anything sticks: a frame later, as `focusin` comes before the browser's own focus scroll
   let focusFrame = 0;
   // The guard's cases with nothing sticky and with only the header sticky are held by STK-08's rows in the browser
-  // (sticky-focus.spec.ts), and so is a frame that does nothing; the table and the region come and go together
+  // (sticky-focus.spec.ts), and so is a frame whose check is made false (an empty frame does the same). `table` and
+  // `region` are bound in one branch and come and go together, so `||` for `&&` is equivalent
   function onfocusin(event: FocusEvent): void {
     // Stryker disable next-line ConditionalExpression,BooleanLiteral: see above
     if (!flow && stickyCount === 0) return;

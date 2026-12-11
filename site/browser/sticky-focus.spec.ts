@@ -581,8 +581,13 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         link.focus({ preventScroll: true }),
       );
       await expect(far).toBeFocused();
+      // Focus the component would act on: keyboard focus, not exempt
+      expect(await far.evaluate((el) => el.matches(":focus-visible"))).toBe(
+        true,
+      );
       await frames(page);
       expect(await region(page).evaluate((box) => box.scrollLeft)).toBe(0);
+      expect(await scrolls(page)).toEqual({ x: 0, y: 0 });
     });
   });
 
@@ -606,7 +611,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       [
         "Go Row 020",
         "a body row, no column sticky",
-        BAR.replace("stickyCols=name,code&", ""),
+        "?stickyHeader&stickyTop=48&bar&cols=30&select&far",
       ],
     ])
       test(`${name} in ${row}, starting 10 px above the stuck header row's end: a key press, then that link focused, puts its block start within 1 px of the header row's end`, async ({
