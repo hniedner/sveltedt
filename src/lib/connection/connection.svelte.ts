@@ -1,6 +1,7 @@
 import { onMount, untrack } from "svelte";
 import type {
   DataTableFilterState,
+  DataTablePageInfo,
   DataTableQuery,
   DataTableSortEntry,
   DataTableStatus,
@@ -30,8 +31,8 @@ import type {
  *
  * Read `pager` from the returned object, never destructured from it: it is a getter, so a copy would hold the value it
  * had when it was copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`,
- * `table.status`, `table.busy`, `table.sort`, `table.filters` and `table.search` from it, not destructured; and so
- * `query`, a getter and a setter.
+ * `table.status`, `table.busy`, `table.sort`, `table.filters`, `table.search` and `table.pageInfo` from it, not
+ * destructured; and so `query`, a getter and a setter.
  */
 export function createConnection<Row = unknown>(
   options: ConnectionOptions,
@@ -222,6 +223,14 @@ export function createConnection<Row = unknown>(
       controller?.abort();
     };
   });
+  // Where the page shown stands: the pager's numbers, which the table's `pageInfo` gives too (CONN-55)
+  const position = (): Required<DataTablePageInfo> | undefined =>
+    answer && {
+      offset: query.offset,
+      limit: query.limit,
+      total: answer.total,
+      unfilteredTotal: answer.unfilteredTotal,
+    };
   return {
     table: {
       get rows() {
@@ -243,6 +252,9 @@ export function createConnection<Row = unknown>(
       get search() {
         return query.search;
       },
+      get pageInfo() {
+        return position();
+      },
       onfilters,
       onsearch,
       onreset,
@@ -250,16 +262,8 @@ export function createConnection<Row = unknown>(
       onretry: load,
     },
     get pager() {
-      return (
-        answer && {
-          offset: query.offset,
-          limit: query.limit,
-          total: answer.total,
-          unfilteredTotal: answer.unfilteredTotal,
-          onpage,
-          onsize,
-        }
-      );
+      const at = position();
+      return at && { ...at, onpage, onsize };
     },
     get query(): HeldQuery {
       return query;

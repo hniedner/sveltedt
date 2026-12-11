@@ -1,4 +1,5 @@
 import type {
+  DataTablePageInfo,
   DataTableProps,
   DataTableQuery,
   DataTableQueryProps,
@@ -217,7 +218,10 @@ export interface Connection<Row> {
       Required<
         Pick<DataTableProps<Row>, "status" | "busy" | "oncancel" | "onretry">
       >
-    >;
+    > & {
+      /** `pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is. */
+      readonly pageInfo: DataTablePageInfo | undefined;
+    };
   /** The props of `Pagination` once an answer is mapped; `undefined` before the first answer. */
   readonly pager: PaginationQueryProps | undefined;
   /** Sends the current query again, the page included; `table.onretry` is the same function. */

@@ -90,6 +90,7 @@
     status={source.table.status}
     busy={source.table.busy}
     searchDelay={source.table.searchDelay}
+    pageInfo={source.table.pageInfo}
     sort={source.table.sort}
     onsort={source.table.onsort}
     search={source.table.search}

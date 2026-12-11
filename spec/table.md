@@ -3096,10 +3096,8 @@ within the pager has `aria-live` or the role `status`, `alert` or `log`.
 - Example: `offset 0, limit 10, total 57`, then `offset 10`: the line reads "Showing 11 to 20 of 57 rows", and the
   element holding it and its ancestors up to the pager's `nav` have none of those attributes or roles.
 - Reason: the table's live count (A11Y-05) is the one announcement of a new page; the line would say it a second
-  time (PRD-B26, PRD-A4). That holds for a source that sets `busy` while a page loads, as the connection helper does,
-  so the count is said again after each load; the local data source never sets it, so a page change that keeps the
-  count is not announced (LOCAL-35, a stated limit in `docs/features.md`). A table given `pageInfo` says this same
-  line after each change of the page or the page size (A11Y-53).
+  time (PRD-B26, PRD-A4). A table given `pageInfo`, as both data sources give it (LOCAL-57, CONN-55), says this
+  same line after each change of the page or the page size (A11Y-53).
 - Layer: component.
 - Traces: PRD-B26, PRD-A4.
 
