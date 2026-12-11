@@ -435,6 +435,9 @@ The data table. Its props are {@link DataTableProps}.
           el.closest("table") === table,
       );
     const id = cell instanceof HTMLTableCellElement ? columnOfCell(cell) : null;
+    // A drop on a sticky column is held by STK-07's drag rows in the browser (sticky-columns.spec.ts), which Stryker
+    // does not run; `id !== null` made true is equivalent, as `pinned` holds only ids
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: see above
     return id !== null && pinned.includes(id) ? null : id;
   }
   // What the header cells' grips report: a press, a move and a release at a point, and a drag ended with no drop
@@ -690,7 +693,10 @@ The data table. Its props are {@link DataTableProps}.
   // A focused button about to go hands focus to the table, which takes it without scrolling (A11Y-28, A11Y-30). The
   // tabindex is set only for this focus and goes with the table's `onblur`. With invalid
   // input there is no table. It must run before the button leaves the DOM
+  // The button is still drawn when its callback goes, and on the hand-off's first run, before any button, `table` is
+  // null: `?.` never meets a null button (a plant of `button.matches` failed no vitest row and no slow-load.spec.ts row)
   function keepFocus(button: HTMLElement | null): void {
+    // Stryker disable next-line OptionalChaining: unreachable, see above
     if (table && button?.matches(":focus")) {
       table.tabIndex = -1;
       table.focus({ preventScroll: true });
@@ -817,10 +823,14 @@ The data table. Its props are {@link DataTableProps}.
     void shownColumns;
     void selection;
     void detail;
+    // Watching every cell, or setting equal offsets again, places the same offsets (equivalent); `every` in place of
+    // `some` is held by STK-05's rows in the browser (sticky-columns.spec.ts)
+    // Stryker disable next-line MethodExpression: see above
     const cells = [...row.cells].slice(0, count);
     // Equal offsets are not set again, so a resize that moves no sticky cell rewrites none
     const observer = new ResizeObserver(() => {
       const next = offsetsOf(cells);
+      // Stryker disable next-line ConditionalExpression,MethodExpression: see above
       if (next.some((offset, index) => offset !== offsets[index]))
         offsets = next;
     });
@@ -841,17 +851,25 @@ The data table. Its props are {@link DataTableProps}.
     void selection;
     void detail;
     void footed;
+    // Made always true, a table whose sticky columns went clears its offsets again on each change: equivalent. Made
+    // false, it keeps them (FOOT-02's row fails)
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: see above
     hadSticky = stickyCount > 0;
     placeSticky(element, at);
   });
   // A control that receives keyboard focus is scrolled clear of the bar, the stuck header and the sticky cells
   // (STK-08), while anything sticks: a frame later, as `focusin` comes before the browser's own focus scroll
   let focusFrame = 0;
+  // The guard's cases with nothing sticky and with only the header sticky are held by STK-08's rows in the browser
+  // (sticky-focus.spec.ts), and so is a frame that does nothing; the table and the region come and go together
   function onfocusin(event: FocusEvent): void {
+    // Stryker disable next-line ConditionalExpression,BooleanLiteral: see above
     if (!flow && stickyCount === 0) return;
     cancelAnimationFrame(focusFrame);
     const target = event.target as Element;
+    // Stryker disable next-line BlockStatement: see above
     focusFrame = requestAnimationFrame(() => {
+      // Stryker disable next-line ConditionalExpression,LogicalOperator: see above
       if (table && region)
         clearFocus(target, { table, region, flow, stuck, top });
     });

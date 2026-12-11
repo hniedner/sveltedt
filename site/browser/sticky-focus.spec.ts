@@ -561,6 +561,29 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await frames(page);
       expect(await scrolls(page)).toEqual(before);
     });
+    // With nothing sticky the component leaves every focus to the browser, also one that asks for no scroll
+    test("nothing sticky, the region at its start: a key press, then Far Row 001 focused with preventScroll, leaves the region's scroll position at 0", async ({
+      page,
+    }) => {
+      await start(page, "?cols=30&far");
+      const far = page.getByRole("link", { name: "Far Row 001" });
+      const out = () =>
+        far.evaluate((link) => {
+          const room = link.closest(".sdt-region")!.getBoundingClientRect();
+          return link.getBoundingClientRect().left - room.right;
+        });
+      expect(
+        await out(),
+        "could not check: Far Row 001 is in view",
+      ).toBeGreaterThan(0);
+      await page.keyboard.press("Shift");
+      await far.evaluate((link: HTMLElement) =>
+        link.focus({ preventScroll: true }),
+      );
+      await expect(far).toBeFocused();
+      await frames(page);
+      expect(await region(page).evaluate((box) => box.scrollLeft)).toBe(0);
+    });
   });
 
   test.describe("the least distance", () => {
@@ -577,14 +600,19 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
       });
 
-    for (const [name, row] of [
-      ["Go Row 020", "a body row"],
-      ["Foot link", "the footer row"],
+    for (const [name, row, query] of [
+      ["Go Row 020", "a body row", BAR],
+      ["Foot link", "the footer row", BAR],
+      [
+        "Go Row 020",
+        "a body row, no column sticky",
+        BAR.replace("stickyCols=name,code&", ""),
+      ],
     ])
       test(`${name} in ${row}, starting 10 px above the stuck header row's end: a key press, then that link focused, puts its block start within 1 px of the header row's end`, async ({
         page,
       }) => {
-        await start(page, `${BAR}&footLink`);
+        await start(page, `${query}&footLink`);
         await scrollWindow(page, 0, AWAY);
         const link = page.getByRole("link", { name });
         await startAbove(page, link, header(page));

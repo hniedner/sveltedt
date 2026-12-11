@@ -277,6 +277,26 @@ describe("STK-07 in jsdom", () => {
   });
 });
 
+// @spec("STK-03")
+describe("STK-03 in jsdom: the box column sticks whenever a column does", () => {
+  it.each([
+    ["no column sticky: no cell sticks", false, 0],
+    [
+      "Name sticky: the box and Name cells of the header and the 2 rows stick",
+      true,
+      6,
+    ],
+  ])("%s", (_, sticky, count) => {
+    const { container } = mount({
+      columns: [{ ...column("name", "Name"), sticky }, column("code", "Code")],
+      selection: { isSelected: () => false, name: ({ row }) => row.name },
+      onselectrow: () => {},
+      onselectpage: () => {},
+    });
+    expect(container.querySelectorAll(".sdt-sticky")).toHaveLength(count);
+  });
+});
+
 // @spec("STK-08")
 describe("STK-08's frame in jsdom, with a recorded requestAnimationFrame", () => {
   // The frames asked for and not yet run, by id
