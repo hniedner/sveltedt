@@ -79,6 +79,15 @@ test.describe("THEME-59", () => {
         ]);
       });
     }
+  test("the sticky page with selection and child rows: every header cell, the box and details columns' included, has the header's rule below it", async ({
+    page,
+  }) => {
+    await page.goto("/sticky.html?select&detail");
+    const heads = page.getByRole("table").locator("thead th");
+    await expect(heads).toHaveCount(5);
+    const rule = await computed(page, HEADER_RULE);
+    expect(await borderBelow(heads)).toEqual(Array(5).fill(rule));
+  });
   for (const host of HOSTS) {
     test(`on the ${host} host: the empty message's cell has the header's rule below it`, async ({
       page,

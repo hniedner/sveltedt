@@ -19,7 +19,7 @@ import {
   set,
   settled,
 } from "./columns-page.ts";
-import { computed, STRIPE } from "./colours.ts";
+import { channels, computed, STRIPE } from "./colours.ts";
 import { open } from "./csp.ts";
 
 const VIEW = { width: 1280, height: 800 };
@@ -536,6 +536,36 @@ test.describe("STK-17, a sticky column's cells paint over the cells that scroll 
       })
       .toBeGreaterThan(0);
     expect((await under()).offenders).toEqual([]);
+  });
+
+  test("no stickyHeader, a footer row: Name's and Code's header and footer cells are opaque", async ({
+    page,
+  }) => {
+    await start(page, "?cols=30&stickyCols=name,code&footer");
+    const backgrounds = await page
+      .locator("thead tr > :nth-child(-n+2), tfoot tr > :nth-child(-n+2)")
+      .evaluateAll((cells) =>
+        cells.map((cell) => getComputedStyle(cell).backgroundColor),
+      );
+    expect(backgrounds).toHaveLength(4);
+    expect(backgrounds.map((colour) => channels(colour)[3])).toEqual([
+      1, 1, 1, 1,
+    ]);
+  });
+
+  test("no column sticky, selection, child rows and a footer row: no cell is sticky", async ({
+    page,
+  }) => {
+    await start(page, "?select&detail&footer");
+    await expect(page.locator("tfoot td")).toHaveCount(5);
+    const sticky = await page
+      .locator("th, td")
+      .evaluateAll(
+        (cells) =>
+          cells.filter((cell) => getComputedStyle(cell).position === "sticky")
+            .length,
+      );
+    expect(sticky).toBe(0);
   });
 });
 
