@@ -14,13 +14,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The run in shards of whole files, one list for the matrix and the survivors job (#852). Balanced by the tests each
-  # file's mutants ran in the 0.13.0 run (48636985450; 319.6k in all): DataTable.svelte 97.7k alone; validate.ts and
-  # filters.ts 75.3k; messages.ts, local/query.ts and view.svelte.ts 71.6k; the rest 75.0k. The first sharded run
+  # The run in shards of whole files, one list for the matrix and the survivors job (#852). First balanced by the tests
+  # each file's mutants ran in the 0.13.0 run (48636985450; 319.6k in all): DataTable.svelte 97.7k alone; validate.ts
+  # and filters.ts 75.3k; messages.ts, local/query.ts and view.svelte.ts 71.6k; the rest 75.0k. The first sharded run
   # (0.14.0, 48874410805) took 49.5 minutes of Stryker for datatable, 24.0 for validate, 16.8 for messages-query and
-  # 54.2 for rest, whose 84.9k tests held HeaderCell.svelte's 21.3k: so HeaderCell.svelte moved to messages-query
-  # (by its share of the tests about 13.6 minutes, which leaves datatable the longest shard). `rest` is built here: the
-  # base globs of stryker.config.mjs minus every file named above, so a new library file lands there. Patterns are
+  # 54.2 for rest, whose 84.9k tests held HeaderCell.svelte's 21.3k: so HeaderCell.svelte moved to messages-query (by
+  # its share of the tests about 13.6 minutes, which leaves datatable the longest shard). `rest` is built here: the base
+  # globs of stryker.config.mjs minus every file named above, so a new library file lands there. Patterns are
   # comma-separated (Stryker splits --mutate on commas and it replaces the config's list).
   shards:
     runs-on: ubuntu-latest
