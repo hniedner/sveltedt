@@ -5404,7 +5404,7 @@ scrolls its body rows under it. Without `stickyHeader`, the component MUST NOT s
 
   The first body row visible below the header is not row 1. Without `stickyHeader`, the header row scrolls out of
   view with the table, and an application rule `.sdt thead { position: sticky; top: 64px }` gives the header a
-  computed `top` of 64 px. The header's boxes are its cells'.
+  computed `top` of 64 px, also once `stickyHeader` was on at `stickyTop` 48 and off. The header's boxes are its cells'.
 - Reason: column labels stay readable on long pages, below the application's bar (PRD-B14).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B14.

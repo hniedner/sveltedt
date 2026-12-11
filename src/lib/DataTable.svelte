@@ -694,8 +694,8 @@ The data table. Its props are {@link DataTableProps}.
   //
   // Setting the offset is held by STK-01's rows (sticky.spec.ts); the mutant turning `!flow` into `flow` is killed by
   // vitest rows. Emptied, or with its guard made true, the effect is held by the rows that hold `stuck` above; the
-  // guard's `&&` by STK-01's application-rule row; the guard made false is killed by vitest. No row yet turns
-  // `stickyHeader` off under an application rule, so the cleanup's mutants survive (#801)
+  // guard's `&&` and the cleanup by STK-01's application-rule row (it turns `stickyHeader` on and off); the guard made
+  // false is killed by vitest
   // Stryker disable next-line BlockStatement: see above
   $effect(() => {
     const head = thead;
@@ -703,6 +703,7 @@ The data table. Its props are {@link DataTableProps}.
     if (!flow || !head) return;
     // Stryker disable next-line StringLiteral,CallExpression: see above
     head.style.setProperty("top", `${String(top)}px`);
+    // Stryker disable next-line ArrowFunction,StringLiteral: see above
     return () => head.style.removeProperty("top");
   });
   // The callback of "Cancel" while it is shown (STATE-17), nothing otherwise; the markup reads it through shownCancel
