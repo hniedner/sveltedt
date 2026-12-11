@@ -223,6 +223,8 @@ test.describe("FTR-09, a grip drag over another column's footer cell shows its l
         headerOf(page, over),
         "could not check: the drag over the footer cell shows no landing mark",
       ).toHaveClass(/sdt-drop-end/);
+      // The landing is drawn: the drop line (COL-39), a class finds it, it has no role
+      await expect(page.locator(".sdt-drop-line")).toHaveCount(1);
       await expect(headerOf(page, "Name")).toHaveClass(/sdt-dragged/);
       // No other mark: the third column's header cell holds neither
       const other = LABELS.find((l) => l !== "Name" && l !== over) as Label;

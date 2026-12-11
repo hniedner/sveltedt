@@ -80,3 +80,39 @@ export function pointerDrag(element: HTMLElement, side: DragSide): () => void {
     side.cancel();
   };
 }
+
+// Places the drop line of a drag (COL-39), an element of the table's region, at the landing edge of the header cell
+// that holds the landing mark, its inline end with `end`, over the table's full height. Its centre stays inside the
+// table, so the line adds nothing to the region's scroll size, and not under the sticky columns, which no drop lands
+// among (STK-07): the table is a stacking context and the line, after it, paints over them. It is placed in the
+// region's content box, so a scroll of the region or the page moves it with the cells
+export function placeLine(
+  line: HTMLElement,
+  table: HTMLTableElement,
+  end: boolean,
+): void {
+  const region = line.parentElement as HTMLElement;
+  const cell = table.querySelector(".sdt-drop-start, .sdt-drop-end") as Element;
+  const rtl = getComputedStyle(cell).direction === "rtl";
+  // Inline coordinates grow towards the inline end: x in LTR, -x in RTL
+  const sign = rtl ? -1 : 1;
+  const edge = (element: Element, after: boolean) => {
+    const box = element.getBoundingClientRect();
+    return sign * (after !== rtl ? box.right : box.left);
+  };
+  const sticky = [...table.querySelectorAll("thead .sdt-sticky")];
+  const whole = table.getBoundingClientRect();
+  const view = region.getBoundingClientRect();
+  const x = Math.min(
+    Math.max(
+      sign * Math.max(edge(cell, end), ...sticky.map((c) => edge(c, true))),
+      whole.left + 1.5,
+    ),
+    whole.right - 1.5,
+  );
+  const place = (name: string, value: number) =>
+    line.style.setProperty(name, `${String(value)}px`);
+  place("left", x - 1.5 - view.left + region.scrollLeft - region.clientLeft);
+  place("top", whole.top - view.top + region.scrollTop - region.clientTop);
+  place("height", whole.height);
+}
