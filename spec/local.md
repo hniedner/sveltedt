@@ -723,8 +723,8 @@ answers each change at once, through `createLocalQuery`, with the props of `Data
 reads `columns`, `locale` and `query` once, at creation; `onerror` at each failure. `rows` is a function returning the list:
 the wrapper calls it at creation and again whenever what it reads changes, before the page updates; a page whose rows
 come from a `load` function or a prop passes `() => data.rows`. It returns `{ table, pager }`: `table` holds `rows`,
-`status`, `busy`, `searchDelay`, `sort`, `filters`, `search`, `pageInfo` (LOCAL-57) and the intents `onsort`, `onfilters`, `onsearch` and
-`onreset`; `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and
+`status`, `busy`, `searchDelay`, `sort`, `filters`, `search`, `pageInfo` (LOCAL-57) and the intents `onsort`,
+`onfilters`, `onsearch` and `onreset`; `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and
 `onsize`, or is `undefined`; and `query`, which reads the query held and takes a written one (LOCAL-52 to
 LOCAL-56). A **failure** is anything `createLocalQuery` or `rows` throws.
 
@@ -744,7 +744,7 @@ LOCAL-56). A **failure** is anything `createLocalQuery` or `rows` throws.
 and `pager` the query's `offset` and `limit` with the answer's `total` and `unfilteredTotal`; `table` has no `oncancel`
 and no `onretry`.
 - Examples: R, `{ limit: 10 }`: rows r0 to r9, the first of them R's first object (`===`), "Showing 1 to 10 of 25 rows",
-  the live count "10 rows displayed", no "Cancel" or "Try again" button; `{ limit: 10, offset: undefined }`, then the
+  the live count the same line, no "Cancel" or "Try again" button; `{ limit: 10, offset: undefined }`, then the
   page size 25: rows r0 to r24, "Showing 1 to 25 of 25 rows"; with `{ sort: [{ id: 'id', direction: 'desc' }], search:
   'r1', limit: 5 }`: rows r19 to r15, "Showing 1 to 5 of 11 rows (filtered from 25 total rows)", the search field
   holding "r1".
@@ -895,7 +895,7 @@ source's and shows no pager until they arrive, MUST show the loading state, then
   it passes `status={fetched === 'done' ? source.table.status : fetched}`, where `fetched` is `'loading'`, then
   `'done'` or `'failed'`, and renders `Pagination` only once `fetched` is `'done'`. Before `load` settles: "Loading
   data…" in the status element, an empty live count, no row and no pager. `load` resolves with R: rows r0 to r9,
-  "Showing 1 to 10 of 25 rows", the live count "10 rows displayed". `load` rejects: the failed notice, an empty live
+  "Showing 1 to 10 of 25 rows", the live count the same line. `load` rejects: the failed notice, an empty live
   count, no pager and no "Try again" button. `onerror` never called.
 - Reason: the source answers the rows it is given at once, so an empty list is an empty, ready table; the page knows
   that its rows are still on their way (PRD-B21). This is the pattern of the guide `docs/guides/local-rows.md`; a `rows`

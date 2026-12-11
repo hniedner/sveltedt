@@ -42,8 +42,12 @@ const line = (root: ParentNode = document.body): string =>
     .map((span) => span.textContent.trim())
     .filter((text) => text.startsWith("Showing"))
     .join("");
-const live = (): string | null =>
-  document.querySelector("[aria-live=polite]")?.textContent || null;
+// The live count's text, null while empty; a missing region throws, so an empty reading is never vacuous
+const live = (): string | null => {
+  const region = document.querySelector("[aria-live=polite]");
+  if (!region) throw new Error("no live region");
+  return region.textContent || null;
+};
 // The precondition of a test that drives the pager: the first page is there, so a missing control is not the red
 const firstPage = (): void => {
   expect(line()).toMatch(/^Showing 1 to /);
@@ -255,9 +259,13 @@ describe("LOCAL-35", () => {
       if (intent === "page 2")
         expect(live()).toBe("Showing 1 to 10 of 25 rows");
       await act();
-      if (intent === "page 2") expect(live()).toBeNull();
-      if (intent === "page 2") await vi.advanceTimersByTimeAsync(400);
-      if (intent === "page 2") expect(live()).toBe(info);
+      if (intent === "page 2") {
+        expect(live()).toBeNull();
+        await vi.advanceTimersByTimeAsync(399);
+        expect(live()).toBeNull();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(live()).toBe(info);
+      }
       expect({ intent, ids: ids(), line: line() }).toEqual({
         intent,
         ids: shown,
@@ -461,6 +469,7 @@ describe("LOCAL-37", () => {
       expect(screen.queryByRole("navigation")).toBeNull();
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
       expect(probe.source().pager).toBeUndefined();
+      expect(probe.source().table.pageInfo).toBeUndefined();
       expect(probe.source().table.status).toBe("failed");
       expect(probe.source().table.rows).toEqual([]);
       expect(onerror).toHaveBeenCalledTimes(1);
@@ -597,6 +606,12 @@ describe("LOCAL-40", () => {
     await tick();
     expect(ids()).toEqual(range(0, 9));
     expect(line()).toBe("Showing 1 to 10 of 25 rows");
+    expect(probe.source().table.pageInfo).toEqual({
+      offset: 0,
+      limit: 10,
+      total: 25,
+      unfilteredTotal: 25,
+    });
     expect(probe.source().table.status).toBe("ready");
   });
   it("answers an intent that works while failed", async () => {
