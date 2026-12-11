@@ -96,7 +96,8 @@ request.
   cover the mutate set, each file in one shard; its survivors job reads the merged reports' `Survived` and
   `NoCoverage` mutants into the issue titled "Mutation survivors"; a run in which a shard stopped before it finished
   comments on that issue (opening it if none is open) with the survivors found so far, the shards that did not
-  finish and the number of mutants it ran, and closes nothing.
+  finish and the number of mutants it ran, and closes nothing; a run whose list of shards failed is red and touches
+  no issue.
 - Reason: a test that cannot fail proves nothing, and a weekly run of the whole library finds the survivors a
   per-change run would, at no cost to each change (owner, 2026-12-01).
 - Layer: static check.

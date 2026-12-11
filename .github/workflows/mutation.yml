@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     # The limit is twice the longest finished run: the first run took 46 minutes (2026-12-06, #483), later ones up to
     # 140 (the 0.12.0 run, 48491043725, before shards), so 300. Stryker stops 18 minutes earlier, leaving the job time
-    # to upload
+    # to upload.
     timeout-minutes: 300
     permissions:
       contents: read
@@ -90,6 +90,8 @@ jobs:
         with:
           name: mutation-report-${{ matrix.name }}
           path: out/
+          # A re-run of a failed shard uploads under the same name
+          overwrite: true
           if-no-files-found: warn
 
   # The issue scope sits in this job only (SUP-03 of spec/release.md): it runs no dependency code, only gh and jq on the
@@ -118,9 +120,10 @@ jobs:
           # Each shard leaves reports/shards/<name>/: mutation.json when it finished (with partial.json beside it, which
           # then is not read), only partial.json when it stopped before it finished, or nothing. The run is partial
           # unless every shard finished: it adds a comment, never replaces the body (the mutants it did not reach keep
-          # their entries) and never closes the issue; with no open issue it opens one, so an unfinished run always
-          # shows. A partial report also holds early results (NoCoverage, Ignored) of its whole shard: only the
-          # mutants whose tests ran count.
+          # their entries) and never closes the issue; with no open issue it opens one. So an unfinished run shows on
+          # the issue, unless the shards job itself failed: then the run is red and no issue is touched. A partial
+          # report also holds early results (NoCoverage, Ignored) of its whole shard: only the mutants whose tests ran
+          # count.
           pieces=()
           unfinished=""
           for name in $(jq -r '.[].name' <<< "${SHARDS}"); do
@@ -149,7 +152,7 @@ jobs:
             ran="$(jq '[.files[].mutants[] | select(.status | IN("Killed", "Survived", "Timeout"))] | length' \
               "${report}")"
             text="Partial run ${RUN_URL} (G8): not every shard finished (${unfinished#; })."
-            text="${text} The reports it has ran the tests of ${ran} mutants"
+            text="${text} The reports it has cover ${ran} mutants whose tests ran"
             if [ -z "${survivors}" ]; then
               text="${text}; none of them survived, and mutants it did not reach are untested."
             else

@@ -415,7 +415,7 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
       `Partial run ${RUN_URL} (G8): not every shard finished (a: stopped before it finished; b: no report). The ` +
         "reports it has cover 3 mutants whose tests ran; mutants it did not reach are untested. Survived or " +
         "uncovered so far:\n\n- `src/lib/a.ts:1` ConditionalExpression (Survived)\n" +
-        "- `src/lib/c.ts:2` ConditionalExpression (Survived)",
+        "- `src/lib/c.ts:1` ConditionalExpression (Survived)",
     );
   });
 
