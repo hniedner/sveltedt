@@ -425,13 +425,18 @@ test("a local source: a sort that keeps the line, then a page change", async ({
   browser,
 }, testInfo) => {
   const rows: Rows = { handled: [], skipped: [], front: {} };
-  // What NVDA says from Enter until the live count holds `line` and 2 s more, as N6's answer is heard (N20's line is
-  // the mount's, held at once; the 2 s cover its refill). A captured press ends 1 s after a phrase: one at the press,
-  // then the line 400 ms later (A11Y-05) and later still on a slow runner, would end it before the line. Soft, so a
-  // line that never comes still reaches the row's check
-  const enterUntil = async (line: string): Promise<string> => {
+  // What NVDA says after Enter, heard as N6's answer is: the press goes uncaptured (a press queued inside a capture
+  // waits behind that capture for ever), then the capture lasts until the press has `arrived` on the page, the live
+  // count holds `line` and 2 s more. A captured press would end 1 s after a phrase at the press, before the line that
+  // comes 400 ms after it (A11Y-05). Soft, so a press or line that never comes still reaches the row's check; a lost
+  // key and a silent table both leave the capture without the line, and `arrived` tells them apart
+  const enterUntil = async (
+    arrived: () => Promise<void>,
+    line: string,
+  ): Promise<string> => {
+    await nvda.press("Enter", { capture: false });
     const { spokenPhrase } = await nvda.capture(async () => {
-      await nvda.press("Enter", { capture: false });
+      await arrived();
       await expect
         .soft(page.locator("[aria-live]"), `the live count says "${line}"`)
         .toHaveText(line, { timeout: 15_000 });
@@ -444,23 +449,24 @@ test("a local source: a sort that keeps the line, then a page change", async ({
     // The skip link, rows per page, search, Reset table, Columns, then the Name sort button
     for (let i = 0; i < 6; i++) await nvda.press("Tab");
     // The mount's line is never spoken (A11Y-05), so hearing it after the sort is the sort's announcement
-    check(rows, "N20", await enterUntil("Showing 1 to 10 of 25 rows"));
-    // The press reached the button: a lost key and a silent table both leave the capture without the line
-    await expect
-      .soft(
-        page.getByRole("columnheader", { name: "Name" }),
-        "N20: the press sorted by Name",
-      )
-      .toHaveAttribute("aria-sort", "ascending");
+    const sorted = (): Promise<void> =>
+      expect
+        .soft(
+          page.getByRole("columnheader", { name: "Name" }),
+          "N20: the press sorted by Name",
+        )
+        .toHaveAttribute("aria-sort", "ascending", { timeout: 15_000 });
+    check(rows, "N20", await enterUntil(sorted, "Showing 1 to 10 of 25 rows"));
     // Filter Name, Region, Filter Region, Amount, First page, Previous page, Page 1, then Page 2
     for (let i = 0; i < 8; i++) await nvda.press("Tab");
-    check(rows, "N21", await enterUntil("Showing 11 to 20 of 25 rows"));
-    await expect
-      .soft(
-        page.getByRole("button", { name: "Page 2" }),
-        "N21: the press showed page 2",
-      )
-      .toHaveAttribute("aria-current", "page");
+    const paged = (): Promise<void> =>
+      expect
+        .soft(
+          page.getByRole("button", { name: "Page 2" }),
+          "N21: the press showed page 2",
+        )
+        .toHaveAttribute("aria-current", "page", { timeout: 15_000 });
+    check(rows, "N21", await enterUntil(paged, "Showing 11 to 20 of 25 rows"));
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.local);
   } finally {
