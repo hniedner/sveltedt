@@ -328,7 +328,7 @@ describe("STK-08's frame in jsdom, with a recorded requestAnimationFrame", () =>
 });
 
 // @spec("STK-10")
-describe("STK-10 in jsdom: the warning, once at mount", () => {
+describe("STK-10 in jsdom: the warning at mount", () => {
   const WARN = stickyWarning("div#shell");
   it.each<[string, boolean, Props, string[]]>([
     ["names a clipping ancestor", true, { stickyHeader: true }, [WARN]],
