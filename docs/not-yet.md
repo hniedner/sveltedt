@@ -13,9 +13,6 @@ Planned, in this order:
   control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
   ([#100], [#120], [#309]). SvelteDT claims that axe finds no serious or critical violation in Chromium, Firefox and
   WebKit, not that every WCAG 2.2 AA criterion is proved.
-- **Announcing a local page that keeps its row count** ([#414]): with the local data source, a page change that
-  leaves the number of rows on the page unchanged is not announced (LOCAL-35); the live count states the count, not
-  the page.
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#749], [#750], [#751], [#752], [#753], [#754], [#759]):
   NVDA runs the first part of the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in the Windows
   workflow (Firefox, until the last milestone before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is
@@ -78,7 +75,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#250]: https://github.com/hniedner/sveltedt/issues/250
 [#252]: https://github.com/hniedner/sveltedt/issues/252
 [#309]: https://github.com/hniedner/sveltedt/issues/309
-[#414]: https://github.com/hniedner/sveltedt/issues/414
 [#460]: https://github.com/hniedner/sveltedt/issues/460
 [#461]: https://github.com/hniedner/sveltedt/issues/461
 [#596]: https://github.com/hniedner/sveltedt/issues/596
