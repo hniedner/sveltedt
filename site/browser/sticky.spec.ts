@@ -4,6 +4,7 @@
 // or the 320 view (320 by 256 at factor 4) of PRD section 4.3. The query turns on `stickyHeader`, sets `stickyTop`,
 // adds the bar, 30 columns, the "Due" elements and a token set; "Turn on stickyHeader" turns the prop on after the mount
 // and "Set stickyTop to 250" sets the offset to 250 after it.
+// "Turn off stickyHeader" turns the prop off again.
 import { inflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { channels } from "./colours.ts";
@@ -100,6 +101,25 @@ test.describe("STK-01, the header row stays at stickyTop while the document scro
     await scrollTo(page, 3000);
     await expectScrolledAway(page);
   });
+
+  // The test adds the rule to the served sticky-app.css, which sticky.html loads before the package's stylesheet
+  test("without stickyHeader an application rule's top on the header is the header's top, also once it is turned on and off", async ({
+    page,
+  }) => {
+    await page.route("**/sticky-app.css", async (route) => {
+      const answer = await route.fetch();
+      await route.fulfill({
+        response: answer,
+        body: `${await answer.text()}\n.sdt thead { position: sticky; top: 64px }`,
+      });
+    });
+    await start(page, "?stickyTop=48");
+    await expect(page.locator("thead")).toHaveCSS("top", "64px");
+    await page.getByRole("button", { name: "Turn on stickyHeader" }).click();
+    await expect(page.locator("thead")).toHaveCSS("top", "48px");
+    await page.getByRole("button", { name: "Turn off stickyHeader" }).click();
+    await expect(page.locator("thead")).toHaveCSS("top", "64px");
+  });
 });
 
 // @spec("STK-04")
@@ -128,7 +148,7 @@ test.describe("STK-04, the header is sticky only while stickyTop plus its height
 
   test.describe("1280 by 800, the offset changes", () => {
     test.use({ viewport: VIEW });
-    test("stickyTop 48, then 250 (250 plus the header is over 240): sticks at 48, then scrolled out of view with the table", async ({
+    test("stickyTop 48, then 250 (250 plus the header is over 240): sticks at 48, then scrolled out of view with the table, also once the header grows and the viewport leaves and regains 800 px", async ({
       page,
     }) => {
       await start(page, "?stickyHeader&stickyTop=48&bar");
@@ -138,6 +158,66 @@ test.describe("STK-04, the header is sticky only while stickyTop plus its height
       await page.getByRole("button", { name: "Set stickyTop to 250" }).click();
       await scrollTo(page, 3000);
       await expectScrolledAway(page);
+      // Only the offset in force decides: the header row grows (as with a larger text), and the viewport leaves and
+      // regains a height that 48 plus the header would fit; the header still scrolls out of view
+      const grown = await headerRow(page).evaluate((cell) => {
+        cell.style.blockSize = "120px";
+        return cell.getBoundingClientRect().height;
+      });
+      expect(
+        grown,
+        "could not check: the header did not grow",
+      ).toBeGreaterThanOrEqual(120);
+      // Each viewport height is in force for two frames, so its media query change events are delivered
+      for (const size of [{ width: 1280, height: 256 }, VIEW]) {
+        await page.setViewportSize(size);
+        await expect
+          .poll(() => page.evaluate(() => innerHeight))
+          .toBe(size.height);
+        await page.evaluate(
+          () =>
+            new Promise((done) =>
+              requestAnimationFrame(() => requestAnimationFrame(done)),
+            ),
+        );
+      }
+      await scrollTo(page, 3000);
+      await expectScrolledAway(page);
+    });
+    // Both changes land before the first ResizeObserver report: the header decides afresh, so it is not stuck in
+    // between, and the effect's cleanup runs with no media query list yet
+    test("stickyHeader turned on, then stickyTop set to 250, both within one task: not stuck in between, no error", async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await start(page, "?stickyTop=48&bar");
+      const states = await page.evaluate(async () => {
+        // After each press: whether the table is in sticky-header mode (the flush ran) and whether it is stuck
+        const press = async (name: string): Promise<boolean[]> => {
+          const button = [...document.querySelectorAll("button")].find(
+            (each) => each.textContent?.trim() === name,
+          );
+          if (!button) throw new Error(`no button ${name}`);
+          button.click();
+          for (let turn = 0; turn < 3; turn += 1) await Promise.resolve();
+          return [".sdt-sticky-header", ".sdt-stuck"].map(
+            (selector) => document.querySelector(selector) !== null,
+          );
+        };
+        return [
+          await press("Turn on stickyHeader"),
+          await press("Set stickyTop to 250"),
+        ];
+      });
+      expect(states).toEqual([
+        [true, false],
+        [true, false],
+      ]);
+      await expect(page.locator("table.sdt-sticky-header")).toHaveCount(1);
+      await scrollTo(page, 3000);
+      await expectScrolledAway(page);
+      expect(errors).toEqual([]);
     });
   });
 
