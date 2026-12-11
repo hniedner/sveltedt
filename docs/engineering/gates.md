@@ -188,11 +188,16 @@ GATE-06 and GATE-07 of `spec/gate.md` state the run and the handling of its surv
 - It gates nothing. The survivors (`Survived` and `NoCoverage` mutants) are written into one open issue titled
   "Mutation survivors", which each run updates and closes when none is left. Each survivor is killed by a test, or
   named equivalent with its reason in the review of the fix.
-- Limits: the job may take 300 minutes, twice the longest finished run (140). Stryker runs under
+- Shards: the run is split into shards of whole files (the list in `mutation.yml`'s `shards` job), each a job of
+  its own, so the run takes about as long as its largest shard: `DataTable.svelte` alone, about 31% of the tests
+  the 0.13.0 run's mutants ran (119 minutes unsplit). A line range cannot split a file: Stryker mutates only nodes
+  wholly inside a range, so a mutant across the cut would be in no shard. The survivors job merges the shards'
+  reports; the run counts as finished only when every shard finished.
+- Limits: each shard's job may take 300 minutes, twice the longest finished run (140). Stryker runs under
   `timeout --foreground` for 280 and, on its SIGTERM, writes the mutants tested so far to its incremental file
   (`--incremental`, absent on a fresh checkout, so each run still mutates everything). The survivors job then
   comments that partial list on the issue (opening it if none is open), with the number of mutants whose tests ran,
-  and neither replaces its body nor closes it.
+  and neither replaces its body nor closes it. A run whose `shards` job failed is red and touches no issue.
 - Why not per pull request: a run of the changed lines needed its own wrapper (220 lines and 390 of tests) and job;
   the weekly run of the whole library finds the same survivors a few days later, at no cost to each change.
 
@@ -279,9 +284,9 @@ $0 budget, no self-hosted runners.
   - `gate`: `needs:` every job above, `if: always()`; a shell step fails unless every needed job's result is
     `success` (a `failure`, `cancelled` or `skipped` job fails it). `gate` is the one `ci.yml` check the ruleset
     requires, so adding or removing a job never touches the ruleset.
-- `mutation.yml`, weekly and by hand (G8): the `mutation` job runs Stryker with `contents: read` and uploads the
-  report; the `survivors` job, with `issues: write` only, files the survivors' issue from it and runs no dependency
-  code.
+- `mutation.yml`, weekly and by hand (G8): the `shards` job, with no permissions, lists the shards; each `mutation`
+  job runs Stryker on one with `contents: read` and uploads its report; the `survivors` job, with `issues: write`
+  only, files the survivors' issue from them and runs no dependency code.
 - `dependency-review.yml`, on `pull_request`: `actions/dependency-review-action` v5, supported on public repos
   *(fetched, dep-review)*. `fail-on-severity: low` (its default); `fail-on-scopes: runtime, development`, because
   development packages run in CI and on our machines *(inferred)*; `allow-licenses` from the licence rule of method §8
