@@ -1663,6 +1663,7 @@ test.describe("STK-10", () => {
     page: Page,
     css: string,
     query = "",
+    base = DEV,
   ): Promise<ReturnType<typeof watch>> {
     const warned = watch(page);
     await page.addInitScript(() => {
@@ -1672,9 +1673,15 @@ test.describe("STK-10", () => {
         blocked.push(e.violatedDirective),
       );
     });
-    await page.goto(`${DEV}/sticky${query}`);
+    await page.goto(`${base}/sticky${query}`);
     await hydrated(page);
-    if (css) await page.addStyleTag({ content: css });
+    // A constructed style sheet, which a policy without 'unsafe-inline' (the production server's) lets in
+    if (css)
+      await page.evaluate((text) => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(text);
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      }, css);
     // Precondition: the policy let the style in, or a "none" row would pass for the wrong reason
     expect(
       await page.evaluate(
@@ -1713,6 +1720,14 @@ test.describe("STK-10", () => {
       const { seen } = await open(page, css);
       expect(seen).toEqual([]);
     });
+
+  // In the production server the check must not run: its text is absent there (CON-14), so a warning would be empty
+  test("on, #wrap { overflow: hidden }, the production build: no warning", async ({
+    page,
+  }) => {
+    const { seen } = await open(page, "#wrap { overflow: hidden }", "", PROD);
+    expect(seen).toEqual([]);
+  });
 
   test("off, #wrap { overflow: hidden }: no warning", async ({ page }) => {
     const { seen } = await open(
