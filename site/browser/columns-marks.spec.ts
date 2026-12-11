@@ -117,8 +117,6 @@ async function expectLine(
     .toBeLessThanOrEqual(1);
 }
 
-// "Drawn" is A11Y-11's: a screenshot of the line's clip (`y` and `height` of the clip within the viewport) differs from
-// one of the same clip with the line element taken away. The pointer is held, the same for both shots
 // A box the clip of expectDrawn can take, "could not check" without one
 async function boxOf(cell: Locator) {
   const box = await cell.boundingBox();
@@ -126,7 +124,13 @@ async function boxOf(cell: Locator) {
   return box;
 }
 
-async function expectDrawn(page: Page, clip: { y: number; height: number }) {
+// "Drawn" is A11Y-11's: a screenshot of the line's clip (`y` and `height` of the clip within the viewport, by default
+// 4 px either side of the line) differs from one of the same clip with the line element taken away. The pointer is
+// held, the same for both shots
+async function expectDrawn(
+  page: Page,
+  clip: { y: number; height: number; x?: number; width?: number },
+) {
   await expect(dropLine(page), "could not check: no drop line").toHaveCount(1);
   const line = await dropLine(page).boundingBox();
   if (line === null) throw new Error("could not check: the line has no box");
@@ -186,9 +190,10 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
     page,
   }) => {
     await start(page);
-    const drag = await dragOverDate(page);
+    const drag = await dragWithLine(page);
     await drag.moveTo(await centreOf(headerOf(page, "Name")));
     await expect.poll(() => marks(page)).toEqual({ Name: SOURCE });
+    await expect(dropLine(page)).toHaveCount(0);
   });
 
   test("Name's grip over Date's header cell, then below the table: Name sdt-dragged, no landing mark", async ({
@@ -198,12 +203,13 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
     const table = await page.getByRole("table").boundingBox();
     if (table === null)
       throw new Error("could not check: the table has no box");
-    const drag = await dragOverDate(page);
+    const drag = await dragWithLine(page);
     await drag.moveTo({
       x: table.x + table.width / 2,
       y: table.y + table.height + 40,
     });
     await expect.poll(() => marks(page)).toEqual({ Name: SOURCE });
+    await expect(dropLine(page)).toHaveCount(0);
   });
 
   // ?many: the table's region scrolls sideways; Name's grip rests over Extra 2's header cell, and the region scrolls by
@@ -418,37 +424,46 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
     await expectLine(page, headerOf(page, "Code"), "left");
   });
 
-  test("?many, Name's grip over Extra 2, the region scrolled by 400 px with the pointer still: the line is at the end edge of the cell now under the pointer", async ({
-    page,
-  }) => {
-    await start(page, "?many");
-    const drag = await beginDrag(page, gripOf(page, "Name"));
-    const point = await centreOf(
-      page.getByRole("columnheader", { name: /^Extra 2(?!\d)/ }),
-    );
-    await drag.moveTo(point);
-    await expectLine(
+  for (const dir of ["ltr", "rtl"] as const)
+    test(`?many, ${dir}, Name's grip over Extra 2, the region scrolled by 400 px with the pointer still: the line is at the end edge of the cell now under the pointer`, async ({
       page,
-      page.getByRole("columnheader", { name: /^Extra 2(?!\d)/ }),
-      "right",
-    );
-    await page.getByRole("region").evaluate((el) => {
-      el.scrollLeft += 400;
-    });
-    const under = () =>
-      page.evaluate(
-        ({ x, y }) =>
-          document.elementFromPoint(x, y)?.closest("th")?.ariaLabel ?? "?",
-        point,
+    }) => {
+      const side = dir === "ltr" ? "right" : "left";
+      await start(page, "?many");
+      if (dir === "rtl")
+        await page.evaluate(() => {
+          document.documentElement.dir = "rtl";
+        });
+      const drag = await beginDrag(page, gripOf(page, "Name"));
+      const point = await centreOf(
+        page.getByRole("columnheader", { name: /^Extra 2(?!\d)/ }),
       );
-    await expect.poll(under).not.toBe("Extra 2");
-    const now = await under();
-    await expectLine(
-      page,
-      page.getByRole("columnheader", { name: new RegExp(`^${now}(?!\\d)`) }),
-      "right",
-    );
-  });
+      await drag.moveTo(point);
+      await expectLine(
+        page,
+        page.getByRole("columnheader", { name: /^Extra 2(?!\d)/ }),
+        side,
+      );
+      await page.getByRole("region").evaluate(
+        (el, by) => {
+          el.scrollLeft += by;
+        },
+        dir === "ltr" ? 400 : -400,
+      );
+      const under = () =>
+        page.evaluate(
+          ({ x, y }) =>
+            document.elementFromPoint(x, y)?.closest("th")?.ariaLabel ?? "?",
+          point,
+        );
+      await expect.poll(under).not.toBe("Extra 2");
+      const now = await under();
+      await expectLine(
+        page,
+        page.getByRole("columnheader", { name: new RegExp(`^${now}(?!\\d)`) }),
+        side,
+      );
+    });
 
   test("the last column as the target: the line lies inside the table, so the region's scroll size does not grow", async ({
     page,
@@ -459,6 +474,10 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
         .getByRole("region")
         .evaluate((el) => [el.scrollWidth, el.scrollHeight]);
     const before = await size();
+    expect(
+      await page.getByRole("region").evaluate((el) => el.clientWidth),
+      "could not check: the table does not fill the region",
+    ).toBeLessThanOrEqual(before[0]);
     const drag = await beginDrag(page, gripOf(page, "Name"));
     await drag.moveTo(await centreOf(headerOf(page, "Date")));
     await expectLine(page, headerOf(page, "Date"), "right");
@@ -569,7 +588,15 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
     const drag = await beginDrag(page, gripOf(page, "Date"));
     await drag.moveTo({ x: floor + 20, y: code.y + code.height / 2 });
     await expectLine(page, headerOf(page, "Code"), "left", floor);
-    await expectDrawn(page, { y: name.y, height: name.height });
+    // Scrolled on under the still pointer, Code stays under it: the line stays at the sticky end
+    await region.evaluate((el) => {
+      el.scrollLeft += 10;
+    });
+    await expectLine(page, headerOf(page, "Code"), "left", floor);
+    // The clip lies over Name only (3 px before its end, where the line's start half is): a line painted under the
+    // sticky cell is not drawn there
+    const overName = { x: floor - 3, width: 3 };
+    await expectDrawn(page, { ...overName, y: name.y, height: name.height });
   });
 
   // The sticky header (STK-01): the document is scrolled so the header is stuck at `stickyTop`; the line spans the table's

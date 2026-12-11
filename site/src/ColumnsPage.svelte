@@ -28,8 +28,8 @@
   // default so the other specs keep their cells and rows: Name's footer is "2 items", Code has `align: 'end'` and the
   // footer "C", Date's footer is a snippet (the text "Latest" in an `em`); it combines with `?widths`. `?align=<value>`
   // gives Code that `align` (THEME-30). `?longlabel` gives Code the label "Code of the item as the supplier writes it
-  // on the delivery note, SupplierItemCodeOnTheDeliveryNote", with a word longer than its room (COL-42). `?stickyHeader` gives `stickyHeader` and `stickyTop` 48 (the drop line over a
-  // stuck header, COL-39).
+  // on the delivery note, SupplierItemCodeOnTheDeliveryNote", with a word longer than its room (COL-42).
+  // `?stickyHeader` gives `stickyHeader` and `stickyTop` 48 (the drop line over a stuck header, COL-39).
   interface Item {
     id: string;
     name: string;

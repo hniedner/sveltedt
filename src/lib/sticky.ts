@@ -15,8 +15,9 @@ export function offsetsOf(cells: readonly Element[]): number[] {
 }
 
 // Writes the offsets on the sticky cells of each row of `table`, and removes an offset from every cell that has left
-// the sticky set, which a positioned cell (the dragged column's mark, COL-39) would otherwise take. A row's sticky cells are its
-// leading ones that carry `sdt-sticky`; a cell that spans its row (a detail row, the message row) carries none
+// the sticky set, which a positioned cell (the dragged column's mark, COL-39) would otherwise take. A row's sticky
+// cells are its leading ones that carry `sdt-sticky`; a cell that spans its row (a detail row, the message row) carries
+// none
 export function placeSticky(
   table: HTMLTableElement,
   offsets: readonly number[],

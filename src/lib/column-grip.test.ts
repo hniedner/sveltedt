@@ -652,6 +652,19 @@ describe("the marks of a drag (COL-39)", () => {
     expect(lines(table)).toBe(0);
   });
 
+  it("the column under the pointer hidden by the application during the drag: no landing mark and no line, nothing thrown", async () => {
+    const table = mount();
+    const held = drag(table, "Name");
+    held.move(headerCell(table, "Date"));
+    expect(lines(table)).toBe(1);
+    // Only the place is written on the line; its look is the stylesheet's, so without it no line is drawn
+    const line = region(table).querySelector<HTMLElement>(".sdt-drop-line")!;
+    expect([...line.style].sort()).toEqual(["height", "left", "top"]);
+    await table.rerender({ columnState: { hidden: ["date"] } });
+    expect(marks(table)).toEqual({ Name: SOURCE });
+    expect(lines(table)).toBe(0);
+  });
+
   it("oncolumnstate removed during the drag clears both marks, and a table given it again starts a drag with none", async () => {
     const table = mount();
     const held = drag(table, "Name");

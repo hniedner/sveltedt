@@ -712,12 +712,20 @@ The data table. Its props are {@link DataTableProps}.
   let detailsHead = $state<HTMLTableCellElement | null>(null);
   let cancelButton = $state<HTMLButtonElement | null>(null);
   // The column whose header cell holds the landing mark (markOf), while one does: the drop line shows exactly then
-  // (COL-39)
-  const landing = $derived(
-    drag === null || drag.over === drag.id ? null : drag.over,
-  );
+  // (COL-39). A column the application hides during the drag has no header cell, so no mark and no line
+  const landing = $derived.by(() => {
+    const over = drag?.over;
+    return (
+      shownColumns.find((column) => column.id === over && over !== drag?.id)
+        ?.id ?? null
+    );
+  });
   let line = $state<HTMLDivElement | null>(null);
+  // A scroll of the region, counted: the line is placed again, as one held at the sticky columns' end does not scroll
+  // with the cells
+  let scrolled = $state(0);
   $effect(() => {
+    void scrolled;
     if (line && landing !== null && table)
       placeLine(line, table, markOf(landing) === "end");
   });
@@ -996,7 +1004,10 @@ The data table. Its props are {@link DataTableProps}.
     <div
       bind:this={region}
       class={["sdt-region", flow && "sdt-flow"]}
-      onscroll={() => grip.move(last.x, last.y)}
+      onscroll={() => {
+        grip.move(last.x, last.y);
+        scrolled++;
+      }}
       role="region"
       aria-label={regionLabel}
     >

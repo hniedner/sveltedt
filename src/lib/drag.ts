@@ -84,8 +84,9 @@ export function pointerDrag(element: HTMLElement, side: DragSide): () => void {
 // Places the drop line of a drag (COL-39), an element of the table's region, at the landing edge of the header cell
 // that holds the landing mark, its inline end with `end`, over the table's full height. Its centre stays inside the
 // table, so the line adds nothing to the region's scroll size, and not under the sticky columns, which no drop lands
-// among (STK-07): the table is a stacking context and the line, after it, paints over them. It is placed in the
-// region's content box, so a scroll of the region or the page moves it with the cells
+// among (STK-07): the table is a stacking context and the line, after it, paints over them. It is placed from the
+// region's padding box and its scroll origin, so a scroll of the region or the page moves it with the cells; the
+// physical `left` (and the stylesheet's `border-left`) is deliberate, the inline side being worked out here
 export function placeLine(
   line: HTMLElement,
   table: HTMLTableElement,
