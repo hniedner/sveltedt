@@ -1125,7 +1125,8 @@ The data table. Its props are {@link DataTableProps}.
               >
                 {#if selection}<td
                     class={[
-                      // Stryker disable next-line StringLiteral: held by SEL-12, SEL-14 and CHILD-20 (select.spec.ts)
+                      // Held by SEL-12, SEL-14, CHILD-19 and CHILD-20 (select.spec.ts)
+                      // Stryker disable next-line StringLiteral: see above
                       "sdt-cell sdt-control",
                       stickyCount > 0 && "sdt-sticky",
                     ]}
@@ -1234,7 +1235,7 @@ The data table. Its props are {@link DataTableProps}.
                   [stickyCount > 0 && "sdt-sticky"]}
                 ></td>{/if}
               {#if detail}<td
-                  class={// As the box column's footer cell above
+                  class={// Held by STK-17 and STK-19 (sticky-columns.spec.ts), as the box column's footer cell above
                   // Stryker disable next-line all: see above
                   [stickyCount > 0 && "sdt-sticky"]}
                 ></td>{/if}
