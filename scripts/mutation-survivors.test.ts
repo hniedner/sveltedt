@@ -1,6 +1,7 @@
 // GATE-06 of spec/gate.md: the survivors job of the mutation run, run as Actions runs it (`bash -e`, the step's own
-// script from mutation.yml) on small reports, with a stand-in `gh` that records each call. A run stopped at its time
-// limit leaves Stryker's partial incremental report (partial.json, mutation.json's schema) instead of mutation.json.
+// script from mutation.yml) on small reports, with a stand-in `gh` that records each call. A run stopped before it
+// finished leaves only Stryker's partial incremental report (partial.json, mutation.json's schema); a full run leaves
+// both files.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
