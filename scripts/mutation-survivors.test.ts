@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, matchesGlob } from "node:path";
+import { dirname, join, matchesGlob } from "node:path";
 import { pathToFileURL } from "node:url";
 import { after, test } from "node:test";
 import { parse } from "yaml";
@@ -42,6 +42,13 @@ const wf = parse(
 const script = wf.jobs.survivors?.steps.find((s) =>
   s.run?.includes('title="Mutation survivors"'),
 )?.run;
+const strykerConfig = (
+  (await import(
+    pathToFileURL(join(HERE, "..", "stryker.config.mjs")).href
+  )) as {
+    default: { mutate: string[]; jsonReporter: { fileName: string } };
+  }
+).default;
 const TMP = mkdtempSync(join(tmpdir(), "sdt-survivors-"));
 after(() => rmSync(TMP, { recursive: true, force: true }));
 const RUN_URL = "https://github.com/o/r/actions/runs/1";
@@ -61,11 +68,13 @@ const report = (entries: Entry[]): string => {
 };
 
 // Runs the step in a fresh directory. Each shard's `full` becomes reports/shards/<name>/mutation.json and `partial`
-// partial.json; a shard with neither left no report. `full` and `partial` alone are one shard's. `open` is the
-// number `gh issue list` answers. Returns the exit code, the output and each gh call's arguments.
+// partial.json; a shard with neither uploaded nothing, so it has no directory (`dir` makes an empty one). `full` and
+// `partial` alone are one shard's. `open` is the number `gh issue list` answers. Returns the exit code, the output
+// and each gh call's arguments.
 interface Shard {
   full?: Entry[];
   partial?: Entry[];
+  dir?: boolean;
 }
 let n = 0;
 const runStep = (
@@ -77,7 +86,8 @@ const runStep = (
   mkdirSync(join(dir, "bin"), { recursive: true });
   for (const [name, shard] of Object.entries(shards)) {
     const at = join(dir, "reports/shards", name);
-    mkdirSync(at, { recursive: true });
+    if (shard.full || shard.partial || shard.dir)
+      mkdirSync(at, { recursive: true });
     if (shard.full)
       writeFileSync(join(at, "mutation.json"), report(shard.full));
     if (shard.partial)
@@ -220,7 +230,8 @@ test.describe("GATE-06: a run stopped before it finished comments the survivors 
     assert.ok(
       body.startsWith(
         `Partial run ${RUN_URL} (G8): not every shard finished (only: stopped before it finished). The reports it ` +
-          "has ran the tests of 3 mutants; mutants it did not reach are untested. Survived or uncovered so far:\n\n",
+          "has cover 3 mutants whose tests ran; mutants it did not reach are untested. Survived or uncovered so far:" +
+          "\n\n",
       ),
       body,
     );
@@ -253,9 +264,9 @@ test.describe("GATE-06: a run stopped before it finished comments the survivors 
     assert.match(body, /\(Survived\)$/m);
   });
 
-  // An unfinished run is always visible on the issue: the next full run closes it as usual
+  // A run whose shards job ran is always visible on the issue: the next full run closes it as usual
   const NONE =
-    /^Partial run \S+ \(G8\): not every shard finished \(only: stopped before it finished\)\. The reports it has ran the tests of 1 mutants; none of them survived, and mutants it did not reach are untested\.$/;
+    /^Partial run \S+ \(G8\): not every shard finished \(only: stopped before it finished\)\. The reports it has cover 1 mutants whose tests ran; none of them survived, and mutants it did not reach are untested\.$/;
   test("a partial report with no survivor comments so and leaves the issue open", () => {
     const r = runStep({ partial: [["src/lib/a.ts", "Killed"]], open: 7 });
     assert.equal(r.code, 0, r.out);
@@ -312,7 +323,8 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
   test("every shard finished: one body lists the survivors of all shards", () => {
     const r = runStep({
       shards: {
-        a: { full: [S("src/lib/a.ts")], partial: [] },
+        // a's partial.json beside its mutation.json is not read: a finished shard
+        a: { full: [S("src/lib/a.ts")], partial: [S("src/lib/z.ts")] },
         b: { full: [S("src/lib/b.ts", "Killed"), S("src/lib/b.ts")] },
       },
       open: 7,
@@ -324,7 +336,7 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
     const body = bodyOf(edit ?? []);
     assert.match(body, line("src/lib/a.ts", 1));
     assert.match(body, line("src/lib/b.ts", 2));
-    assert.doesNotMatch(body, /Partial/);
+    assert.doesNotMatch(body, /Partial|z\.ts/);
   });
 
   test("two reports naming the same file: the mutants of both are listed", () => {
@@ -359,7 +371,7 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
     assert.ok(
       body.startsWith(
         `Partial run ${RUN_URL} (G8): not every shard finished (b: stopped before it finished). The reports it has ` +
-          "ran the tests of 4 mutants; mutants it did not reach are untested.",
+          "cover 4 mutants whose tests ran; mutants it did not reach are untested.",
       ),
       body,
     );
@@ -367,9 +379,10 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
     assert.match(body, line("src/lib/b.ts", 2));
   });
 
+  // A shard that uploaded nothing has no directory; one with an empty directory counts the same
   test("shards that left no report are named; the one report there is still filed", () => {
     const r = runStep({
-      shards: { a: {}, b: { full: [S("src/lib/b.ts")] }, c: {} },
+      shards: { a: {}, b: { full: [S("src/lib/b.ts")] }, c: { dir: true } },
       open: 7,
     });
     assert.equal(r.code, 0, r.out);
@@ -384,7 +397,30 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
     assert.match(body, line("src/lib/b.ts", 1));
   });
 
-  // Stryker's own resolution of `mutate`: the patterns in order, a `!` pattern removing what it matches
+  test("one shard stopped, one left no report, one finished: the comment names both, in the list's order", () => {
+    const r = runStep({
+      shards: {
+        a: { partial: [S("src/lib/a.ts")] },
+        b: {},
+        c: { full: [S("src/lib/c.ts"), S("src/lib/c.ts", "Killed")] },
+      },
+      open: 7,
+    });
+    assert.equal(r.code, 0, r.out);
+    const [comment, ...rest] = writes(r.calls);
+    assert.deepEqual(rest, []);
+    assert.deepEqual(comment?.slice(0, 3), ["issue", "comment", "7"]);
+    assert.equal(
+      bodyOf(comment ?? []),
+      `Partial run ${RUN_URL} (G8): not every shard finished (a: stopped before it finished; b: no report). The ` +
+        "reports it has cover 3 mutants whose tests ran; mutants it did not reach are untested. Survived or " +
+        "uncovered so far:\n\n- `src/lib/a.ts:1` ConditionalExpression (Survived)\n" +
+        "- `src/lib/c.ts:2` ConditionalExpression (Survived)",
+    );
+  });
+
+  // Stryker's own resolution of `mutate`, re-implemented (a stated limit: Node's globs stand in for Stryker's
+  // project-reader): the patterns in order, a `!` pattern removing what it matches
   const ROOT = join(HERE, "..");
   const expand = (patterns: string[]): Set<string> => {
     const files = new Set<string>();
@@ -408,14 +444,22 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
     return JSON.parse(m?.[1] ?? "[]") as { name: string; mutate: string }[];
   };
 
-  test("the shards cover the library's mutate set file by file, each file in exactly one shard, no line ranges", async () => {
-    const { default: stryker } = (await import(
-      pathToFileURL(join(ROOT, "stryker.config.mjs")).href
-    )) as { default: { mutate: string[] } };
+  test("the shards cover the library's mutate set file by file, each file in exactly one shard, no line ranges", () => {
+    const stryker = strykerConfig;
     const base = expand(stryker.mutate);
     const list = listed();
     assert.ok(base.size > 30, String(base.size));
     assert.ok(list.length >= 2, JSON.stringify(list));
+    // Names become directories and artifact names: unique, plain, and each entry is exactly {name, mutate}
+    for (const e of list)
+      assert.deepEqual(Object.keys(e).sort(), ["mutate", "name"]);
+    const names = list.map((e) => e.name);
+    assert.equal(new Set(names).size, names.length, names.join());
+    assert.ok(
+      names.every((x) => /^[a-z0-9-]+$/.test(x)),
+      names.join(),
+    );
+    assert.ok(names.includes("rest"), names.join());
     const seen = new Map<string, string>();
     for (const { name, mutate } of list) {
       const patterns = mutate.split(",");
@@ -423,7 +467,13 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
         patterns.every((p) => !/:\d+(:\d+)?-\d+(:\d+)?$/.test(p)),
         mutate,
       );
-      for (const f of expand(patterns)) {
+      const files = expand(patterns);
+      // A stale literal would leave a shard empty (an empty report reads as finished) or move its file to rest
+      assert.ok(files.size > 0, `${name} names no file`);
+      if (name !== "rest")
+        for (const p of patterns)
+          assert.ok(base.has(p), `${name}: ${p} is no library file`);
+      for (const f of files) {
         assert.ok(base.has(f), `${name}: ${f} is outside the mutate set`);
         assert.equal(
           seen.get(f),
@@ -441,7 +491,10 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
     const rest = list.filter(({ mutate }) =>
       stryker.mutate.every((p) => mutate.split(",").includes(p)),
     );
-    assert.equal(rest.length, 1, JSON.stringify(list));
+    assert.deepEqual(
+      rest.map((e) => e.name),
+      ["rest"],
+    );
   });
 
   const { shards, mutation, survivors } = wf.jobs;
@@ -468,29 +521,35 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
     assert.equal(filing?.env?.SHARDS, "${{ needs.shards.outputs.list }}");
   });
 
-  test("each shard's patterns reach Stryker through env, and its reports are uploaded under out/<name>/", () => {
+  const strykerStep = steps.find(
+    (s) => s.run?.startsWith("timeout ") && s.run.includes(".bin/stryker"),
+  );
+  test("each shard's patterns reach Stryker through env, never an expression inside run", () => {
     for (const s of steps)
       assert.doesNotMatch(s.run ?? "", /\$\{\{/, "an expression inside run");
-    const stryker = steps.find(
-      (s) => s.run?.startsWith("timeout ") && s.run.includes(".bin/stryker"),
-    );
-    assert.equal(stryker?.env?.MUTATE, "${{ matrix.mutate }}");
-    assert.match(stryker?.run ?? "", / --mutate "\$\{MUTATE\}"(\s|$)/);
-    assert.match(
-      stryker?.run ?? "",
-      / --incrementalFile reports\/mutation\/partial\.json(\s|$)/,
-    );
+    assert.equal(strykerStep?.env?.MUTATE, "${{ matrix.mutate }}");
+    assert.match(strykerStep?.run ?? "", / --mutate "\$\{MUTATE\}"(\s|$)/);
+  });
+
+  test("each shard's reports are moved to out/<name>/ and uploaded under its name", () => {
+    const stryker = strykerStep;
     const collect = steps.find((s) => s.run?.includes("out/"));
     assert.equal(collect?.if, "${{ !cancelled() }}");
     assert.equal(collect?.env?.SHARD, "${{ matrix.name }}");
-    assert.match(collect?.run ?? "", /mv reports\/mutation "out\/\$\{SHARD\}"/);
+    // Stryker's reports, both in the directory the step moves: the JSON report's file from the config, the partial
+    // one from --incrementalFile
+    const moved = /mv (\S+) "out\/\$\{SHARD\}"/.exec(collect?.run ?? "")?.[1];
+    const file = / --incrementalFile (\S+)/.exec(stryker?.run ?? "")?.[1] ?? "";
+    assert.equal(dirname(file), moved);
+    assert.equal(strykerConfig.jsonReporter.fileName, `${moved}/mutation.json`);
     const upload = steps.find((s) =>
       s.uses?.startsWith("actions/upload-artifact@"),
     );
     assert.equal(upload?.if, "${{ !cancelled() }}");
+    // overwrite: a re-run of a failed shard uploads under the same name
     assert.deepEqual(
-      [upload?.with?.name, upload?.with?.path],
-      ["mutation-report-${{ matrix.name }}", "out/"],
+      [upload?.with?.name, upload?.with?.path, upload?.with?.overwrite],
+      ["mutation-report-${{ matrix.name }}", "out/", true],
     );
   });
 
@@ -499,7 +558,8 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
       s.uses?.startsWith("actions/download-artifact@"),
     );
     // merge-multiple: download-artifact flattens a pattern that matches one artifact; the shard's own directory
-    // inside the artifact keeps the layout the same for one shard or many
+    // inside the artifact keeps the layout the same for one shard or many. That the actions lay the files out so is a
+    // documented assumption (upload-artifact's root at out/, merge-multiple), which the first real run proves
     assert.deepEqual(download?.with, {
       pattern: "mutation-report-*",
       "merge-multiple": true,
