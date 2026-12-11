@@ -425,13 +425,26 @@ test("a local source: a sort that keeps the line, then a page change", async ({
   browser,
 }, testInfo) => {
   const rows: Rows = { handled: [], skipped: [], front: {} };
+  // What NVDA says from Enter until the live count holds `line` and 2 s more, as N6's answer is heard (N20's line is
+  // the mount's, held at once; the 2 s cover its refill). A captured press ends 1 s after a phrase: one at the press,
+  // then the line 400 ms later (A11Y-05) and later still on a slow runner, would end it before the line. Soft, so a
+  // line that never comes still reaches the row's check
+  const enterUntil = async (line: string): Promise<string> => {
+    const { spokenPhrase } = await nvda.capture(async () => {
+      await nvda.press("Enter", { capture: false });
+      await expect
+        .soft(page.locator("[aria-live]"), `the live count says "${line}"`)
+        .toHaveText(line, { timeout: 15_000 });
+      await page.waitForTimeout(2000);
+    });
+    return spokenPhrase;
+  };
   try {
     await open(page, nvda, "/local.html", rows, testInfo);
     // The skip link, rows per page, search, Reset table, Columns, then the Name sort button
     for (let i = 0; i < 6; i++) await nvda.press("Tab");
     // The mount's line is never spoken (A11Y-05), so hearing it after the sort is the sort's announcement
-    await nvda.press("Enter");
-    check(rows, "N20", await nvda.lastSpokenPhrase());
+    check(rows, "N20", await enterUntil("Showing 1 to 10 of 25 rows"));
     // The press reached the button: a lost key and a silent table both leave the capture without the line
     await expect
       .soft(
@@ -441,8 +454,7 @@ test("a local source: a sort that keeps the line, then a page change", async ({
       .toHaveAttribute("aria-sort", "ascending");
     // Filter Name, Region, Filter Region, Amount, First page, Previous page, Page 1, then Page 2
     for (let i = 0; i < 8; i++) await nvda.press("Tab");
-    await nvda.press("Enter");
-    check(rows, "N21", await nvda.lastSpokenPhrase());
+    check(rows, "N21", await enterUntil("Showing 11 to 20 of 25 rows"));
     await expect
       .soft(
         page.getByRole("button", { name: "Page 2" }),
