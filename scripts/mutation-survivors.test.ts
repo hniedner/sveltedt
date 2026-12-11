@@ -19,6 +19,9 @@ import { HERE } from "./gate-step.ts";
 
 interface Step {
   run?: string;
+  uses?: string;
+  if?: string;
+  with?: { path?: string };
 }
 interface Job {
   if?: string;
@@ -136,6 +139,34 @@ test.describe("GATE-06: the survivors job files a full run's survivors in the is
     );
   });
 
+  test("a full run also leaves the incremental file: the full report wins, so the issue closes and nothing is commented", () => {
+    const r = runStep({
+      full: [["src/lib/a.ts", "Killed"]],
+      partial: [["src/lib/a.ts", "Survived"]],
+      open: 7,
+    });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(
+      writes(r.calls).map((c) => c.slice(0, 3)),
+      [["issue", "close", "7"]],
+    );
+  });
+
+  test("a full run also leaves the incremental file: the full report's survivors replace the body, nothing is commented", () => {
+    const r = runStep({
+      full: [["src/lib/a.ts", "Survived"]],
+      partial: [["src/lib/a.ts", "Killed"]],
+      open: 7,
+    });
+    assert.equal(r.code, 0, r.out);
+    const calls = writes(r.calls);
+    assert.deepEqual(
+      calls.map((c) => c.slice(0, 3)),
+      [["issue", "edit", "7"]],
+    );
+    assert.match(bodyOf(calls[0] ?? []), /\(Survived\)$/m);
+  });
+
   test("an entry outside src/lib reaches the issue only as the placeholder line", () => {
     const r = runStep({ full: [["../evil.ts", "Survived"]], open: 7 });
     assert.equal(r.code, 0, r.out);
@@ -149,17 +180,31 @@ test.describe("GATE-06: the survivors job files a full run's survivors in the is
 });
 
 // @spec("GATE-06")
-test.describe("GATE-06: a run stopped at its time limit comments the survivors found so far and says how many mutants it tested", () => {
+test.describe("GATE-06: a run stopped before it finished comments the survivors found so far and how many mutants it ran", () => {
+  // Stryker's partial report also holds the early results (NoCoverage, Ignored) of the whole library, given before
+  // any test runs: only the mutants whose tests ran count
   test("a partial report: one comment on the open issue, the body untouched, the issue not closed", () => {
-    const r = runStep({ partial: MIXED, open: 7 });
+    const r = runStep({
+      partial: [
+        ...MIXED,
+        ["src/lib/c.ts", "Ignored"],
+        ["src/lib/c.ts", "Timeout"],
+        ["src/lib/c.ts", "NoCoverage"],
+      ],
+      open: 7,
+    });
     assert.equal(r.code, 0, r.out);
     const [comment, ...rest] = writes(r.calls);
     assert.deepEqual(rest, []);
     assert.deepEqual(comment?.slice(0, 3), ["issue", "comment", "7"]);
     const body = bodyOf(comment ?? []);
-    assert.match(body, /Partial run/);
-    assert.match(body, /mutants tested before the run stopped: 3\b/);
-    assert.ok(body.includes(RUN_URL), body);
+    assert.ok(
+      body.startsWith(
+        `Partial run ${RUN_URL} (G8): the run stopped before it finished, after running the tests of 3 mutants; ` +
+          "mutants it did not reach are untested. Survived or uncovered so far:\n\n",
+      ),
+      body,
+    );
     assert.match(
       body,
       /^- `src\/lib\/a\.ts:1` ConditionalExpression \(Survived\)$/m,
@@ -168,7 +213,11 @@ test.describe("GATE-06: a run stopped at its time limit comments the survivors f
       body,
       /^- `src\/lib\/a\.ts:2` ConditionalExpression \(NoCoverage\)$/m,
     );
-    assert.doesNotMatch(body, /b\.svelte/);
+    assert.match(
+      body,
+      /^- `src\/lib\/c\.ts:6` ConditionalExpression \(NoCoverage\)$/m,
+    );
+    assert.doesNotMatch(body, /b\.svelte|Ignored|Timeout/);
   });
 
   test("a partial report with no open issue opens one with the partial list", () => {
@@ -178,20 +227,50 @@ test.describe("GATE-06: a run stopped at its time limit comments the survivors f
     assert.deepEqual(rest, []);
     assert.deepEqual(create?.slice(0, 2), ["issue", "create"]);
     const body = bodyOf(create ?? []);
-    assert.match(body, /Partial run/);
+    assert.match(
+      body,
+      /^Partial run .*untested\. Survived or uncovered so far:$/m,
+    );
     assert.match(body, /\(Survived\)$/m);
   });
 
+  // An unfinished run is always visible on the issue: the next full run closes it as usual
+  const NONE =
+    /^Partial run \S+ \(G8\): the run stopped before it finished, after running the tests of 1 mutants; none of them survived, and mutants it did not reach are untested\.$/;
   test("a partial report with no survivor comments so and leaves the issue open", () => {
     const r = runStep({ partial: [["src/lib/a.ts", "Killed"]], open: 7 });
     assert.equal(r.code, 0, r.out);
     const [comment, ...rest] = writes(r.calls);
     assert.deepEqual(rest, []);
     assert.deepEqual(comment?.slice(0, 3), ["issue", "comment", "7"]);
-    assert.match(
-      bodyOf(comment ?? []),
-      /mutants tested before the run stopped: 1\b.*none survived/s,
-    );
+    assert.match(bodyOf(comment ?? []), NONE);
+  });
+
+  test("a partial report with no survivor and no open issue still opens the issue", () => {
+    const r = runStep({ partial: [["src/lib/a.ts", "Killed"]] });
+    assert.equal(r.code, 0, r.out);
+    const [create, ...rest] = writes(r.calls);
+    assert.deepEqual(rest, []);
+    assert.deepEqual(create?.slice(0, 2), ["issue", "create"]);
+    assert.match(bodyOf(create ?? []), NONE);
+  });
+
+  test("thousands of survivors: the text stays within GitHub's limit, in both modes", () => {
+    const many: Entry[] = Array.from({ length: 3000 }, () => [
+      "src/lib/a.ts",
+      "Survived",
+    ]);
+    for (const r of [
+      runStep({ partial: many, open: 7 }),
+      runStep({ full: many, open: 7 }),
+    ]) {
+      assert.equal(r.code, 0, r.out);
+      const body = bodyOf(writes(r.calls)[0] ?? []);
+      assert.ok(
+        body.length > 50000 && body.length <= 60000,
+        String(body.length),
+      );
+    }
   });
 
   test("no report at all: the step fails, names both files and writes nothing", () => {
@@ -202,19 +281,39 @@ test.describe("GATE-06: a run stopped at its time limit comments the survivors f
     assert.deepEqual(writes(r.calls), []);
   });
 
-  test("the run is stopped with SIGTERM before the job's limit, so Stryker writes partial.json and the upload runs", () => {
+  test("timeout stops Stryker before the job's limit; its incremental file is the one the survivors job reads, uploaded", () => {
     const { mutation, survivors } = wf.jobs;
-    const stryker = mutation?.steps
-      .map((s) => s.run ?? "")
-      .find((s) => s.includes("stryker"));
-    const m = stryker?.match(
-      /^timeout --signal=TERM --kill-after=(\d+)m (\d+)m node_modules\/\.bin\/stryker run --incremental --incrementalFile reports\/mutation\/partial\.json$/,
-    );
-    assert.ok(m, `the Stryker step: ${stryker}`);
+    const steps = mutation?.steps ?? [];
+    const stryker = steps.find(
+      (s) => s.run?.startsWith("timeout ") && s.run.includes(".bin/stryker"),
+    )?.run;
+    assert.ok(stryker, "no Stryker step under timeout");
+    const t = stryker.trim().split(/\s+/);
+    const bin = t.indexOf("node_modules/.bin/stryker");
+    const opts = t.slice(1, bin);
+    // --foreground: without it, timeout signals Stryker and then its process group, so Stryker sees a second
+    // SIGTERM while saving and force-exits with no report (measured, #851)
+    assert.ok(opts.includes("--foreground"), stryker);
+    assert.ok(opts.includes("--signal=TERM"), stryker);
+    const kill = opts
+      .map((o) => /^--kill-after=(\d+)m$/.exec(o)?.[1])
+      .find(Boolean);
+    const limit = /^(\d+)m$/.exec(opts.at(-1) ?? "")?.[1];
+    assert.ok(kill && limit, stryker);
     assert.ok(
-      Number(m[1]) + Number(m[2]) < (mutation?.["timeout-minutes"] ?? 0),
+      Number(kill) + Number(limit) < (mutation?.["timeout-minutes"] ?? 0),
       "the step's limit leaves the job time to upload",
     );
-    assert.match(survivors?.if ?? "", /!cancelled\(\)/);
+    const args = t.slice(bin + 1);
+    assert.equal(args[0], "run");
+    assert.ok(args.includes("--incremental"), stryker);
+    const file = args[args.indexOf("--incrementalFile") + 1] ?? "";
+    assert.equal(/^partial=(\S+)$/m.exec(script ?? "")?.[1], file);
+    const upload = steps.find((s) =>
+      s.uses?.startsWith("actions/upload-artifact@"),
+    );
+    assert.equal(upload?.if, "${{ !cancelled() }}");
+    assert.ok(file.startsWith(upload?.with?.path ?? "-"), upload?.with?.path);
+    assert.equal(survivors?.if, "${{ !cancelled() }}");
   });
 });
