@@ -5394,7 +5394,7 @@ statement. A sticky column's cells are its header cell, its body cells and its f
 span a row (a detail row, the message row) are no column's.
 
 **STK-01** With `stickyHeader`, the header row MUST stay at `stickyTop` below the viewport top while the document
-scrolls its body rows under it.
+scrolls its body rows under it. Without `stickyHeader`, the component MUST NOT set the header's offset.
 - Examples (the test runs every row; the window scrolled down 3000 CSS px):
 
   | `stickyTop` | Top edge of the header cells |
@@ -5403,7 +5403,8 @@ scrolls its body rows under it.
   | 48, with the bar | within 1 px of 48 |
 
   The first body row visible below the header is not row 1. Without `stickyHeader`, the header row scrolls out of
-  view with the table. The header's boxes are its cells'.
+  view with the table, and an application rule `.sdt thead { position: sticky; top: 64px }` gives the header a
+  computed `top` of 64 px. The header's boxes are its cells'.
 - Reason: column labels stay readable on long pages, below the application's bar (PRD-B14).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B14.
