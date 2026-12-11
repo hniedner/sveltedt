@@ -1326,22 +1326,25 @@ describe("A11Y-05", () => {
       },
     );
 
-    it.each<[string, Partial<DataTableProps<Item>>]>([
-      ["sort", { sort: byName("asc") }],
-      ["filters", { filters: textFilter("a") }],
-      ["search", { search: "a" }],
-    ])(
-      "after a %s given as a new object with the same values, never empties the count",
-      async (_name, same) => {
-        const { rerender } = render(DataTable<Item>, query());
-        const watch = watchTexts();
-        await rerender(query(structuredClone(same)));
-        await wait(1000);
-        expect(watch.texts()).toEqual([]);
-        expect(said()).toBe("2 rows displayed");
-        watch.stop();
-      },
-    );
+    // The same values in a new object, or a field left out and then given as its default (DataTableQuery): the query
+    // has not changed
+    type Props = Partial<DataTableProps<Item>>;
+    it.each<[string, Props, Props]>([
+      ["sort, the same again", {}, { sort: byName("asc") }],
+      ["filters, the same again", {}, { filters: textFilter("a") }],
+      ["search, the same again", {}, { search: "a" }],
+      ["sort left out, then []", { sort: undefined }, { sort: [] }],
+      ["filters left out, then {}", { filters: undefined }, { filters: {} }],
+      ["search left out, then ''", { search: undefined }, { search: "" }],
+    ])("after a %s, never empties the count", async (_name, before, same) => {
+      const { rerender } = render(DataTable<Item>, query(before));
+      const watch = watchTexts();
+      await rerender(query(structuredClone(same)));
+      await wait(1000);
+      expect(watch.texts()).toEqual([]);
+      expect(said()).toBe("2 rows displayed");
+      watch.stop();
+    });
 
     it("without pageInfo, after the rows are replaced by another count, empties the count at once and speaks the new one 400 ms later", async () => {
       const { rerender } = render(DataTable<Item>, query());

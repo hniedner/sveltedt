@@ -312,24 +312,31 @@ describe("STK-04 in an engine that lacks one of the two APIs the fit needs", () 
 });
 
 // @spec("STK-03")
-describe("STK-03 in jsdom: the box column sticks whenever a column does", () => {
-  it.each([
-    ["no column sticky: no cell sticks", false, 0],
-    [
-      "Name sticky: the box and Name cells of the header and the 2 rows stick",
-      true,
-      6,
-    ],
-  ])("%s", (_, sticky, count) => {
-    const { container } = mount({
-      columns: [{ ...column("name", "Name"), sticky }, column("code", "Code")],
-      selection: { isSelected: () => false, name: ({ row }) => row.name },
-      onselectrow: () => {},
-      onselectpage: () => {},
+// In both kinds of body cell: td, and th scope row (THEME-67), whose class lists the markup writes apart
+describe.each([false, true])(
+  "STK-03 in jsdom: the box column sticks whenever a column does, rowHeader %s",
+  (rowHeader) => {
+    it.each([
+      ["no column sticky: no cell sticks", false, 0],
+      [
+        "Name sticky: the box and Name cells of the header and the 2 rows stick",
+        true,
+        6,
+      ],
+    ])("%s", (_, sticky, count) => {
+      const { container } = mount({
+        columns: [
+          { ...column("name", "Name"), sticky, rowHeader },
+          column("code", "Code"),
+        ],
+        selection: { isSelected: () => false, name: ({ row }) => row.name },
+        onselectrow: () => {},
+        onselectpage: () => {},
+      });
+      expect(container.querySelectorAll(".sdt-sticky")).toHaveLength(count);
     });
-    expect(container.querySelectorAll(".sdt-sticky")).toHaveLength(count);
-  });
-});
+  },
+);
 
 // @spec("STK-08")
 describe("STK-08's frame in jsdom, with a recorded requestAnimationFrame", () => {

@@ -49,7 +49,7 @@ const dataCells = (label: string): string[][] => {
   return screen
     .getAllByRole("row")
     .slice(1)
-    .map((tr) => [...(tr.querySelectorAll("td")[index]?.classList ?? [])]);
+    .map((tr) => [...(tr.children[index]?.classList ?? [])]);
 };
 
 // @spec("THEME-23")
@@ -102,21 +102,25 @@ describe("THEME-27", () => {
 const ALIGNS = ["sdt-center", "sdt-end"];
 const aligned = (classes: string[]): string[] =>
   classes.filter((name) => ALIGNS.includes(name));
-describe("a column's align as its classes", () => {
-  it.each<[unknown, string[]]>([
-    [undefined, []],
-    [null, []],
-    ["start", []],
-    ["center", ["sdt-center"]],
-    ["end", ["sdt-end"]],
-  ])("align %s gives Code's cells %j, and Name's none", (align, added) => {
-    mount([name, code({ align })]);
-    expect(aligned(header("Code"))).toEqual(added);
-    expect(dataCells("Code").map(aligned)).toEqual([added, added]);
-    expect(aligned(header("Name"))).toEqual([]);
-    expect(dataCells("Name").map(aligned)).toEqual([[], []]);
-  });
-});
+// In both kinds of body cell: td, and th scope row (THEME-67), whose class lists the markup writes apart
+describe.each([false, true])(
+  "a column's align as its classes, rowHeader %s",
+  (rowHeader) => {
+    it.each<[unknown, string[]]>([
+      [undefined, []],
+      [null, []],
+      ["start", []],
+      ["center", ["sdt-center"]],
+      ["end", ["sdt-end"]],
+    ])("align %s gives Code's cells %j, and Name's none", (align, added) => {
+      mount([{ ...name, rowHeader }, code({ align, rowHeader })]);
+      expect(aligned(header("Code"))).toEqual(added);
+      expect(dataCells("Code").map(aligned)).toEqual([added, added]);
+      expect(aligned(header("Name"))).toEqual([]);
+      expect(dataCells("Name").map(aligned)).toEqual([[], []]);
+    });
+  },
+);
 
 // @spec("THEME-67")
 describe("THEME-67", () => {
