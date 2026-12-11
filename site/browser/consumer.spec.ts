@@ -1687,6 +1687,12 @@ test.describe("STK-10", () => {
     await page.getByRole("button", { name: "Mount" }).click();
     await expect(table(page)).toBeVisible();
     await warned.settle();
+    // and the mounted table broke no directive of the page's policy either, read after a sentinel's event: a plain
+    // read right after the mount missed a planted violation, whose event arrives later
+    expect(
+      await entries(page, "stk10"),
+      "the mounted table broke the policy",
+    ).toEqual([]);
     return warned;
   }
 
@@ -1726,6 +1732,8 @@ test.describe("STK-10", () => {
       await route.fulfill({ response: answer, body });
     });
     const { seen } = await open(page, "", "", PROD);
+    // The routed rule applied, or the row would pass for the wrong reason
+    await expect(page.locator("#wrap")).toHaveCSS("overflow", "hidden");
     expect(seen).toEqual([]);
   });
 
