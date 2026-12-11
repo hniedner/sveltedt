@@ -152,7 +152,7 @@ jobs:
             ran="$(jq '[.files[].mutants[] | select(.status | IN("Killed", "Survived", "Timeout"))] | length' \
               "${report}")"
             text="Partial run ${RUN_URL} (G8): not every shard finished (${unfinished#; })."
-            text="${text} The reports it has cover ${ran} mutants whose tests ran"
+            text="${text} Mutants whose tests ran in the reports it has: ${ran}"
             if [ -z "${survivors}" ]; then
               text="${text}; none of them survived, and mutants it did not reach are untested."
             else
