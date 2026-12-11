@@ -11,10 +11,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+# Each job's limit only ends a hung run: at least twice its longest finished run, in whole minutes, over the 40 runs
+# of this workflow on 2026-12-11 (MEASURED from the jobs API's start and end times; run ids at each limit). A limit
+# within a few minutes of normal runs turned the required gate red on a slow macOS runner (webkit-macos, #848).
 jobs:
   static:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 7m35, run 48885009600
+    timeout-minutes: 16
     permissions:
       contents: read
     steps:
@@ -116,16 +120,15 @@ jobs:
   # after another in one job, they made it the longest job by far (#473). Each job runs to its end when another fails.
   # Run in Playwright's own image (browsers and system packages inside, the example of playwright.dev/docs/ci): an apt
   # mirror stall in the install step made runs flaky. The tag must equal the pinned @playwright/test (Dependabot moves
-  # both). The limit is about twice the slowest engine's job time without the sticky focus specs of #704 (Firefox
-  # 11m41, MEASURED 2026-12-09, run 48373759183). With them, Chromium's job rose from 8m49 to 11m25 and Firefox's and
-  # WebKit's ran past the earlier limit of 15 minutes (run 48377525236); #735 is to shorten those specs.
+  # both).
   browser:
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The slowest engine: Firefox 22m46, run 48888404189 (WebKit 19m17, Chromium 14m19)
+    timeout-minutes: 46
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       options: --user 1001
@@ -162,7 +165,8 @@ jobs:
   # no Chrome, and its user 1001 cannot install it. The image moves the version, so the job records it.
   branded:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 15m44, run 48825598232
+    timeout-minutes: 32
     permissions:
       contents: read
     steps:
@@ -194,7 +198,8 @@ jobs:
   # at the locked version, over TLS without a checksum; the job holds a read-only token and no secret.
   webkit-macos:
     runs-on: macos-15
-    timeout-minutes: 25
+    # 23m29, run 48875750670; the run cancelled at 25 minutes (48896130982) was 24m12 into its webkit step
+    timeout-minutes: 47
     permissions:
       contents: read
     steps:
@@ -300,7 +305,8 @@ jobs:
   # first: Vitest's site tests read site/dist. The whole history: the step diffs against the base commit.
   coverage:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 21m08, run 48810457132
+    timeout-minutes: 43
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
       options: --user 1001
