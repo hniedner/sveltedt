@@ -53,6 +53,7 @@
   // The button "Turn on stickyHeader", outside the table, turns `stickyHeader` on after the mount, and "Set stickyTop to
   // 250" sets `stickyTop` to 250 after it (the bar follows); "Before the table" is the focusable element just before the
   // table.
+  // "Turn off stickyHeader" turns `stickyHeader` off again.
   interface Item {
     id: string;
     name: string;
@@ -280,6 +281,9 @@
   <h1>Sticky header</h1>
   <button type="button" onclick={() => (stickyHeader = true)}>
     Turn on stickyHeader
+  </button>
+  <button type="button" onclick={() => (stickyHeader = false)}>
+    Turn off stickyHeader
   </button>
   <button type="button" onclick={() => (stickyTop = 250)}>
     Set stickyTop to 250
