@@ -394,16 +394,26 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
       } else for (const f of globSync(p, { cwd: ROOT })) files.add(f);
     return files;
   };
-  const list = JSON.parse(wf.jobs.shards?.steps[0]?.env?.LIST ?? "[]") as {
-    name: string;
-    mutate: string;
-  }[];
+  // The list as the shards job writes it: its step run as Actions runs it
+  const listed = (): { name: string; mutate: string }[] => {
+    const step = wf.jobs.shards?.steps[0];
+    const out = join(TMP, "list-output");
+    writeFileSync(out, "");
+    const r = spawnSync("bash", ["-e", "-c", step?.run ?? "exit 1"], {
+      encoding: "utf8",
+      env: { ...process.env, ...step?.env, GITHUB_OUTPUT: out },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const m = /^list=(.*)$/m.exec(readFileSync(out, "utf8"));
+    return JSON.parse(m?.[1] ?? "[]") as { name: string; mutate: string }[];
+  };
 
   test("the shards cover the library's mutate set file by file, each file in exactly one shard, no line ranges", async () => {
     const { default: stryker } = (await import(
       pathToFileURL(join(ROOT, "stryker.config.mjs")).href
     )) as { default: { mutate: string[] } };
     const base = expand(stryker.mutate);
+    const list = listed();
     assert.ok(base.size > 30, String(base.size));
     assert.ok(list.length >= 2, JSON.stringify(list));
     const seen = new Map<string, string>();
