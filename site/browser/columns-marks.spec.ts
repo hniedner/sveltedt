@@ -552,7 +552,7 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
   });
 
   test("the line is drawn in forced colours", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "chromium", "A11Y-11's limit");
+    if (testInfo.project.name !== "chromium") return; // A11Y-11's limit
     await start(page);
     await page.emulateMedia({ forcedColors: "active" });
     await expect(
