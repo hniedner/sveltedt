@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, matchesGlob } from "node:path";
+import { join, matchesGlob } from "node:path";
 import { pathToFileURL } from "node:url";
 import { after, test } from "node:test";
 import { parse } from "yaml";
@@ -78,7 +78,7 @@ interface Shard {
 }
 let n = 0;
 const runStep = (
-  o: Shard & { shards?: Record<string, Shard>; open?: number },
+  o: Shard & { shards?: Record<string, Shard>; open?: number; list?: string },
 ) => {
   assert.ok(script, "the survivors job has no step titled Mutation survivors");
   const dir = join(TMP, String(n++));
@@ -116,9 +116,11 @@ const runStep = (
       GH_TOKEN: "t",
       GH_REPO: "o/r",
       RUN_URL,
-      SHARDS: JSON.stringify(
-        Object.keys(shards).map((name) => ({ name, mutate: "-" })),
-      ),
+      SHARDS:
+        o.list ??
+        JSON.stringify(
+          Object.keys(shards).map((name) => ({ name, mutate: "-" })),
+        ),
     },
   });
   assert.ok(!r.error, `bash could not run: ${String(r.error)}`);
@@ -229,8 +231,8 @@ test.describe("GATE-06: a run stopped before it finished comments the survivors 
     const body = bodyOf(comment ?? []);
     assert.ok(
       body.startsWith(
-        `Partial run ${RUN_URL} (G8): not every shard finished (only: stopped before it finished). The reports it ` +
-          "has cover 3 mutants whose tests ran; mutants it did not reach are untested. Survived or uncovered so far:" +
+        `Partial run ${RUN_URL} (G8): not every shard finished (only: stopped before it finished). Mutants whose ` +
+          "tests ran in the reports it has: 3; mutants it did not reach are untested. Survived or uncovered so far:" +
           "\n\n",
       ),
       body,
@@ -266,7 +268,7 @@ test.describe("GATE-06: a run stopped before it finished comments the survivors 
 
   // A run whose shards job ran is always visible on the issue: the next full run closes it as usual
   const NONE =
-    /^Partial run \S+ \(G8\): not every shard finished \(only: stopped before it finished\)\. The reports it has cover 1 mutants whose tests ran; none of them survived, and mutants it did not reach are untested\.$/;
+    /^Partial run \S+ \(G8\): not every shard finished \(only: stopped before it finished\)\. Mutants whose tests ran in the reports it has: 1; none of them survived, and mutants it did not reach are untested\.$/;
   test("a partial report with no survivor comments so and leaves the issue open", () => {
     const r = runStep({ partial: [["src/lib/a.ts", "Killed"]], open: 7 });
     assert.equal(r.code, 0, r.out);
@@ -307,6 +309,13 @@ test.describe("GATE-06: a run stopped before it finished comments the survivors 
     const r = runStep({ shards: { a: {}, b: {} }, open: 7 });
     assert.notEqual(r.code, 0);
     assert.match(r.out, /reports\/shards\//);
+    assert.deepEqual(writes(r.calls), []);
+  });
+
+  test("the shards job failed, so its list is empty: the step fails with an error line and writes nothing", () => {
+    const r = runStep({ list: "", open: 7 });
+    assert.notEqual(r.code, 0);
+    assert.match(r.out, /^::error::/m);
     assert.deepEqual(writes(r.calls), []);
   });
 });
@@ -370,8 +379,8 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
     const body = bodyOf(comment ?? []);
     assert.ok(
       body.startsWith(
-        `Partial run ${RUN_URL} (G8): not every shard finished (b: stopped before it finished). The reports it has ` +
-          "cover 4 mutants whose tests ran; mutants it did not reach are untested.",
+        `Partial run ${RUN_URL} (G8): not every shard finished (b: stopped before it finished). Mutants whose tests ` +
+          "ran in the reports it has: 4; mutants it did not reach are untested.",
       ),
       body,
     );
@@ -412,8 +421,8 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
     assert.deepEqual(comment?.slice(0, 3), ["issue", "comment", "7"]);
     assert.equal(
       bodyOf(comment ?? []),
-      `Partial run ${RUN_URL} (G8): not every shard finished (a: stopped before it finished; b: no report). The ` +
-        "reports it has cover 3 mutants whose tests ran; mutants it did not reach are untested. Survived or " +
+      `Partial run ${RUN_URL} (G8): not every shard finished (a: stopped before it finished; b: no report). ` +
+        "Mutants whose tests ran in the reports it has: 3; mutants it did not reach are untested. Survived or " +
         "uncovered so far:\n\n- `src/lib/a.ts:1` ConditionalExpression (Survived)\n" +
         "- `src/lib/c.ts:1` ConditionalExpression (Survived)",
     );
@@ -538,10 +547,16 @@ test.describe("GATE-06: the run is split into shards; the survivors job merges t
     assert.equal(collect?.env?.SHARD, "${{ matrix.name }}");
     // Stryker's reports, both in the directory the step moves: the JSON report's file from the config, the partial
     // one from --incrementalFile
+    // and the names the survivors script reads in each shard's directory: the finished report first, then the partial
     const moved = /mv (\S+) "out\/\$\{SHARD\}"/.exec(collect?.run ?? "")?.[1];
-    const file = / --incrementalFile (\S+)/.exec(stryker?.run ?? "")?.[1] ?? "";
-    assert.equal(dirname(file), moved);
-    assert.equal(strykerConfig.jsonReporter.fileName, `${moved}/mutation.json`);
+    const incremental =
+      / --incrementalFile (\S+)/.exec(stryker?.run ?? "")?.[1] ?? "";
+    const [full, partial] = [
+      ...(script ?? "").matchAll(/if \[ -f "\$\{dir\}\/([\w.-]+)" \]/g),
+    ].map((m) => m[1]);
+    assert.ok(full && partial, "the script reads no report names");
+    assert.equal(incremental, `${moved}/${partial}`);
+    assert.equal(strykerConfig.jsonReporter.fileName, `${moved}/${full}`);
     const upload = steps.find((s) =>
       s.uses?.startsWith("actions/upload-artifact@"),
     );
