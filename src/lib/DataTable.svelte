@@ -1060,11 +1060,14 @@ The data table. Its props are {@link DataTableProps}.
                 </label>
               </th>{/if}
             {#if detail}<th
-                class={// Held by THEME-59 (look.spec.ts) and STK-03, STK-17 and STK-19 (sticky-columns.spec.ts); `all`
-                // names the ArrayDeclaration, StringLiteral, ConditionalExpression, EqualityOperator and
-                // LogicalOperator mutants measured on the line, too long to list there
-                // Stryker disable next-line all: see above
-                ["sdt-th sdt-control", stickyCount > 0 && "sdt-sticky"]}
+                class={[
+                  // Stryker disable next-line StringLiteral: held by THEME-59 (look.spec.ts)
+                  "sdt-th sdt-control",
+                  // Held by STK-03, STK-17 and STK-19 (sticky-columns.spec.ts); `all` names the ConditionalExpression,
+                  // EqualityOperator, LogicalOperator and StringLiteral mutants measured on the line, too long to list
+                  // Stryker disable next-line all: see above
+                  stickyCount > 0 && "sdt-sticky",
+                ]}
                 scope="col"
                 bind:this={detailsHead}
               >
@@ -1228,16 +1231,19 @@ The data table. Its props are {@link DataTableProps}.
         {#if footed}<tfoot>
             <tr>
               {#if selection}<td
-                  class={// Held by STK-17 and STK-19 (sticky-columns.spec.ts); `all` names the ArrayDeclaration,
-                  // StringLiteral, ConditionalExpression, EqualityOperator and LogicalOperator mutants measured on the
-                  // line, too long to list there
-                  // Stryker disable next-line all: see above
-                  [stickyCount > 0 && "sdt-sticky"]}
+                  class={[
+                    // Held by STK-17 and STK-19 (sticky-columns.spec.ts); `all` names the ConditionalExpression,
+                    // EqualityOperator, LogicalOperator and StringLiteral mutants on the line, too long to list
+                    // Stryker disable next-line all: see above
+                    stickyCount > 0 && "sdt-sticky",
+                  ]}
                 ></td>{/if}
               {#if detail}<td
-                  class={// Held by STK-17 and STK-19 (sticky-columns.spec.ts), as the box column's footer cell above
-                  // Stryker disable next-line all: see above
-                  [stickyCount > 0 && "sdt-sticky"]}
+                  class={[
+                    // Held by STK-17 and STK-19 (sticky-columns.spec.ts), as the box column's footer cell above
+                    // Stryker disable next-line all: see above
+                    stickyCount > 0 && "sdt-sticky",
+                  ]}
                 ></td>{/if}
               {#each shownColumns as column (column.id)}
                 <td
