@@ -5472,7 +5472,8 @@ without `stickyHeader`, it MUST NOT warn.
 
   The check runs when the table mounts with `stickyHeader` and when `stickyHeader` turns on, and at no other time: an
   ancestor whose style changes later is not seen, because the component adds no observer or listener for it
-  (PRD-B19). It is one check with one output, the warning or none. In a production build the warning is absent (CON-14 of
+  (PRD-B19). It is one check with one output, the warning or none. In a production build there is no warning (the test
+  runs `on`, `#wrap { overflow: hidden }` in the app's production server) and its text is absent (CON-14 of
   `spec/package.md`). The warning is for the developer, not a word the table shows: English only, no prop.
 - Reason: the application must keep every ancestor's `overflow` at `visible` or `clip` (PRD-D3, design D); a warning
   naming the element finds the cause of a header that does not stick. `html`'s overflow always goes to the viewport,
@@ -5482,7 +5483,7 @@ without `stickyHeader`, it MUST NOT warn.
   (`vite dev`, where `esm-env`'s `DEV` is true, as an adopter meets the warning), on its route `/sticky`, which mounts
   the table only when "Mount" is pressed, so the test's styles are in place before the check runs; the route offers
   "Toggle stickyHeader", a sortable Name, a pager and "New rows". The first row going green shows that `DEV` is true
-  there.
+  there. One row runs under the app's production server, where `DEV` is false.
 - Traces: PRD-B14, PRD-D3.
 
 **STK-16** With `stickyHeader`, while the header row is stuck, it MUST paint over the body rows that scroll under it,
