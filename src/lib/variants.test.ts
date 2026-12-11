@@ -246,29 +246,31 @@ describe("THEME-38", () => {
 // @spec("THEME-25")
 describe("THEME-25", () => {
   // The class the browser rows of THEME-25 paint, for a fourth sorted column, which the full page cannot reach (it has
-  // three sortable columns): the third and every later place in the order is rank 3; false paints none
-  it.each<[string, unknown, (string | undefined)[]]>([
-    [
-      "true",
-      true,
-      [
-        "sdt-sorted-1",
-        "sdt-sorted-2",
-        "sdt-sorted-3",
-        "sdt-sorted-3",
-        undefined,
-      ],
-    ],
-    ["false", false, [undefined, undefined, undefined, undefined, undefined]],
+  // three sortable columns): the third and every later place in the order is rank 3; false paints none. In both kinds
+  // of body cell: td, and th scope row (THEME-67), whose class lists the markup writes apart
+  const ranked = [
+    "sdt-sorted-1",
+    "sdt-sorted-2",
+    "sdt-sorted-3",
+    "sdt-sorted-3",
+    undefined,
+  ];
+  const none = [undefined, undefined, undefined, undefined, undefined];
+  it.each<[unknown, boolean, (string | undefined)[]]>([
+    [true, false, ranked],
+    [false, false, none],
+    [true, true, ranked],
+    [false, true, none],
   ])(
-    "orderColumn %s, sorted by c1 to c4 of five columns: each body cell's rank class",
-    (_row, orderColumn, ranks) => {
+    "orderColumn %s, rowHeader %s, sorted by c1 to c4 of five columns: each body cell's rank class",
+    (orderColumn, rowHeader, ranks) => {
       const columns = ["c1", "c2", "c3", "c4", "c5"].map(
         (id): DataTableColumn<Item> => ({
           ...name,
           id,
           label: id,
           sortable: ["asc", "desc"],
+          rowHeader,
         }),
       );
       mount(
