@@ -1034,7 +1034,9 @@ describe("CONN-55", () => {
     await probe.answer(0, A1());
     probe.connection.pager?.onpage(10);
     await probe.answer(1, A1({ draw: 2 }));
-    await vi.advanceTimersByTimeAsync(400);
+    await vi.advanceTimersByTimeAsync(399);
+    expect(shown()).toBe("");
+    await vi.advanceTimersByTimeAsync(1);
     expect(shown()).toBe(
       "Showing 11 to 20 of 57 rows (filtered from 1,000 total rows)",
     );
