@@ -138,6 +138,49 @@ test.describe("STK-04, the header is sticky only while stickyTop plus its height
       await page.getByRole("button", { name: "Set stickyTop to 250" }).click();
       await scrollTo(page, 3000);
       await expectScrolledAway(page);
+      // Only the offset in force decides: the header row grows (as with a larger text), and the viewport leaves and
+      // regains a height that 48 plus the header would fit; the header still scrolls out of view
+      await headerRow(page).evaluate((cell) => {
+        cell.style.blockSize = "120px";
+      });
+      await page.setViewportSize({ width: 1280, height: 256 });
+      await expect.poll(() => page.evaluate(() => innerHeight)).toBe(256);
+      await page.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(done)),
+          ),
+      );
+      await page.setViewportSize(VIEW);
+      await scrollTo(page, 3000);
+      await expectScrolledAway(page);
+    });
+    // Both changes land before the first ResizeObserver report: the header decides afresh, so it is not stuck in
+    // between, and the effect's cleanup runs with no media query list yet
+    test("stickyHeader turned on, then stickyTop set to 250, both within one task: not stuck in between, no error", async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await start(page, "?stickyTop=48&bar");
+      const stuck = await page.evaluate(async () => {
+        const press = async (name: string): Promise<boolean> => {
+          [...document.querySelectorAll("button")]
+            .find((button) => button.textContent?.trim() === name)!
+            .click();
+          for (let turn = 0; turn < 3; turn += 1) await Promise.resolve();
+          return document.querySelector(".sdt-stuck") !== null;
+        };
+        return [
+          await press("Turn on stickyHeader"),
+          await press("Set stickyTop to 250"),
+        ];
+      });
+      expect(stuck).toEqual([false, false]);
+      await expect(page.locator("table.sdt-sticky-header")).toHaveCount(1);
+      await scrollTo(page, 3000);
+      await expectScrolledAway(page);
+      expect(errors).toEqual([]);
     });
   });
 
