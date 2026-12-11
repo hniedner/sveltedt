@@ -5118,9 +5118,10 @@ the drag MUST clear both marks and the line.
 
   Stated limits: the scroll row covers the table's region; a scroll of the page under a still pointer moves the mark
   at the next pointer move, since the table holds no listener on the window (FOOT-02). A landing edge scrolled out of
-  the region's view is not brought into view (#800). A `transform: scale()` or `zoom` on an ancestor of the table
-  places the line off by its factor. The cursor row reads the grip's
-  computed value; the cursor a user sees over other cells while the grip holds the pointer is the engine's choice.
+  the region's view is not brought into view (#800). A layout change under a still pointer (a new state or new rows
+  during the drag) moves the line at the next pointer move. A `transform: scale()` or `zoom` on an ancestor of the
+  table places the line off by its factor. The cursor row reads the grip's computed value; the cursor a user sees
+  over other cells while the grip holds the pointer is the engine's choice.
 - Reason: a drag that shows nothing until the application applies the order looks broken, and a touch user has no
   cursor to see what moves (PRD-B11 (b)); the landing edge, not a box around the target, tells the user which side of
   it the column goes, since COL-14 places it after a column it moves past and before one it moves back over. Grids

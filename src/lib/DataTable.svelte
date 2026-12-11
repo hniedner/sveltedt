@@ -712,14 +712,12 @@ The data table. Its props are {@link DataTableProps}.
   let detailsHead = $state<HTMLTableCellElement | null>(null);
   let cancelButton = $state<HTMLButtonElement | null>(null);
   // The column whose header cell holds the landing mark (markOf), while one does: the drop line shows exactly then
-  // (COL-39). A new state or new rows during the drag lay the table out again, so they place it again
+  // (COL-39)
   const landing = $derived(
     drag === null || drag.over === drag.id ? null : drag.over,
   );
   let line = $state<HTMLDivElement | null>(null);
   $effect(() => {
-    void columnState;
-    void rows;
     if (line && landing !== null && table)
       placeLine(line, table, markOf(landing) === "end");
   });
