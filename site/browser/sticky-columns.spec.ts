@@ -558,14 +558,20 @@ test.describe("STK-17, a sticky column's cells paint over the cells that scroll 
   }) => {
     await start(page, "?select&detail&footer");
     await expect(page.locator("tfoot td")).toHaveCount(5);
-    const sticky = await page
+    // Each sticky cell by its section and class, so a failure names it
+    const { cells, sticky } = await page
       .locator("th, td")
-      .evaluateAll(
-        (cells) =>
-          cells.filter((cell) => getComputedStyle(cell).position === "sticky")
-            .length,
-      );
-    expect(sticky).toBe(0);
+      .evaluateAll((all) => ({
+        cells: all.length,
+        sticky: all
+          .filter((cell) => getComputedStyle(cell).position === "sticky")
+          .map(
+            (cell) =>
+              `${cell.closest("thead, tbody, tfoot")?.tagName} ${cell.className}`,
+          ),
+      }));
+    expect(cells, "could not check: no cell").toBeGreaterThan(5);
+    expect(sticky).toEqual([]);
   });
 });
 
