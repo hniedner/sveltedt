@@ -626,6 +626,8 @@ The data table. Its props are {@link DataTableProps}.
   const view = new TableView(
     () => pending,
     () => region,
+    // Held by STK-08 (sticky-focus.spec.ts) and STK-09 (sticky.spec.ts), which Stryker's runner does not run
+    // Stryker disable next-line ArrowFunction: see above
     () => flow,
   );
   // The header sticks only while `stickyTop` plus its height is at most 30 % of the viewport's height (STK-04): an
@@ -642,7 +644,11 @@ The data table. Its props are {@link DataTableProps}.
   $effect(() => {
     const row = headRow;
     const offset = top;
+    // Made false, `!flow || !row` is held by STK-04 (sticky.spec.ts). Its `&&` is equivalent in output (`row` exists
+    // whenever `flow` holds, `stuck` needs `flow`; a plant failed no sticky row in three engines) but not in work: a
+    // table without `stickyHeader` would run the observer and media query for nothing. Vitest kills the line's others
     if (
+      // Stryker disable next-line ConditionalExpression,LogicalOperator: see above
       !flow ||
       !row ||
       typeof ResizeObserver === "undefined" ||
@@ -679,20 +685,24 @@ The data table. Its props are {@link DataTableProps}.
       fits = false;
     };
   });
+  // `false` is held by STK-01, STK-04, STK-16 (sticky.spec.ts), STK-08 (sticky-focus.spec.ts) and STK-17
+  // (sticky-columns.spec.ts); `true` and `||` are killed by vitest
+  // Stryker disable next-line ConditionalExpression: see above
   const stuck = $derived(flow && fits);
   // The offset goes through the CSSOM, as a strict policy refuses a style attribute; no custom property, which would be
   // a token of the stylesheet. Without `stuck` the header is not positioned, so the offset does nothing.
   //
   // Setting the offset is held by STK-01's rows (sticky.spec.ts); the mutant turning `!flow` into `flow` is killed by
-  // vitest rows. The cleanup's `removeProperty` is equivalent: a header that is not stuck is not positioned, so a
-  // `top` left on it does nothing (a plant without the cleanup failed no sticky.spec.ts row)
+  // vitest rows. Emptied, or with its guard made true, the effect is held by the rows that hold `stuck` above; the
+  // guard's `&&` by STK-01's application-rule row; the guard made false is killed by vitest. No row yet turns
+  // `stickyHeader` off under an application rule, so the cleanup's mutants survive (#801)
+  // Stryker disable next-line BlockStatement: see above
   $effect(() => {
     const head = thead;
-    // Stryker disable next-line BooleanLiteral: see above
+    // Stryker disable next-line BooleanLiteral,ConditionalExpression,LogicalOperator: see above
     if (!flow || !head) return;
     // Stryker disable next-line StringLiteral,CallExpression: see above
     head.style.setProperty("top", `${String(top)}px`);
-    // Stryker disable next-line ArrowFunction,StringLiteral: see above
     return () => head.style.removeProperty("top");
   });
   // The callback of "Cancel" while it is shown (STATE-17), nothing otherwise; the markup reads it through shownCancel
