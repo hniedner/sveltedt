@@ -16,9 +16,9 @@ concurrency:
 jobs:
   mutation:
     runs-on: ubuntu-latest
-    # The first run took 46 minutes (2026-12-06, #483); the runs of 2026-12-07 and 12-08 took 54 to 72, and the run
-    # before 0.12.0 hit 90 minutes and was cancelled (run 48479039014), so the limit is twice the longest finished run
-    timeout-minutes: 150
+    # The limit is twice the longest finished run: the first run took 46 minutes (2026-12-06, #483), later ones up to
+    # 140 (the 0.12.0 run, 48491043725), so 300. Stryker stops 18 minutes earlier, leaving the job time to upload
+    timeout-minutes: 300
     permissions:
       contents: read
     steps:
@@ -32,8 +32,13 @@ jobs:
           cache: pnpm
       - name: Install the locked development dependencies
         run: pnpm install --frozen-lockfile
+      # At its limit, timeout sends SIGTERM straight to Stryker (the .bin shim execs node; no pnpm in between), whose
+      # exit handler writes the mutants tested so far to the incremental file, in mutation.json's schema (#851). The
+      # file is absent on a fresh checkout, so every run mutates everything
       - name: Run StrykerJS
-        run: pnpm exec stryker run
+        run: >-
+          timeout --signal=TERM --kill-after=2m 280m node_modules/.bin/stryker run --incremental --incrementalFile
+          reports/mutation/partial.json
       - name: Upload the report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -43,9 +48,10 @@ jobs:
           if-no-files-found: warn
 
   # The issue scope sits in this job only (SUP-03 of spec/release.md): it runs no dependency code, only gh and jq on the
-  # report the mutation job uploaded.
+  # report the mutation job uploaded. It also runs when the mutation job failed, as at its time limit.
   survivors:
     needs: mutation
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -62,20 +68,39 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Mutation survivors"
+          full=reports/mutation/mutation.json
+          partial=reports/mutation/partial.json
+          # A run stopped at its time limit leaves only the partial report: it adds a comment, never replaces the body
+          # (the files it did not reach keep their entries) and never closes the issue.
+          if [ -f "${full}" ]; then report="${full}"
+          elif [ -f "${partial}" ]; then report="${partial}"
+          else echo "::error::no mutation report: neither ${full} nor ${partial} exists"; exit 1; fi
           # The report was written where dependency code ran: only entries of the expected form reach the issue text.
           survivors="$(jq -r '.files | to_entries[] | .key as $f | .value.mutants[]
             | select(.status == "Survived" or .status == "NoCoverage")
             | if ($f | test("^src/lib/[A-Za-z0-9._/-]+$")) and (.mutatorName | type == "string" and test("^[A-Za-z]+$"))
                 and (.location.start.line | type == "number")
               then "- `\($f):\(.location.start.line)` \(.mutatorName) (\(.status))"
-              else "- an entry in an unexpected form: see the report artifact" end' reports/mutation/mutation.json)"
+              else "- an entry in an unexpected form: see the report artifact" end' "${report}")"
           open="$(gh issue list --state open --author app/github-actions --search "in:title \"${title}\"" --json number,title \
             --jq "map(select(.title == \"${title}\")) | .[0].number // empty")"
+          if [ "${report}" = "${partial}" ]; then
+            tested="$(jq '[.files[].mutants[]] | length' "${partial}")"
+            text="$(printf 'Partial run %s (G8), stopped at its time limit; mutants tested before the run stopped: %s' \
+              "${RUN_URL}" "${tested}")"
+            if [ -z "${survivors}" ]; then text="${text}; none survived."
+            else text="$(printf '%s. Survived or uncovered so far:\n\n%s\n' "${text}" "${survivors}")"; fi
+            text="${text:0:60000}"
+            if [ -n "${open}" ]; then gh issue comment "${open}" --body "${text}"
+            elif [ -n "${survivors}" ]; then gh issue create --title "${title}" --body "${text}"
+            else echo "${text}"; fi
+            exit 0
+          fi
           if [ -z "${survivors}" ]; then
             if [ -n "${open}" ]; then gh issue close "${open}" --comment "No survivor in ${RUN_URL}."; fi
             exit 0
           fi
-          body="$(printf 'Survived or uncovered mutants of the weekly run %s (G8). Kill each with a test, or name it equivalent in the review of the fix.\n\n%s\n' "${RUN_URL}" "${survivors}")"
+          body="$(printf 'Survived or uncovered mutants of the run %s (G8). Kill each with a test, or name it equivalent in the review of the fix.\n\n%s\n' "${RUN_URL}" "${survivors}")"
           body="${body:0:60000}"
           if [ -n "${open}" ]; then
             gh issue edit "${open}" --body "${body}"

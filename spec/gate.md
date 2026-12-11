@@ -93,7 +93,8 @@ request.
 - Examples (read from `stryker.config.mjs` and `.github/workflows/mutation.yml`): the mutate globs are
   `src/lib/**/*.ts` and `src/lib/**/*.svelte` without `src/lib/**/*.test.ts`; the workflow runs on a weekly
   `schedule` and on `workflow_dispatch`, and on no pull request; its survivors job reads the report's `Survived` and
-  `NoCoverage` mutants into the issue titled "Mutation survivors".
+  `NoCoverage` mutants into the issue titled "Mutation survivors"; a run stopped at its time limit adds a comment
+  to that issue with the survivors found so far and the number of mutants it tested, and closes nothing.
 - Reason: a test that cannot fail proves nothing, and a weekly run of the whole library finds the survivors a
   per-change run would, at no cost to each change (owner, 2026-12-01).
 - Layer: static check.
