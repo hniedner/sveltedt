@@ -11,9 +11,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
-# Each job's limit only ends a hung run: at least twice its longest finished run, in whole minutes, over the 40 runs
-# of this workflow on 2026-12-11 (MEASURED from the jobs API's start and end times; run ids at each limit). A limit
-# within a few minutes of normal runs turned the required gate red on a slow macOS runner (webkit-macos, #848).
+# A job limit only ends a hung run. A limit with a run id above it is twice that job's longest finished run, rounded up
+# to whole minutes, over the latest 40 runs of this workflow on 2026-12-11 (MEASURED from the jobs API's start and end
+# times). A limit within a few minutes of normal runs turned the required gate red on a slow macOS runner (#848).
 jobs:
   static:
     runs-on: ubuntu-latest
@@ -127,7 +127,7 @@ jobs:
       matrix:
         engine: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
-    # The slowest engine: Firefox 22m46, run 48888404189 (WebKit 19m17, Chromium 14m19)
+    # The slowest engine: Firefox 22m46, run 48888404189 (the others' longest: WebKit 19m17, Chromium 14m19)
     timeout-minutes: 46
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
