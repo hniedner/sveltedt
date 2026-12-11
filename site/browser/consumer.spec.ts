@@ -1676,18 +1676,13 @@ test.describe("STK-10", () => {
     });
     await page.goto(`${base}/sticky${query}`);
     await hydrated(page);
-    // A constructed style sheet, which a policy without 'unsafe-inline' (the production server's) lets in
-    if (css)
-      await page.evaluate((text) => {
-        const sheet = new CSSStyleSheet();
-        sheet.replaceSync(text);
-        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-      }, css);
+    if (css) await page.addStyleTag({ content: css });
+    // Precondition: the policy let the style in, or a "none" row would pass for the wrong reason
     expect(
       await page.evaluate(
         () => (window as unknown as { __csp: string[] }).__csp,
       ),
-      "a policy violation while /sticky loads and hydrates (a constructed sheet raises none)",
+      "the page's policy blocked the test's style",
     ).toEqual([]);
     await page.getByRole("button", { name: "Mount" }).click();
     await expect(table(page)).toBeVisible();
@@ -1721,10 +1716,16 @@ test.describe("STK-10", () => {
       expect(seen).toEqual([]);
     });
 
+  // The production server's policy refuses a style element: the rule goes into the app's own stylesheet
   test("on, #wrap { overflow: hidden }, the production build: no warning", async ({
     page,
   }) => {
-    const { seen } = await open(page, "#wrap { overflow: hidden }", "", PROD);
+    await page.route("**/_app/immutable/assets/*.css", async (route) => {
+      const answer = await route.fetch();
+      const body = `${await answer.text()}\n#wrap { overflow: hidden }`;
+      await route.fulfill({ response: answer, body });
+    });
+    const { seen } = await open(page, "", "", PROD);
     expect(seen).toEqual([]);
   });
 
