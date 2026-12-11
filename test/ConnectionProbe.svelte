@@ -78,21 +78,11 @@
 </script>
 
 <DataTable
-  rows={connection.table.rows}
+  {...connection.table}
   {columns}
   {getRowId}
   caption="Rows"
   regionLabel="Rows table"
-  status={connection.table.status}
-  busy={connection.table.busy}
-  sort={connection.table.sort}
-  onsort={connection.table.onsort}
-  filters={connection.table.filters}
-  onfilters={connection.table.onfilters}
-  search={connection.table.search}
-  onsearch={connection.table.onsearch}
-  oncancel={connection.table.oncancel}
-  onretry={connection.table.onretry}
 />
 {#if connection.pager}
   <Pagination
