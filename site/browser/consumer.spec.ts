@@ -1631,8 +1631,9 @@ test("ROWS-04: the production /theme?rows=1000 holds its 1000 rows in the server
   await expect(page.locator("tbody tr")).toHaveCount(1000);
 });
 
-// STK-10 of spec/table.md, in the Tailwind 4 app's development server (where esm-env's DEV is true): the /sticky route
-// mounts its table in main > div#wrap.card only when "Mount" is pressed, so the styles a row names are in place first.
+// STK-10 of spec/table.md, in the Tailwind 4 app's development server (esm-env's DEV true; one row in its production
+// server, DEV false): the /sticky route mounts its table in main > div#wrap.card only when "Mount" is pressed, so the
+// styles a row names are in place first.
 // A warning is a console.warn call; the page's console is read over the whole test, so a second warning is seen too.
 const WARNING = (name: string) =>
   `SvelteDT: the sticky header cannot stick inside ${name}, whose overflow is not visible or clip.`;

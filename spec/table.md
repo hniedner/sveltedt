@@ -5483,7 +5483,7 @@ without `stickyHeader`, it MUST NOT warn.
   (`vite dev`, where `esm-env`'s `DEV` is true, as an adopter meets the warning), on its route `/sticky`, which mounts
   the table only when "Mount" is pressed, so the test's styles are in place before the check runs; the route offers
   "Toggle stickyHeader", a sortable Name, a pager and "New rows". The first row going green shows that `DEV` is true
-  there.
+  there. One row runs under the app's production server, where `DEV` is false.
 - Traces: PRD-B14, PRD-D3.
 
 **STK-16** With `stickyHeader`, while the header row is stuck, it MUST paint over the body rows that scroll under it,
