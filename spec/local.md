@@ -723,7 +723,7 @@ answers each change at once, through `createLocalQuery`, with the props of `Data
 reads `columns`, `locale` and `query` once, at creation; `onerror` at each failure. `rows` is a function returning the list:
 the wrapper calls it at creation and again whenever what it reads changes, before the page updates; a page whose rows
 come from a `load` function or a prop passes `() => data.rows`. It returns `{ table, pager }`: `table` holds `rows`,
-`status`, `busy`, `searchDelay`, `sort`, `filters`, `search` and the intents `onsort`, `onfilters`, `onsearch` and
+`status`, `busy`, `searchDelay`, `sort`, `filters`, `search`, `pageInfo` (LOCAL-57) and the intents `onsort`, `onfilters`, `onsearch` and
 `onreset`; `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and
 `onsize`, or is `undefined`; and `query`, which reads the query held and takes a written one (LOCAL-52 to
 LOCAL-56). A **failure** is anything `createLocalQuery` or `rows` throws.
@@ -789,11 +789,10 @@ holding the first row shown; a reset restores the initial sort and clears the fi
   the query function's: each column at most once), as the connection helper's does for its own (CONN-54, which takes
   a sort naming a column twice). Stated limit, as the connection helper's: an initial sort of its type that the rows
   cannot answer (an id the map lacks, a column no sort orders) is restored by a reset and refused again.
-  On "page 2" the live count reads "10 rows displayed" before and after: a page change that keeps the count is not
-  announced (A11Y-05 announces the count, not the page; the source never sets `busy`). Stated limit, in
-  `docs/features.md`. From R's first page, `{ limit: 10 }`, the search "r1" and the text filter id "r1" (each: r1 and
-  r10 to r18, "Showing 1 to 10 of 11 rows (filtered from 25 total rows)") empty the live count at once and show "10
-  rows displayed" again 400 ms later (A11Y-05).
+  On "page 2" the live count empties at once and reads "Showing 11 to 20 of 25 rows" 400 ms later: the probe spreads
+  `table`, which gives `pageInfo` (LOCAL-57, A11Y-53), so a page change that keeps the count is announced too. From
+  R's first page, `{ limit: 10 }`, the search "r1" and the text filter id "r1" (each: r1 and r10 to r18, "Showing 1
+  to 10 of 11 rows (filtered from 25 total rows)") empty the live count at once and show that line 400 ms later.
 - Reason: one set of query rules for every helper (PRD-B21: "the same table props, pager props and query").
 - Layer: component.
 - Traces: PRD-B21.
@@ -1038,6 +1037,15 @@ names each column at most once), no query equals it.
 - Layer: component.
 - Traces: PRD-B21.
 
+**LOCAL-57** `table.pageInfo` MUST hold `pager`'s `offset`, `limit`, `total` and `unfilteredTotal`, and be
+`undefined` while `pager` is.
+- Example (from R, `{ limit: 10 }`, in order; offset, limit, total, unfilteredTotal): creation 0, 10, 25, 25; page 3
+  20, 10, 25, 25; size 25 0, 25, 25, 25; sort id descending the same; search "r1" 0, 25, 11, 25; text filter id "r19"
+  0, 25, 1, 25; `query = { limit: 5, offset: 5 }` 5, 5, 25, 25; then `rows` throws: `undefined`.
+- Reason: a table spread from the source's props says where its rows stand, as its pager does (A11Y-53).
+- Layer: component.
+- Traces: PRD-B21.
+
 ## 8. Time budgets at 10,000 rows (LOCAL, milestone 10)
 
 These statements add no option. The **local reference page** is the test site's `budget-local.html` (PRD-P4): the
@@ -1215,12 +1223,13 @@ of those that pass.
 | LOCAL-54 | PRD-B21 |
 | LOCAL-55 | PRD-B21 |
 | LOCAL-56 | PRD-B21 |
+| LOCAL-57 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-56 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-57 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |

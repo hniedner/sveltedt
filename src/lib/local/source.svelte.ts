@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 import type {
   DataTableFilterState,
+  DataTablePageInfo,
   DataTableQuery,
   DataTableQueryProps,
   DataTableSortEntry,
@@ -51,6 +52,8 @@ export interface LocalSource<Row> {
     readonly busy: false;
     /** A search applies as the user types. */
     readonly searchDelay: 0;
+    /** `pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is. */
+    readonly pageInfo: DataTablePageInfo | undefined;
   };
   /**
    * The props of `Pagination` once a query is answered; `undefined` while the source has failed, at any time (the
@@ -218,6 +221,14 @@ export function createLocalSource<Row = unknown>(
     const next = got;
     untrack(() => adopt(next));
   });
+  // Where the page shown stands: the pager's numbers, which the table's `pageInfo` gives too (LOCAL-57)
+  const position = (): Required<DataTablePageInfo> | undefined =>
+    page && {
+      offset: held.offset,
+      limit: held.limit,
+      total: page.total,
+      unfilteredTotal: page.unfilteredTotal,
+    };
   return {
     table: {
       get rows() {
@@ -228,6 +239,9 @@ export function createLocalSource<Row = unknown>(
       },
       busy: false,
       searchDelay: 0,
+      get pageInfo() {
+        return position();
+      },
       get sort() {
         return held.sort;
       },
@@ -261,12 +275,10 @@ export function createLocalSource<Row = unknown>(
       });
     },
     get pager() {
+      const at = position();
       return (
-        page && {
-          offset: held.offset,
-          limit: held.limit,
-          total: page.total,
-          unfilteredTotal: page.unfilteredTotal,
+        at && {
+          ...at,
           onpage: (offset: number) => apply({ kind: "page", offset }),
           onsize: (limit: number) => apply({ kind: "size", limit }),
         }
