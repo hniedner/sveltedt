@@ -474,10 +474,13 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
         .getByRole("region")
         .evaluate((el) => [el.scrollWidth, el.scrollHeight]);
     const before = await size();
+    const [table, region] = await page
+      .getByRole("region")
+      .evaluate((el) => [el.firstElementChild!.clientWidth, el.clientWidth]);
     expect(
-      await page.getByRole("region").evaluate((el) => el.clientWidth),
+      table,
       "could not check: the table does not fill the region",
-    ).toBeLessThanOrEqual(before[0]);
+    ).toBeGreaterThanOrEqual(region - 1);
     const drag = await beginDrag(page, gripOf(page, "Name"));
     await drag.moveTo(await centreOf(headerOf(page, "Date")));
     await expectLine(page, headerOf(page, "Date"), "right");
