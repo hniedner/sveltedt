@@ -1682,12 +1682,11 @@ test.describe("STK-10", () => {
         sheet.replaceSync(text);
         document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
       }, css);
-    // Precondition: the policy let the style in, or a "none" row would pass for the wrong reason
     expect(
       await page.evaluate(
         () => (window as unknown as { __csp: string[] }).__csp,
       ),
-      "the page's policy blocked the test's style",
+      "a policy violation while /sticky loads and hydrates (a constructed sheet raises none)",
     ).toEqual([]);
     await page.getByRole("button", { name: "Mount" }).click();
     await expect(table(page)).toBeVisible();
@@ -1721,7 +1720,6 @@ test.describe("STK-10", () => {
       expect(seen).toEqual([]);
     });
 
-  // In the production server the check must not run: its text is absent there (CON-14), so a warning would be empty
   test("on, #wrap { overflow: hidden }, the production build: no warning", async ({
     page,
   }) => {
