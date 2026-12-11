@@ -16,7 +16,10 @@ concurrency:
 jobs:
   # The run in shards of whole files, one list for the matrix and the survivors job (#852). Balanced by the tests each
   # file's mutants ran in the 0.13.0 run (48636985450; 319.6k in all): DataTable.svelte 97.7k alone; validate.ts and
-  # filters.ts 75.3k; messages.ts, local/query.ts and view.svelte.ts 71.6k; the rest 75.0k. `rest` is built here: the
+  # filters.ts 75.3k; messages.ts, local/query.ts and view.svelte.ts 71.6k; the rest 75.0k. The first sharded run
+  # (0.14.0, 48874410805) took 49.5 minutes of Stryker for datatable, 24.0 for validate, 16.8 for messages-query and
+  # 54.2 for rest, whose 84.9k tests held HeaderCell.svelte's 21.3k: so HeaderCell.svelte moved to messages-query
+  # (by its share of the tests about 13.6 minutes, which leaves datatable the longest shard). `rest` is built here: the
   # base globs of stryker.config.mjs minus every file named above, so a new library file lands there. Patterns are
   # comma-separated (Stryker splits --mutate on commas and it replaces the config's list).
   shards:
@@ -33,7 +36,7 @@ jobs:
             [{"name": "datatable", "mutate": "src/lib/DataTable.svelte"},
             {"name": "validate", "mutate": "src/lib/validate.ts,src/lib/filters.ts"},
             {"name": "messages-query",
-            "mutate": "src/lib/messages.ts,src/lib/local/query.ts,src/lib/view.svelte.ts"}]
+            "mutate": "src/lib/messages.ts,src/lib/local/query.ts,src/lib/view.svelte.ts,src/lib/parts/HeaderCell.svelte"}]
         run: |
           list="$(jq -c --arg base "${BASE}" \
             '. + [{name: "rest", mutate: ([$base] + [.[].mutate | split(",")[] | "!" + .] | join(","))}]' \
