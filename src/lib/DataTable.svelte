@@ -1039,7 +1039,11 @@ The data table. Its props are {@link DataTableProps}.
         <thead bind:this={thead}>
           <tr class="sdt-head-row" bind:this={headRow}>
             {#if selection}<th
-                class={["sdt-th sdt-control", stickyCount > 0 && "sdt-sticky"]}
+                class={[
+                  // Stryker disable next-line StringLiteral: held by SEL-14 (select.spec.ts), THEME-59 (look.spec.ts)
+                  "sdt-th sdt-control",
+                  stickyCount > 0 && "sdt-sticky",
+                ]}
                 scope="col"
                 bind:this={boxHead}
               >
@@ -1056,7 +1060,14 @@ The data table. Its props are {@link DataTableProps}.
                 </label>
               </th>{/if}
             {#if detail}<th
-                class={["sdt-th sdt-control", stickyCount > 0 && "sdt-sticky"]}
+                class={[
+                  // Stryker disable next-line StringLiteral: held by THEME-59 (look.spec.ts)
+                  "sdt-th sdt-control",
+                  // Held by STK-03, STK-17 and STK-19 (sticky-columns.spec.ts); `all` names the ConditionalExpression,
+                  // EqualityOperator, LogicalOperator and StringLiteral mutants measured on the line, too long to list
+                  // Stryker disable next-line all: see above
+                  stickyCount > 0 && "sdt-sticky",
+                ]}
                 scope="col"
                 bind:this={detailsHead}
               >
@@ -1071,7 +1082,10 @@ The data table. Its props are {@link DataTableProps}.
                 onkeydown={holdShift}
                 onblur={() => (keyShift = null)}
                 onpress={(event: MouseEvent) => press(column, event)}
-                grip={oncolumnstate && column.sticky !== true
+                grip={oncolumnstate &&
+                // Held by STK-07 (sticky-columns.spec.ts)
+                // Stryker disable next-line ConditionalExpression,BooleanLiteral: see above
+                column.sticky !== true
                   ? grip
                   : undefined}
                 mark={markOf(column.id)}
@@ -1107,12 +1121,15 @@ The data table. Its props are {@link DataTableProps}.
               <tr
                 class={[
                   "sdt-row",
+                  // Stryker disable next-line StringLiteral: held by THEME-41 (order-column.spec.ts)
                   shown && "sdt-selected",
                   rowClass?.({ row }),
                 ]}
               >
                 {#if selection}<td
                     class={[
+                      // Held by SEL-12, SEL-14, CHILD-19 and CHILD-20 (select.spec.ts)
+                      // Stryker disable next-line StringLiteral: see above
                       "sdt-cell sdt-control",
                       stickyCount > 0 && "sdt-sticky",
                     ]}
@@ -1131,6 +1148,10 @@ The data table. Its props are {@link DataTableProps}.
                 {#if detail}<td
                     class={[
                       "sdt-cell sdt-control",
+                      // Held by STK-03 and STK-17 (sticky-columns.spec.ts); `all` names the StringLiteral,
+                      // ConditionalExpression, EqualityOperator and LogicalOperator mutants measured on the line, too
+                      // long to list there
+                      // Stryker disable next-line all: see above
                       stickyCount > 0 && "sdt-sticky",
                     ]}
                   >
@@ -1209,9 +1230,20 @@ The data table. Its props are {@link DataTableProps}.
              sdt-row and no sdt-cell, which mark the body (PRD-K3). In every status (FTR-07) -->
         {#if footed}<tfoot>
             <tr>
-              {#if selection}<td class={[stickyCount > 0 && "sdt-sticky"]}
+              {#if selection}<td
+                  class={[
+                    // Held by STK-17 and STK-19 (sticky-columns.spec.ts); `all` names the ConditionalExpression,
+                    // EqualityOperator, LogicalOperator and StringLiteral mutants on the line, too long to list
+                    // Stryker disable next-line all: see above
+                    stickyCount > 0 && "sdt-sticky",
+                  ]}
                 ></td>{/if}
-              {#if detail}<td class={[stickyCount > 0 && "sdt-sticky"]}
+              {#if detail}<td
+                  class={[
+                    // Held by STK-17 and STK-19 (sticky-columns.spec.ts), as the box column's footer cell above
+                    // Stryker disable next-line all: see above
+                    stickyCount > 0 && "sdt-sticky",
+                  ]}
                 ></td>{/if}
               {#each shownColumns as column (column.id)}
                 <td
