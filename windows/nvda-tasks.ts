@@ -418,3 +418,40 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     await keepLog(nvda, browser, testInfo, rows);
   }
 });
+
+test("a local source: a sort that keeps the line, then a page change", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  try {
+    await open(page, nvda, "/local.html", rows, testInfo);
+    // The skip link, rows per page, search, Reset table, Columns, then the Name sort button
+    for (let i = 0; i < 6; i++) await nvda.press("Tab");
+    // The mount's line is never spoken (A11Y-05), so hearing it after the sort is the sort's announcement
+    await nvda.press("Enter");
+    check(rows, "N20", await nvda.lastSpokenPhrase());
+    // The press reached the button: a lost key and a silent table both leave the capture without the line
+    await expect
+      .soft(
+        page.getByRole("columnheader", { name: "Name" }),
+        "N20: the press sorted by Name",
+      )
+      .toHaveAttribute("aria-sort", "ascending");
+    // Filter Name, Region, Filter Region, Amount, First page, Previous page, Page 1, then Page 2
+    for (let i = 0; i < 8; i++) await nvda.press("Tab");
+    await nvda.press("Enter");
+    check(rows, "N21", await nvda.lastSpokenPhrase());
+    await expect
+      .soft(
+        page.getByRole("button", { name: "Page 2" }),
+        "N21: the press showed page 2",
+      )
+      .toHaveAttribute("aria-current", "page");
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.local);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
