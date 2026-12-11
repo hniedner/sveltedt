@@ -172,7 +172,7 @@ test.describe("STK-04, the header is sticky only while stickyTop plus its height
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await start(page, "?stickyTop=48&bar");
-      const stuck = await page.evaluate(async () => {
+      const states = await page.evaluate(async () => {
         // After each press: whether the table is in sticky-header mode (the flush ran) and whether it is stuck
         const press = async (name: string): Promise<boolean[]> => {
           const button = [...document.querySelectorAll("button")].find(
@@ -190,7 +190,7 @@ test.describe("STK-04, the header is sticky only while stickyTop plus its height
           await press("Set stickyTop to 250"),
         ];
       });
-      expect(stuck).toEqual([
+      expect(states).toEqual([
         [true, false],
         [true, false],
       ]);

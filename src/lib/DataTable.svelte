@@ -651,9 +651,9 @@ The data table. Its props are {@link DataTableProps}.
       return;
     let list: MediaQueryList | null = null;
     // Runs only once `watch` has set a list
-    // The browser rows kill the mutants disabled in this effect, the jsdom stubs do not: the answer, its query and its
-    // first reading are held by STK-01 and STK-04's rows (sticky.spec.ts), and so are the cleanup's disconnect, its
-    // `?.` and its `false` (the offset-change rows)
+    // Stryker's runner has no browser, so the mutants disabled in this effect survive there; the browser rows kill
+    // them: the answer, its query and its first reading are held by STK-01 and STK-04's rows (sticky.spec.ts), and so
+    // are the cleanup's disconnect, its `?.` and its `false` (the offset-change rows)
     // Stryker disable next-line BlockStatement: see above
     const update = (): void => {
       fits = (list as MediaQueryList).matches;
@@ -683,9 +683,9 @@ The data table. Its props are {@link DataTableProps}.
   // The offset goes through the CSSOM, as a strict policy refuses a style attribute; no custom property, which would be
   // a token of the stylesheet. Without `stuck` the header is not positioned, so the offset does nothing.
   //
-  // Setting the offset is held by STK-01's rows (sticky.spec.ts); `!flow` made `flow` is killed by vitest rows. The
-  // cleanup's `removeProperty` is equivalent: a header that is not stuck is not positioned, so a `top` left on it does
-  // nothing (a plant without the cleanup failed no sticky.spec.ts row)
+  // Setting the offset is held by STK-01's rows (sticky.spec.ts); the mutant turning `!flow` into `flow` is killed by
+  // vitest rows. The cleanup's `removeProperty` is equivalent: a header that is not stuck is not positioned, so a
+  // `top` left on it does nothing (a plant without the cleanup failed no sticky.spec.ts row)
   $effect(() => {
     const head = thead;
     // Stryker disable next-line BooleanLiteral: see above
