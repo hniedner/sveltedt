@@ -101,7 +101,7 @@ test.describe("STK-01, the header row stays at stickyTop while the document scro
     await expectScrolledAway(page);
   });
 
-  // The rule is appended to site/public/sticky-app.css, which sticky.html loads before the package's stylesheet
+  // The test adds the rule to the served sticky-app.css, which sticky.html loads before the package's stylesheet
   test("without stickyHeader an application rule's top on the header is the header's top", async ({
     page,
   }) => {
@@ -113,11 +113,7 @@ test.describe("STK-01, the header row stays at stickyTop while the document scro
       });
     });
     await start(page, "");
-    await expect
-      .poll(() =>
-        page.locator("thead").evaluate((head) => getComputedStyle(head).top),
-      )
-      .toBe("64px");
+    await expect(page.locator("thead")).toHaveCSS("top", "64px");
   });
 });
 
