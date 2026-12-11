@@ -188,6 +188,11 @@ GATE-06 and GATE-07 of `spec/gate.md` state the run and the handling of its surv
 - It gates nothing. The survivors (`Survived` and `NoCoverage` mutants) are written into one open issue titled
   "Mutation survivors", which each run updates and closes when none is left. Each survivor is killed by a test, or
   named equivalent with its reason in the review of the fix.
+- Limits: the job may take 300 minutes, twice the longest finished run (140). Stryker runs under
+  `timeout --foreground` for 280 and, on its SIGTERM, writes the mutants tested so far to its incremental file
+  (`--incremental`, absent on a fresh checkout, so each run still mutates everything). The survivors job then
+  comments that partial list on the issue (opening it if none is open), with the number of mutants whose tests ran,
+  and neither replaces its body nor closes it.
 - Why not per pull request: a run of the changed lines needed its own wrapper (220 lines and 390 of tests) and job;
   the weekly run of the whole library finds the same survivors a few days later, at no cost to each change.
 
