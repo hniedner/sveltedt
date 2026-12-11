@@ -289,6 +289,11 @@ The data table. Its props are {@link DataTableProps}.
       : 0,
   );
   const stickyCount = $derived(shownPinned > 0 ? controls + shownPinned : 0);
+  // The box and details columns' cells stick while a column is sticky, and only then (STK-03, STK-17)
+  const controlSticky = $derived(stickyCount > 0 ? "sdt-sticky" : undefined);
+  // The box and details columns' header and body cells
+  const controlHead = $derived(["sdt-th sdt-control", controlSticky]);
+  const controlCell = $derived(["sdt-cell sdt-control", controlSticky]);
   // The number of cells in a row, the box and details columns' included (SEL-13, CHILD-17), which the cells that span
   // a row span (the stopped and empty rows, a detail row)
   const span = $derived(shownColumns.length + controls);
@@ -1032,7 +1037,7 @@ The data table. Its props are {@link DataTableProps}.
         <thead bind:this={thead}>
           <tr class="sdt-head-row" bind:this={headRow}>
             {#if selection}<th
-                class={["sdt-th sdt-control", stickyCount > 0 && "sdt-sticky"]}
+                class={controlHead}
                 scope="col"
                 bind:this={boxHead}
               >
@@ -1049,7 +1054,7 @@ The data table. Its props are {@link DataTableProps}.
                 </label>
               </th>{/if}
             {#if detail}<th
-                class={["sdt-th sdt-control", stickyCount > 0 && "sdt-sticky"]}
+                class={controlHead}
                 scope="col"
                 bind:this={detailsHead}
               >
@@ -1104,12 +1109,7 @@ The data table. Its props are {@link DataTableProps}.
                   rowClass?.({ row }),
                 ]}
               >
-                {#if selection}<td
-                    class={[
-                      "sdt-cell sdt-control",
-                      stickyCount > 0 && "sdt-sticky",
-                    ]}
-                  >
+                {#if selection}<td class={controlCell}>
                     <label class="sdt-box">
                       <input
                         type="checkbox"
@@ -1121,12 +1121,7 @@ The data table. Its props are {@link DataTableProps}.
                       />
                     </label>
                   </td>{/if}
-                {#if detail}<td
-                    class={[
-                      "sdt-cell sdt-control",
-                      stickyCount > 0 && "sdt-sticky",
-                    ]}
-                  >
+                {#if detail}<td class={controlCell}>
                     <button
                       type="button"
                       class="sdt-button"
@@ -1202,10 +1197,8 @@ The data table. Its props are {@link DataTableProps}.
              sdt-row and no sdt-cell, which mark the body (PRD-K3). In every status (FTR-07) -->
         {#if footed}<tfoot>
             <tr>
-              {#if selection}<td class={[stickyCount > 0 && "sdt-sticky"]}
-                ></td>{/if}
-              {#if detail}<td class={[stickyCount > 0 && "sdt-sticky"]}
-                ></td>{/if}
+              {#if selection}<td class={controlSticky}></td>{/if}
+              {#if detail}<td class={controlSticky}></td>{/if}
               {#each shownColumns as column (column.id)}
                 <td
                   class={[
