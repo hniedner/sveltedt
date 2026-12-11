@@ -1008,7 +1008,11 @@ The data table. Its props are {@link DataTableProps}.
     {#if sortSummary}<div>{sortSummary}</div>{/if}
     <div
       bind:this={region}
-      class={["sdt-region", flow && "sdt-flow"]}
+      class={[
+        "sdt-region",
+        // Stryker disable next-line StringLiteral: held in the browser by STK-09's rows (sticky.spec.ts)
+        flow && "sdt-flow",
+      ]}
       onscroll={() => grip.move(last.x, last.y)}
       role="region"
       aria-label={regionLabel}
@@ -1021,8 +1025,11 @@ The data table. Its props are {@link DataTableProps}.
           (striped ?? true) && "sdt-striped",
           (hover ?? true) && "sdt-hover",
           cellBorders && "sdt-cell-borders",
+          // Stryker disable next-line StringLiteral: held in the browser by STK-04 and STK-16 (sticky.spec.ts)
           flow && "sdt-sticky-header",
+          // Stryker disable next-line StringLiteral: held in the browser by STK-01 (sticky.spec.ts)
           stuck && "sdt-stuck",
+          // Stryker disable next-line StringLiteral: held in the browser by STK-17 (sticky-columns.spec.ts)
           stickyCount > 0 && "sdt-sticky-columns",
           density === "compact" && "sdt-compact",
         ]}

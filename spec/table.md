@@ -1783,8 +1783,8 @@ listed for it below, the computed value that the literal table of its test state
 rule below the header cells and below the last body row MUST have more contrast against the surface than the divider
 between two data rows.
 - Examples (the test runs every row on each host page of THEME-10, at a viewport 1024 px wide, in the light and the
-  dark `color-scheme`; a colour named as a mix is its computed value on a reference element of the same page, as
-  THEME-52 computes a system colour):
+  dark `color-scheme`, except the row on the sticky page, run once on that page in the light scheme; a colour named as
+  a mix is its computed value on a reference element of the same page, as THEME-52 computes a system colour):
 
   | Table | Measure | Value |
   |---|---|---|
@@ -1792,6 +1792,7 @@ between two data rows.
   | THEME-10's, 2 rows, with 12 columns whose labels are 30 characters long, at a viewport 320 px wide | the region's `scrollWidth` | more than its `clientWidth` (the region scrolls, section 5.1) |
   | THEME-10's, 2 rows | each header cell's and the last row's cells' `border-bottom-color` | `color-mix(in srgb, CanvasText 30%, Canvas)` |
   | THEME-10's, 0 rows | the empty message's cell's `border-bottom-color` | the same |
+  | the sticky page of section 14 with selection and child rows, no `stickyHeader`, no column `sticky`, its 3 columns | each header cell's `border-bottom-color`, the box and details columns' included | the header's rule |
   | THEME-10's, 2 rows | the first row's cells' `border-bottom-color` | `color-mix(in srgb, CanvasText 15%, Canvas)` |
   | THEME-10's, 1 row | the row's cells' `border-bottom-color` | the header's rule |
   | THEME-10's, 2 rows | contrast of the header cells' measured rule against `Canvas`, and of the first row's measured divider against `Canvas` | the first is the larger; `Canvas` is white in the light scheme and has a contrast above 10 against white in the dark one |
@@ -5641,19 +5642,24 @@ the region scrolls sideways.
 - Traces: PRD-B14.
 
 **STK-17** A sticky column's cells MUST paint over the cells that scroll under them, and the stuck header row over the
-sticky columns' body cells.
-- Examples (the test runs every row; 30 columns, Name and Code `sticky`, Code given a class 12rem wide so that Date's
-  content fits inside it; each Date cell holds, after its link, the positioned element "Due" of STK-16; scrolled
-  sideways until Date's left edge is at Code's; Code's inline extent is from its offset to its offset plus its width;
-  the test first asserts that Date's header cell and some "Go <row>" links lie inside it):
+sticky columns' body cells. Without a sticky column, a cell MUST NOT be sticky.
+- Examples (the test runs every row; in the first three rows, 30 columns, Name and Code `sticky`, Code given a class
+  12rem wide so that Date's content fits inside it; each Date cell holds, after its link, the positioned element "Due"
+  of STK-16; scrolled sideways until Date's left edge is at Code's; Code's inline extent is from its offset to its
+  offset plus its width; the test first asserts that Date's header cell and some "Go <row>" links lie inside it; the
+  last two rows set their own layout, with no scroll and no "Due"):
 
   | Layout | Check |
   |---|---|
   | `stickyHeader`, the window scrolled | at the centre of Date's header cell and of each "Go <row>" link and "Due" element inside Code's inline extent, the topmost element is Code's cell of that row or inside it |
   | no `stickyHeader`, the region scrolled | the same |
   | `stickyHeader`, `stickyTop` 48 with the bar, the window also scrolled down about 3000 px, to where a body row's centre lies inside the header row's box | at the centre of each Name and Code body cell whose centre lies inside the header row's box, the topmost element is the header row or inside it |
+  | 30 columns, Name and Code `sticky`, no `stickyHeader`, a footer row | the computed `background-color` of Name's and Code's header and footer cells is opaque |
+  | the 3 columns, none `sticky`, no `stickyHeader`, selection, child rows and a footer row | no cell's computed `position` is `sticky` |
 
-- Reason: a sticky column that shows the values scrolling under it cannot be read (PRD-B14, PRD-T2: opaque over rows).
+- Reason: a sticky column that shows the values scrolling under it cannot be read (PRD-B14, PRD-T2: opaque over rows);
+  a sticky cell is positioned, so without a sticky column and without `stickyHeader`, where the table is no stacking
+  context, it would paint over an application's positioned content around the table.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B14, PRD-T2.
 
