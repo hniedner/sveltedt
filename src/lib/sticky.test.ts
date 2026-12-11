@@ -277,6 +277,40 @@ describe("STK-07 in jsdom", () => {
   });
 });
 
+// @spec("STK-04")
+describe("STK-04 in an engine that lacks one of the two APIs the fit needs", () => {
+  // Each present one answers as a browser would, the media query matching: the header would stick if it were asked
+  const observer = class {
+    readonly #report: () => void;
+    constructor(report: () => void) {
+      this.#report = report;
+    }
+    observe(): void {
+      this.#report();
+    }
+    disconnect(): void {}
+  };
+  const media = () => ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  it.each([
+    ["ResizeObserver", "matchMedia", media],
+    ["matchMedia", "ResizeObserver", observer],
+  ] as const)(
+    "without %s: the table shows, its header not stuck",
+    (_, name, stub) => {
+      vi.stubGlobal(name, stub);
+      onTestFinished(() => void vi.unstubAllGlobals());
+      const { container } = mount({ stickyHeader: true, stickyTop: 48 });
+      expect(container.querySelector("table.sdt-sticky-header")).not.toBeNull();
+      expect(container.querySelector(".sdt-stuck")).toBeNull();
+      expect(errors()).toEqual([]);
+    },
+  );
+});
+
 // @spec("STK-03")
 describe("STK-03 in jsdom: the box column sticks whenever a column does", () => {
   it.each([

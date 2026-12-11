@@ -617,6 +617,10 @@ The data table. Its props are {@link DataTableProps}.
   const pending = $derived(fault === null && (status === "loading" || busy));
   // With the sticky header and valid input the region scrolls nothing and the document scrolls the table (STK-09,
   // PRD section 5.1, design D)
+  // `fault === null` made true is equivalent: with a fault there is no table, header or region for `flow` to act on
+  // (a plant failed no vitest row and no sticky, sticky-focus or slow-load.spec.ts row); the `stickyHeader === true`
+  // operand's mutants are killed by vitest rows (Stryker run on #801)
+  // Stryker disable next-line ConditionalExpression: see above
   const flow = $derived(fault === null && stickyHeader === true);
   // The slow-load state of PRD-B2
   const view = new TableView(
@@ -632,6 +636,8 @@ The data table. Its props are {@link DataTableProps}.
   let headRow = $state<HTMLTableRowElement | null>(null);
   let thead = $state<HTMLTableSectionElement | null>(null);
   let fits = $state(false);
+  // Held by STK-01, STK-04 and STK-16's rows (sticky.spec.ts), which Stryker's runner does not run
+  // Stryker disable next-line LogicalOperator: see above
   const top = $derived(stickyTop ?? 0);
   $effect(() => {
     const row = headRow;
@@ -645,32 +651,48 @@ The data table. Its props are {@link DataTableProps}.
       return;
     let list: MediaQueryList | null = null;
     // Runs only once `watch` has set a list
+    // Stryker's runner has no browser, so the mutants disabled in this effect survive there; the browser rows kill
+    // them: the answer, its query and its first reading are held by STK-01 and STK-04's rows (sticky.spec.ts), and so
+    // are the cleanup's disconnect, its `?.` and its `false` (the offset-change rows)
+    // Stryker disable next-line BlockStatement: see above
     const update = (): void => {
       fits = (list as MediaQueryList).matches;
     };
     const watch = (): void => {
       list?.removeEventListener("change", update);
       const height = row.getBoundingClientRect().height;
+      // Stryker disable next-line StringLiteral,ArithmeticOperator: see above
       list = matchMedia(`(min-height: ${String((offset + height) / 0.3)}px)`);
       list.addEventListener("change", update);
+      // Stryker disable next-line CallExpression: see above
       update();
     };
     const observer = new ResizeObserver(watch);
     observer.observe(row);
     return () => {
+      // Stryker disable next-line CallExpression: see above
       observer.disconnect();
+      // Stryker disable next-line OptionalChaining: see above
       list?.removeEventListener("change", update);
       // The next list decides afresh, so a header turned off and on again shows no frame of the old answer
+      // Stryker disable next-line BooleanLiteral: see above
       fits = false;
     };
   });
   const stuck = $derived(flow && fits);
   // The offset goes through the CSSOM, as a strict policy refuses a style attribute; no custom property, which would be
-  // a token of the stylesheet. Without `stuck` the header is not positioned, so the offset does nothing
+  // a token of the stylesheet. Without `stuck` the header is not positioned, so the offset does nothing.
+  //
+  // Setting the offset is held by STK-01's rows (sticky.spec.ts); the mutant turning `!flow` into `flow` is killed by
+  // vitest rows. The cleanup's `removeProperty` is equivalent: a header that is not stuck is not positioned, so a
+  // `top` left on it does nothing (a plant without the cleanup failed no sticky.spec.ts row)
   $effect(() => {
     const head = thead;
+    // Stryker disable next-line BooleanLiteral: see above
     if (!flow || !head) return;
+    // Stryker disable next-line StringLiteral,CallExpression: see above
     head.style.setProperty("top", `${String(top)}px`);
+    // Stryker disable next-line ArrowFunction,StringLiteral: see above
     return () => head.style.removeProperty("top");
   });
   // The callback of "Cancel" while it is shown (STATE-17), nothing otherwise; the markup reads it through shownCancel
