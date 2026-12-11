@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
+import { stickyWarning } from "./faults.ts";
 import { clearance } from "./sticky.ts";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
@@ -30,14 +31,17 @@ type Props = Partial<DataTableProps<Item>>;
 // A value the types do not allow: a cast, so the run, not the compiler, is the proof
 const cast = (value: unknown): never => value as never;
 
-function mount(props: Props = {}) {
+function mount(props: Props = {}, target?: HTMLElement) {
   return render(DataTable<Item>, {
-    rows: [r1, r2],
-    columns,
-    getRowId: ({ row }: { row: Item }) => row.id,
-    caption: "Orders",
-    regionLabel: "Orders table",
-    ...props,
+    target,
+    props: {
+      rows: [r1, r2],
+      columns,
+      getRowId: ({ row }: { row: Item }) => row.id,
+      caption: "Orders",
+      regionLabel: "Orders table",
+      ...props,
+    },
   });
 }
 
@@ -255,5 +259,96 @@ describe("STK-08 in a simulated DOM without layout (jsdom, where an adopter's un
     );
     expect(errors()).toEqual([]);
     expect(scrollBy).not.toHaveBeenCalled();
+  });
+});
+
+// @spec("STK-07")
+describe("STK-07 in jsdom", () => {
+  it("draws a sticky column given second first", () => {
+    mount({
+      columns: [
+        column("name", "Name"),
+        { ...column("code", "Code"), sticky: true },
+      ],
+    });
+    expect(
+      screen.getAllByRole("columnheader").map((cell) => cell.textContent),
+    ).toEqual(["Code", "Name"]);
+  });
+});
+
+// @spec("STK-08")
+describe("STK-08's frame in jsdom, with a recorded requestAnimationFrame", () => {
+  // The frames asked for and not yet run, by id
+  function frames() {
+    const queue = new Map<number, FrameRequestCallback>();
+    let next = 0;
+    vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => {
+      queue.set(++next, run);
+      return next;
+    });
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => queue.delete(id));
+    onTestFinished(() => void vi.unstubAllGlobals());
+    return queue;
+  }
+  const sticky = {
+    columns: [
+      { ...column("name", "Name"), sticky: true, sortable: ["asc"] as const },
+      column("code", "Code"),
+    ],
+    onsort: () => undefined,
+  };
+
+  it("a second focus in the same frame cancels the first one's frame, so one frame waits", async () => {
+    const queue = frames();
+    mount(sticky);
+    const button = screen.getByRole("button", { name: /^Name/ });
+    await fireEvent.focusIn(button);
+    await fireEvent.focusIn(button);
+    expect(queue.size).toBe(1);
+  });
+
+  // An application's control inside the table's root (a panel's, say) stays under a fault and keeps focus: its frame
+  // finds no table and does nothing
+  it("an application control in the root focused, then the input turned invalid before the frame: the frame throws nothing", async () => {
+    const queue = frames();
+    const { container, rerender } = mount(sticky);
+    const own = document.createElement("button");
+    container.querySelector(".sdt")!.append(own);
+    own.focus();
+    await rerender({ caption: "" });
+    expect(queue.size).toBe(1);
+    expect(() => {
+      for (const run of queue.values()) run(0);
+    }).not.toThrow();
+    expect(errors()).toEqual([
+      "SvelteDT: captionEmpty: Table caption must not be empty.",
+    ]);
+  });
+});
+
+// @spec("STK-10")
+describe("STK-10 in jsdom: the warning at mount", () => {
+  const WARN = stickyWarning("div#shell");
+  it.each<[string, boolean, Props, string[]]>([
+    ["names a clipping ancestor", true, { stickyHeader: true }, [WARN]],
+    [
+      "is not given without a clipping ancestor",
+      false,
+      { stickyHeader: true },
+      [],
+    ],
+    ["is not given without stickyHeader", true, {}, []],
+  ])("%s", (_, clips, props, lines) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const shell = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => {
+      shell.remove();
+      warn.mockRestore();
+    });
+    shell.id = "shell";
+    if (clips) shell.style.overflow = "hidden";
+    mount(props, shell);
+    expect(warn.mock.calls.map(([line]): unknown => line)).toEqual(lines);
   });
 });

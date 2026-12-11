@@ -103,7 +103,10 @@ describe("FOOT-02", () => {
   it("observes the sticky columns' cells while they are sticky, clears a column's offset on every cell when it is not, and no observer observes after unmount", async () => {
     try {
       const { observing } = recordMediaLists();
-      const columns = (nameSticky: boolean): DataTableProps<FootprintRow> =>
+      const columns = (
+        nameSticky: boolean,
+        codeSticky = true,
+      ): DataTableProps<FootprintRow> =>
         footprintProps({
           rows: [
             { id: "r1", name: "Beta" },
@@ -121,7 +124,7 @@ describe("FOOT-02", () => {
               id: "code",
               label: "Code",
               value: ({ row }) => row.id,
-              sticky: true,
+              sticky: codeSticky,
             },
           ],
         });
@@ -154,6 +157,10 @@ describe("FOOT-02", () => {
       expect(observing()).toBeGreaterThan(0);
       await rerender(columns(true));
       expect(offsets("name")).toEqual(["0px", "0px", "0px", "0px"]);
+      // The last sticky column goes: its cells' offsets are cleared too
+      await rerender(columns(false, false));
+      expect(offsets("name")).toEqual(["", "", "", ""]);
+      expect(offsets("code")).toEqual(["", "", "", ""]);
       unmount();
       expect(observing()).toBe(0);
     } finally {
