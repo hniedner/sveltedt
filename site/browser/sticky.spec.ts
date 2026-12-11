@@ -4,6 +4,7 @@
 // or the 320 view (320 by 256 at factor 4) of PRD section 4.3. The query turns on `stickyHeader`, sets `stickyTop`,
 // adds the bar, 30 columns, the "Due" elements and a token set; "Turn on stickyHeader" turns the prop on after the mount
 // and "Set stickyTop to 250" sets the offset to 250 after it.
+// "Turn off stickyHeader" turns the prop off again.
 import { inflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { channels } from "./colours.ts";
@@ -102,7 +103,7 @@ test.describe("STK-01, the header row stays at stickyTop while the document scro
   });
 
   // The test adds the rule to the served sticky-app.css, which sticky.html loads before the package's stylesheet
-  test("without stickyHeader an application rule's top on the header is the header's top", async ({
+  test("without stickyHeader an application rule's top on the header is the header's top, also once it is turned on and off", async ({
     page,
   }) => {
     await page.route("**/sticky-app.css", async (route) => {
@@ -112,7 +113,11 @@ test.describe("STK-01, the header row stays at stickyTop while the document scro
         body: `${await answer.text()}\n.sdt thead { position: sticky; top: 64px }`,
       });
     });
-    await start(page, "");
+    await start(page, "?stickyTop=48");
+    await expect(page.locator("thead")).toHaveCSS("top", "64px");
+    await page.getByRole("button", { name: "Turn on stickyHeader" }).click();
+    await expect(page.locator("thead")).toHaveCSS("top", "48px");
+    await page.getByRole("button", { name: "Turn off stickyHeader" }).click();
     await expect(page.locator("thead")).toHaveCSS("top", "64px");
   });
 });
