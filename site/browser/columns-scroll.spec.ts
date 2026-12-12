@@ -104,14 +104,15 @@ async function holdIn(
   );
 }
 
-// The scroller reaches `want` (its end, or 0) while the pointer is held
+// The scroller reaches `want` (its end, or 0) while the pointer is held, within 1 px: Chromium's RTL region stops at
+// -563 where scrollWidth - clientWidth is 564 (MEASURED 2026-12-11, ?many=20), a fractional range read in whole pixels
 async function expectReaches(page: Page, scroller: Scroller, want: number) {
   await expect
-    .poll(() => position(page, scroller), {
+    .poll(async () => Math.abs((await position(page, scroller)) - want), {
       message: `the ${scroller} did not scroll to ${want}`,
       timeout: 15_000,
     })
-    .toBeCloseTo(want, 0);
+    .toBeLessThanOrEqual(1);
 }
 // The scroller has moved off `from` and is not at `end` yet: the guard of a "stays" row, so a row that then reads
 // "stays" is not a row whose scroll never ran or had already stopped at the end
@@ -318,7 +319,7 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     await drag.moveTo(middle);
     await expect
       .poll(async () => Object.values(await marks(page)).sort())
-      .toEqual(["sdt-drop-end", "sdt-dragged"]);
+      .toEqual(["sdt-dragged", "sdt-drop-end"]);
     await expect(dropLine(page)).toHaveCount(1);
     await drag.moveTo({ x: right + 40, y });
     await drag.release();
@@ -398,7 +399,7 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
       // Pressed first, then the region is narrowed under the held grip: its client box (borders and a scroll bar
       // left out) becomes `free` px wide
       const drag = await beginDrag(page, gripOf(page, "Name"));
-      await region.evaluate((el, width) => {
+      await region.evaluate((el: HTMLElement, width) => {
         el.style.maxWidth = `${width + el.offsetWidth - el.clientWidth}px`;
       }, free);
       expect(
@@ -428,8 +429,10 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     const { left, right, y } = await band(page, "region");
     const from = await centreOf(gripOf(page, "Name"));
     const cdp = await context.newCDPSession(page);
-    const touch = (type: string, points: Point[]) =>
-      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+    const touch = (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      points: Point[],
+    ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
     const path = async (a: Point, b: Point) => {
       const steps = Math.max(
         1,
