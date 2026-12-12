@@ -69,6 +69,7 @@ export function fingerprint(root: string, files: Iterable<string>): string {
  * SDT_SITE_ONLY in playwright.config.ts, and diff-coverage's own browser run: SDT_SITE_DIR in site/server.ts,
  * SDT_V8_DIR in site/browser/fixture.ts, SDT_CONSUMER_SOURCE in scripts/consumer-serve.ts). `childEnv()` strips
  * them, so a child started with `env: childEnv()` never sees them; a spawn that passes no `env` inherits them.
+ * SDT_PW_WORKERS is deliberately not among them: the browser steps' Playwright must see CI's worker count (#861).
  */
 export const GATE_VARS: readonly string[] = [
   "CANARY_DIR",

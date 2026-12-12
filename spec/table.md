@@ -6295,7 +6295,7 @@ page body.
 **A11Y-44** The accessible names the component gives its own controls MUST be unique within the component.
 - Example: the table of this section's set-up, every dialog opened in turn: the names of its buttons, fields,
   checkboxes, separators and links, except those named by the application (`selection.name`, `detailName`, snippets),
-  hold no name twice.
+  hold no name twice within one role (a chooser checkbox shares its column's label with the sort button, COL-02).
 - Reason: two controls with one name cannot be told apart in a screen reader's list of controls (WCAG 2.4.6).
 - Layer: real browser (Chromium, Firefox, WebKit), since the dialogs are among them.
 - Traces: PRD-A1.
