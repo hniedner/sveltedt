@@ -7008,8 +7008,13 @@ surface, the hover surface, the sorted-column surface of its rank, the stripe an
 
 **THEME-17** For each row of the token-pair table, the example token set's colours MUST have at least the row's
 contrast, in the light and in the dark set.
-- Examples (the check reads the example token set and the token-pair table and compares the ratio unrounded; the
-  test runs every row against a canary set holding it):
+- Examples (the check reads the example token set and the token-pair table and compares the ratio unrounded, for each
+  row in each set; it reads a value written as hex (3, 4, 6 or 8 digits) or `rgb()`/`rgba()`, and any other value of a
+  token a row names is "could not check". A Background token `none` is the page, which in the example set is
+  `--sdt-surface`: the example page paints its body with it (site/src/example.css). A Foreground token `none` is the
+  browser's own colour (the focus ring, a row box): the check skips the row and names how many it skipped (stated
+  limit: measured by hand, THEME-33). No token-pair table, no set, or 0 rows compared is "could not check". The test
+  runs every row of this table against a canary set holding it):
 
   | Foreground value | Background value | Ratio asked | Result |
   |---|---|---|---|
@@ -7020,6 +7025,7 @@ contrast, in the light and in the dark set.
   | `#aaaaaa` | `#ffffff` | 3 | finding (2.32) |
   | `rgb(0 0 0 / 0.5)` | `#ffffff` | 3 | finding: a colour with alpha below 1 cannot be decided here |
   | a token the set does not define | `#ffffff` | 4.5 | could not check |
+  | `color-mix(in srgb, #000 50%, #fff)` | `#ffffff` | 3 | could not check |
 
 - Reason: A1 is claimed with the example tokens (PRD-T4); a unit check over every pair catches a bad value before any
   page renders it (PRD-A12).
