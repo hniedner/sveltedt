@@ -338,8 +338,10 @@ test.describe("VIEW-05, the list page passes striped and hover from its URL", ()
 
 // @spec("VIEW-02")
 test.describe("VIEW-02, the list page passes density, cellBorders and orderColumn from its URL", () => {
-  // The page's one column shares no edge with another, so THEME-36 draws no border there and THEME-19's padding is the
-  // compact class's: the table's classes are the only place the two variants can be told apart (as density.spec.ts)
+  // The table's classes, as VIEW-02 says: the page's one column shares no edge, so THEME-36 draws no border here;
+  // THEME-19 reads the compact padding through this page's URL. The two alerts share their text: the URL tells them
+  // apart
+  const has = (name: string) => new RegExp(`(^|\\s)${name}(\\s|$)`);
   const shows = (compact: boolean, borders: boolean) => ({ compact, borders });
   const ROWS = [
     { url: "/?density=compact", shows: shows(true, false) },
@@ -363,14 +365,12 @@ test.describe("VIEW-02, the list page passes density, cellBorders and orderColum
         return;
       }
       await expect(alert).toHaveCount(0);
-      await expect(table).toHaveClass(
-        expected.compact ? /\bsdt-compact\b/ : /^(?!.*\bsdt-compact\b)/,
-      );
-      await expect(table).toHaveClass(
-        expected.borders
-          ? /\bsdt-cell-borders\b/
-          : /^(?!.*\bsdt-cell-borders\b)/,
-      );
+      for (const [name, on] of [
+        ["sdt-compact", expected.compact],
+        ["sdt-cell-borders", expected.borders],
+      ] as const)
+        if (on) await expect(table).toHaveClass(has(name));
+        else await expect(table).not.toHaveClass(has(name));
     });
 });
 
