@@ -1540,9 +1540,10 @@ the browser's system colours and stays usable.
 
 **THEME-01** Every colour value in a declaration of the package's stylesheet MUST read a `--sdt-*` custom property whose
 fallback is a CSS system colour or a `color-mix()` in a colour space of CSS Color 5 of two operands that are each a
-system colour or `transparent` with at most one percentage, before or after it, except the keywords `inherit`,
+system colour or `transparent` with at most one percentage, before or after it, or is itself a `--sdt-*` property read
+with such a fallback, to any depth (the rule THEME-21 follows for sizes), except the keywords `inherit`,
 `currentColor` and `transparent`, a zero-width border, and declarations inside `@media (forced-colors: active)`.
-- Examples (the scan runs every row against a canary stylesheet holding it; only the last six rows pass):
+- Examples (the scan runs every row against a canary stylesheet holding it; only the last eight rows pass):
 
   | Declaration in a canary stylesheet | Result |
   |---|---|
@@ -1551,6 +1552,12 @@ system colour or `transparent` with at most one percentage, before or after it, 
   | `.sdt-x { background-image: linear-gradient(red, var(--sdt-a, Canvas)) }` (a gradient with one raw colour) | finding |
   | `.sdt-x { color: var(--sdt-text, #333) }` (fallback is not a system colour) | finding |
   | `.sdt-x { color: var(--sdt-text) }` (no fallback) | finding |
+  | `.sdt-x { color: var(--sdt-a, var(--sdt-b, #333)) }` (a nested fallback that ends in a raw colour) | finding |
+  | `.sdt-x { color: var(--sdt-a, var(--app-b, CanvasText)) }` (a nested property without the prefix) | finding |
+  | `.sdt-x { color: var(--sdt-a, var(--app-b, var(--sdt-c, Canvas))) }` (the same, an `--sdt-*` property after it) | finding |
+  | `.sdt-x { color: var(--sdt-a, var(--sdt-b)) }` (a nested property without a fallback) | finding |
+  | `.sdt-x { border: var(--sdt-a, var(--sdt-b, Canvas) #333) }` (a raw colour after the nested property) | finding |
+  | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, var(--sdt-b, Canvas))) }` (a mix with a raw operand) | finding |
   | `.sdt-x { color: var(--app-text, CanvasText) }` (not the `--sdt-` prefix) | finding |
   | `.sdt-x { color: Canvas }` (a system colour outside `forced-colors` and outside a fallback) | finding |
   | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, Canvas)) }` (a mix with a raw operand) | finding |
@@ -1559,6 +1566,8 @@ system colour or `transparent` with at most one percentage, before or after it, 
   | `.sdt-x { color: var(--sdt-text, CanvasText) }` | pass |
   | `.sdt-x { border-color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas)) }` | pass |
   | `.sdt-x { background: var(--sdt-a, color-mix(in oklab, CanvasText 4%, transparent)) }` | pass |
+  | `.sdt-x { color: var(--sdt-a, var(--sdt-b, CanvasText)) }` | pass |
+  | `.sdt-x { border: 2px dashed var(--sdt-a, var(--sdt-b, var(--sdt-c, color-mix(in srgb, CanvasText 55%, Canvas)))) }` | pass |
   | `.sdt-x { color: currentColor; border: 0 solid red }` (a keyword; a zero-width border) | pass |
   | `@media (forced-colors: active) { .sdt-x { outline-color: Highlight } }` | pass |
   | `.sdt-x { background: transparent }` | pass |

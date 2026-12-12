@@ -1,7 +1,7 @@
 // The views statements of spec/table.md section 16 on the full page (spec/site.md FULL-01): every feature on, 30 rows,
 // no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39), the focus indicator of every
 // control (A11Y-45) and the clipping check in the zoom, 320 and spacing views, loading too (A11Y-40, A11Y-41, A11Y-42,
-// A11Y-49). Right to left is rtl.spec.ts's.
+// A11Y-49); the same in the compact view of section 18 (THEME-22, THEME-42). Right to left is rtl.spec.ts's.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
 import { more, pressMore } from "./columns-page.ts";
@@ -38,6 +38,23 @@ async function openDialog(page: Page, name: (typeof DIALOGS)[number]) {
       dialog.evaluate((element) => element.contains(document.activeElement)),
     )
     .toBe(true);
+  return dialog;
+}
+
+// The chooser opened with Code's line open (COL-41), which holds the far moves and the widths. Code's, not Name's:
+// Name is sticky on this page and its line holds only Narrower and Wider
+async function codeLine(page: Page) {
+  const dialog = await openDialog(page, "Columns");
+  await pressMore(page, "Code");
+  await expect(
+    more(page, "Code"),
+    "could not check: Code's line did not open",
+  ).toHaveAttribute("aria-expanded", "true");
+  for (const name of ["Move to start Code", "Narrower Code"])
+    await expect(
+      dialog.getByRole("button", { name, exact: true }),
+      `could not check: Code's line shows no ${name}`,
+    ).toHaveCount(1);
   return dialog;
 }
 
@@ -104,24 +121,11 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
       });
 
     // The chooser's line holds more buttons (COL-41)
-    // Code's, not Name's: Name is sticky on this page and its line holds only Narrower and Wider, while Code's holds the
-    // far moves as well
     test("the dialog of Columns open with Code's line open: its controls", async ({
       page,
     }) => {
       await start(page);
-      const dialog = await openDialog(page, "Columns");
-      await pressMore(page, "Code");
-      await expect(
-        more(page, "Code"),
-        "could not check: Code's line did not open",
-      ).toHaveAttribute("aria-expanded", "true");
-      for (const name of ["Move to start Code", "Narrower Code"])
-        await expect(
-          dialog.getByRole("button", { name, exact: true }),
-          `could not check: Code's line shows no ${name}`,
-        ).toHaveCount(1);
-      expect(small(await sizes(dialog))).toEqual([]);
+      expect(small(await sizes(await codeLine(page)))).toEqual([]);
     });
 
     // A box's target is its label: a press in the label's corner, away from the box, toggles it
@@ -479,19 +483,23 @@ test.describe("A11Y-40: in the zoom view the clipping check passes", () => {
   });
 });
 
+// The table scrolls sideways inside the region, which WCAG 1.4.10 exempts; what surrounds it must not
+async function scrollsSideways(page: Page): Promise<void> {
+  expect(
+    await page
+      .locator(".sdt-region")
+      .evaluate((region) => region.scrollWidth > region.clientWidth),
+    "could not check: the table fits the 320 view",
+  ).toBe(true);
+}
+
 // @spec("A11Y-41")
 test.describe("A11Y-41: in the 320 view the clipping check passes", () => {
   test.use(NARROW);
   test("the full page with two filters applied", async ({ page }) => {
     await start(page);
     await withBadges(page);
-    // The table scrolls sideways inside the region, which WCAG 1.4.10 exempts; what surrounds it must not
-    expect(
-      await page
-        .locator(".sdt-region")
-        .evaluate((region) => region.scrollWidth > region.clientWidth),
-      "could not check: the table fits the 320 view",
-    ).toBe(true);
+    await scrollsSideways(page);
     expectClear(await clipping(page));
   });
   test("the full page loading: the progress indicator, Still loading and Cancel", async ({
@@ -539,25 +547,123 @@ test.describe("A11Y-49: with each dialog open the clipping check passes and the 
           await openDialog(page, name);
           expectClear(await clipping(page), true);
         });
-      // The chooser with Code's line open (COL-41), which holds the far moves and the widths: its buttons are in the
-      // check too (Name is sticky on this page, its line holds Narrower and Wider only)
+      // The chooser with Code's line open: its buttons are in the check too
       test('the dialog of "Columns" open with Code\'s line open', async ({
         page,
       }) => {
         await start(page, query);
         if (query !== "") await expectSpacing(page);
-        const dialog = await openDialog(page, "Columns");
-        await pressMore(page, "Code");
-        await expect(
-          more(page, "Code"),
-          "could not check: Code's line did not open",
-        ).toHaveAttribute("aria-expanded", "true");
-        for (const name of ["Move to start Code", "Narrower Code"])
-          await expect(
-            dialog.getByRole("button", { name, exact: true }),
-            `could not check: Code's line shows no ${name}`,
-          ).toHaveCount(1);
+        await codeLine(page);
         expectClear(await clipping(page), true);
       });
     });
+});
+
+// The compact view of section 18: density 'compact' and every variant on, with the light, the dark and the no-token
+// sets (the dark set's `color-scheme: dark` draws the browser's own controls dark, so its geometry is measured too)
+const SETS = ["light", "dark", "none"] as const;
+const compact = (tokens: string) =>
+  `density=compact&striped&hover&cellBorders&orderColumn&tokens=${tokens}`;
+const CODE_LINE = "Columns, Code's line open";
+
+// Precondition: the table is compact, at the set's compact block padding (the example sets' 0.1875rem, the
+// stylesheet's 0.25rem fallback without tokens), so no row passes at the normal density
+async function compactOn(page: Page, tokens: string): Promise<void> {
+  await expect(
+    page.locator(".sdt-compact"),
+    "could not check: not compact",
+  ).toHaveCount(1);
+  expect(
+    await page
+      .locator("thead .sdt-th")
+      .first()
+      .evaluate((cell) => getComputedStyle(cell).paddingTop),
+    "could not check: not the set's compact padding",
+  ).toBe(tokens === "none" ? "4px" : "3px");
+}
+
+// Closes the open dialog with Escape and waits until it is gone, so the next state starts from the page alone
+async function closeDialog(page: Page): Promise<void> {
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("dialog"),
+    "could not check: the dialog did not close",
+  ).toHaveCount(0);
+}
+
+// The states a compact row walks on one page load, each a named step: no dialog, then each dialog and the chooser
+// with Code's line open, each closed before the next. The page load is the rows' cost (one load per state cost 3 to 5
+// minutes per engine in CI, #880)
+const STATES = [...DIALOGS, CODE_LINE] as const;
+const openState = (page: Page, name: (typeof STATES)[number]) =>
+  name === CODE_LINE ? codeLine(page) : openDialog(page, name);
+
+// @spec("THEME-22")
+test.describe("THEME-22: in the compact view every pointer target is at least 24 by 24 CSS px", () => {
+  // A walk is up to six states on one load: 90 s, as the forced walks (full-forced.spec.ts), not the default 30
+  test.describe.configure({ timeout: 90_000 });
+  for (const tokens of SETS)
+    for (const [view, use, open] of [
+      ["default", DEFAULT, STATES],
+      ["320", NARROW, []],
+    ] as const)
+      test.describe(`the ${tokens} set, the ${view} view`, () => {
+        test.use(use);
+        test("no dialog, then each dialog open: their controls", async ({
+          page,
+        }) => {
+          await start(page, `?${compact(tokens)}`);
+          await compactOn(page, tokens);
+          await test.step("no dialog", async () => {
+            expect(small(await sizes(page.locator(".sdt")))).toEqual([]);
+          });
+          for (const name of open)
+            await test.step(`${name}: its controls`, async () => {
+              expect(small(await sizes(await openState(page, name)))).toEqual(
+                [],
+              );
+              await closeDialog(page);
+            });
+        });
+      });
+});
+
+// @spec("THEME-42")
+test.describe("THEME-42: in the compact view the clipping check passes in the zoom, 320 and spacing views", () => {
+  // A walk is up to six states on one load: 90 s, as the forced walks (full-forced.spec.ts), not the default 30
+  test.describe.configure({ timeout: 90_000 });
+  for (const tokens of SETS)
+    for (const [view, use, spacing] of [
+      ["zoom", ZOOM, ""],
+      ["320", NARROW, ""],
+      ["spacing", SPACING, "&spacing"],
+    ] as const)
+      test.describe(`the ${tokens} set, the ${view} view`, () => {
+        test.use(use);
+        test("loading: the progress indicator, Still loading and Cancel", async ({
+          page,
+        }) => {
+          await loading(page, `&${compact(tokens)}${spacing}`);
+          await compactOn(page, tokens);
+          if (spacing) await expectSpacing(page, "thead tr > :nth-child(3)");
+          expectClear(await clipping(page));
+        });
+        // The filters last: they change the rows, and each dialog is checked on the page as loaded
+        test("each dialog open, then two filters applied", async ({ page }) => {
+          await start(page, `?${compact(tokens)}${spacing}`);
+          await compactOn(page, tokens);
+          if (spacing) await expectSpacing(page);
+          for (const name of STATES)
+            await test.step(`${name} open`, async () => {
+              await openState(page, name);
+              expectClear(await clipping(page), true);
+              await closeDialog(page);
+            });
+          await test.step("two filters applied", async () => {
+            await withBadges(page);
+            if (view === "320") await scrollsSideways(page);
+            expectClear(await clipping(page));
+          });
+        });
+      });
 });
