@@ -1,0 +1,194 @@
+// THEME-45 (spec/table.md section 18): the marks inside the table under forced colours in the compact view, on the
+// full page with the light set and `orderColumn` on, in Chromium's emulation alone (A11Y-11's stated limits), with
+// A11Y-11's checks, each of which also runs on its planted break and must fail it (forced.ts).
+import { expect, test, type Page, type TestInfo } from "./fixture.ts";
+import { open } from "./csp.ts";
+import {
+  clipOf,
+  expectDrawn,
+  expectForcedColours,
+  expectStatesDiffer,
+  focusShown,
+  shot,
+  style,
+  type Clip,
+} from "./forced.ts";
+import { tabKey } from "./reads.ts";
+import { walk } from "./tab-walk.ts";
+import { compact, compactOn } from "./view-checks.ts";
+
+// The full page in the compact view, 30 rows drawn, the pointer away, forced colours on; false outside Chromium
+async function start(page: Page, testInfo: TestInfo): Promise<boolean> {
+  if (testInfo.project.name !== "chromium") return false;
+  await open(page, `/full.html?${compact("light")}`);
+  await expect(page.locator("table tbody tr")).toHaveCount(30);
+  await compactOn(page, "light");
+  await page.mouse.move(0, 0);
+  await page.emulateMedia({ forcedColors: "active" });
+  await expectForcedColours(page);
+  return true;
+}
+
+const sortBy = async (page: Page, name: string, shift = false) => {
+  await page
+    .getByRole("columnheader", { name })
+    .getByRole("button", { name, exact: true })
+    .click({ modifiers: shift ? ["Shift"] : [] });
+  await page.mouse.move(0, 0);
+};
+
+// @spec("THEME-45")
+test.describe("THEME-45: in the compact view under forced colours the marks inside the table stay visible", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("every control inside the table: focused and unfocused differ", async ({
+    page,
+    browserName,
+  }, testInfo) => {
+    // One Tab walk of the table's controls, each shot twice and with its planted break
+    test.setTimeout(90_000);
+    if (!(await start(page, testInfo))) return;
+    await page.locator("h1").click();
+    await page.mouse.move(0, 0);
+    expect(
+      await walk(page, page.getByRole("table"), tabKey(browserName), {
+        indicator: false,
+        each: focusShown.bind(null, page),
+      }),
+    ).toEqual({ failures: [], missed: [] });
+  });
+
+  test("the header box and the striped first row's box, sorted by Name: their states differ pairwise", async ({
+    page,
+  }, testInfo) => {
+    if (!(await start(page, testInfo))) return;
+    await sortBy(page, "Name");
+    const header = page.getByRole("checkbox", {
+      name: "Select all rows on this page",
+      exact: true,
+    });
+    const row = page.getByRole("checkbox", { name: "Select r1", exact: true });
+    const shows = (box: typeof header, checked: boolean, mixed = false) =>
+      expect
+        .poll(() =>
+          box.evaluate((el: HTMLInputElement) => [
+            el.checked,
+            el.indeterminate,
+          ]),
+        )
+        .toEqual([checked, mixed]);
+    await expectStatesDiffer(
+      header,
+      "the header box",
+      [
+        ["unchecked", () => shows(header, false)],
+        [
+          "mixed",
+          async () => (
+            await row.press("Space"),
+            await shows(header, false, true)
+          ),
+        ],
+        [
+          "checked",
+          async () => (await header.press("Space"), await shows(header, true)),
+        ],
+      ],
+      true,
+    );
+    await header.press("Space");
+    await shows(header, false);
+    await expectStatesDiffer(
+      row,
+      "the striped first row's box",
+      [
+        ["unchecked", () => shows(row, false)],
+        [
+          "checked",
+          async () => (await row.press("Space"), await shows(row, true)),
+        ],
+      ],
+      true,
+    );
+  });
+
+  // Sorted by Name (rank 1) and, for the rank-2 mark, then by Code: ascending and descending differ
+  for (const { title, label, lead } of [
+    { title: "the one-column sort mark", label: "Name", lead: [] },
+    { title: "the rank-2 sort mark", label: "Code", lead: ["Name"] },
+  ])
+    test(`${title}: ascending and descending differ`, async ({
+      page,
+    }, testInfo) => {
+      if (!(await start(page, testInfo))) return;
+      for (const name of lead) await sortBy(page, name);
+      const mark = page
+        .getByRole("columnheader", { name: label })
+        .locator("[data-sdt-direction]");
+      const press = async (direction: string) => {
+        await sortBy(page, label, lead.length > 0);
+        await expect(
+          mark,
+          `could not check: ${label}'s mark is not ${direction}`,
+        ).toHaveAttribute("data-sdt-direction", direction);
+      };
+      // A11Y-11's planted break: the mark's own drawing taken away (its class and its text) and the direction drawn by
+      // a box-shadow above or below the empty mark, which forced colours drop, so the two breaks must look the same
+      const broken = async (clip: Clip, offset: string) => {
+        const handle = await mark.elementHandle();
+        if (!handle) throw new Error("could not check: no sort mark");
+        const classes = (await handle.getAttribute("class")) ?? "";
+        await handle.evaluate((el) => el.removeAttribute("class"));
+        const props = {
+          "font-size": "0",
+          display: "inline-block",
+          "inline-size": "8px",
+          "block-size": "8px",
+          "box-shadow": `0 ${offset} 0 0 rgb(255, 0, 0)`,
+        };
+        await style(handle, props);
+        const taken = await shot(page, clip);
+        await style(
+          handle,
+          Object.fromEntries(Object.keys(props).map((name) => [name, null])),
+        );
+        await handle.evaluate(
+          (el, value) => el.setAttribute("class", value),
+          classes,
+        );
+        return taken;
+      };
+      // One cycle first (ascending, descending, unsorted): the column's width settles in it (MEASURED: in the compact
+      // view the rank-2 column's first descending press still moved the header's content); A11Y-11's own-colour pass
+      // gives its forced pass the same cycle
+      await press("asc");
+      await press("desc");
+      await sortBy(page, label, lead.length > 0);
+      await expect(mark).toHaveCount(0);
+      await press("asc");
+      await expect(mark).toHaveText(lead.length ? "2" : "");
+      const clip = await clipOf(page, mark, 8);
+      const asc = await shot(page, clip);
+      const brokenAsc = await broken(clip, "-3px");
+      await press("desc");
+      expect(
+        asc.equals(await shot(page, clip)),
+        "ascending and descending look the same",
+      ).toBe(false);
+      expect(
+        brokenAsc.equals(await broken(clip, "3px")),
+        "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
+      ).toBe(true);
+    });
+
+  test("a column separator with cellBorders on is drawn", async ({
+    page,
+  }, testInfo) => {
+    if (!(await start(page, testInfo))) return;
+    await expectDrawn(
+      page.getByRole("separator", { name: "Code width", exact: true }),
+      "Code's separator",
+      true,
+    );
+  });
+});
