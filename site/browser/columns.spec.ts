@@ -51,6 +51,19 @@ test("COL-26, a press on Columns opens one dialog named Columns and moves focus 
   await expect(box(page, "Name")).toBeFocused();
 });
 
+// @spec("COL-26")
+test("COL-26, with many 8 the chooser has 11 entries and focus goes to Find columns", async ({
+  page,
+}) => {
+  await page.goto("/columns.html?many=8");
+  await columnsButton(page).click();
+  await expect(chooser(page)).toHaveCount(1);
+  await expect(chooser(page).getByRole("checkbox")).toHaveCount(11);
+  await expect(
+    chooser(page).getByLabel("Find columns", { exact: true }),
+  ).toBeFocused();
+});
+
 // A pointer press on a target outside the open chooser, at the middle of the first stretch of the target's middle line,
 // scanned from its start or from its end where `from` says "end", where the target itself is hit: the chooser opens
 // under its button and may cover part of the first header cell, how much depends on the engine and its fonts. The scan
@@ -360,12 +373,18 @@ test.describe("COL-23, every fixed word of the columns comes from a prop with an
   const pages = [
     {
       address: "/columns.html",
+      many: "/columns.html?many=8",
+      find: "Find columns",
+      none: "No columns match.",
       columns: "Columns",
       hidden: "hidden column",
       summary: "Sort: Code (hidden column) ascending, then Name descending",
     },
     {
       address: "/columns.html?words",
+      many: "/columns.html?many=8&words",
+      find: "Spalten finden",
+      none: "Keine Spalte passt.",
       columns: "Spalten",
       hidden: "ausgeblendet",
       summary:
@@ -386,6 +405,23 @@ test.describe("COL-23, every fixed word of the columns comes from a prop with an
       await expect(
         page.getByRole("dialog", { name: words.columns, exact: true }),
       ).toHaveCount(1);
+    });
+
+    test(`findColumns and noColumns, ${words.many}: the field's name and the words of an empty match`, async ({
+      page,
+    }) => {
+      await page.goto(words.many);
+      await page
+        .getByRole("button", { name: words.columns, exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", {
+        name: words.columns,
+        exact: true,
+      });
+      const field = dialog.getByLabel(words.find, { exact: true });
+      await expect(field).toHaveCount(1);
+      await field.fill("xyz");
+      await expect(dialog.getByRole("status")).toHaveText(words.none);
     });
 
     test(`hiddenColumn, ${words.address}: the badge of a hidden column`, async ({

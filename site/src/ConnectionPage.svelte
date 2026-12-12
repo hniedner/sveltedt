@@ -59,6 +59,7 @@
     regionLabel="Orders table"
     status={connection.table.status}
     busy={connection.table.busy}
+    pageInfo={connection.table.pageInfo}
     oncancel={connection.table.oncancel}
     onretry={connection.table.onretry}
   />

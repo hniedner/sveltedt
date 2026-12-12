@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { tick } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import Probe from "../../../test/ConnectionProbe.svelte";
 import {
   A1,
@@ -969,6 +969,79 @@ const pagerAt = (offset: number) => ({
 });
 const pagination = () =>
   screen.queryByRole("navigation", { name: "Rows pages" });
+
+// @spec("CONN-55")
+describe("CONN-55", () => {
+  const all = { limit: 25, total: 57, unfilteredTotal: 1000 };
+  const beta = { kind: "text", text: "beta" } as const;
+  type Probe = ReturnType<typeof mount>;
+  const steps: [string, (p: Probe) => void, object][] = [
+    ["A1", () => undefined, { offset: 0, ...all, limit: 10 }],
+    [
+      "page 10",
+      (p) => p.connection.pager?.onpage(10),
+      { offset: 10, ...all, limit: 10 },
+    ],
+    ["size 25", (p) => p.connection.pager?.onsize(25), { offset: 0, ...all }],
+    [
+      "sort code desc",
+      (p) => p.connection.table.onsort([{ id: "code", direction: "desc" }]),
+      { offset: 0, ...all },
+    ],
+    [
+      "page 25, search beta",
+      (p) => {
+        p.connection.pager?.onpage(25);
+        p.connection.table.onsearch("beta");
+      },
+      { offset: 0, ...all },
+    ],
+    [
+      "page 25, filter beta",
+      (p) => {
+        p.connection.pager?.onpage(25);
+        p.connection.table.onfilters({ name: beta });
+      },
+      { offset: 0, ...all },
+    ],
+    [
+      "query offset 50",
+      (p) => {
+        p.connection.query = { ...p.connection.query, offset: 50 };
+      },
+      { offset: 50, ...all },
+    ],
+  ];
+  const shown = () => document.querySelector("[aria-live=polite]")?.textContent;
+  it("holds the pager's four numbers after each answer, and is undefined before the first", async () => {
+    const probe = mount();
+    expect(probe.connection.pager).toBeUndefined();
+    expect(probe.connection.table.pageInfo).toBeUndefined();
+    for (const [step, act, numbers] of steps) {
+      act(probe);
+      const n = probe.send.mock.calls.length;
+      await probe.answer(n - 1, A1({ draw: n }));
+      const { pageInfo } = probe.connection.table;
+      expect({ step, pageInfo }).toEqual({ step, pageInfo: numbers });
+    }
+  });
+  it("says the pager's line in the live count after a page change", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(10);
+    await probe.answer(1, A1({ draw: 2 }));
+    await vi.advanceTimersByTimeAsync(399);
+    expect(shown()).toBe("");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(shown()).toBe(
+      "Showing 11 to 20 of 57 rows (filtered from 1,000 total rows)",
+    );
+  });
+});
 
 // @spec("CONN-25")
 describe("CONN-25", () => {

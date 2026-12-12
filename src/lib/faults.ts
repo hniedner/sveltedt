@@ -44,6 +44,7 @@ export type TableFault =
   | "columnContentMissing"
   | "statusUnknown"
   | "rowsNotList"
+  | "pageInfoInvalid"
   | "rowIdEmpty"
   | "rowIdDuplicate"
   | "rowIdUnreadable"
@@ -76,6 +77,7 @@ export function faultLine(code: FaultCode, place = ""): string {
     columnContentMissing: "A column has no value and no cell",
     statusUnknown: "Table status is not known",
     rowsNotList: "Table has no list of rows",
+    pageInfoInvalid: "The page position is not valid",
     rowIdEmpty: "A row id is empty",
     rowIdDuplicate: "Two rows share an id",
     rowIdUnreadable: "A row id could not be read",

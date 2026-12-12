@@ -13,7 +13,8 @@ The data table. Its props are {@link DataTableProps}.
   import { stickyWarning } from "./faults.js";
   import { handOver } from "./hand-over.svelte.js";
   import { appliedFilter, applies } from "./filters.js";
-  import { nextExpanded, nextFilters } from "./intents.js";
+  import { nextExpanded, nextFilters, queryKey } from "./intents.js";
+  import { infoLine } from "./pager.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
@@ -26,7 +27,7 @@ The data table. Its props are {@link DataTableProps}.
     DataTableProps,
   } from "./types.js";
   import { tableFaultLine, validateTable } from "./validate.js";
-  import { TableView } from "./view.svelte.js";
+  import { LiveCount, TableView } from "./view.svelte.js";
   import {
     CONTROL_WIDTH,
     draggedWidth,
@@ -44,6 +45,7 @@ The data table. Its props are {@link DataTableProps}.
     regionLabel,
     status = "ready",
     busy = false,
+    pageInfo,
     messages,
     sort,
     onsort,
@@ -217,6 +219,7 @@ The data table. Its props are {@link DataTableProps}.
     stickyHeader,
     stickyTop,
     density,
+    pageInfo,
     emptyOption: words.emptyOption,
   });
   const fault = $derived(validateTable(checked));
@@ -607,11 +610,32 @@ The data table. Its props are {@link DataTableProps}.
       clearTimeout(fallback);
     };
   });
-  // Counted only while the rows shown are the answer (A11Y-05)
+  // Counted only while the rows shown are the answer (A11Y-05): the pager's line where the table is given its page
+  // (A11Y-53), else the row count
   const count = $derived(
-    fault === null && status === "ready" && !busy
-      ? words.rowCount(rows.length)
-      : "",
+    fault !== null || status !== "ready" || busy
+      ? ""
+      : pageInfo == null
+        ? words.rowCount(rows.length)
+        : infoLine(words, pageInfo),
+  );
+  // The table's query by value, with the page's offset and limit where it is given its page (A11Y-53); read only with
+  // valid input, which it needs
+  const asked = $derived(
+    queryKey({
+      sort: sort ?? [],
+      filters: filters ?? {},
+      search: search ?? "",
+      offset: pageInfo?.offset ?? 0,
+      limit: pageInfo?.limit ?? 0,
+    }),
+  );
+  // Spoken after the settle delay that follows a change of the query or the end of a load (A11Y-05): the query with
+  // whether the table is ready, so a load's end is a change too
+  const live = new LiveCount(
+    () => (fault === null ? `${status === "ready" && !busy} ${asked}` : ""),
+    () => count,
+    () => pageInfo != null,
   );
   // Loading or busy, with valid input: what the slow-load feedback waits on (STATE-09)
   const pending = $derived(fault === null && (status === "loading" || busy));
@@ -1016,7 +1040,7 @@ The data table. Its props are {@link DataTableProps}.
         aria-hidden="true"
       ></div>{/if}
   </div>
-  <div class="sdt-sr-only" aria-live="polite">{count}</div>
+  <div class="sdt-sr-only" aria-live="polite">{live.quiet ? "" : count}</div>
   {#if fault !== null}
     <div role="alert">{words.invalidInput}</div>
   {:else}
@@ -1198,32 +1222,50 @@ The data table. Its props are {@link DataTableProps}.
                     </button>
                   </td>{/if}
                 {#each shownColumns as column (column.id)}
-                  <!-- A row header is a th scope="row" with a body cell's hooks, never sdt-th (THEME-67). One dynamic
-                       element: the server writes about 21 bytes of markers more per cell than a plain td (MEASURED
-                       2026-12-08), fewer than an if block around a td and a th -->
-                  {@const rowHeader = column.rowHeader === true}
+                  <!-- A row header is a th scope="row" with a body cell's hooks, never sdt-th (THEME-67). The th and
+                       the td carry one class list, written twice for THEME-08's check. An if block, not the
+                       svelte:element #671 had: that element's runtime costs every bundle 2.2 KB gzip (decision 021) -->
                   {@const rank =
                     orderColumn === true ? sortedRank(order, column.id) : null}
-                  <svelte:element
-                    this={rowHeader ? "th" : "td"}
-                    scope={rowHeader ? "row" : undefined}
-                    class={[
-                      "sdt-cell",
-                      column.class,
-                      cellClass?.({ row, column }),
-                      column.align === "center" && "sdt-center",
-                      column.align === "end" && "sdt-end",
-                      column.sticky === true && "sdt-sticky",
-                      rank === 1 && "sdt-sorted-1",
-                      rank === 2 && "sdt-sorted-2",
-                      rank === 3 && "sdt-sorted-3",
-                    ]}
-                    data-sdt-column={column.id}
-                  >
-                    {#if typeof column.cell === "function"}{@render column.cell(
+                  {#snippet content()}{#if typeof column.cell === "function"}{@render column.cell(
                         { row, column },
-                      )}{:else}{textOf(column, row)}{/if}
-                  </svelte:element>
+                      )}{:else}{textOf(column, row)}{/if}{/snippet}
+                  {#if column.rowHeader === true}
+                    <th
+                      scope="row"
+                      class={[
+                        "sdt-cell",
+                        column.class,
+                        cellClass?.({ row, column }),
+                        column.align === "center" && "sdt-center",
+                        column.align === "end" && "sdt-end",
+                        column.sticky === true && "sdt-sticky",
+                        rank === 1 && "sdt-sorted-1",
+                        rank === 2 && "sdt-sorted-2",
+                        rank === 3 && "sdt-sorted-3",
+                      ]}
+                      data-sdt-column={column.id}
+                    >
+                      {@render content()}
+                    </th>
+                  {:else}
+                    <td
+                      class={[
+                        "sdt-cell",
+                        column.class,
+                        cellClass?.({ row, column }),
+                        column.align === "center" && "sdt-center",
+                        column.align === "end" && "sdt-end",
+                        column.sticky === true && "sdt-sticky",
+                        rank === 1 && "sdt-sorted-1",
+                        rank === 2 && "sdt-sorted-2",
+                        rank === 3 && "sdt-sorted-3",
+                      ]}
+                      data-sdt-column={column.id}
+                    >
+                      {@render content()}
+                    </td>
+                  {/if}
                 {/each}
               </tr>
               <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,

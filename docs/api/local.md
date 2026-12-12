@@ -39,6 +39,12 @@ The props of `DataTable` the source holds: spread them onto the table first (`{.
 
 Never busy: each change is answered at once.
 
+###### pageInfo
+
+> `readonly` **pageInfo**: [`DataTablePageInfo`](sveltedt.md#datatablepageinfo) \| `undefined`
+
+`pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is.
+
 ###### searchDelay
 
 > `readonly` **searchDelay**: `0`

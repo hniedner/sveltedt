@@ -36,10 +36,18 @@ Sends the current query again, the page included; `table.onretry` is the same fu
 
 ##### table
 
-> `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](sveltedt.md#datatableprops)\<`Row`\>, `"status"` \| `"busy"` \| `"oncancel"` \| `"onretry"`\>\>\>
+> `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](sveltedt.md#datatableprops)\<`Row`\>, `"status"` \| `"busy"` \| `"oncancel"` \| `"onretry"`\>\>\> & `object`
 
 The props of `DataTable` the helper holds: spread them onto the table first (`{...connection.table}`), then the
 application's own (columns, caption and the rest).
+
+###### Type Declaration
+
+###### pageInfo
+
+> `readonly` **pageInfo**: [`DataTablePageInfo`](sveltedt.md#datatablepageinfo) \| `undefined`
+
+`pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is.
 
 #### Accessors
 
@@ -519,8 +527,8 @@ request, except the query: it is read once, at creation, and then held by the he
 
 Read `pager` from the returned object, never destructured from it: it is a getter, so a copy would hold the value it
 had when it was copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`,
-`table.status`, `table.busy`, `table.sort`, `table.filters` and `table.search` from it, not destructured; and so
-`query`, a getter and a setter.
+`table.status`, `table.busy`, `table.sort`, `table.filters`, `table.search` and `table.pageInfo` from it, not
+destructured; and so `query`, a getter and a setter.
 
 #### Type Parameters
 

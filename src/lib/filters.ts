@@ -38,6 +38,10 @@ export function offered(
     : [...filter.options];
 }
 
+// A dialog shows a find field above its list while the list holds more than 10 entries: a filter's options (FILT-52)
+// and the chooser's columns (COL-44)
+export const findable = (count: number): boolean => count > 10;
+
 // The options whose label contains `find`, ignoring case, in their order (FILT-18). Adapted from ontoprism,
 // frontend/src/lib/components/data-table/DataTableFilterPopover.svelte (Apache License 2.0, the owner's own project)
 export function narrowed<Option extends { label: string }>(

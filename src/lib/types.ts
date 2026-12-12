@@ -152,9 +152,14 @@ export interface DataTableSortSummaryEntry extends DataTableSortEntry {
 
 /**
  * Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
- * words and the alert texts. The `messages` prop replaces any of the English defaults.
+ * words and the alert texts. The `messages` prop replaces any of the English defaults. `info` and `infoFiltered` are
+ * the pager's keys: the live count says the pager's line with them where the table is given `pageInfo` (without it,
+ * `rowCount`), so give them to both components (one object passed to both says the same line in both).
  */
-export interface DataTableMessages {
+export interface DataTableMessages extends Pick<
+  PaginationMessages,
+  "info" | "infoFiltered"
+> {
   /** The status message while the rows load. */
   readonly loading: string;
   /** The alert when the rows could not be loaded (status `'failed'`). */
@@ -247,6 +252,10 @@ export interface DataTableMessages {
    * label they are its name and `title`.
    */
   readonly columnMore: string;
+  /** The name of the column chooser's find field, shown while it lists more than 10 columns. */
+  readonly findColumns: string;
+  /** The status message in the column chooser while its find field matches no column. */
+  readonly noColumns: string;
   /**
    * The words the status region adds once a move, by the chooser or a grip, shows in `columnState`, called with the
    * moved column's label, its new position (from 1) among all given columns, hidden ones included, as the chooser
@@ -382,8 +391,20 @@ export interface DataTableProps<Row> {
   regionLabel: string;
   /** Where the rows stand; default `'ready'`. */
   status?: DataTableStatus;
-  /** A newer answer is on its way while the rows shown stay; default false. */
+  /**
+   * A newer answer is on its way while the rows shown stay; default false. Set it while an answer is on its way, or the
+   * table announces the rows it still shows: the live count speaks 400 ms after a change of the query (A11Y-05).
+   */
   busy?: boolean;
+  /**
+   * Where the rows shown stand among all rows: the four numbers the pager is given. The live count then speaks the
+   * pager's line in place of the row count, also after a change of the page or the page size (A11Y-53); a new total
+   * with no change of the query empties it until the next one, so a total that changes by itself is not spoken (set
+   * `busy` while an answer is on its way, or its new total is held unspoken too). Null or
+   * undefined: not given. Not of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the
+   * pager's own props object may be passed.
+   */
+  pageInfo?: DataTablePageInfo | null;
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
    * keeps the default.
@@ -704,8 +725,9 @@ export type PaginationQueryProps = Readonly<
 
 /**
  * Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
- * The keys are the pager's own: `invalidInput` is also a key of {@link DataTableMessages}, so one object passed to both
- * components shows the same alert text in both; pass each its own text to tell them apart.
+ * The keys are the pager's own: `invalidInput`, `info` and `infoFiltered` are also keys of {@link DataTableMessages}
+ * (the table's live count says this line where it is given `pageInfo`), so one object passed to both components shows
+ * the same alert text and line in both; pass each its own `invalidInput` to tell the alerts apart.
  */
 export interface PaginationMessages {
   /** The name of the step to the first page. */
@@ -764,6 +786,22 @@ export interface PageSizeProps {
    * keeps the default.
    */
   messages?: Partial<PageSizeMessages>;
+}
+
+/**
+ * Where the rows shown stand among all rows: the numbers of the pager's information line (`PaginationProps`), checked
+ * as the pager checks them. `offset`, `total` and `unfilteredTotal` are whole numbers of 0 or more, `limit` one of 1 or
+ * more (each a safe integer); an `offset` past `total` is allowed, as the pager allows it.
+ */
+export interface DataTablePageInfo {
+  /** Where the shown page starts, a row index. */
+  readonly offset: number;
+  /** The page size. */
+  readonly limit: number;
+  /** The row count the pages cover. */
+  readonly total: number;
+  /** The row count before filtering; null (from a JSON answer) is taken as not given. */
+  readonly unfilteredTotal?: number;
 }
 
 /** The props of `Pagination`. */

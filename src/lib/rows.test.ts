@@ -632,6 +632,9 @@ describe("ROWS-09", () => {
       }
       await vi.advanceTimersByTimeAsync(wait);
       expect(drawn(container)).toBe(ids(then));
+      // A new count after mount starts the live count's settle delay (A11Y-05), which ends 400 ms later
+      expect(vi.getTimerCount()).toBe(before ? 1 : 0);
+      await vi.advanceTimersByTimeAsync(400);
       expect(vi.getTimerCount()).toBe(0);
     },
   );
@@ -664,6 +667,8 @@ async function hydrated() {
   plant(element, body);
   const sent = [...element.querySelectorAll("tbody tr")];
   expect(sent).toHaveLength(600);
+  const headers = [...element.querySelectorAll('tbody th[scope="row"]')];
+  expect(headers).toHaveLength(600);
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
@@ -673,6 +678,7 @@ async function hydrated() {
     return {
       element,
       sent,
+      headers,
       console: [...warn.mock.calls, ...error.mock.calls],
     };
   } finally {
@@ -709,11 +715,13 @@ describe("ROWS-04", () => {
     expect(drawn(element)).toBe(ids(make("r", 600)));
   });
 
-  it("keeps each row element the server sent through hydration, adding and removing none", async () => {
-    const { element, sent, console } = await hydrated();
+  it("keeps each row element the server sent through hydration, and its row header cell, adding and removing none", async () => {
+    const { element, sent, headers, console } = await hydrated();
     const after = [...element.querySelectorAll("tbody tr")];
     expect(after).toHaveLength(600);
     for (const [at, row] of sent.entries()) expect(after[at]).toBe(row);
+    for (const [at, cell] of headers.entries())
+      expect(after[at].querySelector('th[scope="row"]')).toBe(cell);
     expect(console).toEqual([]);
   });
 

@@ -14,7 +14,8 @@
   // and a class (site/src/app.css) that keeps the table clear of the open chooser.
   // `oncolumnstate` records a copy of each next state in window.__calls and applies it, as an application does, unless
   // `?still` is given (COL-06, COL-11, COL-12). `?words` gives the column words in German (COL-23, COL-30).
-  // `?many` adds 997 synthetic columns after Date, 1000 in all (COL-30's count). `?reset` passes an `onreset`, counted
+  // `?many` adds 997 synthetic columns after Date, 1000 in all (COL-30's count); `?many=<n>` adds n, "Extra 1" to
+  // "Extra n" (ids `extra-1` ...: COL-44 to COL-46 use 7 and 8). `?reset` passes an `onreset`, counted
   // in `resets` (COL-20). A test replaces `columnState`, `filters`, `sort` and `status` through window.__table.set and
   // reads every `oncolumnstate`, `onsort` and `onfilters` argument from window.__calls, with `escapes`, the Escape keys
   // an application listener on `document` received, added before the table mounts (COL-28). `?form` puts the table in
@@ -36,6 +37,8 @@
   }
   const query = new URLSearchParams(location.search);
   const footers = query.has("footer");
+  // How many synthetic columns follow Date: none, 997 for a bare `?many`, or the count given
+  const many = query.has("many") ? Number(query.get("many") || 997) : 0;
   const align = query.get("align") as DataTableColumn<Item>["align"] | null;
 
   // Raw: the table and structuredClone get plain objects, not state proxies
@@ -133,18 +136,17 @@
       sortable: ["asc", "desc"],
       ...(footers ? { footer: dateFooter } : {}),
     },
-    ...Array.from(
-      { length: query.has("many") ? 997 : 0 },
-      (_, index): DataTableColumn<Item> => ({
-        id: `extra-${index + 1}`,
-        label: `Extra ${index + 1}`,
-        value: () => `x${index + 1}`,
-      }),
-    ),
+    ...Array.from({ length: many }, (_, index): DataTableColumn<Item> => ({
+      id: `extra-${index + 1}`,
+      label: `Extra ${index + 1}`,
+      value: () => `x${index + 1}`,
+    })),
   ];
   // The column words in another language (COL-23)
   const german: Partial<DataTableMessages> = {
     columns: "Spalten",
+    findColumns: "Spalten finden",
+    noColumns: "Keine Spalte passt.",
     hiddenColumn: (label) => `${label} (ausgeblendet)`,
     sortSummary: ({ entries }) =>
       `Sortiert: ${entries
