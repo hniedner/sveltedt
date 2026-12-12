@@ -1,36 +1,14 @@
 // The full page's views by URL parameter, its rows, its sticky Name column, its states, its direction, its spacing
 // view and its policy (spec/site.md section 6: FULL-03 to FULL-09), on site/full.html: the second fixed list
 // (site/src/full-list.ts) with every feature on, a box and a details column before Name.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
 import { computed } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
 import { openPaused } from "./forced.ts";
 import { tokensOn, values } from "./tokens.ts";
+import { expectCompactStripeBorders, token } from "./view-checks.ts";
 import { fullList } from "../src/full-list.ts";
 import { expectSpacing, spacingOf } from "./spacing.ts";
-
-const light = exampleSets(
-  readFileSync(join(import.meta.dirname, "..", "..", TOKEN_SET), "utf8"),
-).light;
-const token = (name: string): string => {
-  const found = light.get(name);
-  if (found === undefined)
-    throw new Error(`could not check: ${name} not in the light set`);
-  return found;
-};
-// A length as the page computes it, in CSS px
-const px = (page: Page, length: string) =>
-  page.evaluate((value) => {
-    const element = document.createElement("div");
-    element.style.width = value;
-    document.body.append(element);
-    const result = parseFloat(getComputedStyle(element).width);
-    element.remove();
-    return result;
-  }, length);
 
 const region = (page: Page) =>
   page.getByRole("region", { name: "Trees table" });
@@ -52,12 +30,6 @@ const shownIds = (page: Page) =>
       ),
     );
 const unknownText = (page: Page) => page.getByText(/^\s*Unknown \w+ value:/);
-const style = (cell: Locator, property: string) =>
-  cell.evaluate(
-    (element, name) => getComputedStyle(element).getPropertyValue(name),
-    property,
-  );
-
 // What each URL of FULL-03 and FULL-04 shows once it is drawn: the table, the table's alert, the pager's alert, the
 // unknown-value text or the empty message
 type Drawn = "table" | "alert" | "pager alert" | "text" | "empty";
@@ -100,32 +72,10 @@ test.describe("FULL-03, the full page takes the tokens, the density and the vari
     await drawn(page, "table");
     // hover is on by default: the pointer rests outside the table
     await page.mouse.move(0, 0);
-    const code = [cellOf(page, 0, "code"), cellOf(page, 1, "code")];
-    // The compact padding of THEME-19, from its own tokens
-    const block = await px(page, token("--sdt-compact-cell-padding-block"));
-    const inline = await px(page, token("--sdt-compact-cell-padding-inline"));
-    expect(
-      await Promise.all(
-        ["top", "right", "bottom", "left"].map(async (side) =>
-          parseFloat(await style(code[0], `padding-${side}`)),
-        ),
-      ),
-    ).toEqual([block, inline, block, inline]);
-    // The stripe of THEME-62 on the first row, the surface on the second
-    const stripe = await computed(page, token("--sdt-stripe"));
-    const surface = await computed(page, token("--sdt-surface"));
-    expect(stripe).not.toBe(surface);
-    expect([
-      await style(code[0], "background-color"),
-      await style(code[1], "background-color"),
-    ]).toEqual([stripe, surface]);
-    // The borders of THEME-36: Code's cell has a drawn border of at least 1 px on its inline end and its block end
-    for (const side of ["right", "bottom"]) {
-      expect(await style(code[0], `border-${side}-style`)).not.toBe("none");
-      expect(
-        parseFloat(await style(code[0], `border-${side}-width`)),
-      ).toBeGreaterThanOrEqual(1);
-    }
+    await expectCompactStripeBorders(page, [
+      cellOf(page, 0, "code"),
+      cellOf(page, 1, "code"),
+    ]);
   });
 
   test("/full.html?orderColumn, then Name: the rank 1 surface on Name's body cells (THEME-25)", async ({

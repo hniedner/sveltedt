@@ -2,8 +2,10 @@
   import {
     DataTable,
     type DataTableColumn,
+    type DataTableDensity,
     type DataTableStatus,
   } from "@coding_doc/sveltedt";
+  import { tokensOf, variant } from "./views.ts";
   // The page of the real-browser tests of the table (keyboard, focus, states, scroll), served twice, as table.html and
   // table-plain.html: a table of ?cols= columns (default 3) and ?rows= rows (default 25), "Name" first. With ?link the
   // first column's cell is a link "Open <name>", with ?edit the second column's is "Edit <name>", with ?heading a link
@@ -11,13 +13,16 @@
   // whether the table is mounted through window.__table.set; every set gives the rows new ids (a generation prefix, as
   // a refetch would). ?status= mounts in that status (an unknown one is the invalid-input alert) and ?busy with busy;
   // ?long puts 2000 px above and below a box of fixed height and leaves the table unmounted until a test sets mounted;
-  // ?panels fills the panels snippet with a block holding the button "Apply search" (EXP-05); ?cellBorders sets
-  // cellBorders (THEME-36); ?dir=rtl sets the page right to left (I18N-03)
+  // ?panels fills the panels snippet with a block holding the button "Apply search" (EXP-05); it takes
+  // the views of VIEW-06 (`tokens`, with no token set by default, `density`, `striped`, `hover`, `cellBorders`,
+  // `orderColumn`; any other value passed as given, as on the list page); ?dir=rtl sets the page right to left
+  // (I18N-03)
   interface Item {
     id: string;
     name: string;
   }
   const params = new URLSearchParams(location.search);
+  const unknownTokens = tokensOf(params, "none");
   if (params.get("dir") === "rtl") document.documentElement.dir = "rtl";
   const table = $state({
     cols: Number(params.get("cols") ?? 3),
@@ -84,13 +89,20 @@
       heading={params.has("heading") ? heading : undefined}
       {actions}
       panels={params.has("panels") ? panel : undefined}
-      cellBorders={params.has("cellBorders")}
+      cellBorders={variant(params, "cellBorders") as boolean | undefined}
+      striped={variant(params, "striped") as boolean | undefined}
+      hover={variant(params, "hover") as boolean | undefined}
+      orderColumn={variant(params, "orderColumn") as boolean | undefined}
+      density={(params.get("density") ?? undefined) as
+        DataTableDensity | undefined}
     />
   {/if}
 {/snippet}
 
 <main>
-  {#if params.has("long")}
+  {#if unknownTokens !== undefined}
+    <p>Unknown tokens value: {unknownTokens}</p>
+  {:else if params.has("long")}
     <div class="spacer"></div>
     <div class="box">{@render view()}</div>
     <div class="spacer"></div>

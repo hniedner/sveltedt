@@ -414,7 +414,8 @@ These statements add the views of PRD-W7 that the theming statements of `spec/ta
 set and the table's density and variants, each chosen by a URL parameter of the list page. The parameters are
 `tokens` (`light`, the default, `dark` or `none`), `density` (passed as given) and the booleans `striped`, `hover`,
 `cellBorders` and `orderColumn` (present with no value or the value `1` means `true`; absent means not given; any
-other value is passed as the given text, so the table's own fault handling shows it).
+other value is passed as the given text, so the table's own fault handling shows it). The table page takes them
+too, with no token set by default (VIEW-06).
 "The example token set" is that of `spec/table.md` section 18. The `dir=rtl` view and the spacing view are the full
 page's (FULL-08, FULL-09); the other views of PRD-W7 (the planted slowdowns, two tables on one page) come with the
 parts that need them.
@@ -476,7 +477,7 @@ parts that need them.
 - Layer: real browser.
 - Traces: PRD-W7.
 
-**VIEW-04** Each URL in the examples of VIEW-01 to VIEW-03 and VIEW-05 MUST raise no policy violation.
+**VIEW-04** Each URL in the examples of VIEW-01 to VIEW-03, VIEW-05 and VIEW-06 MUST raise no policy violation.
 - Example: as POL-04, in its order of reads (the policy header, the listener present, the page loaded, the table
   rendered, then the listener's list), for each such URL; "the table rendered" is, as the URL's row says, a table,
   the alert of THEME-38 or THEME-61 (the alert rows of VIEW-02 and VIEW-05) or the unknown-value text (VIEW-03). The
@@ -502,6 +503,26 @@ given, an empty value or `1` is `true`, `0` is `false`, and any other value is p
 
 - Reason: the variant views of PRD section 4.3 turn each variant on and off on one page (PRD-W7); passing a value
   unchanged lets the table's own fault handling show a typo instead of the page hiding it.
+- Layer: real browser.
+- Traces: PRD-W7.
+
+**VIEW-06** The table page (`table.html`) MUST take `tokens`, `density`, `striped`, `hover`, `cellBorders` and
+`orderColumn` from its URL as VIEW-01 to VIEW-03 and VIEW-05 state them for the list page, except that with no
+`tokens` it defines no token set.
+- Examples (the test runs every row):
+
+  | URL | The page shows |
+  |---|---|
+  | `/table.html` | the empty string for each name |
+  | `/table.html?tokens=light` | the light set's values |
+  | `/table.html?tokens=dark` | the dark set's values |
+  | `/table.html?tokens=none` | the empty string for each name |
+  | `/table.html?tokens=light&density=compact&striped&cellBorders` | the compact padding, the stripe and the borders (VIEW-02) |
+  | `/table.html?tokens=sepia` | "Unknown tokens value: sepia", and no `table` element (VIEW-03) |
+
+  - Break that turns it red: the page passing no `density` to its table.
+- Reason: A11Y-06's states run on this page, and THEME-44 runs them in the compact view (and THEME-45 the region's
+  row); with no `tokens` it stays the page the table statements of `spec/table.md` read today.
 - Layer: real browser.
 - Traces: PRD-W7.
 
@@ -1926,6 +1947,7 @@ no axe violation and no policy violation.
 | VIEW-03 | PRD-W7 |
 | VIEW-04 | PRD-W7, PRD-S1, PRD-W4 |
 | VIEW-05 | PRD-W7 |
+| VIEW-06 | PRD-W7 |
 | FULL-01 | PRD-W6 |
 | FULL-02 | PRD-W6 |
 | FULL-03 | PRD-W7, PRD-W6 |
@@ -2010,7 +2032,7 @@ no axe violation and no policy violation.
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
-| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
+| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, VIEW-06, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01, EXPAGE-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10 | in part: the orders route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; the people route adds multi-column sort and the global search over PRD-W3's rows (#596); column filters and the test-mode switches come with later parts; both order and page with PRD-B21's query function, as PRD 5.3 asks |
 | PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |

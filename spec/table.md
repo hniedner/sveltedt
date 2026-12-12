@@ -7223,14 +7223,17 @@ pointer.
 - Traces: PRD-T10, PRD-A1.
 
 **THEME-44** In the compact view, axe MUST find no serious or critical violation in any state of the table.
-- Example: as A11Y-06's states, in the compact view with the light, the dark and the no-token sets: 0 serious or
-  critical violations.
+- Example: as A11Y-06's states, on A11Y-06's page (the table page, `spec/site.md` VIEW-06), in the compact view with
+  the light, the dark and the no-token sets: 0 serious or critical violations, the contrast rule passing. The
+  invalid-input alert draws no table, so the density shows nowhere there; on that page no column sorts and the
+  pointer rests outside, so `orderColumn` and `hover` paint nothing.
 - Reason: 1.4.3 with the variants' surfaces, which axe decides on the rendered page (PRD section 4.3, PRD-T10).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T10, PRD-A1.
 
 **THEME-45** In the compact view, the forced-colours checks of A11Y-11 MUST pass.
-- Example: A11Y-11's rows, in the compact view with the light set: each passes.
+- Example: A11Y-11's rows, in the compact view with the light set (the region's row on the table page, `spec/site.md`
+  VIEW-06): each passes.
 - Reason: stripes, hover and the sorted-column surface may vanish under forced colours; states keep their own marks
   (PRD-A8, PRD-T6).
 - Layer: real browser (Chromium's emulation, as A11Y-11's).
