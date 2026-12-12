@@ -202,6 +202,30 @@ export const CANARIES: Canary[] = [
   },
   {
     id: "THEME-01",
+    row: "a nested --sdt-* property without a fallback",
+    css: ".sdt-x { color: var(--sdt-a, var(--sdt-b)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a raw colour after a nested --sdt-* property in the fallback",
+    css: ".sdt-x { border: var(--sdt-a, var(--sdt-b, Canvas) #333) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix with a raw operand beside an --sdt-* property",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, var(--sdt-b, Canvas))) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a chain through a property without the prefix, with an --sdt-* property after it",
+    css: ".sdt-x { color: var(--sdt-a, var(--app-b, var(--sdt-c, Canvas))) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
     row: "not the --sdt- prefix",
     css: ".sdt-x { color: var(--app-text, CanvasText) }",
     found: true,
@@ -462,8 +486,13 @@ const VAR = /^var\(/i;
 function varReads(
   value: string,
   names = "--sdt-[\\w-]+",
-): { name: string; fallback?: string }[] {
-  const found: { name: string; fallback?: string }[] = [];
+): { name: string; fallback?: string; start: number; end: number }[] {
+  const found: {
+    name: string;
+    fallback?: string;
+    start: number;
+    end: number;
+  }[] = [];
   for (const start of value.matchAll(
     new RegExp(`var\\(\\s*(${names})\\s*(,?)`, "gi"),
   )) {
@@ -479,6 +508,8 @@ function varReads(
       fallback: start[2]
         ? value.slice(start.index + start[0].length, end - 1).trim()
         : undefined,
+      start: start.index,
+      end,
     });
   }
   return found;
@@ -493,8 +524,13 @@ function lastFallback(
   names = "--[\\w-]+",
 ): string | undefined {
   let last = fallback;
-  while (last !== undefined && VAR.test(last))
-    last = varReads(last, names)[0]?.fallback;
+  while (last !== undefined && VAR.test(last)) {
+    // Only a var() that is the whole value counts: a name `names` skips must not hand on to a later var(), and a
+    // colour written after the var() must not go unread
+    const read = varReads(last, names)[0];
+    last =
+      read?.start === 0 && read.end === last.length ? read.fallback : undefined;
+  }
   return last;
 }
 

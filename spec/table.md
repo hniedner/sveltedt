@@ -1554,6 +1554,10 @@ with such a fallback, to any depth (the rule THEME-21 follows for sizes), except
   | `.sdt-x { color: var(--sdt-text) }` (no fallback) | finding |
   | `.sdt-x { color: var(--sdt-a, var(--sdt-b, #333)) }` (a nested fallback that ends in a raw colour) | finding |
   | `.sdt-x { color: var(--sdt-a, var(--app-b, CanvasText)) }` (a nested property without the prefix) | finding |
+  | `.sdt-x { color: var(--sdt-a, var(--app-b, var(--sdt-c, Canvas))) }` (the same, an `--sdt-*` property after it) | finding |
+  | `.sdt-x { color: var(--sdt-a, var(--sdt-b)) }` (a nested property without a fallback) | finding |
+  | `.sdt-x { border: var(--sdt-a, var(--sdt-b, Canvas) #333) }` (a raw colour after the nested property) | finding |
+  | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, var(--sdt-b, Canvas))) }` (a mix with a raw operand) | finding |
   | `.sdt-x { color: var(--app-text, CanvasText) }` (not the `--sdt-` prefix) | finding |
   | `.sdt-x { color: Canvas }` (a system colour outside `forced-colors` and outside a fallback) | finding |
   | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, Canvas)) }` (a mix with a raw operand) | finding |
