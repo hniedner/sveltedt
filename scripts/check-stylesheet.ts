@@ -1128,7 +1128,7 @@ export const PAIR_CANARIES: {
   [
     "one of several rows high enough",
     AB,
-    PAIR_ROWS("a | x | b 3", "a | x | c 2", "a | x | c 4.5"),
+    PAIR_ROWS("a | x | b 3", "a | x | c 2", "a | x | c 4.5", "a | x | c 2"),
     [],
   ],
   [
@@ -1150,6 +1150,21 @@ export const PAIR_CANARIES: {
   ["a list row of 2 cells", PAIR_LIST("  | a | 3 |"), HELD, "cannot"],
   ["a blank Foreground", PAIR_LIST("  |  | b | 3 |"), HELD, "cannot"],
   ["a list ratio no number", PAIR_LIST("  | a | b | high |"), HELD, "cannot"],
+  ["a list ratio below 1", PAIR_LIST("  | a | b | 0.5 |"), HELD, "cannot"],
+  ["a blank background", PAIR_LIST("  | a | b; | 3 |"), HELD, "cannot"],
+  ["no separator row", AB.replace("  |---|---|---|\n", ""), HELD, "cannot"],
+  [
+    "a later table is not the list",
+    PAIR_LIST("  | a | b; c | 3 |\n\n  | q | r | 9 |"),
+    HELD,
+    [],
+  ],
+  [
+    "a next statement's table is not the list",
+    AB.replace("x\n", "x\n**A11Y-41** y\n"),
+    HELD,
+    "cannot",
+  ],
 ].map(
   ([row, spec, guide, expect]) =>
     ({ row, spec, guide, expect }) as (typeof PAIR_CANARIES)[number],
@@ -1157,20 +1172,27 @@ export const PAIR_CANARIES: {
 
 /** A role cell without one trailing note in parentheses (THEME-33). */
 const role = (cell: string): string => cell.replace(/\s*\([^()]*\)$/, "");
+/** A ratio cell's number, written as digits with an optional decimal part, else NaN. */
+const ratioOf = (cell: string): number =>
+  /^\d+(?:\.\d+)?$/.test(cell) ? Number(cell) : NaN;
 
 /** THEME-33: the pairs of the spec's THEME-33 list the guide's token-pair table does not hold at the list's ratio, or a
  * string saying why they cannot be compared. */
 export function tokenPairs(spec: string, guide: string): Finding[] | string {
-  const lines = spec.split("\n");
+  const lines = spec.split("\n").map((l) => l.trim());
   const start = lines.findIndex((l) => l.startsWith("**THEME-33**"));
   const end = lines.findIndex(
-    (l, i) => i > start && /^\*\*[A-Z]+-\d+\*\*/.test(l),
+    (l, i) => i > start && /^\*\*[A-Z][A-Z0-9]*-\d+/.test(l),
   );
-  const table = (
-    start < 0 ? [] : lines.slice(start + 1, end < 0 ? undefined : end)
-  )
-    .map((l) => l.trim())
-    .filter((l) => l.startsWith("|"))
+  const block =
+    start < 0 ? [] : lines.slice(start + 1, end < 0 ? undefined : end);
+  const first = block.findIndex((l) => l.startsWith("|"));
+  const run = first < 0 ? [] : block.slice(first);
+  const table = run
+    .slice(
+      0,
+      (run.findIndex((l) => !l.startsWith("|")) + 1 || run.length + 1) - 1,
+    )
     .map((l) =>
       l
         .split("|")
@@ -1181,10 +1203,17 @@ export function tokenPairs(spec: string, guide: string): Finding[] | string {
   if (table[0].join() !== "Foreground,Backgrounds,Ratio")
     return `the THEME-33 list's columns are ${table[0].join(", ")}, not Foreground, Backgrounds, Ratio`;
   const list = table.slice(2);
-  // A reformatted list must stop the check, never pass it: every row is a foreground, backgrounds and a ratio
+  // A reformatted list must stop the check, never pass it: a separator row, then rows of a foreground, backgrounds and
+  // a ratio of at least 1
   const bad = list.findIndex(
-    (r) => r.length !== 3 || !r[0] || !r[1] || !(Number(r[2]) > 0),
+    (r) =>
+      r.length !== 3 ||
+      !r[0] ||
+      r[1].split(";").some((bg) => !bg.trim()) ||
+      !(ratioOf(r[2]) >= 1),
   );
+  if (!table[1]?.every((c) => /^:?-+:?$/.test(c)))
+    return "the THEME-33 list has no separator row";
   if (!list.length || bad >= 0)
     return `the THEME-33 list has ${list.length ? `a malformed row ${bad + 1}` : "0 rows"}`;
   const rows = guideTable(guide, GUIDE_TABLES[1]);
@@ -1195,11 +1224,11 @@ export function tokenPairs(spec: string, guide: string): Finding[] | string {
       const bg = cell.trim();
       const held = rows
         .filter((r) => role(r[0]) === fg && role(r[2]) === bg)
-        .map((r) => Number(r[4]) || 0);
+        .map((r) => ratioOf(r[4]) || 0);
       const best = Math.max(...held);
       const message = !held.length
         ? `no row for "${fg}" on "${bg}"`
-        : best < Number(ratio)
+        : best < ratioOf(ratio)
           ? `"${fg}" on "${bg}" has ratio ${best}, the list asks ${ratio}`
           : null;
       return message ? [{ id: "THEME-33", message }] : [];

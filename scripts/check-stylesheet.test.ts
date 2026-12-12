@@ -30,6 +30,7 @@ import {
   TOKEN_CANARIES,
   TOKEN_SET,
   TOKEN_SET_CANARIES,
+  tokenPairs,
   tokenSet,
 } from "./check-stylesheet.ts";
 
@@ -545,9 +546,9 @@ test("THEME-33: a spec without the list cannot be checked", () => {
   assert.match(r.summary, /THEME-33/);
 });
 test("THEME-33: the repository's own styling guide holds every pair its spec lists", () => {
-  const r = check(join(HERE, ".."));
+  const read = (f: string): string => readFileSync(join(HERE, "..", f), "utf8");
   assert.deepEqual(
-    r.details.filter((d) => d.startsWith("THEME-33")),
+    tokenPairs(read("spec/table.md"), read("docs/styling.md")),
     [],
   );
 });
