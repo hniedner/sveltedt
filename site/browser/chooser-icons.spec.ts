@@ -10,7 +10,13 @@ import {
   pressMore,
   set,
 } from "./columns-page.ts";
-import { computed, contrast } from "./colours.ts";
+import {
+  BORDER,
+  computed,
+  contrast,
+  MUTED,
+  setMutedAndBorder,
+} from "./colours.ts";
 import { tabKey } from "./reads.ts";
 
 const SEVEN = [
@@ -357,5 +363,20 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
       color: "rgb(1, 2, 3)",
       border: TRANSPARENT,
     });
+  });
+
+  test("--sdt-control-muted and another colour as --sdt-control-border set on the root element, focus on the dialog: Move later Code's colour is --sdt-control-muted's value, More actions Code's border and Move later Code's under the pointer --sdt-control-border's", async ({
+    page,
+  }) => {
+    await start(page);
+    await setMutedAndBorder(page);
+    await expectStyle(await lineButton(page, "More actions Code"), {
+      color: MUTED,
+      border: BORDER,
+    });
+    const later = await lineButton(page, "Move later Code");
+    await expectStyle(later, { color: MUTED, border: TRANSPARENT });
+    await later.hover();
+    await expectStyle(later, { color: await full(page), border: BORDER });
   });
 });
