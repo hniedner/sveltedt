@@ -11,6 +11,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+# Two Playwright workers in every job that runs playwright.config.ts (browser, branded, webkit-macos, coverage): its
+# tests ran one at a time and the jobs grew with the rows (#861); a local run stays at one unless set. The budget job's
+# own config keeps one worker, as its times are calibrated serially, and windows.yml sets none
+env:
+  SDT_PW_WORKERS: "2"
+
 # A job limit only ends a hung run. A limit with a run id above it is twice that job's longest finished run, rounded up
 # to whole minutes, over the latest 40 runs of this workflow on 2026-12-11 (MEASURED from the jobs API's start and end
 # times). A limit within a few minutes of normal runs turned the required gate red on a slow macOS runner (#848).
