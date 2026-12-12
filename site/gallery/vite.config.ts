@@ -35,6 +35,8 @@ export default defineConfig({
     listener(),
   ],
   build: {
+    // Every asset as a file: the strict policy refuses a data: URL, which Vite writes for a small one by default
+    assetsInlineLimit: 0,
     outDir: join(import.meta.dirname, "..", "dist", "gallery"),
     emptyOutDir: true,
     rollupOptions: {

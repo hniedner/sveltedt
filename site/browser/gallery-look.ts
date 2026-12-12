@@ -15,6 +15,7 @@ const PAIRS: [string, string, string, number][] = [
   ["body text on the stripe", "--sdt-text", "--sdt-stripe", 4.5],
   ["body text on hover", "--sdt-text", "--sdt-hover", 4.5],
   ["the progress indicator", "--sdt-progress", "page", 3],
+  ["the drop line over the header row", "--sdt-text", "page", 3],
   ["a control's border", "--sdt-control-border", "page", 3],
   ["a button's text", "--sdt-button-text", "--sdt-button-background", 4.5],
   ["a button's border", "--sdt-control-border", "--sdt-button-background", 3],

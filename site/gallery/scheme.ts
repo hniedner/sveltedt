@@ -1,7 +1,7 @@
 // The gallery frame's scheme switch (spec/site.md, section 14, "the scheme switch"): "light" and "dark" set the root
 // element's data-scheme, which a styling example's stylesheet honours beside its prefers-color-scheme query; "system"
 // removes it. The choice is kept in the session's storage. A page whose example token set reads data-theme (the staff
-// page) has it set to the scheme in effect, the browser's preference for "system".
+// page, the entry page) has it set to the scheme in effect, the browser's preference for "system".
 export type Scheme = "system" | "light" | "dark";
 
 const KEY = "sveltedt-gallery-scheme";
