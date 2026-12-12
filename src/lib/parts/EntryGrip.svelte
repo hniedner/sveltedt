@@ -10,8 +10,8 @@
 
   const { held, side }: Props = $props();
   let element = $state<HTMLSpanElement | null>(null);
-  // The drag lives as long as the grip: the effect tracks the element alone (making the side reads no state), so a new
-  // `columns` or `columnState`, or `held` itself, does not end a drag (COL-51)
+  // The drag lives as long as the grip: the effect tracks the element alone (the side reads no state when it is made),
+  // so a new `columns` or `columnState`, or `held` itself, does not end a drag (COL-51)
   $effect(() => {
     const grip = element;
     if (grip) return pointerDrag(grip, side(grip));

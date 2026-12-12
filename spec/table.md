@@ -5265,8 +5265,8 @@ place counted among all the columns.
 - Traces: PRD-B32, PRD-B11, PRD-B2.
 
 **COL-51** Escape during a drag of an entry's grip MUST end the drag with no emit, MUST leave the chooser open, and
-MUST NOT reach a `keydown` listener the application has on `document`; a cancelled pointer, or a new `columnState` that
-moves the dragged entry, MUST end the drag with no emit; another column's change MUST NOT end it; the next drag MUST
+MUST NOT reach a `keydown` listener the application has on `document`; a cancelled pointer, or a new `columnState` whose
+redraw moves the dragged entry in the document, MUST end the drag with no emit; another column's change MUST NOT end it; the next drag MUST
 work.
 - Examples (the test runs every row; the listener counts Escape key events as COL-16's):
 

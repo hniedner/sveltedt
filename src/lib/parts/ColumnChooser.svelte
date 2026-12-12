@@ -139,7 +139,7 @@
   // the line "More actions" opens (which a drag's start closes), and a sticky column's entry, no place to land (COL-50).
   // Read from the dialog's own root, which sees into a shadow root the table is in
   function entryAt(x: number, y: number): string | null {
-    const root = pop.dialog?.getRootNode() as Document | ShadowRoot;
+    const root = pop.dialog.getRootNode() as Document | ShadowRoot;
     const entry = root
       .elementsFromPoint(x, y)
       .find(
@@ -162,7 +162,6 @@
         id: (grip.parentElement as HTMLElement).dataset.sdtEntry as string,
         over: null,
       };
-      openId = null;
       return true;
     },
     move(x, y) {
@@ -319,8 +318,8 @@
         {@const movable = column.sticky !== true}
         <!-- Open only while the line can hold a button: a column made sticky with no widths leaves none (COL-41) -->
         {@const open = openId === column.id && (movable || size !== undefined)}
-        <!-- The entry's line: its box and label, then a column that can move has its step buttons, and an entry with a
-           far move or a width has "More actions" (COL-08, COL-41, COL-42) -->
+        <!-- The entry's line: a column that can move has its grip (COL-49), then the box and label, then its step
+           buttons, and an entry with a far move or a width has "More actions" (COL-08, COL-41, COL-42) -->
         <div
           class={["sdt-option", markOf(column.id, index)]}
           data-sdt-entry={column.id}

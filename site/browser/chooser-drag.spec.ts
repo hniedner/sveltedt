@@ -66,6 +66,26 @@ const isOpen = (page: Page) =>
   page.evaluate(() =>
     Boolean(document.querySelector(".sdt-dialog:popover-open")),
   );
+// Readies a grip so that `cancel` dispatches `pointercancel` on it for the pointer that pressed it, read from the
+// press itself (as COL-17's rows)
+async function cancelling(grip: Locator) {
+  await grip.evaluate((el) => {
+    el.addEventListener("pointerdown", (event) => {
+      (window as unknown as { __pid: number }).__pid = (
+        event as PointerEvent
+      ).pointerId;
+    });
+  });
+  return () =>
+    grip.evaluate((el) => {
+      el.dispatchEvent(
+        new PointerEvent("pointercancel", {
+          pointerId: (window as unknown as { __pid: number }).__pid,
+          bubbles: true,
+        }),
+      );
+    });
+}
 // A frame after the row's last step, so a call that comes late would be there too
 async function expectNoEmit(page: Page) {
   expect(await settled(page)).toEqual([]);
@@ -113,24 +133,10 @@ test.describe("COL-51, Escape during a drag of an entry's grip ends it and keeps
   }) => {
     await open(page);
     const grip = gripIn(page, "Name");
-    // The id of the pointer that presses, read from the press itself
-    await grip.evaluate((el) => {
-      el.addEventListener("pointerdown", (event) => {
-        (window as unknown as { __pid: number }).__pid = (
-          event as PointerEvent
-        ).pointerId;
-      });
-    });
+    const cancel = await cancelling(grip);
     const drag = await beginDrag(page, grip);
     await drag.moveTo(await centreOf(entryOf(page, "Date")));
-    await grip.evaluate((el) => {
-      el.dispatchEvent(
-        new PointerEvent("pointercancel", {
-          pointerId: (window as unknown as { __pid: number }).__pid,
-          bubbles: true,
-        }),
-      );
-    });
+    await cancel();
     await drag.release();
     await expectNoEmit(page);
   });
@@ -430,18 +436,51 @@ const marks = (page: Page, labels: readonly string[]) =>
 
 // @spec("COL-52")
 test.describe("COL-52, during a drag the dragged entry and the landing entry carry their marks", () => {
+  // The line: the landing entry's `::after`, read from its computed style and its entry's box
+  const line = (page: Page, label: string) =>
+    entryOf(page, label).evaluate((entry) => {
+      const mark = getComputedStyle(entry, "::after");
+      const box = entry.getBoundingClientRect();
+      const end = entry.classList.contains("sdt-drop-end");
+      const style = end ? mark.borderBlockEndStyle : mark.borderBlockStartStyle;
+      const width = parseFloat(
+        end ? mark.borderBlockEndWidth : mark.borderBlockStartWidth,
+      );
+      const colour = end
+        ? mark.borderBlockEndColor
+        : mark.borderBlockStartColor;
+      // The pseudo-element's box from its used insets, relative to the entry's padding box
+      const top = parseFloat(mark.top);
+      const height = parseFloat(mark.height);
+      const left = parseFloat(mark.left);
+      const across = parseFloat(mark.width);
+      return {
+        style,
+        width,
+        colour,
+        centre: box.top + top + height / 2,
+        edge: end ? box.bottom : box.top,
+        left: box.left + left,
+        across,
+        entry: { left: box.left, width: box.width },
+        text: getComputedStyle(entry).color,
+      };
+    });
+
   const during = [
     {
       title: "Name's grip over Date's entry",
       from: "Name",
       over: ["Date"],
       expected: ["sdt-dragged", "", "sdt-drop-end"],
+      line: "Date",
     },
     {
       title: "Date's grip over Name's entry",
       from: "Date",
       over: ["Name"],
       expected: ["sdt-drop-start", "", "sdt-dragged"],
+      line: "Name",
     },
     {
       title: "Name's grip over Date's entry, then back over its own",
@@ -450,14 +489,29 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
       expected: ["sdt-dragged", "", ""],
     },
   ];
-  for (const { title, from, over, expected } of during)
-    test(`${title}: ${expected.join(" / ")}; no call yet`, async ({ page }) => {
+  // A row with a landing entry also reads its line: a 3 px solid border centred on its landing edge, as wide as the
+  // entry, in the chooser's text colour
+  for (const { title, from, over, expected, line: to } of during)
+    test(`${title}: ${expected.join(" / ")}; no call yet${to ? "; the line" : ""}`, async ({
+      page,
+    }) => {
       await open(page);
       const drag = await beginDrag(page, gripIn(page, from));
       for (const label of over)
         await drag.moveTo(await centreOf(entryOf(page, label)));
       await expect.poll(() => marks(page, LABELS)).toEqual(expected);
       expect(await emitted(page)).toEqual([]);
+      if (to) {
+        const found = await line(page, to);
+        expect(found.style).toBe("solid");
+        expect(found.width).toBe(3);
+        expect(Math.abs(found.centre - found.edge)).toBeLessThanOrEqual(1);
+        expect(Math.abs(found.left - found.entry.left)).toBeLessThanOrEqual(1);
+        expect(Math.abs(found.across - found.entry.width)).toBeLessThanOrEqual(
+          1,
+        );
+        expect(found.colour).toBe(found.text);
+      }
       await page.keyboard.press("Escape");
       await drag.release();
     });
@@ -497,13 +551,7 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     test(`the drag ended by ${by}: no mark`, async ({ page }) => {
       await open(page, "/columns.html?still");
       const grip = gripIn(page, "Name");
-      await grip.evaluate((el) => {
-        el.addEventListener("pointerdown", (event) => {
-          (window as unknown as { __pid: number }).__pid = (
-            event as PointerEvent
-          ).pointerId;
-        });
-      });
+      const cancel = await cancelling(grip);
       const drag = await beginDrag(page, grip);
       await drag.moveTo(await centreOf(entryOf(page, "Date")));
       await expect(
@@ -512,73 +560,12 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
       ).toHaveClass(/sdt-drop-end/);
       if (end === "below") await drag.moveTo(await below(page));
       if (end === "escape") await page.keyboard.press("Escape");
-      if (end === "cancel")
-        await grip.evaluate((el) => {
-          el.dispatchEvent(
-            new PointerEvent("pointercancel", {
-              pointerId: (window as unknown as { __pid: number }).__pid,
-              bubbles: true,
-            }),
-          );
-        });
+      if (end === "cancel") await cancel();
       await drag.release();
       await expect.poll(() => marks(page, LABELS)).toEqual(["", "", ""]);
     });
 
-  // The line: the landing entry's `::after`, read from its computed style and its entry's box
-  const line = (page: Page, label: string) =>
-    entryOf(page, label).evaluate((entry) => {
-      const mark = getComputedStyle(entry, "::after");
-      const box = entry.getBoundingClientRect();
-      const end = entry.classList.contains("sdt-drop-end");
-      const style = end ? mark.borderBlockEndStyle : mark.borderBlockStartStyle;
-      const width = parseFloat(
-        end ? mark.borderBlockEndWidth : mark.borderBlockStartWidth,
-      );
-      const colour = end
-        ? mark.borderBlockEndColor
-        : mark.borderBlockStartColor;
-      // The pseudo-element's box from its used insets, relative to the entry's padding box
-      const top = parseFloat(mark.top);
-      const height = parseFloat(mark.height);
-      const left = parseFloat(mark.left);
-      const across = parseFloat(mark.width);
-      return {
-        style,
-        width,
-        colour,
-        centre: box.top + top + height / 2,
-        edge: end ? box.bottom : box.top,
-        left: box.left + left,
-        across,
-        entry: { left: box.left, width: box.width },
-        text: getComputedStyle(entry).color,
-      };
-    });
-
-  for (const { from, to, end } of [
-    { from: "Name", to: "Date", end: "block-end" },
-    { from: "Date", to: "Name", end: "block-start" },
-  ])
-    test(`${from}'s grip over ${to}'s entry: a 3 px solid line centred on ${to}'s ${end} edge, as wide as the entry, in the chooser's text colour`, async ({
-      page,
-    }) => {
-      await open(page);
-      const drag = await beginDrag(page, gripIn(page, from));
-      await drag.moveTo(await centreOf(entryOf(page, to)));
-      await expect(entryOf(page, to)).toHaveClass(/sdt-drop-(start|end)/);
-      const found = await line(page, to);
-      expect(found.style).toBe("solid");
-      expect(found.width).toBe(3);
-      expect(Math.abs(found.centre - found.edge)).toBeLessThanOrEqual(1);
-      expect(Math.abs(found.left - found.entry.left)).toBeLessThanOrEqual(1);
-      expect(Math.abs(found.across - found.entry.width)).toBeLessThanOrEqual(1);
-      expect(found.colour).toBe(found.text);
-      await page.keyboard.press("Escape");
-      await drag.release();
-    });
-
-  test("--sdt-dialog-text set on the root element: the line's colour is its value", async ({
+  test("--sdt-dialog-text set: the line takes it; Name's entry's frame is COL-39's; no entry's box changes", async ({
     page,
   }) => {
     await open(page);
@@ -588,18 +575,6 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
         "rgb(7, 8, 9)",
       ),
     );
-    const drag = await beginDrag(page, gripIn(page, "Name"));
-    await drag.moveTo(await centreOf(entryOf(page, "Date")));
-    await expect(entryOf(page, "Date")).toHaveClass(/sdt-drop-end/);
-    expect((await line(page, "Date")).colour).toBe("rgb(7, 8, 9)");
-    await page.keyboard.press("Escape");
-    await drag.release();
-  });
-
-  test("Name's entry's frame is COL-39's, and no entry's box changes during the drag", async ({
-    page,
-  }) => {
-    await open(page);
     const boxes = () =>
       Promise.all(LABELS.map((label) => entryOf(page, label).boundingBox()));
     const before = await boxes();
@@ -616,6 +591,7 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
         ];
       }),
     ).toEqual(["dashed", "2px", await computed(page, EDGE)]);
+    expect((await line(page, "Date")).colour).toBe("rgb(7, 8, 9)");
     const during = await boxes();
     for (const [index, found] of during.entries())
       for (const key of ["x", "y", "width", "height"] as const)
