@@ -540,7 +540,7 @@ function sortedPositions(
     for (const { rank, sign } of entries)
       // Survives Stryker with `/` for `*`, equivalent: the sign is 1 or -1 and the difference not 0
       if (rank[a] !== rank[b]) return sign * (rank[a] - rank[b]);
-    // Survives Stryker with `/` for `*`, equivalent: a and b differ, or 0 / 0 is NaN, which a sort reads as 0
+    // Survives Stryker with `/` for `*`, equivalent: a and b are distinct positions, so the sign is the same
     return tie * (a - b);
   };
   return Int32Array.from({ length: count }, (_, index) => index).sort(compare);
@@ -867,7 +867,7 @@ function inOrder(order: Int32Array, positions: Int32Array): Int32Array {
 
 // The kept positions in the given order, without testing a row again (LOCAL-31)
 function within(order: Int32Array, kept: Kept): Int32Array {
-  // Survives Stryker made false, equivalent: the kept positions are already in that order
+  // Survives Stryker made false, equivalent: the kept positions are already in that order; only its time differs
   if (order === kept.order) return kept.positions;
   if (kept.positions.length === order.length) return order;
   return inOrder(order, kept.positions);

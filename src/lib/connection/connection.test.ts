@@ -522,7 +522,7 @@ describe("CONN-16", () => {
     expect(probe.connection.pager?.offset).toBe(20);
     expect(messages(probe)).toEqual([expect.stringContaining("code")]);
   });
-  it("sends nothing and keeps the sort on table.onsort with an entry without an id, though entry 1 has none", async () => {
+  it("sends nothing and keeps the sort on table.onsort with an entry without an id, which matches no map entry without one", async () => {
     const probe = mount({ columns: MNoCode });
     await probe.answer(0, A1());
     const sort = [{ direction: "asc" }] as unknown as DataTableSortEntry[];
