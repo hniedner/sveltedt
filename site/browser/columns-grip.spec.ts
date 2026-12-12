@@ -14,8 +14,13 @@ import {
   set,
   settled,
 } from "./columns-page.ts";
-import { computed, contrast } from "./colours.ts";
-import { settled as frames, tabKey, watchAdditions } from "./reads.ts";
+import { computed, contrast, EDGE, headerBackground } from "./colours.ts";
+import {
+  canHover,
+  settled as frames,
+  tabKey,
+  watchAdditions,
+} from "./reads.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
 // The status region of A11Y-14: outside the filter dialogs, which hold their own
@@ -207,7 +212,6 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
 });
 
 // COL-13's muted mark: the grip's `color`, which paints its mark, is the control border until the grip is in use
-const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
 // The grip's colour and its header cell's
 const colours = (page: Page, label: string) =>
   gripOf(page, label).evaluate((grip) => ({
@@ -233,8 +237,6 @@ async function expectFull(page: Page, label: string) {
     )
     .toBe(true);
 }
-const canHover = (page: Page) =>
-  page.evaluate(() => matchMedia("(hover: hover)").matches);
 
 // @spec("COL-13")
 test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, until the grip is in use", () => {
@@ -249,17 +251,8 @@ test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, unti
       await page.mouse.move(0, 0);
       const edge = await computed(page, EDGE);
       await expectMuted(page, "Name", edge);
-      // The first opaque background from the header cell up; the canvas where none is
-      const header = await headerOf(page, "Name").evaluate((cell) => {
-        for (let at: Element | null = cell; at; at = at.parentElement) {
-          const background = getComputedStyle(at).backgroundColor;
-          if (!/(rgba\(.*, 0\)|transparent)$/.test(background))
-            return background;
-        }
-        return null;
-      });
       expect(
-        contrast(edge, header ?? (await computed(page, "Canvas"))),
+        contrast(edge, await headerBackground(headerOf(page, "Name"))),
       ).toBeGreaterThanOrEqual(3);
     });
 

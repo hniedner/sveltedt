@@ -1230,10 +1230,11 @@ how many of all.
   | `north` | Item 8, 4, 24, 16, 12 | "Showing 1 to 5 of 5 rows (filtered from 25 total rows)" |
   | `37.50` | Item 4, 6, 5 (amounts 237.50, 37.50, 137.50) | "Showing 1 to 3 of 3 rows (filtered from 25 total rows)" |
 
-  - Breaks that turn it red: `onsearch` not passed to `DataTable` (the field is then not shown); the amount's
-    `filterValue` removed (the search then reads the number's own text, "37.5", and finds no row).
-- Reason: the source searches every searchable column, ignoring case, a column with a `filterValue` by that text; its
-  `searchDelay` is 0 since it makes no request (PRD-B21, PRD-B6). That the search applies with no delay is not timed here.
+  - Breaks that turn it red: `onsearch` not passed to `DataTable` (the field is then not shown); `tableColumns` not
+    passed to `createLocalSource` (the search then reads the number's own text, "37.5", and finds no row).
+- Reason: the source searches every searchable column, ignoring case, by the text its cell shows, since the page passes
+  the table's columns as `tableColumns` (LOCAL-58); its `searchDelay` is 0 since it makes no request (PRD-B21,
+  PRD-B6). That the search applies with no delay is not timed here.
 - Layer: real browser.
 - Traces: PRD-B21.
 

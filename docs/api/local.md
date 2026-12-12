@@ -175,6 +175,14 @@ which the source reports as a failure to read the rows.
 
 readonly `Row`[]
 
+##### tableColumns?
+
+> `readonly` `optional` **tableColumns?**: readonly [`LocalTableColumn`](query.md#localtablecolumn)\<`Row`\>[]
+
+The table's columns, so the search and a text filter match the text a cell shows, as `createLocalQuery`'s; read
+once, at creation. A column's `value` must read only its row: one that reads other state is read again at the
+next search, or at once when `rows` reads that state too and returns a new list (`() => data.rows.slice()`).
+
 ## Functions
 
 ### createLocalSource()
@@ -216,3 +224,9 @@ Re-exports [LocalColumn](query.md#localcolumn)
 ### LocalColumns
 
 Re-exports [LocalColumns](query.md#localcolumns)
+
+***
+
+### LocalTableColumn
+
+Re-exports [LocalTableColumn](query.md#localtablecolumn)

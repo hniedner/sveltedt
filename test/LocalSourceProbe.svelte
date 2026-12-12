@@ -53,6 +53,8 @@
     // A query given as null reaches the source as null
     query: "query" in given.options ? given.options.query! : { limit: 10 },
     onerror,
+    // Given only by the LOCAL-61 rows; absent otherwise
+    tableColumns: given.options.tableColumns,
   });
   // How many times `onerror` ran by the time the source was returned
   const callsAtCreation = calls;

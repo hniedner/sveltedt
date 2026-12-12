@@ -389,6 +389,52 @@ describe("LOCAL-31", () => {
 
 // @spec("LOCAL-32")
 describe("LOCAL-32", () => {
+  // The example of LOCAL-30 to LOCAL-32 for a table column's value: the map { v: {}, w: {} } and
+  // tableColumns [{ id: 'w', value: T }], T giving the row's w and counting its calls
+  it("reads a table column's value as the search text: 3 calls per new search, none for the same, another offset or a sort", () => {
+    let T = 0;
+    const query = createLocalQuery<Row>({
+      rows: abc,
+      locale: "en",
+      columns: { v: {}, w: {} },
+      tableColumns: [{ id: "w", value: ({ row }) => (T++, String(row.w)) }],
+    });
+    const take = () => {
+      const made = T;
+      T = 0;
+      return made;
+    };
+    // [the query, the ids of its page, the calls of T]
+    const steps: [string, DataTableQuery, string[], number][] = [
+      ["search 'x'", q({ search: "x" }), ["a", "c"], 3],
+      [
+        "the same with offset 1 (LOCAL-30)",
+        q({ search: "x", offset: 1 }),
+        ["c"],
+        0,
+      ],
+      [
+        "sort v asc with search 'x' (LOCAL-31)",
+        q({ sort: [asc("v")], search: "x" }),
+        ["a", "c"],
+        0,
+      ],
+      ["search 'y'", q({ search: "y" }), ["b"], 3],
+      [
+        "sort w asc with search 'y' (a sort never reads T)",
+        q({ sort: [asc("w")], search: "y" }),
+        ["b"],
+        0,
+      ],
+    ];
+    for (const [label, step, page, calls] of steps) {
+      expect({ label, page: ids(query(step).rows), calls: take() }).toEqual({
+        label,
+        page,
+        calls,
+      });
+    }
+  });
   it("reads the search text again when the search changes from 'y' to 'x'", () => {
     const { query, take } = counted();
     expect(ids(query(q({ search: "y" })).rows)).toEqual(["b"]);

@@ -1,8 +1,17 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { createLocalQuery } from "./query.ts";
-import type { DataTableFilterState, DataTableQuery } from "../types.ts";
-import type { LocalColumn, LocalQueryOptions } from "./query.ts";
+import type { Snippet } from "svelte";
+import type {
+  DataTableColumn,
+  DataTableFilterState,
+  DataTableQuery,
+} from "../types.ts";
+import type {
+  LocalColumn,
+  LocalQueryOptions,
+  LocalTableColumn,
+} from "./query.ts";
 
 // The examples of spec/local.md part 5: rows { id, v } named a, b, c, ... in the given order, the map { v: {} }, the
 // locale 'en'; a text filter t is { filters: { v: { kind: 'text', text: t } }, limit: 100 }, a selection s is
@@ -41,6 +50,13 @@ const build = (
   columns: Record<string, LocalColumn<Row>> = { v: entry },
 ) =>
   createLocalQuery<Row>(bad<LocalQueryOptions<Row>>({ rows, columns, locale }));
+
+/** A query function over `rows` with the map and the `tableColumns` of LOCAL-58 to LOCAL-60. */
+const buildT = (
+  rows: Row[],
+  columns: Record<string, LocalColumn<Row>>,
+  tableColumns: readonly LocalTableColumn<Row>[],
+) => createLocalQuery<Row>({ rows, columns, locale: "en", tableColumns });
 
 /** The ids of the page that `query` gives over rows holding `values` in column v. */
 const found = (
@@ -500,6 +516,39 @@ describe("LOCAL-28", () => {
     expect(error.cause).toBe(thrown);
     expect(ids(run(all).rows)).toEqual(["a", "b"]);
   });
+  // The new row: a table column's `value`, read by a text filter and by the search (LOCAL-58), names `tableColumns`
+  it.each([
+    ["text filter", text("1")],
+    ["search", search("1")],
+  ])("a throwing tableColumns value on a %s", (_kind, query) => {
+    const run = buildT(rowsOf([1, 2]), { v: {} }, [
+      { id: "v", value: throwsForB },
+    ]);
+    const error = refusal(() => run(query));
+    expect(error.message).toContain('"v"');
+    expect(error.message).toContain("tableColumns");
+    expect(error.message).toContain("value");
+    expect(error.message).toMatch(/\b1\b/);
+    expect(error.message).not.toContain("s3cr3t");
+    expect(error.cause).toBe(thrown);
+    expect(ids(run(all).rows)).toEqual(["a", "b"]);
+  });
+  // Guard that passes today: a sort and a selection never call the table value. Planted breaks that turn it red: the
+  // sort ranking by the table value, the categorical filter reading it
+  it.each([
+    ["sort by v", sortV],
+    ["selection ['1']", selection(["1"])],
+  ])("a throwing tableColumns value is not called by a %s", (_kind, query) => {
+    let calls = 0;
+    const run = buildT(rowsOf([1, 2]), { v: {} }, [
+      {
+        id: "v",
+        value: (context) => (calls++, throwsForB(context)),
+      },
+    ]);
+    expect(ids(run(query).rows).length).toBeGreaterThan(0);
+    expect(calls).toBe(0);
+  });
   it.each([sortV, text("1")])("a throwing getter of the row: %j", (query) => {
     class ClassRow {
       readonly id: string;
@@ -519,6 +568,214 @@ describe("LOCAL-28", () => {
     expect(error.message).not.toContain("s3cr3t");
     expect(error.cause).toBe(thrown);
   });
+});
+
+// @spec("LOCAL-58")
+describe("LOCAL-58", () => {
+  type Shop = { id: string; amount: number; status: string };
+  const a: Shop = { id: "a", amount: 12.5, status: "in_progress" };
+  const b: Shop = { id: "b", amount: 1234.5, status: "done" };
+  const map: Record<string, LocalColumn<Shop>> = { amount: {}, status: {} };
+  const shownAmount = ({ row }: { row: Shop }) =>
+    row.amount.toLocaleString("en", { minimumFractionDigits: 2 });
+  const T: readonly LocalTableColumn<Shop>[] = [
+    { id: "amount", value: shownAmount },
+    {
+      id: "status",
+      value: ({ row }) => (row.status === "done" ? "Done" : "In progress"),
+    },
+  ];
+  const run = (
+    tableColumns: readonly LocalTableColumn<Shop>[] | undefined,
+    columns: Record<string, LocalColumn<Shop>> = map,
+  ) =>
+    createLocalQuery<Shop>({
+      rows: [a, b],
+      columns,
+      locale: "en",
+      tableColumns,
+    });
+  const idsOf = (query: DataTableQuery, t = T, columns = map) =>
+    run(t, columns)(query).rows.map((row) => row.id);
+  const filter = (id: string, t: string): DataTableQuery => ({
+    filters: { [id]: { kind: "text", text: t } },
+    limit: 10,
+  });
+  const pick = (id: string, selected: string[]): DataTableQuery => ({
+    filters: { [id]: { kind: "categorical", selected } },
+    limit: 10,
+  });
+
+  it.each([
+    ["12.50", ["a"]],
+    ["1,234", ["b"]],
+    ["1234", []],
+  ])("the search %j finds the shown text: %j", (t, rows) => {
+    expect(idsOf(search(t))).toEqual(rows);
+  });
+  it.each([["status", '"in progress"', ["a"]]])(
+    "a text filter on %s %j reads the shown text",
+    (id, t, rows) => {
+      expect(idsOf(filter(id, t))).toEqual(rows);
+    },
+  );
+  // Guard that passes today. Planted break: the categorical filter reads the shown text, so ['in_progress'] finds none
+  it.each([
+    [["in_progress"], ["a"]],
+    [["In progress"], []],
+  ])("a selection %j reads the value's text: %j", (selected, rows) => {
+    expect(idsOf(pick("status", selected))).toEqual(rows);
+  });
+  // Guard that passes today. Planted break: a sort ranking by the shown text, which puts "1,234.50" before "12.50"
+  it("sorts by the value, not the shown text", () => {
+    expect(
+      idsOf({ sort: [{ id: "amount", direction: "desc" }], limit: 10 }),
+    ).toEqual(["b", "a"]);
+  });
+  // Guard that passes today
+  it.each([
+    ["12.50", []],
+    ["12.5", ["a"]],
+  ])("without tableColumns the search %j gives %j", (t, rows) => {
+    // run(undefined): idsOf's default would put T back in place of an undefined argument
+    expect(ids(run(undefined)(search(t)).rows)).toEqual(rows);
+  });
+  // Planted break: the table value placed before the map's filterValue
+  it("the map's filterValue stays the search text before a table value", () => {
+    const columns = {
+      ...map,
+      amount: { filterValue: ({ row }: { row: Shop }) => String(row.amount) },
+    };
+    expect(idsOf(search("12.5"), T, columns)).toEqual(["a"]);
+    expect(idsOf(search("12.50"), T, columns)).toEqual([]);
+  });
+  // Planted break: the map entry's own `value` read before the table column's
+  it("a table value comes before the map entry's own value", () => {
+    const columns = {
+      ...map,
+      amount: { value: ({ row }: { row: Shop }) => row.amount * 2 },
+    };
+    expect(idsOf(search("12.50"), T, columns)).toEqual(["a"]);
+    expect(idsOf(search("25"), T, columns)).toEqual([]);
+  });
+  // The first half passes today. Planted breaks: `searchable: false` ignored with a table value (search finds a); a text
+  // filter on the mapped column reading no shown text (the filter finds none today)
+  it("a mapped searchable: false column is out of the search but its text filter reads the shown text", () => {
+    const columns = { ...map, amount: { searchable: false } };
+    expect(idsOf(search("12.50"), T, columns)).toEqual([]);
+    expect(idsOf(filter("amount", "12.50"), T, columns)).toEqual(["a"]);
+  });
+  // Passes today. Planted break: a column without a `value` searched by some invented text, or skipped
+  it("a table column without a value is searched as LOCAL-24 reads the property", () => {
+    const t: readonly LocalTableColumn<Shop>[] = [{ id: "amount" }, T[1]];
+    expect(idsOf(search("12.5"), t)).toEqual(["a"]);
+    expect(idsOf(search("12.50"), t)).toEqual([]);
+    // The other column's value is read in the same query: this half is red until `tableColumns` is read
+    expect(idsOf(search("progress"), t)).toEqual(["a"]);
+  });
+  it("reads only the id and value of a table column: a `cell` and a `label` change nothing, and a DataTableColumn fits the type", () => {
+    // A placeholder snippet: the search never renders it
+    const cell = (() => undefined) as unknown as Snippet<
+      [{ row: Shop; column: DataTableColumn<Shop> }]
+    >;
+    const typed: DataTableColumn<Shop>[] = [
+      {
+        id: "amount",
+        label: "Amount",
+        value: shownAmount,
+        cell,
+        sortable: ["asc", "desc"],
+      },
+      { id: "status", label: "Status", cell },
+    ];
+    // Planted break: the search reading what the cell shows, or the label, or refusing the other keys
+    expect(idsOf(search("12.50"), typed)).toEqual(["a"]);
+    expect(idsOf(search("Amount"), typed)).toEqual([]);
+  });
+});
+
+// @spec("LOCAL-59")
+describe("LOCAL-59", () => {
+  /** Rows a and b whose getters `status` and `note` count their reads; `reads()` is the count so far. */
+  function counted() {
+    let n = 0;
+    const row = (id: string, amount: number, status: string) => ({
+      id,
+      amount,
+      get status() {
+        n += 1;
+        return status;
+      },
+      get note() {
+        n += 1;
+        return "hidden";
+      },
+    });
+    type CountedRow = ReturnType<typeof row>;
+    const rows = [row("a", 12.5, "in_progress"), row("b", 30, "done")];
+    const run = createLocalQuery<CountedRow>({
+      rows,
+      locale: "en",
+      columns: {
+        amount: {},
+        code: { value: ({ row: r }) => "c" + r.amount },
+      },
+      tableColumns: [
+        { id: "amount" },
+        {
+          id: "status",
+          value: ({ row: r }) => (r.amount === 12.5 ? "In progress" : "Done"),
+        },
+        { id: "note" },
+      ],
+    });
+    const idsOf = (query: DataTableQuery) => run(query).rows.map((r) => r.id);
+    return { run, idsOf, reads: () => n };
+  }
+
+  // Red until `tableColumns` is read. Planted break: reading the row's property `status` for the column (reads > 0 and
+  // the text would be 'in_progress')
+  it.each([["progress", ["a"]]])(
+    "the search %j finds the table column's text: %j",
+    (t, rows) => {
+      const { idsOf, reads } = counted();
+      expect(idsOf(search(t))).toEqual(rows);
+      expect(reads()).toBe(0);
+    },
+  );
+  // Passes today. Planted break: a column without a `value` searched by the row's property (finds 'hidden')
+  it("does not search a column without a value, and reads no property of it", () => {
+    const { idsOf, reads } = counted();
+    expect(idsOf(search("hidden"))).toEqual([]);
+    expect(reads()).toBe(0);
+  });
+  // Passes today. Planted break: the table column's value dropped for a map entry's, or the map's column left out
+  it("still searches the map's column that tableColumns does not hold", () => {
+    const { idsOf, reads } = counted();
+    expect(idsOf(search("c30"))).toEqual(["b"]);
+    expect(reads()).toBe(0);
+  });
+  // Passes today. Planted break: a table column's id joining the map for a sort or a filter (LOCAL-05 refuses instead)
+  it.each([
+    [
+      "sort status asc",
+      { sort: [{ id: "status", direction: "asc" }] },
+      "status",
+    ],
+    ["text filter status", filter("status", "x"), "status"],
+    ["sort note asc", { sort: [{ id: "note", direction: "asc" }] }, "note"],
+  ] as [string, DataTableQuery, string][])(
+    "refuses a %s as LOCAL-05 says",
+    (_row, query, id) => {
+      const { run, reads } = counted();
+      const error = refusal(() => run({ ...query, limit: 10 }));
+      expect(error.message).toContain(`"${id}"`);
+      expect(reads()).toBe(0);
+    },
+  );
+  function filter(id: string, t: string): DataTableQuery {
+    return { filters: { [id]: { kind: "text", text: t } }, limit: 10 };
+  }
 });
 
 // @spec("LOCAL-19")

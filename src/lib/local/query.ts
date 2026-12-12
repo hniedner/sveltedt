@@ -47,6 +47,22 @@ export interface LocalColumn<Row> {
 export type LocalColumns<Row> = Readonly<Record<string, LocalColumn<Row>>>;
 
 /**
+ * A column of the table as the local data source reads it for `tableColumns`: its `id` and `value`, the text its cell
+ * shows. A `DataTableColumn` fits as it is; its other keys are not read.
+ */
+export interface LocalTableColumn<Row> {
+  /** The column's id: the map's entry of that id, if any, is the same column. */
+  readonly id: string;
+  /**
+   * The text the cell shows for the row, which the global search and a text filter match; `''` is its whole text.
+   * Without it the column has no shown text: the map's text, if the map names the id, is searched instead. It must read
+   * only its row: one that reads other state is read again at the next search, and on a server one that reads what
+   * only a browser has throws there. It is called once per row by each new search or text filter.
+   */
+  readonly value?: (context: { readonly row: Row }) => string;
+}
+
+/**
  * The options of `createLocalQuery`, read once: for other rows, another map or another locale, create a new query
  * function. The rows are kept as given and must not be changed while the function is in use.
  */
@@ -60,6 +76,17 @@ export interface LocalQueryOptions<Row> {
    * case, width and kana ignored. A tag the host's `Intl.Collator` does not support throws.
    */
   readonly locale: string;
+  /**
+   * The table's columns (`DataTableColumn`s fit), so the global search and a text filter match the text a cell shows.
+   * A column's text is then its map entry's `filterValue`, else this column's `value`, else the value's own text; a
+   * categorical filter and a sort read the map as without it. A column with a `value` that the map does not name is
+   * searched by that text and cannot be sorted or filtered; to keep one out of the search, leave it out of this list.
+   * A map entry's `searchable: false` keeps its column out as without it. Ids match exactly. A number shown "1,234.50"
+   * is then found by "1,234", not by "1234": a `filterValue` that returns both texts finds either. Read once; other
+   * keys of a column are not read, so pass your columns array (an inline literal with them fails TypeScript's
+   * excess-property check).
+   */
+  readonly tableColumns?: readonly LocalTableColumn<Row>[];
 }
 
 /** One answer: the table's `rows`, and the pager's `total` and `unfilteredTotal`. */
@@ -170,6 +197,42 @@ function checkOptions<Row>(options: LocalQueryOptions<Row>): void {
   for (const id of Object.keys(options.columns))
     checkEntry(id, options.columns[id]);
   checkLocale(options.locale);
+}
+
+// Each item's id and value read once, so what is searched is what was checked: a list of objects (a hole is none),
+// each with a text id and a value that is a function or absent, no id twice; other keys ignored (LOCAL-60). The table
+// columns with a value, by id
+function readTableColumns<Row>(list: unknown): Shown<Row> {
+  const shown = new Map<string, Callback<Row>>();
+  if (list === undefined) return shown;
+  if (!Array.isArray(list))
+    refuse("The option tableColumns must be a list of the table's columns.");
+  const seen = new Map<string, number>();
+  for (let index = 0; index < (list as unknown[]).length; index++) {
+    const [id, value] = readItem((list as unknown[])[index], index);
+    once(seen, id, index);
+    if (value !== undefined) shown.set(id, value as Callback<Row>);
+  }
+  return shown;
+}
+
+// Notes the id's item, or refuses an id an earlier item gave
+function once(seen: Map<string, number>, id: string, index: number): void {
+  const first = seen.get(id);
+  if (first !== undefined)
+    refuse(
+      `The option tableColumns names one column id in items ${first} and ${index}.`,
+    );
+  seen.set(id, index);
+}
+
+function readItem(item: unknown, index: number): [string, unknown] {
+  const [id, value] = isRecord(item) ? [item.id, item.value] : [];
+  if (typeof id !== "string" || (value !== undefined && !isFunction(value)))
+    refuse(
+      `The option tableColumns must hold objects with a text id and a value function or none; item ${index} does not.`,
+    );
+  return [id as string, value];
 }
 
 function checkLocale(locale: unknown): void {
@@ -593,13 +656,14 @@ function filterTexts<Row>(
   rows: readonly Row[],
   id: string,
   read: Callback<Row>,
+  field = "filterValue",
 ): string[] {
-  const call = callFor(id, "filterValue", read);
+  const call = callFor(id, field, read);
   return rows.map((row, index) => {
     const text = call(row, index);
     if (typeof text !== "string")
       refuse(
-        `The filterValue of the column id ${JSON.stringify(id)} returned a value of kind ${typeof text} (row ${index}); ` +
+        `The ${field} of the column id ${JSON.stringify(id)} returned a value of kind ${typeof text} (row ${index}); ` +
           // Stryker disable next-line StringLiteral: wording that no statement fixes
           "it must return a text.",
       );
@@ -614,9 +678,11 @@ function searchTexts<Row>(
   id: string,
   entry: LocalColumn<Row>,
   remedy: string,
+  shown?: Callback<Row>,
 ): string[] {
   if (entry.filterValue !== undefined)
     return filterTexts(rows, id, entry.filterValue).map(fold);
+  if (shown !== undefined) return shownTexts(rows, id, shown);
   const value = accessor(id, entry, ["value"]);
   return rows.map((row, index) => {
     const held = value(row, index);
@@ -629,6 +695,15 @@ function searchTexts<Row>(
     return fold(text as string);
   });
 }
+
+// Each row's folded text that a table column's value gives (LOCAL-58)
+const shownTexts = <Row>(
+  rows: readonly Row[],
+  id: string,
+  shown: Callback<Row>,
+): string[] => filterTexts(rows, id, shown, TABLE_VALUE).map(fold);
+// The field a message names for a table column's value, apart from the map's own `value`
+const TABLE_VALUE = "value of tableColumns";
 
 // ---- The filters and the search: a test per row for each that applies (LOCAL-23)
 type RowTest = (index: number) => boolean;
@@ -672,12 +747,13 @@ function filterTest<Row>(
   id: string,
   entry: LocalColumn<Row>,
   state: DataTableFilterState,
+  shown: Shown<Row>,
 ): RowTest | undefined {
   if (state.kind === "text") {
     const words = parseSearch(state.text);
     if (!applies(words)) return undefined;
     // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
-    const texts = searchTexts(rows, id, entry, "");
+    const texts = searchTexts(rows, id, entry, "", shown.get(id));
     return (index) => holds(words, [texts[index]]);
   }
   if (state.selected.length === 0) return undefined;
@@ -694,14 +770,18 @@ function searchTest<Row>(
   rows: readonly Row[],
   columns: LocalColumns<Row>,
   search: string,
+  shown: Shown<Row>,
 ): RowTest | undefined {
   const words = parseSearch(search);
   if (!applies(words)) return undefined;
   const cells = Object.entries(columns)
     .filter(([, entry]) => entry.searchable !== false)
     .map(([id, entry]) =>
-      searchTexts(rows, id, entry, ", or searchable: false"),
+      searchTexts(rows, id, entry, ", or searchable: false", shown.get(id)),
     );
+  // A table column the map does not name joins the search by its shown text only (LOCAL-59)
+  for (const [id, value] of shown)
+    if (!Object.hasOwn(columns, id)) cells.push(shownTexts(rows, id, value));
   return (index) =>
     holds(
       words,
@@ -709,15 +789,19 @@ function searchTest<Row>(
     );
 }
 
+// The value of each table column that has one, by id (LOCAL-58)
+type Shown<Row> = ReadonlyMap<string, Callback<Row>>;
+
 function rowTests<Row>(
   rows: readonly Row[],
   columns: LocalColumns<Row>,
   read: Required<DataTableQuery>,
+  shown: Shown<Row>,
 ): RowTest[] {
   const tests = Object.entries(read.filters).map(([id, state]) =>
-    filterTest(rows, id, columns[id], state),
+    filterTest(rows, id, columns[id], state, shown),
   );
-  tests.push(searchTest(rows, columns, read.search));
+  tests.push(searchTest(rows, columns, read.search, shown));
   return tests.filter((test) => test !== undefined);
 }
 
@@ -816,6 +900,8 @@ export function createLocalQuery<Row>(
       },
     ]),
   );
+  // The table columns' values read once, as the map is: a later change to the list or its items changes nothing
+  const shown = readTableColumns<Row>(options.tableColumns);
   const collator = new Intl.Collator(options.locale, {
     numeric: true,
     sensitivity: "accent",
@@ -850,7 +936,7 @@ export function createLocalQuery<Row>(
     const positions =
       filters === kept.filters
         ? within(order, kept)
-        : passing(order, rowTests(rows, columns, read));
+        : passing(order, rowTests(rows, columns, read, shown));
     return { sort, order, filters, positions };
   };
   return (query) => {
