@@ -3,10 +3,9 @@
 // that can hover) or it has focus. "Full" is the header cell's `color`, "muted" the control border of SORT-29.
 import { expect, test, type Page } from "./fixture.ts";
 import { headerOf, set } from "./columns-page.ts";
-import { computed, contrast } from "./colours.ts";
-import { tabKey } from "./reads.ts";
+import { computed, contrast, EDGE, headerBackground } from "./colours.ts";
+import { canHover, settled, tabKey } from "./reads.ts";
 
-const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
 const separator = (page: Page, label: string) =>
   page.getByRole("separator", { name: `${label} width`, exact: true });
 
@@ -41,8 +40,6 @@ const expectFull = (page: Page, label: string) =>
       { message: `${label}'s mark is full` },
     )
     .toBe(true);
-const canHover = (page: Page) =>
-  page.evaluate(() => matchMedia("(hover: hover)").matches);
 const overLabel = (page: Page, label: string) =>
   headerOf(page, label).getByRole("button").first().hover();
 
@@ -58,17 +55,21 @@ test.describe("COL-48, the separator's mark is muted, at 3:1 against the header,
       }, scheme);
       const muted = await computed(page, EDGE);
       await expectMark(page, "Name", muted);
-      // The first opaque background from the header cell up; the canvas where none is
-      const header = await headerOf(page, "Name").evaluate((cell) => {
-        for (let at: Element | null = cell; at; at = at.parentElement) {
-          const background = getComputedStyle(at).backgroundColor;
-          if (!/(rgba\(.*, 0\)|transparent)$/.test(background))
-            return background;
-        }
-        return null;
+      const drawn = await separator(page, "Name").evaluate((element) => {
+        const mark = getComputedStyle(element, "::before");
+        return [
+          mark.borderInlineEndStyle,
+          parseFloat(mark.borderInlineEndWidth) > 0,
+          parseFloat(mark.blockSize) > 0,
+        ];
       });
+      expect(drawn, "Name width's mark is drawn").toEqual([
+        "solid",
+        true,
+        true,
+      ]);
       expect(
-        contrast(muted, header ?? (await computed(page, "Canvas"))),
+        contrast(muted, await headerBackground(headerOf(page, "Name"))),
       ).toBeGreaterThanOrEqual(3);
     });
 
@@ -111,6 +112,8 @@ test.describe("COL-48, the separator's mark is muted, at 3:1 against the header,
         "could not check: the device can hover",
       ).toBe(false);
       await overLabel(page, "Name");
+      // Two frames, so a :hover applied on the next frame would be read
+      await settled(page);
       await expectMark(page, "Name", await computed(page, EDGE));
     });
   });

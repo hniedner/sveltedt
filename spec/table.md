@@ -5243,7 +5243,7 @@ it has focus, when the mark MUST be full.
 
   | Case | "Name width"'s mark |
   |---|---|
-  | the pointer outside the table, in the light and the dark `color-scheme` | muted; its contrast against the header's background is at least 3 |
+  | the pointer outside the table, in the light and the dark `color-scheme` | drawn: its border `solid` and wider than 0, its box taller than 0; muted, its contrast against the header's background at least 3 |
   | the pointer over Name's label | full; Code's muted |
   | Tab moving focus to "Name width", the pointer outside the table | full |
   | on a device that cannot hover (`hasTouch`), the pointer over Name's label | muted |
