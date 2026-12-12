@@ -28,7 +28,9 @@ export default defineConfig({
   // A focused test must not pass for the whole run; a flaky test is a defect to find, not to retry (decision 001)
   forbidOnly: true,
   retries: 0,
-  workers: 1,
+  // One worker unless SDT_PW_WORKERS says how many (#861): CI's browser jobs set 2, as their runners have the cores
+  // and a serial run grew with the rows; a local run stays serial, as the sessions on one machine share it
+  workers: Number(process.env.SDT_PW_WORKERS) || 1,
   // A failed test keeps its trace (#217): its page, requests and console, the only evidence of a rare failure
   use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure" },
   projects: [...ENGINES, ...BRANDED],
