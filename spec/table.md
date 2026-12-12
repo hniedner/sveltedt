@@ -5313,7 +5313,7 @@ clear both marks.
   | the line | the `::after` of Date's entry: a 3 CSS px solid border, its centre within 1 px of the entry's block-end edge, its inline extent the entry's within 1 px |
   | Date's grip over Name's entry | the line's centre within 1 px of Name's entry's block-start edge |
   | no colour token set | the line's colour is the chooser's text colour |
-  | `--sdt-text` set on the root element | the line's colour is its value |
+  | `--sdt-dialog-text` set on the root element | the line's colour is its value |
   | Name's entry | its frame, the `::after` of `sdt-dragged`, is COL-39's: a 2 CSS px dashed border in the controls' muted colour |
   | every entry | its box equals its box before the drag, within 0.5 px |
 

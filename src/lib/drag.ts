@@ -71,8 +71,9 @@ export function pointerDrag(element: HTMLElement, side: DragSide): () => void {
   // its capture is then lost at the document, where the element does not hear it
   return () => {
     // The cleanup runs only when the element goes (HeaderCell renders the grip and the separator exactly while their
-    // side is given, and each side is one object for the table's life), and an element out of the document hears no
-    // pointer or key event, so listeners left on it change nothing
+    // side is given, and each side is one object for the table's life; the chooser attaches a grip's side reading no
+    // state, COL-51), and an element out of the document hears no pointer or key event, so listeners left on it change
+    // nothing
     // Stryker disable next-line CallExpression: equivalent, see above
     for (const remove of removals) remove();
     if (pointer === null) return;
