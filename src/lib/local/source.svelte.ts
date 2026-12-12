@@ -11,7 +11,7 @@ import { isObject, isSortEntry } from "../checks.js";
 import { hold, misfit, nextQuery, sameQuery } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { createLocalQuery } from "./query.js";
-import type { LocalColumns, LocalPage } from "./query.ts";
+import type { LocalColumns, LocalPage, LocalTableColumn } from "./query.ts";
 
 /** The options of `createLocalSource`. */
 export interface LocalSourceOptions<Row> {
@@ -28,6 +28,12 @@ export interface LocalSourceOptions<Row> {
   readonly columns: LocalColumns<Row>;
   /** The BCP 47 language tag whose collation orders text, as `createLocalQuery`'s; read once, at creation. */
   readonly locale: string;
+  /**
+   * The table's columns, so the search and a text filter match the text a cell shows, as `createLocalQuery`'s; read
+   * once, at creation. A column's `value` must read only its row: one that reads other state is read again at the
+   * next search, or at once when `rows` reads that state too and returns a new list (`() => data.rows.slice()`).
+   */
+  readonly tableColumns?: readonly LocalTableColumn<Row>[];
   /** The initial query, read once, at creation, and then held. */
   readonly query: DataTableQuery;
   /**
@@ -121,6 +127,25 @@ export function createLocalSource<Row = unknown>(
   options: LocalSourceOptions<Row>,
 ): LocalSource<Row> {
   const { columns, locale, query } = options;
+  // The table columns read once, as the map is: each item's id and value, so a list or item changed later reaches no
+  // query function built for new rows (LOCAL-61); a list of the wrong shape is copied as it is, for the query
+  // function to refuse (LOCAL-60), a hole as undefined. A getter that throws here is a failure at creation, which
+  // every query function throws
+  const taken = (():
+    { readonly copy: unknown } | { readonly failure: unknown } => {
+    try {
+      const given: unknown = options.tableColumns;
+      return {
+        copy: Array.isArray(given)
+          ? Array.from(given as readonly unknown[], (item) =>
+              isObject(item) ? { id: item.id, value: item.value } : item,
+            )
+          : given,
+      };
+    } catch (failure) {
+      return { failure };
+    }
+  })();
   // Untracked, so an `onerror` that reads or sets state never makes the reading of the rows depend on it
   const report = (error: unknown): void =>
     untrack(() =>
@@ -137,7 +162,13 @@ export function createLocalSource<Row = unknown>(
   const open = (got: Read<Row>): ((q: DataTableQuery) => LocalPage<Row>) => {
     try {
       if ("failure" in got) throw got.failure;
-      return createLocalQuery({ rows: got.list, columns, locale });
+      if ("failure" in taken) throw taken.failure;
+      return createLocalQuery({
+        rows: got.list,
+        columns,
+        locale,
+        tableColumns: taken.copy as LocalSourceOptions<Row>["tableColumns"],
+      });
     } catch (failure) {
       return () => {
         throw failure;

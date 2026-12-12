@@ -29,8 +29,9 @@
 - **The options.** `createLocalQuery({ rows, columns, locale })` reads `rows`, a list of the application's row objects;
   `columns`, the column map: an object whose own keys are column ids, each holding an entry `{ value, type,
   sortValue, filterValue, searchable }`, every field optional, the three functions taking one object `{ row }`
-  (`spec/table.md`, Conventions, "One object argument"); and `locale`, a BCP 47 language tag. It returns the function
-  `query(q)`. Parts 2 and 3 state what each field of an entry does.
+  (`spec/table.md`, Conventions, "One object argument"); `locale`, a BCP 47 language tag; and, optional,
+  `tableColumns`, the table's columns, each read as `{ id, value }` (LOCAL-58). It returns the function `query(q)`.
+  Parts 2 and 3 state what each field of an entry does.
 - **The query** `q` is a `DataTableQuery`, `{ sort, filters, search, offset, limit }`, the shape the connection
   helper reads (`spec/connection.md`, Conventions): `sort` a list of `{ id, direction }`, lead first (default `[]`);
   `filters` the applied filter of each column id (default `{}`); `search` the global search text (default `""`);
@@ -423,12 +424,12 @@ unless a row says otherwise. A text filter `t` is the query `{ filters: { v: { k
 `{ search: t, limit: 100 }`. An answer is written as the ids of its rows; "all" is every row. DataTables means
 DataTables 3.1.5, its source's search builder run in Node on the same rows (MEASURED 2026-12-04).
 
-**LOCAL-20** A text filter MUST keep the rows whose search text (LOCAL-24) matches the filter's text as DataTables'
-smart search does: the text splits at spaces into words, a word in straight or curly double quotes is one phrase
-with its spaces, and each word must occur in the search text, in any order, ignoring case and diacritics; a word
-after a leading `!` must not occur, when that word, with each of `/ . * + ? | ( ) [ ] { } \ $ ^ -` behind a backslash,
-is longer than one character; every character means itself. A text that leaves no word (empty, white space only,
-`"`, `""`, `!`, `!x`) is no filter.
+**LOCAL-20** A text filter MUST keep the rows whose search text (LOCAL-24; with `tableColumns`, LOCAL-58) matches the
+filter's text as DataTables' smart search does: the text splits at spaces into words, a word in straight or curly double
+quotes is one phrase with its spaces, and each word must occur in the search text, in any order, ignoring case and
+diacritics; a word after a leading `!` must not occur, when that word, with each of `/ . * + ? | ( ) [ ] { } \ $ ^ -`
+behind a backslash, is longer than one character; every character means itself. A text that leaves no word (empty, white
+space only, `"`, `""`, `!`, `!x`) is no filter.
 - Examples (a to h hold 'Red apple', 'red pear', 'Pipe', 'Café', 'naïve', 'x-y', '50"', ''):
 
   | Text filter | Rows |
@@ -498,7 +499,8 @@ the filter's or search's text.
 - Traces: PRD-B21.
 
 **LOCAL-23** The global search MUST keep the rows that match its text by LOCAL-20 to LOCAL-22 over the search texts of
-the row's searchable columns (the map's entries without `searchable: false`): each word may match a different column,
+the row's searchable columns (the map's entries without `searchable: false`, and with `tableColumns` the columns of
+LOCAL-59; their texts LOCAL-58's): each word may match a different column,
 no word or phrase matches across two columns, and a `!` word excludes a row when it occurs in any of them. Filters and
 the search MUST combine: a row is kept when it passes every filter and the search; `total` counts the kept rows, the
 page holds them in the sort's order. A filter reads its column whatever its `searchable`.
@@ -526,7 +528,8 @@ page holds them in the sort's order. A filter reads its column whatever its `sea
 - Layer: public interface.
 - Traces: PRD-B21, PRD-B25, PRD-B26.
 
-**LOCAL-24** A column's search text MUST be `filterValue({ row })` when its entry gives `filterValue`; else the
+**LOCAL-24** A column's search text MUST be `filterValue({ row })` when its entry gives `filterValue` (with
+`tableColumns`, the search and a text filter read LOCAL-58's text); else the
 column's value (LOCAL-18's `value` or property, never `sortValue`) as text: a string as it is; a number, bigint or
 boolean as `String(value)`; a valid `Date` as `String(date)`; `''`, null, undefined, NaN and an invalid date as the
 empty text. Another kind of value, or a `filterValue` that returns no string, MUST be refused when a filter or the
@@ -625,10 +628,100 @@ column id, the field and the index of the row, with the thrown value as its `cau
   | `{ sortValue: f }` | sort by v | `"v"`, `sortValue`, row 1 |
   | `{ filterValue: f }` | text filter '1'; search '1'; selection `['1']` | `"v"`, `filterValue`, row 1 |
   | `{}`, rows of a class whose getter `v` is f | sort by v; text filter '1' | `"v"`, `value`, row 1 |
+  | `{}`, with `tableColumns: [{ id: 'v', value: f }]` | text filter '1'; search '1' | `"v"`, `tableColumns`, `value`, row 1 |
 
-  No message holds `s3cr3t`; `cause` is the thrown error. The same function answers a query that reads no `v`.
+  No message holds `s3cr3t`; `cause` is the thrown error. The same function answers a query that reads no `v`; in
+  the `tableColumns` row that includes a sort by v and the selection `['1']`, which do not call f (LOCAL-58).
 - Reason: the application's function may put a row value in its message (PRD-S4: messages reach screenshots and
   logs); the source's own message names where it failed, and the cause stays for a developer's debugger.
+- Layer: public interface.
+- Traces: PRD-B21, PRD-S4.
+
+**LOCAL-58** With `tableColumns`, the text that the global search and a text filter match for a column MUST be, the
+first that applies: `filterValue({ row })` when its map entry gives one; `value({ row })` of the table column of that
+id, when it has a `value`; else LOCAL-24's text. A categorical filter MUST read LOCAL-24's text whatever
+`tableColumns` holds, and a sort never reads a table column's `value`.
+- Examples (rows a `{ amount: 12.5, status: 'in_progress' }`, b `{ amount: 1234.5, status: 'done' }`; the map
+  `{ amount: {}, status: {} }`; `tableColumns` T: amount's `value` gives
+  `row.amount.toLocaleString('en', { minimumFractionDigits: 2 })` ("12.50", "1,234.50"), status's gives "In
+  progress" and "Done"):
+
+  | Options | Query (with `limit: 10`) | Rows |
+  |---|---|---|
+  | T | search '12.50'; search '1,234'; search '1234' | a; b; none |
+  | T | text filter status '"in progress"' | a |
+  | T | selection status `['in_progress']`; selection status `['In progress']` | a; none |
+  | T | sort amount desc | b, a |
+  | no `tableColumns` | search '12.50'; search '12.5' | none; a |
+  | T, the map's amount `{ filterValue: ({ row }) => String(row.amount) }` | search '12.5'; search '12.50' | a; none |
+  | T, the map's amount `{ value: ({ row }) => row.amount * 2 }` | search '12.50'; search '25' | a; none |
+  | T, the map's amount `{ searchable: false }` | search '12.50'; text filter amount '12.50' | none; a |
+  | T with amount `{ id: 'amount' }` (no `value`, a column the table draws by its `cell` snippet) | search '12.5'; search '12.50' | a; none |
+
+  Other keys of a table column are not read: amount with a `cell` and a `label` as well is searched by its `value`,
+  whatever the snippet shows (stated limit: the search reads the column's `value`, the text it gives for the cell,
+  not what a snippet renders).
+- Reason: PRD-B21 and PRD-B25: a user types what a cell shows; a search for the shown "12.50" that finds no row is
+  anomalous. The map's `filterValue` stays the explicit search text, as DataTables' orthogonal `filter` data does.
+  The categorical filter keeps the value's text: its options hold the application's values, which the connection
+  helper sends to a server (LOCAL-26). Practice FETCHED 2026-12-12 splits: DataTables searches a plain render
+  function's output (the shown text) but its own `render.number` searches the raw number; MUI X's quick filter
+  matches the formatted value; AG Grid's quick filter and TanStack Table's global filter the value. Stated limit,
+  the mirror of the default: with `tableColumns` a number shown "1,234.50" is found by "1,234", not by "1234"; a
+  `filterValue` that returns both texts finds either.
+- Layer: public interface.
+- Traces: PRD-B21, PRD-B25.
+
+**LOCAL-59** A column of `tableColumns` with a `value` whose id the map does not hold MUST join the global search by
+that text, and only the search: a sort or a filter on it is refused as LOCAL-05 says. A column of `tableColumns`
+without a `value` whose id the map does not hold MUST NOT be searched. No row's property of such an id is read.
+- Examples (rows a `{ amount: 12.5 }`, b `{ amount: 30 }`, each with a getter `status` and a getter `note` that count
+  their reads, `status` giving 'in_progress' or 'done', `note` 'hidden'; the map `{ amount: {}, code: { value:
+  ({ row }) => 'c' + row.amount } }`; `tableColumns` `{ id: 'amount' }`, status with a `value` giving "In progress"
+  or "Done", and `{ id: 'note' }`):
+
+  | Query (with `limit: 10`) | Rows, or refused |
+  |---|---|
+  | search 'progress' | a |
+  | search 'hidden' | none |
+  | search 'c30' (the map's code, not in `tableColumns`) | b |
+  | sort status asc; text filter status 'x'; sort note asc | refused, naming `"status"`, `"status"`, `"note"` (LOCAL-05) |
+
+  Over every row of the table, the getters `status` and `note` are read 0 times. A column the table hides is searched
+  all the same: the query function knows no visibility (DataTables searches hidden columns too). To keep a shown
+  column out of the search, leave it out of `tableColumns`; a map entry `{ searchable: false }` would put the id in
+  the map, where a sort or filter on it is no longer refused.
+- Reason: a column the user sees but the search skips is anomalous; reading the row's property for it would give
+  "an order or a filter the user did not get" (LOCAL-05's reason), so it joins the search by its shown text only.
+- Layer: public interface.
+- Traces: PRD-B21, PRD-B25.
+
+**LOCAL-60** `createLocalQuery` MUST refuse a `tableColumns` that is given and is not a list, holds an item that is not
+an object, an `id` that is not a string, a `value` given that is not a function, or one id twice, naming
+`tableColumns` and the index of the item (both indexes for an id given twice). Every other key of an item is ignored.
+A `value` that returns no string MUST be refused when a search or text filter reads it, as LOCAL-24 refuses a
+`filterValue` that returns none, naming the column id, `tableColumns`, the `typeof` word and the first row's index.
+The list is read once, at creation.
+- Examples:
+
+  | `tableColumns` | Refused, naming |
+  |---|---|
+  | `{}`, `'x'`, `null` | `tableColumns` |
+  | `[null]`, `['amount']` | `tableColumns`, item 0 |
+  | `[{ id: 'a' }, { id: 3 }]`, `[{ id: 'a' }, {}]` | `tableColumns`, item 1 |
+  | `[{ id: 'a', value: 'x' }]` | `tableColumns`, item 0 |
+  | `[{ id: 'a' }, { id: 'a' }]` | `tableColumns`, items 0 and 1 |
+  | a list of length 3 holding `{ id: 'a' }` and `{ id: 'b' }` at 0 and 2 (item 1 a hole) | `tableColumns`, item 1 |
+
+  Not refused: `tableColumns` absent or `undefined`, `[]`, and items with other keys (`label`, `cell`, `sortable`).
+  With `[{ id: 'v', value: () => 5 }]` and the map `{ id: {}, v: {} }`, the search 'x' and the text filter 'x' on v are
+  each refused naming `"v"`, `tableColumns`, `number` and row 0,
+  and a query that reads no search text is answered. A list changed after creation (an item pushed, an item's
+  `value` replaced) changes no answer, and each item's `id` and `value` are read once (a getter that gives a function
+  once and then none is searched by that function).
+- Reason: as LOCAL-06: a wrong shape refused at creation names the mistake where it is made. A real table column
+  carries many keys, so only `id` and `value` count. Two items with one id would leave which text is searched to
+  their order.
 - Layer: public interface.
 - Traces: PRD-B21, PRD-S4.
 
@@ -682,8 +775,8 @@ MUST read them again, whichever direction or place in the sort it gives the colu
 - Traces: PRD-B21, PRD-P4.
 
 **LOCAL-30** A query alike the last query the function answered, its `offset` or `limit` aside, MUST read no value of
-any row: it calls none of the map's functions and reads no row's property. A refused query is not answered, so the
-query after it is compared with the last query answered before it.
+any row: it calls none of the map's functions or a `tableColumns` value and reads no row's property. A refused query is
+not answered, so the query after it is compared with the last query answered before it.
 - Examples: the sequence's queries 2, 6, 11 and 18 call nothing. With rows a, b, c holding `v` 2, 1, 3 and `w` 'x',
   `{}`, 'x' and the map `{ v: { value: V }, w: {} }`: sort v asc with the text filter '2' on v gives a (V called 6
   times); sort v desc with the text filter 'x' on w is refused (LOCAL-24); the first query again gives a, total 1,
@@ -697,7 +790,7 @@ query after it is compared with the last query answered before it.
 - Traces: PRD-B21, PRD-P4.
 
 **LOCAL-31** A query whose filters and search are alike the last answered query's, its sort aside, MUST read no
-search text: it calls no `filterValue`, and reads no value for a filter or the search.
+search text: it calls no `filterValue` or `tableColumns` value, and reads no value for a filter or the search.
 - Examples: the sequence's queries 7, 15, 16, 17 and 20 (filters and search alike, or none in both, and nothing
   read). With the map `{ v: {
   value: V } }`, after sort v asc with the text filter '1' or '2' on v (V called 6 times: 3 for the order, 3 for the
@@ -711,6 +804,9 @@ the last answered query's reads again the search text of every column that one o
 - Examples: the sequence's queries 5, 8, 9, 12, 13, 14 and 19: query 9 returns to query 7's filter, and Fw is called 3
   times again; query 13 changes only the selected value, and query 14 only the column. The search 'x' after the
   search 'y' calls Fv and Fw 3 times each.
+  With the map `{ v: {}, w: {} }` and `tableColumns: [{ id: 'w', value: T }]`, T counting: search 'x' calls T 3
+  times; then the same with `offset: 1` none (LOCAL-30); sort v asc with search 'x' none (LOCAL-31); search 'y' 3
+  (here); sort w asc with search 'y' none (a sort never reads T, LOCAL-58).
 - Reason: PRD-P4: search text is built per search and kept nowhere; a text cache measured 1.6 to 4.3 times the rows'
   own size.
 - Layer: public interface.
@@ -718,15 +814,15 @@ the last answered query's reads again the search text of every column that one o
 
 ## 7. The reactive wrapper (LOCAL)
 
-`createLocalSource({ rows, columns, locale, query, onerror })` holds a query over rows the application holds and
-answers each change at once, through `createLocalQuery`, with the props of `DataTable` and `Pagination` (PRD-B21). It
-reads `columns`, `locale` and `query` once, at creation; `onerror` at each failure. `rows` is a function returning the list:
-the wrapper calls it at creation and again whenever what it reads changes, before the page updates; a page whose rows
-come from a `load` function or a prop passes `() => data.rows`. It returns `{ table, pager }`: `table` holds `rows`,
-`status`, `busy`, `searchDelay`, `sort`, `filters`, `search`, `pageInfo` (LOCAL-57) and the intents `onsort`,
-`onfilters`, `onsearch` and `onreset`; `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and
-`onsize`, or is `undefined`; and `query`, which reads the query held and takes a written one (LOCAL-52 to
-LOCAL-56). A **failure** is anything `createLocalQuery` or `rows` throws.
+`createLocalSource({ rows, columns, locale, query, onerror, tableColumns })` holds a query over rows the application
+holds and answers each change at once, through `createLocalQuery`, with the props of `DataTable` and `Pagination`
+(PRD-B21). It reads `columns`, `locale`, `query` and `tableColumns` once, at creation; `onerror` at each failure. `rows`
+is a function returning the list: the wrapper calls it at creation and again whenever what it reads changes, before the
+page updates; a page whose rows come from a `load` function or a prop passes `() => data.rows`. It returns `{ table,
+pager }`: `table` holds `rows`, `status`, `busy`, `searchDelay`, `sort`, `filters`, `search`, `pageInfo` (LOCAL-57) and
+the intents `onsort`, `onfilters`, `onsearch` and `onreset`; `pager` holds `offset`, `limit`, `total`,
+`unfilteredTotal`, `onpage` and `onsize`, or is `undefined`; and `query`, which reads the query held and takes a written
+one (LOCAL-52 to LOCAL-56). A **failure** is anything `createLocalQuery` or `rows` throws.
 
 - **Layer.** Every statement is tested at the component layer: a probe component, mounted in the simulated DOM, calls
   `createLocalSource` in its script with `rows` reading its own `$state.raw` list, and renders `DataTable` with the
@@ -887,6 +983,31 @@ place is not read again, even a deeply reactive one.
 - Reason: rows are kept as given, never deeply reactive (PRD-P4: no copy of the rows); a new list is the change.
 - Layer: component.
 - Traces: PRD-B21, PRD-P4.
+
+**LOCAL-61** The wrapper MUST read `tableColumns` once, at creation (each item's `id` and `value`), and give what it
+read to every query function it builds, so LOCAL-58 to LOCAL-60 hold for it and a list changed later reaches none. A
+table column's `value` that reads state other than its row MUST be read again only when the search or a text filter
+changes or `rows` gives a new list: a change of that state alone answers nothing again.
+- Examples (rows R2 `[{ id: 'a', len: 1 }, { id: 'b', len: 2 }]`; the section's map, which lacks `len`, so `len` joins
+  the search by its shown text (LOCAL-59); `tableColumns`
+  `[{ id: 'len', value: ({ row }) => `${row.len} ${unit}` }]`, `unit` the probe's `$state`, at first 'cm'):
+
+  | Step | Rows |
+  |---|---|
+  | the search 'cm' | a, b |
+  | `unit` set to 'in', nothing else | a, b (the search is not run again) |
+  | then the search 'in'; the search 'cm' | a, b; none |
+  | with `rows: () => { void unit; return R2.slice(); }`: the search 'cm', then `unit` set to 'in' | a, b; then none |
+  | the given list's item replaced by one whose `value` gives 'zzz', another such item pushed, then a new list R2: the search 'cm'; the search 'zzz' | a, b; none |
+  | an item whose getter `id` throws | `createLocalSource` returns; `onerror` called once with the thrown error; `status` `'failed'` (as LOCAL-37) |
+
+- Reason: the table column's `value` gives the text a cell shows for its row (`DataTableColumn`); the query function
+  keeps no text and reads it per search (LOCAL-32), and the wrapper reruns only what `rows` reads. A `value` that reads
+  more than its row is seen at the next search, or at once when `rows` reads the same state and returns a new list
+  (the same list is not answered again, LOCAL-38), at the cost of ranking a sorted column again (LOCAL-29). On a
+  server a `value` must read only its row: one that reads what only a browser has throws there, as LOCAL-28 says.
+- Layer: component.
+- Traces: PRD-B21.
 
 **LOCAL-43** A page whose rows arrive later, and which passes `DataTable` the `status` `'loading'` in place of the
 source's and shows no pager until they arrive, MUST show the loading state, then the rows' first page; passing
@@ -1224,15 +1345,19 @@ of those that pass.
 | LOCAL-55 | PRD-B21 |
 | LOCAL-56 | PRD-B21 |
 | LOCAL-57 | PRD-B21 |
+| LOCAL-58 | PRD-B21, PRD-B25 |
+| LOCAL-59 | PRD-B21, PRD-B25 |
+| LOCAL-60 | PRD-B21, PRD-S4 |
+| LOCAL-61 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-57 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
-| PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
+| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-61 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28, LOCAL-60 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
-| PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |
+| PRD-B25 | LOCAL-23, LOCAL-58, LOCAL-59 | in part: the search field is `spec/table.md`'s |
 | PRD-B7 | LOCAL-26 | in part: the filter's options are `spec/table.md`'s |
 | PRD-P4 | LOCAL-29 to LOCAL-32, LOCAL-41, LOCAL-47 to LOCAL-51 | in part: the budgets' and the tolerance's records are held by TIME-02 of `spec/table.md` |
 | PRD-B6 | LOCAL-33 | in part: the search field's timing is `spec/table.md`'s |
