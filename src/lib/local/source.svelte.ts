@@ -126,7 +126,17 @@ const asAsked: Place = (offset) => offset;
 export function createLocalSource<Row = unknown>(
   options: LocalSourceOptions<Row>,
 ): LocalSource<Row> {
-  const { columns, locale, query, tableColumns } = options;
+  const { columns, locale, query } = options;
+  // The table columns read once, as the map is: each item's id and value, so a list or item changed later reaches no
+  // query function built for new rows (LOCAL-61); a list of the wrong shape is copied as it is, for the query
+  // function to refuse (LOCAL-60), a hole as undefined
+  const tableColumns = (
+    Array.isArray(options.tableColumns)
+      ? Array.from(options.tableColumns as readonly unknown[], (item) =>
+          isObject(item) ? { id: item.id, value: item.value } : item,
+        )
+      : options.tableColumns
+  ) as LocalSourceOptions<Row>["tableColumns"];
   // Untracked, so an `onerror` that reads or sets state never makes the reading of the rows depend on it
   const report = (error: unknown): void =>
     untrack(() =>

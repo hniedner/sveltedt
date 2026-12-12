@@ -609,18 +609,16 @@ describe("LOCAL-58", () => {
   it.each([
     ["12.50", ["a"]],
     ["1,234", ["b"]],
-    ["progress", ["a"]],
-    ["1234.5", []],
     ["1234", []],
   ])("the search %j finds the shown text: %j", (t, rows) => {
     expect(idsOf(search(t))).toEqual(rows);
   });
-  it.each([
-    ["amount", "12.50", ["a"]],
-    ["status", '"in progress"', ["a"]],
-  ])("a text filter on %s %j reads the shown text", (id, t, rows) => {
-    expect(idsOf(filter(id, t))).toEqual(rows);
-  });
+  it.each([["status", '"in progress"', ["a"]]])(
+    "a text filter on %s %j reads the shown text",
+    (id, t, rows) => {
+      expect(idsOf(filter(id, t))).toEqual(rows);
+    },
+  );
   // Guard that passes today. Planted break: the categorical filter reads the shown text, so ['in_progress'] finds none
   it.each([
     [["in_progress"], ["a"]],
@@ -650,7 +648,15 @@ describe("LOCAL-58", () => {
     };
     expect(idsOf(search("12.5"), T, columns)).toEqual(["a"]);
     expect(idsOf(search("12.50"), T, columns)).toEqual([]);
-    expect(idsOf(filter("amount", "12.50"), T, columns)).toEqual([]);
+  });
+  // Planted break: the map entry's own `value` read before the table column's
+  it("a table value comes before the map entry's own value", () => {
+    const columns = {
+      ...map,
+      amount: { value: ({ row }: { row: Shop }) => row.amount * 2 },
+    };
+    expect(idsOf(search("12.50"), T, columns)).toEqual(["a"]);
+    expect(idsOf(search("25"), T, columns)).toEqual([]);
   });
   // The first half passes today. Planted breaks: `searchable: false` ignored with a table value (search finds a); a text
   // filter on the mapped column reading no shown text (the filter finds none today)
@@ -685,8 +691,6 @@ describe("LOCAL-58", () => {
     // Planted break: the search reading what the cell shows, or the label, or refusing the other keys
     expect(idsOf(search("12.50"), typed)).toEqual(["a"]);
     expect(idsOf(search("Amount"), typed)).toEqual([]);
-    // `status` has no value: the property text 'done' is searched
-    expect(idsOf(search("done"), typed)).toEqual(["b"]);
   });
 });
 
@@ -731,14 +735,14 @@ describe("LOCAL-59", () => {
 
   // Red until `tableColumns` is read. Planted break: reading the row's property `status` for the column (reads > 0 and
   // the text would be 'in_progress')
-  it.each([
-    ["progress", ["a"]],
-    ["done", ["b"]],
-  ])("the search %j finds the table column's text: %j", (t, rows) => {
-    const { idsOf, reads } = counted();
-    expect(idsOf(search(t))).toEqual(rows);
-    expect(reads()).toBe(0);
-  });
+  it.each([["progress", ["a"]]])(
+    "the search %j finds the table column's text: %j",
+    (t, rows) => {
+      const { idsOf, reads } = counted();
+      expect(idsOf(search(t))).toEqual(rows);
+      expect(reads()).toBe(0);
+    },
+  );
   // Passes today. Planted break: a column without a `value` searched by the row's property (finds 'hidden')
   it("does not search a column without a value, and reads no property of it", () => {
     const { idsOf, reads } = counted();

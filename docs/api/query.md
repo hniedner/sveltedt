@@ -170,8 +170,11 @@ The row objects, in their given order.
 The table's columns (`DataTableColumn`s fit), so the global search and a text filter match the text a cell shows.
 A column's text is then its map entry's `filterValue`, else this column's `value`, else the value's own text; a
 categorical filter and a sort read the map as without it. A column with a `value` that the map does not name is
-searched by that text and cannot be sorted or filtered. A number shown "1,234.50" is then found by "1,234", not by
-"1234": a `filterValue` that returns both texts finds either. Read once; other keys of a column are not read.
+searched by that text and cannot be sorted or filtered; to keep one out of the search, leave it out of this list.
+A map entry's `searchable: false` keeps its column out as without it. Ids match exactly. A number shown "1,234.50"
+is then found by "1,234", not by "1234": a `filterValue` that returns both texts finds either. Read once; other
+keys of a column are not read, so pass your columns array (an inline literal with them fails TypeScript's
+excess-property check).
 
 ***
 
@@ -198,9 +201,10 @@ The column's id: the map's entry of that id, if any, is the same column.
 
 > `readonly` `optional` **value?**: (`context`) => `string`
 
-The text the cell shows for the row, which the global search and a text filter match. It must read only its row:
-one that reads other state is read again at the next search, and on a server one that reads what only a browser
-has throws there.
+The text the cell shows for the row, which the global search and a text filter match; `''` is its whole text.
+Without it the column has no shown text: the map's text, if the map names the id, is searched instead. It must read
+only its row: one that reads other state is read again at the next search, and on a server one that reads what
+only a browser has throws there. It is called once per row by each new search or text filter.
 
 ###### Parameters
 

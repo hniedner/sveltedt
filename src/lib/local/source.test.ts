@@ -787,9 +787,26 @@ describe("LOCAL-61", () => {
     unit.value = "in";
     await tick();
     expect(shown()).toEqual(["a", "b"]);
-    await search("2");
-    expect(shown()).toEqual(["b"]);
+    // The next search reads the text again: "1 in", "2 in"
+    await search("in");
+    expect(shown()).toEqual(["a", "b"]);
+    await search("cm");
+    expect(shown()).toEqual([]);
     expect(onerror).not.toHaveBeenCalled();
+  });
+  // The source reads the list once too: a list changed after creation and then a new rows list search as created.
+  // Planted break: the wrapper hands the list it was given to each new query function
+  it("reads `tableColumns` once, at creation, whatever a later new rows list brings", async () => {
+    const given = [{ ...tableColumns[0] }];
+    const { probe } = mountLen({ tableColumns: given });
+    given[0] = { id: "len", value: () => "zzz" };
+    given.push({ id: "other", value: () => "zzz" });
+    probe.setRows(R2());
+    await tick();
+    await search("cm");
+    expect(shown()).toEqual(["a", "b"]);
+    await search("zzz");
+    expect(shown()).toEqual([]);
   });
   it("answers again when `rows` reads the same state and returns a new list", async () => {
     mountLen({

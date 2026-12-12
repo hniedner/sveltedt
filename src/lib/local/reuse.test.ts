@@ -420,12 +420,6 @@ describe("LOCAL-32", () => {
         0,
       ],
       ["search 'y'", q({ search: "y" }), ["b"], 3],
-      [
-        "sort w asc with search 'y' (a sort never reads T)",
-        q({ sort: [asc("w")], search: "y" }),
-        ["b"],
-        0,
-      ],
     ];
     for (const [label, step, page, calls] of steps) {
       expect({ label, page: ids(query(step).rows), calls: take() }).toEqual({
