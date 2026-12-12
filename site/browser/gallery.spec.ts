@@ -1,5 +1,6 @@
-// The gallery's staff page and index against the site's own server (spec/site.md, section 14, GAL-02 to GAL-06), in
-// each engine of playwright.config.ts. The source files are read from disk by the test, never through the page's code.
+// The gallery's staff page and index against the site's own server (spec/site.md, section 14, GAL-02 to GAL-06, and
+// GAL-20 for the staff page's name), in each engine of playwright.config.ts. The source files are read from disk by
+// the test, never through the page's code.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
@@ -19,6 +20,15 @@ const tab = (page: Page, name: string) =>
   page.getByRole("tab", { name, exact: true });
 const panel = (page: Page, name: string) =>
   page.getByRole("tabpanel", { name, exact: true });
+
+// @spec("GAL-20")
+test("GAL-20: the staff page is named after its stack", async ({ page }) => {
+  await open(page, STAFF);
+  await expect(page).toHaveTitle("SvelteDT stylesheet: SvelteDT examples");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "SvelteDT stylesheet",
+  );
+});
 
 // @spec("GAL-02")
 test("GAL-02: the staff page shows the first 10 of 50,000 rows by name, with no request outside /gallery/", async ({
@@ -162,14 +172,14 @@ test("GAL-05: the source tabs follow the tabs pattern", async ({ page }) => {
 });
 
 // @spec("GAL-06")
-test("GAL-06: the gallery's index lists Staff and raises no axe violation", async ({
+test("GAL-06: the gallery's index lists the SvelteDT stylesheet and raises no axe violation", async ({
   page,
 }, testInfo) => {
   await open(page, "/gallery/index.html");
   await expect(
     page
       .getByRole("navigation", { name: "Examples" })
-      .getByRole("link", { name: "Staff", exact: true }),
+      .getByRole("link", { name: /SvelteDT stylesheet/ }),
   ).toHaveAttribute("href", "staff.html");
   await axeClean(page, testInfo, undefined, "main");
 });
