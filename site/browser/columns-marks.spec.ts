@@ -13,6 +13,7 @@ import {
   headerOf,
   set,
 } from "./columns-page.ts";
+import { BORDER, computed, EDGE, MUTED } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
 import { settled as frames } from "./reads.ts";
 
@@ -545,6 +546,7 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
     await page.evaluate(() => {
       const root = document.documentElement.style;
       root.setProperty("--sdt-text", "rgb(200, 0, 0)");
+      root.setProperty("--sdt-control-muted", "rgb(0, 200, 0)");
       root.setProperty("--sdt-control-border", "rgb(0, 0, 200)");
     });
     expect(await lineBorder(page)).toEqual({
@@ -553,6 +555,55 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
       color: "rgb(200, 0, 0)",
     });
   });
+
+  // COL-39's frame: the `::after` of the dragged header cell, a 2 px dashed border in the controls' muted colour
+  const frame = (page: Page) =>
+    headerOf(page, "Name").evaluate((el) => {
+      const style = getComputedStyle(el, "::after");
+      return {
+        width: style.borderTopWidth,
+        style: style.borderTopStyle,
+        color: style.borderTopColor,
+      };
+    });
+
+  // The frame is read during the drag, after the tokens are set on the root element
+  const frameWith = async (page: Page, tokens: Record<string, string>) => {
+    await start(page);
+    await dragOverDate(page);
+    await page.evaluate((set) => {
+      for (const [name, value] of Object.entries(set))
+        document.documentElement.style.setProperty(name, value);
+    }, tokens);
+  };
+
+  test("Name's frame is a 2px dashed border in the muted colour", async ({
+    page,
+  }) => {
+    await frameWith(page, {});
+    await expect
+      .poll(() => frame(page))
+      .toEqual({
+        width: "2px",
+        style: "dashed",
+        color: await computed(page, EDGE),
+      });
+  });
+
+  for (const [set, tokens, colour] of [
+    ["--sdt-control-border", { "--sdt-control-border": BORDER }, BORDER],
+    [
+      "--sdt-control-muted and another colour as --sdt-control-border",
+      { "--sdt-control-muted": MUTED, "--sdt-control-border": BORDER },
+      MUTED,
+    ],
+  ] as const)
+    test(`${set} set on the root element: Name's frame's colour is ${set.split(" ")[0]}'s value`, async ({
+      page,
+    }) => {
+      await frameWith(page, tokens);
+      await expect.poll(async () => (await frame(page)).color).toBe(colour);
+    });
 
   // "Drawn" in the default colours in every engine; in forced colours (which keep a border) in the bundled Chromium,
   // whose emulation paints (A11Y-11's stated limits for Firefox and WebKit)

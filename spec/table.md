@@ -1763,7 +1763,7 @@ the computed value that the literal table of its test states.
   | each badge, "Clear column filters", "Reset table", "Try again", "Cancel" and each filter button | THEME-10's properties of the region, `appearance`, `border-*-color`, `border-*-radius`, `background-color` |
   | the search field | the same |
   | every element above | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
-  | each badge and the search field, with `--sdt-control-border` set on the root element | `border-*-color` is the token's value |
+  | each badge and the search field, with `--sdt-control-border` and another colour as `--sdt-control-muted` set on the root element | `border-*-color` is `--sdt-control-border`'s value |
 
   "Cancel" is an item of the status line's flex box, and the badges, "Clear column filters", "Reset table" and "Try
   again" items of the root's (THEME-60), so their `display` computes to `block`; these, without "Cancel", also have
@@ -1799,7 +1799,7 @@ each property listed for them below, the computed value that the literal table o
   | each option's checkbox | THEME-10's properties of the region (`margin-*` 0) and `appearance`; `font-family`, `font-size` and `line-height` equal those of its parent element (THEME-16's reset) |
   | the text filter's field | THEME-51's values for the search field |
   | the text filter's field and its label, at viewports 320 and 1280 px wide | the field's border-box width is the dialog's `clientWidth` less its inline padding (within 0.5 px), its top at or below the label's bottom; the dialog's `scrollWidth` equals its `clientWidth` |
-  | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text`, `--sdt-control-border` and `--sdt-dialog-shadow` set on the root element | `background-color`, `color`, `border-*-color` and the colour of `box-shadow` are the tokens' values |
+  | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text`, `--sdt-control-border`, another colour as `--sdt-control-muted` and `--sdt-dialog-shadow` set on the root element | `background-color`, `color`, `border-*-color` and the colour of `box-shadow` are the tokens' values |
 
   A system colour's expected value is the computed value of an element the test gives that colour through the CSSOM
   on the same page: the engines and platforms differ (`GrayText` MEASURED 2026-12-03 on macOS: rgb(128, 128, 128)
@@ -2311,9 +2311,10 @@ have a contrast of at least 3 against the header.
   `::before`, the down one its `::after`; "shown" means its computed `display` is not `none`, its `visibility` is
   `visible`, and its border on the side away from its point (`border-block-end` up, `border-block-start` down) is
   `solid` and wider than 0; "full" means
-  its `color` equals its header cell's; "muted" means its `color` is the control border,
-  `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as THEME-52 computes a system colour,
-  or `--sdt-control-border` where it is set; the pointer is outside the table):
+  its `color` equals its header cell's; "muted" means its `color` is
+  the controls' muted colour: `--sdt-control-muted` where it is set, else `--sdt-control-border` where it is set,
+  else `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as THEME-52 computes a system
+  colour; the pointer is outside the table):
 
   | Order | Name's mark |
   |---|---|
@@ -2324,6 +2325,7 @@ have a contrast of at least 3 against the header.
   | `[code asc, name desc]` | down shown and full, up `display: none`; the rank's text box ends at least the down triangle's height above the mark's bottom |
   | `[]`, in the light and the dark `color-scheme` | the up triangle's contrast against the header's background (the first opaque `background-color` from the header cell up, `Canvas` where none is) is at least 3 |
   | `[]`, `--sdt-control-border` set on the root element | each triangle's `color` is the token's value |
+  | `[]`, `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element | each triangle's `color` is `--sdt-control-muted`'s value |
   | `[name asc]`, `[code asc, name asc]` | the mark and both triangles show no background image and the triangles' `content` is the empty string, so forced colours, which drop a background image, keep the mark; each shown triangle is a triangle |
   | `[name asc]` and `[name desc]`; `[code asc, name asc]` and `[code asc, name desc]`, under the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) | Name's mark is drawn, and the two orders of each pair differ, as A11Y-11 defines both; in each order each shown triangle is a triangle |
 
@@ -4529,7 +4531,7 @@ button at full, and a transparent border, under the pointer and with focus too.
 - Examples (the columns page with `widths` `{}`, "Columns" pressed, then "More actions Code", so Code's entry shows
   seven buttons; the test runs every row; "muted" and "full" as COL-13 defines them, full being the dialog's text
   colour; "disabled colour" is `GrayText` by THEME-52's reference element, or `--sdt-control-disabled` where it is
-  set; "control border" is the muted colour as a `border-color`):
+  set; "control border" is `--sdt-control-border` where it is set, else the mix of SORT-29, as a `border-color`):
 
   | Case | Check |
   |---|---|
@@ -4542,6 +4544,7 @@ button at full, and a transparent border, under the pointer and with focus too.
   | on a device that cannot hover (`hasTouch`), the pointer over "Move later Code", focus on the dialog | its `color` is muted |
   | Code moved first ("Move to start Code" pressed): "Move to start Code" focused and `aria-disabled="true"`, the pointer over it | its `color` is the disabled colour, its `svg`'s `opacity` 0.5 and its own 1, its `border-color` transparent; "Move earlier Code" at rest the same |
   | `--sdt-control-border` set on the root element, focus on the dialog | "Move later Code"'s `color` is the token's value |
+  | `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element, focus on the dialog | "Move later Code"'s `color` is `--sdt-control-muted`'s value; "More actions Code"'s `border-color`, and "Move later Code"'s under the pointer, is `--sdt-control-border`'s |
   | forced colours, under the bundled Chromium's emulation (`forcedColors: 'active'`), Code moved first, focus on the dialog | "Move earlier Code"'s `color` is `GrayText` and "Move later Code"'s is not; every one of Code's buttons has a `border-color` that is not transparent (forced colours paint the transparent border in a system colour, so each button shows its edge there) |
 
 - Reason: a glyph per button keeps the entry on one line (COL-42), as the column panels of the advisor's survey (#816)
@@ -4941,9 +4944,8 @@ section 12, with each column's grip found as the Conventions say.
 is at least 24 by 24 CSS px, not in the Tab order, hidden from assistive technology, and drawn in forced colours. Its
 mark MUST be muted, at a contrast of at least 3 against the header, except while the pointer is over its header cell
 (on a device that can hover) and while it holds a drag.
-- Examples (the test runs every row; "muted" means the grip's `color`, which paints its mark, is the control border:
-  `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as THEME-52 computes a system colour,
-  or `--sdt-control-border` where it is set; "full" means the grip's `color` equals its header cell's):
+- Examples (the test runs every row; "muted" means the grip's `color`, which paints its mark, is the controls' muted
+  colour of SORT-29; "full" means the grip's `color` equals its header cell's):
 
   | Case | Check |
   |---|---|
@@ -4958,13 +4960,14 @@ mark MUST be muted, at a contrast of at least 3 against the header, except while
   | on a device that cannot hover (`hasTouch`), the pointer over Name's label | Name's grip is muted |
   | on a device that cannot hover (`hasTouch`), a drag of Name's grip moved over Date's header cell | Name's grip is full (a held grip keeps the pointer, so where the device can hover its header cell stays `:hover` and the row would not tell the drag apart) |
   | `--sdt-control-border` set on the root element, the pointer outside the table | Name's grip's `color` is the token's value |
+  | `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element, the pointer outside the table | Name's grip's `color` is `--sdt-control-muted`'s value |
 
 - Reason: a pointer target of 24 by 24 meets WCAG 2.5.8; the chooser's buttons are the keyboard and screen-reader way
   (COL-08), so the grip adds no stop and no name (PRD-B11 (b)). With no `oncolumnstate` there is nothing to emit, so a
   grip would do nothing (as the button "Columns", COL-24). A grip drawn by a background alone would vanish for users of
   high-contrast modes (PRD-A8). Muted, the grip recedes behind the label until it is in use, as the owner approved on
-  the mock of PRD-T17 (#452); its mark is the grip's border, so it takes the controls' border colour, which keeps 3:1
-  (WCAG 1.4.11, section 4.3) and so needs no exception. A device that cannot hover shows the grip muted. Focus does not
+  the mock of PRD-T17 (#452); its mark is a graphical object, so the controls' muted colour keeps 3:1 against the
+  header (WCAG 1.4.11, section 4.3) and needs no exception. A device that cannot hover shows the grip muted. Focus does not
   make it full: the grip is no Tab stop, so it has focus only from a press, which leaves it focused after the release.
 - Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
   (A11Y-11's stated limits); headed branded Chrome and Edge leave the paint unchanged under emulation (record 012).
@@ -5088,8 +5091,9 @@ COL-14 says.
 **COL-39** During a drag of a grip, the dragged column's header cell MUST carry the source mark, and the header cell of
 the column a release would place it at (COL-14) MUST carry the landing mark at the edge where it would land: its
 inline-end edge when the column moves later, its inline-start edge when it moves earlier. While a header cell carries
-the landing mark, the table MUST show the drop line: one line at that edge over the table's full height. Every end of
-the drag MUST clear both marks and the line.
+the landing mark, the table MUST show the drop line: one line at that edge over the table's full height. The source
+mark MUST frame its header cell with a dashed line in the controls' muted colour (SORT-29). Every end of the drag MUST
+clear both marks and the line.
 - Examples (the test runs every row; the marks are the classes `sdt-dragged`, `sdt-drop-end` and `sdt-drop-start` on a
   header cell and the line is the element `sdt-drop-line` in the table's region, all internal: not among PRD-K3's
   public classes, so a later drag image can replace them without a break; without the table's stylesheet no line is
@@ -5123,7 +5127,10 @@ the drag MUST clear both marks and the line.
   | the full page (Name sticky), the region scrolled so Code's start edge lies under Name, Date's grip over Code's visible part | the line at Name's end edge, drawn |
   | `?stickyHeader`, the document scrolled so the header is stuck | the line spans the table and is drawn over the stuck header |
   | no colour token set | the line's colour is a body cell's text colour |
-  | `--sdt-text` and `--sdt-control-border` set on the root element | the line's colour is `--sdt-text`'s value |
+  | `--sdt-text`, `--sdt-control-muted` and `--sdt-control-border` set on the root element | the line's colour is `--sdt-text`'s value |
+  | Name's header cell | its frame, the `::after` of `sdt-dragged`, is a 2 CSS px dashed border over the cell's box, its colour the controls' muted colour |
+  | `--sdt-control-border` set on the root element | the frame's colour is the token's value |
+  | `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element | the frame's colour is `--sdt-control-muted`'s value |
   | every header cell | its box equals its box before the drag, within 0.5 px |
   | the default colours, and the bundled Chromium's forced-colours emulation | the line is drawn, as A11Y-11 defines it |
   | Name's grip | its computed `cursor` is "grabbing" during the drag and "grab" after it |
@@ -5247,8 +5254,8 @@ The examples are those of section 12 with `widths` `{ name: 200, code: 120, date
 least 3 against the header, except while the pointer is over its header cell (on a device that can hover) and while
 it has focus, when the mark MUST be full.
 - Examples (the columns page with `widths` `{}`; the test runs every row in Chromium, Firefox and WebKit; the mark is
-  the separator's `::before` and its colour that box's `border-inline-end-color`; "muted" is the control border of
-  SORT-29, "full" the header cell's `color`; the header's background as SORT-29 reads it):
+  the separator's `::before` and its colour that box's `border-inline-end-color`; "muted" is the controls' muted
+  colour of SORT-29, "full" the header cell's `color`; the header's background as SORT-29 reads it):
 
   | Case | "Name width"'s mark |
   |---|---|
@@ -5257,6 +5264,7 @@ it has focus, when the mark MUST be full.
   | Tab moving focus to "Name width", the pointer outside the table | full |
   | on a device that cannot hover (`hasTouch`), the pointer over Name's label | muted |
   | `--sdt-control-border` set on the root element, the pointer outside the table | its colour is the token's value |
+  | `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element, the pointer outside the table | its colour is `--sdt-control-muted`'s value |
 
 - Reason: muted as the grip (COL-13), the separator recedes behind the label until it is in use; its mark is a
   graphical object, so it keeps 3:1 (WCAG 1.4.11). It is a Tab stop (COL-21), so focus makes it full, as it makes the
@@ -6826,26 +6834,28 @@ line of RND-17 for the code below.
 - Layer: component.
 - Traces: PRD-T8.
 
-**THEME-66** The search field's placeholder MUST take the control border's colour at full opacity, and it MUST have a
+**THEME-66** The search field's placeholder MUST take the controls' muted colour at full opacity, and it MUST have a
 contrast of at least 4.5 against the page with each set of the example token set, and with the fallbacks on a page
 whose background follows its `color-scheme`.
 - Examples (each host page of THEME-10 with the controls of THEME-51 and `messages.searchPlaceholder` "Name or id";
   the test runs every row in Chromium, Firefox and WebKit; the placeholder is read as the field's `::placeholder`;
-  "the control border" is `color-mix(in srgb, CanvasText 55%, Canvas)` computed on a reference element as SORT-29
-  computes it, or `--sdt-control-border` where it is set; "the page" is the first opaque `background-color` from the
-  field up, `Canvas` where none is):
+  "the muted colour" is the controls' muted colour of SORT-29; "the page" is the first opaque `background-color` from
+  the field up, `Canvas` where none is):
 
   | Case | The placeholder |
   |---|---|
-  | no token: on the none host in the light and the dark `color-scheme`; on the Bootstrap host in the light one | its `color` is the control border, its `opacity` is "1", and its contrast against the page is at least 4.5 |
+  | no token: on the none host in the light and the dark `color-scheme`; on the Bootstrap host in the light one | its `color` is the muted colour, its `opacity` is "1", and its contrast against the page is at least 4.5 |
   | `--sdt-control-border` set on the root element | its `color` is the token's value |
-  | the light and the dark set of `site/src/example-tokens.css`: its `--sdt-control-border` on the root element, its `--sdt-surface` as the body's background, as the example page gives it | its contrast against the page is at least 4.5 |
+  | `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element | its `color` is `--sdt-control-muted`'s value |
+  | `--sdt-control-muted` alone set on the root element | its `color` is the token's value |
+  | the light and the dark set of `site/src/example-tokens.css`: its `--sdt-control-muted` on the root element, its `--sdt-surface` as the body's background, as the example page gives it | its contrast against the page is at least 4.5 |
 
 - Reason: a placeholder is text (WCAG 1.4.3). The field's background is transparent, so the placeholder stands on the
   page, as the field's border does; an engine's own placeholder colour is not the table's to vouch for, and Firefox
   gives `::placeholder` an `opacity` of 0.54 of its own, which would dim any colour the stylesheet sets. The rule is
   `:where(.sdt-field)::placeholder`, below one class (THEME-12), so an application's rule of a class or an element
-  wins in any load order. A token set that colours the border for 3:1 alone fails here: the styling guide says so.
+  wins in any load order. A token set whose muted colour holds 3:1 alone fails here, and so does one that sets only
+  `--sdt-control-border` at 3:1, since the muted colour falls back to it: the styling guide says so.
   The Bootstrap host keeps its white body under a dark `color-scheme`, where the fallback is a light grey (about 2.9:1
   on white, computed from the fallback Chromium gave on 2026-12-08), as it is for the field's border: a page that
   paints its own background checks the page pairs against it (`docs/styling.md`).
@@ -6925,6 +6935,8 @@ one).
   | the progress indicator, the boundary of "Cancel" and of "Try again" | the page | 3 |
   | the filter dialog's text | the filter dialog's background | 4.5 |
   | the filter dialog's border | the filter dialog's background | 3 |
+  | the search box's placeholder text | the page | 4.5 |
+  | a column chooser's glyph at rest | the filter dialog's background | 3 |
 
   A checked row box is the browser's native box, a filled accent square with no border of its own: on the selected
   surface its pair is that square against the surface. The browser draws the box and the focus ring, so the check of
