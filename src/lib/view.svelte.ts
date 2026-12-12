@@ -97,13 +97,13 @@ export class TableView {
     });
   }
 
-  // Moves focus to the region (FILT-50), also while it is no Tab stop
+  // Moves focus to the region (FILT-50), also while it is no Tab stop, without scrolling the window (A11Y-38)
   focusRegion(): void {
     const box = this.#region();
     // Stryker disable next-line ConditionalExpression: unreachable, a badge shows only with valid input, so the region is there
     if (!box) return;
     if (!box.hasAttribute("tabindex")) holdFocus(box);
-    box.focus();
+    box.focus({ preventScroll: true });
   }
 }
 
