@@ -71,6 +71,7 @@ test.describe("GAL-03: the source tabs hold exactly the text of their files", ()
       await expect
         .poll(() =>
           panel(page, name)
+            .locator("pre")
             .evaluate((node) => node.textContent)
             .catch(() => null),
         )
@@ -91,7 +92,7 @@ test("GAL-04: the Request and response tab shows the last exchange", async ({
     table(page).getByRole("columnheader", { name: /Salary/ }),
   ).toHaveAttribute("aria-sort", "ascending");
   await tab(page, "Request and response").click();
-  const shown = panel(page, "Request and response");
+  const shown = panel(page, "Request and response").locator("pre");
   await expect(shown).toContainText("order[0][column]=5");
   await expect(shown).toContainText("order[0][dir]=asc");
   await expect(shown).toContainText("Status 200");
@@ -154,7 +155,11 @@ test("GAL-05: the source tabs follow the tabs pattern", async ({ page }) => {
   await expect(tab(page, "Component")).toBeFocused();
   await only("Component");
   await page.keyboard.press("Tab");
-  await expect(panel(page, "Component")).toBeFocused();
+  await expect(
+    panel(page, "Component").getByRole("button", { name: "Copy", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(panel(page, "Component").locator("pre")).toBeFocused();
   for (const name of TABS) {
     const controls = await tab(page, name).getAttribute("aria-controls");
     const id = await tab(page, name).getAttribute("id");

@@ -1,5 +1,7 @@
-// The gallery's highlighted source (spec/site.md, section 14, GAL-24 and GAL-25) against the site's own server, in
+// The gallery's highlighted source and "Copy" (spec/site.md, section 14, GAL-24 to GAL-26) against the site's own server, in
 // each engine of playwright.config.ts; the forced-colours row in Chromium alone (A11Y-11's stated limits).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
 import { contrast } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
@@ -102,4 +104,117 @@ test("GAL-25: under forced colours the tokens take the system's text colour", as
   await expectForcedColours(page);
   const { text, tokens } = await readCode(page, "Component");
   expect(tokens).toEqual([text]);
+});
+
+// The page's `navigator.clipboard.writeText` replaced before the page loads: it records each text, or rejects
+async function recordClipboard(page: Page, refuse: boolean): Promise<void> {
+  await page.addInitScript((refused) => {
+    const written: string[] = [];
+    Object.assign(window, { __written: written });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: (text: string) =>
+          refused
+            ? Promise.reject(new DOMException("refused", "NotAllowedError"))
+            : (written.push(text), Promise.resolve()),
+      },
+    });
+  }, refuse);
+}
+
+const written = (page: Page) =>
+  page.evaluate(() => (window as Window & { __written?: string[] }).__written);
+const copy = (page: Page, name: string) =>
+  page
+    .getByRole("tabpanel", { name, exact: true })
+    .getByRole("button", { name: "Copy", exact: true });
+const status = (page: Page, name: string) =>
+  page.getByRole("tabpanel", { name, exact: true }).getByRole("status");
+const COMPONENT = readFileSync(
+  join(import.meta.dirname, "..", "gallery", "StaffExample.svelte"),
+  "utf8",
+);
+
+// @spec("GAL-26")
+test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says so, or says it could not', () => {
+  test("the Component tab: the file's text, Copied", async ({ page }) => {
+    await recordClipboard(page, false);
+    await open(page, STAFF);
+    await copy(page, "Component").click();
+    await expect(status(page, "Component")).toHaveText("Copied");
+    expect(await written(page)).toEqual([COMPONENT]);
+  });
+
+  test("the Request and response tab: the panel's text, Copied", async ({
+    page,
+  }) => {
+    await recordClipboard(page, false);
+    await open(page, STAFF);
+    const name = "Request and response";
+    await page.getByRole("tab", { name, exact: true }).click();
+    const pre = page
+      .getByRole("tabpanel", { name, exact: true })
+      .locator("pre");
+    await expect(pre).toContainText("Status 200");
+    const text = await pre.textContent();
+    await copy(page, name).click();
+    await expect(status(page, name)).toHaveText("Copied");
+    expect(await written(page)).toEqual([text]);
+  });
+
+  test("the real clipboard (Chromium): the Server handler's text read back", async ({
+    page,
+  }, testInfo) => {
+    // Chromium alone grants the clipboard to a test; Firefox and WebKit throw on the grant (reads.ts, paste)
+    if (testInfo.project.name !== "chromium") return;
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await open(page, STAFF);
+    // Chromium's clipboard carries over between tests in one worker: start from an empty one
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    const name = "Server handler";
+    await page.getByRole("tab", { name, exact: true }).click();
+    await copy(page, name).click();
+    await expect(status(page, name)).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      readFileSync(join(import.meta.dirname, "..", "src", "people.ts"), "utf8"),
+    );
+  });
+
+  test("a refused write: Copy failed", async ({ page }) => {
+    await recordClipboard(page, true);
+    await open(page, STAFF);
+    await copy(page, "Component").click();
+    await expect(status(page, "Component")).toHaveText(
+      "Copy failed: the browser refused the clipboard",
+    );
+  });
+
+  test("a second press after Copied: emptied, then Copied again", async ({
+    page,
+  }) => {
+    await recordClipboard(page, false);
+    await open(page, STAFF);
+    await copy(page, "Component").click();
+    await expect(status(page, "Component")).toHaveText("Copied");
+    // Records each text the status shows from now on, so the emptying between the two is seen however short
+    await status(page, "Component").evaluate((element) => {
+      const seen: string[] = [];
+      Object.assign(window, { __seen: seen });
+      new MutationObserver(() => seen.push(element.textContent)).observe(
+        element,
+        { childList: true, characterData: true, subtree: true },
+      );
+    });
+    await copy(page, "Component").click();
+    await expect(status(page, "Component")).toHaveText("Copied");
+    expect(await written(page)).toEqual([COMPONENT, COMPONENT]);
+    expect(
+      await page.evaluate(
+        () => (window as Window & { __seen?: string[] }).__seen,
+      ),
+    ).toEqual(["", "Copied"]);
+  });
 });
