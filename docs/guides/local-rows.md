@@ -73,15 +73,15 @@ ignored. The order and the search depart from DataTables where [departures](../d
 and the page that new rows leave where DEP-70 says. Every option is in the API reference: [the
 wrapper](../api/local.md) and [the query function](../api/query.md).
 
-With `tableColumns`, the search and a text filter match a column's text as its cell shows it: its map entry's
-`filterValue` if it has one, else the table column's `value`, else the value's own text; a `cell` snippet is not read.
-A shown column with a `value` that the map does not name is searched too, but cannot be sorted or filtered; one with
-only a `cell` is not searched. To keep a column the map does not name out of the search, leave it out of
-`tableColumns`: a map entry `{ searchable: false }` for it would let a sort or a filter read it.
-A column filter with options (categorical) still matches the value's own text, since its options hold your values. A
-number shown "1,234.50" is then found by "1,234", not by "1234"; a `filterValue` that returns both texts finds either.
-A table column's `value` must read only its row: one that reads other state (a unit switch) is read again at the next
-search, or at once if `rows` reads that state too and returns a new list (`() => data.rows.slice()`).
+With `tableColumns`, the search and a text filter match a column's text as its `value` gives it for the cell: its map
+entry's `filterValue` if it has one, else the table column's `value`, else the value's own text; a `cell` snippet is not
+read. A shown column with a `value` that the map does not name is searched too, but cannot be sorted or filtered; one
+with only a `cell` is not searched. To keep a column the map does not name out of the search, leave it out of
+`tableColumns`: a map entry `{ searchable: false }` for it would let a sort or a filter read it. A column filter with
+options (categorical) still matches the value's own text, since its options hold your values. A number shown "1,234.50"
+is then found by "1,234", not by "1234"; a `filterValue` that returns both texts finds either. A table column's `value`
+must read only its row: one that reads other state (a unit switch) is read again at the next search, or at once if
+`rows` reads that state too and returns a new list (`() => data.rows.slice()`).
 
 Without `tableColumns`, a value is searched by its own text, not by the text its cell shows, and only the columns the
 map names are searched (DEP-81). A number shown formatted then needs a `filterValue` that gives the shown text:
@@ -209,14 +209,14 @@ answer, so a page that switches from one to the other keeps the `{#if source.pag
 offers no "Try again": the source answers again when new rows arrive or a later change is answered.
 
 **On a server.** The query function, `createLocalQuery` from `@coding_doc/sveltedt/query`, runs in plain Node with no
-bundler and no Svelte: it takes the rows, the column map, the locale and `tableColumns`, and answers a query with one page and the
-two counts the pager shows. The test site's route `/api/orders` answers the connection page with it. A search's cost
-grows with the rows times the searchable cells times the words of the search text, and on a server the client chooses
-that text. Measured in Node 26 on a laptop, with every word found in every row: 10,000 rows of 3 columns took 217 ms
-for a search of 1,000 one-letter words (2 KB) and 828 ms for 4,000 (8 KB), and 100,000 rows took 16 seconds for
-8,000 (16 KB), about 7 ns per row, cell and word. A server
-route that passes a client's query to `createLocalQuery` caps the length of its search and filter texts first; the
-table's own fields send at most 255 characters (`maxLength`). Reading those texts into words, and a text as a number,
-takes time linear in their length; a sort that names a column twice, or a word or selected value too long to match
-(about 32,000 characters in V8, the engine of Node and Chrome), is refused with an `Error` that holds none of the
-text, and a column id the map lacks is named by its length alone when it has more than 64 characters.
+bundler and no Svelte: it takes the rows, the column map, the locale and `tableColumns`, and answers a query with one
+page and the two counts the pager shows. The test site's route `/api/orders` answers the connection page with it. A
+search's cost grows with the rows times the searchable cells times the words of the search text, and on a server the
+client chooses that text. Measured in Node 26 on a laptop, with every word found in every row: 10,000 rows of 3 columns
+took 217 ms for a search of 1,000 one-letter words (2 KB) and 828 ms for 4,000 (8 KB), and 100,000 rows took 16 seconds
+for 8,000 (16 KB), about 7 ns per row, cell and word. A server route that passes a client's query to `createLocalQuery`
+caps the length of its search and filter texts first; the table's own fields send at most 255 characters (`maxLength`).
+Reading those texts into words, and a text as a number, takes time linear in their length; a sort that names a column
+twice, or a word or selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome), is
+refused with an `Error` that holds none of the text, and a column id the map lacks is named by its length alone when it
+has more than 64 characters.
