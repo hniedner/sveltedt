@@ -434,8 +434,8 @@ const READERS: Readonly<Record<string, Reader>> = {
 };
 
 const order = (a: unknown, b: unknown): number =>
-  // Survives Stryker with the 1 made 0: V8's and WebKit's sorts give the right order without it, and the ranks compare
-  // in order; Firefox's does not, and LPAGE-02's browser rows (local.spec.ts) kill it there
+  // Survives Stryker with `a > b` made false (0, not 1): V8's and WebKit's sorts give the right order without it, and
+  // the ranks compare in order; Firefox's does not, and LPAGE-02's browser rows (local.spec.ts) kill it there
   (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;
 
 function compareKeys(a: Key, b: Key, collator: Intl.Collator): number {
