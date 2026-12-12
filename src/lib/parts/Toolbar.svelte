@@ -11,9 +11,9 @@
     words: DataTableMessages;
     // The ids of the hidden columns, whose badges come last (FILT-23)
     hidden: readonly string[];
-    // The table's side of a badge press and of "Clear column filters"
+    // The table's side of a badge press and of "Clear column filters", which gets the pressed button
     onclear: (change: Readonly<{ id: string }>) => void;
-    onclearall: () => void;
+    onclearall: (button: HTMLButtonElement) => void;
   };
 
   const {
@@ -48,7 +48,11 @@
 {/each}
 {@render criteria?.()}
 {#if badgeList.length > 0}
-  <button class="sdt-button" type="button" onclick={() => onclearall()}>
+  <button
+    class="sdt-button"
+    type="button"
+    onclick={(event) => onclearall(event.currentTarget)}
+  >
     {words.clearFilters}
   </button>
 {/if}

@@ -6210,7 +6210,7 @@ page body.
   | a sort press; a pager press; a page-size choice |
   | Enter in a text filter; a categorical option's toggle; a badge press; "Clear column filters"; "Reset table" |
   | Enter in the search field |
-  | a chooser checkbox; "Move later Name"; "Wider Name"; Right on a separator |
+  | a chooser checkbox; "Move later Code" (Name is sticky, STK-07); "Wider Name"; Right on a separator |
   | a row box; the header box; a details button |
   | "Cancel" while loading; "Try again" after a failure |
 
