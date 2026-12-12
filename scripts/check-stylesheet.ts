@@ -1380,16 +1380,33 @@ export function tokenSet(names: string[], css: string): Finding[] | string {
  * message in each set (blank: none; "cannot": could not check). "--sdt-g" names a token no set defines, "--sdt-b" a
  * background token (#999999), "none" the browser's own foreground. */
 const CONTRAST_ROWS = `#333333 | #ffffff | 4.5 |
+#000000 | #ffffff | 21 |
 #999999 | #ffffff | 4.5 | "a" on "b" is 2.85, the table asks 4.5
 #777777 | #fff | 4.5 | "a" on "b" is 4.48, the table asks 4.5
+#807474 | #ffffff | 4.5 | "a" on "b" is 4.50, the table asks 4.5
+#0000ff | #ffff | 9 | "a" on "b" is 8.59, the table asks 9
 #767676 | rgb(255 255 255) | 3 |
+rgb(50% 50% 50%) | #ffffff | 4.5 | "a" on "b" is 3.98, the table asks 4.5
 #aaaaaa | #ffffffff | 3 | "a" on "b" is 2.32, the table asks 3
 rgb(0 0 0 / 0.5) | #ffffff | 3 | --sdt-f rgb(0 0 0 / 0.5) is not opaque
+rgba(0, 0, 0, 0.5) | #ffffff | 3 | --sdt-f rgba(0, 0, 0, 0.5) is not opaque
+#0008 | #ffffff | 3 | --sdt-f #0008 is not opaque
 #333333 | --sdt-b | 4.5 | "a" on "b" is 4.43, the table asks 4.5
+#333333 | #ffffff | 4.5:1 | cannot
+#333333 | #ffffff | 0.5 | cannot
 --sdt-g | #ffffff | 4.5 | cannot
 color-mix(in srgb, #000 50%, #fff) | #ffffff | 3 | cannot
+rgb(256 0 0) | #ffffff | 3 | cannot
+rgb(0 0 0 1 1) | #ffffff | 3 | cannot
+#fffff | #ffffff | 3 | cannot
 none | #ffffff | 3 | cannot`;
-/** THEME-17's canaries: a guide of one pair row and a set holding its colours, and the findings' messages, or
+/** A token-pair table of rows, each "role | token | role | token | ratio", as a guide. */
+const pairGuide = (...rows: string[]): string =>
+  `## Token pairs\n\n${PAIR_HEAD}${rows.map((r) => `| ${r} |\n`).join("")}`;
+/** A light and a dark set of tokens, each "name: value". */
+const pairSets = (light: string, dark = light): string =>
+  `[data-theme="light"] { ${light} }\n[data-theme="dark"] { ${dark} }`;
+/** THEME-17's canaries: a guide of pair rows and a set holding their colours, and the findings' messages, or
  * "cannot". */
 export const CONTRAST_CANARIES: {
   row: string;
@@ -1398,16 +1415,18 @@ export const CONTRAST_CANARIES: {
   expect: string[] | "cannot";
 }[] = [
   ...CONTRAST_ROWS.split("\n").map((line) => {
-    const [fg, bg, ratio, said = ""] = line.split(" | ");
+    const [fg, bg, ratio, said] = line.split(/ \| ?/);
     const token = /^--sdt-|^none$/.test(fg) ? fg : "--sdt-f";
     const back = bg === "--sdt-b" ? "`--sdt-b`" : "none";
+    const surface = bg === "--sdt-b" ? "#ffffff" : bg;
     return {
       row: line,
-      guide: `## Token pairs\n\n${PAIR_HEAD}| a | ${token === "none" ? "none" : `\`${token}\``} | b | ${back} | ${ratio} |\n`,
-      css: SETS.map(
-        (n) =>
-          `[data-theme="${n}"] { --sdt-f: ${fg}; --sdt-surface: ${bg === "--sdt-b" ? "#ffffff" : bg}; --sdt-b: #999999 }`,
-      ).join("\n"),
+      guide: pairGuide(
+        `a | ${token === "none" ? "none" : `\`${token}\``} | b | ${back} | ${ratio}`,
+      ),
+      css: pairSets(
+        `--sdt-f: ${fg}; --sdt-surface: ${surface}; --sdt-b: #999999`,
+      ),
       expect:
         said === "cannot"
           ? ("cannot" as const)
@@ -1418,9 +1437,33 @@ export const CONTRAST_CANARIES: {
   }),
   {
     row: "no set",
-    guide: `## Token pairs\n\n${PAIR_HEAD}| a | \`--sdt-f\` | b | none | 3 |\n`,
+    guide: pairGuide("a | `--sdt-f` | b | none | 3"),
     css: "",
     expect: "cannot",
+  },
+  {
+    row: "a row below its ratio in the dark set only",
+    guide: pairGuide("a | `--sdt-f` | b | none | 4.5"),
+    css: pairSets(
+      "--sdt-f: #333333; --sdt-surface: #ffffff",
+      "--sdt-f: #999999; --sdt-surface: #ffffff",
+    ),
+    expect: ['dark set: "a" on "b" is 2.85, the table asks 4.5'],
+  },
+  {
+    row: "a row below its ratio, then a row that cannot be read",
+    guide: pairGuide(
+      "a | `--sdt-f` | b | none | 4.5",
+      "c | `--sdt-g` | b | none | 3",
+    ),
+    css: pairSets("--sdt-f: #999999; --sdt-surface: #ffffff"),
+    expect: SETS.map((n) => `${n} set: "a" on "b" is 2.85, the table asks 4.5`),
+  },
+  {
+    row: "a browser's-own row is skipped, the next row compared",
+    guide: pairGuide("a | none | b | none | 3", "c | `--sdt-f` | b | none | 3"),
+    css: pairSets("--sdt-f: #333333; --sdt-surface: #ffffff"),
+    expect: [],
   },
 ];
 
@@ -1447,8 +1490,22 @@ export function colourOf(value: string): number[] | null {
     : [...read, 1].slice(0, 4);
 }
 
+/** A token's colour in one example set, or why it cannot be read (THEME-17). */
+function tokenColour(
+  set: Map<string, string>,
+  name: string,
+  token: string,
+): number[] | string {
+  const value = set.get(token);
+  if (value === undefined) return `${token} is not defined in the ${name} set`;
+  return (
+    colourOf(value) ?? `${name} set: ${token} ${value} is not hex or rgb()`
+  );
+}
+
 /** THEME-17: the token-pair rows whose colours in the example set fall below the row's ratio, and how many rows were
- * compared and how many name the browser's own foreground (skipped), or why they cannot be compared. */
+ * compared and how many name the browser's own foreground (skipped), or why they cannot be compared. A row that
+ * cannot be read never hides another row's finding. */
 export function tokenContrast(
   guide: string,
   css: string,
@@ -1457,44 +1514,45 @@ export function tokenContrast(
   if (typeof rows === "string") return rows;
   const sets = exampleSets(css);
   const findings: Finding[] = [];
+  let cannot = "";
   let compared = 0;
   let skipped = 0;
-  for (const set of SETS) {
-    if (!sets[set].size) return `the ${set} set defines no token`;
-    for (const [fgRole, fgCell, bgRole, bgCell, asked] of rows) {
-      const fg = fgCell.replace(/`/g, "");
-      if (fg === "none") {
-        skipped++;
-        continue;
-      }
-      const bg = bgCell === "none" ? "--sdt-surface" : bgCell.replace(/`/g, "");
+  for (const [fgRole, fgCell, bgRole, bgCell, asked] of rows) {
+    // A row short of its Ratio cell is caught here, before its token cells are read
+    if (!(ratioOf(asked) >= 1)) {
+      cannot ||= `"${fgRole}" on "${bgRole}" asks ratio "${asked}", not a number of at least 1`;
+      continue;
+    }
+    const [fg, bg] = [fgCell, bgCell].map((c) => c.replace(/`/g, ""));
+    if (fg === "none") {
+      skipped++;
+      continue;
+    }
+    compared++;
+    for (const set of SETS) {
       const read: number[][] = [];
-      for (const token of [fg, bg]) {
-        const value = sets[set].get(token);
-        if (value === undefined)
-          return `${token} is not defined in the ${set} set`;
-        const colour = colourOf(value);
-        if (!colour) return `${set} set: ${token} ${value} is not hex or rgb()`;
-        if (colour[3] < 1)
+      for (const token of [fg, bg === "none" ? "--sdt-surface" : bg]) {
+        const colour = tokenColour(sets[set], set, token);
+        if (typeof colour === "string") cannot ||= colour;
+        else if (colour[3] < 1)
           findings.push({
             id: "THEME-17",
-            message: `${set} set: ${token} ${value} is not opaque`,
+            message: `${set} set: ${token} ${sets[set].get(token)} is not opaque`,
           });
         else read.push(colour);
       }
       if (read.length < 2) continue;
-      compared++;
       const ratio = contrast(read[0], read[1]);
-      if (ratio < Number(asked))
+      if (ratio < ratioOf(asked))
         findings.push({
           id: "THEME-17",
           message: `${set} set: "${fgRole}" on "${bgRole}" is ${ratio.toFixed(2)}, the table asks ${asked}`,
         });
     }
   }
-  return compared || findings.length
-    ? { findings, compared, skipped }
-    : "0 token pairs compared";
+  if (findings.length || (!cannot && compared))
+    return { findings, compared, skipped };
+  return cannot || "0 token pairs compared";
 }
 
 // ---- the step: the canary tables first, then the tracked files of the repository at `root`

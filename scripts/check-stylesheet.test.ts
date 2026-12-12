@@ -418,7 +418,7 @@ test("the step passes on a stylesheet that every statement accepts, exit 0, and 
   assert.equal(r.status, 0, r.out);
   assert.match(
     r.out,
-    /PASS check-stylesheet: 2 declaration\(s\), 1 selector\(s\), 1 rule\(s\), 1 token name\(s\), 1 length or font-size declaration\(s\) read; 1 token table name\(s\) defined in the light and the dark set; 4 token pair\(s\) compared in the light and the dark set, 0 skipped \(the browser's own\); canaries found/,
+    /PASS check-stylesheet: 2 declaration\(s\), 1 selector\(s\), 1 rule\(s\), 1 token name\(s\), 1 length or font-size declaration\(s\) read; 1 token table name\(s\) defined in the light and the dark set; 2 token pair\(s\) compared in the light and the dark set, 0 skipped \(the browser's own\); canaries found/,
   );
 });
 test("the step exits 1 with each finding listed when a statement finds one", () => {
@@ -553,8 +553,28 @@ test("THEME-17: a token pair below the ratio its table asks is a finding of the 
 test("THEME-17: the repository's own example set meets every ratio its styling guide asks", () => {
   const read = (f: string): string => readFileSync(join(HERE, "..", f), "utf8");
   const r = tokenContrast(read("docs/styling.md"), read(TOKEN_SET));
-  assert.equal(typeof r, "object", String(r));
-  assert.deepEqual((r as { findings: unknown[] }).findings, []);
+  if (typeof r === "string") assert.fail(r);
+  assert.deepEqual(r.findings, []);
+  assert.ok(
+    r.skipped > 0,
+    "the guide's browser's-own rows are counted as skipped",
+  );
+});
+test("THEME-17: a token value that is not hex or rgb() cannot be checked, and the step says which", () => {
+  const r = check(
+    fixture({
+      ...GOOD,
+      [TOKEN_SET]: GOOD_SET.replace(
+        "#767676",
+        "color-mix(in srgb, #000, #fff)",
+      ),
+    }),
+  );
+  assert.equal(r.code, 3);
+  assert.match(
+    r.summary,
+    /light set: --sdt-border color-mix\(in srgb, #000, #fff\) is not hex or rgb\(\)/,
+  );
 });
 test("THEME-33: a guide that lacks a listed pair is a finding of the step naming it", () => {
   const r = check(
