@@ -5120,8 +5120,8 @@ the drag MUST clear both marks and the line.
 
   Stated limits: the scroll row covers the table's region; a scroll of the page under a still pointer moves the mark
   at the next pointer move, since the table holds no listener on the window (FOOT-02), unless COL-47 scrolls it. A
-  landing edge out of view is brought into view by holding the pointer at the edge (COL-47). A layout change under a still pointer (a new state or new rows
-  during the drag) moves the line at the next pointer move. A `transform: scale()` or `zoom` on an ancestor of the
+  landing edge out of view is brought into view by holding the pointer at the edge (COL-47). A layout change under a
+  still pointer (a new state or new rows during the drag) moves the line at the next pointer move. A `transform: scale()` or `zoom` on an ancestor of the
   table places the line off by its factor. The cursor row reads the grip's computed value; the cursor a user sees
   over other cells while the grip holds the pointer is the engine's choice.
 - Reason: a drag that shows nothing until the application applies the order looks broken, and a touch user has no
@@ -5140,10 +5140,12 @@ the drag MUST clear both marks and the line.
 
 **COL-47** During a drag of a grip, a pointer held in a zone at an inline edge of the table's scroller MUST scroll it
 towards that edge, and the landing of COL-39 MUST follow the cells that pass under the pointer. The scroller is the
-region, and the document with `stickyHeader` (STK-09). A zone is 50 CSS px wide, inside the scroller's visible box: the
+region, and the document with `stickyHeader` (STK-09), which scrolls only while the table reaches past the viewport
+on that side. A zone is 50 CSS px wide, inside the scroller's visible box: the
 start zone begins at the inline end of the last sticky header cell, the end zone ends at the scroller's inline end;
 there are no zones where less than 100 px lie between those two lines, and none outside the table's visible block
-extent. A zone acts only after the pointer has been outside both zones since the press. The speed grows with the
+extent, each cut to the viewport. A zone acts only after the pointer has been outside both zones since the press,
+the press included. The speed grows with the
 depth into the zone up to 900 CSS px a second at its outer line, and rises from nothing over the first 400 ms in it;
 a pointer past the outer line (over the sticky columns, or beyond the scroller) scrolls at full speed and has no
 landing, so a release there emits nothing (COL-14). The scroll MUST stop at the scroller's end and at every end of the
@@ -5161,8 +5163,11 @@ drag.
   | the full page (Name sticky) at 400 px, the region at its end, Date's grip held 25 px after Name's end | the region scrolls to its start; Name never holds a mark |
   | the full page at 400 px, the region at its end, Date's grip held over Name | the region scrolls to its start; no landing mark, no line; a release emits nothing |
   | `?many`, Name's grip held past the region's end | the region scrolls; Name's dragged mark only, no line; moved back to the region's middle: a landing mark and the line; released past the end: nothing emitted |
-  | `?many`, a grip pressed in the end zone and moved 5 px within it | the region stays |
-  | `?many`, Name's grip held in the end zone until the region scrolls, then released, then Escape (two drags) | after each, the region stays |
+  | `?many`, after a drag that scrolled and was released, a grip pressed in the end zone and moved 5 px within it | the region stays |
+  | `?many`, Name's grip pressed outside the zones and moved in one step into the end zone | the region scrolls |
+  | `?many=20`, Name's grip held at the end zone's x 20 px below the table; then at the header row | the region stays; then it scrolls |
+  | `?stickyHeader`, the table 800 px wide on a page 3000 px wide, Name's grip held in the table's end zone | the document stays |
+  | `?many`, Name's grip held in the end zone until the region scrolls, then released; or then Escape | the region stays |
   | `?many`, as above, the application hides Name during the scroll | the region stays |
   | the region narrowed so 99 px lie between the lines, Name's grip held 5 px inside the end | the region stays; at 120 px it scrolls (at 100 px the zones leave no middle to arm from; the 100 px line is a row of the step in numbers) |
   | the bundled Chromium, a touch drag of Name's grip held in the end zone of `?many=20` | the region scrolls to its end; the release emits Name as the last column |
@@ -5174,7 +5179,8 @@ drag.
 - Reason: a column cannot be dragged to a place out of view without it (PRD-B32: the landing edge of COL-39 was not
   brought into view). The figures are fetched practice: AG Grid scrolls in 50 px past the pinned columns at up to
   1000 px a second; Atlassian's pragmatic drag and drop caps at 900 px a second and dampens the first 400 ms, so a
-  grip grabbed near an edge does not run off; dnd-kit uses 20 % of the box (FETCHED 2026-12-11). 50 px holds a 24 px grip or a finger.
+  grip grabbed near an edge does not run off; dnd-kit uses 20 % of the box (FETCHED 2026-12-11). 50 px holds a 24 px
+  grip or a finger.
   Over the sticky columns or past the edge the pointer means "further", so it scrolls at full speed; the landing stays
   COL-14's and COL-39's, so touch, which has no Escape, keeps a release outside as its cancel.
 - Layer: real browser (Chromium, Firefox, WebKit; the touch row in the bundled Chromium only, as COL-19); the step in

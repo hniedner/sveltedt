@@ -297,7 +297,7 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     expect(await fullCalls(page)).not.toContain("oncolumnstate");
   });
 
-  // The page's main is narrowed to 600 px, so there is room past the region's end within the viewport
+  // The page's main is narrowed to 900 px, so there is room past the region's end within the viewport
   test("?many, Name's grip held past the region's end: the region scrolls, no landing; back in the middle: a landing mark and the line; released past the end: nothing", async ({
     page,
   }) => {
@@ -326,10 +326,20 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     expect(await emittedAfterFrame(page)).toEqual([]);
   });
 
-  test("?many, a grip pressed in the end zone and moved 5 px within it: the region stays", async ({
+  // A second drag on the page: the first one armed the zones and scrolled, so a press in a zone that inherited its
+  // arming would run off at once
+  test("?many, after a drag that scrolled and was released, a grip pressed in the end zone and moved 5 px within it: the region stays", async ({
     page,
   }) => {
     await start(page, "?many");
+    const first = await beginDrag(page, gripOf(page, "Name"));
+    await holdIn(page, first, "region", "right");
+    await expectScrolling(page, "region", 0, await furthest(page, "region"));
+    await first.release();
+    await page.getByRole("region").evaluate((el) => {
+      el.scrollLeft = 0;
+    });
+    await expect.poll(() => position(page, "region")).toBe(0);
     const { right } = await band(page, "region");
     // Extra 15's grip, beyond the region's view at first, scrolled so it sits 25 px before the region's end
     const grip = extra(page, 15).locator("[data-sdt-grip]");
@@ -348,7 +358,77 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     const drag = await beginDrag(page, grip);
     await drag.moveTo({ x: now.x + 5, y: now.y });
     await drag.moveTo({ x: now.x, y: now.y });
+    expect(
+      await marks(page),
+      "could not check: the second drag did not start",
+    ).toMatchObject({ "Extra 15": "sdt-dragged" });
     await expectStays(page, "region");
+    await page.keyboard.press("Escape");
+  });
+
+  // The zones act only within the table's visible block extent: held at the end zone's x below the table, the region
+  // stays; moved up to the header row, it scrolls (the control)
+  test("?many=20, Name's grip held at the end zone's x 20 px below the table: the region stays; at the header row it scrolls", async ({
+    page,
+  }) => {
+    await start(page, "?many=20");
+    const table = await page.getByRole("table").boundingBox();
+    if (table === null) throw new Error("could not check: no table box");
+    const { right, y } = await band(page, "region");
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await holdAt(page, drag, "region", right - 25);
+    await drag.moveTo({ x: right - 25, y: table.y + table.height + 20 });
+    await expectStays(page, "region");
+    await drag.moveTo({ x: right - 25, y });
+    await expectScrolling(page, "region", 0, await furthest(page, "region"));
+    await page.keyboard.press("Escape");
+  });
+
+  // With stickyHeader the document is the scroller, but a table that ends inside the viewport has nothing to bring
+  // into view: a page made wider by other content does not scroll under a grip held at the table's end
+  test("?stickyHeader, the table 800 px wide on a page wider than the viewport, Name's grip held in the table's end zone: the document stays", async ({
+    page,
+  }) => {
+    await start(page, "?stickyHeader");
+    await page.evaluate(() => {
+      (document.querySelector("main") as HTMLElement).style.width = "800px";
+      const wide = document.createElement("div");
+      wide.style.width = "3000px";
+      wide.style.height = "1px";
+      document.body.append(wide);
+    });
+    const table = await page.getByRole("table").boundingBox();
+    if (table === null) throw new Error("could not check: no table box");
+    expect(
+      table.x + table.width,
+      "could not check: the table reaches the viewport's end",
+    ).toBeLessThan((page.viewportSize()?.width ?? 0) - 100);
+    expect(
+      await furthest(page, "document"),
+      "could not check: the document does not scroll",
+    ).toBeGreaterThan(1000);
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await holdAt(page, drag, "document", table.x + table.width - 25);
+    await expect
+      .poll(() => marks(page), {
+        message: "could not check: the held pointer is not over Date",
+      })
+      .toEqual({ Name: "sdt-dragged", Date: "sdt-drop-end" });
+    await expectStays(page, "document");
+    await page.keyboard.press("Escape");
+  });
+
+  // A press outside the zones arms them: a flick whose first move lands in the end zone scrolls at once
+  test("?many, Name's grip pressed outside the zones and moved in one step into the end zone: the region scrolls", async ({
+    page,
+  }) => {
+    await start(page, "?many");
+    const { right, y } = await band(page, "region");
+    const from = await centreOf(gripOf(page, "Name"));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(right - 25, y);
+    await expectScrolling(page, "region", 0, await furthest(page, "region"));
     await page.keyboard.press("Escape");
   });
 

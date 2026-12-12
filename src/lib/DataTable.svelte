@@ -452,7 +452,8 @@ The data table. Its props are {@link DataTableProps}.
       if (drag !== null) return false;
       drag = { id, over: null };
       last = { x, y };
-      armed = false;
+      // A press outside the zones arms them at once, so a flick whose first move lands in one scrolls
+      armed = !inZone();
       return true;
     },
     move(x: number, y: number): void {
@@ -509,13 +510,17 @@ The data table. Its props are {@link DataTableProps}.
           bottom: innerHeight,
         }
       : (() => {
+          // Cut to the viewport, so a region wider than it has its zones where the pointer can reach them
           const outer = scroller.getBoundingClientRect();
           const left = outer.left + scroller.clientLeft;
           return {
-            left,
-            right: left + scroller.clientWidth,
-            top: outer.top,
-            bottom: outer.bottom,
+            left: Math.max(left, 0),
+            right: Math.min(
+              left + scroller.clientWidth,
+              document.documentElement.clientWidth,
+            ),
+            top: Math.max(outer.top, 0),
+            bottom: Math.min(outer.bottom, innerHeight),
           };
         })();
     let left = Math.max(view.left, box.left);
@@ -536,7 +541,7 @@ The data table. Its props are {@link DataTableProps}.
     };
   }
   // The pointer is in a zone or past its outer line: a step at full ramp would move
-  const inZone = () => scrollStep(last.x, last.y, band(), 400, 50) !== 0;
+  const inZone = (at = band()) => scrollStep(last.x, last.y, at, 400, 50) !== 0;
   function position(): number {
     return flow ? scrollX : (region as HTMLDivElement).scrollLeft;
   }
@@ -549,24 +554,33 @@ The data table. Its props are {@link DataTableProps}.
   }
   // The next frame is asked for first, so a move the frame itself causes (follow) finds the loop running
   function autoScroll(now: number): void {
-    if (drag === null || !inZone()) return stopScroll();
+    if (drag === null) return stopScroll();
+    const at = band();
+    if (!inZone(at)) return stopScroll();
     scrollFrame = requestAnimationFrame(autoScroll);
     if (entered === null) entered = previous = now;
-    carry += scrollStep(last.x, last.y, band(), now - entered, now - previous);
+    carry += scrollStep(last.x, last.y, at, now - entered, now - previous);
     previous = now;
     const whole = Math.trunc(carry);
     carry -= whole;
     if (whole !== 0) scrollOn(whole);
   }
-  // Scrolls by whole pixels; at the scroller's end the scroll stops, and the next pointer move starts it again
+  // Scrolls by whole pixels; at the scroller's end the scroll stops, and the next pointer move starts it again. The
+  // document scrolls only while the table reaches past the viewport on that side: a page wider for other content
+  // does not move under a table that is all in view
   function scrollOn(by: number): void {
     const before = position();
-    (flow ? window : (region as HTMLDivElement)).scrollBy({
-      left: by,
-      behavior: "instant",
-    });
+    const step = { left: by, behavior: "instant" } as const;
+    if (!flow) (region as HTMLDivElement).scrollBy(step);
+    else if (beyond(by)) scrollBy(step);
     if (position() === before) stopScroll();
     else if (flow) follow();
+  }
+  function beyond(by: number): boolean {
+    const box = (table as HTMLTableElement).getBoundingClientRect();
+    return by > 0
+      ? box.right > document.documentElement.clientWidth
+      : box.left < 0;
   }
   $effect(() => () => cancelAnimationFrame(scrollFrame));
   // The mark of a header cell during a drag (COL-39): the dragged column's, and the landing edge of the column a release
