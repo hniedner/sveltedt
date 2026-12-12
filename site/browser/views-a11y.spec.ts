@@ -600,6 +600,8 @@ const openState = (page: Page, name: (typeof STATES)[number]) =>
 
 // @spec("THEME-22")
 test.describe("THEME-22: in the compact view every pointer target is at least 24 by 24 CSS px", () => {
+  // A walk is up to six states on one load: 90 s, as the forced walks (full-forced.spec.ts), not the default 30
+  test.describe.configure({ timeout: 90_000 });
   for (const tokens of SETS)
     for (const [view, use, open] of [
       ["default", DEFAULT, STATES],
@@ -628,6 +630,8 @@ test.describe("THEME-22: in the compact view every pointer target is at least 24
 
 // @spec("THEME-42")
 test.describe("THEME-42: in the compact view the clipping check passes in the zoom, 320 and spacing views", () => {
+  // A walk is up to six states on one load: 90 s, as the forced walks (full-forced.spec.ts), not the default 30
+  test.describe.configure({ timeout: 90_000 });
   for (const tokens of SETS)
     for (const [view, use, spacing] of [
       ["zoom", ZOOM, ""],
