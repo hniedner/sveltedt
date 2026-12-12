@@ -143,6 +143,7 @@ A colour you set on a token should keep at least this contrast ratio against its
 | the filter dialog's border                                                                    | `--sdt-control-border` | the filter dialog's background | `--sdt-dialog-background` | 3     |
 | the search box's placeholder text                                                             | `--sdt-control-muted`  | the page                       | none                      | 4.5   |
 | a column chooser's glyph at rest                                                              | `--sdt-control-muted`  | the filter dialog's background | `--sdt-dialog-background` | 3     |
+| a sort mark's muted triangle, a grip or a column separator at rest, on a sticky header        | `--sdt-control-muted`  | the surface                    | `--sdt-surface`           | 3     |
 
 The table paints its body rows and its buttons. Everything else, the progress indicator and the controls outside the
 table among it, stands on the page: your page's background (`Canvas` unless you set one), so check those pairs against
