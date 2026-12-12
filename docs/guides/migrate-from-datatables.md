@@ -655,7 +655,7 @@ index pages, by the Library column), so theirs leads to the extension's page.
 | DEP-78    | No search options: the local data source always searches smart and case-insensitive, never by a regular expression; a server decides its own search.                                                                                                                    |
 | DEP-79    | One header row in 1.0; no column groups (multi-row headers).                                                                                                                                                                                                            |
 | DEP-80    | A "Skip past table" link, shown only while focused, is the table's first Tab stop (an addition); a test of yours that counts Tab presses from before the table counts one more. Its words come from `messages.skipTable`.                                               |
-| DEP-81    | The local data source searches a value by its own text and only the columns its column map names: a number shown "12.50" is found by "12.5". Give a column a map entry, with a `filterValue` that returns the shown text.                                               |
+| DEP-81    | The local data source searches a value by its own text and only the columns its column map names: a number shown "12.50" is found by "12.5". Name the column in the map, with a `filterValue` that returns the shown text.                                              |
 
 ## Not answered yet
 
