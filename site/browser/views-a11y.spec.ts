@@ -7,7 +7,7 @@ import { clipping, type Clipping } from "./clipping.ts";
 import { more, pressMore } from "./columns-page.ts";
 import { expectSpacing } from "./spacing.ts";
 import { pressLabel, tabKey } from "./reads.ts";
-import { walk } from "./tab-walk.ts";
+import { walk, type Each } from "./tab-walk.ts";
 import { openPaused } from "./forced.ts";
 
 const DEFAULT = { viewport: { width: 1280, height: 800 } };
@@ -673,8 +673,8 @@ test.describe("THEME-42: in the compact view the clipping check passes in the zo
 });
 
 // Where the pointer rests during a walk: r1 is striped and r2 plain; Name is the last sticky column (FULL-05); r3 is
-// selected last, as selecting changes the rows the next positions would rest on, so its controls are both focused and
-// hovered in turn
+// selected last (the spec lists it before the sticky cell), as selecting changes the state the other positions rest
+// on; in each, the pointed row's own controls are focused while it is hovered
 const POINTER = [
   ["a striped row", "tbody tr:nth-child(1) td:last-child"],
   ["a plain row", "tbody tr:nth-child(2) td:last-child"],
@@ -683,7 +683,9 @@ const POINTER = [
 ] as const;
 
 // One page load per set walks every state as a named step, as THEME-22's rows do: the pointer positions, then each
-// dialog opened by key and closed before the next
+// dialog opened by key and closed before the next. The pager and the dialogs lie outside the compact table and the
+// pointer over r3 does not reach a dialog: their walks hold A11Y-45 under the three sets, not under the pointer; r3
+// stays selected for them
 // @spec("THEME-43")
 test.describe("THEME-43: in the compact view every control but the region shows a visible focus indicator, also under the pointer", () => {
   test.use(DEFAULT);
@@ -707,10 +709,40 @@ test.describe("THEME-43: in the compact view every control but the region shows 
             await expect(box).toBeChecked();
           }
           await page.locator("h1").click();
-          await page.locator(cell).last().hover();
+          const pointed = page.locator(cell).last();
+          await pointed.hover();
+          const row = await pointed.evaluateHandle(
+            (element) => element.closest("tr") as Element,
+          );
           expect(
-            await walk(page, page.locator("main"), tabKey(browserName)),
+            await row.evaluate((element) => element.matches(":hover")),
+            "could not check: the pointer is not over the row",
+          ).toBe(true);
+          // Each control of the pointed row is focused with the row under the pointer (Tab scrolls; the pointer stays)
+          let hovered = 0;
+          const each: Each = async (name, element) => {
+            const state = await element.evaluate(
+              (control, under) => ({
+                inRow: under.contains(control),
+                hover: under.matches(":hover"),
+              }),
+              row,
+            );
+            if (!state.inRow) return [];
+            if (!state.hover)
+              return [`${name}: its row is not under the pointer`];
+            hovered += 1;
+            return [];
+          };
+          expect(
+            await walk(page, page.locator("main"), tabKey(browserName), {
+              each,
+            }),
           ).toEqual({ failures: [], missed: [] });
+          expect(
+            hovered,
+            "could not check: no control of the row was focused under the pointer",
+          ).toBeGreaterThan(0);
         });
       for (const name of DIALOGS)
         await test.step(`the dialog of "${name}" open`, async () => {
