@@ -143,13 +143,15 @@ const basePairs: [string, string][] = [
 const byKey = ([a]: [string, string], [b]: [string, string]) =>
   a < b ? -1 : a > b ? 1 : 0;
 
+// The six pairs of each entry of M
+const mapPairs = [
+  ...columnPairs(0, "name", "n"),
+  ...columnPairs(1, "code", "c"),
+  ...columnPairs(2, "status", "s"),
+];
+
 // @spec("CONN-02")
 describe("CONN-02", () => {
-  const mapPairs = [
-    ...columnPairs(0, "name", "n"),
-    ...columnPairs(1, "code", "c"),
-    ...columnPairs(2, "status", "s"),
-  ];
   const rows: [string, Partial<ConnectionParamsOptions>, [string, string][]][] =
     [
       [
@@ -186,6 +188,39 @@ describe("CONN-02", () => {
     expect([...(send.mock.calls[0]?.[0]?.request ?? [])].sort(byKey)).toEqual(
       [...pairs].sort(byKey),
     );
+  });
+});
+
+// @spec("CONN-56")
+describe("CONN-56", () => {
+  it("sends every map entry in map order, and a sort by its map index, while the table hides and reorders columns", async () => {
+    // Name hidden, Code first: a list of the shown columns would index Code 0, where the map indexes it 1
+    const columnState = { hidden: ["name"], order: ["code", "status", "name"] };
+    const { send, answer } = mount({}, undefined, { columnState });
+    const headers = screen.getAllByRole("columnheader");
+    expect(headers.map((cell) => cell.textContent)).toEqual([
+      expect.stringContaining("Code"),
+      expect.stringContaining("Status"),
+    ]);
+    const sorted = (pairs: [string, string][]) => [...pairs].sort(byKey);
+    const sent = (n: number) =>
+      sorted([...(send.mock.calls[n]?.[0]?.request ?? [])]);
+    // The request of the given draw sorting by map entry `column`, named `name`, ascending
+    const expected = (draw: string, column: string, name: string) =>
+      sorted([
+        ["draw", draw],
+        ...basePairs.slice(1),
+        ...mapPairs,
+        ["order[0][column]", column],
+        ["order[0][dir]", "asc"],
+        ["order[0][name]", name],
+      ]);
+    expect(sent(0)).toEqual(expected("1", "0", "n"));
+    await answer(0, A1());
+    screen.getByRole("button", { name: "Code" }).click();
+    await tick();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(sent(1)).toEqual(expected("2", "1", "c"));
   });
 });
 

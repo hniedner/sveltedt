@@ -98,6 +98,23 @@ every sort entry `i`, `order[i][column]`, `order[i][dir]` and `order[i][name]`.
 - Layer: component.
 - Traces: PRD-B20.
 
+**CONN-56** While the table's `columnState` hides a column and gives a display order other than the map's, the
+request MUST still hold every map entry, the hidden one too, in map order with its `name`, and each `order[i][column]`
+MUST be the map index of the entry serving the sorted column.
+- Examples (the test runs every row; the probe's table given `columnState` `{ hidden: ['name'], order: ['code',
+  'status', 'name'] }`, so its header row reads Code, Status):
+
+  | Step | The request |
+  |---|---|
+  | mount (Q0: sort `[name asc]`, the sorted column hidden) | CONN-02's 26 pairs of M and Q0, exactly |
+  | answer A1, then a press of the "Code" header's sort button | `draw=2`, `start=0`, `length=10`, `search[value]=`, `search[regex]=false`, the six pairs of each map entry as in CONN-02 (0 `name`, `n`; 1 `code`, `c`; 2 `status`, `s`), `order[0][column]=1`, `order[0][dir]=asc`, `order[0][name]=c`: 26 pairs, exactly |
+
+  - Break that turns it red: a helper that sends the shown columns only, or in display order (Code sent as column 0).
+- Reason: a backend reads `order[i][column]` as an index into `columns`, so a column state restored from the
+  application's server (PRD-B33) must not shift it: the backend project's condition for keeping it out of the protocol.
+- Layer: component.
+- Traces: PRD-B20, PRD-B33.
+
 **CONN-04** With `form` not given or `'bracketed'`, `send` MUST receive a `URLSearchParams` whose keys are the
 bracketed ones and whose booleans are `true` and `false` and numbers their decimal text.
 - Examples (the test runs every row): `form` not given, and `form: 'bracketed'`: the request is a `URLSearchParams`;
@@ -1165,12 +1182,13 @@ while `pager` is.
 | CONN-53 | PRD-B20 |
 | CONN-54 | PRD-B20 |
 | CONN-55 | PRD-B20 |
+| CONN-56 | PRD-B20, PRD-B33 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-55 | in part: the export path is PKG-01 of `spec/package.md` |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-56 | in part: the export path is PKG-01 of `spec/package.md` |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |

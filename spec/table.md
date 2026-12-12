@@ -7235,16 +7235,32 @@ pointer.
 - Traces: PRD-T10, PRD-A1.
 
 **THEME-44** In the compact view, axe MUST find no serious or critical violation in any state of the table.
-- Example: as A11Y-06's states, in the compact view with the light, the dark and the no-token sets: 0 serious or
-  critical violations.
+- Example: as A11Y-06's states, on A11Y-06's page (the table page, `spec/site.md` VIEW-06), in the compact view with
+  the light, the dark and the no-token sets: 0 serious or critical violations, the contrast rule passing. The
+  invalid-input alert draws no table, so the density shows nowhere there; on that page no column sorts and the
+  pointer rests outside, so `orderColumn` and `hover` paint nothing.
 - Reason: 1.4.3 with the variants' surfaces, which axe decides on the rendered page (PRD section 4.3, PRD-T10).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T10, PRD-A1.
 
-**THEME-45** In the compact view, the forced-colours checks of A11Y-11 MUST pass.
-- Example: A11Y-11's rows, in the compact view with the light set: each passes.
+**THEME-45** In the compact view under forced colours, the marks inside the table MUST stay visible: focus
+indicators, box states, sort marks and column separators.
+- Examples (the test runs every row, on the full page in the compact view of this section with the light set, in
+  Chromium's forced-colours emulation with A11Y-11's checks and their planted breaks):
+
+  | Item | Check |
+  |---|---|
+  | every control inside the table that A11Y-45 reaches by Tab, the column separators included | focused and unfocused differ |
+  | the header box, and the box of the striped first row, sorted by Name | unchecked, checked and, for the header box, mixed differ pairwise |
+  | the mark of a sort of one column, and the mark with rank "2" | ascending and descending differ |
+  | a column separator, `cellBorders` on | drawn |
+
+  A11Y-11's other items are not repeated: the skip link, the 30-column region, "Cancel", "Try again", the progress
+  indicator and "Still loading" stand outside the table's rows and cells, the only parts the compact view and the
+  variants restyle (their selectors name only rows, cells and the header's column separator), and A11Y-11 proves
+  them. THEME-41 shows the striped, selected, sorted and hovered cells as `Canvas` under forced colours.
 - Reason: stripes, hover and the sorted-column surface may vanish under forced colours; states keep their own marks
-  (PRD-A8, PRD-T6).
+  (PRD-A8, PRD-T6); the compact padding draws the marks closer to the cell edges and the borders.
 - Layer: real browser (Chromium's emulation, as A11Y-11's).
 - Traces: PRD-A8, PRD-T10.
 
