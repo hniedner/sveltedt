@@ -368,12 +368,17 @@ function specs(copy: string, ports: Ports, source: boolean): Spec[] {
     env: childEnv(),
     urls: paths.map((p) => `http://127.0.0.1:${port}${p}`),
   });
-  const prod = (name: string, cwd: string, port: number): Spec => ({
+  const prod = (
+    name: string,
+    cwd: string,
+    port: number,
+    env: NodeJS.ProcessEnv = {},
+  ): Spec => ({
     name,
     cmd: process.execPath,
     args: ["build"],
     cwd,
-    env: { ...childEnv(), HOST: "127.0.0.1", PORT: String(port) },
+    env: { ...childEnv(), HOST: "127.0.0.1", PORT: String(port), ...env },
     urls: [`http://127.0.0.1:${port}/`],
   });
   return [
@@ -393,7 +398,12 @@ function specs(copy: string, ports: Ports, source: boolean): Spec[] {
       join(copy, "bootstrap"),
       ports.bootstrap,
     ),
-    prod("the production server", copy, ports.prod),
+    // Without ORIGIN, adapter-node takes every request as https, so SvelteKit makes a cookie `secure`; as
+    // http://localhost it does not, and CON-55 opens its page there (CI's WebKit sends no secure cookie back to
+    // http://127.0.0.1)
+    prod("the production server", copy, ports.prod, {
+      ORIGIN: `http://localhost:${String(ports.prod)}`,
+    }),
   ];
 }
 
