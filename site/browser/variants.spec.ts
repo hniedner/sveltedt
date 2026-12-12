@@ -336,6 +336,44 @@ test.describe("VIEW-05, the list page passes striped and hover from its URL", ()
     });
 });
 
+// @spec("VIEW-02")
+test.describe("VIEW-02, the list page passes density, cellBorders and orderColumn from its URL", () => {
+  // The page's one column shares no edge with another, so THEME-36 draws no border there and THEME-19's padding is the
+  // compact class's: the table's classes are the only place the two variants can be told apart (as density.spec.ts)
+  const shows = (compact: boolean, borders: boolean) => ({ compact, borders });
+  const ROWS = [
+    { url: "/?density=compact", shows: shows(true, false) },
+    { url: "/?cellBorders", shows: shows(false, true) },
+    { url: "/?cellBorders=1", shows: shows(false, true) },
+    { url: "/?density=compact&cellBorders", shows: shows(true, true) },
+    { url: "/?density=dense", shows: "alert" },
+    { url: "/?cellBorders=true", shows: "alert" },
+    { url: "/?orderColumn=yes", shows: "alert" },
+    { url: "/", shows: shows(false, false) },
+  ];
+  for (const { url, shows: expected } of ROWS)
+    test(url, async ({ page }) => {
+      await page.goto(`${url}${url.includes("?") ? "&" : "?"}tokens=light`);
+      const alert = page.getByRole("alert");
+      const table = page.getByRole("table");
+      await expect(alert.or(table)).toBeVisible();
+      if (expected === "alert") {
+        await expect(alert).toHaveCount(1);
+        await expect(table).toHaveCount(0);
+        return;
+      }
+      await expect(alert).toHaveCount(0);
+      await expect(table).toHaveClass(
+        expected.compact ? /\bsdt-compact\b/ : /^(?!.*\bsdt-compact\b)/,
+      );
+      await expect(table).toHaveClass(
+        expected.borders
+          ? /\bsdt-cell-borders\b/
+          : /^(?!.*\bsdt-cell-borders\b)/,
+      );
+    });
+});
+
 // Each edge two of the header cells and the cells of r1 to r3 share, as "row.column side", with the wider of the two
 // sides that draw a border (a style but none or hidden, a width above 0): its width in px and its colour; null where
 // neither does. The table page's three columns; the inline end is the right side, or the left under rtl
