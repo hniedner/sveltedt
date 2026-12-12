@@ -1,10 +1,10 @@
 <script lang="ts">
   // The staff page (spec/site.md, section 14): the staff example answered in the browser by the static data mode, and
   // in tabs the example's source, the handler that answers and the last request and response
-  import handler from "../src/people.ts?raw";
+  import handler from "../src/people.ts?highlight";
   import { createStaticSend, type Exchange } from "../src/static-send.ts";
   import StaffExample from "./StaffExample.svelte";
-  import component from "./StaffExample.svelte?raw";
+  import component from "./StaffExample.svelte?highlight";
   import SchemeSwitch from "./SchemeSwitch.svelte";
   import Tabs from "./Tabs.svelte";
 
@@ -27,8 +27,8 @@
         ].join("\n"),
   );
   const tabs = $derived([
-    { id: "component", label: "Component", text: component },
-    { id: "handler", label: "Server handler", text: handler },
+    { id: "component", label: "Component", ...component },
+    { id: "handler", label: "Server handler", ...handler },
     { id: "exchange", label: "Request and response", text: exchange },
   ]);
 </script>

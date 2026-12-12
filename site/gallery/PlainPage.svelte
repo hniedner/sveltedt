@@ -1,19 +1,19 @@
 <script lang="ts">
   // The plain CSS page (spec/site.md, section 14): the staff example styled by plain.css alone, beside the package's
   // stylesheet and the gallery's frame, and in tabs the stylesheet, the example's source and the handler that answers
-  import handler from "../src/people.ts?raw";
+  import handler from "../src/people.ts?highlight";
   import { createStaticSend } from "../src/static-send.ts";
-  import stylesheet from "./plain.css?raw";
+  import stylesheet from "./plain.css?highlight";
   import StaffExample from "./StaffExample.svelte";
-  import component from "./StaffExample.svelte?raw";
+  import component from "./StaffExample.svelte?highlight";
   import SchemeSwitch from "./SchemeSwitch.svelte";
   import Tabs from "./Tabs.svelte";
 
   const send = createStaticSend(() => {});
   const tabs = [
-    { id: "stylesheet", label: "Stylesheet", text: stylesheet },
-    { id: "component", label: "Component", text: component },
-    { id: "handler", label: "Server handler", text: handler },
+    { id: "stylesheet", label: "Stylesheet", ...stylesheet },
+    { id: "component", label: "Component", ...component },
+    { id: "handler", label: "Server handler", ...handler },
   ];
 </script>
 

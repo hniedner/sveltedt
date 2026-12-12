@@ -150,6 +150,10 @@ export async function expectNoToken(page: Page, scope = ".sdt"): Promise<void> {
   expect(tokens.set, "a token has a value").toEqual([]);
 }
 
+// Whether the device can hover, as the stylesheet's `@media (hover: hover)` asks
+export const canHover = (page: Page) =>
+  page.evaluate(() => matchMedia("(hover: hover)").matches);
+
 // Two frames later: pending effects, observers and paint have run (a resize observer's callback is one use)
 export const settled = (page: Page) =>
   page.evaluate(
