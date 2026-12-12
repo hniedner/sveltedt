@@ -35,7 +35,7 @@
 
 <main>
   <SchemeSwitch />
-  <h1>Staff</h1>
+  <h1>SvelteDT stylesheet</h1>
   <p><a href="index.html">All examples</a></p>
   <StaffExample {send} />
   <h2 id="source">Source</h2>

@@ -115,9 +115,9 @@
   --sdt-header-font-size: 0.875rem;
 }
 
-/* The page around the example: shadcn-svelte's background, and the card it puts a table in */
+/* The page around the example: shadcn-svelte's muted surface, which sets off the card it puts a table in */
 body {
-  background: var(--background);
+  background: var(--muted);
   color: var(--foreground);
 }
 

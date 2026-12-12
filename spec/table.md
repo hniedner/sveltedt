@@ -1540,9 +1540,10 @@ the browser's system colours and stays usable.
 
 **THEME-01** Every colour value in a declaration of the package's stylesheet MUST read a `--sdt-*` custom property whose
 fallback is a CSS system colour or a `color-mix()` in a colour space of CSS Color 5 of two operands that are each a
-system colour or `transparent` with at most one percentage, before or after it, except the keywords `inherit`,
+system colour or `transparent` with at most one percentage, before or after it, or is itself a `--sdt-*` property read
+with such a fallback, to any depth (the rule THEME-21 follows for sizes), except the keywords `inherit`,
 `currentColor` and `transparent`, a zero-width border, and declarations inside `@media (forced-colors: active)`.
-- Examples (the scan runs every row against a canary stylesheet holding it; only the last six rows pass):
+- Examples (the scan runs every row against a canary stylesheet holding it; only the last eight rows pass):
 
   | Declaration in a canary stylesheet | Result |
   |---|---|
@@ -1551,6 +1552,12 @@ system colour or `transparent` with at most one percentage, before or after it, 
   | `.sdt-x { background-image: linear-gradient(red, var(--sdt-a, Canvas)) }` (a gradient with one raw colour) | finding |
   | `.sdt-x { color: var(--sdt-text, #333) }` (fallback is not a system colour) | finding |
   | `.sdt-x { color: var(--sdt-text) }` (no fallback) | finding |
+  | `.sdt-x { color: var(--sdt-a, var(--sdt-b, #333)) }` (a nested fallback that ends in a raw colour) | finding |
+  | `.sdt-x { color: var(--sdt-a, var(--app-b, CanvasText)) }` (a nested property without the prefix) | finding |
+  | `.sdt-x { color: var(--sdt-a, var(--app-b, var(--sdt-c, Canvas))) }` (the same, an `--sdt-*` property after it) | finding |
+  | `.sdt-x { color: var(--sdt-a, var(--sdt-b)) }` (a nested property without a fallback) | finding |
+  | `.sdt-x { border: var(--sdt-a, var(--sdt-b, Canvas) #333) }` (a raw colour after the nested property) | finding |
+  | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, var(--sdt-b, Canvas))) }` (a mix with a raw operand) | finding |
   | `.sdt-x { color: var(--app-text, CanvasText) }` (not the `--sdt-` prefix) | finding |
   | `.sdt-x { color: Canvas }` (a system colour outside `forced-colors` and outside a fallback) | finding |
   | `.sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, Canvas)) }` (a mix with a raw operand) | finding |
@@ -1559,6 +1566,8 @@ system colour or `transparent` with at most one percentage, before or after it, 
   | `.sdt-x { color: var(--sdt-text, CanvasText) }` | pass |
   | `.sdt-x { border-color: var(--sdt-a, color-mix(in srgb, CanvasText 30%, Canvas)) }` | pass |
   | `.sdt-x { background: var(--sdt-a, color-mix(in oklab, CanvasText 4%, transparent)) }` | pass |
+  | `.sdt-x { color: var(--sdt-a, var(--sdt-b, CanvasText)) }` | pass |
+  | `.sdt-x { border: 2px dashed var(--sdt-a, var(--sdt-b, var(--sdt-c, color-mix(in srgb, CanvasText 55%, Canvas)))) }` | pass |
   | `.sdt-x { color: currentColor; border: 0 solid red }` (a keyword; a zero-width border) | pass |
   | `@media (forced-colors: active) { .sdt-x { outline-color: Highlight } }` | pass |
   | `.sdt-x { background: transparent }` | pass |
@@ -5113,7 +5122,8 @@ the drag MUST clear both marks and the line.
   | the full page with a detail row open, Date's grip over Code | one line across the detail row, as tall as the table |
   | the full page (Name sticky), the region scrolled so Code's start edge lies under Name, Date's grip over Code's visible part | the line at Name's end edge, drawn |
   | `?stickyHeader`, the document scrolled so the header is stuck | the line spans the table and is drawn over the stuck header |
-  | `--sdt-control-border` set on the root element | the line's colour is the token's value |
+  | no colour token set | the line's colour is a body cell's text colour |
+  | `--sdt-text` and `--sdt-control-border` set on the root element | the line's colour is `--sdt-text`'s value |
   | every header cell | its box equals its box before the drag, within 0.5 px |
   | the default colours, and the bundled Chromium's forced-colours emulation | the line is drawn, as A11Y-11 defines it |
   | Name's grip | its computed `cursor` is "grabbing" during the drag and "grab" after it |
@@ -5123,7 +5133,10 @@ the drag MUST clear both marks and the line.
   landing edge out of view is brought into view by holding the pointer at the edge (COL-47). A layout change under a
   still pointer (a new state or new rows during the drag) moves the line at the next pointer move. A `transform: scale()` or `zoom` on an ancestor of the
   table places the line off by its factor. The cursor row reads the grip's computed value; the cursor a user sees
-  over other cells while the grip holds the pointer is the engine's choice.
+  over other cells while the grip holds the pointer is the engine's choice. In forced colours the line is the text
+  colour, as every border there, so at the table's first or last edge it can read as the table's border: the system's
+  `Highlight` is translucent in Chromium (alpha 0.8) and WebKit (0.6), so it gives no opaque line (MEASURED
+  2026-12-12, the bundled engines' forced-colours emulation).
 - Reason: a drag that shows nothing until the application applies the order looks broken, and a touch user has no
   cursor to see what moves (PRD-B11 (b)); the landing edge, not a box around the target, tells the user which side of
   it the column goes, since COL-14 places it after a column it moves past and before one it moves back over. Grids
@@ -5132,9 +5145,11 @@ the drag MUST clear both marks and the line.
   stays in forced colours, where a background or a shadow alone would vanish (PRD-A8), and it moves nothing, so the
   pointer stays over what it points at. The line runs the table's full height, as Handsontable's column-move guideline
   does (one element at the target edge, kept inside the table; `manualColumnMove.ts`, FETCHED 2026-12-11), so the
-  drop shows where the eye is in a tall table (PRD-B32); it crosses the row surfaces, so a theme's
-  `--sdt-control-border` must hold 3:1 against its selected-row surface. It stops at the sticky columns' end, since no
-  drop lands among them (STK-07).
+  drop shows where the eye is in a tall table (PRD-B32). It takes the body text's colour, `--sdt-text`, not the
+  controls' grey: in that grey a line at the table's first or last edge reads as the table's own border (#870). It
+  crosses the header row on the page and the row surfaces, so a theme's `--sdt-text` must hold 3:1 against the page
+  and its selected-row surface; it holds 4.5:1 against the other surfaces already. It stops at the sticky columns'
+  end, since no drop lands among them (STK-07).
 - Layer: real browser (Chromium, Firefox, WebKit; the forced-colours row in the bundled Chromium only, as COL-13).
 - Traces: PRD-B11, PRD-B32, PRD-A8.
 
