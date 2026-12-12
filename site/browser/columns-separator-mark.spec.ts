@@ -1,9 +1,16 @@
 // COL-48, the separator's mark (spec/table.md) against site/columns.html with `widths` `{}`: the separator's `::before`,
 // whose `border-inline-end-color` is the mark's colour; muted until its header cell is under the pointer (on a device
-// that can hover) or it has focus. "Full" is the header cell's `color`, "muted" the control border of SORT-29.
+// that can hover) or it has focus. "Full" is the header cell's `color`, "muted" the controls' muted colour of SORT-29.
 import { expect, test, type Page } from "./fixture.ts";
 import { headerOf, set } from "./columns-page.ts";
-import { computed, contrast, EDGE, headerBackground } from "./colours.ts";
+import {
+  computed,
+  contrast,
+  EDGE,
+  headerBackground,
+  MUTED,
+  setMutedAndBorder,
+} from "./colours.ts";
 import { canHover, settled, tabKey } from "./reads.ts";
 
 const separator = (page: Page, label: string) =>
@@ -129,5 +136,13 @@ test.describe("COL-48, the separator's mark is muted, at 3:1 against the header,
       );
     });
     await expectMark(page, "Name", "rgb(1, 2, 3)");
+  });
+
+  test("--sdt-control-muted and another colour as --sdt-control-border set on the root element: the mark's colour is --sdt-control-muted's value", async ({
+    page,
+  }) => {
+    await start(page);
+    await setMutedAndBorder(page);
+    await expectMark(page, "Name", MUTED);
   });
 });
