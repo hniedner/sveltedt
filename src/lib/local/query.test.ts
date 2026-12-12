@@ -308,3 +308,121 @@ describe("LOCAL-06", () => {
     expect(run({ limit: 10 }).unfilteredTotal).toBe(25);
   });
 });
+
+// @spec("LOCAL-60")
+describe("LOCAL-60", () => {
+  const holey = (): unknown[] => {
+    const list: unknown[] = [{ id: "a" }];
+    list[2] = { id: "b" };
+    return list;
+  };
+  // The map M holds `id`; a table column of another id joins the search by its text (LOCAL-59)
+  const refused: [string, unknown, string[]][] = [
+    ["{}", {}, []],
+    ["'x'", "x", []],
+    ["null", null, []],
+    ["[null]", [null], ["0"]],
+    ["['amount']", ["amount"], ["0"]],
+    ["[{ id: 'a' }, { id: 3 }]", [{ id: "a" }, { id: 3 }], ["1"]],
+    ["[{ id: 'a' }, {}]", [{ id: "a" }, {}], ["1"]],
+    ["[{ id: 'a', value: 'x' }]", [{ id: "a", value: "x" }], ["0"]],
+    ["[{ id: 'a' }, { id: 'a' }]", [{ id: "a" }, { id: "a" }], ["0", "1"]],
+    // A hole is no object: refused at its index, not skipped
+    // A list of length 3 whose item 1 is a hole
+    ["[{ id: 'a' }, (hole), { id: 'b' }]", holey(), ["1"]],
+  ];
+  it.each(refused)("refuses tableColumns %s", (_row, tableColumns, indexes) => {
+    const error = refusal(() =>
+      createLocalQuery<Row>(options({ tableColumns })),
+    );
+    expect(error.message).toContain("tableColumns");
+    for (const index of indexes)
+      expect(error.message).toMatch(new RegExp(`\\b${index}\\b`));
+  });
+
+  // Planted breaks that turn these red: a strict key check on an item, `undefined` or [] refused
+  const accepted: [string, unknown][] = [
+    ["absent", undefined],
+    ["[]", []],
+    [
+      "items with other keys",
+      [{ id: "a", label: "A", cell: () => undefined, sortable: ["asc"] }],
+    ],
+  ];
+  it.each(accepted)("does not refuse tableColumns %s", (_row, tableColumns) => {
+    const run = createLocalQuery<Row>(options({ tableColumns }));
+    expect(run({ limit: 10 }).unfilteredTotal).toBe(25);
+  });
+
+  describe("a value that returns no string", () => {
+    const build = () =>
+      createLocalQuery<Row>(
+        // v in the map too, so a text filter on it is no LOCAL-05 refusal
+        options({
+          columns: { ...M, v: {} },
+          tableColumns: [{ id: "v", value: () => 5 }],
+        }),
+      );
+    it.each([
+      ["a search", { search: "x", limit: 10 }],
+      [
+        "a text filter",
+        { filters: { v: { kind: "text", text: "x" } }, limit: 10 },
+      ],
+    ])(
+      "is refused when %s reads it, naming the column, tableColumns, the type and row 0",
+      (_row, query) => {
+        const message = refusal(() => build()(query as DataTableQuery)).message;
+        expect(message).toContain('"v"');
+        expect(message).toContain("tableColumns");
+        expect(message).toContain("number");
+        expect(message).toMatch(/\b0\b/);
+      },
+    );
+    // Planted break: the value read, hence refused, at creation or by a query that reads no search text
+    it.each([
+      ["no search", { limit: 10 }],
+      ["a sort", { sort: [{ id: "id", direction: "desc" }], limit: 10 }],
+    ])("is not read by a query with %s", (_row, query) => {
+      expect(build()(query as DataTableQuery).total).toBe(25);
+    });
+  });
+
+  it("reads the list once, at creation: a later push or replaced value changes no answer", () => {
+    const tableColumns = [{ id: "t", value: () => "zzz" }];
+    const run = createLocalQuery<Row>(options({ tableColumns }));
+    tableColumns.push({ id: "u", value: () => "qqq" });
+    tableColumns[0] = { id: "t", value: () => "yyy" };
+    // Planted break: the list or its items held by reference
+    expect(run({ search: "zzz", limit: 10 }).total).toBe(25);
+    expect(run({ search: "qqq", limit: 10 }).total).toBe(0);
+    expect(run({ search: "yyy", limit: 10 }).total).toBe(0);
+  });
+  // An item read once: a getter that gives a valid value once and then none passes the check and is searched by
+  // what the check saw. Planted break: the item's fields read again after the check
+  it("reads each item's id and value once", () => {
+    let reads = 0;
+    let idReads = 0;
+    const item = {
+      get id() {
+        idReads += 1;
+        return "t";
+      },
+      get value() {
+        reads += 1;
+        return reads === 1 ? () => "zzz" : undefined;
+      },
+    };
+    const run = createLocalQuery<Row>(options({ tableColumns: [item] }));
+    expect(run({ search: "zzz", limit: 10 }).total).toBe(25);
+    expect(reads).toBe(1);
+    expect(idReads).toBe(1);
+  });
+  it("reads an item's value once, at creation", () => {
+    const item = { id: "t", value: () => "zzz" };
+    const run = createLocalQuery<Row>(options({ tableColumns: [item] }));
+    item.value = () => "yyy";
+    expect(run({ search: "zzz", limit: 10 }).total).toBe(25);
+    expect(run({ search: "yyy", limit: 10 }).total).toBe(0);
+  });
+});
