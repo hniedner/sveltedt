@@ -1,6 +1,7 @@
 // After every intent focus stays in the table and the window does not scroll (spec/table.md A11Y-37, A11Y-38), on
 // site/full.html at three rows a page: every filter below keeps three rows on the page (each code holds 6 of the 30
-// rows; "a" in Name or in the search matches more than 3), so the row count stays the same.
+// rows; "e" in Name or in the search matches more than 3) and changes the rows shown (r1 to r3 hold no "e"), so the
+// row count stays the same while new rows are drawn.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { openPaused } from "./forced.ts";
 import { settled } from "./reads.ts";
@@ -11,25 +12,24 @@ const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 const badges = (page: Page) =>
   page.getByRole("button", { name: /^Clear filter / });
-const calls = (page: Page) =>
-  page.evaluate(() => [
-    ...(window as unknown as { __calls: string[] }).__calls,
-  ]);
 const widthOf = (page: Page) =>
   page.getByRole("separator", { name: "Name width" });
 
 // Name's text filter "a" applied, so a badge and "Clear column filters" show
 async function nameFiltered(page: Page): Promise<void> {
-  await button(page, "Filter Name").click();
-  await page.getByLabel("Filter Name text").fill("a");
+  await opened(page, "Filter Name");
+  await page.getByLabel("Filter Name text").fill("e");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await expect(badges(page), "could not check: no badge").toHaveCount(1);
 }
-async function chooserOpen(page: Page): Promise<void> {
-  await button(page, "Columns").click();
-  await expect(page.getByRole("dialog", { name: "Columns" })).toBeVisible();
+// A dialog opened by its button, once its own focus has moved to its first field (FILT-12, COL-26), which comes after
+// the press and would otherwise take focus from the row's control
+async function opened(page: Page, name: string): Promise<void> {
+  await button(page, name).click();
+  await expect(page.locator(":popover-open input:focus")).toHaveCount(1);
 }
+const chooserOpen = (page: Page) => opened(page, "Columns");
 
 // A row of A11Y-37: the page, the state it needs, the control that acts, the intent by keyboard on the focused
 // control, and the application's state that follows it
@@ -47,6 +47,15 @@ const key =
   (name: string) =>
   (_control: Locator, page: Page): Promise<void> =>
     page.keyboard.press(name);
+
+// "e" typed, then Enter at once, well within the field's delay, so Enter applies it; the first rows holding "e" are
+// r4 "Elm", r5 "Maple" and r6 "Beech", so new rows are drawn
+async function typeThenEnter(_control: Locator, page: Page): Promise<void> {
+  await page.keyboard.type("e");
+  await page.keyboard.press("Enter");
+}
+const rowsWithE = (page: Page) =>
+  expect(page.locator("tbody > tr").first()).toContainText("Elm");
 
 // The first row's intents (A11Y-17 states their scroll)
 const FIRST: Intent[] = [
@@ -79,17 +88,14 @@ const FIRST: Intent[] = [
 const LATER: Intent[] = [
   {
     name: "Enter in a text filter",
-    ready: async (page) => {
-      await button(page, "Filter Name").click();
-      await page.getByLabel("Filter Name text").fill("a");
-    },
+    ready: (page) => opened(page, "Filter Name"),
     control: (page) => page.getByLabel("Filter Name text"),
-    act: key("Enter"),
-    follows: (page) => expect(badges(page)).toHaveCount(1),
+    act: typeThenEnter,
+    follows: rowsWithE,
   },
   {
     name: "a categorical option's toggle",
-    ready: (page) => button(page, "Filter Code").click(),
+    ready: (page) => opened(page, "Filter Code"),
     control: (page) => page.getByRole("checkbox", { name: "K-1", exact: true }),
     act: key("Space"),
     follows: (page) => expect(badges(page)).toHaveCount(1),
@@ -117,13 +123,10 @@ const LATER: Intent[] = [
   },
   {
     name: "Enter in the search field",
-    ready: (page) =>
-      page.getByRole("searchbox", { name: "Search", exact: true }).fill("a"),
     control: (page) =>
       page.getByRole("searchbox", { name: "Search", exact: true }),
-    act: key("Enter"),
-    follows: async (page) =>
-      expect.poll(() => calls(page)).toContain("onsearch"),
+    act: typeThenEnter,
+    follows: rowsWithE,
   },
   {
     name: "a chooser checkbox",
