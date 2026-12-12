@@ -1,11 +1,11 @@
 // gallery-previews: the gallery entry page's previews (spec/site.md, section 14, "the previews"), taken from the built
 // gallery so they can be redone whenever an example changes how it looks (issue #871). Build the site first, then run:
 //   pnpm site:build && node scripts/gallery-previews.ts
-// It serves site/dist on 127.0.0.1 at a free port, opens each example page in Playwright's Chromium in the light and the
-// dark scheme, and writes the window's full width from just above the example (its card, or the table where it has
-// none: the toolbar, the header and the first rows) to site/gallery/previews/<page>-<scheme>.png. The window, the clip,
-// the data (the static data mode's fixed rows) and the motion setting are fixed, and the fonts are loaded before each
-// picture.
+// It serves site/dist on 127.0.0.1 at a free port, opens each example page in Playwright's Chromium in the light and
+// the dark scheme, and writes the window's full width from just above the example (its card, or the table where it
+// has none: the toolbar, the header and the first rows) to site/gallery/previews/<page>-<scheme>.png. The window, the
+// clip, the data (the static data mode's fixed rows) and the motion setting are fixed, and the fonts are loaded before
+// each picture.
 // Exit codes (docs/engineering/gates.md, G1): 0 written, 3 could not serve, open or write.
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";

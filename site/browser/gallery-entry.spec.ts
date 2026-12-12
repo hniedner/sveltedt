@@ -19,11 +19,6 @@ const EXAMPLES = [
 
 const tiles = (page: Page) =>
   page.getByRole("navigation", { name: "Examples" }).getByRole("link");
-const tile = (page: Page, name: string) =>
-  page
-    .getByRole("navigation", { name: "Examples" })
-    .getByRole("link", { name: new RegExp(name.replace(".", "\\.")) });
-
 // The file stem of each tile's shown preview, in the tiles' order ("" when a tile shows none or more than one)
 const shownPreviews = (page: Page) =>
   tiles(page).evaluateAll((links) =>
@@ -58,31 +53,43 @@ test("GAL-20: the entry page shows one tile per example, named after its stack, 
   for (const [index, [href, name]] of EXAMPLES.entries()) {
     const link = tiles(page).nth(index);
     await expect(link).toHaveAttribute("href", href);
-    await expect(link.locator("h2, h3, strong, span").first()).toHaveText(name);
-    // A line on how it is styled, beside the name
-    const text = (await link.innerText()).replace(name, "").trim();
-    expect(text.length, `${name}: a line on its styling`).toBeGreaterThan(10);
+    // Its stack's name first, then a line on how it is styled
+    const text = (await link.innerText()).trim();
+    expect(text.startsWith(name), `${name}: named first in "${text}"`).toBe(
+      true,
+    );
+    expect(
+      text.slice(name.length).trim().length,
+      `${name}: a line on its styling`,
+    ).toBeGreaterThan(10);
     const image = link.getByRole("img");
     await expect(image).toHaveCount(1);
     await expect(image).toHaveAttribute("alt", /\S/);
+    // A relative file URL, as GAL-01 holds the pages' own: the tiles are drawn by the page's script, which GAL-01's
+    // static check does not read
+    expect(await image.getAttribute("src")).toMatch(/^(?!\/|data:)\S+\.png$/);
     // The image lies inside the link's box, and a press on it opens the example
     const [outer, inner] = await Promise.all([
       link.boundingBox(),
       image.boundingBox(),
     ]);
-    expect(outer && inner, `${name}: link and image shown`).toBeTruthy();
-    if (outer && inner) {
-      expect(inner.x).toBeGreaterThanOrEqual(outer.x - 0.5);
-      expect(inner.y).toBeGreaterThanOrEqual(outer.y - 0.5);
-      expect(inner.x + inner.width).toBeLessThanOrEqual(
-        outer.x + outer.width + 0.5,
-      );
-    }
+    if (!outer || !inner) throw new Error(`${name}: link or image not shown`);
+    expect(inner.x).toBeGreaterThanOrEqual(outer.x - 0.5);
+    expect(inner.y).toBeGreaterThanOrEqual(outer.y - 0.5);
+    expect(inner.x + inner.width).toBeLessThanOrEqual(
+      outer.x + outer.width + 0.5,
+    );
+    expect(inner.y + inner.height).toBeLessThanOrEqual(
+      outer.y + outer.height + 0.5,
+    );
   }
   expect(await shownPreviews(page)).toEqual(
     EXAMPLES.map(([, , stem]) => `${stem}-light`),
   );
-  await tile(page, "Bootstrap 5.3").getByRole("img").click();
+  await tiles(page)
+    .nth(EXAMPLES.length - 1)
+    .getByRole("img")
+    .click();
   await expect(page).toHaveURL(/\/gallery\/bootstrap\.html$/);
 });
 
@@ -94,7 +101,7 @@ test.describe("GAL-21: the entry page follows the scheme switch, its previews to
     await expect
       .poll(() => shownPreviews(page))
       .toEqual(EXAMPLES.map(([, , stem]) => `${stem}-light`));
-    expect(await bodyLightness(page)).toBe("light");
+    await expect.poll(() => bodyLightness(page)).toBe("light");
     await axeClean(page, testInfo, undefined, "main");
     await page
       .getByRole("combobox", { name: "Colour scheme", exact: true })
@@ -102,7 +109,7 @@ test.describe("GAL-21: the entry page follows the scheme switch, its previews to
     await expect
       .poll(() => shownPreviews(page))
       .toEqual(EXAMPLES.map(([, , stem]) => `${stem}-dark`));
-    expect(await bodyLightness(page)).toBe("dark");
+    await expect.poll(() => bodyLightness(page)).toBe("dark");
     await axeClean(page, testInfo, undefined, "main");
     expect(await listOf(page)).toEqual([]);
   });
@@ -113,7 +120,7 @@ test.describe("GAL-21: the entry page follows the scheme switch, its previews to
     await expect
       .poll(() => shownPreviews(page))
       .toEqual(EXAMPLES.map(([, , stem]) => `${stem}-dark`));
-    expect(await bodyLightness(page)).toBe("dark");
+    await expect.poll(() => bodyLightness(page)).toBe("dark");
     expect(await listOf(page)).toEqual([]);
   });
 });
@@ -125,10 +132,13 @@ test.describe("GAL-22: each gallery page's main is centred", () => {
       await page.setViewportSize({ width: 1600, height: 900 });
       await open(page, `/gallery/${path}`);
       const box = await page.locator("main").boundingBox();
-      expect(box, "could not check: no main").toBeTruthy();
-      if (box === null) return;
-      expect(box.width, "narrower than the page").toBeLessThan(1600 - 200);
-      const right = 1600 - (box.x + box.width);
+      if (box === null) throw new Error("could not check: no main");
+      // The layout's width, without a classic scrollbar an engine may reserve
+      const width = await page.evaluate(
+        () => document.documentElement.clientWidth,
+      );
+      expect(box.width, "narrower than the page").toBeLessThan(width - 200);
+      const right = width - (box.x + box.width);
       expect(Math.abs(box.x - right)).toBeLessThanOrEqual(1);
     });
 });

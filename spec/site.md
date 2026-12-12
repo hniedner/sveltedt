@@ -1561,14 +1561,13 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   table", row id `id`) with the helper's props, the columns of the example page (section 12) with search, `PageSize`
   (`sizes` 10, 100 and 1000) as the table's `actions` snippet and `Pagination` ("Staff pages") after the table.
 - "The staff page" is the gallery's `staff.html`, titled "SvelteDT stylesheet: SvelteDT examples": under the heading
-  "SvelteDT stylesheet" (`h1`, the name of its styling stack: the package's stylesheet with the example token set) and
-  a link "All examples" to
-  `index.html`, the staff example given the static data mode's `send`, then the heading "Source" (`h2`), which names
-  a tab list of three tabs, in this order: "Component" (the text of `StaffExample.svelte`), "Server handler" (the
-  text of `site/src/people.ts`) and "Request and response" (the last exchange: the request's parameters, decoded, one
-  `key=value` per line; an empty line; "Status" and the status; for 200, the body as JSON indented by two spaces). A
-  panel shows its text as text (never as markup) in a `pre`; the panel, which is focusable, scrolls it. The files'
-  texts come from the build (Vite's `?raw`), so a tab cannot drift from its file.
+  "SvelteDT stylesheet" (`h1`, the name of its styling stack: the package's stylesheet with the example token set) and a
+  link "All examples" to `index.html`, the staff example given the static data mode's `send`, then the heading "Source"
+  (`h2`), which names a tab list of three tabs, in this order: "Component" (the text of `StaffExample.svelte`), "Server
+  handler" (the text of `site/src/people.ts`) and "Request and response" (the last exchange: the request's parameters,
+  decoded, one `key=value` per line; an empty line; "Status" and the status; for 200, the body as JSON indented by two
+  spaces). A panel shows its text as text (never as markup) in a `pre`; the panel, which is focusable, scrolls it. The
+  files' texts come from the build (Vite's `?raw`), so a tab cannot drift from its file.
 - "The tabs" follow the ARIA Authoring Practices' tabs pattern with automatic activation (FETCHED 2026-12-08,
   https://www.w3.org/WAI/ARIA/apg/patterns/tabs/): the selected tab alone is in the tab sequence, Right and Left
   arrows select the next and previous tab (wrapping), Home and End the first and last; each tab has `aria-selected`
@@ -1624,11 +1623,11 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   on the table's root element; "the page" is the computed background colour of the table root's nearest ancestor
   that paints an opaque one (on the plain CSS page, the card around the table and its pager).
 - "The scheme switch" is the gallery frame's select "Colour scheme" on the entry page and each example page (the staff
-  page and the five styling examples), above the heading, with the options "System" (the default), "Light" and "Dark". "Light" and "Dark"
-  set the root element's `data-scheme` to `light` or `dark`; "System" removes it. The choice is kept in the session's
-  storage and read again when a gallery page loads. A styling example's stylesheet honours `data-scheme` beside its
-  `prefers-color-scheme` query; the staff page and the entry page, whose example token set reads `data-theme`, set
-  `data-theme` to the scheme in effect (for "System", the browser's `prefers-color-scheme`).
+  page and the five styling examples), above the heading, with the options "System" (the default), "Light" and "Dark".
+  "Light" and "Dark" set the root element's `data-scheme` to `light` or `dark`; "System" removes it. The choice is kept
+  in the session's storage and read again when a gallery page loads. A styling example's stylesheet honours
+  `data-scheme` beside its `prefers-color-scheme` query; the staff page and the entry page, whose example token set
+  reads `data-theme`, set `data-theme` to the scheme in effect (for "System", the browser's `prefers-color-scheme`).
 - GAL-02 to GAL-06, GAL-08, GAL-09 and GAL-11 to GAL-22 run on the site's server (`/gallery/`).
 
 **GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
@@ -1653,7 +1652,8 @@ configuration builds; no HTML, script or stylesheet of the gallery's folder MAY 
 - Reason: on Pages the meta element is the only policy; it applies from where the parser meets it, so it must come
   first. A root path or a folder link works under the site's server and breaks under `/sveltedt/`, or the reverse.
   A test page of the site in the published folder would publish its planted violations. The policy refuses a `data:`
-  URL, which Vite writes for a small asset unless its configuration says otherwise.
+  URL, which Vite writes for an asset under 4 KB unless its configuration says otherwise; today's assets are larger,
+  so the row guards a later small one.
 - Layer: static check (vitest, Node, over the real build folder).
 - Traces: PRD-W10, PRD-S1.
 
@@ -1698,8 +1698,8 @@ and `site/src/people.ts`.
 
 **GAL-06** The gallery's index and the staff page MUST raise no axe violation.
 - Example: open `/gallery/index.html`: its navigation "Examples" holds the tile "SvelteDT stylesheet" linking to
-  `staff.html`, and axe reports no violation. Open `/gallery/staff.html`: none; again after a press on "Name" (descending), a search for
-  "Tokyo", a press on the pager's next page, and with each tab selected.
+  `staff.html`, and axe reports no violation. Open `/gallery/staff.html`: none; again after a press on "Name"
+  (descending), a search for "Tokyo", a press on the pager's next page, and with each tab selected.
   - Break that turns it red: a panel without its `tabindex` (its text scrolls where no key reaches it).
 - Reason: the gallery is a page set a visitor uses, held to PRD-A1 as the test site's pages are.
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -1856,11 +1856,11 @@ the seven public ones.
 **GAL-20** The entry page MUST show one tile per example, in the entry page's order, each named after its styling
 stack, each one link to its page holding its preview; the staff page MUST carry its stack's name as its title and
 heading.
-- Example: open `/gallery/index.html` in a light browser: the navigation "Examples" holds six links; each has its
-  page as `href`, its stack's name first and a line on its styling after it, and exactly one image with alt text, drawn
-  inside the link's box and loaded, the light preview of its page; a press on the Bootstrap 5.3 tile's image opens
-  `bootstrap.html`. Open `/gallery/staff.html`: the title reads "SvelteDT stylesheet: SvelteDT examples" and the `h1`
-  "SvelteDT stylesheet".
+- Example: open `/gallery/index.html` in a light browser: the navigation "Examples" holds six links; each has its page
+  as `href`, its stack's name first and a line on its styling after it, and exactly one image with alt text and a
+  relative file URL (no `/` first, no `data:`), drawn inside the link's box and loaded, the light preview of its page; a
+  press on the Bootstrap 5.3 tile's image opens `bootstrap.html`. Open `/gallery/staff.html`: the title reads "SvelteDT
+  stylesheet: SvelteDT examples" and the `h1` "SvelteDT stylesheet".
   - Break that turns it red: the first tile named "Staff".
   - Break that turns it red: a tile's image outside its link, beside the link.
 - Reason: a visitor picks an example by its look and by the stack they use; "Staff" names the dataset, which every
@@ -1879,7 +1879,7 @@ no axe violation and no policy violation.
   | `light`, "Dark" chosen | dark, no axe violation, no policy violation | its `-dark` preview |
   | `dark`, "System" (the default) | dark, no policy violation | its `-dark` preview |
 
-  - Break that turns it red: the previews bundled as `data:` URLs (a policy violation, and no preview loads).
+  - Break that turns it red: `gallery.css` without the rule that hides the other scheme's preview (both show).
   - Break that turns it red: the dark previews shown under `prefers-color-scheme` only.
 - Reason: a light picture on a dark page misrepresents the dark example, and the switch is how the owner judges both
   (GAL-11).
@@ -1888,7 +1888,8 @@ no axe violation and no policy violation.
 
 **GAL-22** Each gallery page's `main` MUST be centred in a window wider than it.
 - Example (the test runs every row, in a window 1600 pixels wide): on the entry page and each example page, `main` is
-  narrower than the window by more than 200 pixels, and its left and right margins differ by at most one pixel.
+  narrower than the layout's width (the root element's `clientWidth`, without a scrollbar) by more than 200 pixels,
+  and its left and right margins in it differ by at most one pixel.
   - Break that turns it red: `gallery.css`'s `main` without its inline margins.
 - Reason: the owner's direction (#871); an example at the window's left edge leaves a wide window half empty.
 - Layer: real browser, in Chromium, Firefox and WebKit.
