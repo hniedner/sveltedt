@@ -392,7 +392,9 @@ commit's history, by this table; a commit that changes no shipped file (a `packa
 changes a field other than `scripts`, `devDependencies`, `packageManager` and `prettier`), or whose header is none
 of `feat`, `fix` and `perf` and marks no breaking change, releases nothing; the release notes list the released
 headers under Added, Changed (a breaking change of another type), Fixed and Performance, after the summary (REL-09).
-A published stable release whose tag is not on the commit's history, or a shallow clone, cannot be checked.
+A published stable release whose tag is not on the commit's history, or a shallow clone, cannot be checked. A
+stable release from a published base counts its version from the newest stable tag on the commit's history, a declined
+one included (REL-10 counts the same way); its notes still hold every commit since the published base.
 - Examples (the test builds each history in a scratch repository):
 
   | Base | Commits since it | Next version |
@@ -413,6 +415,7 @@ A published stable release whose tag is not on the commit's history, or a shallo
   | `0.1.0` and `0.2.0` | `fix` | `0.2.1` |
   | `0.1.0`, a published `0.2.0-rehearsal.0` | `fix` | `0.2.0` (a prerelease is never the base) |
   | `0.1.0`, `v0.2.0` tagged and declined | `feat` (in `0.2.0`), `fix` | `0.2.1`, its notes holding both |
+  | `0.1.0`, `v0.2.0` tagged and declined | `feat` (in `0.2.0`), `feat` | `0.3.0` |
   | `0.1.0`, `v0.2.0` tagged at the commit, not published | `feat` | `0.2.0` (a re-run resumes) |
   | none, kind `rehearsal` | `feat` | `0.1.0-rehearsal.0`; with that tag on an earlier commit, `0.1.0-rehearsal.1` |
 
@@ -564,8 +567,10 @@ differs from the range's base, or from T when the list was at N at the range's b
 missing one included, is a finding whose first log line names the list's version, T and N. With no stable tag on the
 history, a range with a commit that would release MUST have the list at N. The tag job MUST read the list for a
 release from a published base, not for a prerelease: at N it releases; at a version tagged on the head's history it
-releases nothing and says so in its log (an automatic run passes); at any other version, or with no list, it fails. A
-list that does not load, exports no version or has uncommitted changes cannot be checked.
+releases nothing and says so in its log (an automatic run passes); at any other version (an older one, or one that is
+no plain version), or with no list, it fails. While the list is at T the summary's shape is not checked: REL-09 holds
+it in the release pull request. A list that does not load or exports no version cannot be checked, nor one with
+uncommitted changes in the pull-request check (the tag job reads the committed list).
 - Examples (the test builds each history in a scratch repository; T is `v0.1.0` unless the row says otherwise):
 
   | Commits | Release list | Summary | Result |
@@ -576,7 +581,9 @@ list that does not load, exports no version or has uncommitted changes cannot be
   | a `feat` before the range | moved to `0.2.0` in the range | changed before the range only | finding |
   | a `feat` before the range, a `fix` in it | `0.2.0` before the range | changed since `v0.1.0` | pass |
   | a `fix` in the range | `0.2.0` | changed | finding: the list is for 0.2.0, T 0.1.0, N 0.1.1 |
-  | a `fix` released before the range... nothing since `v0.1.0` | moved to `0.1.1` | - | finding |
+  | nothing since `v0.1.0` releases | moved to `0.1.1` in the range | - | finding |
+  | a `fix!` in the range | `0.1.0` | Upgrade impact removed, or only Security changed | finding |
+  | a `feat` after a declined `v0.2.0` | `0.3.0` | changed | pass (the tag job gives 0.3.0 too) |
   | a `docs` commit only in the range | `0.1.0`, or none | unchanged | pass (the list is not read) |
   | a `fix` in the range | none | changed | finding |
   | no stable tag; a `feat` in the range | `0.1.0` | changed | pass |
@@ -587,11 +594,9 @@ list that does not load, exports no version or has uncommitted changes cannot be
 - Reason: PRD-S7 (owner, 2026-12-11): shipped changes accumulate on `main` until a release pull request sets the list
   to the next version, so features need no long-lived release branch, and the version a release starts at is a state
   the machine checks, not prose. The preview of a release shows its "New in this release" page, and PREV-02 refuses a
-  tag whose version is not the list's; 0.2.0 was once tagged with the list still at 0.1.0. A stable tag whose release
-  was declined counts as published here: a `feat` after it asks for the next minor where the tag job gives the next
-  patch (REL-02), and the tag job then fails loudly on a list at neither version (stated limit; the GitHub releases are
-  not read by the `static` job). Only the version is checked: that the entries are the release's new features is the
-  owner's reading of the preview.
+  tag whose version is not the list's; 0.2.0 was once tagged with the list still at 0.1.0. Both readers count from the
+  newest stable tag, a declined one included, so they agree on the version. Only the version is checked: that the
+  entries are the release's new features is the owner's reading of the preview.
 - Layer: behaviour test of `scripts/release-version.ts`; the `static` job's step is REL-09's.
 - Traces: PRD-S7.
 

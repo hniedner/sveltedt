@@ -140,8 +140,9 @@ the next major."
 
 **The release summary.** Every release's notes open with `docs/release-summary.md`, followed by the list of its
 commits. The release pull request rewrites that file, or CI's `static` job fails. A pull request with a breaking change
-or a vulnerability fix writes its sentence into Upgrade impact or Security itself; a breaking commit that leaves
-Upgrade impact unchanged fails the `static` job. The file holds exactly four sections:
+or a vulnerability fix writes its sentence into Upgrade impact or Security itself (the review checks it); before the
+release pull request, a breaking commit that leaves Upgrade impact unchanged also fails the `static` job. The file
+holds exactly four sections:
 
 - `## What changed for adopters`: the props, snippets, events, messages, stylesheet tokens and connection-helper
   changes an adopter sees, in words, not commit headers.

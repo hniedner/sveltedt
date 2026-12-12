@@ -143,10 +143,13 @@ function since(published: string[]): {
       .map((t) => STABLE.exec(t))
       .filter((m) => m !== null)
       .map((m) => [Number(m[1]), Number(m[2]), Number(m[3])] as Version)
-      .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2])
+      .sort(order)
       .at(-1) ?? null;
   return { base, commits: shipped(base ? `v${base.join(".")}..HEAD` : "HEAD") };
 }
+
+const order = (a: Version, b: Version): number =>
+  a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
 function notShallow(): void {
   if (git("rev-parse", "--is-shallow-repository").trim() !== "false")
@@ -485,18 +488,25 @@ async function stateAfter(
   const t = base.join(".");
   const n = releases(pending) ? next(base, pending, { published: [] }) : null;
   const listed = await listedVersion();
-  if (listed === t)
+  if (listed === t) {
     // Accumulating: no release yet, but a breaking change writes its Upgrade impact in its own pull request
-    return r.breaking && upgradeImpact(rev) === upgradeImpact("HEAD")
+    const impact = upgradeImpact("HEAD");
+    return r.breaking && (impact === "" || impact === upgradeImpact(rev))
       ? {
-          finding: `${SUMMARY}: a commit of the range is breaking, and the Upgrade impact section is unchanged in the range`,
+          finding: `${SUMMARY}: a commit of the range is breaking, and the Upgrade impact section is missing, empty or unchanged in the range`,
         }
       : {
           pass: `, and ${LIST} stays at ${t}: the changes accumulate for a release pull request`,
         };
-  if (listed === null || listed !== n)
+  }
+  const is = listed === null ? "is missing" : `is for ${listed}`;
+  if (n === null)
     return {
-      finding: `${LIST} is ${listed === null ? "missing" : `for ${listed}`}; the last release is ${t}${n === null ? ", and nothing since releases: leave the list at it" : ` and the next would be ${n}: set the list to ${n} for a release pull request, or leave it at ${t}`}`,
+      finding: `${LIST} ${is}; the last release is ${t}, and nothing since it releases: leave the list at ${t}`,
+    };
+  if (listed !== n)
+    return {
+      finding: `${LIST} ${is}; the last release is ${t} and the next would be ${n}: set the list to ${n} for a release pull request, or leave it at ${t}`,
     };
   // A release pull request rewrites the summary in its own range; a change landing on a pending release is held to the
   // summary since the tag
@@ -571,21 +581,31 @@ async function main(argv: string[]): Promise<number> {
     const { base, commits } = since(opts.published);
     const r = released(commits);
     if (!releases(r)) return 0;
-    const version = next(base, r, opts);
+    // From a published base a stable release counts from the newest stable tag on HEAD's history, a declined one
+    // included, as REL-10 does; the notes still hold everything since the published base
+    const stable = base !== null && opts.prerelease === undefined;
+    const tagged = stable ? sinceTag() : { base, commits };
+    const version = next(tagged.base, released(tagged.commits), opts);
     // From a published base the release list decides (REL-10); a prerelease does not read it
-    if (base !== null && opts.prerelease === undefined) {
+    if (stable) {
       // The committed list, read from a copy (the working tree's manifest may not say its module type)
       const listed = await listedAt("HEAD");
       if (listed !== version) {
-        const tagged =
-          listed !== null &&
-          git("tag", "--merged", "HEAD", "--list", `v${listed}`).trim() !== "";
+        // Accumulating: the list at a stable version tagged on HEAD's history, not older than the base (the base
+        // itself, or a declined release after it); a glob, an older or a prerelease version is a finding
+        const m = STABLE.exec(`v${listed}`);
+        const held =
+          m !== null &&
+          order([Number(m[1]), Number(m[2]), Number(m[3])], base) >= 0 &&
+          lines(git("tag", "--merged", "HEAD", "--list", "v*")).includes(
+            `v${listed}`,
+          );
         console.error(
-          tagged
+          held
             ? `No release pull request: the release list is for ${listed}; the next release would be ${version}`
             : `finding: ${LIST} is ${listed === null ? "missing" : `for ${listed}`}; the next release would be ${version}: a release pull request sets it to ${version}`,
         );
-        return tagged ? 0 : 1;
+        return held ? 0 : 1;
       }
     }
     const finding = summaryFinding(
