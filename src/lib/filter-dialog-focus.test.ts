@@ -347,9 +347,16 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
       },
       onfilters: clear,
     });
-    within(table.container)
-      .getByRole("button", { name: "Clear filter Status: Active" })
-      .click();
+    // Without scrolling the window (A11Y-38)
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      within(table.container)
+        .getByRole("button", { name: "Clear filter Status: Active" })
+        .click();
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    } finally {
+      focus.mockRestore();
+    }
     expect(clear).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(
       within(table.container).getByRole("button", { name: "Filter Status" }),
@@ -398,11 +405,18 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
       filters: { name: { kind: "text", text: "Beta" } },
       columnState: { hidden: ["name"] },
     });
-    within(table.container)
-      .getByRole("button", {
-        name: "Clear filter Name (hidden column): contains “Beta”",
-      })
-      .click();
+    // Without scrolling the window (A11Y-38)
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      within(table.container)
+        .getByRole("button", {
+          name: "Clear filter Name (hidden column): contains “Beta”",
+        })
+        .click();
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    } finally {
+      focus.mockRestore();
+    }
     const region = within(table.container).getByRole("region");
     expect(document.activeElement).toBe(region);
     expect(region.getAttribute("tabindex")).toBe("-1");
@@ -422,5 +436,45 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
     const focused = document.activeElement;
     own.remove();
     expect(focused).toBe(own);
+  });
+});
+
+// A11Y-37 and A11Y-38 are real-browser statements (site/browser/focus-scroll.spec.ts); these rows pin the hand-off of
+// "Clear column filters", which goes with the badges, where the unit tests and the mutation run see it
+describe('"Clear column filters" in the simulated DOM', () => {
+  const filters = { name: { kind: "text" as const, text: "Beta" } };
+  const clearAll = (table: Table) =>
+    within(table.container).getByRole("button", {
+      name: "Clear column filters",
+    });
+
+  it("a focused press emits no filters and moves focus to the table without scrolling", () => {
+    const clear = vi.fn();
+    const table = mount({ filters, onfilters: clear });
+    const button = clearAll(table);
+    button.focus();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      button.click();
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    } finally {
+      focus.mockRestore();
+    }
+    expect(clear).toHaveBeenCalledExactlyOnceWith({});
+    expect(document.activeElement).toBe(
+      within(table.container).getByRole("table"),
+    );
+  });
+
+  it("a press without focus on the button leaves focus where it is", () => {
+    const own = document.body.appendChild(document.createElement("button"));
+    try {
+      own.focus();
+      const table = mount({ filters });
+      clearAll(table).click();
+      expect(document.activeElement).toBe(own);
+    } finally {
+      own.remove();
+    }
   });
 });

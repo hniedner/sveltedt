@@ -128,6 +128,10 @@
   Amended on 2026-12-10, carrying out the owner's direction on #816 ("a find field above the list from the same column
   count as FILT-52"), its details agreed with the advisor: PRD-B10's chooser shows a find field over 10 entries, and
   PRD-A4 names its "No columns match." status (#827).
+  Amended by the owner on 2026-12-11 ("get consensus with the advisor and then proceed"; "quality over speed still
+  prevails"), agreed with the advisor: PRD-S7's releases start from a release pull request that sets the release
+  list's version to the next version; shipped changes accumulate on `main` until then (#864).
+  Amended on the owner's decision of 2026-12-11: section 7 lists svelte-datatables-net, as measured that day.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1009,10 +1013,13 @@ section 6) do not apply to it.
 no token exists. From then on every release, except a break-glass, is published only by the release workflow, with
 provenance (automatic for a public repo and package).
 
-**Releases are automatic (owner, 2026-11-17, amending REV 7):** after CI has passed on a push to `main`, the release
-workflow works out the next version from the conventional commit messages, creates the version tag `v<version>` and the
-GitHub release with the release notes below; it pushes no commit to `main`. The publish happens in a
-workflow run on that version tag, never in a run on `main`, and publishes the build of that tag. Its publish job runs in
+**Releases start from a release pull request (owner, 2026-12-11, amending the rule of 2026-11-17):** shipped changes
+accumulate on `main`, which stays releasable after every merge. A release starts when, after CI has passed on a push to
+`main`, the version of the site's release list equals the next version worked out from the conventional commit messages
+and no tag of it exists; a release pull request sets that version and writes the release summary. The release workflow
+then creates the version tag `v<version>` and the GitHub release with the release notes below; it pushes no commit to
+`main`. The publish happens in a workflow run on that version tag, never in a run on `main`, and publishes the build of
+that tag. Its publish job runs in
 the `npm` environment, which admits only `v*` tags and has the owner as required reviewer, and waits for the owner's
 approval: a minor or major release only after the PRD-A5 checks for it are green, and a release whose preview the
 owner reviews (below) only after his acceptance. Versions stay at 0.x until the owner decides on 1.0. The tool that
@@ -1022,8 +1029,9 @@ reference no npm token (static check); the npm setting is recorded in the releas
 
 **Release notes (owner, 2026-11-25):** every release's notes open with a written summary: what changed for adopters,
 the upgrade impact (breaking or not, and the steps an adopter takes), and the fixed vulnerabilities with their advisory
-or CVE ids, or "none". The list generated from the release's commits follows it. A release without a summary written
-for it is not tagged: the release workflow stops before it creates the tag.
+or CVE ids, or "none". The upgrade impact and the security sentences are written in the pull request that causes them,
+the rest in the release pull request. The list generated from the release's commits follows it. A release without a
+summary written for it is not tagged: the release workflow stops before it creates the tag.
 
 **Break-glass:** if the workflow cannot publish and a security fix cannot wait, the owner publishes by hand with
 two-factor authentication (the setting "only affects traditional token authentication", and under it maintainers publish
@@ -1951,6 +1959,9 @@ statement "verified by automated checks in Chromium, Firefox and WebKit; screen-
 - **TanStack Table v9:** clean, runes-native, 24.2 KB; in server mode its row models do nothing; saves an estimated
   150-300 lines (INFERRED) for a 3-month-old major.
 - **Smaller headless handlers:** no accessibility claim; resize missing or server mode undocumented.
+- **svelte-datatables-net** (MEASURED 2026-12-11): client-side only; no accessibility (`role="button"` on a
+  non-button, no `aria-sort`); inline styles, which fail the strict policy; last released 2025-05-08, about 75
+  downloads a week.
 - **Decision:** no third-party table library is adopted for the component, nor for the local data source: its row model
   is built as a pure TypeScript engine with a thin Svelte wrapper (the row model, PRD-B21: chosen on the measurement
   that follows; no exception under PRD-S5 was sought), after its own library check (MEASURED 2026-11-17 in Node, in the

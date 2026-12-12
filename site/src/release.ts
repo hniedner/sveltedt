@@ -34,5 +34,17 @@ export const release: Release = {
         },
       ],
     },
+    {
+      name: "Focus stays in the table after the filter controls, without a scroll",
+      sentence:
+        "On the full page, apply a text filter on Name, then press \"Clear column filters\": focus moves to the table rather than the page body; a press on the filter's badge moves focus to Name's filter button and leaves the window where it was.",
+      views: [
+        {
+          label: "The full page",
+          href: "/full.html",
+          shows: "Full page",
+        },
+      ],
+    },
   ],
 };
