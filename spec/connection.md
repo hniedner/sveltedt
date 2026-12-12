@@ -107,7 +107,7 @@ MUST be the map index of the entry serving the sorted column.
   | Step | The request |
   |---|---|
   | mount (Q0: sort `[name asc]`, the sorted column hidden) | CONN-02's 26 pairs of M and Q0, exactly |
-  | answer A1, then a press of the "Code" header's sort button | `draw=2`, `start=0`, `length=10`, the search pairs and the six pairs of each map entry as in CONN-02 (0 `name`, `n`; 1 `code`, `c`; 2 `status`, `s`), `order[0][column]=1`, `order[0][dir]=asc`, `order[0][name]=c`: 26 pairs, exactly |
+  | answer A1, then a press of the "Code" header's sort button | `draw=2`, `start=0`, `length=10`, `search[value]=`, `search[regex]=false`, the six pairs of each map entry as in CONN-02 (0 `name`, `n`; 1 `code`, `c`; 2 `status`, `s`), `order[0][column]=1`, `order[0][dir]=asc`, `order[0][name]=c`: 26 pairs, exactly |
 
   - Break that turns it red: a helper that sends the shown columns only, or in display order (Code sent as column 0).
 - Reason: a backend reads `order[i][column]` as an index into `columns`, so a column state restored from the

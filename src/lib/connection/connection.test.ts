@@ -217,7 +217,7 @@ describe("CONN-56", () => {
       ]);
     expect(sent(0)).toEqual(expected("1", "0", "n"));
     await answer(0, A1());
-    within(headers[0]).getByRole("button", { name: "Code" }).click();
+    screen.getByRole("button", { name: "Code" }).click();
     await tick();
     expect(send).toHaveBeenCalledTimes(2);
     expect(sent(1)).toEqual(expected("2", "1", "c"));
