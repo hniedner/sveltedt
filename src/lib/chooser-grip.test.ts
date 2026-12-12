@@ -13,8 +13,8 @@ interface Item {
 
 // No marker: the chooser grip's statements (COL-49 to COL-53) are real-browser ones (site/browser/chooser-drag.spec.ts);
 // these rows pin the chooser's side of a drag in the simulated DOM, where unit tests, the coverage gate and the mutation
-// run can see what one mouse in a page in light DOM cannot: a table in a shadow root, a second pointer, the marks while
-// the pointer is held. The simulated DOM has no pointer capture, no elementsFromPoint and never shows a popover, so a row
+// run can see it, and what one mouse in a page in light DOM cannot: a table in a shadow root, a second pointer, a
+// cancelled pointer. The simulated DOM has no pointer capture, no elementsFromPoint and never shows a popover, so a row
 // stubs them and sends the events a browser would, as column-grip.test.ts and column-chooser.test.ts do.
 const columns: DataTableColumn<Item>[] = (
   [
