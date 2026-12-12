@@ -601,8 +601,8 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
             ?.className.includes("sdt-drop-end") ?? false,
         at,
       );
-    await expect.poll(under).toBe(true);
     await expect(entryOf(page, "Code")).not.toHaveClass(/sdt-drop/);
+    await expect.poll(under).toBe(true);
     await page.keyboard.press("Escape");
     await drag.release();
   });
@@ -644,16 +644,20 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     await expect(date).toHaveClass(/sdt-drop-end/);
     const found = await date.boundingBox();
     if (found === null) throw new Error("could not check: no box");
-    const clip = {
+    // The band at the landing edge, and at the other edge, where no line is drawn
+    const band = (y: number) => ({
       x: found.x,
-      y: found.y + found.height - 2,
+      y: y - 2,
       width: found.width,
       height: 4,
-    };
-    const shot = () => page.screenshot({ clip, animations: "disabled" });
-    const shown = await shot();
+    });
+    const shot = (y: number) =>
+      page.screenshot({ clip: band(y), animations: "disabled" });
+    const [end, start] = [found.y + found.height, found.y];
+    const shown = [await shot(end), await shot(start)];
     await date.evaluate((el) => el.classList.remove("sdt-drop-end"));
-    expect(shown.equals(await shot())).toBe(false);
+    expect(shown[0].equals(await shot(end))).toBe(false);
+    expect(shown[1].equals(await shot(start))).toBe(true);
     await page.keyboard.press("Escape");
     await drag.release();
   });
@@ -783,6 +787,7 @@ test.describe("COL-53, the grip takes touch drags for itself, and the chooser sc
       type: "touchEnd",
       touchPoints: [],
     });
+    await cdp.detach();
   }
 
   test("each grip's touch-action is none; Name's label, its entry and the dialog have auto", async ({
@@ -807,12 +812,13 @@ test.describe("COL-53, the grip takes touch drags for itself, and the chooser sc
     ).toEqual(["auto", "auto", "auto"]);
   });
 
-  test("Chromium: a trusted touch drag of Name's grip to Date's entry emits once", async ({
+  // In a chooser that scrolls, so a grip that gave the touch to the browser would scroll it instead
+  test("Chromium, ?many=30: a trusted touch drag of Name's grip to Date's entry emits once and scrolls nothing", async ({
     page,
     context,
   }, testInfo) => {
     if (testInfo.project.name !== "chromium") return;
-    await open(page);
+    await open(page, "/columns.html?many=30");
     await touch(
       page,
       context,
@@ -821,18 +827,28 @@ test.describe("COL-53, the grip takes touch drags for itself, and the chooser sc
     );
     await expectEmittedOnce(page, {
       hidden: [],
-      order: ["code", "date", "name"],
+      order: [
+        "code",
+        "date",
+        "name",
+        ...Array.from({ length: 30 }, (_, index) => `extra-${index + 1}`),
+      ],
     });
+    expect(await chooser(page).evaluate((dialog) => dialog.scrollTop)).toBe(0);
   });
 
-  test("Chromium, ?many=30: a trusted touch swipe up from Code's label scrolls the chooser", async ({
+  test("Chromium, ?many=30: a trusted touch swipe up from Extra 8's label scrolls the chooser", async ({
     page,
     context,
   }, testInfo) => {
     if (testInfo.project.name !== "chromium") return;
     await open(page, "/columns.html?many=30");
-    const from = await centreOf(chooser(page).locator("label").nth(1));
-    await touch(page, context, from, { x: from.x, y: from.y - 200 });
+    const from = await centreOf(chooser(page).locator("label").nth(10));
+    expect(
+      from.y,
+      "could not check: the swipe would leave the viewport",
+    ).toBeGreaterThan(160);
+    await touch(page, context, from, { x: from.x, y: from.y - 150 });
     await expect
       .poll(() => chooser(page).evaluate((dialog) => dialog.scrollTop))
       .toBeGreaterThan(0);
