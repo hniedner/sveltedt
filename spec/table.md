@@ -6935,7 +6935,7 @@ one).
   | a row box's border and its checked mark | the surface; the stripe; the hover surface; the sorted column, rank 1; the sorted column, rank 2; the sorted column, rank 3 | 3 |
   | a checked row box's accent square | the selected surface | 3 |
   | a details button's border | the surface; the stripe; the hover surface; the selected surface | 3 |
-  | a sort mark's muted triangle, a grip, a column separator or a drag's frame at rest | the page; the surface | 3 |
+  | a sort mark's muted triangle, a grip or a column separator at rest, or a drag's frame | the page; the surface | 3 |
   | a filter button's border under the pointer, on focus or while its dialog is open | the surface | 3 |
   | the progress indicator | the page | 3 |
   | the border of a button or a field | the page | 3 |
