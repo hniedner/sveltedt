@@ -418,19 +418,26 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## Responsive: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                    | SvelteDT                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `columns.responsivePriority`, `responsive`, `responsive.breakpoints`, `responsive.orthogonal` | DEP-90: no column hiding by width; a table wider than its room scrolls sideways, and sticky columns stay in view. To hide columns on a narrow screen yourself, set `columnState.hidden` from a media query of yours: keep those ids apart from the user's choices, add them when you pass `columnState`, and take them out of what `oncolumnstate` gives before you save it; a server-rendered table shows every column until it hydrates. |
+| `responsive.details`, `responsive.details.renderer`                                           | Responsive's child row lists the columns it hid; SvelteDT hides none by width, so a row's details show what your `detail` snippet puts there. The button in the details column opens them, and `expanded` with `onexpand` hold the open rows (DEP-25).                                                                                                                                                                                     |
+| `responsive.details.display`, `responsive.details.target`, `responsive.details.type`          | The details column's button, one per row at the start, opens the row's details in a row below it (DEP-25); no press on the row or a cell opens them, and there is no modal.                                                                                                                                                                                                                                                                |
 
 ## Responsive: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables           | SvelteDT                                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `responsive-display` | `onexpand`, called with the next open row ids when the user presses a details button (DEP-25); no events (DEP-12). |
+| `responsive-resize`  | DEP-90: no column hides by width, so there is no change to signal.                                                 |
 
 ## Responsive: API
 
-| DataTables           | SvelteDT                                                                                                                                                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `responsive.index()` | DEP-12: no method to call. SvelteDT's snippets, such as a column's `cell` and the table's `detail`, get the row itself, so no cell index is needed. Responsive's own reference says the method is no longer needed since DataTables 1.10.11 and Responsive 2.0.2. |
+| DataTables                                                                              | SvelteDT                                                                                                                                                                                                                                                          |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `responsive.index()`                                                                    | DEP-12: no method to call. SvelteDT's snippets, such as a column's `cell` and the table's `detail`, get the row itself, so no cell index is needed. Responsive's own reference says the method is no longer needed since DataTables 1.10.11 and Responsive 2.0.2. |
+| `column().responsiveHidden()`, `columns().responsiveHidden()`, `responsive.hasHidden()` | DEP-90: no column hides by width; the hidden columns are those in your `columnState.hidden`.                                                                                                                                                                      |
+| `responsive.rebuild()`, `responsive.recalc()`                                           | DEP-90: no breakpoints to recalculate, and no methods to call (DEP-12).                                                                                                                                                                                           |
 
 ## RowGroup: options
 
@@ -452,19 +459,22 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## RowReorder: options
 
-| DataTables                                    | SvelteDT                                                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `rowReorder.editor`, `rowReorder.formOptions` | DEP-01: there is no Editor to attach, and no Editor form to submit a row's new position through. |
+| DataTables                                                                                                                                       | SvelteDT                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rowReorder.editor`, `rowReorder.formOptions`                                                                                                    | DEP-01: there is no Editor to attach, and no Editor form to submit a row's new position through.                                                                                                                                                                 |
+| `rowReorder`, `rowReorder.cancelable`, `rowReorder.dataSrc`, `rowReorder.enable`, `rowReorder.selector`, `rowReorder.snapX`, `rowReorder.update` | DEP-91: no reordering by drag. Keep the order in a sequence column of yours, give each row "Move up" and "Move down" buttons of yours in that column's `cell` snippet, change the sequence in your data or on your server, and pass the next rows, sorted by it. |
 
 ## RowReorder: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                                                       | SvelteDT                                                                                                 |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `pre-row-reorder`, `row-reorder`, `row-reorder-canceled`, `row-reorder-changed`, `row-reordered` | DEP-91: no drag, so nothing to signal; your buttons' own handlers make the move; and no events (DEP-12). |
 
 ## RowReorder: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                    | SvelteDT                                                   |
+| --------------------------------------------- | ---------------------------------------------------------- |
+| `rowReorder.disable()`, `rowReorder.enable()` | DEP-91: no drag to switch; show or leave out your buttons. |
 
 ## Scroller: options
 
@@ -615,7 +625,7 @@ index pages, by the Library column), so theirs leads to the extension's page.
 | Extension                                                              | SvelteDT                                                                                                                                                                                                                                          |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [StateRestore](https://datatables.net/manual/extensions/staterestore/) | DEP-04: no saving of table state; storage is the application's, and the component stores nothing.                                                                                                                                                 |
-| [CardView](https://datatables.net/manual/extensions/cardview/)         | Open: a card layout in place of the table is neither built nor decided; most of Responsive's entries are open too.                                                                                                                                |
+| [CardView](https://datatables.net/manual/extensions/cardview/)         | DEP-92: no card layout in 1.0; the table stays a table and scrolls sideways on a narrow screen.                                                                                                                                                   |
 | [Editor](https://datatables.net/ref/editor/)                           | DEP-01: no cell editing, cell cursor or grid keyboard; SvelteDT is a data table, not a spreadsheet grid. Adding, editing and removing rows are the application's, for example through a form it opens from a button in a column's `cell` snippet. |
 
 ## Departures
@@ -706,6 +716,9 @@ index pages, by the Library column), so theirs leads to the extension's page.
 | DEP-87    | Rows only: no selection of cells or columns.                                                                                                                                                                                                                            |
 | DEP-88    | Selection by the row's box only: no press on the row selects, no single, multi or OS style, no clearing by a click outside; to act on one row, give it a button or link of yours.                                                                                       |
 | DEP-89    | No selection count: the table shows and announces none; show your own count in an element with `role="status"`.                                                                                                                                                         |
+| DEP-90    | No column hiding by width: a table wider than its room scrolls sideways, and sticky columns stay in view.                                                                                                                                                               |
+| DEP-91    | No reordering of rows by drag: a row's place is your data; "Move up" and "Move down" buttons of yours in a cell change it.                                                                                                                                              |
+| DEP-92    | No card layout in 1.0: the table stays a table and scrolls sideways.                                                                                                                                                                                                    |
 
 ## Not answered yet
 
@@ -831,17 +844,15 @@ Every API method is answered above.
 
 ### Responsive: options
 
-- open: `columns.responsivePriority`, `responsive`, `responsive.breakpoints`, `responsive.details`,
-  `responsive.details.display`, `responsive.details.renderer`, `responsive.details.target`, `responsive.details.type`,
-  `responsive.orthogonal`
+Every option is answered above.
 
 ### Responsive: events
 
-- open: `responsive-display`, `responsive-resize`
+Every event is answered above.
 
 ### Responsive: API
 
-- open: `column().responsiveHidden()`, `columns().responsiveHidden()`, `responsive.hasHidden()`, `responsive.rebuild()`, `responsive.recalc()`
+Every API method is answered above.
 
 ### RowGroup: options
 
@@ -857,15 +868,15 @@ Every API method is answered above.
 
 ### RowReorder: options
 
-- open: `rowReorder`, `rowReorder.cancelable`, `rowReorder.dataSrc`, `rowReorder.enable`, `rowReorder.selector`, `rowReorder.snapX`, `rowReorder.update`
+Every option is answered above.
 
 ### RowReorder: events
 
-- open: `pre-row-reorder`, `row-reorder`, `row-reorder-canceled`, `row-reorder-changed`, `row-reordered`
+Every event is answered above.
 
 ### RowReorder: API
 
-- open: `rowReorder.disable()`, `rowReorder.enable()`
+Every API method is answered above.
 
 ### Scroller: options
 
