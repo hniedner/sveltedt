@@ -22,6 +22,15 @@ const ROWS: [string, unknown, DataTableColumnState][] = [
     EMPTY,
   ],
   [
+    "widths with 101 entries",
+    {
+      widths: Object.fromEntries(
+        Array.from({ length: 101 }, (_, i) => [`c${i}`, 100]),
+      ),
+    },
+    EMPTY,
+  ],
+  [
     "ids that name no column, and widths that are not finite numbers",
     {
       hidden: ["gone"],

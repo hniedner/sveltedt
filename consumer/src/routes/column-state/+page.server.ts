@@ -5,17 +5,18 @@ import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
 import { read } from "../../lib/column-state.ts";
 import { firstAnswer } from "../../lib/first-answer.ts";
 import { map, query } from "../../lib/first-page.ts";
-import { states, VISITOR } from "../../lib/server/column-states.ts";
+import { newVisitor, states, VISITOR } from "../../lib/server/column-states.ts";
 
-export const load: PageServerLoad = async ({ cookies, fetch, url }) => {
+export const load: PageServerLoad = async ({ cookies, fetch }) => {
   let visitor = cookies.get(VISITOR);
-  if (visitor === undefined) {
-    visitor = crypto.randomUUID();
+  if (visitor === undefined || !states.has(visitor)) {
+    visitor = newVisitor();
+    // A year; SvelteKit makes it `secure` except on http://localhost
     cookies.set(VISITOR, visitor, {
       path: "/",
       httpOnly: true,
       sameSite: "lax",
-      secure: url.protocol === "https:",
+      maxAge: 60 * 60 * 24 * 365,
     });
   }
   return {

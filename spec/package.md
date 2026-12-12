@@ -1271,30 +1271,38 @@ hidden columns, and each change the user makes is posted to its state route, one
   column state from a stored value field by field, and `saver`, which posts each state it is given as JSON to
   `/column-state/state` with `keepalive`, one at a time: a state given while one is on its way waits, a later one
   replaces it, and a failed post is logged with `console.error`. A server module keeps the states in memory by visitor,
-  the value of the cookie `sdt-visitor`, which the load sets (`httpOnly`, `sameSite` `lax`) when the request has none.
+  the value of the cookie `sdt-visitor`, at most 10,000, dropping the oldest; the load gives out a new visitor (a
+  cookie `httpOnly`, `sameSite` `lax`, kept a year) when the request carries none it gave out.
   The load passes the visitor's state through `read` and fetches the first page as CON-51's does, with its map and the
   query `{ limit: 5 }`; the page creates the helper with them and renders `DataTable` (caption "Orders"; Order, the
   name, sortable both ways; Code, the id) with that `columnState` and an `oncolumnstate` that sets it and gives it to
   the `saver`. The state route takes a POST whose `content-type` is `application/json` and whose declared length is at
-  most 4,000 bytes, from a request carrying a visitor, stores `read` of its body and answers 204. Each test opens the
-  page in a new browser context (a new visitor), records the posts to `/column-state/state`, and reads the server's
-  HTML in a context without JavaScript that carries the visitor's cookies, before it opens the page:
+  most 16,000 bytes, from a visitor the load gave out, stores `read` of its body and answers 204. Each test opens the
+  page in a new browser context (a new visitor), waits for the state route's answer to each post, and reads the
+  server's HTML (its header row and its 5 body rows) in a context without JavaScript that carries the visitor's
+  cookies, before it opens the page:
 
   | Step | The server's HTML | Once hydrated | Posts |
   |---|---|---|---|
   | open `/column-state` | header row Order, Code | the same; a separator "Order width" (the state's `widths` is `{}`) | none |
   | press "Move earlier Code" in the chooser and Right on the separator "Code width", then reload | header row Code, Order | Code's header cell 160 px wide | two, the last `{ hidden: [], order: ['code', 'name'], widths: { code: 160 } }` |
+  | another visitor opens the page | header row Order, Code | the same | |
   | uncheck Code in the chooser, then reload | header row Order only | the same | one more |
-  | with the first post held, Right three times on "Order width", then the post released | | | two in all: the second with `widths.name` 180 |
+  | with every post held, Right three times on "Order width", then each post released | | Order's header cell 180 px wide | two in all: the second with `widths.name` 180 |
+  | the first post answered 500, then Right on "Order width" | | the console's error "The column state was not saved: 500." | the next post, `widths.name` 170, answered 204 |
   | a state of unknown and missing ids posted by the test (`{ hidden: ['gone'], order: ['gone', 'code'] }`), then reload | header row Code, Order; no alert | the same | |
 
   The state route, called by the test with the visitor's cookie unless a row says otherwise: a body of the wrong shape
   (`null`, `[]`) is stored as `read` gives it (204, and the page then shows the default, header row Order, Code); a
   `content-type` of `application/xml` answers 415, and one of `text/plain` 403 (SvelteKit's own origin check); a
-  declared length over 4,000 answers 413; no visitor answers 401; none of them changes the state stored. Breaks that
-  turn it red: the load passing the stored value through without `read`, or a `read` that leaves `widths` out (a first
-  visit then has no separator); a `saver` that posts each state at once (three posts in the held row); the route
-  without its content-type check (the `application/xml` row).
+  declared length over 16,000 answers 413, and one of 16,000 is taken; no visitor, or one the load did not give out
+  (`made-up`), answers 401; none of them changes the state stored. Breaks that
+  turn it red: a load that ignores the saved order, or a page that drops it only in the server render (the header
+  rows); a `read` that leaves `widths` out (a first visit then has no separator); a `saver` that posts each state at
+  once, or that posts a waiting state twice (the held row); a load that reads another visitor's state (the other
+  visitor's row); the route without its content-type check or its visitor check (the `application/xml` and `made-up`
+  rows). The load's `read` guards a store written by an earlier release; this store holds only what `read` gave, so
+  no row shows it.
 - Contract check, under this statement (no page): `read(stored)` gives `{ hidden, order, widths }`, each field taken
   from `stored` only where it has its type, else its default, so the table never shows its invalid-input alert for it:
 
@@ -1303,6 +1311,7 @@ hidden columns, and each change the user makes is posted to its state route, one
   | `undefined`, `null`, `"x"`, `[]` | `{ hidden: [], order: null, widths: {} }` |
   | `{ hidden: 'a', order: 'b', widths: [1] }` | `{ hidden: [], order: null, widths: {} }` |
   | `{ hidden: ['a', 1] }`, a list of 101 ids | `hidden` `[]` (a list of strings only, at most 100) |
+  | `widths` with 101 entries | `widths` `{}` (at most 100) |
   | `{ hidden: ['gone'], order: ['gone', 'name'], widths: { gone: 90, name: '1', code: NaN } }` | `{ hidden: ['gone'], order: ['gone', 'name'], widths: { gone: 90 } }`: ids that name no column are kept, as the table ignores them (COL-25) |
 
 - Reason: PRD-B33 keeps the column state on the application's server, loaded with the first page so a server-rendered

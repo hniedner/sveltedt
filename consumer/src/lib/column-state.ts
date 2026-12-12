@@ -23,19 +23,23 @@ export function read(stored: unknown): DataTableColumnState {
     order: ids(order) ?? null,
     // Always given, so the columns stay resizable for a first visit and for a state saved before they were
     widths:
-      typeof widths === "object" && widths !== null && !Array.isArray(widths)
+      typeof widths === "object" &&
+      widths !== null &&
+      !Array.isArray(widths) &&
+      Object.keys(widths).length <= MAX
         ? Object.fromEntries(
-            Object.entries(widths)
-              .slice(0, MAX)
-              .filter(([, width]) => Number.isFinite(width)),
+            Object.entries(widths).filter(([, width]) =>
+              Number.isFinite(width),
+            ),
           )
         : {},
   };
 }
 
 // Posts each state it is given, one request at a time: a state given while one is on its way waits, and a later one
-// replaces it, so a held key or a quick series of changes sends the first and the last. `keepalive` lets the last one
-// finish when the user leaves the page. A failed post is logged; the page keeps showing the state.
+// replaces it, so a held key or a quick series of changes sends the first and the last. `keepalive` lets the post on
+// its way finish when the user leaves the page; a state still waiting is lost. A failed post is logged; the page keeps
+// showing the state.
 export function saver(): (state: DataTableColumnState) => void {
   let sending = false;
   let waiting: DataTableColumnState | undefined;
