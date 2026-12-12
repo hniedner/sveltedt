@@ -336,6 +336,44 @@ test.describe("VIEW-05, the list page passes striped and hover from its URL", ()
     });
 });
 
+// @spec("VIEW-02")
+test.describe("VIEW-02, the list page passes density, cellBorders and orderColumn from its URL", () => {
+  // VIEW-02 reads the table's classes: the page's one column shares only row edges, which carry the row divider with
+  // or without cellBorders; THEME-19 and THEME-36 read the padding and the borders. The two alerts share their text:
+  // the URL tells them apart. The names are fixed class names, so they need no escaping
+  const has = (name: string) => new RegExp(`(^|\\s)${name}(\\s|$)`);
+  const shows = (compact: boolean, borders: boolean) => ({ compact, borders });
+  const ROWS = [
+    { url: "/?density=compact", shows: shows(true, false) },
+    { url: "/?cellBorders", shows: shows(false, true) },
+    { url: "/?cellBorders=1", shows: shows(false, true) },
+    { url: "/?density=compact&cellBorders", shows: shows(true, true) },
+    { url: "/?density=dense", shows: "alert" },
+    { url: "/?cellBorders=true", shows: "alert" },
+    { url: "/?orderColumn=yes", shows: "alert" },
+    { url: "/", shows: shows(false, false) },
+  ];
+  for (const { url, shows: expected } of ROWS)
+    test(url, async ({ page }) => {
+      await page.goto(`${url}${url.includes("?") ? "&" : "?"}tokens=light`);
+      const alert = page.getByRole("alert");
+      const table = page.getByRole("table");
+      await expect(alert.or(table)).toBeVisible();
+      if (typeof expected === "string") {
+        await expect(alert).toHaveCount(1);
+        await expect(table).toHaveCount(0);
+        return;
+      }
+      await expect(alert).toHaveCount(0);
+      for (const [name, on] of [
+        ["sdt-compact", expected.compact],
+        ["sdt-cell-borders", expected.borders],
+      ] as const)
+        if (on) await expect(table).toHaveClass(has(name));
+        else await expect(table).not.toHaveClass(has(name));
+    });
+});
+
 // Each edge two of the header cells and the cells of r1 to r3 share, as "row.column side", with the wider of the two
 // sides that draw a border (a style but none or hidden, a width above 0): its width in px and its colour; null where
 // neither does. The table page's three columns; the inline end is the right side, or the left under rtl

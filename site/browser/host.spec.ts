@@ -3,7 +3,8 @@
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { pressMore } from "./columns-page.ts";
-import { computed, STRIPE } from "./colours.ts";
+import { contrast as ratio } from "../../scripts/contrast.ts";
+import { channels, computed, STRIPE } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
@@ -520,22 +521,8 @@ test.describe("THEME-51", () => {
 });
 
 // WCAG 2's contrast ratio of two opaque colours the engines write as rgb() or color(srgb ...)
-function contrast(one: string, two: string): number {
-  const luminance = (colour: string) => {
-    const parts = /^(?:rgba?\(|color\(srgb )([^)]*)\)$/.exec(colour)?.[1];
-    if (!parts) throw new Error(`unread colour ${colour}`);
-    const scale = colour.startsWith("color(") ? 1 : 255;
-    const [r, g, b] = parts
-      .split(/[\s,/]+/)
-      .filter(Boolean)
-      .map((v) => Number(v) / scale);
-    const linear = (v: number) =>
-      v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-  };
-  const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a);
-  return (light + 0.05) / (dark + 0.05);
-}
+const contrast = (one: string, two: string): number =>
+  ratio(channels(one), channels(two));
 
 // On a device that cannot hover (`hasTouch` gives `(hover: none)` in the three engines), the pointer over a filter
 // button shows no border: a tap would leave it on the tapped button
