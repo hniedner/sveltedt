@@ -580,7 +580,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `deselect`, `select`         | `onselectrow`, called with `{ rowId, selected }`, plus `range: true` when Shift was held, and `onselectpage`, called with `true` or `false` for the header box. They ask, on a user's press only: the selection changes once your `isSelected` says so, and a change of yours calls nothing (DEP-12). |
 | `select-blur`, `selectStyle` | DEP-88: no clearing by a click outside and no styles, so nothing to signal; and no events (DEP-12).                                                                                                                                                                                                   |
 | `selectItems`                | DEP-87: rows are the only items; and no events (DEP-12).                                                                                                                                                                                                                                              |
-| `user-select`                | `onselectrow` and `onselectpage` are called before anything changes, and the selection changes only once your state does; there is no event to cancel (DEP-12).                                                                                                                                       |
+| `user-select`                | `onselectrow` and `onselectpage` are called before anything changes, and the selection changes only once your state does; to refuse a press, leave your state as it is; there is no event to cancel (DEP-12).                                                                                         |
 
 ## Select: buttons
 
@@ -591,7 +591,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `selected`, `selectedSingle`   | A button of yours in the `actions` snippet, enabled while your selected set holds at least one id, or exactly one.                                   |
 | `selectNone`                   | A control of yours in the `actions` snippet that empties your selected set.                                                                          |
 | `selectRows`                   | Rows are the only items (DEP-87), so there is no mode to change.                                                                                     |
-| `showSelected`                 | Your filter: pass only the selected rows, or, with a server, a criterion of yours that names the selected ids.                                       |
+| `showSelected`                 | Your filter: give the table only the selected rows, or, with a server, a criterion of yours that names the selected ids.                             |
 
 ## Select: API
 
