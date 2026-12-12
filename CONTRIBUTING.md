@@ -192,6 +192,10 @@ that the file changed and has its shape, not that it is true: the pull request's
 `node scripts/readme-screenshot.ts`, and commit the image with an updated alt text in the README if what it shows has
 changed.
 
+**The gallery's previews.** The entry page's tiles show `site/gallery/previews/<page>-light.png` and `-dark.png`. A
+pull request that changes how a gallery example or the table looks redoes them: `pnpm site:build`, then
+`node scripts/gallery-previews.ts`, and commit the images.
+
 1. After `gate` passes on a push to `main`, CI's `release` job (`.github/workflows/tag.yml`) works out the version
    and, when the release list is at it (a merged release pull request), creates the tag `v<version>` and a draft GitHub
    release with the notes, and starts the Release workflow on the tag. It pushes no commit. Until a first stable

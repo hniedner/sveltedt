@@ -72,10 +72,25 @@ function pageFindings(page: string, html: string): string[] {
   return found;
 }
 
-// The findings for a gallery folder: the pages against the configuration, then each page's own
+const DATA_URL = /data:[a-z]+\/[a-z0-9+.-]+/i;
+
+// The findings for a gallery folder: the pages against the configuration, then each page's own, then any file of it
+// that holds a data: URL (the policy refuses one; Vite writes a small asset as one unless told not to)
 function galleryFindings(folder: string): string[] {
   const pages = htmlFiles(folder);
   const found: string[] = [];
+  for (const entry of readdirSync(folder, {
+    recursive: true,
+    withFileTypes: true,
+  }))
+    if (
+      entry.isFile() &&
+      /\.(html|js|css)$/.test(entry.name) &&
+      DATA_URL.test(readFileSync(join(entry.parentPath, entry.name), "utf8"))
+    )
+      found.push(
+        `${relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/")}: a data: URL`,
+      );
   for (const page of pages)
     if (!configured.includes(page))
       found.push(`${page}: a page the configuration does not build`);
@@ -155,7 +170,7 @@ describe("GAL-01", () => {
   it('finds <a href="./">Examples</a>, a link to a folder', () => {
     const page = bare
       .replace(/<head>/i, `<head>${META}`)
-      .replace("</main>", '<a href="./">Examples</a></main>');
+      .replace("</body>", '<a href="./">Examples</a></body>');
     expect(planted(page)).toContain(
       'index.html: a link to a folder in href="./"',
     );
@@ -164,11 +179,23 @@ describe("GAL-01", () => {
   it("passes a link to another origin that ends with /, and a page with the meta element first", () => {
     const clean = bare.replace(/<head>/i, `<head>${META}`);
     const page = clean.replace(
-      "</main>",
-      '<a href="https://github.com/hniedner/sveltedt/">SvelteDT</a></main>',
+      "</body>",
+      '<a href="https://github.com/hniedner/sveltedt/">SvelteDT</a></body>',
     );
+    expect(page).not.toBe(clean);
     expect(planted(clean)).toEqual([]);
     expect(planted(page)).toEqual([]);
+  });
+
+  it("finds a preview written into a script as a data: URL", () => {
+    const folder = mkdtempSync(join(tmpdir(), "gal-01-"));
+    folders.push(folder);
+    cpSync(GALLERY, folder, { recursive: true });
+    writeFileSync(
+      join(folder, "canary.js"),
+      'const preview = "data:image/png;base64,iVBORw0KGgo=";\n',
+    );
+    expect(galleryFindings(folder)).toContain("canary.js: a data: URL");
   });
 
   it("finds a file canary.html beside the gallery's pages", () => {

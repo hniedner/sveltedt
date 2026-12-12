@@ -1525,7 +1525,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - Layer: unit.
 - Traces: PRD-W3.
 
-## 14. The gallery (GAL, #596, #597, #792, #598, #599, #600, #601)
+## 14. The gallery (GAL, #596, #597, #792, #598, #599, #600, #601, #871)
 
 - "The gallery" is the public site's examples gallery (PRD-W10): the pages under `site/gallery/`, built by their own
   Vite configuration, `site/gallery/vite.config.ts`, into the build folder's `gallery/` folder. The site's build runs
@@ -1544,7 +1544,8 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - Part one: the gallery's build and its index page (GAL-01). Part two: the static data mode, the page frame and the
   staff example (GAL-02 to GAL-07). Part three: the plain CSS page (GAL-08 to GAL-10), the scheme switch (GAL-11, #792),
   the Tailwind 4 page (GAL-12, GAL-13, #598), the shadcn-svelte page (GAL-14, GAL-15, #599), the daisyUI page
-  (GAL-16, GAL-17, #600) and the Bootstrap 5.3 page (GAL-18, GAL-19, #601). The deploy comes with #681.
+  (GAL-16, GAL-17, #600) and the Bootstrap 5.3 page (GAL-18, GAL-19, #601). Part four: the entry page and the frame's
+  centring (GAL-20 to GAL-22, #871). The deploy comes with #681.
 - "The static data mode" is `createStaticSend(record)` of `site/src/static-send.ts`: it returns a `send` for
   `createConnection` (bracketed form) that answers each request in the browser with `answerPeople` (section 7), so the
   handler a page shows is the one that answers, and sends no network request. It passes each exchange to `record`
@@ -1559,7 +1560,9 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   `{ limit: 10, sort: [{ id: "name", direction: "asc" }] }`, and renders `DataTable` (caption "Staff", region "Staff
   table", row id `id`) with the helper's props, the columns of the example page (section 12) with search, `PageSize`
   (`sizes` 10, 100 and 1000) as the table's `actions` snippet and `Pagination` ("Staff pages") after the table.
-- "The staff page" is the gallery's `staff.html`: under the heading "Staff" (`h1`) and a link "All examples" to
+- "The staff page" is the gallery's `staff.html`, titled "SvelteDT stylesheet: SvelteDT examples": under the heading
+  "SvelteDT stylesheet" (`h1`, the name of its styling stack: the package's stylesheet with the example token set) and
+  a link "All examples" to
   `index.html`, the staff example given the static data mode's `send`, then the heading "Source" (`h2`), which names
   a tab list of three tabs, in this order: "Component" (the text of `StaffExample.svelte`), "Server handler" (the
   text of `site/src/people.ts`) and "Request and response" (the last exchange: the request's parameters, decoded, one
@@ -1571,10 +1574,19 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   arrows select the next and previous tab (wrapping), Home and End the first and last; each tab has `aria-selected`
   and `aria-controls` naming its panel, and each panel (`role="tabpanel"`, named by its tab) is focusable, since it
   holds no focusable element.
-- The gallery's index lists the staff page in its navigation "Examples" as the link "Staff" (`staff.html`), and the
-  plain CSS page as the link "Plain CSS" (`plain.html`), the Tailwind 4 page as "Tailwind 4" (`tailwind.html`), the
-  shadcn-svelte page as "shadcn-svelte" (`shadcn.html`), the daisyUI page as "daisyUI" (`daisyui.html`) and the
-  Bootstrap 5.3 page as "Bootstrap 5.3" (`bootstrap.html`).
+- "The entry page" is the gallery's index, `index.html`: in the gallery's frame, with the scheme switch, the heading
+  "SvelteDT examples" (`h1`) and a navigation "Examples" holding one tile per example, in this order: the staff page
+  as "SvelteDT stylesheet" (`staff.html`), then "Plain CSS" (`plain.html`), "Tailwind 4" (`tailwind.html`),
+  "shadcn-svelte" (`shadcn.html`), "daisyUI" (`daisyui.html`) and "Bootstrap 5.3" (`bootstrap.html`). A tile is one
+  link to its page holding the example's preview (an image with alt text), the name of its styling stack and one line
+  on how it is styled. The page loads the gallery's frame and the example token set, which it reads through
+  `data-theme` as the staff page does.
+- "The previews" are the committed files `site/gallery/previews/<page>-light.png` and `<page>-dark.png`, `<page>` the
+  example's file name without `.html`: its table as the built gallery draws it in the browser's light and dark scheme,
+  written by `scripts/gallery-previews.ts` (as the README's image is by `scripts/readme-screenshot.ts`) and redone
+  when an example changes how it looks. A tile shows the preview of the scheme in effect. Vite bundles them as files,
+  never inlined as `data:` URLs, which the strict policy refuses.
+- The gallery's frame (`gallery.css`) centres each page's `main` in the window.
 - "The plain CSS page" is the gallery's `plain.html`, the first of PRD-W10's styling examples (#597): under the heading
   "Plain CSS" (`h1`) and a link "All examples" to `index.html`, the staff example given the static data mode's `send`,
   in a card of the page's own markup, then the heading "Source" (`h2`), which names a tab list of three tabs, in this
@@ -1611,18 +1623,18 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - "The token pairs" are the rows of the styling guide's token-pair table, each read as the two tokens' computed values
   on the table's root element; "the page" is the computed background colour of the table root's nearest ancestor
   that paints an opaque one (on the plain CSS page, the card around the table and its pager).
-- "The scheme switch" is the gallery frame's select "Colour scheme" on each example page (the staff page and the five
-  styling examples), above the heading, with the options "System" (the default), "Light" and "Dark". "Light" and "Dark"
+- "The scheme switch" is the gallery frame's select "Colour scheme" on the entry page and each example page (the staff
+  page and the five styling examples), above the heading, with the options "System" (the default), "Light" and "Dark". "Light" and "Dark"
   set the root element's `data-scheme` to `light` or `dark`; "System" removes it. The choice is kept in the session's
-  storage and read again when an example page loads. A styling example's stylesheet honours `data-scheme` beside its
-  `prefers-color-scheme` query; the staff page, whose example token set reads `data-theme`, sets `data-theme` to the
-  scheme in effect (for "System", the browser's `prefers-color-scheme`).
-- GAL-02 to GAL-06, GAL-08, GAL-09 and GAL-11 to GAL-19 run on the site's server (`/gallery/`).
+  storage and read again when a gallery page loads. A styling example's stylesheet honours `data-scheme` beside its
+  `prefers-color-scheme` query; the staff page and the entry page, whose example token set reads `data-theme`, set
+  `data-theme` to the scheme in effect (for "System", the browser's `prefers-color-scheme`).
+- GAL-02 to GAL-06, GAL-08, GAL-09 and GAL-11 to GAL-22 run on the site's server (`/gallery/`).
 
 **GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
 `Content-Security-Policy` and whose `content` is exactly the strict policy, and MUST hold no `src` or `href` that
 starts with `/` and no relative `href` that ends with `/`; the gallery's pages MUST be exactly the pages its
-configuration builds.
+configuration builds; no HTML, script or stylesheet of the gallery's folder MAY hold a `data:` URL.
 - Examples (the test runs every row; it lists the gallery's `.html` files and reports "could not check" when the list
   is empty; each canary is planted in a copy of the built `gallery/index.html` and must be found):
 
@@ -1635,11 +1647,13 @@ configuration builds.
   | `<a href="./">Examples</a>` | found: a link to a folder |
   | `<a href="https://github.com/hniedner/sveltedt/">` | passes (not relative) |
   | a file `canary.html` beside the gallery's pages | found: a page the configuration does not build |
+  | a file `canary.js` holding a preview as `data:image/png;base64,...` | found: a data: URL |
 
   Break that turns it red: the index page's listener written `/csp-listener.js`.
 - Reason: on Pages the meta element is the only policy; it applies from where the parser meets it, so it must come
   first. A root path or a folder link works under the site's server and breaks under `/sveltedt/`, or the reverse.
-  A test page of the site in the published folder would publish its planted violations.
+  A test page of the site in the published folder would publish its planted violations. The policy refuses a `data:`
+  URL, which Vite writes for a small asset unless its configuration says otherwise.
 - Layer: static check (vitest, Node, over the real build folder).
 - Traces: PRD-W10, PRD-S1.
 
@@ -1683,8 +1697,8 @@ and `site/src/people.ts`.
 - Traces: PRD-W10, PRD-A1.
 
 **GAL-06** The gallery's index and the staff page MUST raise no axe violation.
-- Example: open `/gallery/index.html`: its navigation "Examples" holds the link "Staff" to `staff.html`, and axe
-  reports no violation. Open `/gallery/staff.html`: none; again after a press on "Name" (descending), a search for
+- Example: open `/gallery/index.html`: its navigation "Examples" holds the tile "SvelteDT stylesheet" linking to
+  `staff.html`, and axe reports no violation. Open `/gallery/staff.html`: none; again after a press on "Name" (descending), a search for
   "Tokyo", a press on the pager's next page, and with each tab selected.
   - Break that turns it red: a panel without its `tabindex` (its text scrolls where no key reaches it).
 - Reason: the gallery is a page set a visitor uses, held to PRD-A1 as the test site's pages are.
@@ -1839,6 +1853,47 @@ the seven public ones.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10.
 
+**GAL-20** The entry page MUST show one tile per example, in the entry page's order, each named after its styling
+stack, each one link to its page holding its preview; the staff page MUST carry its stack's name as its title and
+heading.
+- Example: open `/gallery/index.html` in a light browser: the navigation "Examples" holds six links; each has its
+  page as `href`, its stack's name first and a line on its styling after it, and exactly one image with alt text, drawn
+  inside the link's box and loaded, the light preview of its page; a press on the Bootstrap 5.3 tile's image opens
+  `bootstrap.html`. Open `/gallery/staff.html`: the title reads "SvelteDT stylesheet: SvelteDT examples" and the `h1`
+  "SvelteDT stylesheet".
+  - Break that turns it red: the first tile named "Staff".
+  - Break that turns it red: a tile's image outside its link, beside the link.
+- Reason: a visitor picks an example by its look and by the stack they use; "Staff" names the dataset, which every
+  example shares.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10.
+
+**GAL-21** The entry page MUST follow the scheme switch, its tiles showing the previews of the scheme in effect, with
+no axe violation and no policy violation.
+- Examples (the test runs every row; "light" and "dark" are the computed background of the page's `body`, of relative
+  luminance above 0.5 or below 0.1):
+
+  | The browser's `prefers-color-scheme`, then | The page | Each tile shows |
+  |---|---|---|
+  | `light`, nothing chosen | light, no axe violation | its `-light` preview |
+  | `light`, "Dark" chosen | dark, no axe violation, no policy violation | its `-dark` preview |
+  | `dark`, "System" (the default) | dark, no policy violation | its `-dark` preview |
+
+  - Break that turns it red: the previews bundled as `data:` URLs (a policy violation, and no preview loads).
+  - Break that turns it red: the dark previews shown under `prefers-color-scheme` only.
+- Reason: a light picture on a dark page misrepresents the dark example, and the switch is how the owner judges both
+  (GAL-11).
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10, PRD-A1, PRD-S1.
+
+**GAL-22** Each gallery page's `main` MUST be centred in a window wider than it.
+- Example (the test runs every row, in a window 1600 pixels wide): on the entry page and each example page, `main` is
+  narrower than the window by more than 200 pixels, and its left and right margins differ by at most one pixel.
+  - Break that turns it red: `gallery.css`'s `main` without its inline margins.
+- Reason: the owner's direction (#871); an example at the window's left edge leaves a wide window half empty.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1936,6 +1991,9 @@ the seven public ones.
 | GAL-17 | PRD-W10 |
 | GAL-18 | PRD-W10, PRD-A1, PRD-S1 |
 | GAL-19 | PRD-W10 |
+| GAL-20 | PRD-W10 |
+| GAL-21 | PRD-W10, PRD-A1, PRD-S1 |
+| GAL-22 | PRD-W10 |
 
 ### PRD must -> statements
 
@@ -1943,9 +2001,9 @@ the seven public ones.
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
-| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3) and the scheme switch; the deploy is `spec/release.md`'s REL-12, the documentation pages with their issues |
+| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch and the entry page with its previews; the deploy is `spec/release.md`'s REL-12, the documentation pages with their issues |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
@@ -1957,7 +2015,7 @@ the seven public ones.
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18 | in part: the example page and the gallery's pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
+| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21 | in part: the example page and the gallery's pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 | PRD-K3 | GAL-10 | in part: the plain CSS example names only the public classes; the public surface itself is `spec/table.md`'s and `spec/package.md`'s |
