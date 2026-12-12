@@ -1763,7 +1763,7 @@ the computed value that the literal table of its test states.
   | each badge, "Clear column filters", "Reset table", "Try again", "Cancel" and each filter button | THEME-10's properties of the region, `appearance`, `border-*-color`, `border-*-radius`, `background-color` |
   | the search field | the same |
   | every element above | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
-  | each badge and the search field, with `--sdt-control-border` set on the root element | `border-*-color` is the token's value |
+  | each badge and the search field, with `--sdt-control-border` and another colour as `--sdt-control-muted` set on the root element | `border-*-color` is `--sdt-control-border`'s value |
 
   "Cancel" is an item of the status line's flex box, and the badges, "Clear column filters", "Reset table" and "Try
   again" items of the root's (THEME-60), so their `display` computes to `block`; these, without "Cancel", also have
@@ -1799,7 +1799,7 @@ each property listed for them below, the computed value that the literal table o
   | each option's checkbox | THEME-10's properties of the region (`margin-*` 0) and `appearance`; `font-family`, `font-size` and `line-height` equal those of its parent element (THEME-16's reset) |
   | the text filter's field | THEME-51's values for the search field |
   | the text filter's field and its label, at viewports 320 and 1280 px wide | the field's border-box width is the dialog's `clientWidth` less its inline padding (within 0.5 px), its top at or below the label's bottom; the dialog's `scrollWidth` equals its `clientWidth` |
-  | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text`, `--sdt-control-border` and `--sdt-dialog-shadow` set on the root element | `background-color`, `color`, `border-*-color` and the colour of `box-shadow` are the tokens' values |
+  | the open dialog, with `--sdt-dialog-background`, `--sdt-dialog-text`, `--sdt-control-border`, another colour as `--sdt-control-muted` and `--sdt-dialog-shadow` set on the root element | `background-color`, `color`, `border-*-color` and the colour of `box-shadow` are the tokens' values |
 
   A system colour's expected value is the computed value of an element the test gives that colour through the CSSOM
   on the same page: the engines and platforms differ (`GrayText` MEASURED 2026-12-03 on macOS: rgb(128, 128, 128)
@@ -4544,7 +4544,7 @@ button at full, and a transparent border, under the pointer and with focus too.
   | on a device that cannot hover (`hasTouch`), the pointer over "Move later Code", focus on the dialog | its `color` is muted |
   | Code moved first ("Move to start Code" pressed): "Move to start Code" focused and `aria-disabled="true"`, the pointer over it | its `color` is the disabled colour, its `svg`'s `opacity` 0.5 and its own 1, its `border-color` transparent; "Move earlier Code" at rest the same |
   | `--sdt-control-border` set on the root element, focus on the dialog | "Move later Code"'s `color` is the token's value |
-  | `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element, focus on the dialog | "Move later Code"'s `color` is `--sdt-control-muted`'s value; "More actions Code"'s `border-color` is `--sdt-control-border`'s |
+  | `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element, focus on the dialog | "Move later Code"'s `color` is `--sdt-control-muted`'s value; "More actions Code"'s `border-color`, and "Move later Code"'s under the pointer, is `--sdt-control-border`'s |
   | forced colours, under the bundled Chromium's emulation (`forcedColors: 'active'`), Code moved first, focus on the dialog | "Move earlier Code"'s `color` is `GrayText` and "Move later Code"'s is not; every one of Code's buttons has a `border-color` that is not transparent (forced colours paint the transparent border in a system colour, so each button shows its edge there) |
 
 - Reason: a glyph per button keeps the entry on one line (COL-42), as the column panels of the advisor's survey (#816)
@@ -6825,6 +6825,7 @@ whose background follows its `color-scheme`.
   | no token: on the none host in the light and the dark `color-scheme`; on the Bootstrap host in the light one | its `color` is the muted colour, its `opacity` is "1", and its contrast against the page is at least 4.5 |
   | `--sdt-control-border` set on the root element | its `color` is the token's value |
   | `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element | its `color` is `--sdt-control-muted`'s value |
+  | `--sdt-control-muted` alone set on the root element | its `color` is the token's value |
   | the light and the dark set of `site/src/example-tokens.css`: its `--sdt-control-muted` on the root element, its `--sdt-surface` as the body's background, as the example page gives it | its contrast against the page is at least 4.5 |
 
 - Reason: a placeholder is text (WCAG 1.4.3). The field's background is transparent, so the placeholder stands on the

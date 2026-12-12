@@ -448,13 +448,12 @@ test.describe("THEME-51", () => {
         control("inline-block", "auto", edge),
         1,
       );
-      // The token, set on the root element, paints the border
-      await page.evaluate(() =>
-        document.documentElement.style.setProperty(
-          "--sdt-control-border",
-          "rgb(1, 2, 3)",
-        ),
-      );
+      // The token, set on the root element, paints the border; the muted token, set too, does not
+      await page.evaluate(() => {
+        const root = document.documentElement.style;
+        root.setProperty("--sdt-control-border", "rgb(1, 2, 3)");
+        root.setProperty("--sdt-control-muted", "rgb(200, 0, 0)");
+      });
       const token = sides("border-*-color", ["rgb(1, 2, 3)"]);
       await expectEach(toolbar, token, 4, FILLED_FONT);
       await expectEach(page.getByRole("searchbox"), token, 1);
@@ -723,6 +722,7 @@ test.describe("THEME-52", () => {
           root.setProperty("--sdt-dialog-background", "rgb(4, 5, 6)");
           root.setProperty("--sdt-dialog-text", "rgb(7, 8, 9)");
           root.setProperty("--sdt-control-border", "rgb(1, 2, 3)");
+          root.setProperty("--sdt-control-muted", "rgb(200, 0, 0)");
           root.setProperty("--sdt-dialog-shadow", "rgb(10, 11, 12)");
         });
         await expectEach(

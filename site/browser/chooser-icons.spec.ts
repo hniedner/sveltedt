@@ -365,7 +365,7 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
     });
   });
 
-  test("--sdt-control-muted and another colour as --sdt-control-border set on the root element, focus on the dialog: Move later Code's colour is --sdt-control-muted's value, More actions Code's border --sdt-control-border's", async ({
+  test("--sdt-control-muted and another colour as --sdt-control-border set on the root element, focus on the dialog: Move later Code's colour is --sdt-control-muted's value, More actions Code's border and Move later Code's under the pointer --sdt-control-border's", async ({
     page,
   }) => {
     await start(page);
@@ -374,9 +374,9 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
       color: MUTED,
       border: BORDER,
     });
-    await expectStyle(await lineButton(page, "Move later Code"), {
-      color: MUTED,
-      border: TRANSPARENT,
-    });
+    const later = await lineButton(page, "Move later Code");
+    await expectStyle(later, { color: MUTED, border: TRANSPARENT });
+    await later.hover();
+    await expectStyle(later, { color: await full(page), border: BORDER });
   });
 });
