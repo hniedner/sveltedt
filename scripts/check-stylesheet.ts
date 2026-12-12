@@ -190,6 +190,42 @@ export const CANARIES: Canary[] = [
   },
   {
     id: "THEME-01",
+    row: "a nested --sdt-* fallback that ends in a colour that is not a system colour",
+    css: ".sdt-x { color: var(--sdt-a, var(--sdt-b, #333)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a nested fallback that reads a property without the --sdt- prefix",
+    css: ".sdt-x { color: var(--sdt-a, var(--app-b, CanvasText)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a nested --sdt-* property without a fallback",
+    css: ".sdt-x { color: var(--sdt-a, var(--sdt-b)) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a raw colour after a nested --sdt-* property in the fallback",
+    css: ".sdt-x { border: var(--sdt-a, var(--sdt-b, Canvas) #333) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a mix with a raw operand beside an --sdt-* property",
+    css: ".sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, var(--sdt-b, Canvas))) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
+    row: "a chain through a property without the prefix, with an --sdt-* property after it",
+    css: ".sdt-x { color: var(--sdt-a, var(--app-b, var(--sdt-c, Canvas))) }",
+    found: true,
+  },
+  {
+    id: "THEME-01",
     row: "not the --sdt- prefix",
     css: ".sdt-x { color: var(--app-text, CanvasText) }",
     found: true,
@@ -300,6 +336,18 @@ export const CANARIES: Canary[] = [
     id: "THEME-01",
     row: "a --sdt-* property with a mix of a system colour and transparent",
     css: ".sdt-x { background: var(--sdt-a, color-mix(in oklab, CanvasText 4%, transparent)) }",
+    found: false,
+  },
+  {
+    id: "THEME-01",
+    row: "a nested --sdt-* fallback that ends in a system colour",
+    css: ".sdt-x { color: var(--sdt-a, var(--sdt-b, CanvasText)) }",
+    found: false,
+  },
+  {
+    id: "THEME-01",
+    row: "three --sdt-* levels that end in a mix of system colours",
+    css: ".sdt-x { border: 2px dashed var(--sdt-a, var(--sdt-b, var(--sdt-c, color-mix(in srgb, CanvasText 55%, Canvas)))) }",
     found: false,
   },
   {
@@ -438,8 +486,13 @@ const VAR = /^var\(/i;
 function varReads(
   value: string,
   names = "--sdt-[\\w-]+",
-): { name: string; fallback?: string }[] {
-  const found: { name: string; fallback?: string }[] = [];
+): { name: string; fallback?: string; start: number; end: number }[] {
+  const found: {
+    name: string;
+    fallback?: string;
+    start: number;
+    end: number;
+  }[] = [];
   for (const start of value.matchAll(
     new RegExp(`var\\(\\s*(${names})\\s*(,?)`, "gi"),
   )) {
@@ -455,16 +508,29 @@ function varReads(
       fallback: start[2]
         ? value.slice(start.index + start[0].length, end - 1).trim()
         : undefined,
+      start: start.index,
+      end,
     });
   }
   return found;
 }
 
-/** The value a fallback ends in, following a var() of any name to its own fallback; undefined where one has none. */
-function lastFallback(fallback: string | undefined): string | undefined {
+/**
+ * The value a fallback ends in, following a var() of a name `names` matches to its own fallback; undefined where one
+ * has none, or reads a name `names` does not match.
+ */
+function lastFallback(
+  fallback: string | undefined,
+  names = "--[\\w-]+",
+): string | undefined {
   let last = fallback;
-  while (last !== undefined && VAR.test(last))
-    last = varReads(last, "--[\\w-]+")[0]?.fallback;
+  while (last !== undefined && VAR.test(last)) {
+    // Only a var() that is the whole value counts: a name `names` skips must not hand on to a later var(), and a
+    // colour written after the var() must not go unread
+    const read = varReads(last, names)[0];
+    last =
+      read?.start === 0 && read.end === last.length ? read.fallback : undefined;
+  }
   return last;
 }
 
@@ -642,8 +708,10 @@ function rawColours(prop: string, value: string): string[] {
       } else if (call[1].toLowerCase() === "var") {
         const comma = call[2].indexOf(",");
         const fallback = comma < 0 ? "" : call[2].slice(comma + 1).trim();
+        // A fallback that reads another --sdt-* property is judged by the value it ends in (as THEME-21's sizes)
         const fine =
-          call[2].trim().startsWith("--sdt-") && systemFallback(fallback);
+          call[2].trim().startsWith("--sdt-") &&
+          systemFallback(lastFallback(fallback, "--sdt-[\\w-]+") ?? "");
         if (
           !fine &&
           (COLOUR_PROPERTY.test(prop) || rawColours(prop, fallback).length)
