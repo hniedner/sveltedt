@@ -3,10 +3,12 @@
 // column's sort button (COL-02), and a screen reader's list of controls says the role with the name. The page's
 // Pagination is a component of its own, after the table's root: its names are not the table's and are not read.
 import { expect, test, type Page } from "./fixture.ts";
+import { settled } from "./reads.ts";
 
 const ROLES =
   "button|link|checkbox|searchbox|textbox|combobox|spinbutton|separator";
-// One line of an ARIA snapshot: `- button "Name"`, or the whole entry quoted when its name holds a colon
+// One line of an ARIA snapshot: `- button "Name"`, or the whole entry in single quotes where YAML needs it (a colon
+// in the name, among others), with each of its own single quotes doubled
 const LINE = new RegExp(`^\\s*- '?(${ROLES}) "((?:[^"\\\\]|\\\\.)*)"`);
 // The names the application gives (selection.name, detailName, the categorical options' labels), which A11Y-44
 // leaves out
@@ -16,7 +18,8 @@ const APPLICATION = /^(Select r\d+|Details for r\d+|K-\d)$/;
 async function controls(page: Page): Promise<string[]> {
   const snapshot = await page.locator("main > .sdt").ariaSnapshot();
   return snapshot.split("\n").flatMap((line) => {
-    const match = LINE.exec(line.replaceAll("''", "'"));
+    const quoted = /^\s*- '/.test(line);
+    const match = LINE.exec(quoted ? line.replaceAll("''", "'") : line);
     if (!match) return [];
     const name = JSON.parse(`"${match[2]}"`) as string;
     return APPLICATION.test(name) ? [] : [`${match[1]} ${name}`];
@@ -51,6 +54,11 @@ async function everything(page: Page): Promise<void> {
     page.getByRole("button", { name: /^Clear filter (Name|Code)/ }),
     "could not check: no two badges",
   ).toHaveCount(2);
+  // The filter empties the live count for A11Y-05's 400 ms: wait for the pager's line it then says (A11Y-53)
+  await expect(page.locator('[aria-live="polite"]:not([role])')).toHaveText(
+    /^Showing .+ of .+ rows?/,
+  );
+  await settled(page);
   await page
     .getByRole("button", { name: /^Details for / })
     .first()
@@ -61,6 +69,9 @@ async function everything(page: Page): Promise<void> {
   await expect(
     page.getByRole("button", { name: /^Details for / }).first(),
   ).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("checkbox", { name: /^Select r/ }).first(),
+  ).toBeChecked();
 }
 
 // @spec("A11Y-44")
@@ -72,6 +83,8 @@ test.describe("A11Y-44, the names the component gives its own controls are uniqu
       "link Skip past table",
       "button Reset table",
       "searchbox Search",
+      "separator Name width",
+      "checkbox Select all rows on this page",
     ]);
   });
 
