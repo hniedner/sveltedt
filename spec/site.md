@@ -1920,7 +1920,7 @@ no axe violation and no policy violation.
   Break that turns it red: a page importing `shiki` instead of a `?highlight` module.
 - Reason: highlighting is a build step (#879); a grammar in the page would cost every visitor its size for a
   colouring that never changes.
-- Layer: static check (vitest, Node, over the real build folder), in GAL-01's test.
+- Layer: static check (vitest, Node, over the real build folder), in `site/gallery.test.ts` beside GAL-01's.
 - Traces: PRD-W10.
 
 **GAL-24** Each highlighted tab of each example page MUST show its code in at least three token colours, each at
@@ -1934,10 +1934,12 @@ least 4.5:1 against the code's surface, on the surface of the scheme in effect.
   | `light`, nothing chosen | light, at least three distinct token colours, each at least 4.5:1 |
   | `dark`, nothing chosen | dark, at least three distinct token colours, each at least 4.5:1 |
   | `light`, "Dark" chosen | dark, at least three distinct token colours, each at least 4.5:1 |
+  | `dark`, "Light" chosen (the staff page only: the rule is the frame's) | light, the same |
 
   On the staff page no policy violation is logged (the styling examples' own rows hold theirs, GAL-08 and the like).
   - Break that turns it red: the tabs given `?raw` text again (one colour).
   - Break that turns it red: `gallery.css` without its `data-scheme="dark"` rule (light code under "Dark" chosen).
+  - Break that turns it red: the media rule without `:not([data-scheme="light"])` (dark code under "Light" chosen).
   - Break that turns it red: the dark theme "github-dark" (its comments 3.05:1).
 - Reason: the issue's first addition (#879); a visitor reads markup faster in colour, a light block on a dark page
   breaks the scheme the visitor chose, and WCAG 1.4.3 holds for code as for any text (PRD-A1). The surface is the

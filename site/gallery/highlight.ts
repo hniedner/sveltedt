@@ -59,6 +59,8 @@ async function highlighted(file: string) {
 
 export const highlight = (): Plugin => ({
   name: "gallery-highlight",
+  // Build only: the plugin reads files itself, outside a dev server's file checks
+  apply: "build",
   enforce: "pre",
   async resolveId(source, importer) {
     if (source.startsWith(PREFIX)) return source;

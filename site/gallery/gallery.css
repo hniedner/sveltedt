@@ -90,24 +90,33 @@ a {
    stylesheet sets as custom properties (a token's own, else the code's, which it inherits); the light theme's, and
    the dark theme's under the styling examples' two conditions. The surface is the themes', so the tokens' contrast
    does not depend on the page's palette. */
-:is(.code, .code span) {
+.code {
   background: var(--shiki-light-bg);
+}
+
+:is(.code, .code span) {
   color: var(--shiki-light);
   font-style: var(--shiki-light-font-style, normal);
   font-weight: var(--shiki-light-font-weight, normal);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-scheme="light"]) :is(.code, .code span) {
+  :root:not([data-scheme="light"]) .code {
     background: var(--shiki-dark-bg);
+  }
+
+  :root:not([data-scheme="light"]) :is(.code, .code span) {
     color: var(--shiki-dark);
     font-style: var(--shiki-dark-font-style, normal);
     font-weight: var(--shiki-dark-font-weight, normal);
   }
 }
 
-:root[data-scheme="dark"] :is(.code, .code span) {
+:root[data-scheme="dark"] .code {
   background: var(--shiki-dark-bg);
+}
+
+:root[data-scheme="dark"] :is(.code, .code span) {
   color: var(--shiki-dark);
   font-style: var(--shiki-dark-font-style, normal);
   font-weight: var(--shiki-dark-font-weight, normal);

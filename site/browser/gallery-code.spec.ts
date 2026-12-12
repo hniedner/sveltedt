@@ -37,27 +37,32 @@ async function readCode(page: Page, name: string) {
 
 // @spec("GAL-24")
 test.describe("GAL-24: each highlighted tab shows its code in token colours at 4.5:1 on the scheme's surface", () => {
+  // A dark browser with "Light" chosen on the staff page only: the rule is the frame's, shared by every page
+  const ROWS = [
+    ["light", undefined],
+    ["dark", undefined],
+    ["light", "Dark"],
+  ] as const;
   for (const [path, tabs] of PAGES)
     for (const [preference, chosen] of [
-      ["light", undefined],
-      ["dark", undefined],
-      ["light", "Dark"],
-    ] as const)
+      ...ROWS,
+      ...(path === STAFF ? ([["dark", "Light"]] as const) : []),
+    ])
       test(`${path}, ${preference} browser${chosen ? `, ${chosen} chosen` : ""}`, async ({
         page,
       }) => {
         await page.emulateMedia({ colorScheme: preference });
         await open(page, path);
-        if (chosen)
+        if (chosen) {
           await page
             .getByRole("combobox", { name: "Colour scheme", exact: true })
             .selectOption({ label: chosen });
-        if (chosen)
           await expect(page.locator("html")).toHaveAttribute(
             "data-scheme",
-            "dark",
+            chosen.toLowerCase(),
           );
-        const dark = preference === "dark" || chosen === "Dark";
+        }
+        const dark = chosen ? chosen === "Dark" : preference === "dark";
         for (const name of tabs) {
           const { background, tokens } = await readCode(page, name);
           expect(
