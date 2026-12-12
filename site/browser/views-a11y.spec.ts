@@ -582,29 +582,47 @@ async function compactOn(page: Page, tokens: string): Promise<void> {
   ).toBe(tokens === "none" ? "4px" : "3px");
 }
 
+// Closes the open dialog with Escape and waits until it is gone, so the next state starts from the page alone
+async function closeDialog(page: Page): Promise<void> {
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("dialog"),
+    "could not check: the dialog did not close",
+  ).toHaveCount(0);
+}
+
+// The states a compact row walks on one page load, each a named step: no dialog, then each dialog and the chooser
+// with Code's line open, each closed before the next. The page load is the rows' cost (one load per state cost 3 to 5
+// minutes per engine in CI, #880)
+const STATES = [...DIALOGS, CODE_LINE] as const;
+const openState = (page: Page, name: (typeof STATES)[number]) =>
+  name === CODE_LINE ? codeLine(page) : openDialog(page, name);
+
 // @spec("THEME-22")
 test.describe("THEME-22: in the compact view every pointer target is at least 24 by 24 CSS px", () => {
   for (const tokens of SETS)
     for (const [view, use, open] of [
-      ["default", DEFAULT, [undefined, ...DIALOGS, CODE_LINE]],
-      ["320", NARROW, [undefined]],
+      ["default", DEFAULT, STATES],
+      ["320", NARROW, []],
     ] as const)
       test.describe(`the ${tokens} set, the ${view} view`, () => {
         test.use(use);
-        for (const name of open)
-          test(
-            name ? `${name}: its controls` : "no dialog",
-            async ({ page }) => {
-              await start(page, `?${compact(tokens)}`);
-              await compactOn(page, tokens);
-              const scope = !name
-                ? page.locator(".sdt")
-                : name === CODE_LINE
-                  ? await codeLine(page)
-                  : await openDialog(page, name);
-              expect(small(await sizes(scope))).toEqual([]);
-            },
-          );
+        test("no dialog, then each dialog open: their controls", async ({
+          page,
+        }) => {
+          await start(page, `?${compact(tokens)}`);
+          await compactOn(page, tokens);
+          await test.step("no dialog", async () => {
+            expect(small(await sizes(page.locator(".sdt")))).toEqual([]);
+          });
+          for (const name of open)
+            await test.step(`${name}: its controls`, async () => {
+              expect(small(await sizes(await openState(page, name)))).toEqual(
+                [],
+              );
+              await closeDialog(page);
+            });
+        });
       });
 });
 
@@ -626,19 +644,22 @@ test.describe("THEME-42: in the compact view the clipping check passes in the zo
           if (spacing) await expectSpacing(page, "thead tr > :nth-child(3)");
           expectClear(await clipping(page));
         });
-        for (const name of [undefined, ...DIALOGS, CODE_LINE] as const)
-          test(
-            name ? `${name} open` : "two filters applied",
-            async ({ page }) => {
-              await start(page, `?${compact(tokens)}${spacing}`);
-              await compactOn(page, tokens);
-              if (spacing) await expectSpacing(page);
-              if (!name) await withBadges(page);
-              else if (name === CODE_LINE) await codeLine(page);
-              else await openDialog(page, name);
-              if (!name && view === "320") await scrollsSideways(page);
-              expectClear(await clipping(page), name !== undefined);
-            },
-          );
+        // The filters last: they change the rows, and each dialog is checked on the page as loaded
+        test("each dialog open, then two filters applied", async ({ page }) => {
+          await start(page, `?${compact(tokens)}${spacing}`);
+          await compactOn(page, tokens);
+          if (spacing) await expectSpacing(page);
+          for (const name of STATES)
+            await test.step(`${name} open`, async () => {
+              await openState(page, name);
+              expectClear(await clipping(page), true);
+              await closeDialog(page);
+            });
+          await test.step("two filters applied", async () => {
+            await withBadges(page);
+            if (view === "320") await scrollsSideways(page);
+            expectClear(await clipping(page));
+          });
+        });
       });
 });
