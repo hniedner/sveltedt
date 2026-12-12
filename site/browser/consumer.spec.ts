@@ -572,7 +572,7 @@ test("CON-51: the production first-page page shows the server load's first page,
 // CON-51's held scripts cannot show the HTML a second time.) The page is opened as http://localhost, the server's
 // ORIGIN, where SvelteKit sets the visitor cookie without `secure`: CI's WebKit sent a secure cookie back with no post
 // to http://127.0.0.1, so each got 401
-const APP = "http://localhost:4174";
+const APP = PROD.replace("127.0.0.1", "localhost");
 const STATE = "/column-state/state";
 const headerRow = (page: Page) =>
   page.getByRole("table", { name: "Orders" }).getByRole("columnheader");
