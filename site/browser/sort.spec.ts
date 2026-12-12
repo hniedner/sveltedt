@@ -46,6 +46,10 @@ async function start(
   await page.goto(path);
   await set(page, { sort: parse(order) });
   await expect(button(page, "Name")).toBeVisible();
+  // A new sort empties the live count for A11Y-05's 400 ms: wait for it, so a test's first reading is the settled page
+  const count = page.locator('[aria-live="polite"]:not([role])');
+  if (order !== "") await expect(count).toHaveText("");
+  await expect(count).toHaveText(/rows? displayed$/);
 }
 
 // A frame later, so a second emit of the same press would have arrived

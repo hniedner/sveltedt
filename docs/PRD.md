@@ -125,6 +125,9 @@
   Amended by the owner on 2026-12-09 ("as long as we get it done and not loose the exisitng work we can finsih testing
   later at the end"): PRD-A5's NVDA with Firefox is not driven in CI until the last milestone before 1.0.0; its job
   stays runnable by hand and nothing of it is removed.
+  Amended on 2026-12-10, carrying out the owner's direction on #816 ("a find field above the list from the same column
+  count as FILT-52"), its details agreed with the advisor: PRD-B10's chooser shows a find field over 10 entries, and
+  PRD-A4 names its "No columns match." status (#827).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -335,6 +338,8 @@ renders an alert instead.
 #### PRD-B10
 
 A built-in column chooser shows and hides columns, cannot hide the last one, and keeps hidden columns' sort and filter.
+With more than 10 columns it shows a find field above its list that narrows the columns shown, as a filter's find
+field narrows its options (B29).
 
 - **Reason:** A view change must not cost a query or drop criteria.
 - **Priority:** must
@@ -578,8 +583,8 @@ source's (PRD-B21). A placeholder text for the field is a prop too, with none by
 The pager shows an information line from the offset, the number of rows given, the total (the filtered count) and, when
 given, the unfiltered total: "Showing 1 to 10 of 57 rows", "Showing 0 to 0 of 0 rows" for a total of 0, and, when the
 application also passes the unfiltered total and it differs, "(filtered from 1,000 total rows)" after it; its words are
-props (PRD-I1) and its numbers go through PRD-I2. It is visible text, not a status message: the row count of PRD-A4
-stays the announcement.
+props (PRD-I1) and its numbers go through PRD-I2. The pager's line is visible text and no live region; the table
+announces the same words (PRD-A4).
 
 - **Reason:** DataTables' default layout shows it (`info`, `language.info`; READ 2026-11-17); a user reads where they
   are and how many rows matched.
@@ -711,11 +716,13 @@ sets `overflow-anchor: none`.
 
 #### PRD-A4
 
-Status messages from inside the component: loading in a polite status, failure in an alert, the row count in a polite
-region whose node is empty while status is not ready or busy, each column move announced, the still-loading text once,
-when the progress indicator shows it (B22), the stopped text once when `status` becomes `stopped` (B24), and "No options
-match." in a polite status inside a filter dialog while its find field matches no option (B29); each change to `failed`
-is announced, a failure after a retry included.
+Status messages from inside the component: loading in a polite status, failure in an alert, the rows shown in a polite
+region whose node is empty while status is not ready or busy (the position and total of the rows shown ('Showing 11 to
+20 of 57 rows'), or the row count where the table is given no position), each column move announced, the still-loading
+text once, when the progress indicator shows it (B22), the stopped text once when `status` becomes `stopped` (B24),
+"No options match." in a polite status inside a filter dialog while its find field matches no option (B29), and "No
+columns match." in one inside the column chooser while its find field matches no column (B10); each change to
+`failed` is announced, a failure after a retry included.
 
 - **Reason:** WCAG 4.1.3.
 - **Priority:** must

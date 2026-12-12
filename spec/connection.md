@@ -37,7 +37,7 @@
   `{ id, direction }`, lead first (default `[]`); `filters` the applied filter of each column id (default `{}`);
   `search` the global search text (default `""`); `offset` (default 0) and `limit` (required) the pager's.
 - **What it returns:** `{ table, pager, query, reload }`. `table` holds `rows`, `status`, `busy`, `sort`, `filters`,
-  `search`, `onsort`, `onfilters`, `onreset`, `onsearch`, `oncancel` and `onretry`
+  `search`, `pageInfo` (CONN-55), `onsort`, `onfilters`, `onreset`, `onsearch`, `oncancel` and `onretry`
   (section 3); `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and `onsize`, or is `undefined`
   (CONN-25); `query` reads the current query. A column id is "served" when a map entry's `id` is that id; the first such
   entry serves it. A sort entry without an `id` is served by no entry. The "decimal text" of a number is its digits
@@ -1094,6 +1094,17 @@ at mount, with an `Error` naming the field, and `reload()` refuses it again.
 - Layer: component; the server render row server render, then hydration.
 - Traces: PRD-B20.
 
+**CONN-55** `table.pageInfo` MUST hold `pager`'s `offset`, `limit`, `total` and `unfilteredTotal`, and be `undefined`
+while `pager` is.
+- Example (in order, each intent answered with A1; offset, limit, total, unfilteredTotal): mount `undefined`; A1 0, 10,
+  57, 1000; `pager.onpage(10)` 10, 10, 57, 1000; `pager.onsize(25)` 0, 25; `table.onsort([code desc])`, then
+  `pager.onpage(25)` and `table.onsearch('beta')`, then `pager.onpage(25)` and a text filter on Name: each 0, 25;
+  `query = { ...query, offset: 50 }` 50, 25. A1 shown, then `pager.onpage(10)` answered: the live count reads "Showing
+  11 to 20 of 57 rows (filtered from 1,000 total rows)" (A11Y-53).
+- Reason: a table spread from the helper's props says where its rows stand, as its pager does (A11Y-53).
+- Layer: component.
+- Traces: PRD-B20.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1153,12 +1164,13 @@ at mount, with an `Error` naming the field, and `reload()` refuses it again.
 | CONN-52 | PRD-B20 |
 | CONN-53 | PRD-B20 |
 | CONN-54 | PRD-B20 |
+| CONN-55 | PRD-B20 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-54 | in part: the export path is PKG-01 of `spec/package.md` |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-55 | in part: the export path is PKG-01 of `spec/package.md` |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |

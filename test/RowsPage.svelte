@@ -16,7 +16,9 @@
     }));
   const rows = make("r");
   const fresh = make("n");
+  // A row header first, so hydration also meets a body cell that is a th (THEME-67); the id is each row's last td
   const columns: DataTableColumn<Item>[] = [
+    { id: "key", label: "Key", value: ({ row }) => row.id, rowHeader: true },
     { id: "id", label: "Id", value: ({ row }) => row.id },
   ];
 </script>

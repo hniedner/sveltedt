@@ -79,7 +79,7 @@ test("a row without a phrase, with text outside backticks, with another cell cou
   );
   assert.throws(
     () => readTasks(table({ N19: "" })),
-    /the table has N1,.*N18, the test drives/,
+    /the table has N1,.*N18,N20,N21, the test drives/,
   );
 });
 test("a phrase matches on word boundaries only, with its punctuation as written", () => {

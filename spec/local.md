@@ -723,8 +723,8 @@ answers each change at once, through `createLocalQuery`, with the props of `Data
 reads `columns`, `locale` and `query` once, at creation; `onerror` at each failure. `rows` is a function returning the list:
 the wrapper calls it at creation and again whenever what it reads changes, before the page updates; a page whose rows
 come from a `load` function or a prop passes `() => data.rows`. It returns `{ table, pager }`: `table` holds `rows`,
-`status`, `busy`, `searchDelay`, `sort`, `filters`, `search` and the intents `onsort`, `onfilters`, `onsearch` and
-`onreset`; `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and
+`status`, `busy`, `searchDelay`, `sort`, `filters`, `search`, `pageInfo` (LOCAL-57) and the intents `onsort`,
+`onfilters`, `onsearch` and `onreset`; `pager` holds `offset`, `limit`, `total`, `unfilteredTotal`, `onpage` and
 `onsize`, or is `undefined`; and `query`, which reads the query held and takes a written one (LOCAL-52 to
 LOCAL-56). A **failure** is anything `createLocalQuery` or `rows` throws.
 
@@ -744,7 +744,7 @@ LOCAL-56). A **failure** is anything `createLocalQuery` or `rows` throws.
 and `pager` the query's `offset` and `limit` with the answer's `total` and `unfilteredTotal`; `table` has no `oncancel`
 and no `onretry`.
 - Examples: R, `{ limit: 10 }`: rows r0 to r9, the first of them R's first object (`===`), "Showing 1 to 10 of 25 rows",
-  the live count "10 rows displayed", no "Cancel" or "Try again" button; `{ limit: 10, offset: undefined }`, then the
+  the live count the same line, no "Cancel" or "Try again" button; `{ limit: 10, offset: undefined }`, then the
   page size 25: rows r0 to r24, "Showing 1 to 25 of 25 rows"; with `{ sort: [{ id: 'id', direction: 'desc' }], search:
   'r1', limit: 5 }`: rows r19 to r15, "Showing 1 to 5 of 11 rows (filtered from 25 total rows)", the search field
   holding "r1".
@@ -789,10 +789,10 @@ holding the first row shown; a reset restores the initial sort and clears the fi
   the query function's: each column at most once), as the connection helper's does for its own (CONN-54, which takes
   a sort naming a column twice). Stated limit, as the connection helper's: an initial sort of its type that the rows
   cannot answer (an id the map lacks, a column no sort orders) is restored by a reset and refused again.
-  On "page 2" the live count reads "10 rows displayed" before and after; so it does from R's first page, `{ limit: 10
-  }`, for the search "r1" and for the text filter id "r1" (each: r1 and r10 to r18, "Showing 1 to 10 of 11 rows
-  (filtered from 25 total rows)"). A page change, search or filter that keeps the count is not announced (A11Y-05
-  announces the count, not the page; the source never sets `busy`). Stated limit, in `docs/features.md`.
+  On "page 2" the live count empties at once and reads "Showing 11 to 20 of 25 rows" 400 ms later: the probe spreads
+  `table`, which gives `pageInfo` (LOCAL-57, A11Y-53), so a page change that keeps the count is announced too. From
+  R's first page, `{ limit: 10 }`, the search "r1" and the text filter id "r1" (each: r1 and r10 to r18, "Showing 1
+  to 10 of 11 rows (filtered from 25 total rows)") empty the live count at once and show that line 400 ms later.
 - Reason: one set of query rules for every helper (PRD-B21: "the same table props, pager props and query").
 - Layer: component.
 - Traces: PRD-B21.
@@ -895,7 +895,7 @@ source's and shows no pager until they arrive, MUST show the loading state, then
   it passes `status={fetched === 'done' ? source.table.status : fetched}`, where `fetched` is `'loading'`, then
   `'done'` or `'failed'`, and renders `Pagination` only once `fetched` is `'done'`. Before `load` settles: "Loading
   data…" in the status element, an empty live count, no row and no pager. `load` resolves with R: rows r0 to r9,
-  "Showing 1 to 10 of 25 rows", the live count "10 rows displayed". `load` rejects: the failed notice, an empty live
+  "Showing 1 to 10 of 25 rows", the live count the same line. `load` rejects: the failed notice, an empty live
   count, no pager and no "Try again" button. `onerror` never called.
 - Reason: the source answers the rows it is given at once, so an empty list is an empty, ready table; the page knows
   that its rows are still on their way (PRD-B21). This is the pattern of the guide `docs/guides/local-rows.md`; a `rows`
@@ -1034,6 +1034,15 @@ names each column at most once), no query equals it.
   r24 to r15.
 - Reason: a page that writes its query from the address bar in an effect would otherwise write its stale query back
   over each sort, filter or page the user asks for.
+- Layer: component.
+- Traces: PRD-B21.
+
+**LOCAL-57** `table.pageInfo` MUST hold `pager`'s `offset`, `limit`, `total` and `unfilteredTotal`, and be
+`undefined` while `pager` is.
+- Example (from R, `{ limit: 10 }`, in order; offset, limit, total, unfilteredTotal): creation 0, 10, 25, 25; page 3
+  20, 10, 25, 25; size 25 0, 25, 25, 25; sort id descending the same; search "r1" 0, 25, 11, 25; text filter id "r19"
+  0, 25, 1, 25; `query = { limit: 5, offset: 5 }` 5, 5, 25, 25; then `rows` throws: `undefined`.
+- Reason: a table spread from the source's props says where its rows stand, as its pager does (A11Y-53).
 - Layer: component.
 - Traces: PRD-B21.
 
@@ -1214,12 +1223,13 @@ of those that pass.
 | LOCAL-54 | PRD-B21 |
 | LOCAL-55 | PRD-B21 |
 | LOCAL-56 | PRD-B21 |
+| LOCAL-57 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-56 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-57 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23 | in part: the search field is `spec/table.md`'s |

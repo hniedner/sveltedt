@@ -153,7 +153,11 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   `oncolumnstate`, the button "Columns" opens the column chooser, a dialog with a checkbox per column (the last shown
   column cannot be hidden) and, on each entry's line, icon buttons named "Move earlier", "Move later" and "More
   actions", the last opening a line with "Move to start" and "Move to end" and, while the columns are resizable,
-  "Narrower" and "Wider"; each header cell holds a grip that takes mouse, pen and touch drags to reorder. With
+  "Narrower" and "Wider". With more than 10 columns, hidden ones included, a find field "Find columns" above the
+  entries narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
+  columns match." when none does (in a status region), and is empty again when the chooser reopens; a box or move
+  pressed while it narrows acts on all columns, and a move is announced with the column's place among all of them.
+  Each header cell holds a grip that takes mouse, pen and touch drags to reorder. With
   `widths` the columns are resizable: each header cell ends with a separator, a Tab stop that Left and Right move in
   steps of 10 px, Home and End to the narrowest (50 px) and the widest (1000 px), and that takes a drag; the
   chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way with one press and a way
@@ -249,8 +253,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   sort, filter, search and page change at once, in the browser and for the server-rendered first page; its query
   function, `createLocalQuery` from `@coding_doc/sveltedt/query`, answers the same query in plain Node. Text sorts by
   a collator for the given locale, and the search is DataTables' smart search. The test site's local page
-  (`/local.html`) sorts, searches and filters its items with it, proved in Chromium, Firefox and WebKit. Limit: a page
-  change, search or filter that keeps the number of rows on the page is not announced (LOCAL-35). Its
+  (`/local.html`) sorts, searches and filters its items with it, proved in Chromium, Firefox and WebKit. Its
   options, failures and server use are in [Rows the application holds](guides/local-rows.md);
 - column footers: a column's `footer`, text (shown as text, never as HTML) or a snippet given `{ column }`; while a
   shown column has a non-empty one, the table ends with one footer row, a `tfoot` of `td` cells, each under its

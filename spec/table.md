@@ -238,6 +238,7 @@ cannot be shown.") instead of the table.
   | a column's `cell` is given and is not a snippet (the text "name"), and it has no `value` function | `columnContentMissing` | "A column has no value and no cell: columns[i]." |
   | `status` is a value outside its type (the text "done", `null`) | `statusUnknown` | "Table status is not known." |
   | `rows` is not an array (left out), with `status 'ready'` | `rowsNotList` | "Table has no list of rows." |
+  | `pageInfo` is given (neither `null` nor `undefined`) and is not an object, or its `total` or `offset` is not a count (a safe whole number of 0 or more, as PAGE-16), its `limit` is not a count above 0, or its `unfilteredTotal` is given (neither `null` nor `undefined`) and is not a count | `pageInfoInvalid` | "The page position is not valid." |
   | a row id is empty | `rowIdEmpty` | "A row id is empty: rows[i]." |
   | two rows share an id | `rowIdDuplicate` | "Two rows share an id: rows[i] and rows[j]." |
   | two rows share an id in its text form (the number 1 and the string "1") | `rowIdDuplicate` | "Two rows share an id: rows[i] and rows[j]." |
@@ -254,6 +255,14 @@ cannot be shown.") instead of the table.
   STATE-22).
 
   `status` left out or given as `undefined` takes its default, `'ready'`, and is no fault.
+
+  `pageInfo` left out or given as `null` or `undefined` is no fault, and keys beside its four (the pager's `onpage`,
+  `onsize` and `sizes`) are not read: `{ offset: 10, limit: 10, total: 57, unfilteredTotal: 100 }`, the same with those
+  three keys, the first page of an empty answer `{ offset: 0, limit: 10, total: 0 }`, `unfilteredTotal` given as
+  `null`, and `pageInfo` given as `null` or `undefined` each show the table and no alert. It is checked in every
+  `status`, after `rowsNotList` and before the row ids: with `rows` left out as well it is `rowsNotList`, with an
+  empty row id as well it is `pageInfoInvalid`. The checks are the pager's own (PAGE-16), so the test runs one row per
+  check: `total` -1, `offset` 0.5, `limit` 0, `unfilteredTotal` -1, and the text "Showing 1 to 10".
 
   A column with a `value` function or a `cell` snippet is valid when its other one is given and is not a function:
   it renders by RND-08 or RND-02 (a `value` function beside `cell` the text "name" shows the value's text; a `cell`
@@ -935,7 +944,8 @@ snippet's controls, then the region while it is a stop, then the controls in the
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3.
 
-**A11Y-05** A polite live region MUST state the row count exactly when `status` is `ready` and `busy` is false.
+**A11Y-05** A polite live region MUST state the row count exactly when `status` is `ready`, `busy` is false and,
+after mount, 400 ms have passed since the last change of the query or the end of a load.
 - Examples (the test runs every row; in every row the live region is in the document, so a later count is
   announced; a `failed` row is also the "no count" of PRD-B15):
 
@@ -948,9 +958,72 @@ snippet's controls, then the region while it is a stop, then the controls in the
   | `loading` | false | 2 | empty |
   | `failed` | false | 0 | empty |
 
-- Reason: a count announced while the next answer is on its way, or after a failure, would be wrong.
+  At mount, and in the server render, the count is there at once and no timer runs, so nothing is spoken on a page
+  load. After mount, each of these empties it at once and restarts a 400 ms delay, after which it shows the count of
+  the rows then given: `sort`, `filters` or `search` changing in value (a new object with the same values is no
+  change), `busy` turning false, `status` turning `ready`, and the count's own text changing while no delay runs (rows
+  given with another count; inside a delay the end of that delay shows it; where `pageInfo` is given, A11Y-53 holds
+  the count empty instead). Examples, from `status 'ready'` and two
+  rows: a sort change empties the count, which is still empty at 399 ms and "2 rows displayed" at 400 ms; a sort,
+  a filter and a search change 100 ms apart are spoken once, 400 ms after the search; `sort` rerendered as a new
+  object with the same entries changes nothing in the region; rows replaced by three empty it and show "3 rows
+  displayed" 400 ms later; after a sort, three rows given 300 ms later show 100 ms after that; a sort and `busy` true
+  together, then three rows and `busy` false at 700 ms: "3 rows displayed" at 1100 ms and no other text in between;
+  `busy` true again inside the delay keeps it empty and restarts the delay when it ends; an unmount inside the delay
+  leaves no timer; the new count is never written to the region before its delay ends. A fault that clears (invalid
+  input made valid) shows the count again at once, with no timer, even when the query or the rows changed meanwhile.
+  Stated limits: a consumer that loads without setting `busy` changes the query props at the press, so the delay may
+  end before the answer: the old count is spoken and the new one, if its number is the same, never is (the `busy`
+  doc says to set it while an answer is on its way). Rows that arrive later without `status 'loading'` are a change
+  of the count's text, spoken only when the number changes (where `pageInfo` is given, not spoken: A11Y-53).
+- Reason: a count announced while the next answer is on its way, or after a failure, would be wrong. A change the
+  user asked for is answered by the count again, even when the number stays the same (emptying the region, then
+  filling it, makes the same text a new announcement), while a page load says nothing. 400 ms is the table's own
+  `searchDelay` default, so an answer from a local source is spoken as late as one from a server at no latency, and
+  quick steps (typing, a sort pressed twice) are spoken once.
 - Layer: component.
 - Traces: PRD-A4, PRD-B15.
+
+**A11Y-53** Where `pageInfo` is given, the live count of A11Y-05 MUST say the pager's information line for its four
+numbers (PAGE-37, PAGE-38) in place of the row count, a change of `pageInfo.offset` or `pageInfo.limit` in value
+MUST be a change of the query as A11Y-05 counts one, and a change of the line's text while no delay runs MUST empty
+the count until the next change of the query or end of a load, with no delay of its own.
+- Examples (the test runs every row; `status 'ready'`, ten rows unless named):
+
+  | `pageInfo` (offset, limit, total, unfilteredTotal) | Rows | Live count |
+  |---|---|---|
+  | 0, 10, 57, and 57 or not given | 10 | "Showing 1 to 10 of 57 rows" |
+  | 0, 10, 57, 100 | 10 | "Showing 1 to 10 of 57 rows (filtered from 100 total rows)" |
+  | 0, 10, 0 | 0 | "Showing 0 to 0 of 0 rows" |
+  | 0, 10, 0, 25 | 0 | "Showing 0 to 0 of 0 rows (filtered from 25 total rows)" |
+  | 60, 10, 57 (past the end, PAGE-25) | 0 | "Showing 0 to 0 of 57 rows" |
+  | null or not given | 10 | "10 rows displayed" |
+  | 10, 10, 57, with the pager's other keys (`onpage`, `onsize`, `sizes` [25], `label` "") | 10 | "Showing 11 to 20 of 57 rows", no fault |
+
+  At mount the line is there at once, with no timer. The offset going from 60 to 70 (past the end, the same line)
+  empties it until 400 ms, then "Showing 0 to 0 of 57 rows" again; the limit going from 10 to 25 with total 5
+  likewise; the offset changing 300 ms into a sort's delay restarts it; while `status` is `loading` or `busy` is true
+  the region is empty, and the line comes 400 ms after the answer; a new `pageInfo` object with the same values
+  changes nothing; a sort that keeps the line says it again. For the rows past the end and the empty filtered one, the line
+  equals the one a `Pagination` with the default words shows for the same numbers. The total going from 57 to 58 with
+  no change of the query empties the count, which is still empty 2 seconds later; a sort then says "Showing 1 to 10 of
+  58 rows" 400 ms after it; a filter, a search, a page change, `busy` true then false, or `status` `loading` then
+  `ready` ends that hold the same way, `pageInfo` taken away gives "10 rows displayed" 400 ms later, and the hold
+  runs no timer, so an unmount inside it leaves none. Twelve rows given in place of ten, then the total 58, start no timer. A fault that clears
+  after such a change says the line at once, with no timer. The total going to 58 300 ms into a sort's delay is said
+  at the delay's end, "Showing 1 to 10 of 58 rows" at 400 ms.
+  Stated limits: a control the application keeps outside the table's query (a category select, a date range that
+  narrows the rows before the source) changes the total with no change of the query, so nothing is spoken; writing it
+  through the table's search or filters, or setting `busy` while its answer loads, makes it a change A11Y-05 counts.
+  A consumer that answers a query change later than 400 ms without setting `busy` has the old line spoken and the new
+  one held empty, as the `busy` doc warns: a sort, then the total 58 at 700 ms, says "Showing 1 to 10 of 57 rows" at
+  400 ms and then nothing. `messages` that change the line's words with no change of the query hold it empty too.
+- Reason: PRD-A4 asks for the answer to the user's change: on a paged table, where the rows stand, as the pager's line
+  shows it (one function builds both). Sources build a new `pageInfo` on each read, so values are compared. A total
+  that changes by itself (rows pushed or polled) is no answer to the user, and speaking each tick would make the count
+  a feed; emptying it keeps an outdated line from being read back.
+- Layer: component.
+- Traces: PRD-A4, PRD-B26.
 
 **A11Y-14** The loading message MUST be inside a polite live region that was in the document before `status` became
 `loading`.
@@ -3024,9 +3097,8 @@ within the pager has `aria-live` or the role `status`, `alert` or `log`.
 - Example: `offset 0, limit 10, total 57`, then `offset 10`: the line reads "Showing 11 to 20 of 57 rows", and the
   element holding it and its ancestors up to the pager's `nav` have none of those attributes or roles.
 - Reason: the table's live count (A11Y-05) is the one announcement of a new page; the line would say it a second
-  time (PRD-B26, PRD-A4). That holds for a source that sets `busy` while a page loads, as the connection helper does,
-  so the count is said again after each load; the local data source never sets it, so a page change that keeps the
-  count is not announced (LOCAL-35, a stated limit in `docs/features.md`).
+  time (PRD-B26, PRD-A4). A table given `pageInfo`, as both data sources give it (LOCAL-57, CONN-55), says this
+  same line after each change of the page or the page size (A11Y-53).
 - Layer: component.
 - Traces: PRD-B26, PRD-A4.
 
@@ -3148,6 +3220,8 @@ receives that number.
   | `info` | `{ first: 1, last: 1, total: 1 }` | "Showing 1 to 1 of 1 row" | PAGE-37 |
   | `infoFiltered` | 1000 | "(filtered from 1,000 total rows)" | PAGE-38 |
   | `infoFiltered` | 1 | "(filtered from 1 total row)" | PAGE-38 |
+  | `info` | `{ first: 1001, last: 1010, total: 12345 }` | "Showing 1,001 to 1,010 of 12,345 rows" | A11Y-53 (the table) |
+  | `infoFiltered` | 1000 | "(filtered from 1,000 total rows)" | A11Y-53 (the table) |
 
   The defaults group digits the English way whatever the runtime's default locale: the test calls each row's default
   function once more, directly and without mounting, in a process started with a German default locale (`LANG` and
@@ -3157,6 +3231,18 @@ receives that number.
 - Reason: digits, grouping and plural forms differ by language (PRD-I2).
 - Layer: component.
 - Traces: PRD-I2, PRD-I1, PRD-B26.
+
+**I18N-04** The table's live count MUST build the pager's line of A11Y-53 from its own `messages.info` and
+`messages.infoFiltered`, the keys and English defaults of the pager's, so one `messages` object given to both
+components says the same line in both.
+- Examples: `messages` with `info` giving "Zeilen 11 bis 20 von 57" and `infoFiltered` giving "(gefiltert aus 100)",
+  `pageInfo` 10, 10, 57, 100: the live count says "Zeilen 11 bis 20 von 57 (gefiltert aus 100)", and a `Pagination`
+  given the same `messages` and numbers shows the same text.
+- Reason: the table speaks what the pager shows (A11Y-53), so a translated pager needs the same words in the table;
+  the shared keys let one object serve both (PRD-I1). Nothing checks that both are given: a table without them says
+  the English line beside a translated pager.
+- Layer: component.
+- Traces: PRD-I1, PRD-A4.
 
 ## 11. Filters: the fields and what they emit (FILT, milestone 4)
 
@@ -4181,6 +4267,7 @@ form the table sits in (the Enter that ends a composition is the input method's,
   | "Find Kind options", in Kind's open dialog (FILT-52) | 0 | none |
   | the checkbox "Active", in Status's open dialog | 0 | none |
   | the checkbox "Name", in the open column chooser (section 12) | 0 | none |
+  | "Find columns", in the open column chooser with `many` 8 (COL-44) | 0 | none |
 
   Enter in a text field of the application in the same form submits it once: the engine submits on Enter there.
 - Reason: Enter in a search box applies the search (FILT-41), and in a filter dialog it acts on the dialog; submitting
@@ -4287,9 +4374,10 @@ document order.
 - Layer: component.
 - Traces: PRD-B10, PRD-A3.
 
-**COL-26** A press on "Columns" MUST open one dialog named "Columns" and move focus to its first checkbox.
-- Example: press "Columns": one element with role `dialog` and name "Columns" is open, "Columns" has
-  `aria-expanded="true"`, and focus is on the checkbox "Name".
+**COL-26** A press on "Columns" MUST open one dialog named "Columns" and move focus to its first field.
+- Examples (the test runs every row): press "Columns": one element with role `dialog` and name "Columns" is open,
+  "Columns" has `aria-expanded="true"`, and focus is on the checkbox "Name"; with `many` 8 (COL-44), focus is on
+  "Find columns", as FILT-12's on "Find Kind options".
 - Reason: a screen reader says where the user is, and keyboard users land where they act (PRD-A1).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B10, PRD-A1.
@@ -4623,6 +4711,8 @@ the code the examples below list.
   | Message | English default | Shown by |
   |---|---|---|
   | `columns` | "Columns", the button and its dialog | COL-24, COL-26 |
+  | `findColumns` | "Find columns" | COL-44 |
+  | `noColumns` | "No columns match." | COL-46 |
   | `hiddenColumn` (a function of the label) | "Code (hidden column)" for "Code" | FILT-23, SORT-08 |
   | `sortSummary` (a function of `{ entries }`, the order's entries, the lead first, each `{ id, direction, label, displayLabel, hidden }`) | "Sort: Code (hidden column) ascending, then Name descending" | SORT-08 |
 
@@ -4634,6 +4724,78 @@ the code the examples below list.
 - Reason: consumers translate and reword without forking the component (PRD-I1).
 - Layer: real browser (Chromium, Firefox, WebKit), since the dialog's name is among the words.
 - Traces: PRD-I1.
+
+### The chooser's find field (#827)
+
+In these statements `many` is the number of columns "Extra 1", "Extra 2", ... (ids `extra-1`, `extra-2`, ...), with
+no sort or filter, given after Date, so `many` 8 gives 11 columns: Name, Code, Date and Extra 1 to Extra 8.
+
+**COL-44** The column chooser MUST show the find field "Find columns" above its first entry exactly while it lists
+more than 10 entries, one per given column (COL-02), those of hidden columns included.
+- Examples (the test runs every row; press "Columns"):
+
+  | Columns | Find field |
+  |---|---|
+  | Name, Code and Date | none |
+  | `many` 7: 10 columns | none |
+  | `many` 8: 11 columns | "Find columns", before the checkbox "Name" in document order |
+  | `many` 8, `hidden` `['code', 'date', 'extra-1']` | "Find columns": a hidden column's entry counts |
+
+- Reason: a long list needs a way to reach an entry and a short one needs none, as for a filter's options (FILT-52);
+  the count is FILT-52's (the owner's direction on #816, 2026-12-10: "a find field above the list from the same column
+  count as FILT-52"). It counts the entries the chooser lists, so the field does not come and go as boxes are pressed
+  (agreed with the advisor, 2026-12-10). Practice: MUI X's columns panel and AG Grid's columns tool panel offer a
+  column search (FETCHED 2026-12-10); neither page states a count.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B10, PRD-A1.
+
+**COL-45** Typing in the chooser's find field MUST narrow the entries shown to those whose column label contains the
+text, ignoring case, an entry's open line (COL-41) shown with it, and MUST NOT emit anything, change a box, the order
+or the open line; the text MUST be dropped when the chooser closes, and MUST hide no entry while the field is not
+shown (the columns dropping to 10 with the chooser open). Every box, move and width button acts on all columns: a move
+goes to the place of COL-08 in the whole order and is announced with the position among all of them (COL-12).
+- Examples (the test runs every row; `many` 8; press "Columns", then the steps; "Find columns" holds the text):
+
+  | Steps | Entries shown | Also |
+  |---|---|---|
+  | type "extra 1" | Extra 1 only | no callback called |
+  | type "NAME" | Name only | no callback called |
+  | type "a" | all but Code | no callback called |
+  | press the checkbox "Code" (Code hidden, the state follows); type "a", then clear the field | all 11, Code's box unchecked | one `oncolumnstate` call, the press's |
+  | press "More actions Code", type "name", then clear the field | Name only, Code's line gone with its entry; then all 11, Code's line open ("More actions Code" has `aria-expanded="true"`, "Move to start Code" shown) | no callback called after the press |
+  | type "extra 1", press Escape, press "Columns" | all 11, and the field is empty | no callback called |
+  | type "date", press the checkbox "Date" (the state follows) | Date only, its box unchecked | one `oncolumnstate` call: `{ hidden: ['date'] }` |
+  | type "extra 1", press "Move earlier Extra 1" (the state follows) | Extra 1 only | one `oncolumnstate` call whose `order` begins `['name', 'code', 'extra-1', 'date', 'extra-2']`; the status region holds "Extra 1 moved to position 3 of 11"; focus is on "Move earlier Extra 1" |
+
+  In the last row "Move earlier Extra 1" has no `aria-disabled` before the press: Extra 1 is the first entry shown but
+  the fourth column.
+- Reason: the field helps the user reach an entry; it is no view of its own, and its text goes with the chooser, as a
+  filter's find field (FILT-18). A move among the shown entries only would jump several places in the real order, so
+  moves keep the whole order; a step past an entry the text hides changes nothing on screen, which is not a defect: the
+  announcement gives the real position, and focus stays on the button (COL-11) (agreed with the advisor, 2026-12-10).
+- Layer: real browser (Chromium, Firefox, WebKit); the columns dropping to 10 with text typed by component test, as the
+  test page cannot change its columns while the chooser is open.
+- Traces: PRD-B10, PRD-B11, PRD-A1.
+
+**COL-46** While the chooser's find field matches no entry, the chooser MUST say so in a status message: the text "No
+columns match." inside an element with role `status` that is in the chooser whenever the field is, and is empty while
+an entry is shown. axe MUST find no serious or critical violation in the chooser with the field shown.
+- Examples (the test runs every row; `many` 8; press "Columns", then the steps):
+
+  | Steps | The chooser's element with role `status` |
+  |---|---|
+  | none | there, empty |
+  | type "a" | there, empty (entries shown) |
+  | type "xyz" | the same element, holding "No columns match."; no entry shown |
+  | type "xyz", then clear the field | the same element, empty |
+  | type "xyz"; axe on the page (an *incomplete* item is listed for the maintainer's review, as A11Y-06) | no serious or critical violation |
+
+  With Name, Code and Date the chooser holds no element with role `status`.
+- Reason: as FILT-64: a search that returns nothing is a status message (WCAG 2.2 SC 4.1.3), in an element there before
+  its text, so a screen-reader user typing in the field learns the list is empty without leaving it. No other
+  statement opens the chooser under axe; the row checks the field's name and the status together. Limit: as FILT-64's.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B10, PRD-A1, PRD-A4.
 
 ### Column order: the chooser's move buttons and their announcement (milestone 5)
 
@@ -7189,13 +7351,13 @@ given row, drawn or not.
 - Traces: PRD-P6, PRD-A4, PRD-B13, PRD-B27.
 
 **ROWS-09** Once its rows are all drawn, at once or in parts, the table MUST leave no frame or timer callback of its
-own pending.
+own pending, the live count's settle timer excepted, which ends 400 ms after its last change (A11Y-05).
 - Examples (the test runs every row; pending read after the microtasks that follow the last row drawn):
 
   | Change | Drawn | Pending then |
   |---|---|---|
   | a mount with 250 rows | 250, at once | none |
-  | 100 rows drawn, then `rows` changes to those 100 and 250 rows with new ids | 350, at once | none |
+  | 100 rows drawn, then `rows` changes to those 100 and 250 rows with new ids | 350, at once | the settle timer only; none 400 ms later |
   | a mount with 600 rows | 600, after two frames: the last part ends on the last row | none |
 
   Break that turns it red: the table asking for one more part after the last one.
@@ -7600,6 +7762,7 @@ records'.
 | ID-02 | PRD-B18 |
 | ID-03 | PRD-B18, PRD-K4 |
 | I18N-01 | PRD-I2, PRD-I1, PRD-B26 |
+| I18N-04 | PRD-I1, PRD-A4 |
 | FILT-29 | PRD-B6, PRD-B7, PRD-B3 |
 | FILT-56 | PRD-A2, PRD-A1 |
 | FILT-01 | PRD-B6 |
@@ -7685,6 +7848,12 @@ records'.
 | FILT-51 | PRD-B8, PRD-B10 |
 | COL-25 | PRD-B16, PRD-B10, PRD-B11, PRD-B12 |
 | COL-23 | PRD-I1 |
+| COL-41 | PRD-B10, PRD-B11, PRD-B12, PRD-B32, PRD-A1 |
+| COL-42 | PRD-B10, PRD-T17, PRD-A1 |
+| COL-43 | PRD-B10, PRD-B11, PRD-T17, PRD-A1, PRD-A2, PRD-A8 |
+| COL-44 | PRD-B10, PRD-A1 |
+| COL-45 | PRD-B10, PRD-B11, PRD-A1 |
+| COL-46 | PRD-B10, PRD-A1, PRD-A4 |
 | COL-09 | PRD-B11, PRD-B2 |
 | COL-08 | PRD-B11, PRD-B32, PRD-B2, PRD-A1, PRD-A7 |
 | COL-10 | PRD-B11, PRD-A1 |
@@ -7774,6 +7943,7 @@ records'.
 | I18N-03 | PRD-I3, PRD-A3 |
 | A11Y-51 | PRD-A3, PRD-B27 |
 | A11Y-52 | PRD-A11, PRD-A1 |
+| A11Y-53 | PRD-A4, PRD-B26 |
 | THEME-23 | PRD-T7 |
 | THEME-27 | PRD-T14 |
 | THEME-24 | PRD-T8 |
@@ -7867,8 +8037,8 @@ state in their own statements.
 | PRD-B5 | SORT-09, SORT-13, SORT-29, SORT-05, SORT-06, SORT-07, SORT-08, A11Y-35, SORT-28 | in full |
 | PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60, FILT-70 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62, FILT-70 | in full for the columns so far |
-| PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27 | in full |
-| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08, FTR-09 | in full |
+| PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27, COL-41, COL-42, COL-43, COL-44, COL-45, COL-46 | in full |
+| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08, FTR-09, COL-41, COL-43, COL-45 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
@@ -7883,7 +8053,7 @@ state in their own statements.
 | PRD-B29 | FILT-52, FILT-18, FILT-64, FILT-12, FILT-47 | in full |
 | PRD-B8 | RND-12, FILT-08, FILT-22, FILT-09, FILT-24, FILT-10, FILT-25, FILT-70, FILT-30, FILT-26, FILT-54, FILT-31, FILT-46, FILT-23, FILT-50, FILT-51, COL-38 | in full |
 | PRD-B9 | PAGE-41, and PAGE-01 to PAGE-27 except PAGE-19 and PAGE-20 | in full |
-| PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01 | in full |
+| PRD-B26 | PAGE-37, PAGE-38, PAGE-39, PAGE-40, PAGE-16, PAGE-19, I18N-01, A11Y-53 | in full |
 | PRD-B15 | STATE-01, STATE-02, STATE-03, SEL-13, CHILD-17, STATE-04, STATE-06, STATE-07, STATE-08, A11Y-15, RND-13, A11Y-05, STATE-20, STATE-21, A11Y-21, STATE-28, STATE-30 | in full |
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
@@ -7894,14 +8064,14 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52, COL-44, COL-45, COL-46 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
-| PRD-A4 | A11Y-05, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08 | in full |
+| PRD-A4 | A11Y-05, A11Y-53, I18N-04, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08, COL-46 | in full |
 | PRD-A5 | A11Y-50 | in part: NVDA in Chrome and Edge runs the task script, and in Firefox until the last milestone before 1.0.0 only on a workflow dispatch with `firefox` (#789) (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); loading, selection, moving a column, a sort's rank and `aria-sort` through table navigation, and a filter's alert, status, description, row count and "Clear column filters" are not in the script yet (#749 to #752, #754), the closed-dialog row N15 is not run while Firefox says "expanded" (#753), VoiceOver is not driven in CI (decision 011), and the trace does not read the Windows run (#759); the release statement of the reader runs and the versions per release are REL-09 of `spec/release.md`; no reader is run by hand before 1.0 |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again", the row boxes' states on the selection page and the column chooser, the column separators, and every Tab stop of the full page with its dialogs opened); the skip link comes with its control (#747, #100); Chromium's emulation holds every row on the full page (its loading and stopped states by FULL-07) and A11Y-07's 30-column table but the skip link, which comes with it (#100); WebKit's limit is stated in PRD-D3 |
 | PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
-| PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47, STATE-30, FILT-71 | in part: later groups state their own words in their own statements |
+| PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47, STATE-30, FILT-71, I18N-04 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
 | PRD-I2 | RND-06, SORT-17, I18N-01, FILT-47, COL-30, PAGE-37, PAGE-38 | in part: later groups state the numbers they show in their own statements |
 | PRD-S1 | FOOT-04, THEME-07 | in part: the client-rendered zero-violation half is `spec/site.md`'s (POL-01, POL-02, POL-04); the server-rendered half is `spec/package.md`'s (CON-03 to CON-05, its zero-violation check CON-07); no `eval`, `new Function` or string timers in the build comes with the built-package scans (PRD-K2) |

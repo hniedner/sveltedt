@@ -1,6 +1,7 @@
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
   import { nextColumnState } from "../columns.js";
+  import { findable, narrowed } from "../filters.js";
   import { steppedWidth, type Resize } from "../widths.js";
   import type {
     DataTableColumn,
@@ -24,6 +25,8 @@
       | "columnMore"
       | "narrower"
       | "wider"
+      | "findColumns"
+      | "noColumns"
     >;
     oncolumnstate: (next: DataTableColumnState) => void;
     // Emits the move of column `id` to index `to` of the display order (COL-08)
@@ -63,9 +66,22 @@
   // The entry whose line of rarer actions is open, by its column's id so the line follows a move; one at a time
   // (COL-41)
   let openId = $state<string | null>(null);
+  // The find field's text: it narrows the entries shown, never the columns, and goes with the chooser (COL-45)
+  // Stryker disable next-line StringLiteral: equivalent, the popover clears it at every open, before the field renders
+  let find = $state("");
   // The button and its dialog, and how they open and close, as a filter dialog's (COL-27, COL-28); a chooser opened
-  // again shows every line closed (COL-41)
-  const pop = new Popover(() => (openId = null));
+  // again shows every line closed (COL-41) and an empty find field (COL-45)
+  const pop = new Popover(() => {
+    openId = null;
+    find = "";
+  });
+  // A find field above the entries while there are more than 10 (COL-44). It hides the entries it does not match and
+  // leaves the list whole, so every entry's index, its move's target and its line's id stay those of all the columns
+  // (COL-45); with the field gone, its text hides nothing
+  const finds = $derived(findable(columns.length));
+  const matches = $derived(
+    new Set(narrowed(columns, finds ? find : "").map((column) => column.id)),
+  );
   const isShown = (id: string) => !hidden.includes(id);
   // The one column left shown cannot be hidden (COL-03)
   const lastShown = $derived(
@@ -196,8 +212,9 @@
 {/snippet}
 
 <!-- The button "Columns" and the column chooser, a popover dialog named "Columns" that follows it in the document
-     (section 12 of spec/table.md): one box per given column, in the columns' order, checked while it is shown (COL-02).
-     The boxes exist only while the dialog is open, as a filter dialog's fields. tabindex -1: a press inside the dialog
+     (section 12 of spec/table.md): one box per given column, in the columns' order, checked while it is shown (COL-02),
+     and over 10 columns a find field above them and a status line below (COL-44, COL-46). The boxes exist only while
+     the dialog is open, as a filter dialog's fields. tabindex -1: a press inside the dialog
      that lands on no box keeps focus in it, where Escape is heard (COL-28, as FILT-36) -->
 <button
   class="sdt-button"
@@ -225,73 +242,88 @@
   ontoggle={pop.focusFirst}
 >
   {#if pop.open}
+    {#if finds}
+      <input
+        class="sdt-field"
+        type="search"
+        aria-label={words.findColumns}
+        value={find}
+        oninput={(event) => (find = event.currentTarget.value)}
+      />
+    {/if}
     {#each columns as column, index (column.id)}
-      {@const size = widthOf(column.id)}
-      {@const movable = column.sticky !== true}
-      <!-- Open only while the line can hold a button: a column made sticky with no widths leaves none (COL-41) -->
-      {@const open = openId === column.id && (movable || size !== undefined)}
-      <!-- The entry's line: its box and label, then a column that can move has its step buttons, and an entry with a
+      {#if matches.has(column.id)}
+        {@const size = widthOf(column.id)}
+        {@const movable = column.sticky !== true}
+        <!-- Open only while the line can hold a button: a column made sticky with no widths leaves none (COL-41) -->
+        {@const open = openId === column.id && (movable || size !== undefined)}
+        <!-- The entry's line: its box and label, then a column that can move has its step buttons, and an entry with a
            far move or a width has "More actions" (COL-08, COL-41, COL-42) -->
-      <div class="sdt-option">
-        <label class={[locked(column.id) && "sdt-locked"]}>
-          <input
-            type="checkbox"
-            checked={isShown(column.id)}
-            aria-disabled={locked(column.id) ? "true" : undefined}
-            onchange={(event) => press(event, column.id)}
-          />
-          {column.label}
-        </label>
-        {#if movable}
-          {#each STEP_MOVES as step (step.words)}
-            {@render moveButton(step, index, column.label)}
-          {/each}
-        {/if}
-        {#if movable || size}
-          <button
-            class="sdt-button"
-            type="button"
-            title={`${words.columnMore} ${column.label}`}
-            aria-expanded={open}
-            aria-controls={open ? lineId(index) : undefined}
-            onclick={(event) => toggleLine(event, column.id)}
-          >
-            {@render face("columnMore", column.label)}
-          </button>
-        {/if}
-      </div>
-      <!-- The line "More actions" opened: the far moves, then the width buttons while the columns are resizable, at the
-           dialog's inline end (COL-41, COL-32) -->
-      {#if open}
-        <div class="sdt-option sdt-sizes" id={lineId(index)}>
+        <div class="sdt-option">
+          <label class={[locked(column.id) && "sdt-locked"]}>
+            <input
+              type="checkbox"
+              checked={isShown(column.id)}
+              aria-disabled={locked(column.id) ? "true" : undefined}
+              onchange={(event) => press(event, column.id)}
+            />
+            {column.label}
+          </label>
           {#if movable}
-            {#each FAR_MOVES as step (step.words)}
+            {#each STEP_MOVES as step (step.words)}
               {@render moveButton(step, index, column.label)}
             {/each}
           {/if}
-          {#if size}
-            {#each STEPS as step (step)}
-              {@const glyph =
-                // `<=` is equivalent: a step is -1 or 1, never 0 (STEPS). Stryker has no disable per operator, so this one
-                // also covers `>=`, already killed: it swaps the two buttons, which the COL-32 rows "200, Wider Name" and
-                // "200, Narrower Name" of column-chooser.test.ts catch
-                // Stryker disable next-line EqualityOperator: `<=` equivalent, see above
-                step < 0 ? "narrower" : "wider"}
-              <button
-                class="sdt-button"
-                type="button"
-                title={`${words[glyph]} ${column.label}`}
-                aria-disabled={steppedWidth(size.now, step) === size.now
-                  ? "true"
-                  : undefined}
-                onclick={(event) => resize(event, size, step)}
-              >
-                {@render face(glyph, column.label)}
-              </button>
-            {/each}
+          {#if movable || size}
+            <button
+              class="sdt-button"
+              type="button"
+              title={`${words.columnMore} ${column.label}`}
+              aria-expanded={open}
+              aria-controls={open ? lineId(index) : undefined}
+              onclick={(event) => toggleLine(event, column.id)}
+            >
+              {@render face("columnMore", column.label)}
+            </button>
           {/if}
         </div>
+        <!-- The line "More actions" opened: the far moves, then the width buttons while the columns are resizable, at the
+           dialog's inline end (COL-41, COL-32) -->
+        {#if open}
+          <div class="sdt-option sdt-sizes" id={lineId(index)}>
+            {#if movable}
+              {#each FAR_MOVES as step (step.words)}
+                {@render moveButton(step, index, column.label)}
+              {/each}
+            {/if}
+            {#if size}
+              {#each STEPS as step (step)}
+                {@const glyph =
+                  // `<=` is equivalent: a step is -1 or 1, never 0 (STEPS). Stryker has no disable per operator, so this one
+                  // also covers `>=`, already killed: it swaps the two buttons, which the COL-32 rows "200, Wider Name" and
+                  // "200, Narrower Name" of column-chooser.test.ts catch
+                  // Stryker disable next-line EqualityOperator: `<=` equivalent, see above
+                  step < 0 ? "narrower" : "wider"}
+                <button
+                  class="sdt-button"
+                  type="button"
+                  title={`${words[glyph]} ${column.label}`}
+                  aria-disabled={steppedWidth(size.now, step) === size.now
+                    ? "true"
+                    : undefined}
+                  onclick={(event) => resize(event, size, step)}
+                >
+                  {@render face(glyph, column.label)}
+                </button>
+              {/each}
+            {/if}
+          </div>
+        {/if}
       {/if}
     {/each}
+    {#if finds}
+      <!-- A status message while no entry matches, in an element there before its text (COL-46, as FILT-64) -->
+      <p role="status">{matches.size === 0 ? words.noColumns : ""}</p>
+    {/if}
   {/if}
 </div>

@@ -98,21 +98,11 @@
 </script>
 
 <DataTable
-  rows={created.table.rows}
+  {...created.table}
   {columns}
   {getRowId}
   caption="Rows"
   regionLabel="Rows table"
-  status={created.table.status}
-  busy={created.table.busy}
-  searchDelay={created.table.searchDelay}
-  sort={created.table.sort}
-  onsort={created.table.onsort}
-  filters={created.table.filters}
-  onfilters={created.table.onfilters}
-  search={created.table.search}
-  onsearch={created.table.onsearch}
-  onreset={created.table.onreset}
 />
 {#if created.pager}
   <Pagination

@@ -132,3 +132,22 @@ describe("The column controls in the server render", () => {
     expect(errors()).toEqual([]);
   });
 });
+
+// No marker: A11Y-05 is a component-layer statement; this row pins in the server render that the count is there at once
+describe("The live count in the server render", () => {
+  it("holds the count of a ready table with two rows in the HTML", () => {
+    const { body } = render(DataTable<Item>, {
+      props: {
+        rows: [{ id: "r1" }, { id: "r2" }],
+        columns: [
+          { id: "name", label: "Name", value: ({ row }) => row.id },
+        ] satisfies DataTableColumn<Item>[],
+        getRowId: ({ row }: { row: Item }): string => row.id,
+        caption: "Orders",
+        regionLabel: "Orders table",
+        status: "ready",
+      },
+    });
+    expect(body).toMatch(/aria-live="polite"[^>]*>\s*2 rows displayed\s*</);
+  });
+});

@@ -69,7 +69,13 @@ What the filter state holds while the option is selected.
 ### DataTableMessages
 
 Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
-words and the alert texts. The `messages` prop replaces any of the English defaults.
+words and the alert texts. The `messages` prop replaces any of the English defaults. `info` and `infoFiltered` are
+the pager's keys: the live count says the pager's line with them where the table is given `pageInfo` (without it,
+`rowCount`), so give them to both components (one object passed to both says the same line in both).
+
+#### Extends
+
+- `Pick`\<[`PaginationMessages`](#paginationmessages), `"info"` \| `"infoFiltered"`\>
 
 #### Properties
 
@@ -255,6 +261,12 @@ The visible label and the name of a text filter's field, called with the column'
 
 `string`
 
+##### findColumns
+
+> `readonly` **findColumns**: `string`
+
+The name of the column chooser's find field, shown while it lists more than 10 columns.
+
 ##### findOptions
 
 > `readonly` **findOptions**: (`label`) => `string`
@@ -287,6 +299,47 @@ label.
 ###### Returns
 
 `string`
+
+##### info
+
+> `readonly` **info**: (`range`) => `string`
+
+The information line, called with the first and the last row shown (both 0 when the page holds no row) and the
+total.
+
+###### Parameters
+
+###### range
+
+`Readonly`\<\{ `first`: `number`; `last`: `number`; `total`: `number`; \}\>
+
+###### Returns
+
+`string`
+
+###### Inherited from
+
+[`PaginationMessages`](#paginationmessages).[`info`](#info-1)
+
+##### infoFiltered
+
+> `readonly` **infoFiltered**: (`unfilteredTotal`) => `string`
+
+Added to the information line while the total differs from `unfilteredTotal`, called with `unfilteredTotal`.
+
+###### Parameters
+
+###### unfilteredTotal
+
+`number`
+
+###### Returns
+
+`string`
+
+###### Inherited from
+
+[`PaginationMessages`](#paginationmessages).[`infoFiltered`](#infofiltered-1)
 
 ##### invalidInput
 
@@ -336,6 +389,12 @@ stay in front, so the column comes first after them. The move is announced with 
 
 The words of a chooser entry's icon button that makes its column one step narrower; with the label they are its
 name and `title`.
+
+##### noColumns
+
+> `readonly` **noColumns**: `string`
+
+The status message in the column chooser while its find field matches no column.
 
 ##### noMatch
 
@@ -511,6 +570,40 @@ and `title`.
 
 ***
 
+### DataTablePageInfo
+
+Where the rows shown stand among all rows: the numbers of the pager's information line (`PaginationProps`), checked
+as the pager checks them. `offset`, `total` and `unfilteredTotal` are whole numbers of 0 or more, `limit` one of 1 or
+more (each a safe integer); an `offset` past `total` is allowed, as the pager allows it.
+
+#### Properties
+
+##### limit
+
+> `readonly` **limit**: `number`
+
+The page size.
+
+##### offset
+
+> `readonly` **offset**: `number`
+
+Where the shown page starts, a row index.
+
+##### total
+
+> `readonly` **total**: `number`
+
+The row count the pages cover.
+
+##### unfilteredTotal?
+
+> `readonly` `optional` **unfilteredTotal?**: `number`
+
+The row count before filtering; null (from a JSON answer) is taken as not given.
+
+***
+
 ### DataTableProps
 
 The props of `DataTable`. The table shows the rows, the order and the filters it is given and never sorts or
@@ -534,7 +627,8 @@ Rendered after `heading`: the application's own actions.
 
 > `optional` **busy?**: `boolean`
 
-A newer answer is on its way while the rows shown stay; default false.
+A newer answer is on its way while the rows shown stay; default false. Set it while an answer is on its way, or the
+table announces the rows it still shows: the live count speaks 400 ms after a change of the query (A11Y-05).
 
 ##### caption
 
@@ -874,6 +968,17 @@ header cells are not painted. A column hidden from view keeps its place in the o
 may show rank 2. A selected row, and with `hover` the row under the pointer where the device can hover, shows
 its own surface over it.
 Default false; null or undefined is the default; any value but a boolean shows the invalid-input alert.
+
+##### pageInfo?
+
+> `optional` **pageInfo?**: [`DataTablePageInfo`](#datatablepageinfo) \| `null`
+
+Where the rows shown stand among all rows: the four numbers the pager is given. The live count then speaks the
+pager's line in place of the row count, also after a change of the page or the page size (A11Y-53); a new total
+with no change of the query empties it until the next one, so a total that changes by itself is not spoken (set
+`busy` while an answer is on its way, or its new total is held unspoken too). Null or
+undefined: not given. Not of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the
+pager's own props object may be passed.
 
 ##### panels?
 
@@ -1411,8 +1516,9 @@ The page sizes offered; empty: no select (an invalid `limit` still shows the ale
 ### PaginationMessages
 
 Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
-The keys are the pager's own: `invalidInput` is also a key of [DataTableMessages](#datatablemessages), so one object passed to both
-components shows the same alert text in both; pass each its own text to tell them apart.
+The keys are the pager's own: `invalidInput`, `info` and `infoFiltered` are also keys of [DataTableMessages](#datatablemessages)
+(the table's live count says this line where it is given `pageInfo`), so one object passed to both components shows
+the same alert text and line in both; pass each its own `invalidInput` to tell the alerts apart.
 
 #### Properties
 

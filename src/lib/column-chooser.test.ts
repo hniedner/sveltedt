@@ -1,4 +1,4 @@
-import { render, within } from "@testing-library/svelte";
+import { fireEvent, render, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { columnOrder, movedColumnState, nextColumnState } from "./columns.js";
@@ -1063,6 +1063,163 @@ describe("COL-36, the width buttons' words in the simulated DOM", () => {
         hidden: true,
       }),
     ).toEqual([]);
+  });
+});
+
+// COL-44 to COL-46: real-browser statements (site/browser/chooser-find.spec.ts); these rows pin the field's count, its
+// narrowing, its status element and its reset in the simulated DOM, where the mutation run can see them. The simulated
+// DOM cannot focus inside a popover it never shows, so no row asserts focus.
+describe("COL-44 to COL-46, the chooser's find field in the simulated DOM", () => {
+  // Name, Code, Date, then Extra 1 to Extra `count - 3`
+  const listOf = (count: number): DataTableColumn<Item>[] => [
+    ...columns,
+    ...Array.from({ length: count - 3 }, (_, index) => ({
+      id: `extra-${String(index + 1)}`,
+      label: `Extra ${String(index + 1)}`,
+      value: () => "x",
+    })),
+  ];
+  const withColumns = (
+    count: number,
+    extra: Partial<DataTableProps<Item>> = {},
+  ) => mount({ columns: listOf(count), ...extra });
+  const findOf = (table: Table) =>
+    dialogOf(table).querySelector<HTMLInputElement>('input[type="search"]');
+  const statusOf = (table: Table) =>
+    dialogOf(table).querySelector('[role="status"]');
+  const shown = (table: Table) =>
+    [...dialogOf(table).querySelectorAll(".sdt-option label")].map((label) =>
+      label.textContent.trim(),
+    );
+  async function type(table: Table, text: string) {
+    const find = findOf(table);
+    if (!find) throw new Error("could not check: no find field");
+    await fireEvent.input(find, { target: { value: text } });
+  }
+
+  it.each<[string, number, string[], boolean]>([
+    ["10 entries: no find field", 10, [], false],
+    ["11 entries: a find field", 11, [], true],
+    [
+      "11 entries, three hidden: a find field",
+      11,
+      ["code", "date", "extra-1"],
+      true,
+    ],
+  ])(
+    "%s, named Find columns, before the first box",
+    async (_, count, hidden, present) => {
+      const table = withColumns(count, { columnState: { hidden } });
+      await beforeToggle(table, "open");
+      const find = findOf(table);
+      expect(find !== null).toBe(present);
+      if (find) {
+        expect(find.getAttribute("aria-label")).toBe("Find columns");
+        expect(dialogOf(table).querySelector("input")).toBe(find);
+      }
+    },
+  );
+
+  it("narrows by label, ignoring case, and emits nothing", async () => {
+    const table = withColumns(11);
+    await beforeToggle(table, "open");
+    await type(table, "NAME");
+    expect(shown(table)).toEqual(["Name"]);
+    await type(table, "extra 1");
+    expect(shown(table)).toEqual(["Extra 1"]);
+    await type(table, "a");
+    expect(shown(table)).not.toContain("Code");
+    expect(shown(table)).toHaveLength(10);
+    await type(table, "");
+    expect(shown(table)).toHaveLength(11);
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
+
+  it("holds the words of an empty match in a status element that is there before them", async () => {
+    const table = withColumns(11);
+    await beforeToggle(table, "open");
+    const region = statusOf(table);
+    expect(region?.textContent.trim()).toBe("");
+    await type(table, "a");
+    expect(region?.textContent.trim()).toBe("");
+    await type(table, "xyz");
+    expect(shown(table)).toEqual([]);
+    expect(statusOf(table)).toBe(region);
+    expect(region?.textContent.trim()).toBe("No columns match.");
+    await type(table, "");
+    expect(region?.textContent.trim()).toBe("");
+  });
+
+  it("has no status element without the field", async () => {
+    const table = withColumns(10);
+    await beforeToggle(table, "open");
+    expect(statusOf(table)).toBeNull();
+  });
+
+  it("drops the text when the chooser is closed and opened again", async () => {
+    const table = withColumns(11);
+    await beforeToggle(table, "open");
+    await type(table, "extra 1");
+    await beforeToggle(table, "closed");
+    await beforeToggle(table, "open");
+    expect(findOf(table)?.value).toBe("");
+    expect(shown(table)).toHaveLength(11);
+  });
+
+  it("hides an entry's open line with its entry and shows it again with it", async () => {
+    const table = withColumns(11);
+    await beforeToggle(table, "open");
+    moreOf(table, "Code").click();
+    await tick();
+    const far = () =>
+      within(dialogOf(table)).queryByRole("button", {
+        name: "Move to start Code",
+        hidden: true,
+      });
+    expect(far(), "could not check: Code's line did not open").not.toBeNull();
+    await type(table, "name");
+    expect(far()).toBeNull();
+    await type(table, "code");
+    expect(far()).not.toBeNull();
+  });
+
+  it("a box pressed in a narrowed list hides its column among all of them", async () => {
+    const table = withColumns(11);
+    await beforeToggle(table, "open");
+    await type(table, "date");
+    box(table, "Date").click();
+    await tick();
+    expect(table.oncolumnstate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ hidden: ["date"] }),
+    );
+  });
+
+  it("shows every entry again when the columns drop to 10 with text typed", async () => {
+    const table = withColumns(11);
+    await beforeToggle(table, "open");
+    await type(table, "extra 1");
+    await table.rerender({ columns: listOf(10) });
+    expect(findOf(table)).toBeNull();
+    expect(shown(table)).toHaveLength(10);
+  });
+
+  it("a move button of a narrowed list moves in the whole order", async () => {
+    const table = withColumns(11);
+    await beforeToggle(table, "open");
+    await type(table, "extra 1");
+    const earlier = entryButton(table, "Move earlier Extra 1");
+    expect(earlier.getAttribute("aria-disabled")).toBeNull();
+    earlier.click();
+    await tick();
+    expect(table.oncolumnstate).toHaveBeenCalledOnce();
+    const [next] = table.oncolumnstate.mock.calls[0];
+    expect(next.order?.slice(0, 5)).toEqual([
+      "name",
+      "code",
+      "extra-1",
+      "date",
+      "extra-2",
+    ]);
   });
 });
 

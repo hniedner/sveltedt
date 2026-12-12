@@ -5,7 +5,7 @@
     DataTableMessages,
     DataTableProps,
   } from "../types.js";
-  import { narrowed, offered, toggled } from "../filters.js";
+  import { findable, narrowed, offered, toggled } from "../filters.js";
   import { Picks } from "../picks.svelte.js";
   import { Popover } from "./popover.svelte.js";
   import Search from "./Search.svelte";
@@ -123,9 +123,9 @@
     {:else}
       {@const options = offered(filter, words.emptyOption)}
       <!-- A find field above the options while there are more than 10, the option for no value included (FILT-52) -->
-      {@const findable = options.length > 10}
-      {@const shown = findable ? narrowed(options, find) : options}
-      {#if findable}
+      {@const finds = findable(options.length)}
+      {@const shown = finds ? narrowed(options, find) : options}
+      {#if finds}
         <input
           class="sdt-field"
           type="search"
@@ -158,7 +158,7 @@
           {option.label}
         </label>
       {/each}
-      {#if findable}
+      {#if finds}
         <!-- A status message while no option matches, in an element there before its text (FILT-64) -->
         <p role="status">{shown.length === 0 ? words.noOptions : ""}</p>
       {/if}

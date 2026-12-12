@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { hydrate, tick, unmount } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import Probe from "../../../test/LocalSourceProbe.svelte";
 import FetchProbe from "../../../test/LocalFetchProbe.svelte";
 import type {
@@ -42,8 +42,12 @@ const line = (root: ParentNode = document.body): string =>
     .map((span) => span.textContent.trim())
     .filter((text) => text.startsWith("Showing"))
     .join("");
-const live = (): string | null =>
-  screen.queryByText(/rows? displayed$/)?.textContent ?? null;
+// The live count's text, null while empty; a missing region throws, so an empty reading is never vacuous
+const live = (): string | null => {
+  const region = document.querySelector("[aria-live=polite]");
+  if (!region) throw new Error("no live region");
+  return region.textContent || null;
+};
 // The precondition of a test that drives the pager: the first page is there, so a missing control is not the red
 const firstPage = (): void => {
   expect(line()).toMatch(/^Showing 1 to /);
@@ -135,7 +139,7 @@ describe("LOCAL-33", () => {
     const { table } = probe.source();
     expect(table.rows[0]).toBe(list[0]);
     expect([table.sort, table.filters, table.search]).toEqual([[], {}, ""]);
-    expect(live()).toBe("10 rows displayed");
+    expect(live()).toBe("Showing 1 to 10 of 25 rows");
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
@@ -243,12 +247,25 @@ describe("LOCAL-35", () => {
     ],
   ];
   it("changes the held query by each intent and shows its answer at once", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     mount();
     firstPage();
     for (const [intent, act, shown, info] of steps) {
-      if (intent === "page 2") expect(live()).toBe("10 rows displayed");
+      // The sort before it is spoken after A11Y-05's settle delay
+      if (intent === "page 2") await vi.advanceTimersByTimeAsync(400);
+      if (intent === "page 2")
+        expect(live()).toBe("Showing 1 to 10 of 25 rows");
       await act();
-      if (intent === "page 2") expect(live()).toBe("10 rows displayed");
+      if (intent === "page 2") {
+        expect(live()).toBeNull();
+        await vi.advanceTimersByTimeAsync(399);
+        expect(live()).toBeNull();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(live()).toBe(info);
+      }
       expect({ intent, ids: ids(), line: line() }).toEqual({
         intent,
         ids: shown,
@@ -260,27 +277,26 @@ describe("LOCAL-35", () => {
     ["search r1", () => search("r1")],
     ["text filter id r1", () => filterId("r1")],
   ])(
-    "leaves the live count unchanged after a %s that still fills the page",
+    "empties the live count after a %s that still fills the page and states it again 400 ms later",
     async (_intent, act) => {
-      mount();
-      expect(live()).toBe("10 rows displayed");
-      // A polite live region announces a change of its content: none is made
-      const changes: MutationRecord[] = [];
-      const watch = new MutationObserver((records) => changes.push(...records));
-      watch.observe(document.querySelector('[aria-live="polite"]') as Node, {
-        childList: true,
-        characterData: true,
-        subtree: true,
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
       });
+      mount();
+      expect(live()).toBe("Showing 1 to 10 of 25 rows");
       await act();
       expect(ids()).toEqual(["r1", ...range(10, 18)]);
       expect(line()).toBe(
         "Showing 1 to 10 of 11 rows (filtered from 25 total rows)",
       );
-      changes.push(...watch.takeRecords());
-      watch.disconnect();
-      expect(changes).toEqual([]);
-      expect(live()).toBe("10 rows displayed");
+      expect(live()).toBeNull();
+      await vi.advanceTimersByTimeAsync(399);
+      expect(live()).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(live()).toBe(
+        "Showing 1 to 10 of 11 rows (filtered from 25 total rows)",
+      );
     },
   );
   // The steps above clear Name's filter while the search alone already narrows to one row: here the clear shows
@@ -333,6 +349,62 @@ describe("LOCAL-36", () => {
       expect(probe.source().table.sort).toEqual([]);
     },
   );
+});
+
+// @spec("LOCAL-57")
+describe("LOCAL-57", () => {
+  const num = (offset: number, limit: number, total: number) => ({
+    offset,
+    limit,
+    total,
+    unfilteredTotal: 25,
+  });
+  const steps: [string, (p: ProbeHandoff) => unknown, object][] = [
+    ["creation", () => undefined, num(0, 10, 25)],
+    ["page 3", () => page(3), num(20, 10, 25)],
+    ["size 25", () => size(25), num(0, 25, 25)],
+    [
+      "sort id descending",
+      async () => {
+        await sortBy("Id");
+        await sortBy("Id");
+      },
+      num(0, 25, 25),
+    ],
+    ["search r1", () => search("r1"), num(0, 25, 11)],
+    ["text filter id r19", () => filterId("r19"), num(0, 25, 1)],
+    [
+      "query = { limit: 5, offset: 5 }",
+      (p) => {
+        p.source().query = { limit: 5, offset: 5 };
+      },
+      num(5, 5, 25),
+    ],
+  ];
+  it("holds the pager's four numbers after each step, and undefined once rows throws", async () => {
+    let throwing = false;
+    const { probe } = mount({
+      rows: (list) => {
+        if (throwing) throw new Error("down");
+        return list;
+      },
+    });
+    for (const [step, act, numbers] of steps) {
+      await act(probe);
+      await tick();
+      const { pageInfo } = probe.source().table;
+      expect({ step, pageInfo }).toEqual({ step, pageInfo: numbers });
+    }
+    throwing = true;
+    probe.touch();
+    await tick();
+    const { table, pager } = probe.source();
+    expect([table.status, pager, table.pageInfo]).toEqual([
+      "failed",
+      undefined,
+      undefined,
+    ]);
+  });
 });
 
 // @spec("LOCAL-37")
@@ -397,6 +469,7 @@ describe("LOCAL-37", () => {
       expect(screen.queryByRole("navigation")).toBeNull();
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
       expect(probe.source().pager).toBeUndefined();
+      expect(probe.source().table.pageInfo).toBeUndefined();
       expect(probe.source().table.status).toBe("failed");
       expect(probe.source().table.rows).toEqual([]);
       expect(onerror).toHaveBeenCalledTimes(1);
@@ -533,6 +606,12 @@ describe("LOCAL-40", () => {
     await tick();
     expect(ids()).toEqual(range(0, 9));
     expect(line()).toBe("Showing 1 to 10 of 25 rows");
+    expect(probe.source().table.pageInfo).toEqual({
+      offset: 0,
+      limit: 10,
+      total: 25,
+      unfilteredTotal: 25,
+    });
     expect(probe.source().table.status).toBe("ready");
   });
   it("answers an intent that works while failed", async () => {
@@ -648,7 +727,10 @@ describe("LOCAL-43", () => {
     });
     expect(screen.getByRole("navigation")).toBeTruthy();
     expect(line()).toBe("Showing 1 to 10 of 25 rows");
-    expect(live()).toBe("10 rows displayed");
+    // Spoken after A11Y-05's settle delay that follows the load's end
+    await vi.waitFor(() => {
+      expect(live()).toBe("Showing 1 to 10 of 25 rows");
+    });
     expect(screen.queryByText("Loading data…")).toBeNull();
     expect(onerror).not.toHaveBeenCalled();
   });
