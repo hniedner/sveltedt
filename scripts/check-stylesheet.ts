@@ -1132,9 +1132,9 @@ export const PAIR_CANARIES: {
     [],
   ],
   [
-    "a guide ratio that is no number counts as 0",
+    "a guide ratio that is no plain number counts as 0",
     AB,
-    PAIR_ROWS("a | x | b 3", "a | x | c high"),
+    PAIR_ROWS("a | x | b 3", "a | x | c 1e1"),
     ['"a" on "c" has ratio 0, the list asks 3'],
   ],
   ["no THEME-33 list", "# Spec\n", HELD, "cannot"],
@@ -1152,7 +1152,15 @@ export const PAIR_CANARIES: {
   ["a list ratio no number", PAIR_LIST("  | a | b | high |"), HELD, "cannot"],
   ["a list ratio below 1", PAIR_LIST("  | a | b | 0.5 |"), HELD, "cannot"],
   ["a blank background", PAIR_LIST("  | a | b; | 3 |"), HELD, "cannot"],
-  ["no separator row", AB.replace("  |---|---|---|\n", ""), HELD, "cannot"],
+  [
+    "no separator row",
+    PAIR_LIST("  | a | b; c | 3 |\n  | a | b | 3 |").replace(
+      "  |---|---|---|\n",
+      "",
+    ),
+    HELD,
+    "cannot",
+  ],
   [
     "a later table is not the list",
     PAIR_LIST("  | a | b; c | 3 |\n\n  | q | r | 9 |"),
@@ -1188,17 +1196,13 @@ export function tokenPairs(spec: string, guide: string): Finding[] | string {
     start < 0 ? [] : lines.slice(start + 1, end < 0 ? undefined : end);
   const first = block.findIndex((l) => l.startsWith("|"));
   const run = first < 0 ? [] : block.slice(first);
-  const table = run
-    .slice(
-      0,
-      (run.findIndex((l) => !l.startsWith("|")) + 1 || run.length + 1) - 1,
-    )
-    .map((l) =>
-      l
-        .split("|")
-        .slice(1, -1)
-        .map((c) => c.trim()),
-    );
+  const after = run.findIndex((l) => !l.startsWith("|"));
+  const table = (after < 0 ? run : run.slice(0, after)).map((l) =>
+    l
+      .split("|")
+      .slice(1, -1)
+      .map((c) => c.trim()),
+  );
   if (!table.length) return "no pair list under **THEME-33** in the spec";
   if (table[0].join() !== "Foreground,Backgrounds,Ratio")
     return `the THEME-33 list's columns are ${table[0].join(", ")}, not Foreground, Backgrounds, Ratio`;
