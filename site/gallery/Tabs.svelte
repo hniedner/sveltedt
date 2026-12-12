@@ -62,8 +62,10 @@
     tabindex="0"
     hidden={i !== selected}
   >
-    <!-- One line, kept by Prettier: no whitespace of the markup may enter the pre -->
-    <!-- prettier-ignore -->
-    <pre class="code">{#if tab.tokens}{#each tab.tokens as [text, name], t (t)}{#if name}<span class={name}>{text}</span>{:else}{text}{/if}{/each}{:else}{tab.text}{/if}</pre>
+    <!-- No space between the tags: Prettier breaks lines inside a tag only, where they are not text -->
+    <pre
+      class="code">{#if tab.tokens}{#each tab.tokens as [text, name], t (t)}{#if name}<span
+              class={name}>{text}</span
+            >{:else}{text}{/if}{/each}{:else}{tab.text}{/if}</pre>
   </div>
 {/each}
