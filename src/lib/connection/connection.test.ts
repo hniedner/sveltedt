@@ -529,7 +529,7 @@ describe("CONN-16", () => {
     probe.connection.table.onsort(sort);
     expect(probe.send).toHaveBeenCalledTimes(1);
     expect(probe.connection.table.sort).toEqual([nameAsc]);
-    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(messages(probe)).toEqual([expect.stringContaining("sort")]);
   });
   it("sends nothing, keeps the sort, fails and names code once on a mount with sort [code asc]", () => {
     const probe = mount({
