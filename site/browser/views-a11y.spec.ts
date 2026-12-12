@@ -1,13 +1,13 @@
 // The views statements of spec/table.md section 16 on the full page (spec/site.md FULL-01): every feature on, 30 rows,
 // no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39), the focus indicator of every
 // control (A11Y-45) and the clipping check in the zoom, 320 and spacing views, loading too (A11Y-40, A11Y-41, A11Y-42,
-// A11Y-49); the same in the compact view of section 18 (THEME-22, THEME-42). Right to left is rtl.spec.ts's.
+// A11Y-49); the same in the compact view of section 18 (THEME-22, THEME-42, THEME-43). Right to left is rtl.spec.ts's.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
 import { more, pressMore } from "./columns-page.ts";
 import { expectSpacing } from "./spacing.ts";
 import { pressLabel, tabKey } from "./reads.ts";
-import { walk } from "./tab-walk.ts";
+import { walk, type Each } from "./tab-walk.ts";
 import { openPaused } from "./forced.ts";
 
 const DEFAULT = { viewport: { width: 1280, height: 800 } };
@@ -55,6 +55,21 @@ async function codeLine(page: Page) {
       dialog.getByRole("button", { name, exact: true }),
       `could not check: Code's line shows no ${name}`,
     ).toHaveCount(1);
+  return dialog;
+}
+
+// Opens the dialog by Enter on its trigger, so the walk starts with keyboard focus inside it
+async function openByKey(page: Page, name: (typeof DIALOGS)[number]) {
+  await trigger(page, name).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  // Opening moves focus into the dialog; a walk started before that would Tab away from the trigger
+  await expect
+    .poll(() =>
+      dialog.evaluate((element) => element.contains(document.activeElement)),
+    )
+    .toBe(true);
   return dialog;
 }
 
@@ -383,18 +398,7 @@ test.describe("A11Y-45: every control but the region shows a visible focus indic
       browserName,
     }) => {
       await start(page);
-      await trigger(page, name).focus();
-      await page.keyboard.press("Enter");
-      const dialog = page.getByRole("dialog");
-      await expect(dialog).toBeVisible();
-      // Opening moves focus into the dialog; a walk started before that would Tab away from the trigger
-      await expect
-        .poll(() =>
-          dialog.evaluate((element) =>
-            element.contains(document.activeElement),
-          ),
-        )
-        .toBe(true);
+      const dialog = await openByKey(page, name);
       expect(await walk(page, dialog, tabKey(browserName))).toEqual({
         failures: [],
         missed: [],
@@ -666,4 +670,88 @@ test.describe("THEME-42: in the compact view the clipping check passes in the zo
           });
         });
       });
+});
+
+// Where the pointer rests during a walk: r1 is striped and r2 plain; Name is the last sticky column (FULL-05); r3 is
+// selected last (the spec lists it before the sticky cell), as selecting changes the state the other positions rest
+// on; in each, the pointed row's own controls are focused while it is hovered
+const POINTER = [
+  ["a striped row", "tbody tr:nth-child(1) td:last-child"],
+  ["a plain row", "tbody tr:nth-child(2) td:last-child"],
+  ["a sticky cell", "tbody tr:nth-child(2) td.sdt-sticky"],
+  ["a selected row", "tbody tr:nth-child(3) td:last-child"],
+] as const;
+
+// One page load per set walks every state as a named step, as THEME-22's rows do: the pointer positions, then each
+// dialog opened by key and closed before the next. The pager and the dialogs lie outside the compact table and the
+// pointer over r3 does not reach a dialog: their walks hold A11Y-45 under the three sets, not under the pointer; r3
+// stays selected for them
+// @spec("THEME-43")
+test.describe("THEME-43: in the compact view every control but the region shows a visible focus indicator, also under the pointer", () => {
+  test.use(DEFAULT);
+  // Seven walks of every control on one load: 120 s, not the default 30
+  test.describe.configure({ timeout: 120_000 });
+  for (const tokens of SETS)
+    test(`the ${tokens} set: Tab through every control under each pointer position, then each dialog`, async ({
+      page,
+      browserName,
+    }) => {
+      await start(page, `?${compact(tokens)}`);
+      await compactOn(page, tokens);
+      for (const [where, cell] of POINTER)
+        await test.step(`the pointer over ${where}`, async () => {
+          if (where === "a selected row") {
+            const box = page.getByRole("checkbox", {
+              name: "Select r3",
+              exact: true,
+            });
+            await box.check();
+            await expect(box).toBeChecked();
+          }
+          await page.locator("h1").click();
+          const pointed = page.locator(cell).last();
+          await pointed.hover();
+          const row = await pointed.evaluateHandle(
+            (element) => element.closest("tr") as Element,
+          );
+          expect(
+            await row.evaluate((element) => element.matches(":hover")),
+            "could not check: the pointer is not over the row",
+          ).toBe(true);
+          // Each control of the pointed row is focused with the row under the pointer (Tab scrolls; the pointer stays)
+          let hovered = 0;
+          const each: Each = async (name, element) => {
+            const state = await element.evaluate(
+              (control, under) => ({
+                inRow: under.contains(control),
+                hover: under.matches(":hover"),
+              }),
+              row,
+            );
+            if (!state.inRow) return [];
+            if (!state.hover)
+              return [`${name}: its row is not under the pointer`];
+            hovered += 1;
+            return [];
+          };
+          expect(
+            await walk(page, page.locator("main"), tabKey(browserName), {
+              each,
+            }),
+          ).toEqual({ failures: [], missed: [] });
+          expect(
+            hovered,
+            "could not check: no control of the row was focused under the pointer",
+          ).toBeGreaterThan(0);
+        });
+      for (const name of DIALOGS)
+        await test.step(`the dialog of "${name}" open`, async () => {
+          const dialog = await openByKey(page, name);
+          expect(await walk(page, dialog, tabKey(browserName))).toEqual({
+            failures: [],
+            missed: [],
+          });
+          await closeDialog(page);
+        });
+    });
 });
