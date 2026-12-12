@@ -8,6 +8,7 @@ The data table. Its props are {@link DataTableProps}.
   import { columnOfCell, headerCellOf } from "./cells.js";
   import { isEmpty, rowKey } from "./checks.js";
   import { columnOrder, movedColumnState, stickyFirst } from "./columns.js";
+  import { placeLine } from "./drag.js";
   import { clearFocus, clipper, offsetsOf, placeSticky } from "./sticky.js";
   import { detailRows } from "./detail-rows.js";
   import { stickyWarning } from "./faults.js";
@@ -746,6 +747,24 @@ The data table. Its props are {@link DataTableProps}.
   let boxHead = $state<HTMLTableCellElement | null>(null);
   let detailsHead = $state<HTMLTableCellElement | null>(null);
   let cancelButton = $state<HTMLButtonElement | null>(null);
+  // The column whose header cell holds the landing mark (markOf), while one does: the drop line shows exactly then
+  // (COL-39). A column the application hides during the drag has no header cell, so no mark and no line
+  const landing = $derived.by(() => {
+    const over = drag?.over;
+    return (
+      shownColumns.find((column) => column.id === over && over !== drag?.id)
+        ?.id ?? null
+    );
+  });
+  let line = $state<HTMLDivElement | null>(null);
+  // A scroll of the region, counted: the line is placed again, as one held at the sticky columns' end does not scroll
+  // with the cells
+  let scrolled = $state(0);
+  $effect(() => {
+    void scrolled;
+    if (line && landing !== null && table)
+      placeLine(line, table, markOf(landing) === "end");
+  });
   let retryButton = $state<HTMLButtonElement | null>(null);
   // A focused button about to go hands focus to the table, which takes it without scrolling (A11Y-28, A11Y-30). The
   // tabindex is set only for this focus and goes with the table's `onblur`. With invalid
@@ -770,7 +789,7 @@ The data table. Its props are {@link DataTableProps}.
       headerCellOf(table, change.id)?.querySelector<HTMLElement>(
         "button[popovertarget]",
       );
-    if (button) button.focus();
+    if (button) button.focus({ preventScroll: true });
     else view.focusRegion();
     emitFilters(nextFilters(filters ?? {}, change.id, null));
   }
@@ -993,7 +1012,12 @@ The data table. Its props are {@link DataTableProps}.
     {words}
     {criteria}
     onclear={clearFilter}
-    onclearall={() => emitFilters({})}
+    onclearall={(button: HTMLButtonElement) => {
+      // "Clear column filters" goes with the badges: while it has focus, it hands focus to the table first (A11Y-37),
+      // as "Cancel" does (A11Y-28)
+      keepFocus(button);
+      emitFilters({});
+    }}
     {onreset}
     {hidden}
   />
@@ -1055,7 +1079,10 @@ The data table. Its props are {@link DataTableProps}.
         // Stryker disable next-line StringLiteral: held in the browser by STK-09's rows (sticky.spec.ts)
         flow && "sdt-flow",
       ]}
-      onscroll={() => grip.move(last.x, last.y)}
+      onscroll={() => {
+        grip.move(last.x, last.y);
+        scrolled++;
+      }}
       role="region"
       aria-label={regionLabel}
     >
@@ -1328,6 +1355,11 @@ The data table. Its props are {@link DataTableProps}.
             </tr>
           </tfoot>{/if}
       </table>
+      {#if landing !== null}<div
+          class="sdt-drop-line"
+          aria-hidden="true"
+          bind:this={line}
+        ></div>{/if}
     </div>
     {#if shownRetry.current}<button
         class="sdt-button"

@@ -131,6 +131,7 @@
   Amended by the owner on 2026-12-11 ("get consensus with the advisor and then proceed"; "quality over speed still
   prevails"), agreed with the advisor: PRD-S7's releases start from a release pull request that sets the release
   list's version to the next version; shipped changes accumulate on `main` until then (#864).
+  Amended on the owner's decision of 2026-12-11: section 7 lists svelte-datatables-net, as measured that day.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1958,6 +1959,9 @@ statement "verified by automated checks in Chromium, Firefox and WebKit; screen-
 - **TanStack Table v9:** clean, runes-native, 24.2 KB; in server mode its row models do nothing; saves an estimated
   150-300 lines (INFERRED) for a 3-month-old major.
 - **Smaller headless handlers:** no accessibility claim; resize missing or server mode undocumented.
+- **svelte-datatables-net** (MEASURED 2026-12-11): client-side only; no accessibility (`role="button"` on a
+  non-button, no `aria-sort`); inline styles, which fail the strict policy; last released 2025-05-08, about 75
+  downloads a week.
 - **Decision:** no third-party table library is adopted for the component, nor for the local data source: its row model
   is built as a pure TypeScript engine with a thin Svelte wrapper (the row model, PRD-B21: chosen on the measurement
   that follows; no exception under PRD-S5 was sought), after its own library check (MEASURED 2026-11-17 in Node, in the
