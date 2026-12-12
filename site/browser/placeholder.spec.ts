@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
-import { computed, contrast } from "./colours.ts";
+import { computed, contrast, MUTED, setMutedAndBorder } from "./colours.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const sets = exampleSets(readFileSync(join(ROOT, TOKEN_SET), "utf8"));
@@ -110,14 +110,10 @@ test.describe("THEME-66, the search field's placeholder: the control border at f
       page,
     }) => {
       const field = await start(page, host);
-      await page.evaluate(() => {
-        const root = document.documentElement.style;
-        root.setProperty("--sdt-control-muted", "rgb(1, 2, 3)");
-        root.setProperty("--sdt-control-border", "rgb(4, 5, 6)");
-      });
+      await setMutedAndBorder(page);
       await expect
         .poll(async () => (await read(field)).color, "the placeholder's colour")
-        .toBe("rgb(1, 2, 3)");
+        .toBe(MUTED);
     });
 
   for (const set of SCHEMES)

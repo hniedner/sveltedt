@@ -5250,28 +5250,6 @@ The examples are those of section 12 with `widths` `{ name: 200, code: 120, date
 - Layer: real browser (Chromium, Firefox, WebKit), since the Tab order and the box are among the checks.
 - Traces: PRD-B12, PRD-A1.
 
-**COL-48** A column's separator MUST draw its mark, a line along its header cell's end edge, muted, at a contrast of at
-least 3 against the header, except while the pointer is over its header cell (on a device that can hover) and while
-it has focus, when the mark MUST be full.
-- Examples (the columns page with `widths` `{}`; the test runs every row in Chromium, Firefox and WebKit; the mark is
-  the separator's `::before` and its colour that box's `border-inline-end-color`; "muted" is the controls' muted colour
-  of SORT-29, "full" the header cell's `color`; the header's background as SORT-29 reads it):
-
-  | Case | "Name width"'s mark |
-  |---|---|
-  | the pointer outside the table, in the light and the dark `color-scheme` | muted; its contrast against the header's background is at least 3 |
-  | the pointer over Name's label | full; Code's muted |
-  | Tab moving focus to "Name width", the pointer outside the table | full |
-  | on a device that cannot hover (`hasTouch`), the pointer over Name's label | muted |
-  | `--sdt-control-border` set on the root element, the pointer outside the table | its colour is the token's value |
-  | `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element, the pointer outside the table | its colour is `--sdt-control-muted`'s value |
-
-- Reason: muted as the grip (COL-13), the separator recedes behind the label until it is in use; its mark is a
-  graphical object, so it keeps 3:1 (WCAG 1.4.11). It is a Tab stop (COL-21), so focus makes it full, as it makes the
-  chooser's buttons (COL-43). A line drawn by a border stays in forced colours (A11Y-11).
-- Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-B12, PRD-A1, PRD-T17.
-
 **COL-22** Left, Right, Home and End on a separator MUST emit `oncolumnstate` once with the column's next width, limited
 to 50 and 1000, and nothing when the width would not change.
 - Examples (the test runs every row; focus on "Name width"; one key each):
@@ -7986,7 +7964,6 @@ records'.
 | COL-39 | PRD-B11, PRD-B32, PRD-A8 |
 | COL-47 | PRD-B32, PRD-B11 |
 | COL-21 | PRD-B12, PRD-A1 |
-| COL-48 | PRD-B12, PRD-A1, PRD-T17 |
 | COL-22 | PRD-B12, PRD-B2, PRD-I3, PRD-A7 |
 | COL-31 | PRD-B12, PRD-B19 |
 | COL-37 | PRD-B12, PRD-B2 |
@@ -8155,7 +8132,7 @@ state in their own statements.
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62, FILT-70 | in full for the columns so far |
 | PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27, COL-41, COL-42, COL-43, COL-44, COL-45, COL-46 | in full |
 | PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08, FTR-09, COL-41, COL-43, COL-45, COL-47 | in full |
-| PRD-B12 | COL-21, COL-48, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
+| PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
 | PRD-I3 | COL-22, I18N-02, I18N-03, THEME-30, STK-06 | in part: sticky columns at the inline start are the sticky group's |
@@ -8180,7 +8157,7 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-48, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52, COL-44, COL-45, COL-46 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52, COL-44, COL-45, COL-46 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-53, I18N-04, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08, COL-46 | in full |

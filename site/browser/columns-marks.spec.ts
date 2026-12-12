@@ -13,7 +13,7 @@ import {
   headerOf,
   set,
 } from "./columns-page.ts";
-import { computed } from "./colours.ts";
+import { BORDER, computed, MUTED } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
 import { settled as frames } from "./reads.ts";
 
@@ -591,26 +591,20 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
       });
   });
 
-  test("--sdt-control-border set on the root element: Name's frame's colour is the token's value", async ({
-    page,
-  }) => {
-    await frameWith(page, { "--sdt-control-border": "rgb(4, 5, 6)" });
-    await expect
-      .poll(async () => (await frame(page)).color)
-      .toBe("rgb(4, 5, 6)");
-  });
-
-  test("--sdt-control-muted and another colour as --sdt-control-border set on the root element: Name's frame's colour is --sdt-control-muted's value", async ({
-    page,
-  }) => {
-    await frameWith(page, {
-      "--sdt-control-muted": "rgb(1, 2, 3)",
-      "--sdt-control-border": "rgb(4, 5, 6)",
+  for (const [set, tokens, colour] of [
+    ["--sdt-control-border", { "--sdt-control-border": BORDER }, BORDER],
+    [
+      "--sdt-control-muted and another colour as --sdt-control-border",
+      { "--sdt-control-muted": MUTED, "--sdt-control-border": BORDER },
+      MUTED,
+    ],
+  ] as const)
+    test(`${set} set on the root element: Name's frame's colour is ${set.split(" ")[0]}'s value`, async ({
+      page,
+    }) => {
+      await frameWith(page, tokens);
+      await expect.poll(async () => (await frame(page)).color).toBe(colour);
     });
-    await expect
-      .poll(async () => (await frame(page)).color)
-      .toBe("rgb(1, 2, 3)");
-  });
 
   // "Drawn" in the default colours in every engine; in forced colours (which keep a border) in the bundled Chromium,
   // whose emulation paints (A11Y-11's stated limits for Firefox and WebKit)

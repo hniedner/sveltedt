@@ -14,7 +14,7 @@ import {
   set,
   settled,
 } from "./columns-page.ts";
-import { computed, contrast } from "./colours.ts";
+import { computed, contrast, MUTED, setMutedAndBorder } from "./colours.ts";
 import { settled as frames, tabKey, watchAdditions } from "./reads.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
@@ -347,12 +347,8 @@ test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, unti
   }) => {
     await start(page);
     await page.mouse.move(0, 0);
-    await page.evaluate(() => {
-      const root = document.documentElement.style;
-      root.setProperty("--sdt-control-muted", "rgb(1, 2, 3)");
-      root.setProperty("--sdt-control-border", "rgb(4, 5, 6)");
-    });
-    await expectMuted(page, "Name", "rgb(1, 2, 3)");
+    await setMutedAndBorder(page);
+    await expectMuted(page, "Name", MUTED);
   });
 });
 

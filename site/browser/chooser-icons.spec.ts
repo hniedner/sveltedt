@@ -10,7 +10,13 @@ import {
   pressMore,
   set,
 } from "./columns-page.ts";
-import { computed, contrast } from "./colours.ts";
+import {
+  BORDER,
+  computed,
+  contrast,
+  MUTED,
+  setMutedAndBorder,
+} from "./colours.ts";
 import { tabKey } from "./reads.ts";
 
 const SEVEN = [
@@ -363,17 +369,13 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
     page,
   }) => {
     await start(page);
-    await page.evaluate(() => {
-      const root = document.documentElement.style;
-      root.setProperty("--sdt-control-muted", "rgb(1, 2, 3)");
-      root.setProperty("--sdt-control-border", "rgb(4, 5, 6)");
-    });
+    await setMutedAndBorder(page);
     await expectStyle(await lineButton(page, "More actions Code"), {
-      color: "rgb(1, 2, 3)",
-      border: "rgb(4, 5, 6)",
+      color: MUTED,
+      border: BORDER,
     });
     await expectStyle(await lineButton(page, "Move later Code"), {
-      color: "rgb(1, 2, 3)",
+      color: MUTED,
       border: TRANSPARENT,
     });
   });

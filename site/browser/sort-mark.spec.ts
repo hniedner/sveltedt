@@ -3,7 +3,7 @@
 // and the rank in the place of the missing triangle in an order of more than one column. The mark is the one hidden
 // element of the header cell (SORT-13).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { computed, contrast } from "./colours.ts";
+import { computed, contrast, MUTED, setMutedAndBorder } from "./colours.ts";
 import { expectNoToken, type TableWindow } from "./reads.ts";
 
 type Order = { id: string; direction: "asc" | "desc" }[];
@@ -281,16 +281,9 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
     page,
   }) => {
     await start(page, "");
-    await page.evaluate(() => {
-      const root = document.documentElement.style;
-      root.setProperty("--sdt-control-muted", "rgb(1, 2, 3)");
-      root.setProperty("--sdt-control-border", "rgb(4, 5, 6)");
-    });
+    await setMutedAndBorder(page);
     const found = await read(markOf(page, "Name"));
-    expect([found.up.color, found.down.color]).toEqual([
-      "rgb(1, 2, 3)",
-      "rgb(1, 2, 3)",
-    ]);
+    expect([found.up.color, found.down.color]).toEqual([MUTED, MUTED]);
   });
 
   // Every engine: no background image and no glyph in `content`, the two things forced colours would drop, and each

@@ -17,6 +17,20 @@ export const computed = (page: Page, colour: string) =>
     return result;
   }, colour);
 
+// `--sdt-control-muted` and another colour as `--sdt-control-border` on the root element, so a row tells the
+// controls' muted colour (SORT-29) from the border
+export const MUTED = "rgb(1, 2, 3)";
+export const BORDER = "rgb(4, 5, 6)";
+export const setMutedAndBorder = (page: Page) =>
+  page.evaluate(
+    ([muted, border]) => {
+      const root = document.documentElement.style;
+      root.setProperty("--sdt-control-muted", muted);
+      root.setProperty("--sdt-control-border", border);
+    },
+    [MUTED, BORDER],
+  );
+
 // The channels of a computed colour, 0 to 1, as the engines write it: rgb()/rgba() or color(srgb ...)
 export function channels(colour: string): number[] {
   const rgb = /^rgba?\(([^)]*)\)$/.exec(colour);
