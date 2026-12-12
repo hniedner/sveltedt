@@ -1,7 +1,7 @@
 // The views statements of spec/table.md section 16 on the full page (spec/site.md FULL-01): every feature on, 30 rows,
 // no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39), the focus indicator of every
 // control (A11Y-45) and the clipping check in the zoom, 320 and spacing views, loading too (A11Y-40, A11Y-41, A11Y-42,
-// A11Y-49). Right to left is rtl.spec.ts's.
+// A11Y-49); the same in the compact view of section 18 (THEME-22, THEME-42). Right to left is rtl.spec.ts's.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
 import { more, pressMore } from "./columns-page.ts";
@@ -483,19 +483,23 @@ test.describe("A11Y-40: in the zoom view the clipping check passes", () => {
   });
 });
 
+// The table scrolls sideways inside the region, which WCAG 1.4.10 exempts; what surrounds it must not
+async function scrollsSideways(page: Page): Promise<void> {
+  expect(
+    await page
+      .locator(".sdt-region")
+      .evaluate((region) => region.scrollWidth > region.clientWidth),
+    "could not check: the table fits the 320 view",
+  ).toBe(true);
+}
+
 // @spec("A11Y-41")
 test.describe("A11Y-41: in the 320 view the clipping check passes", () => {
   test.use(NARROW);
   test("the full page with two filters applied", async ({ page }) => {
     await start(page);
     await withBadges(page);
-    // The table scrolls sideways inside the region, which WCAG 1.4.10 exempts; what surrounds it must not
-    expect(
-      await page
-        .locator(".sdt-region")
-        .evaluate((region) => region.scrollWidth > region.clientWidth),
-      "could not check: the table fits the 320 view",
-    ).toBe(true);
+    await scrollsSideways(page);
     expectClear(await clipping(page));
   });
   test("the full page loading: the progress indicator, Still loading and Cancel", async ({
@@ -555,16 +559,32 @@ test.describe("A11Y-49: with each dialog open the clipping check passes and the 
     });
 });
 
-// The compact view of section 18: density 'compact' and every variant on (striped and hover are on by default). Its
-// rows measure lengths, so they run with the light and the no-token sets: the dark set's lengths are the light set's,
-// the no-token fallbacks differ (compact padding 0.25rem, against the example set's 0.1875rem and 0.3125rem)
+// The compact view of section 18: density 'compact' and every variant on, with the light, the dark and the no-token
+// sets (the dark set's `color-scheme: dark` draws the browser's own controls dark, so its geometry is measured too)
+const SETS = ["light", "dark", "none"] as const;
 const compact = (tokens: string) =>
-  `density=compact&cellBorders&orderColumn&tokens=${tokens}`;
+  `density=compact&striped&hover&cellBorders&orderColumn&tokens=${tokens}`;
 const CODE_LINE = "Columns, Code's line open";
+
+// Precondition: the table is compact, at the set's compact block padding (the example sets' 0.1875rem, the
+// stylesheet's 0.25rem fallback without tokens), so no row passes at the normal density
+async function compactOn(page: Page, tokens: string): Promise<void> {
+  await expect(
+    page.locator(".sdt-compact"),
+    "could not check: not compact",
+  ).toHaveCount(1);
+  expect(
+    await page
+      .locator("thead .sdt-th")
+      .first()
+      .evaluate((cell) => getComputedStyle(cell).paddingTop),
+    "could not check: not the set's compact padding",
+  ).toBe(tokens === "none" ? "4px" : "3px");
+}
 
 // @spec("THEME-22")
 test.describe("THEME-22: in the compact view every pointer target is at least 24 by 24 CSS px", () => {
-  for (const tokens of ["light", "none"])
+  for (const tokens of SETS)
     for (const [view, use, open] of [
       ["default", DEFAULT, [undefined, ...DIALOGS, CODE_LINE]],
       ["320", NARROW, [undefined]],
@@ -576,6 +596,7 @@ test.describe("THEME-22: in the compact view every pointer target is at least 24
             name ? `${name}: its controls` : "no dialog",
             async ({ page }) => {
               await start(page, `?${compact(tokens)}`);
+              await compactOn(page, tokens);
               const scope = !name
                 ? page.locator(".sdt")
                 : name === CODE_LINE
@@ -589,7 +610,7 @@ test.describe("THEME-22: in the compact view every pointer target is at least 24
 
 // @spec("THEME-42")
 test.describe("THEME-42: in the compact view the clipping check passes in the zoom, 320 and spacing views", () => {
-  for (const tokens of ["light", "none"])
+  for (const tokens of SETS)
     for (const [view, use, spacing] of [
       ["zoom", ZOOM, ""],
       ["320", NARROW, ""],
@@ -601,18 +622,21 @@ test.describe("THEME-42: in the compact view the clipping check passes in the zo
           page,
         }) => {
           await loading(page, `&${compact(tokens)}${spacing}`);
+          await compactOn(page, tokens);
           if (spacing) await expectSpacing(page, "thead tr > :nth-child(3)");
           expectClear(await clipping(page));
         });
-        for (const name of [undefined, ...DIALOGS, CODE_LINE])
+        for (const name of [undefined, ...DIALOGS, CODE_LINE] as const)
           test(
             name ? `${name} open` : "two filters applied",
             async ({ page }) => {
               await start(page, `?${compact(tokens)}${spacing}`);
+              await compactOn(page, tokens);
               if (spacing) await expectSpacing(page);
               if (!name) await withBadges(page);
               else if (name === CODE_LINE) await codeLine(page);
               else await openDialog(page, name);
+              if (!name && view === "320") await scrollsSideways(page);
               expectClear(await clipping(page), name !== undefined);
             },
           );
