@@ -15,13 +15,35 @@ const badges = (page: Page) =>
 const widthOf = (page: Page) =>
   page.getByRole("separator", { name: "Name width" });
 
-// Name's text filter "a" applied, so a badge and "Clear column filters" show
+// Name's text filter "e" applied and its dialog closed, so a badge and "Clear column filters" show
 async function nameFiltered(page: Page): Promise<void> {
   await opened(page, "Filter Name");
   await page.getByLabel("Filter Name text").fill("e");
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Escape");
+  await closed(page);
   await expect(badges(page), "could not check: no badge").toHaveCount(1);
+}
+// Code's option K-1 applied, then Code hidden in the chooser: its badge stays, and its column has no filter button,
+// so a press on it moves focus to the region (FILT-50)
+async function codeFilteredHidden(page: Page): Promise<void> {
+  await opened(page, "Filter Code");
+  await page.keyboard.press("Space");
+  await closed(page);
+  await chooserOpen(page);
+  await page
+    .getByRole("dialog", { name: "Columns" })
+    .getByRole("checkbox", { name: "Code", exact: true })
+    .press("Space");
+  await closed(page);
+  await expect(
+    page.getByRole("columnheader", { name: "Code" }),
+    "could not check: Code shown",
+  ).toHaveCount(0);
+  await expect(badges(page), "could not check: no badge").toHaveCount(1);
+}
+async function closed(page: Page): Promise<void> {
+  await page.keyboard.press("Escape");
+  await expect(page.locator(":popover-open")).toHaveCount(0);
 }
 // A dialog opened by its button, once its own focus has moved to its first field (FILT-12, COL-26), which comes after
 // the press and would otherwise take focus from the row's control
@@ -42,6 +64,8 @@ interface Intent {
   control: (page: Page) => Locator;
   act: (control: Locator, page: Page) => Promise<unknown>;
   follows: (page: Page) => Promise<unknown>;
+  // The intent draws new rows: other rows, as many (A11Y-38's set-up), so a scroll to a row would show
+  draws?: true;
 }
 const key =
   (name: string) =>
@@ -88,6 +112,7 @@ const FIRST: Intent[] = [
 const LATER: Intent[] = [
   {
     name: "Enter in a text filter",
+    draws: true,
     ready: (page) => opened(page, "Filter Name"),
     control: (page) => page.getByLabel("Filter Name text"),
     act: typeThenEnter,
@@ -95,6 +120,7 @@ const LATER: Intent[] = [
   },
   {
     name: "a categorical option's toggle",
+    draws: true,
     ready: (page) => opened(page, "Filter Code"),
     control: (page) => page.getByRole("checkbox", { name: "K-1", exact: true }),
     act: key("Space"),
@@ -102,13 +128,23 @@ const LATER: Intent[] = [
   },
   {
     name: "a badge press",
+    draws: true,
     ready: nameFiltered,
     control: (page) => badges(page),
     act: key("Enter"),
     follows: (page) => expect(badges(page)).toHaveCount(0),
   },
   {
+    name: "a badge press, its column hidden",
+    draws: true,
+    ready: codeFilteredHidden,
+    control: (page) => badges(page),
+    act: key("Enter"),
+    follows: (page) => expect(badges(page)).toHaveCount(0),
+  },
+  {
     name: '"Clear column filters"',
+    draws: true,
     ready: nameFiltered,
     control: (page) => button(page, "Clear column filters"),
     act: key("Enter"),
@@ -116,6 +152,7 @@ const LATER: Intent[] = [
   },
   {
     name: '"Reset table"',
+    draws: true,
     ready: nameFiltered,
     control: (page) => button(page, "Reset table"),
     act: key("Enter"),
@@ -123,6 +160,7 @@ const LATER: Intent[] = [
   },
   {
     name: "Enter in the search field",
+    draws: true,
     control: (page) =>
       page.getByRole("searchbox", { name: "Search", exact: true }),
     act: typeThenEnter,
@@ -292,6 +330,15 @@ test.describe("A11Y-38, the intents after A11Y-37's first row do not scroll the 
         Math.min(...room),
         "could not check: not mid-page",
       ).toBeGreaterThan(1000);
+      // A row drawn anew lies outside the window, so a scroll to it would move the window
+      const rows = page.locator("tbody > tr");
+      const shown = () => rows.allInnerTexts();
+      const drawn = intent.draws ? await shown() : [];
+      if (intent.draws)
+        await expect(
+          rows.first(),
+          "could not check: the first row in view",
+        ).not.toBeInViewport();
       const scroll = () => page.evaluate(() => [scrollX, scrollY]);
       const before = await scroll();
       await page.evaluate(() => {
@@ -300,6 +347,13 @@ test.describe("A11Y-38, the intents after A11Y-37's first row do not scroll the 
         addEventListener("scroll", () => (win.__scrolls += 1));
       });
       await act(page, intent, control);
+      if (intent.draws) {
+        const now = await shown();
+        expect(now, "could not check: another row count").toHaveLength(
+          drawn.length,
+        );
+        expect(now[0], "could not check: no new rows").not.toBe(drawn[0]);
+      }
       expect(await scroll()).toEqual(before);
       expect(
         await page.evaluate(

@@ -994,8 +994,8 @@ The data table. Its props are {@link DataTableProps}.
     {criteria}
     onclear={clearFilter}
     onclearall={(button: HTMLButtonElement) => {
-      // "Clear column filters" goes with the badges, so a focused one hands focus to the table first (A11Y-37), as
-      // "Cancel" does (A11Y-28)
+      // "Clear column filters" goes with the badges: while it has focus, it hands focus to the table first (A11Y-37),
+      // as "Cancel" does (A11Y-28)
       keepFocus(button);
       emitFilters({});
     }}
