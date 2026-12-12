@@ -53,6 +53,9 @@ export type TableFault =
 // STK-10's warning, naming the ancestor whose overflow keeps the sticky header from sticking. For the developer, as the
 // fault texts: behind DEV, so a production bundle holds no part of it (CON-14 proves it on the consumer's build)
 export function stickyWarning(name: string): string {
+  // Equivalent: the one caller (DataTable's STK-10 effect) returns on !DEV first, and CON-14 proves that a production
+  // build holds none of the text. Under Vitest DEV is true, so `!DEV` made false is equivalent there too (left alive)
+  // Stryker disable next-line StringLiteral: see above
   if (!DEV) return "";
   return `SvelteDT: the sticky header cannot stick inside ${name}, whose overflow is not visible or clip.`;
 }
