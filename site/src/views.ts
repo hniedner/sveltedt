@@ -1,11 +1,14 @@
-// The views by URL parameter (spec/site.md section 5), read the same way by the list page (main.ts) and the full page
-// (full.ts); the direction (FULL-08) by the full page alone
+// The views by URL parameter (spec/site.md section 5), read the same way by the list page (main.ts), the full page
+// (full.ts) and the table page (TablePage.svelte, VIEW-06); the direction (FULL-08) by the full page alone
 
-// The token set by URL (VIEW-01): `light`, the default, or `dark` marks the root element for the example token set;
-// `none` defines no token. Returns any other value, which the page shows instead of its table (VIEW-03), or undefined
-// for a known one
-export function tokensOf(params: URLSearchParams): string | undefined {
-  const tokens = params.get("tokens") ?? "light";
+// The token set by URL (VIEW-01): `light` or `dark` marks the root element for the example token set; `none` defines no
+// token; with no `tokens`, `absent` (the table page's is `none`). Returns any other value, which the page shows instead
+// of its table (VIEW-03), or undefined for a known one
+export function tokensOf(
+  params: URLSearchParams,
+  absent: "light" | "none" = "light",
+): string | undefined {
+  const tokens = params.get("tokens") ?? absent;
   if (tokens !== "light" && tokens !== "dark" && tokens !== "none")
     return tokens;
   if (tokens !== "none") document.documentElement.dataset.theme = tokens;

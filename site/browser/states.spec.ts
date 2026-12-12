@@ -1,6 +1,6 @@
-// The statements that hold in every state of the table (spec/table.md: A11Y-06), against site/table.html and
-// site/table-plain.html. The states are the rows of A11Y-06's table; the real clock runs, so "loading" is read before
-// or after the progress indicator and the still-loading text, which A11Y-25 owns.
+// The statements that hold in every state of the table (spec/table.md: A11Y-06, and THEME-44 in the compact view),
+// against site/table.html and site/table-plain.html. The states are the rows of A11Y-06's table; the real clock runs,
+// so "loading" is read before or after the progress indicator and the still-loading text, which A11Y-25 owns.
 import { expect, test, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
 import {
@@ -12,6 +12,7 @@ import {
   tabKey,
 } from "./reads.ts";
 import type { TableWindow } from "./reads.ts";
+import { compact, compactOn, SETS } from "./view-checks.ts";
 
 const exportButton = (page: Page) =>
   page.getByRole("button", { name: "Export", exact: true });
@@ -20,6 +21,8 @@ interface State {
   name: string;
   query: string;
   width?: number;
+  // The state draws no table: the invalid-input alert stands in its place
+  noTable?: true;
   // Waits for what the state shows, so the state is drawn before anything is read
   drawn(page: Page, browserName: string): Promise<void>;
 }
@@ -75,6 +78,7 @@ const states: State[] = [
   {
     name: "the invalid-input alert, with a heading and actions",
     query: "?status=bogus&heading",
+    noTable: true,
     drawn: async (page) => {
       await expect(page.getByRole("alert")).toContainText("cannot be shown");
       await expect(
@@ -93,9 +97,10 @@ async function show(
   browserName: string,
   path: string,
   state: State,
+  view = "",
 ): Promise<void> {
   await page.setViewportSize({ width: state.width ?? 1280, height: 1200 });
-  await open(page, `${path}${state.query}`);
+  await open(page, `${path}${state.query}${view && `&${view}`}`);
   await state.drawn(page, browserName);
   const at = await page.evaluate(() => [
     scrollX,
@@ -112,6 +117,31 @@ test.describe("A11Y-06, axe finds no serious or critical violation in any state"
       await show(page, browserName, "/table.html", state);
       await axeClean(page, testInfo);
     });
+});
+
+// The compact view of each set on A11Y-06's page (VIEW-06), the contrast rule required to pass. The alert state draws
+// no table, so its precondition is the token set on the page; the others' is the compact table (`compactOn`). No
+// column sorts here and the pointer rests outside, so `orderColumn` and `hover` paint nothing
+// @spec("THEME-44")
+test.describe("THEME-44, the same in the compact view with each token set", () => {
+  for (const tokens of SETS)
+    for (const state of states)
+      test(`the ${tokens} set: ${state.name}`, async ({
+        page,
+        browserName,
+      }, testInfo) => {
+        await show(page, browserName, "/table.html", state, compact(tokens));
+        if (state.noTable) {
+          expect(
+            await page.evaluate(
+              () => document.documentElement.dataset.theme ?? "none",
+            ),
+            "could not check: not the set's tokens",
+          ).toBe(tokens);
+          await expect(page.getByRole("table")).toHaveCount(0);
+        } else await compactOn(page, tokens);
+        await axeClean(page, testInfo, "color-contrast");
+      });
 });
 
 // @spec("THEME-03")
