@@ -480,7 +480,8 @@ parts that need them.
 **VIEW-04** Each URL in the examples of VIEW-01 to VIEW-03, VIEW-05 and VIEW-06 MUST raise no policy violation.
 - Example: as POL-04, in its order of reads (the policy header, the listener present, the page loaded, the table
   rendered, then the listener's list), for each such URL; "the table rendered" is, as the URL's row says, a table,
-  the alert of THEME-38 or THEME-61 (the alert rows of VIEW-02 and VIEW-05) or the unknown-value text (VIEW-03). The
+  the alert of THEME-38 or THEME-61 (the alert rows of VIEW-02, VIEW-05 and VIEW-06) or the unknown-value text
+  (VIEW-03). The
   list is empty for each.
 - Reason: the views switch tokens and props without inline styles or scripts (PRD-W4, PRD-S1).
 - Layer: real browser.
@@ -519,10 +520,12 @@ given, an empty value or `1` is `true`, `0` is `false`, and any other value is p
   | `/table.html?tokens=none` | the empty string for each name |
   | `/table.html?tokens=light&density=compact&striped&cellBorders` | the compact padding, the stripe and the borders (VIEW-02) |
   | `/table.html?tokens=sepia` | "Unknown tokens value: sepia", and no `table` element (VIEW-03) |
+  | `/table.html?hover=yes` | the alert of THEME-61 (the text "yes" is passed as given) |
+  | `/table.html?orderColumn=yes` | the alert of THEME-38 |
 
   - Break that turns it red: the page passing no `density` to its table.
-- Reason: A11Y-06's states run on this page, and THEME-44 runs them in the compact view (and THEME-45 the region's
-  row); with no `tokens` it stays the page the table statements of `spec/table.md` read today.
+- Reason: A11Y-06's states run on this page, and THEME-44 runs them in the compact view; with no `tokens` it stays the
+  page the table statements of `spec/table.md` read today.
 - Layer: real browser.
 - Traces: PRD-W7.
 

@@ -62,6 +62,11 @@ const TABLE_TOKEN_ROWS = [
 const TABLE_VARIANTS = {
   url: "/table.html?tokens=light&density=compact&striped&cellBorders",
 };
+// VIEW-06's alert rows: an unknown variant value reaches the table as given (THEME-61, THEME-38)
+const TABLE_ALERTS = [
+  "/table.html?hover=yes",
+  "/table.html?orderColumn=yes",
+].map((url) => ({ url, alert: true }));
 const TABLE_UNKNOWN = {
   url: "/table.html?tokens=sepia",
   text: "Unknown tokens value: sepia",
@@ -88,6 +93,13 @@ test.describe("VIEW-06, the table page takes the views from its URL, with no tok
     await expectCompactStripeBorders(page, [second(0), second(1)]);
   });
 
+  for (const row of TABLE_ALERTS)
+    test(`${row.url}: the table's alert`, async ({ page }) => {
+      await page.goto(row.url);
+      await expect(page.getByRole("alert")).toBeVisible();
+      await expect(page.locator("table")).toHaveCount(0);
+    });
+
   test(TABLE_UNKNOWN.url, async ({ page }) => {
     await page.goto(TABLE_UNKNOWN.url);
     await expect(page.getByText(/^\s*Unknown tokens value:/)).toHaveText(
@@ -105,6 +117,7 @@ test.describe("VIEW-04, no policy violation on the views' URLs", () => {
     ...VARIANT_ROWS,
     ...TABLE_TOKEN_ROWS,
     TABLE_VARIANTS,
+    ...TABLE_ALERTS,
     TABLE_UNKNOWN,
   ])
     test(row.url, async ({ page }) => {

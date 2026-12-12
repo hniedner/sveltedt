@@ -17,7 +17,7 @@ export const token = (name: string): string => {
   return found;
 };
 // A length as the page computes it, in CSS px
-export const px = (page: Page, length: string) =>
+const px = (page: Page, length: string) =>
   page.evaluate((value) => {
     const element = document.createElement("div");
     element.style.width = value;
@@ -26,7 +26,7 @@ export const px = (page: Page, length: string) =>
     element.remove();
     return result;
   }, length);
-export const style = (cell: Locator, property: string) =>
+const style = (cell: Locator, property: string) =>
   cell.evaluate(
     (element, name) => getComputedStyle(element).getPropertyValue(name),
     property,

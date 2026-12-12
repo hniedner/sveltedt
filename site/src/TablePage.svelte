@@ -13,10 +13,9 @@
   // whether the table is mounted through window.__table.set; every set gives the rows new ids (a generation prefix, as
   // a refetch would). ?status= mounts in that status (an unknown one is the invalid-input alert) and ?busy with busy;
   // ?long puts 2000 px above and below a box of fixed height and leaves the table unmounted until a test sets mounted;
-  // ?panels fills the panels snippet with a block holding the button "Apply search" (EXP-05); it takes
-  // the views of VIEW-06 (`tokens`, with no token set by default, `density`, `striped`, `hover`, `cellBorders`,
-  // `orderColumn`; any other value passed as given, as on the list page); ?dir=rtl sets the page right to left
-  // (I18N-03)
+  // ?panels fills the panels snippet with a block holding the button "Apply search" (EXP-05); ?dir=rtl sets the page
+  // right to left (I18N-03). The views of VIEW-06: `tokens` (no token set by default), `density`, `striped`, `hover`,
+  // `cellBorders` (THEME-36) and `orderColumn`, any other value passed as given, as on the list page
   interface Item {
     id: string;
     name: string;

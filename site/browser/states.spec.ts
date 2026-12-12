@@ -21,6 +21,8 @@ interface State {
   name: string;
   query: string;
   width?: number;
+  // The state draws no table: the invalid-input alert stands in its place
+  noTable?: true;
   // Waits for what the state shows, so the state is drawn before anything is read
   drawn(page: Page, browserName: string): Promise<void>;
 }
@@ -76,6 +78,7 @@ const states: State[] = [
   {
     name: "the invalid-input alert, with a heading and actions",
     query: "?status=bogus&heading",
+    noTable: true,
     drawn: async (page) => {
       await expect(page.getByRole("alert")).toContainText("cannot be shown");
       await expect(
@@ -128,14 +131,15 @@ test.describe("THEME-44, the same in the compact view with each token set", () =
         browserName,
       }, testInfo) => {
         await show(page, browserName, "/table.html", state, compact(tokens));
-        if (state.query.includes("status=bogus"))
+        if (state.noTable) {
           expect(
             await page.evaluate(
               () => document.documentElement.dataset.theme ?? "none",
             ),
             "could not check: not the set's tokens",
           ).toBe(tokens);
-        else await compactOn(page, tokens);
+          await expect(page.getByRole("table")).toHaveCount(0);
+        } else await compactOn(page, tokens);
         await axeClean(page, testInfo, "color-contrast");
       });
 });

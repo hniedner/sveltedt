@@ -7232,8 +7232,7 @@ pointer.
 - Traces: PRD-T10, PRD-A1.
 
 **THEME-45** In the compact view, the forced-colours checks of A11Y-11 MUST pass.
-- Example: A11Y-11's rows, in the compact view with the light set (the region's row on the table page, `spec/site.md`
-  VIEW-06): each passes.
+- Example: A11Y-11's rows, in the compact view with the light set: each passes.
 - Reason: stripes, hover and the sorted-column surface may vanish under forced colours; states keep their own marks
   (PRD-A8, PRD-T6).
 - Layer: real browser (Chromium's emulation, as A11Y-11's).
