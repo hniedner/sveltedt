@@ -1,6 +1,7 @@
 // Colours as a page computes them, and WCAG 2's contrast of two, for the look and variant tests (THEME-59, THEME-62,
 // THEME-64)
 import { expect, type Locator, type Page } from "@playwright/test";
+import { contrast as ratio } from "../../scripts/contrast.ts";
 
 // The stripe's fallback (THEME-62), with no token defined
 export const STRIPE = "color-mix(in srgb, CanvasText 4%, Canvas)";
@@ -47,15 +48,12 @@ export function channels(colour: string): number[] {
 }
 // WCAG 2's contrast ratio of two opaque colours
 export function contrast(one: string, two: string): number {
-  const luminance = (colour: string) => {
-    const [r, g, b, a] = channels(colour);
-    expect(a, `${colour} is opaque`).toBe(1);
-    const linear = (v: number) =>
-      v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  const opaque = (colour: string) => {
+    const read = channels(colour);
+    expect(read[3], `${colour} is opaque`).toBe(1);
+    return read;
   };
-  const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a);
-  return (light + 0.05) / (dark + 0.05);
+  return ratio(opaque(one), opaque(two));
 }
 
 // The header's background as SORT-29 reads it: the first opaque `background-color` from the cell up, `Canvas` where
