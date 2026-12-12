@@ -54,8 +54,9 @@ export type TableFault =
 // fault texts: behind DEV, so a production bundle holds no part of it (CON-14 proves it on the consumer's build)
 export function stickyWarning(name: string): string {
   // Equivalent: the one caller (DataTable's STK-10 effect) returns on !DEV first, and CON-14 proves that a production
-  // build holds none of the text. Under Vitest DEV is true, so `!DEV` made false is equivalent there too
-  // Stryker disable next-line StringLiteral,ConditionalExpression: see above
+  // build holds none of the text. Under Vitest DEV is true, so `!DEV` made false is equivalent there too (left alive:
+  // a directive masks by mutator, so ConditionalExpression here would also hide `!DEV` made true, which STK-10 kills)
+  // Stryker disable next-line StringLiteral: see above
   if (!DEV) return "";
   return `SvelteDT: the sticky header cannot stick inside ${name}, whose overflow is not visible or clip.`;
 }
