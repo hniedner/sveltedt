@@ -731,9 +731,10 @@
 
 /* The marks of a drag (COL-39), each drawn by a border, so forced colours keep it, on a placed element, so it takes
    no room: a dashed frame inside the dragged column's header cell, a pseudo-element the cell anchors only while
-   marked, and the drop line, which the component places in the region at the landing edge by physical `left`. A
-   sticky column's header cell rule (section 14) must come after the `.sdt-dragged` rule, which it ties with, so a
-   dragged cell stays sticky; sticky anchors the mark as well */
+   marked, and the drop line, which the component places in the region at the landing edge by physical `left`, in the
+   body text's colour, so at the table's first or last edge it does not read as the table's border. A sticky column's
+   header cell rule (section 14) must come after the `.sdt-dragged` rule, which it ties with, so a dragged cell stays
+   sticky; sticky anchors the mark as well */
 /* @spec("COL-39") */
 .sdt-dragged {
   position: relative;
@@ -743,8 +744,7 @@
 .sdt-drop-line {
   position: absolute;
   width: 0;
-  border-left: 3px solid
-    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+  border-left: 3px solid var(--sdt-text, CanvasText);
   pointer-events: none;
 }
 

@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
-import { stickyWarning } from "./faults.ts";
 import { clearance } from "./sticky.ts";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
@@ -390,7 +389,9 @@ describe("STK-08's frame in jsdom, with a recorded requestAnimationFrame", () =>
 
 // @spec("STK-10")
 describe("STK-10 in jsdom: the warning at mount", () => {
-  const WARN = stickyWarning("div#shell");
+  // Written out, not read from stickyWarning: a text computed by the function under test would agree with any change
+  const WARN =
+    "SvelteDT: the sticky header cannot stick inside div#shell, whose overflow is not visible or clip.";
   it.each<[string, boolean, Props, string[]]>([
     ["names a clipping ancestor", true, { stickyHeader: true }, [WARN]],
     [

@@ -479,6 +479,8 @@ The data table. Its props are {@link DataTableProps}.
   // placed again (COL-39), as one held at the sticky columns' end does not scroll with the cells
   function follow(): void {
     grip.move(last.x, last.y);
+    // `--` is equivalent: the count is only the line effect's dependency (`void scrolled`); any change reruns it
+    // Stryker disable next-line UpdateOperator: see above
     scrolled++;
   }
   // The auto-scroll of a drag held at an inline edge (COL-47): one frame loop while the pointer is in a zone, which
@@ -863,10 +865,11 @@ The data table. Its props are {@link DataTableProps}.
   // The column whose header cell holds the landing mark (markOf), while one does: the drop line shows exactly then
   // (COL-39). A column the application hides during the drag has no header cell, so no mark and no line
   const landing = $derived.by(() => {
-    const over = drag?.over;
+    if (drag === null) return null;
+    const { id, over } = drag;
     return (
-      shownColumns.find((column) => column.id === over && over !== drag?.id)
-        ?.id ?? null
+      shownColumns.find((column) => column.id === over && over !== id)?.id ??
+      null
     );
   });
   let line = $state<HTMLDivElement | null>(null);
@@ -875,6 +878,10 @@ The data table. Its props are {@link DataTableProps}.
   let scrolled = $state(0);
   $effect(() => {
     void scrolled;
+    // `line` is bound exactly while `landing` is set (the template's {#if landing !== null}; no COL-39 row, a drag's
+    // end included, saw one without the other: run 48925427607 and the run on #868), so the mutants that drop either
+    // check are equivalent. The directive also masks those of `table` and the && chain, which COL-39's rows kill
+    // Stryker disable next-line ConditionalExpression,LogicalOperator: see above
     if (line && landing !== null && table)
       placeLine(line, table, markOf(landing) === "end");
   });
