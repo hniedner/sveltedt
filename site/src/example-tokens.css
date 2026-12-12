@@ -17,6 +17,7 @@
   --sdt-header-border: #94a3b8;
   --sdt-progress: #1d4ed8;
   --sdt-control-border: #64748b;
+  --sdt-control-muted: #64748b;
   --sdt-control-disabled: #94a3b8;
   --sdt-button-background: #f1f5f9;
   --sdt-button-text: #0f172a;
@@ -50,6 +51,7 @@
   --sdt-header-border: #64748b;
   --sdt-progress: #93c5fd;
   --sdt-control-border: #94a3b8;
+  --sdt-control-muted: #94a3b8;
   --sdt-control-disabled: #64748b;
   --sdt-button-background: #1e293b;
   --sdt-button-text: #f1f5f9;

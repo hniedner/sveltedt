@@ -519,12 +519,15 @@
   padding-inline: var(--sdt-input-padding-inline, 0.625rem);
 }
 
-/* The search field's placeholder stands on the page, as the field's border does, so it takes the border's colour, at
-   4.5:1 on the page; Firefox's own placeholder rule dims it to 0.54, hence the opacity. Below one class, so an
-   application rule of a class or an element wins in any load order */
+/* The search field's placeholder stands on the page, as the field's border does; it takes the controls' muted colour
+   (`--sdt-control-muted`, else the border's), at 4.5:1 on the page; Firefox's own placeholder rule dims it to 0.54,
+   hence the opacity. Below one class, so an application rule of a class or an element wins in any load order */
 /* @spec("THEME-66") */
 :where(.sdt-field)::placeholder {
-  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+  color: var(
+    --sdt-control-muted,
+    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas))
+  );
   opacity: 1;
 }
 
@@ -574,7 +577,10 @@
 .sdt-order::after {
   content: "";
   inline-size: var(--sdt-sort-mark-size, 0.5rem);
-  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+  color: var(
+    --sdt-control-muted,
+    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas))
+  );
 }
 
 /* @spec("SORT-29") */
@@ -664,13 +670,16 @@
   touch-action: none;
 }
 
-/* The grip's mark is muted until the grip is in use (PRD-T17): it is the grip's border, so it takes the controls'
-   border colour, which keeps 3:1 against the page; full, its header cell's colour, while the pointer is over the cell
-   and while it holds a drag. Not by focus: the grip is no Tab stop, and the focus a press gives it (COL-16) stays after
-   the release. The two rules after it tie with it, so they win by order */
+/* The grip's mark is muted until the grip is in use (PRD-T17): it is the grip's border, in the controls' muted colour
+   (`--sdt-control-muted`, else the border's), which keeps 3:1 against the header; full, its header cell's colour, while
+   the pointer is over the cell and while it holds a drag. Not by focus: the grip is no Tab stop, and the focus a press
+   gives it (COL-16) stays after the release. The two rules after it tie with it, so they win by order */
 /* @spec("COL-13") */
 .sdt-grip {
-  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+  color: var(
+    --sdt-control-muted,
+    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas))
+  );
 }
 
 @media (hover: hover) {
@@ -783,7 +792,10 @@
   position: absolute;
   inset: 0;
   border: 2px dashed
-    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+    var(
+      --sdt-control-muted,
+      var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas))
+    );
   pointer-events: none;
 }
 
@@ -890,7 +902,10 @@
    after it tie with it, so they win by order */
 /* @spec("COL-21") */
 .sdt-separator {
-  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+  color: var(
+    --sdt-control-muted,
+    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas))
+  );
 }
 
 @media (hover: hover) {
@@ -1061,7 +1076,10 @@
   block-size: 24px;
   flex: none;
   padding: 0;
-  color: var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas));
+  color: var(
+    --sdt-control-muted,
+    var(--sdt-control-border, color-mix(in srgb, CanvasText 55%, Canvas))
+  );
   border-color: transparent;
 }
 
