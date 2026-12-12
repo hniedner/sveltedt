@@ -4,5 +4,8 @@
   "type": "module",
   "dependencies": {
     "@coding_doc/sveltedt": "workspace:*"
+  },
+  "devDependencies": {
+    "shiki": "4.6.1"
   }
 }

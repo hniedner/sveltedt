@@ -1525,7 +1525,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - Layer: unit.
 - Traces: PRD-W3.
 
-## 14. The gallery (GAL, #596, #597, #792, #598, #599, #600, #601, #871)
+## 14. The gallery (GAL, #596, #597, #792, #598, #599, #600, #601, #871, #879)
 
 - "The gallery" is the public site's examples gallery (PRD-W10): the pages under `site/gallery/`, built by their own
   Vite configuration, `site/gallery/vite.config.ts`, into the build folder's `gallery/` folder. The site's build runs
@@ -1545,7 +1545,8 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   staff example (GAL-02 to GAL-07). Part three: the plain CSS page (GAL-08 to GAL-10), the scheme switch (GAL-11, #792),
   the Tailwind 4 page (GAL-12, GAL-13, #598), the shadcn-svelte page (GAL-14, GAL-15, #599), the daisyUI page
   (GAL-16, GAL-17, #600) and the Bootstrap 5.3 page (GAL-18, GAL-19, #601). Part four: the entry page and the frame's
-  centring (GAL-20 to GAL-22, #871). The deploy comes with #681.
+  centring (GAL-20 to GAL-22, #871). Part five: the highlighted source (GAL-23 to GAL-25, #879). The deploy comes
+  with #681.
 - "The static data mode" is `createStaticSend(record)` of `site/src/static-send.ts`: it returns a `send` for
   `createConnection` (bracketed form) that answers each request in the browser with `answerPeople` (section 7), so the
   handler a page shows is the one that answers, and sends no network request. It passes each exchange to `record`
@@ -1585,6 +1586,14 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   written by `scripts/gallery-previews.ts` (as the README's image is by `scripts/readme-screenshot.ts`) and redone
   when an example changes how it looks. A tile shows the preview of the scheme in effect. Vite bundles them as files,
   never inlined as `data:` URLs, which the strict policy refuses.
+- "The highlighted source" is a tab's text coloured at build time: the "Stylesheet" (CSS), "Component" (Svelte) and
+  "Server handler" (TypeScript) tabs of every example page; "Request and response" stays plain. The gallery's build
+  reads each file through a `?highlight` import (`site/gallery/highlight.ts`), which Shiki (a development dependency
+  of the site, decision 022) splits into tokens; the page renders each token as a `span` with a class, as text, and the
+  classes' colours come from a stylesheet, since `style-src 'self'` refuses a `style` attribute. A page ships no
+  highlighter and no grammar. The code paints the themes' own surface, GitHub's "light default" in the light scheme
+  and "dark default" in the dark one, chosen by the styling examples' two conditions (`prefers-color-scheme: dark`
+  unless `data-scheme` is `light`, and `data-scheme="dark"`).
 - The gallery's frame (`gallery.css`) centres each page's `main` in the window and paints the page a tint of its
   `--sdt-surface` toward its `--sdt-text`, so the table and the entry page's tiles stand out from it in either scheme.
   A styling example's stylesheet paints its own page in its library's terms, a step off the card the table stands on.
@@ -1630,7 +1639,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   in the session's storage and read again when a gallery page loads. A styling example's stylesheet honours
   `data-scheme` beside its `prefers-color-scheme` query; the staff page and the entry page, whose example token set
   reads `data-theme`, set `data-theme` to the scheme in effect (for "System", the browser's `prefers-color-scheme`).
-- GAL-02 to GAL-06, GAL-08, GAL-09 and GAL-11 to GAL-22 run on the site's server (`/gallery/`).
+- GAL-02 to GAL-06, GAL-08, GAL-09, GAL-11 to GAL-22, GAL-24 and GAL-25 run on the site's server (`/gallery/`).
 
 **GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
 `Content-Security-Policy` and whose `content` is exactly the strict policy, and MUST hold no `src` or `href` that
@@ -1897,6 +1906,56 @@ no axe violation and no policy violation.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10.
 
+**GAL-23** No script of the gallery's folder MAY hold a highlighter or a grammar.
+- Examples (the test runs every row; a grammar is a script holding the word `scopeName`, which every TextMate grammar
+  names itself by, and Shiki a script holding `ShikiError`, its error's name, both kept by minification; the canaries
+  are planted in a copy of the built folder and must be found):
+
+  | The built folder, or the canary in it | Result |
+  |---|---|
+  | the gallery as built | passes |
+  | a file `canary.js` holding `"scopeName":"source.css"` | found: a grammar |
+  | a file `canary.js` holding `name = "ShikiError"` | found: a highlighter |
+
+  Break that turns it red: a page importing `shiki` instead of a `?highlight` module.
+- Reason: highlighting is a build step (#879); a grammar in the page would cost every visitor its size for a
+  colouring that never changes.
+- Layer: static check (vitest, Node, over the real build folder), in GAL-01's test.
+- Traces: PRD-W10.
+
+**GAL-24** Each highlighted tab of each example page MUST show its code in at least three token colours, each at
+least 4.5:1 against the code's surface, on the surface of the scheme in effect.
+- Examples (the test runs every row, on the staff page and the five styling examples, each highlighted tab; "light"
+  and "dark" are the `pre`'s computed background, of relative luminance above 0.5 or below 0.1; each distinct token
+  colour is compared with that background, unrounded):
+
+  | The browser's `prefers-color-scheme`, then | The code |
+  |---|---|
+  | `light`, nothing chosen | light, at least three distinct token colours, each at least 4.5:1 |
+  | `dark`, nothing chosen | dark, at least three distinct token colours, each at least 4.5:1 |
+  | `light`, "Dark" chosen | dark, at least three distinct token colours, each at least 4.5:1 |
+
+  On the staff page no policy violation is logged (the styling examples' own rows hold theirs, GAL-08 and the like).
+  - Break that turns it red: the tabs given `?raw` text again (one colour).
+  - Break that turns it red: `gallery.css` without its `data-scheme="dark"` rule (light code under "Dark" chosen).
+  - Break that turns it red: the dark theme "github-dark" (its comments 3.05:1).
+- Reason: the issue's first addition (#879); a visitor reads markup faster in colour, a light block on a dark page
+  breaks the scheme the visitor chose, and WCAG 1.4.3 holds for code as for any text (PRD-A1). The surface is the
+  themes', not the page's, so a styling example's palette cannot move a ratio; the least are 4.55 (light) and 6.15
+  (dark), both comments (MEASURED 2026-12-12 on the gallery's eight sources), so a source that brings a new token kind
+  is checked where it shows.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10, PRD-A1, PRD-S1.
+
+**GAL-25** Under forced colours the highlighted source's tokens MUST take the system's text colour.
+- Example: Chromium alone, forced colours on, the staff page's "Component" tab (three distinct token colours or more
+  before forced colours, else "could not check"): every token's computed colour equals the `pre`'s.
+  - Break that turns it red: the tokens with `forced-color-adjust: none`.
+- Reason: the forced-colours user's own palette (PRD-A1). A11Y-11's stated limits: Chromium's emulation paints;
+  Firefox's flips the query only; WebKit has none.
+- Layer: real browser, in Chromium.
+- Traces: PRD-W10, PRD-A1.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1997,6 +2056,9 @@ no axe violation and no policy violation.
 | GAL-20 | PRD-W10 |
 | GAL-21 | PRD-W10, PRD-A1, PRD-S1 |
 | GAL-22 | PRD-W10 |
+| GAL-23 | PRD-W10 |
+| GAL-24 | PRD-W10, PRD-A1, PRD-S1 |
+| GAL-25 | PRD-W10, PRD-A1 |
 
 ### PRD must -> statements
 
@@ -2004,9 +2066,9 @@ no axe violation and no policy violation.
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
-| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch and the entry page with its previews; the deploy is `spec/release.md`'s REL-12, the documentation pages with their issues |
+| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews and the highlighted source; the deploy is `spec/release.md`'s REL-12, the documentation pages with their issues |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
@@ -2018,7 +2080,7 @@ no axe violation and no policy violation.
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21 | in part: the example page and the gallery's pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
+| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, GAL-25 | in part: the example page and the gallery's pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, the highlighted source's tokens at 4.5:1 in both schemes and under forced colours, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 | PRD-K3 | GAL-10 | in part: the plain CSS example names only the public classes; the public surface itself is `spec/table.md`'s and `spec/package.md`'s |

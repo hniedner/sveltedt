@@ -102,6 +102,61 @@ function galleryFindings(folder: string): string[] {
   return found;
 }
 
+// A script of the gallery's folder that holds a grammar or Shiki (GAL-23): the words survive minification, a grammar's
+// `scopeName` key and Shiki's error name
+function highlighterFindings(folder: string): string[] {
+  const found: string[] = [];
+  for (const entry of readdirSync(folder, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile() || !entry.name.endsWith(".js")) continue;
+    const path = join(entry.parentPath, entry.name);
+    const name = relative(folder, path).split(sep).join("/");
+    const text = readFileSync(path, "utf8");
+    if (/\bscopeName\b/.test(text)) found.push(`${name}: a grammar`);
+    if (text.includes("ShikiError")) found.push(`${name}: a highlighter`);
+  }
+  return found;
+}
+
+// @spec("GAL-23")
+describe("GAL-23", () => {
+  const folders: string[] = [];
+  afterEach(() => {
+    for (const folder of folders.splice(0))
+      rmSync(folder, { recursive: true, force: true });
+  });
+  function planted(script: string): string[] {
+    const folder = mkdtempSync(join(tmpdir(), "gal-23-"));
+    folders.push(folder);
+    cpSync(GALLERY, folder, { recursive: true });
+    writeFileSync(join(folder, "canary.js"), script);
+    return highlighterFindings(folder);
+  }
+
+  it("the gallery as built holds no grammar and no highlighter, in scripts it has (otherwise: could not check)", () => {
+    expect(
+      readdirSync(GALLERY, { recursive: true }).filter((name) =>
+        String(name).endsWith(".js"),
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(highlighterFindings(GALLERY)).toEqual([]);
+  });
+
+  it("finds a grammar", () => {
+    expect(planted('const g = {"scopeName":"source.css"};\n')).toEqual([
+      "canary.js: a grammar",
+    ]);
+  });
+
+  it("finds Shiki", () => {
+    expect(planted('class E extends Error { name = "ShikiError"; }\n')).toEqual(
+      ["canary.js: a highlighter"],
+    );
+  });
+});
+
 // @spec("GAL-01")
 describe("GAL-01", () => {
   const built = existsSync(join(GALLERY, "index.html"))
