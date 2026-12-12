@@ -2,8 +2,8 @@
 //   node scripts/release-version.ts --notes <file> [--published "<tags>"] [--prerelease <identifier>]
 // `--published` lists the tags of the published GitHub releases. The base is the newest published stable one on
 // HEAD's history; the commits since it that change a shipped file (spec/release.md REL-02) decide the next version.
-// From a published base the release list decides (REL-10): at that next version it is a release, at a version tagged on
-// HEAD's history the changes accumulate (no release, said on stderr), at any other a finding. Prints `version=<x>` and
+// From a published base the release list decides (REL-10): at that next version it is a release, at the newest stable
+// tag on HEAD's history the changes accumulate (no release, said on stderr), at any other a finding. Prints `version=<x>` and
 // writes the release notes (the summary of docs/release-summary.md, then the grouped list) to <file> when there is a
 // release; prints nothing and writes no file when there is none. CI's `static` job runs
 //   node scripts/release-version.ts --since <rev>
@@ -295,16 +295,7 @@ function summaryFinding(
     return `${SUMMARY}: the Security section names no GHSA- or CVE- id and does not say None`;
   const readers = readersFinding(body(3));
   if (readers) return `${SUMMARY}: Screen readers: ${readers}`;
-  if (
-    released &&
-    r.breaking &&
-    !body(1)
-      .split(/[.\n]/)
-      .some(
-        (sentence) =>
-          /breaking/i.test(sentence) && !NOT_BREAKING.test(sentence),
-      )
-  )
+  if (released && r.breaking && !saysBreaking(body(1)))
     return `${SUMMARY}: a released commit is breaking, and no sentence of the Upgrade impact section says "breaking" without denying it (as "not breaking" or "non-breaking" do)`;
   if (from !== null) {
     const d = spawnSync("git", [
@@ -320,6 +311,14 @@ function summaryFinding(
   }
   return null;
 }
+
+/** True when a sentence of `text` says "breaking" without denying it. */
+const saysBreaking = (text: string): boolean =>
+  text
+    .split(/[.\n]/)
+    .some(
+      (sentence) => /breaking/i.test(sentence) && !NOT_BREAKING.test(sentence),
+    );
 
 /**
  * What is wrong with the Screen readers section (REL-09), or null: an opening sentence, then one list line per pair of
@@ -491,9 +490,10 @@ async function stateAfter(
   if (listed === t) {
     // Accumulating: no release yet, but a breaking change writes its Upgrade impact in its own pull request
     const impact = upgradeImpact("HEAD");
-    return r.breaking && (impact === "" || impact === upgradeImpact(rev))
+    return r.breaking &&
+      (!saysBreaking(impact) || impact === upgradeImpact(rev))
       ? {
-          finding: `${SUMMARY}: a commit of the range is breaking, and the Upgrade impact section is missing, empty or unchanged in the range`,
+          finding: `${SUMMARY}: a commit of the range is breaking, and the Upgrade impact section is unchanged in the range or has no sentence that says "breaking" without denying it`,
         }
       : {
           pass: `, and ${LIST} stays at ${t}: the changes accumulate for a release pull request`,
@@ -591,15 +591,9 @@ async function main(argv: string[]): Promise<number> {
       // The committed list, read from a copy (the working tree's manifest may not say its module type)
       const listed = await listedAt("HEAD");
       if (listed !== version) {
-        // Accumulating: the list at a stable version tagged on HEAD's history, not older than the base (the base
-        // itself, or a declined release after it); a glob, an older or a prerelease version is a finding
-        const m = STABLE.exec(`v${listed}`);
-        const held =
-          m !== null &&
-          order([Number(m[1]), Number(m[2]), Number(m[3])], base) >= 0 &&
-          lines(git("tag", "--merged", "HEAD", "--list", "v*")).includes(
-            `v${listed}`,
-          );
+        // Accumulating: the list at the newest stable tag on HEAD's history (the base, or a declined release after
+        // it), as the pull-request check holds it; any other version is a finding
+        const held = listed === tagged.base?.join(".");
         console.error(
           held
             ? `No release pull request: the release list is for ${listed}; the next release would be ${version}`

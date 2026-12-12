@@ -566,9 +566,8 @@ summary's Upgrade impact section in the range), or the list at N (a release pull
 differs from the range's base, or from T when the list was at N at the range's base already). Any other list, a
 missing one included, is a finding whose first log line names the list's version, T and N. With no stable tag on the
 history, a range with a commit that would release MUST have the list at N. The tag job MUST read the list for a
-release from a published base, not for a prerelease: at N it releases; at a version tagged on the head's history it
-releases nothing and says so in its log (an automatic run passes); at any other version (an older one, or one that is
-no plain version), or with no list, it fails. While the list is at T the summary's shape is not checked: REL-09 holds
+release from a published base, not for a prerelease, with T and N counted as here: at N it releases; at T it
+releases nothing and says so in its log (an automatic run passes); at any other version, or with no list, it fails. While the list is at T the summary's shape is not checked: REL-09 holds
 it in the release pull request. A list that does not load or exports no version cannot be checked, nor one with
 uncommitted changes in the pull-request check (the tag job reads the committed list).
 - Examples (the test builds each history in a scratch repository; T is `v0.1.0` unless the row says otherwise):

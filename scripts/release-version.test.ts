@@ -1034,12 +1034,23 @@ test("REL-10: the tag job: the list at the published base's version is accumulat
 });
 for (const [name, history, published, reason] of [
   [
-    "neither a tag nor the next version",
+    "at neither a tag nor the next version",
     "list 0.1.1; feat: a; tag v0.1.0; feat: b",
     "v0.1.0",
     /0\.1\.1.*0\.2\.0/,
   ],
-  ["missing", "feat: a; tag v0.1.0; feat: b", "v0.1.0", /missing.*0\.2\.0/],
+  [
+    "that is missing",
+    "feat: a; tag v0.1.0; feat: b",
+    "v0.1.0",
+    /missing.*0\.2\.0/,
+  ],
+  [
+    "at an older of two declined releases",
+    "list 0.2.0; feat: a; tag v0.1.0; feat: b; tag v0.2.0; fix: c; tag v0.2.1; = fix: d",
+    "v0.1.0",
+    /0\.2\.0.*0\.2\.2/,
+  ],
   [
     "older than the published base",
     "list 0.1.0; feat: a; tag v0.1.0; feat: b; tag v0.2.0; fix: c",
@@ -1047,7 +1058,7 @@ for (const [name, history, published, reason] of [
     /0\.1\.0.*0\.2\.1/,
   ],
   [
-    "a version glob",
+    "that is a version glob",
     "list *; feat: a; tag v0.1.0; feat: b",
     "v0.1.0",
     /is for \*;/,
@@ -1427,7 +1438,6 @@ for (const [name, history] of LIST_PASSES)
     assert.deepEqual([r.status, r.stderr], [0, ""], `stderr: ${r.stderr}`);
   });
 
-/** Rows: name, history, the versions the finding's first line must name (none: only that it names the list file). */
 /** Rows: name, history, the versions the first line names, and what else it names (default: the list file). */
 const LIST_FINDINGS: [string, string, string[], RegExp?][] = [
   [
@@ -1481,6 +1491,12 @@ const LIST_FINDINGS: [string, string, string[], RegExp?][] = [
   [
     "an accumulating breaking change that changes Security but not Upgrade impact",
     "list 0.1.0; feat: a; tag v0.1.0; summary upNone; tag base; = fix!: b; summary secGhsa",
+    [],
+    /Upgrade impact/,
+  ],
+  [
+    "an accumulating breaking change whose Upgrade impact now says Not breaking",
+    "list 0.1.0; feat: a; tag v0.1.0; tag base; = fix!: b; summary upNot",
     [],
     /Upgrade impact/,
   ],

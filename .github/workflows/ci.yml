@@ -32,8 +32,8 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      # REL-10: site/src/release.ts stays at the last release's version (a breaking commit then changes Upgrade impact
-      # in this change), or is at the next version with docs/release-summary.md rewritten (REL-09): a release PR
+      # REL-10: site/src/release.ts stays at the newest stable tag's version (a breaking commit then says so in Upgrade
+      # impact in this change), or is at the next version with docs/release-summary.md rewritten (REL-09): a release PR
       - name: Check the release summary of the range
         run: node scripts/release-version.ts --since "$GATE_BASE"
         env:
