@@ -8,6 +8,7 @@ import { more, pressMore } from "./columns-page.ts";
 import { expectSpacing } from "./spacing.ts";
 import { pressLabel, tabKey } from "./reads.ts";
 import { walk, type Each } from "./tab-walk.ts";
+import { compact, compactOn, SETS } from "./view-checks.ts";
 import { openPaused } from "./forced.ts";
 
 const DEFAULT = { viewport: { width: 1280, height: 800 } };
@@ -563,28 +564,7 @@ test.describe("A11Y-49: with each dialog open the clipping check passes and the 
     });
 });
 
-// The compact view of section 18: density 'compact' and every variant on, with the light, the dark and the no-token
-// sets (the dark set's `color-scheme: dark` draws the browser's own controls dark, so its geometry is measured too)
-const SETS = ["light", "dark", "none"] as const;
-const compact = (tokens: string) =>
-  `density=compact&striped&hover&cellBorders&orderColumn&tokens=${tokens}`;
 const CODE_LINE = "Columns, Code's line open";
-
-// Precondition: the table is compact, at the set's compact block padding (the example sets' 0.1875rem, the
-// stylesheet's 0.25rem fallback without tokens), so no row passes at the normal density
-async function compactOn(page: Page, tokens: string): Promise<void> {
-  await expect(
-    page.locator(".sdt-compact"),
-    "could not check: not compact",
-  ).toHaveCount(1);
-  expect(
-    await page
-      .locator("thead .sdt-th")
-      .first()
-      .evaluate((cell) => getComputedStyle(cell).paddingTop),
-    "could not check: not the set's compact padding",
-  ).toBe(tokens === "none" ? "4px" : "3px");
-}
 
 // Closes the open dialog with Escape and waits until it is gone, so the next state starts from the page alone
 async function closeDialog(page: Page): Promise<void> {

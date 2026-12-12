@@ -3,7 +3,8 @@
   // createConnection in its script, as an application's component does, so the helper's onMount runs during this
   // component's initialisation; it hands what the helper returns to `onconnect` and renders DataTable with its table
   // props and, once the pager props are given, Pagination with them. With `follow`, an effect writes the query it
-  // returns to the helper, as a page that keeps its query in the URL does (spec/connection.md, section 5).
+  // returns to the helper, as a page that keeps its query in the URL does (spec/connection.md, section 5). With
+  // `columnState`, the table shows that column state, which the helper never reads (CONN-56).
   import { untrack } from "svelte";
   import DataTable from "../src/lib/DataTable.svelte";
   import Pagination from "../src/lib/Pagination.svelte";
@@ -12,7 +13,11 @@
     Connection,
     ConnectionOptions,
   } from "../src/lib/connection/index.ts";
-  import type { DataTableColumn, DataTableQuery } from "../src/lib/types.ts";
+  import type {
+    DataTableColumn,
+    DataTableColumnState,
+    DataTableQuery,
+  } from "../src/lib/types.ts";
 
   interface Row {
     id: string;
@@ -22,10 +27,12 @@
     options,
     onconnect,
     follow,
+    columnState,
   }: {
     options: ConnectionOptions;
     onconnect: (connection: Connection<Row>) => void;
     follow?: () => DataTableQuery;
+    columnState?: DataTableColumnState;
   } = $props();
   // The probe never changes its options, so what the helper reads of them at each request stays the same.
   const connection = untrack(() => createConnection<Row>(options));
@@ -81,6 +88,7 @@
   {...connection.table}
   {columns}
   {getRowId}
+  {columnState}
   caption="Rows"
   regionLabel="Rows table"
 />
