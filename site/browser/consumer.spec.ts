@@ -569,7 +569,10 @@ test("CON-51: the production first-page page shows the server load's first page,
 // CON-55: the column-state page, each test a new browser context and so a new visitor. `openState` reads the header
 // row and the body rows of the server's HTML in a context without JavaScript that carries the visitor's cookies, then
 // opens the page and reads the header row once hydrated. (WebKit serves a reload's entry scripts from its cache, so
-// CON-51's held scripts cannot show the HTML a second time.)
+// CON-51's held scripts cannot show the HTML a second time.) The page is opened as http://localhost, the server's
+// ORIGIN, where SvelteKit sets the visitor cookie without `secure`: CI's WebKit sent a secure cookie back with no post
+// to http://127.0.0.1, so each got 401
+const APP = "http://localhost:4174";
 const STATE = "/column-state/state";
 const headerRow = (page: Page) =>
   page.getByRole("table", { name: "Orders" }).getByRole("columnheader");
@@ -577,7 +580,7 @@ const texts = async (page: Page) =>
   (await headerRow(page).allTextContents()).map((text) => text.trim());
 async function openState(page: Page) {
   // The first visit gets its cookie here, so both contexts are the same visitor
-  await page.request.get(`${PROD}/column-state`);
+  await page.request.get(`${APP}/column-state`);
   const browser = page.context().browser();
   if (browser === null) throw new Error("could not check: no browser");
   const html = await browser.newContext({
@@ -585,7 +588,7 @@ async function openState(page: Page) {
     storageState: await page.context().storageState(),
   });
   const plain = await html.newPage();
-  await plain.goto(`${PROD}/column-state`);
+  await plain.goto(`${APP}/column-state`);
   const server = await texts(plain);
   const rows = await plain
     .getByRole("table", { name: "Orders" })
@@ -593,7 +596,7 @@ async function openState(page: Page) {
     .getByRole("row")
     .count();
   await html.close();
-  await page.goto(`${PROD}/column-state`);
+  await page.goto(`${APP}/column-state`);
   await hydrated(page);
   return { server, rows, shown: await texts(page) };
 }
@@ -639,6 +642,7 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
     ).toMatchObject({
       httpOnly: true,
       sameSite: "Lax",
+      secure: false,
     });
     // Kept for a year, not for the browser session (-1)
     expect(
@@ -738,7 +742,7 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
   }) => {
     await openState(page);
     const post = (data: string, headers: Record<string, string> = {}) =>
-      page.request.post(`${PROD}${STATE}`, {
+      page.request.post(`${APP}${STATE}`, {
         data,
         headers: { "content-type": "application/json", ...headers },
       });
@@ -765,11 +769,11 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
     if (browser === null) throw new Error("could not check: no browser");
     for (const cookies of [
       [],
-      [{ name: "sdt-visitor", value: "made-up", url: PROD }],
+      [{ name: "sdt-visitor", value: "made-up", url: APP }],
     ]) {
       const stranger = await browser.newContext();
       await stranger.addCookies(cookies);
-      const answer = await stranger.request.post(`${PROD}${STATE}`, {
+      const answer = await stranger.request.post(`${APP}${STATE}`, {
         data: "null",
         headers: { "content-type": "application/json" },
       });
