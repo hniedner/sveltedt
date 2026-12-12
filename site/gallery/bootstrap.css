@@ -14,9 +14,10 @@
    paints one opaque surface per cell. The colours need color-mix(), newer than the table's Baseline 2022.
 
    One place the map leaves Bootstrap's look, for a contrast the table must keep: Bootstrap draws a field's border in
-   --bs-border-color (1.3:1 on white); the table's --sdt-control-border paints both the border and the placeholder and
-   must hold the placeholder's 4.5:1, so it is Bootstrap's secondary text colour made opaque (the body colour at 75%
-   over the body background, 6.78:1 light and 7.29:1 dark), and the fields' borders are heavier than Bootstrap's (#797).
+   --bs-border-color (1.3:1 on white), under the 3:1 a control's border needs, so --sdt-control-border is the body
+   colour at 55% over the body background (3.6:1 light, 4.61:1 dark), heavier than Bootstrap's; --sdt-control-muted,
+   the placeholder and the muted marks, is Bootstrap's secondary text colour made opaque (the body colour at 75%,
+   6.78:1 light and 7.29:1 dark), for the placeholder's 4.5:1.
    The pager's current page is Bootstrap's own pick, white on #0d6efd, 4.5008:1: just over WCAG's 4.5:1, so do not
    lighten that blue.
 
@@ -104,6 +105,11 @@
   --sdt-header-border: var(--bs-border-color);
   --sdt-progress: var(--bs-primary);
   --sdt-control-border: color-mix(
+    in srgb,
+    var(--bs-body-color) 55%,
+    var(--bs-body-bg)
+  );
+  --sdt-control-muted: color-mix(
     in srgb,
     var(--bs-body-color) 75%,
     var(--bs-body-bg)

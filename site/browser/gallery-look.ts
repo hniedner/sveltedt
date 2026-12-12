@@ -21,7 +21,13 @@ const PAIRS: [string, string, string, number][] = [
   ["a button's border", "--sdt-control-border", "--sdt-button-background", 3],
   ["the dialog's text", "--sdt-dialog-text", "--sdt-dialog-background", 4.5],
   ["the dialog's border", "--sdt-control-border", "--sdt-dialog-background", 3],
-  ["the placeholder", "--sdt-control-border", "page", 4.5],
+  ["the placeholder", "--sdt-control-muted", "page", 4.5],
+  [
+    "a chooser glyph at rest",
+    "--sdt-control-muted",
+    "--sdt-dialog-background",
+    3,
+  ],
 ];
 
 // Opens an example page and waits for its first ten rows and the pager's current page

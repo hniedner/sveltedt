@@ -31,6 +31,7 @@
   --sdt-header-border: #cbd5e1;
   --sdt-progress: #4f46e5;
   --sdt-control-border: #5b6474;
+  --sdt-control-muted: #5b6474;
   --sdt-control-disabled: #94a3b8;
   --sdt-button-background: #f1f5f9;
   --sdt-button-text: #0f172a;
@@ -69,6 +70,7 @@
     --sdt-header-border: #334155;
     --sdt-progress: #818cf8;
     --sdt-control-border: #8b96a8;
+    --sdt-control-muted: #8b96a8;
     --sdt-control-disabled: #64748b;
     --sdt-button-background: #1e293b;
     --sdt-button-text: #f1f5f9;
@@ -98,6 +100,7 @@
   --sdt-header-border: #334155;
   --sdt-progress: #818cf8;
   --sdt-control-border: #8b96a8;
+  --sdt-control-muted: #8b96a8;
   --sdt-control-disabled: #64748b;
   --sdt-button-background: #1e293b;
   --sdt-button-text: #f1f5f9;
