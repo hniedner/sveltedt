@@ -589,7 +589,8 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
       "could not check: Code's start edge is not under Name",
     ).toBeLessThan(floor);
     const drag = await beginDrag(page, gripOf(page, "Date"));
-    await drag.moveTo({ x: floor + 20, y: code.y + code.height / 2 });
+    // 51 px after the sticky end: past COL-47's start zone, so the held pointer scrolls nothing
+    await drag.moveTo({ x: floor + 51, y: code.y + code.height / 2 });
     await expectLine(page, headerOf(page, "Code"), "left", floor);
     // Scrolled on under the still pointer, Code stays under it: the line stays at the sticky end
     await region.evaluate((el) => {

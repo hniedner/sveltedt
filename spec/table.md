@@ -4974,6 +4974,7 @@ header cell or any of its cells), MUST emit
   | Code hidden; Name's grip to Date's header cell | `{ hidden: ['code'], order: ['code', 'date', 'name'] }`, once |
   | Name's grip, released over Name's own header cell | no call |
   | Name's grip, released below the table; then the mouse moves over Date's header cell and clicks there | no `oncolumnstate` call |
+  | `?many`, Name's grip, released past the region's inline end (COL-47) | no call |
 
   The pointer moves at least 40 CSS px between the press and the release, in steps of 10 px. The order of the other
   columns, hidden ones included, stays as it was. A release outside the table ends the drag: the pointer is captured
@@ -5118,8 +5119,8 @@ the drag MUST clear both marks and the line.
   | Name's grip | its computed `cursor` is "grabbing" during the drag and "grab" after it |
 
   Stated limits: the scroll row covers the table's region; a scroll of the page under a still pointer moves the mark
-  at the next pointer move, since the table holds no listener on the window (FOOT-02). A landing edge scrolled out of
-  the region's view is not brought into view (#800). A layout change under a still pointer (a new state or new rows
+  at the next pointer move, since the table holds no listener on the window (FOOT-02), unless COL-47 scrolls it. A
+  landing edge out of view is brought into view by holding the pointer at the edge (COL-47). A layout change under a still pointer (a new state or new rows
   during the drag) moves the line at the next pointer move. A `transform: scale()` or `zoom` on an ancestor of the
   table places the line off by its factor. The cursor row reads the grip's computed value; the cursor a user sees
   over other cells while the grip holds the pointer is the engine's choice.
@@ -5136,6 +5137,49 @@ the drag MUST clear both marks and the line.
   drop lands among them (STK-07).
 - Layer: real browser (Chromium, Firefox, WebKit; the forced-colours row in the bundled Chromium only, as COL-13).
 - Traces: PRD-B11, PRD-B32, PRD-A8.
+
+**COL-47** During a drag of a grip, a pointer held in a zone at an inline edge of the table's scroller MUST scroll it
+towards that edge, and the landing of COL-39 MUST follow the cells that pass under the pointer. The scroller is the
+region, and the document with `stickyHeader` (STK-09). A zone is 50 CSS px wide, inside the scroller's visible box: the
+start zone begins at the inline end of the last sticky header cell, the end zone ends at the scroller's inline end;
+there are no zones where less than 100 px lie between those two lines, and none outside the table's visible block
+extent. A zone acts only after the pointer has been outside both zones since the press. The speed grows with the
+depth into the zone up to 900 CSS px a second at its outer line, and rises from nothing over the first 400 ms in it;
+a pointer past the outer line (over the sticky columns, or beyond the scroller) scrolls at full speed and has no
+landing, so a release there emits nothing (COL-14). The scroll MUST stop at the scroller's end and at every end of the
+drag.
+- Examples (the test runs every row; "held" is a still pointer 25 px inside the zone's outer line at the header row's
+  middle, after a move through the middle of the scroller; waits are on the scroll position, never on time; "stays"
+  is an equal position over 10 frames):
+
+  | Page and drag | Then |
+  |---|---|
+  | `?many=20`, Name's grip held in the end zone | the region scrolls to its end; the landing mark on Extra 20's header cell; a release emits Name as the last column |
+  | as above under `dir="rtl"` on `html` | the same, the region scrolled to its end on the left |
+  | `?many=20`, the region at its end, Extra 20's grip held in the start zone | the region scrolls to its start; a release emits Extra 20 as the first column |
+  | `?many=20&stickyHeader`, Name's grip held in the end zone of the viewport | the document scrolls to its end; a release emits Name as the last column |
+  | the full page (Name sticky) at 400 px, the region at its end, Date's grip held 25 px after Name's end | the region scrolls to its start; Name never holds a mark |
+  | the full page at 400 px, the region at its end, Date's grip held over Name | the region scrolls to its start; no landing mark, no line; a release emits nothing |
+  | `?many`, Name's grip held past the region's end | the region scrolls; Name's dragged mark only, no line; moved back to the region's middle: a landing mark and the line; released past the end: nothing emitted |
+  | `?many`, a grip pressed in the end zone and moved 5 px within it | the region stays |
+  | `?many`, Name's grip held in the end zone until the region scrolls, then released, then Escape (two drags) | after each, the region stays |
+  | `?many`, as above, the application hides Name during the scroll | the region stays |
+  | the region narrowed so 99 px lie between the lines, Name's grip held 5 px inside the end | the region stays; at 120 px it scrolls (at 100 px the zones leave no middle to arm from; the 100 px line is a row of the step in numbers) |
+  | the bundled Chromium, a touch drag of Name's grip held in the end zone of `?many=20` | the region scrolls to its end; the release emits Name as the last column |
+
+  The step of one frame (`scrollStep` in drag.ts, tested in numbers): 0 in the middle, 11.52 px for a 16 ms frame 40 px
+  into a zone after 400 ms there, 5.76 px after 200 ms, 14.4 px at the outer line and past it, 36 px for a frame of 200
+  ms (counted as 50), 0 above or below the band. Stated limits: no vertical scroll (the document's own auto-scroll
+  during a drag is the engine's); a landing under a still pointer in the document is recomputed only while it scrolls.
+- Reason: a column cannot be dragged to a place out of view without it (PRD-B32: the landing edge of COL-39 was not
+  brought into view). The figures are fetched practice: AG Grid scrolls in 50 px past the pinned columns at up to
+  1000 px a second; Atlassian's pragmatic drag and drop caps at 900 px a second and dampens the first 400 ms, so a
+  grip grabbed near an edge does not run off; dnd-kit uses 20 % of the box (FETCHED 2026-12-11). 50 px holds a 24 px grip or a finger.
+  Over the sticky columns or past the edge the pointer means "further", so it scrolls at full speed; the landing stays
+  COL-14's and COL-39's, so touch, which has no Escape, keeps a release outside as its cancel.
+- Layer: real browser (Chromium, Firefox, WebKit; the touch row in the bundled Chromium only, as COL-19); the step in
+  numbers at the component layer.
+- Traces: PRD-B32, PRD-B11.
 
 ### Column width: separators and the chooser's buttons (milestone 5)
 
@@ -7886,6 +7930,7 @@ records'.
 | COL-18 | PRD-A4, PRD-B11 |
 | COL-19 | PRD-B11 |
 | COL-39 | PRD-B11, PRD-B32, PRD-A8 |
+| COL-47 | PRD-B32, PRD-B11 |
 | COL-21 | PRD-B12, PRD-A1 |
 | COL-22 | PRD-B12, PRD-B2, PRD-I3, PRD-A7 |
 | COL-31 | PRD-B12, PRD-B19 |
@@ -8054,7 +8099,7 @@ state in their own statements.
 | PRD-B6 | FILT-01, FILT-27, FILT-28, FILT-13, FILT-14, FILT-03, FILT-15, FILT-16, FILT-05, FILT-29, FILT-37, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-35, FILT-36, FILT-32, FILT-41, FILT-42, FILT-43, FILT-44, FILT-48, FILT-49, FILT-57, FILT-58, FILT-59, FILT-60, FILT-70 | in full |
 | PRD-B7 | FILT-17, FILT-04, FILT-29, FILT-02, FILT-11, FILT-12, FILT-06, FILT-19, FILT-07, FILT-20, FILT-21, FILT-63, FILT-36, FILT-22, FILT-32, FILT-52, FILT-53, FILT-47, FILT-18, FILT-61, FILT-62, FILT-70 | in full for the columns so far |
 | PRD-B10 | COL-01, COL-24, COL-02, COL-05, COL-06, COL-03, COL-04, SORT-07, SORT-26, FILT-23, FILT-51, COL-25, COL-29, COL-26, COL-27, COL-28, COL-40, SORT-27, COL-41, COL-42, COL-43, COL-44, COL-45, COL-46 | in full |
-| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08, FTR-09, COL-41, COL-43, COL-45 | in full |
+| PRD-B11 | COL-09, COL-08, COL-10, COL-11, COL-12, COL-30, COL-38, COL-25, COL-13, COL-14, COL-15, COL-16, COL-17, COL-18, COL-19, COL-39, COL-20, SEL-09, STK-07, CHILD-08, FTR-09, COL-41, COL-43, COL-45, COL-47 | in full |
 | PRD-B12 | COL-21, COL-22, COL-31, COL-32, COL-33, COL-34, COL-35, COL-36, COL-25, COL-37, SEL-12, CHILD-12 | in full |
 | PRD-A6 | COL-33, A11Y-39, THEME-22 | in full |
 | PRD-A7 | COL-08, COL-22, COL-32 | in full: the two drags are the grip's (COL-14) and the separator's (COL-31); the chooser's buttons (COL-08, COL-32) are their single-pointer ways and, as buttons, their keyboard ways, and the separator's keys (COL-22) a second keyboard way for widths |
@@ -8074,7 +8119,7 @@ state in their own statements.
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
-| PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40, COL-39 | in part: a move to the start or the end in one press (#798) and the drop line while dragging (COL-39); scrolling during a drag (#800) comes later |
+| PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40, COL-39, COL-47 | in full: a move to the start or the end in one press (#798), the drop line while dragging (COL-39) and scrolling during a drag (COL-47) |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
 | PRD-B19 | FOOT-01, FOOT-02, FOOT-03, FOOT-04, SORT-24, PAGE-31, PAGE-32, PAGE-33, FOOT-05, FILT-19, FILT-36, COL-28, COL-16, COL-31 | in part: the filter dialog adds no listener on `document` or `window` (FILT-19 by the browser's light dismiss) and states the Escape rule (FILT-36); B19's oracle allows "at most one passive outside-press listener" for the open dialog, and the filter dialog adds none; the column chooser states its own |
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
