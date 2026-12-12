@@ -11,7 +11,8 @@ export const load: PageServerLoad = async ({ cookies, fetch }) => {
   let visitor = cookies.get(VISITOR);
   if (visitor === undefined || !states.has(visitor)) {
     visitor = newVisitor();
-    // A year; SvelteKit makes it `secure` except on http://localhost
+    // A year. SvelteKit makes it `secure` except on http://localhost; a browser keeps it on http://127.0.0.1 too, but
+    // drops it on another plain-http host, where nothing is then saved.
     cookies.set(VISITOR, visitor, {
       path: "/",
       httpOnly: true,

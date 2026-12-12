@@ -20,7 +20,8 @@ function parse(text: string): unknown {
 export const POST: RequestHandler = async ({ cookies, request }) => {
   if (request.headers.get("content-type") !== "application/json")
     error(415, "Send the column state as JSON.");
-  // The body's declared length, before it is read: 16,000 bytes hold the state of 100 columns. A body sent without
+  // The body's declared length, before it is read: 16,000 bytes hold the state of 100 columns whose ids
+  // have up to 40 characters. A body sent without
   // one (chunked) is refused too.
   const length = request.headers.get("content-length");
   if (length === null || !(Number(length) <= 16000))

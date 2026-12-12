@@ -686,7 +686,7 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
     await page.route(`**${STATE}`, (route) => held.push(route));
     for (let i = 0; i < 3; i++)
       await separator(page, "Order").press("ArrowRight");
-    expect(held).toHaveLength(1);
+    await expect.poll(() => held.length).toBe(1);
     await held[0]?.continue();
     await expect.poll(() => held.length).toBe(2);
     expect(held[1]?.request().postDataJSON()).toMatchObject({
@@ -783,7 +783,9 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
       expect((await post(body)).status()).toBe(204);
       expect(await openState(page)).toEqual(view(["Order", "Code"]));
       // Back to a state other than the default for the next body
-      await post(JSON.stringify({ order: ["code"] }));
+      expect((await post(JSON.stringify({ order: ["code"] }))).status()).toBe(
+        204,
+      );
     }
   });
 });

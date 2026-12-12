@@ -1271,7 +1271,7 @@ hidden columns, and each change the user makes is posted to its state route, one
   column state from a stored value field by field, and `saver`, which posts each state it is given as JSON to
   `/column-state/state` with `keepalive`, one at a time: a state given while one is on its way waits, a later one
   replaces it, and a failed post is logged with `console.error`. A server module keeps the states in memory by visitor,
-  the value of the cookie `sdt-visitor`, at most 10,000, dropping the oldest; the load gives out a new visitor (a
+  the value of the cookie `sdt-visitor`, at most 1,000, dropping the oldest (no row shows the cap); the load gives out a new visitor (a
   cookie `httpOnly`, `sameSite` `lax`, kept a year) when the request carries none it gave out.
   The load passes the visitor's state through `read` and fetches the first page as CON-51's does, with its map and the
   query `{ limit: 5 }`; the page creates the helper with them and renders `DataTable` (caption "Orders"; Order, the

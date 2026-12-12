@@ -560,9 +560,11 @@ export function saver(): (state: DataTableColumnState) => void {
 }
 ```
 
-The server load reads the visitor's saved state with the first page, so the server's HTML already shows the saved
-order and hidden columns. The widths are set in the browser, as a strict content-security policy refuses them in the
-markup, so they apply once the page hydrates:
+The server load reads the visitor's saved state with the first page, so the server's HTML already shows the saved order
+and hidden columns. It passes the state through `read` even though the route stores only what `read` gave: a state your
+database holds from an earlier release, or that other code wrote, may no longer have the shape the table takes, and the
+table would show its invalid-input alert in place of the rows. The widths are set in the browser, as a strict
+content-security policy refuses them in the markup, so they apply once the page hydrates:
 
 <!-- quick start: consumer/src/routes/column-state/+page.server.ts -->
 
@@ -580,7 +582,8 @@ export const load: PageServerLoad = async ({ cookies, fetch }) => {
   let visitor = cookies.get(VISITOR);
   if (visitor === undefined || !states.has(visitor)) {
     visitor = newVisitor();
-    // A year; SvelteKit makes it `secure` except on http://localhost
+    // A year. SvelteKit makes it `secure` except on http://localhost; a browser keeps it on http://127.0.0.1 too, but
+    // drops it on another plain-http host, where nothing is then saved.
     cookies.set(VISITOR, visitor, {
       path: "/",
       httpOnly: true,
@@ -598,7 +601,7 @@ export const load: PageServerLoad = async ({ cookies, fetch }) => {
 };
 ```
 
-This example keeps the states in a map in memory, by a visitor cookie the load gives out, at most 10,000 of them
+This example keeps the states in a map in memory, by a visitor cookie the load gives out, at most 1,000 of them
 ([`src/lib/server/column-states.ts`](../../consumer/src/lib/server/column-states.ts)); your application keeps them in
 its database, by its signed-in user.
 
@@ -629,7 +632,8 @@ function parse(text: string): unknown {
 export const POST: RequestHandler = async ({ cookies, request }) => {
   if (request.headers.get("content-type") !== "application/json")
     error(415, "Send the column state as JSON.");
-  // The body's declared length, before it is read: 16,000 bytes hold the state of 100 columns. A body sent without
+  // The body's declared length, before it is read: 16,000 bytes hold the state of 100 columns whose ids
+  // have up to 40 characters. A body sent without
   // one (chunked) is refused too.
   const length = request.headers.get("content-length");
   if (length === null || !(Number(length) <= 16000))
@@ -655,8 +659,8 @@ Compared with DataTables' `stateSave`:
   columns are in the server's HTML, and only the widths apply once the page hydrates.
 - The widths are kept too; DataTables' own state keeps none.
 - A state saved before you added or removed a column still applies: ids that name no column change nothing, and the
-  columns it does not name follow the named ones, in their given order. Nothing expires; DataTables drops a state older than
-  `stateDuration`.
+  columns it does not name follow the named ones, in their given order. Nothing expires; DataTables drops a state
+  older than `stateDuration`.
 - A failed save is logged, and the page keeps showing the state until it is reloaded.
 - With the page open in two tabs, the last change saved wins.
-- `keepalive` lets the last save finish when the user leaves the page; a change still waiting behind it is lost.
+- `keepalive` lets the save on its way finish when the user leaves the page; a change still waiting behind it is lost.
