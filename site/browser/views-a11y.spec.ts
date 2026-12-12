@@ -41,6 +41,23 @@ async function openDialog(page: Page, name: (typeof DIALOGS)[number]) {
   return dialog;
 }
 
+// The chooser opened with Code's line open (COL-41), which holds the far moves and the widths. Code's, not Name's:
+// Name is sticky on this page and its line holds only Narrower and Wider
+async function codeLine(page: Page) {
+  const dialog = await openDialog(page, "Columns");
+  await pressMore(page, "Code");
+  await expect(
+    more(page, "Code"),
+    "could not check: Code's line did not open",
+  ).toHaveAttribute("aria-expanded", "true");
+  for (const name of ["Move to start Code", "Narrower Code"])
+    await expect(
+      dialog.getByRole("button", { name, exact: true }),
+      `could not check: Code's line shows no ${name}`,
+    ).toHaveCount(1);
+  return dialog;
+}
+
 // Each shown target's name and size inside `scope`, a box's from the label that wraps it (its target); a box with no
 // such label, or whose label the pointer does not hit at its centre once scrolled into view, is listed at size 0.
 // Could not check when no target is shown
@@ -104,24 +121,11 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
       });
 
     // The chooser's line holds more buttons (COL-41)
-    // Code's, not Name's: Name is sticky on this page and its line holds only Narrower and Wider, while Code's holds the
-    // far moves as well
     test("the dialog of Columns open with Code's line open: its controls", async ({
       page,
     }) => {
       await start(page);
-      const dialog = await openDialog(page, "Columns");
-      await pressMore(page, "Code");
-      await expect(
-        more(page, "Code"),
-        "could not check: Code's line did not open",
-      ).toHaveAttribute("aria-expanded", "true");
-      for (const name of ["Move to start Code", "Narrower Code"])
-        await expect(
-          dialog.getByRole("button", { name, exact: true }),
-          `could not check: Code's line shows no ${name}`,
-        ).toHaveCount(1);
-      expect(small(await sizes(dialog))).toEqual([]);
+      expect(small(await sizes(await codeLine(page)))).toEqual([]);
     });
 
     // A box's target is its label: a press in the label's corner, away from the box, toggles it
@@ -539,25 +543,78 @@ test.describe("A11Y-49: with each dialog open the clipping check passes and the 
           await openDialog(page, name);
           expectClear(await clipping(page), true);
         });
-      // The chooser with Code's line open (COL-41), which holds the far moves and the widths: its buttons are in the
-      // check too (Name is sticky on this page, its line holds Narrower and Wider only)
+      // The chooser with Code's line open: its buttons are in the check too
       test('the dialog of "Columns" open with Code\'s line open', async ({
         page,
       }) => {
         await start(page, query);
         if (query !== "") await expectSpacing(page);
-        const dialog = await openDialog(page, "Columns");
-        await pressMore(page, "Code");
-        await expect(
-          more(page, "Code"),
-          "could not check: Code's line did not open",
-        ).toHaveAttribute("aria-expanded", "true");
-        for (const name of ["Move to start Code", "Narrower Code"])
-          await expect(
-            dialog.getByRole("button", { name, exact: true }),
-            `could not check: Code's line shows no ${name}`,
-          ).toHaveCount(1);
+        await codeLine(page);
         expectClear(await clipping(page), true);
       });
     });
+});
+
+// The compact view of section 18: density 'compact' and every variant on (striped and hover are on by default). Its
+// rows measure lengths, so they run with the light and the no-token sets: the dark set's lengths are the light set's,
+// the no-token fallbacks differ (compact padding 0.25rem, against the example set's 0.1875rem and 0.3125rem)
+const compact = (tokens: string) =>
+  `density=compact&cellBorders&orderColumn&tokens=${tokens}`;
+const CODE_LINE = "Columns, Code's line open";
+
+// @spec("THEME-22")
+test.describe("THEME-22: in the compact view every pointer target is at least 24 by 24 CSS px", () => {
+  for (const tokens of ["light", "none"])
+    for (const [view, use, open] of [
+      ["default", DEFAULT, [undefined, ...DIALOGS, CODE_LINE]],
+      ["320", NARROW, [undefined]],
+    ] as const)
+      test.describe(`the ${tokens} set, the ${view} view`, () => {
+        test.use(use);
+        for (const name of open)
+          test(
+            name ? `${name}: its controls` : "no dialog",
+            async ({ page }) => {
+              await start(page, `?${compact(tokens)}`);
+              const scope = !name
+                ? page.locator(".sdt")
+                : name === CODE_LINE
+                  ? await codeLine(page)
+                  : await openDialog(page, name);
+              expect(small(await sizes(scope))).toEqual([]);
+            },
+          );
+      });
+});
+
+// @spec("THEME-42")
+test.describe("THEME-42: in the compact view the clipping check passes in the zoom, 320 and spacing views", () => {
+  for (const tokens of ["light", "none"])
+    for (const [view, use, spacing] of [
+      ["zoom", ZOOM, ""],
+      ["320", NARROW, ""],
+      ["spacing", SPACING, "&spacing"],
+    ] as const)
+      test.describe(`the ${tokens} set, the ${view} view`, () => {
+        test.use(use);
+        test("loading: the progress indicator, Still loading and Cancel", async ({
+          page,
+        }) => {
+          await loading(page, `&${compact(tokens)}${spacing}`);
+          if (spacing) await expectSpacing(page, "thead tr > :nth-child(3)");
+          expectClear(await clipping(page));
+        });
+        for (const name of [undefined, ...DIALOGS, CODE_LINE])
+          test(
+            name ? `${name} open` : "two filters applied",
+            async ({ page }) => {
+              await start(page, `?${compact(tokens)}${spacing}`);
+              if (spacing) await expectSpacing(page);
+              if (!name) await withBadges(page);
+              else if (name === CODE_LINE) await codeLine(page);
+              else await openDialog(page, name);
+              expectClear(await clipping(page), name !== undefined);
+            },
+          );
+      });
 });
