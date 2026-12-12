@@ -770,7 +770,7 @@ The data table. Its props are {@link DataTableProps}.
       headerCellOf(table, change.id)?.querySelector<HTMLElement>(
         "button[popovertarget]",
       );
-    if (button) button.focus();
+    if (button) button.focus({ preventScroll: true });
     else view.focusRegion();
     emitFilters(nextFilters(filters ?? {}, change.id, null));
   }
@@ -993,7 +993,12 @@ The data table. Its props are {@link DataTableProps}.
     {words}
     {criteria}
     onclear={clearFilter}
-    onclearall={() => emitFilters({})}
+    onclearall={(button: HTMLButtonElement) => {
+      // "Clear column filters" goes with the badges, so a focused one hands focus to the table first (A11Y-37), as
+      // "Cancel" does (A11Y-28)
+      keepFocus(button);
+      emitFilters({});
+    }}
     {onreset}
     {hidden}
   />
