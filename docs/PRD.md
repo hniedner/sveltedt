@@ -661,15 +661,15 @@ Reordering columns is made easier than in the first columns release (PRD-B11).
 
 #### PRD-B33
 
-The column state, both the order of the columns (PRD-B11) and the hidden columns (PRD-B10), can be saved on the server,
-and the column widths with it. Users get what DataTables' `stateSave` (with `stateLoadCallback` and
-`stateSaveCallback`) keeps for these, and more where SvelteDT does better. The application loads the saved state with
-the first page, so a first page loaded on the server shows it, and saves it from `oncolumnstate`; the connection helper
-(PRD-B20) takes no part, and its requests do not change with the state. The sort is not saved: it would add
-complexity, as "Reset table" restores the initial sort, so a saved sort restored there would become the one Reset
-brings back; the query in the page's address keeps it instead. The component still stores no preferences (section 2):
-it passes the state on, and the application's server keeps it; a saved state that no longer fits the given columns is
-normalised as any given column state is. The guide shows how (`docs/guides/connect-a-server.md`).
+The column state, both the order of the columns (PRD-B11) and the hidden columns (PRD-B10), can be saved on the server.
+Users get what DataTables' `stateSave` (with `stateLoadCallback` and `stateSaveCallback`) keeps for these, and more
+where SvelteDT does better. The application loads the saved state with the first page, so a first page loaded on the
+server shows it, and saves it from `oncolumnstate`; the connection helper (PRD-B20) takes no part, and its requests do
+not change with the state. The sort is not saved: it would add complexity, as "Reset table" restores the initial sort,
+so a saved sort restored there would become the one Reset brings back; the query in the page's address keeps it instead.
+The component still stores no preferences (section 2): it passes the state on, and the application's server keeps it; a
+saved state that no longer fits the given columns is normalised as any given column state is. The guide shows how
+(`docs/guides/connect-a-server.md`).
 
 - **Reason:** "We should save the column state - both order and hidden columns - if we can also sort but only without
   overcomplicating things. We should meet the expectations that users have from datatables (but we can be better in
