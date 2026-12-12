@@ -1096,6 +1096,117 @@ export const GUIDE_CANARIES: {
   },
 ];
 
+const PAIR_LIST = (rows: string, head = "Foreground"): string =>
+  `**THEME-33** x\n\n  | ${head} | Backgrounds | Ratio |\n  |---|---|---|\n${rows}\n**THEME-41** y\n`;
+const PAIR_ROWS = (...rows: string[]): string =>
+  `## Token pairs\n\n${PAIR_HEAD}${rows.map((r) => `| ${r.replace(/ (\S+)$/, " | none | $1")} |\n`).join("")}`;
+const AB = PAIR_LIST("  | a | b; c | 3 |");
+const HELD = PAIR_ROWS("a | x | b 3", "a | x | c 3");
+/** THEME-33's rows: the spec's list, the guide's pair table (foreground | token | background ratio), and the findings'
+ * messages it must give, or "cannot". */
+export const PAIR_CANARIES: {
+  row: string;
+  spec: string;
+  guide: string;
+  expect: string[] | "cannot";
+}[] = [
+  ["every listed pair held", AB, HELD, []],
+  ["a pair missing", AB, PAIR_ROWS("a | x | b 3"), ['no row for "a" on "c"']],
+  [
+    "a lower ratio",
+    AB,
+    PAIR_ROWS("a | x | b 3", "a | x | c 2"),
+    ['"a" on "c" has ratio 2, the list asks 3'],
+  ],
+  ["an extra row", AB, `${HELD}| x | y | z | none | 1 |\n`, []],
+  [
+    "a trailing note matches",
+    AB,
+    PAIR_ROWS("a (the note) | x | b 3", "a | x | c (here) 3"),
+    [],
+  ],
+  [
+    "one of several rows high enough",
+    AB,
+    PAIR_ROWS("a | x | b 3", "a | x | c 2", "a | x | c 4.5"),
+    [],
+  ],
+  [
+    "a guide ratio that is no number counts as 0",
+    AB,
+    PAIR_ROWS("a | x | b 3", "a | x | c high"),
+    ['"a" on "c" has ratio 0, the list asks 3'],
+  ],
+  ["no THEME-33 list", "# Spec\n", HELD, "cannot"],
+  ["no pair table in the guide", AB, "## Token pairs\n\nText.\n", "cannot"],
+  ["0 rows in the guide's table", AB, PAIR_ROWS(), "cannot"],
+  ["0 rows in the list", PAIR_LIST(""), HELD, "cannot"],
+  [
+    "other list columns",
+    PAIR_LIST("  | a | b; c | 3 |", "Text"),
+    HELD,
+    "cannot",
+  ],
+  ["a list row of 2 cells", PAIR_LIST("  | a | 3 |"), HELD, "cannot"],
+  ["a blank Foreground", PAIR_LIST("  |  | b | 3 |"), HELD, "cannot"],
+  ["a list ratio no number", PAIR_LIST("  | a | b | high |"), HELD, "cannot"],
+].map(
+  ([row, spec, guide, expect]) =>
+    ({ row, spec, guide, expect }) as (typeof PAIR_CANARIES)[number],
+);
+
+/** A role cell without one trailing note in parentheses (THEME-33). */
+const role = (cell: string): string => cell.replace(/\s*\([^()]*\)$/, "");
+
+/** THEME-33: the pairs of the spec's THEME-33 list the guide's token-pair table does not hold at the list's ratio, or a
+ * string saying why they cannot be compared. */
+export function tokenPairs(spec: string, guide: string): Finding[] | string {
+  const lines = spec.split("\n");
+  const start = lines.findIndex((l) => l.startsWith("**THEME-33**"));
+  const end = lines.findIndex(
+    (l, i) => i > start && /^\*\*[A-Z]+-\d+\*\*/.test(l),
+  );
+  const table = (
+    start < 0 ? [] : lines.slice(start + 1, end < 0 ? undefined : end)
+  )
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith("|"))
+    .map((l) =>
+      l
+        .split("|")
+        .slice(1, -1)
+        .map((c) => c.trim()),
+    );
+  if (!table.length) return "no pair list under **THEME-33** in the spec";
+  if (table[0].join() !== "Foreground,Backgrounds,Ratio")
+    return `the THEME-33 list's columns are ${table[0].join(", ")}, not Foreground, Backgrounds, Ratio`;
+  const list = table.slice(2);
+  // A reformatted list must stop the check, never pass it: every row is a foreground, backgrounds and a ratio
+  const bad = list.findIndex(
+    (r) => r.length !== 3 || !r[0] || !r[1] || !(Number(r[2]) > 0),
+  );
+  if (!list.length || bad >= 0)
+    return `the THEME-33 list has ${list.length ? `a malformed row ${bad + 1}` : "0 rows"}`;
+  const rows = guideTable(guide, GUIDE_TABLES[1]);
+  if (typeof rows === "string") return rows;
+  if (!rows.length) return "0 rows in the token-pair table";
+  return list.flatMap(([fg, bgs, ratio]) =>
+    bgs.split(";").flatMap((cell): Finding[] => {
+      const bg = cell.trim();
+      const held = rows
+        .filter((r) => role(r[0]) === fg && role(r[2]) === bg)
+        .map((r) => Number(r[4]) || 0);
+      const best = Math.max(...held);
+      const message = !held.length
+        ? `no row for "${fg}" on "${bg}"`
+        : best < Number(ratio)
+          ? `"${fg}" on "${bg}" has ratio ${best}, the list asks ${ratio}`
+          : null;
+      return message ? [{ id: "THEME-33", message }] : [];
+    }),
+  );
+}
+
 /** THEME-02: the findings of the token table against the names read, or a string saying why it cannot be checked. */
 export function tokens(read: string[], guide: string): Finding[] | string {
   const listed = tokenTable(guide);
@@ -1419,6 +1530,13 @@ export function floorFindings(text: string): Finding[] {
   return findings;
 }
 
+/** Whether a check's result misses a canary's stated findings' messages, or "cannot" for could-not-check. */
+const misses = (got: Finding[] | string, expect: string[] | "cannot") =>
+  expect === "cannot"
+    ? typeof got !== "string"
+    : typeof got === "string" ||
+      got.map((f) => f.message).join("\n") !== expect.join("\n");
+
 /** The canary rows that did not give their stated result, as text. */
 function missedCanaries(): string[] {
   const hit = (id: string, css: string): boolean =>
@@ -1450,13 +1568,12 @@ function missedCanaries(): string[] {
         ? got.length > 0
         : !got.some((m) => m.includes(c.expect as string));
     }).map((c) => `THEME-57: ${c.row}`),
-    ...TOKEN_SET_CANARIES.filter((c) => {
-      const got = tokenSet(c.names, c.css);
-      return c.expect === "cannot"
-        ? typeof got !== "string"
-        : typeof got === "string" ||
-            got.map((f) => f.message).join("\n") !== c.expect.join("\n");
-    }).map((c) => `THEME-34: ${c.row}`),
+    ...TOKEN_SET_CANARIES.filter((c) =>
+      misses(tokenSet(c.names, c.css), c.expect),
+    ).map((c) => `THEME-34: ${c.row}`),
+    ...PAIR_CANARIES.filter((c) =>
+      misses(tokenPairs(c.spec, c.guide), c.expect),
+    ).map((c) => `THEME-33: ${c.row}`),
   ];
 }
 
@@ -1516,6 +1633,14 @@ export function check(root: string): Result {
       message: `docs/styling.md: ${x.message}`,
     })),
   );
+  const pairs = tokenPairs(
+    tracked.includes("spec/table.md") ? text("spec/table.md") : "",
+    guide,
+  );
+  if (typeof pairs !== "string")
+    findings.push(
+      ...pairs.map((x) => ({ ...x, message: `docs/styling.md: ${x.message}` })),
+    );
   const table = tokens(reads.tokens, guide);
   if (typeof table !== "string") findings.push(...table);
   const listed = tokenTable(guide);
@@ -1539,6 +1664,7 @@ export function check(root: string): Result {
     return result(CANNOT, `0 ${empty[0][0]}(s) read from the stylesheet`);
   if (typeof table === "string") return result(CANNOT, table);
   if (typeof set === "string") return result(CANNOT, set);
+  if (typeof pairs === "string") return result(CANNOT, pairs);
   return result(
     PASS,
     `${reads.declarations} declaration(s), ${reads.selectors} selector(s), ${reads.rules} rule(s), ${reads.tokens.length} token name(s), ${reads.sizes} length or font-size declaration(s) read; ${listed.length} token table name(s) defined in the light and the dark set; canaries found`,
