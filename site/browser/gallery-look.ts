@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type TestInfo } from "./fixture.ts";
 import { channels, contrast } from "./colours.ts";
+import { luminance as relative } from "../../scripts/contrast.ts";
 import { listOf, open } from "./csp.ts";
 import { axeClean } from "./reads.ts";
 
@@ -111,11 +112,9 @@ export const schemeColours = async (page: Page): Promise<[string, string]> => {
 };
 
 export const luminance = (colour: string) => {
-  const linear = (v: number) =>
-    v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  const [r = 0, g = 0, b = 0, a] = channels(colour);
-  expect(a, `could not check: ${colour} is not opaque`).toBe(1);
-  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  const read = channels(colour);
+  expect(read[3], `could not check: ${colour} is not opaque`).toBe(1);
+  return relative(read);
 };
 
 // The rows of GAL-08, GAL-12, GAL-14, GAL-16 and GAL-18 for the example page at `path`, each a test body (the scheme
