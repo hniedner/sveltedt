@@ -1,7 +1,13 @@
 // The column chooser's grip (spec/table.md section 12, "Column order: the chooser's grip", #895) against
 // site/columns.html, and site/full.html where Name is sticky (FULL-05): the grip in each entry (COL-49), the drop that
 // emits once (COL-50), Escape and the other ends (COL-51), the marks (COL-52), the announcement and focus (COL-53).
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "./fixture.ts";
 import {
   beginDrag,
   box,
@@ -246,7 +252,7 @@ test.describe("COL-49, each entry of a column that is not sticky holds a grip: 2
     await expect(gripIn(page, "Name")).toHaveCount(1);
   });
 
-  test("the full page: Name's entry (sticky) holds no grip; Code's holds one", async ({
+  test("the full page: Name's entry (sticky) holds no grip, Code's one; Name's box starts where Code's does", async ({
     page,
   }) => {
     await open(page, "/full.html");
@@ -256,6 +262,12 @@ test.describe("COL-49, each entry of a column that is not sticky holds a grip: 2
     ).toHaveCount(1);
     await expect(gripIn(page, "Name")).toHaveCount(0);
     await expect(gripIn(page, "Code")).toHaveCount(1);
+    const [name, code] = await Promise.all(
+      ["Name", "Code"].map(
+        async (label) => (await box(page, label).boundingBox())?.x ?? NaN,
+      ),
+    );
+    expect(Math.abs(name - code)).toBeLessThanOrEqual(1);
   });
 
   test("Tab from the chooser's first control through its last never lands on a grip", async ({
@@ -382,6 +394,32 @@ test.describe("COL-50, a drag of an entry's grip released over another entry emi
     await drag.moveTo(await centreOf(chooser(page).getByRole("searchbox")));
     await drag.release();
     await expectNoEmit(page);
+  });
+
+  test('?many=10, "Extra 1" found: Extra 1 held over Extra 10 marks its end; the release moves it there among all', async ({
+    page,
+  }) => {
+    await open(page, "/columns.html?many=10");
+    await chooser(page).getByRole("searchbox").fill("Extra 1");
+    await expect(
+      chooser(page).getByRole("checkbox"),
+      "could not check: the find field did not narrow to two entries",
+    ).toHaveCount(2);
+    const drag = await beginDrag(page, gripIn(page, "Extra 1"));
+    await drag.moveTo(await centreOf(entryOf(page, "Extra 10")));
+    // The mark's side is read from the place among all the columns, not among the two shown
+    await expect(entryOf(page, "Extra 10")).toHaveClass(/sdt-drop-end/);
+    await drag.release();
+    await expectEmittedOnce(page, {
+      hidden: [],
+      order: [
+        "name",
+        "code",
+        "date",
+        ...Array.from({ length: 9 }, (_, index) => `extra-${index + 2}`),
+        "extra-1",
+      ],
+    });
   });
 
   test("Date's grip released in the chooser below its last entry: no call", async ({
@@ -541,6 +579,85 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     await drag.release();
   });
 
+  test("?many=30, Name's grip over Code's entry, the wheel scrolls the chooser: the mark follows the pointer", async ({
+    page,
+  }) => {
+    await open(page, "/columns.html?many=30");
+    const drag = await beginDrag(page, gripIn(page, "Name"));
+    const at = await centreOf(entryOf(page, "Code"));
+    await drag.moveTo(at);
+    await expect(entryOf(page, "Code")).toHaveClass(/sdt-drop-end/);
+    await page.mouse.wheel(0, 200);
+    await expect
+      .poll(() => chooser(page).evaluate((dialog) => dialog.scrollTop))
+      .toBeGreaterThan(0);
+    // The entry under the still pointer now, read in the page
+    const under = () =>
+      page.evaluate(
+        ({ x, y }) =>
+          document
+            .elementFromPoint(x, y)
+            ?.closest("[data-sdt-entry]")
+            ?.className.includes("sdt-drop-end") ?? false,
+        at,
+      );
+    await expect.poll(under).toBe(true);
+    await expect(entryOf(page, "Code")).not.toHaveClass(/sdt-drop/);
+    await page.keyboard.press("Escape");
+    await drag.release();
+  });
+
+  test("Date's line \"More actions\" open, then a drag of Name's grip starts: the line is closed", async ({
+    page,
+  }) => {
+    await open(page);
+    const more = chooser(page).getByRole("button", {
+      name: "More actions Date",
+      exact: true,
+    });
+    await more.click();
+    await expect(more, "could not check: the line is not open").toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    const drag = await beginDrag(page, gripIn(page, "Name"));
+    await drag.moveTo(await centreOf(entryOf(page, "Code")));
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(
+      chooser(page).getByRole("button", { name: "Move to end Date" }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await drag.release();
+  });
+
+  // The rendered proof in the bundled Chromium, whose forced-colours emulation paints (A11Y-11's stated limits): the
+  // band at Date's landing edge, with the landing class and with it removed by script
+  test("forced colours (Chromium): the line is drawn at Date's block-end edge", async ({
+    page,
+  }, testInfo) => {
+    if (testInfo.project.name !== "chromium") return;
+    await open(page);
+    await page.emulateMedia({ forcedColors: "active" });
+    const drag = await beginDrag(page, gripIn(page, "Name"));
+    await drag.moveTo(await centreOf(entryOf(page, "Date")));
+    const date = entryOf(page, "Date");
+    await expect(date).toHaveClass(/sdt-drop-end/);
+    const found = await date.boundingBox();
+    if (found === null) throw new Error("could not check: no box");
+    const clip = {
+      x: found.x,
+      y: found.y + found.height - 2,
+      width: found.width,
+      height: 4,
+    };
+    const shot = () => page.screenshot({ clip, animations: "disabled" });
+    const shown = await shot();
+    await date.evaluate((el) => el.classList.remove("sdt-drop-end"));
+    expect(shown.equals(await shot())).toBe(false);
+    await page.keyboard.press("Escape");
+    await drag.release();
+  });
+
   const ends = [
     { by: "a release over Date's entry", end: "release" },
     { by: "a release below the chooser", end: "below" },
@@ -631,4 +748,94 @@ test.describe("COL-53, a drop is announced once as a move, and focus is on the d
       ).toHaveAccessibleName(row.from);
       await expect(gripIn(page, row.from)).toBeFocused();
     });
+});
+
+// The touch rows of COL-53. Every engine: the computed touch-action of the grips and of the boxes from a label up to
+// the dialog. The trusted touch goes through the Chrome DevTools Protocol in the bundled Chromium, as COL-19's does
+// @spec("COL-53")
+test.describe("COL-53, the grip takes touch drags for itself, and the chooser scrolls by touch elsewhere", () => {
+  // A trusted touch from `from` to `to` in steps of at most 10 px
+  async function touch(
+    page: Page,
+    context: BrowserContext,
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+  ) {
+    const cdp = await context.newCDPSession(page);
+    const at = (x: number, y: number) => [{ x, y }];
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: at(from.x, from.y),
+    });
+    const steps = Math.max(
+      1,
+      Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 10),
+    );
+    for (let step = 1; step <= steps; step += 1)
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: at(
+          from.x + ((to.x - from.x) * step) / steps,
+          from.y + ((to.y - from.y) * step) / steps,
+        ),
+      });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  }
+
+  test("each grip's touch-action is none; Name's label, its entry and the dialog have auto", async ({
+    page,
+  }) => {
+    await open(page);
+    for (const label of LABELS)
+      expect(
+        await gripIn(page, label).evaluate(
+          (el) => getComputedStyle(el).touchAction,
+        ),
+      ).toBe("none");
+    expect(
+      await chooser(page)
+        .locator("label")
+        .first()
+        .evaluate((label) =>
+          [label, label.parentElement, label.closest(".sdt-dialog")].map(
+            (at) => getComputedStyle(at as Element).touchAction,
+          ),
+        ),
+    ).toEqual(["auto", "auto", "auto"]);
+  });
+
+  test("Chromium: a trusted touch drag of Name's grip to Date's entry emits once", async ({
+    page,
+    context,
+  }, testInfo) => {
+    if (testInfo.project.name !== "chromium") return;
+    await open(page);
+    await touch(
+      page,
+      context,
+      await centreOf(gripIn(page, "Name")),
+      await centreOf(entryOf(page, "Date")),
+    );
+    await expectEmittedOnce(page, {
+      hidden: [],
+      order: ["code", "date", "name"],
+    });
+  });
+
+  test("Chromium, ?many=30: a trusted touch swipe up from Code's label scrolls the chooser", async ({
+    page,
+    context,
+  }, testInfo) => {
+    if (testInfo.project.name !== "chromium") return;
+    await open(page, "/columns.html?many=30");
+    const from = await centreOf(chooser(page).locator("label").nth(1));
+    await touch(page, context, from, { x: from.x, y: from.y - 200 });
+    await expect
+      .poll(() => chooser(page).evaluate((dialog) => dialog.scrollTop))
+      .toBeGreaterThan(0);
+    await expectNoEmit(page);
+  });
 });
