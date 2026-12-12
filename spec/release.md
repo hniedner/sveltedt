@@ -374,12 +374,13 @@ step lets them, and that step MUST always run and read the run's own event, ref,
   after `gate` passed on the commit; nothing is released when `main` has moved past that commit, while a release run
   is open, or while the draft release of an earlier commit exists, and an automatic run releases nothing while no
   stable version has a published release. A run by hand that releases nothing fails; an automatic one says why and
-  passes, except for a summary finding (REL-09). No workflow starts `tag.yml` by a dispatch (only the tag job and
-  the release caller hold `actions: write`, SUP-03).
+  passes, except for a summary finding (REL-09) or a release list at neither version (REL-10). No workflow starts
+  `tag.yml` by a dispatch (only the tag job and the release caller hold `actions: write`, SUP-03).
 - Examples: a merge to `main` before the first release tags nothing; the owner starts the rehearsal by hand with
   the kind `rehearsal` and gets `v0.1.0-rehearsal.0`; a run started on another branch, or with no kind, fails before
-  any tag; two merges a minute apart: the first run finds `main` moved and stops, the second releases both; a merge
-  while `v0.2.0` waits for approval tags nothing, and the next merge after it is published releases the rest.
+  any tag; a release pull request merged and another merge a minute later: the first run finds `main` moved and stops,
+  and the second releases both while the list is still at their next version (REL-10); a merge while `v0.2.0` waits
+  for approval tags nothing, and the next release pull request after it is published releases the rest.
 - Reason: the first release and the rehearsal are the owner's to start; the tag ruleset makes every `v*` tag
   permanent, so a tag made by mistake can never be taken back; two releases waiting at once could be approved in the
   wrong order and move `latest` back.
@@ -508,9 +509,9 @@ version exists (the tag job: a base; the pull-request check: a stable `v*` tag o
 section MUST have a sentence that says "breaking" without denying it ("not breaking", "non-breaking", "no breaking
 changes" deny it); and when there is a base, the file MUST differ between the base's tag and the commit. Otherwise the
 tag job MUST release nothing and fail (also an automatic run, the exception to REL-01's "passes"), with the reason in
-its log. The same rule MUST hold for every pull request and push to `main` over its own commits: when one of them would
-release (REL-02), the summary has the shape and differs between the range's base and its head, or the `static` job
-fails.
+its log. For every pull request and push to `main`, REL-10 says when the `static` job holds the summary to this rule
+and from which commit it must differ; with no stable `v*` tag on the history, it is held when a commit of the range
+would release (REL-02), from the range's base.
 - Examples (the test builds each history in a scratch repository):
 
   | Range | Summary | Result |
@@ -524,9 +525,9 @@ fails.
   | base `v0.1.0`, `fix` | unchanged since `v0.1.0` | finding: "not rewritten since v0.1.0" |
   | base `v0.1.0`, `fix` | changed since `v0.1.0` | `0.1.1` with the summary |
   | base `v0.1.0`, `docs` only | unchanged | no release, no finding |
-  | pull request with a `fix` | unchanged in its range | finding |
-  | pull request with a `fix` | changed in its range | pass |
-  | pull request with a `docs` commit only | unchanged | pass |
+  | pull request with a `fix`, no stable tag | unchanged in its range | finding |
+  | pull request with a `fix`, no stable tag | changed in its range | pass |
+  | pull request with a `docs` commit only, no stable tag | unchanged | pass |
   | no base, `feat` | no `## Screen readers` section | finding |
   | no base, `feat` | Screen readers empty, without its opening sentence, without NVDA with Edge's line, with its pairs out of order or one twice, with a fifth list line, or with any other line after the list | finding |
   | no base, `feat` | an NVDA line with a run's job link, with `NVDA 0.2.1-2026.3` (Guidepup's asset string), or naming another pair's browser | finding |
@@ -553,32 +554,44 @@ fails.
 - Layer: behaviour test of `scripts/release-version.ts`; static check that the `static` job runs it on its range.
 - Traces: PRD-S7, PRD-K3, PRD-D5, PRD-A5.
 
-**REL-10** For every pull request and push to `main`, over its own commits: when one of them would release (REL-02),
-the version of the release list (`site/src/release.ts`, `spec/site.md` section 10) MUST be the version that release
-would get, or the `static` job fails with both versions in its log. The release counts every shipped commit since the
-newest stable `v*` tag on the head's history, not only the range's, and computes the version by REL-02 with those
-tags taken as published (a tag at the head is the release's own, resumed, never the base); a missing release list is
-a finding, and one that does not load, exports no version or has uncommitted changes cannot be checked.
-- Examples (the test builds each history in a scratch repository):
+**REL-10** The release list (`site/src/release.ts`, `spec/site.md` section 10) MUST decide when a release starts.
+T is the newest stable `v*` tag on the head's history (a tag at the head is the release's own, resumed, never T); N is
+the version REL-02 gives the shipped commits since T, with those tags taken as published. For every pull request and
+push to `main`, whenever the commits since T release or its own commits change the list or the summary, the `static`
+job MUST pass in two states only: the list at T (the changes accumulate; a breaking commit of the range MUST change the
+summary's Upgrade impact section in the range), or the list at N (a release pull request: the summary meets REL-09 and
+differs from the range's base, or from T when the list was at N at the range's base already). Any other list, a
+missing one included, is a finding whose first log line names the list's version, T and N. With no stable tag on the
+history, a range with a commit that would release MUST have the list at N. The tag job MUST read the list for a
+release from a published base, not for a prerelease: at N it releases; at a version tagged on the head's history it
+releases nothing and says so in its log (an automatic run passes); at any other version, or with no list, it fails. A
+list that does not load, exports no version or has uncommitted changes cannot be checked.
+- Examples (the test builds each history in a scratch repository; T is `v0.1.0` unless the row says otherwise):
 
-  | Tags on the history | Commits | Release list | Result |
+  | Commits | Release list | Summary | Result |
   |---|---|---|---|
-  | `v0.1.0` | a `feat` in the range | `0.2.0` | pass |
-  | `v0.1.0` | a `feat` in the range | `0.1.0` | finding: the list is for 0.1.0, the release would be 0.2.0 |
-  | `v0.1.0` | a `fix` in the range | `0.1.1` | pass |
-  | `v0.1.0` | a `fix` in the range | `0.2.0` | finding |
-  | `v0.1.0` | a `feat` before the range, a `fix` in it | `0.2.0` | pass (one release holds both) |
-  | none | a `feat` in the range | `0.1.0` | pass |
-  | `v0.1.0` | a `docs` commit only in the range | `0.1.0`, or none | pass (no release, the list is not read) |
-  | `v0.1.0` | a `fix` in the range | none | finding |
-  | `v0.1.0`, and `v0.2.0` at the head (a re-run) | a `feat` in the range | `0.2.0` | pass |
-  | `v0.1.0` | a `feat` in the range | a syntax error, or uncommitted changes | could not check (exit 3) |
-- Reason: PRD-S7's owner acceptance: the preview of a release shows its "New in this release" page, and PREV-02
-  refuses a tag whose version is not the list's; 0.2.0 was tagged with the list still at 0.1.0. Checking the change
-  that releases makes it bring its list. A stable tag whose release was declined counts as published here: a `feat`
-  after it asks for the next minor where the tag job gives the next patch (REL-02), and PREV-02 still refuses that
-  preview (stated limit; the GitHub releases are not read by the `static` job). Only the version is checked: that the
-  entries are the release's new features is the owner's reading of the preview.
+  | a `feat` in the range | `0.1.0` | unchanged | pass: accumulating |
+  | a `fix!` in the range | `0.1.0` | Upgrade impact unchanged in the range | finding |
+  | a `feat` before the range | moved to `0.2.0` in the range | rewritten in the range | pass: merging it releases |
+  | a `feat` before the range | moved to `0.2.0` in the range | changed before the range only | finding |
+  | a `feat` before the range, a `fix` in it | `0.2.0` before the range | changed since `v0.1.0` | pass |
+  | a `fix` in the range | `0.2.0` | changed | finding: the list is for 0.2.0, T 0.1.0, N 0.1.1 |
+  | a `fix` released before the range... nothing since `v0.1.0` | moved to `0.1.1` | - | finding |
+  | a `docs` commit only in the range | `0.1.0`, or none | unchanged | pass (the list is not read) |
+  | a `fix` in the range | none | changed | finding |
+  | no stable tag; a `feat` in the range | `0.1.0` | changed | pass |
+  | `v0.2.0` at the head too (a re-run) | `0.2.0` | changed | pass |
+  | a `feat` in the range | a syntax error, or uncommitted changes | - | could not check (exit 3) |
+  | tag job: a `feat` since `v0.1.0` | `0.1.0` | unchanged | no release, exit 0, the log names 0.1.0 and 0.2.0 |
+  | tag job: a `feat` since `v0.1.0` | `0.1.1` | changed | finding (exit 1) |
+- Reason: PRD-S7 (owner, 2026-12-11): shipped changes accumulate on `main` until a release pull request sets the list
+  to the next version, so features need no long-lived release branch, and the version a release starts at is a state
+  the machine checks, not prose. The preview of a release shows its "New in this release" page, and PREV-02 refuses a
+  tag whose version is not the list's; 0.2.0 was once tagged with the list still at 0.1.0. A stable tag whose release
+  was declined counts as published here: a `feat` after it asks for the next minor where the tag job gives the next
+  patch (REL-02), and the tag job then fails loudly on a list at neither version (stated limit; the GitHub releases are
+  not read by the `static` job). Only the version is checked: that the entries are the release's new features is the
+  owner's reading of the preview.
 - Layer: behaviour test of `scripts/release-version.ts`; the `static` job's step is REL-09's.
 - Traces: PRD-S7.
 

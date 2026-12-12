@@ -139,8 +139,9 @@ release notes." "Deprecation: in a minor, with a documented replacement and a de
 the next major."
 
 **The release summary.** Every release's notes open with `docs/release-summary.md`, followed by the list of its
-commits. A pull request with a commit that would release rewrites that file, or CI's `static` job fails. The file
-holds exactly four sections:
+commits. The release pull request rewrites that file, or CI's `static` job fails. A pull request with a breaking change
+or a vulnerability fix writes its sentence into Upgrade impact or Security itself; a breaking commit that leaves
+Upgrade impact unchanged fails the `static` job. The file holds exactly four sections:
 
 - `## What changed for adopters`: the props, snippets, events, messages, stylesheet tokens and connection-helper
   changes an adopter sees, in words, not commit headers.
@@ -168,12 +169,16 @@ holds exactly four sections:
   1.0.0, NVDA with Firefox is `not run, deferred to the last milestone before 1.0.0 (PRD-A5)` unless a workflow dispatch
   with `firefox` ran it.
 
-**The mutation run.** Before the pull request whose merge tags the release merges, and after `main` was last merged
-into it, start the mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, then read the
+**The mutation run.** Before the release pull request merges, and after `main` was last merged into it, start the
+mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, then read the
 survivors in the "Mutation survivors" issue it updates. A run after the merge comes after the tag (gates.md G8).
 
-**The release list.** The same pull request sets the `version` of `site/src/release.ts` (the "New in this release"
-page of the release preview) to the version the release will get, or the `static` job fails with both versions.
+**The release list.** Shipped changes accumulate on `main` while the `version` of `site/src/release.ts` (the "New in
+this release" page of the release preview) stays at the last release's. The release pull request sets it to the
+version the release will get, and its merge releases; any other version fails the `static` job with the list's, the
+last and the next version. A feature pull request writes its draft entry for the list in its description, and the
+release pull request copies it. `main` stays releasable after every merge: a feature that needs several pull requests
+lives on a short `feat/<issue>` branch with one pull request to `main`, or each part is complete on its own.
 
 It describes everything since the last published release: after a declined release, extend the text rather than
 replace it. Write one line per paragraph or list item (a release body shows each line break), use absolute links,
@@ -185,12 +190,13 @@ that the file changed and has its shape, not that it is true: the pull request's
 `node scripts/readme-screenshot.ts`, and commit the image with an updated alt text in the README if what it shows has
 changed.
 
-1. After `gate` passes on a push to `main`, CI's `release` job (`.github/workflows/tag.yml`) works out the version,
-   creates the tag `v<version>` and a draft GitHub release with the notes, and starts the Release workflow on the
-   tag. It pushes no commit. Until a first stable version has a published release it does nothing: the owner starts
-   the rehearsal and the first release by hand (Actions, Tag, "Run workflow" on `main`, kind `rehearsal` or
-   `release`). While a release run is open or an earlier draft release exists, it releases nothing; the next merge
-   after that release is published releases the rest (or start the Tag workflow by hand).
+1. After `gate` passes on a push to `main`, CI's `release` job (`.github/workflows/tag.yml`) works out the version
+   and, when the release list is at it (a merged release pull request), creates the tag `v<version>` and a draft GitHub
+   release with the notes, and starts the Release workflow on the tag. It pushes no commit. Until a first stable
+   version has a published release it does nothing: the owner starts the rehearsal and the first release by hand
+   (Actions, Tag, "Run workflow" on `main`, kind `rehearsal` or `release`). While a release run is open or an earlier
+   draft release exists, it releases nothing; once that release is published, a push to `main` with the list still
+   at the next version releases the rest (or start the Tag workflow by hand).
 2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; its publish
    job then waits in the `npm` environment for the owner's approval.
 3. The owner reviews the preview of a release (the test site built from the release candidate, with its "New in

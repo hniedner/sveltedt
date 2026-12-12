@@ -94,7 +94,8 @@ jobs:
           if [ "$KIND" = rehearsal ]; then args+=(--prerelease rehearsal); fi
           out=$(node scripts/release-version.ts "${args[@]}")
           if [ -z "$out" ]; then
-            echo "No shipped change since the last release: no release." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "No shipped change since the last release, or no release pull request: no release." |
+              tee -a "$GITHUB_STEP_SUMMARY"
             [ "$EVENT" != workflow_dispatch ] || exit 1
             exit 0
           fi

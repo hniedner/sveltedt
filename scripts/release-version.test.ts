@@ -723,7 +723,7 @@ const TAG_FINDINGS: [string, string, Finding][] = [
   ],
   ...["upNotA", "upNon", "upNo"].map((v): [string, string, RegExp] => [
     `a breaking fix! and Upgrade impact denies it (${v})`,
-    `feat: a; tag v0.1.0; fix!: b; summary ${v}`,
+    `list 0.2.0; feat: a; tag v0.1.0; fix!: b; summary ${v}`,
     /Upgrade impact|breaking/i,
   ]),
   [

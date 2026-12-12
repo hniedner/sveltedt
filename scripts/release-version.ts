@@ -2,16 +2,18 @@
 //   node scripts/release-version.ts --notes <file> [--published "<tags>"] [--prerelease <identifier>]
 // `--published` lists the tags of the published GitHub releases. The base is the newest published stable one on
 // HEAD's history; the commits since it that change a shipped file (spec/release.md REL-02) decide the next version.
-// Prints `version=<x>` and writes the release notes (the summary of docs/release-summary.md, then the grouped list) to
-// <file> when there is a release; prints nothing and writes no file when there is none. CI's `static` job runs
+// From a published base the release list decides (REL-10): at that next version it is a release, at a version tagged on
+// HEAD's history the changes accumulate (no release, said on stderr), at any other a finding. Prints `version=<x>` and
+// writes the release notes (the summary of docs/release-summary.md, then the grouped list) to <file> when there is a
+// release; prints nothing and writes no file when there is none. CI's `static` job runs
 //   node scripts/release-version.ts --since <rev>
-// over a pull request's or push's own commits: when one of <rev>..HEAD would release, the summary must have its shape
-// and differ between <rev> and HEAD (REL-09), and the release list must be for the version that release would get
-// (REL-10). Exit codes (docs/engineering/gates.md, G1): 0 done, 1 finding (the summary or the release list), 2 usage,
+// over a pull request's or push's own commits and checks the release list's state against them (REL-10, stateAfter).
+// Exit codes (docs/engineering/gates.md, G1): 0 done, 1 finding (the summary or the release list), 2 usage,
 // 3 could not check (not a git repository, a shallow clone, a published release whose tag is not on HEAD's history,
 // an unknown <rev>, git failed, a release list that does not load or has uncommitted changes).
 import { spawnSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -384,34 +386,32 @@ function rowsNotRun(): string {
 const releases = (r: Released): boolean =>
   [...r.lines.values()].some((l) => l.length > 0);
 
-/**
- * REL-10: the version HEAD's release would get (REL-02 over the shipped commits since the newest stable tag on HEAD's
- * history, every such tag taken as published), and what is wrong with the release list for it, or null.
- */
-async function listCheck(): Promise<{
-  version: string;
-  finding: string | null;
-}> {
-  // A tag at HEAD is this release's own, made by an earlier run of the tag job: resumed (REL-02), never the base
-  const atHead = new Set(lines(git("tag", "--points-at", "HEAD")));
-  const { base, commits } = since(
-    lines(git("tag", "--merged", "HEAD", "--list", "v*")).filter(
-      (t) => !atHead.has(t),
-    ),
-  );
-  const version = next(base, released(commits), { published: [] });
+/** The release list's version at HEAD, null when there is no list. The list is read from the working tree, as the
+ * preview reads it (PREV-02): it must be the commit's. */
+async function listedVersion(): Promise<string | null> {
   const root = git("rev-parse", "--show-toplevel").trim();
-  // The list is read from the working tree, as the preview reads it (PREV-02): it must be the commit's
   if (git("-C", root, "status", "--porcelain", "--", LIST).trim() !== "")
     throw new Error(
       `${LIST} has uncommitted changes; the check reads the commit's list`,
     );
   const file = join(root, LIST);
-  if (!existsSync(file))
-    return {
-      version,
-      finding: `${LIST} is missing; this range's release would be ${version}`,
-    };
+  return existsSync(file) ? await load(file) : null;
+}
+
+/** The release list's version at `rev`, null when it has none: the file as committed there, loaded from a copy. */
+async function listedAt(rev: string): Promise<string | null> {
+  if (git("ls-tree", "--name-only", rev, "--", LIST).trim() === "") return null;
+  const dir = mkdtempSync(join(tmpdir(), "release-list-"));
+  try {
+    const file = join(dir, "release.ts");
+    writeFileSync(file, git("show", `${rev}:${LIST}`));
+    return await load(file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function load(file: string): Promise<string> {
   let listed: unknown;
   try {
     const m = (await import(pathToFileURL(file).href)) as {
@@ -423,6 +423,47 @@ async function listCheck(): Promise<{
   }
   if (typeof listed !== "string")
     throw new Error(`${LIST} exports no release with a version string`);
+  return listed;
+}
+
+/** The newest stable tag on HEAD's history and the shipped commits since it; a tag at HEAD is this release's own, made
+ * by an earlier run of the tag job: resumed (REL-02), never the base. */
+function sinceTag(): { base: Version | null; commits: Commit[] } {
+  const atHead = new Set(lines(git("tag", "--points-at", "HEAD")));
+  return since(
+    lines(git("tag", "--merged", "HEAD", "--list", "v*")).filter(
+      (t) => !atHead.has(t),
+    ),
+  );
+}
+
+/** The Upgrade impact section's text at `rev`, empty when the summary or the section is missing there. */
+function upgradeImpact(rev: string): string {
+  if (git("ls-tree", "--name-only", rev, "--", SUMMARY).trim() === "")
+    return "";
+  const part =
+    git("show", `${rev}:${SUMMARY}`)
+      .split(/^## /m)
+      .find((p) => p.startsWith(`${SECTIONS[1]}\n`)) ?? "";
+  return part.slice(part.indexOf("\n") + 1).trim();
+}
+
+/**
+ * REL-10: the version HEAD's release would get (REL-02 over the shipped commits since the newest stable tag on HEAD's
+ * history, every such tag taken as published), and what is wrong with the release list for it, or null.
+ */
+async function listCheck(): Promise<{
+  version: string;
+  finding: string | null;
+}> {
+  const { base, commits } = sinceTag();
+  const version = next(base, released(commits), { published: [] });
+  const listed = await listedVersion();
+  if (listed === null)
+    return {
+      version,
+      finding: `${LIST} is missing; this range's release would be ${version}`,
+    };
   const finding =
     listed === version
       ? null
@@ -431,10 +472,46 @@ async function listCheck(): Promise<{
 }
 
 /**
- * The pull request check: the shipped commits of <rev>..HEAD that release need a summary rewritten in that range and a
- * release list for their version (REL-10). A
- * shipped commit without a conventional header releases nothing here; commitlint fails it over the same range in the
- * same job. Prints what it read.
+ * The state after the stable tag `base` (REL-10): the release list at `base` accumulates, at the next version it is a
+ * release pull request, at any other version (or missing) a finding. `pending` holds the commits since `base`, `r` the
+ * range's own.
+ */
+async function stateAfter(
+  base: Version,
+  pending: Released,
+  rev: string,
+  r: Released,
+): Promise<{ pass: string } | { finding: string }> {
+  const t = base.join(".");
+  const n = releases(pending) ? next(base, pending, { published: [] }) : null;
+  const listed = await listedVersion();
+  if (listed === t)
+    // Accumulating: no release yet, but a breaking change writes its Upgrade impact in its own pull request
+    return r.breaking && upgradeImpact(rev) === upgradeImpact("HEAD")
+      ? {
+          finding: `${SUMMARY}: a commit of the range is breaking, and the Upgrade impact section is unchanged in the range`,
+        }
+      : {
+          pass: `, and ${LIST} stays at ${t}: the changes accumulate for a release pull request`,
+        };
+  if (listed === null || listed !== n)
+    return {
+      finding: `${LIST} is ${listed === null ? "missing" : `for ${listed}`}; the last release is ${t}${n === null ? ", and nothing since releases: leave the list at it" : ` and the next would be ${n}: set the list to ${n} for a release pull request, or leave it at ${t}`}`,
+    };
+  // A release pull request rewrites the summary in its own range; a change landing on a pending release is held to the
+  // summary since the tag
+  const from = (await listedAt(rev)) === n ? `v${t}` : rev;
+  const finding = summaryFinding(pending, from, true);
+  return finding === null
+    ? {
+        pass: ` (merging it releases), ${SUMMARY} is rewritten since ${from}, and ${LIST} is for ${n}`,
+      }
+    : { finding };
+}
+
+/**
+ * The pull request check (REL-09, REL-10), as the header above says. A shipped commit without a conventional header
+ * releases nothing here; commitlint fails it over the same range in the same job. Prints what it read.
  */
 async function checkRange(rev: string): Promise<number> {
   notShallow();
@@ -451,12 +528,26 @@ async function checkRange(rev: string): Promise<number> {
   const count = git("rev-list", "--count", `${rev}..HEAD`).trim();
   const commits = shipped(`${rev}..HEAD`);
   const r = released(commits);
-  if (!releases(r)) {
+  const pass = (what: string): number => {
     console.log(
-      `PASS release-summary: ${count} commit(s) in ${rev}..HEAD, ${commits.length} change a shipped file, none releases`,
+      `PASS release-summary: ${count} commit(s) in ${rev}..HEAD${what}`,
     );
     return 0;
+  };
+  const none = `, ${commits.length} change a shipped file, none releases`;
+  const { base, commits: sinceBase } = sinceTag();
+  if (base !== null) {
+    const touched =
+      git("diff", "--name-only", rev, "HEAD", "--", LIST, SUMMARY).trim() !==
+      "";
+    const pending = released(sinceBase);
+    if (!releases(pending) && !touched) return pass(none);
+    const state = await stateAfter(base, pending, rev, r);
+    if ("pass" in state) return pass(state.pass);
+    console.error(`finding: ${state.finding}`);
+    return 1;
   }
+  if (!releases(r)) return pass(none);
   // A stable version tagged on HEAD's history: a breaking change breaks it (REL-09)
   const stable = lines(git("tag", "--merged", "HEAD", "--list", "v*")).some(
     (t) => STABLE.test(t),
@@ -467,10 +558,9 @@ async function checkRange(rev: string): Promise<number> {
     console.error(`finding: ${finding ?? list?.finding}`);
     return 1;
   }
-  console.log(
-    `PASS release-summary: ${count} commit(s) in ${rev}..HEAD release, ${SUMMARY} is rewritten in them, and ${LIST} is for ${list.version}`,
+  return pass(
+    ` release, ${SUMMARY} is rewritten in them, and ${LIST} is for ${list.version}`,
   );
-  return 0;
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -481,6 +571,23 @@ async function main(argv: string[]): Promise<number> {
     const { base, commits } = since(opts.published);
     const r = released(commits);
     if (!releases(r)) return 0;
+    const version = next(base, r, opts);
+    // From a published base the release list decides (REL-10); a prerelease does not read it
+    if (base !== null && opts.prerelease === undefined) {
+      // The committed list, read from a copy (the working tree's manifest may not say its module type)
+      const listed = await listedAt("HEAD");
+      if (listed !== version) {
+        const tagged =
+          listed !== null &&
+          git("tag", "--merged", "HEAD", "--list", `v${listed}`).trim() !== "";
+        console.error(
+          tagged
+            ? `No release pull request: the release list is for ${listed}; the next release would be ${version}`
+            : `finding: ${LIST} is ${listed === null ? "missing" : `for ${listed}`}; the next release would be ${version}: a release pull request sets it to ${version}`,
+        );
+        return tagged ? 0 : 1;
+      }
+    }
     const finding = summaryFinding(
       r,
       base && `v${base.join(".")}`,
@@ -490,7 +597,6 @@ async function main(argv: string[]): Promise<number> {
       console.error(`finding: ${finding}`);
       return 1;
     }
-    const version = next(base, r, opts);
     const groups = [...r.lines]
       .filter(([, l]) => l.length > 0)
       .map(([g, l]) => `### ${g}\n${l.join("\n")}\n`)
