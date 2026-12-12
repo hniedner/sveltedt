@@ -50,16 +50,19 @@ async function mount() {
   await tick();
   const entry = (id: string) =>
     root.querySelector<HTMLElement>(`[data-sdt-entry="${id}"]`)!;
-  // The shadow root lists the entry at a point, and only it: the document's list would hold the host, not the entry
-  let at: Element[] = [];
+  // The shadow root lists the entry placed at a point, and only it: the document's list would hold the host, not the
+  // entry
+  const places = new Map<string, string>();
   Object.defineProperty(root, "elementsFromPoint", {
     configurable: true,
-    value: () => at,
+    value: (x: number, y: number) => {
+      const id = places.get(`${String(x)},${String(y)}`);
+      return id === undefined ? [] : [entry(id), dialog, host];
+    },
   });
-  const over = (id: string) => {
-    at = [entry(id), dialog, host];
-  };
-  return { entry, over, oncolumnstate };
+  const over = (id: string, x = 5, y = 5) =>
+    places.set(`${String(x)},${String(y)}`, id);
+  return { dialog, entry, over, oncolumnstate };
 }
 
 // A grip with the capture of a browser
@@ -75,12 +78,12 @@ function grip(entry: HTMLElement) {
   return { element, release };
 }
 
-const pointer = (type: string, pointerId = 1) =>
+const pointer = (type: string, pointerId = 1, clientX = 5, clientY = 5) =>
   new PointerEvent(type, {
     pointerId,
     button: 0,
-    clientX: 5,
-    clientY: 5,
+    clientX,
+    clientY,
     bubbles: true,
     cancelable: true,
   });
@@ -126,5 +129,20 @@ describe("the chooser's grip in the simulated DOM (COL-50, COL-52)", () => {
     grip(table.entry("name")).element.dispatchEvent(pointer("pointerdown"));
     await tick();
     expect(more.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("a scroll right after a new press reads the new press's point, not the last drag's", async () => {
+    const table = await mount();
+    const name = grip(table.entry("name"));
+    table.over("date", 50, 50);
+    name.element.dispatchEvent(pointer("pointerdown"));
+    name.element.dispatchEvent(pointer("pointermove", 1, 50, 50));
+    name.element.dispatchEvent(pointer("pointerup", 1, 50, 50));
+    // The application keeps its state; Code is pressed where it is, and the chooser scrolls before any move
+    table.over("code");
+    grip(table.entry("code")).element.dispatchEvent(pointer("pointerdown"));
+    table.dialog.dispatchEvent(new Event("scroll"));
+    await tick();
+    expect(table.entry("date").className).not.toMatch(/sdt-drop/);
   });
 });

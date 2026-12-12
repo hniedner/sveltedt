@@ -158,8 +158,10 @@
   // release over another entry moves the dragged column to that entry's place among all the columns, as the header's
   // grip does (COL-14), and focus returns to the grip (COL-53)
   const dragSide = (grip: HTMLElement): DragSide => ({
-    start() {
+    start(x, y) {
       if (drag !== null) return false;
+      // A scroll before the first move reads the press's point, not the last drag's
+      last = { x, y };
       drag = {
         id: (grip.parentElement as HTMLElement).dataset.sdtEntry as string,
         over: null,
