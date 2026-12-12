@@ -1,0 +1,31 @@
+// The route the column-state page posts each change of its column state to. It changes data, so your application's
+// own checks come first: the signed-in user from your authentication, where this example takes the visitor's cookie,
+// and a defence against cross-site requests. A page of another site can post a form or plain text without asking,
+// which SvelteKit's origin check (`csrf`, on by default) refuses; it can post JSON only after a CORS preflight, which
+// this app does not answer, so the route takes JSON only.
+import { error } from "@sveltejs/kit";
+import type { RequestHandler } from "./$types";
+import { read } from "../../../lib/column-state.ts";
+import { states, VISITOR } from "../../../lib/server/column-states.ts";
+
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+export const POST: RequestHandler = async ({ cookies, request }) => {
+  if (request.headers.get("content-type") !== "application/json")
+    error(415, "Send the column state as JSON.");
+  // The body's declared length, before it is read: 4,000 bytes hold 100 columns' widths
+  const length = request.headers.get("content-length");
+  if (length === null || !(Number(length) <= 4000))
+    error(413, "The column state is too large.");
+  const visitor = cookies.get(VISITOR);
+  if (visitor === undefined) error(401, "Open the page first.");
+  // Stored as `read` gives it, so a body of the wrong shape stores the default
+  states.set(visitor, read(parse(await request.text())));
+  return new Response(null, { status: 204 });
+};

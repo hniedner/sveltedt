@@ -1,5 +1,5 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
-// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-53, and the
+// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-53, CON-55, and the
 // last row of ROWS-04 in spec/table.md), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
@@ -563,6 +563,162 @@ test("CON-51: the production first-page page shows the server load's first page,
       start: "5",
       length: "5",
     });
+  });
+});
+
+// CON-55: the column-state page, each test a new browser context and so a new visitor. `openState` reads the header
+// row of the server's HTML in a context without JavaScript that carries the visitor's cookies, then opens the page and
+// lets it hydrate. (WebKit serves a reload's entry scripts from its cache, so CON-51's held scripts cannot show the
+// HTML a second time.)
+const STATE = "/column-state/state";
+const headerRow = (page: Page) =>
+  page.getByRole("table", { name: "Orders" }).getByRole("columnheader");
+async function openState(page: Page): Promise<string[]> {
+  // The first visit gets its cookie here, so both contexts are the same visitor
+  await page.request.get(`${PROD}/column-state`);
+  const browser = page.context().browser();
+  if (browser === null) throw new Error("could not check: no browser");
+  const html = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  const plain = await html.newPage();
+  await plain.goto(`${PROD}/column-state`);
+  const server = (await headerRow(plain).allTextContents()).map((text) =>
+    text.trim(),
+  );
+  await html.close();
+  await page.goto(`${PROD}/column-state`);
+  await hydrated(page);
+  return server;
+}
+// The bodies posted to the state route, recorded from when it is called
+function posts(page: Page): unknown[] {
+  const bodies: unknown[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === STATE)
+      bodies.push(request.postDataJSON());
+  });
+  return bodies;
+}
+const chooserButton = (page: Page, name: string) =>
+  page
+    .getByRole("dialog", { name: "Columns", exact: true })
+    .getByRole(name.startsWith("Move") ? "button" : "checkbox", {
+      name,
+      exact: true,
+    });
+
+// @spec("CON-55")
+test.describe("CON-55: the column-state page keeps the visitor's column state on its server", () => {
+  test("the server's HTML shows the saved order and hidden columns, and the widths apply once hydrated", async ({
+    page,
+  }) => {
+    const sent = posts(page);
+    expect(await openState(page)).toEqual(["Order", "Code"]);
+    await expect(
+      page.getByRole("separator", { name: "Order width", exact: true }),
+    ).toHaveCount(1);
+    expect(sent).toEqual([]);
+    await page.getByRole("button", { name: "Columns", exact: true }).click();
+    await chooserButton(page, "Move earlier Code").click();
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("separator", { name: "Code width", exact: true })
+      .press("ArrowRight");
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]).toEqual({
+      hidden: [],
+      order: ["code", "name"],
+      widths: { code: 160 },
+    });
+    expect(await openState(page)).toEqual(["Code", "Order"]);
+    await expect
+      .poll(() =>
+        headerRow(page)
+          .first()
+          .evaluate((cell) => cell.getBoundingClientRect().width),
+      )
+      .toBe(160);
+    await page.getByRole("button", { name: "Columns", exact: true }).click();
+    await chooserButton(page, "Code").uncheck();
+    await expect.poll(() => sent.length).toBe(3);
+    expect(await openState(page)).toEqual(["Order"]);
+  });
+
+  test("a change made while a post is on its way waits, and only the latest is sent", async ({
+    page,
+  }) => {
+    const sent = posts(page);
+    await openState(page);
+    const held: Route[] = [];
+    let hold = true;
+    await page.route(`**${STATE}`, (route) =>
+      hold ? held.push(route) : route.continue(),
+    );
+    const separator = page.getByRole("separator", {
+      name: "Order width",
+      exact: true,
+    });
+    for (let i = 0; i < 3; i++) await separator.press("ArrowRight");
+    await expect.poll(() => held.length).toBe(1);
+    hold = false;
+    for (const route of held) await route.continue();
+    await expect.poll(() => sent.length).toBe(2);
+    // Two frames more: a third post the saver sent would have started
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    );
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({ widths: { name: 180 } });
+  });
+
+  test("the state route stores what read gives, and refuses a request without its checks", async ({
+    page,
+  }) => {
+    await openState(page);
+    const post = (data: string, headers: Record<string, string> = {}) =>
+      page.request.post(`${PROD}${STATE}`, {
+        data,
+        headers: { "content-type": "application/json", ...headers },
+      });
+    expect(
+      (
+        await post(
+          JSON.stringify({ hidden: ["gone"], order: ["gone", "code"] }),
+        )
+      ).status(),
+    ).toBe(204);
+    expect(await openState(page)).toEqual(["Code", "Order"]);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    // A form type from another origin (this request sends none) is SvelteKit's own refusal; any other type but JSON
+    // is the route's
+    expect((await post("x", { "content-type": "text/plain" })).status()).toBe(
+      403,
+    );
+    expect(
+      (await post("<x/>", { "content-type": "application/xml" })).status(),
+    ).toBe(415);
+    expect((await post(" ".repeat(4001))).status()).toBe(413);
+    const stranger = await page.context().browser()?.newContext();
+    expect(
+      (
+        await stranger?.request.post(`${PROD}${STATE}`, {
+          data: "null",
+          headers: { "content-type": "application/json" },
+        })
+      )?.status(),
+    ).toBe(401);
+    await stranger?.close();
+    // None of the refused requests changed the state
+    expect(await openState(page)).toEqual(["Code", "Order"]);
+    for (const body of ["null", "[]"]) {
+      expect((await post(body)).status()).toBe(204);
+      expect(await openState(page)).toEqual(["Order", "Code"]);
+    }
   });
 });
 
@@ -1397,6 +1553,7 @@ const APPS = [
       "/theme?rows=0",
       "/theme?wrap",
       "/url-query",
+      "/column-state",
     ],
   },
   { app: "the plain app", base: PLAIN, other: "/hook", pages: ["/", "/hook"] },

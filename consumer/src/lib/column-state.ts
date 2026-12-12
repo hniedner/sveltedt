@@ -1,0 +1,65 @@
+// The column state the column-state page keeps on its server: `read` builds it from a stored value, and `saver` posts
+// each change the user makes. A stored value outlives your releases and the table shows its invalid-input alert for a
+// state of the wrong shape, so `read` takes each field only where it has its type; ids that name no column are kept,
+// as the table ignores them.
+import type { DataTableColumnState } from "@coding_doc/sveltedt";
+
+// At most as many ids as a table of yours has columns
+const MAX = 100;
+const ids = (value: unknown): string[] | undefined =>
+  Array.isArray(value) &&
+  value.length <= MAX &&
+  value.every((id) => typeof id === "string")
+    ? value
+    : undefined;
+
+export function read(stored: unknown): DataTableColumnState {
+  const { hidden, order, widths } =
+    typeof stored === "object" && stored !== null
+      ? (stored as Record<string, unknown>)
+      : {};
+  return {
+    hidden: ids(hidden) ?? [],
+    order: ids(order) ?? null,
+    // Always given, so the columns stay resizable for a first visit and for a state saved before they were
+    widths:
+      typeof widths === "object" && widths !== null && !Array.isArray(widths)
+        ? Object.fromEntries(
+            Object.entries(widths)
+              .slice(0, MAX)
+              .filter(([, width]) => Number.isFinite(width)),
+          )
+        : {},
+  };
+}
+
+// Posts each state it is given, one request at a time: a state given while one is on its way waits, and a later one
+// replaces it, so a held key or a quick series of changes sends the first and the last. `keepalive` lets the last one
+// finish when the user leaves the page. A failed post is logged; the page keeps showing the state.
+export function saver(): (state: DataTableColumnState) => void {
+  let sending = false;
+  let waiting: DataTableColumnState | undefined;
+  async function post(state: DataTableColumnState): Promise<void> {
+    sending = true;
+    try {
+      const answer = await fetch("/column-state/state", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(state),
+        keepalive: true,
+      });
+      if (!answer.ok)
+        console.error(`The column state was not saved: ${answer.status}.`);
+    } catch (error) {
+      console.error("The column state was not saved.", error);
+    }
+    sending = false;
+    const next = waiting;
+    waiting = undefined;
+    if (next) void post(next);
+  }
+  return (state) => {
+    if (sending) waiting = state;
+    else void post(state);
+  };
+}
