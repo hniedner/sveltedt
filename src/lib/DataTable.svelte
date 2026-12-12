@@ -878,8 +878,9 @@ The data table. Its props are {@link DataTableProps}.
   let scrolled = $state(0);
   $effect(() => {
     void scrolled;
-    // `landing !== null` made true, and `line || landing !== null`, are equivalent: `line` is bound only inside the
-    // template's {#if landing !== null}. The directive also covers the line's other operators, which COL-39's rows kill
+    // `line` is bound exactly while `landing` is set (the template's {#if landing !== null}; no COL-39 row, a drag's
+    // end included, saw one without the other: run 48925427607 and the run on #868), so the mutants that drop either
+    // check are equivalent. The directive also masks those of `table` and the && chain, which COL-39's rows kill
     // Stryker disable next-line ConditionalExpression,LogicalOperator: see above
     if (line && landing !== null && table)
       placeLine(line, table, markOf(landing) === "end");

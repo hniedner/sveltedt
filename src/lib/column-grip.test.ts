@@ -690,43 +690,43 @@ describe("the marks of a drag (COL-39)", () => {
 });
 
 // The drop line's place (COL-39): one line at the landing edge over the table's full height, its centre inside the
-// table and not under the sticky columns. The simulated DOM lays nothing out, so a row gives the header cells, the
-// table and the region the boxes a browser would (viewport px, inline extent only for a cell). The region's box starts
-// at (10, 20), it is scrolled by (7, 5) and its border is (2, 3) wide; the table is 200 px tall from y 50. The line is
-// placed in the region's scrolled padding box, by its left (its centre less half its 3 px border), so a centre c is
-// at left c - 1.5 - 10 + 7 - 2 and every line's top is 50 - 20 + 5 - 3. The drawn line: columns-marks.spec.ts
+// table and not under the sticky columns. The simulated DOM lays nothing out, so a row gives the header cells (40 px
+// tall), the table and the region the boxes a browser would, in viewport px. The region's box starts at (10, 20), its
+// border is (2, 3) wide and it is scrolled by 5 down and 7 towards the inline end, which is scrollLeft 7 in LTR and -7
+// in RTL; the table is 200 px tall from y 50. The line is placed in the region's scrolled padding box by its left (its
+// centre less half its 3 px border): a centre c is at left c - 1.5 - 10 + scrollLeft - 2, and every line's top is
+// 50 - 20 + 5 - 3. The drawn line: columns-marks.spec.ts. A fourth column, Id, follows Date
 describe("the drop line's place (COL-39)", () => {
-  const stub = (element: Element, left: number, right: number, top = 0) =>
+  const stub = (element: Element, left: number, right: number, top = 0) => {
+    const height = top === 0 ? 40 : 200;
     vi.spyOn(element, "getBoundingClientRect").mockReturnValue({
-      ...{ left, right, top, bottom: top + 200, x: left, y: top },
-      ...{ width: right - left, height: 200, toJSON: () => ({}) },
+      ...{ left, right, top, bottom: top + height, x: left, y: top },
+      ...{ width: right - left, height, toJSON: () => ({}) },
     });
+  };
   type Cells = Record<string, readonly [number, number]>;
   // Name, Code and Date in a row from the table's start; the table spans x 20 to 400 (LTR) or 410 (RTL)
   const LTR: Cells = { Name: [30, 130], Code: [130, 230], Date: [230, 330] };
   const RTL: Cells = { Name: [300, 400], Code: [200, 300], Date: [100, 200] };
-  // The line's place, `from`'s grip held over `to`'s header cell; `line` is the one whose centre is at `centre`
+  type Options = { span?: readonly number[]; sticky?: readonly string[] };
+  // The line's place, `from`'s grip held over `to`'s header cell, with the columns of `sticky` sticky
   function place(
     dir: "ltr" | "rtl",
     cells: Cells,
     [from, to]: readonly [string, string],
-    { span = [20, dir === "ltr" ? 400 : 410], sticky = false } = {},
+    { span = [20, dir === "ltr" ? 400 : 410], sticky = [] }: Options = {},
   ) {
     const table = mount({
-      columns: columns.map((c) => ({
-        ...c,
-        sticky: sticky && c.id === "name",
-      })),
+      columns: [
+        ...columns,
+        { id: "id", label: "Id", value: ({ row }: { row: Item }) => row.id },
+      ].map((c) => ({ ...c, sticky: sticky.includes(c.id) })),
     });
     table.container.setAttribute("dir", dir);
     const area = region(table);
     stub(area, 10, 1000, 20);
-    const offsets = {
-      scrollLeft: 7,
-      scrollTop: 5,
-      clientLeft: 2,
-      clientTop: 3,
-    };
+    const scrollLeft = dir === "ltr" ? 7 : -7;
+    const offsets = { scrollLeft, scrollTop: 5, clientLeft: 2, clientTop: 3 };
     for (const [key, value] of Object.entries(offsets))
       Object.defineProperty(area, key, { get: () => value, set() {} });
     stub(table.container.querySelector("table")!, span[0], span[1], 50);
@@ -742,8 +742,10 @@ describe("the drop line's place (COL-39)", () => {
       area.querySelector<HTMLElement>(".sdt-drop-line")!.style;
     return { left, top, height };
   }
-  const line = (centre: number) => {
-    return { left: `${String(centre - 6.5)}px`, top: "32px", height: "200px" };
+  // The line whose centre is at `centre`
+  const expected = (dir: "ltr" | "rtl", centre: number) => {
+    const left = centre - 1.5 - 10 + (dir === "ltr" ? 7 : -7) - 2;
+    return { left: `${String(left)}px`, top: "32px", height: "200px" };
   };
 
   it.each([
@@ -754,32 +756,44 @@ describe("the drop line's place (COL-39)", () => {
   ] as const)(
     "%s, %s's grip over %s's header cell: the line's centre at %s, its top and height the table's",
     (_, from, to, __, dir, cells, centre) => {
-      expect(place(dir, cells, [from, to])).toEqual(line(centre));
+      expect(place(dir, cells, [from, to])).toEqual(expected(dir, centre));
     },
   );
 
-  // The table as wide as its columns: the landing edge is the table's own, and the centre stays 1.5 px inside it
+  // The table as wide as Name, Code and Date: the landing edge is the table's own, and the centre stays 1.5 px inside
   it.each([
-    ["Name's grip over Date, the last column", ["Name", "Date"], 328.5],
-    ["Date's grip over Name, the first column", ["Date", "Name"], 31.5],
+    ["LTR", "Name", "Date", "ltr", LTR, [30, 330], 328.5],
+    ["LTR", "Date", "Name", "ltr", LTR, [30, 330], 31.5],
+    ["RTL", "Name", "Date", "rtl", RTL, [100, 400], 101.5],
+    ["RTL", "Date", "Name", "rtl", RTL, [100, 400], 398.5],
   ] as const)(
-    "LTR, the table from x 30 to 330, %s: the line's centre 1.5 px inside the table's edge there",
-    (_, drag, centre) => {
-      const span = [30, 330];
-      expect(place("ltr", LTR, drag, { span })).toEqual(line(centre));
+    "%s, %s's grip over %s, the table's edge the landing edge: the line's centre 1.5 px inside the table",
+    (_, from, to, dir, cells, span, centre) => {
+      const line = place(dir, cells, [from, to], { span });
+      expect(line).toEqual(expected(dir, centre));
     },
   );
 
-  // Name sticky, the region scrolled so Code's start edge lies under it: Date's grip over Code lands at Code's start
-  // edge, which is hidden, and the line shows at Name's end edge instead
+  // The region scrolled so a landing edge lies under the sticky columns: the line shows at their end instead (STK-07)
   it.each([
-    ["LTR", "ltr", { ...LTR, Code: [90, 190], Date: [190, 290] }, 130],
-    ["RTL", "rtl", { ...RTL, Code: [250, 350], Date: [150, 250] }, 300],
+    ["LTR", ["name"], "Date", "Code", "ltr", { ...LTR, Code: [90, 190] }, 130],
+    ["RTL", ["name"], "Date", "Code", "rtl", { ...RTL, Code: [250, 350] }, 300],
+    [
+      "LTR",
+      ["name", "code"],
+      "Id",
+      "Date",
+      "ltr",
+      { ...LTR, Date: [200, 300] },
+      230,
+    ],
+    ["LTR", ["name"], "Code", "Date", "ltr", LTR, 330],
   ] as const)(
-    "%s, Name sticky, Code's start edge under it, Date's grip over Code: the line's centre at Name's end edge",
-    (_, dir, cells, centre) => {
-      const drop = ["Date", "Code"] as const;
-      expect(place(dir, cells, drop, { sticky: true })).toEqual(line(centre));
+    "%s, %j sticky, %s's grip over %s's header cell: the line at the landing edge, or the sticky columns' end it lies under",
+    (_, sticky, from, to, dir, cells, centre) => {
+      expect(place(dir, cells, [from, to], { sticky })).toEqual(
+        expected(dir, centre),
+      );
     },
   );
 });
