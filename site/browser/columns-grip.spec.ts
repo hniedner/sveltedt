@@ -341,6 +341,19 @@ test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, unti
     });
     await expectMuted(page, "Name", "rgb(1, 2, 3)");
   });
+
+  test("--sdt-control-muted and another colour as --sdt-control-border set on the root element: Name's grip's colour is --sdt-control-muted's value", async ({
+    page,
+  }) => {
+    await start(page);
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => {
+      const root = document.documentElement.style;
+      root.setProperty("--sdt-control-muted", "rgb(1, 2, 3)");
+      root.setProperty("--sdt-control-border", "rgb(4, 5, 6)");
+    });
+    await expectMuted(page, "Name", "rgb(1, 2, 3)");
+  });
 });
 
 // @spec("COL-14")

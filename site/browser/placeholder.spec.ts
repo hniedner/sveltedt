@@ -105,6 +105,21 @@ test.describe("THEME-66, the search field's placeholder: the control border at f
       expect((await read(field)).placeholder).toBe(WORDS);
     });
 
+  for (const host of HOSTS)
+    test(`${host}, --sdt-control-muted and another --sdt-control-border set on the root element: the colour is --sdt-control-muted's value`, async ({
+      page,
+    }) => {
+      const field = await start(page, host);
+      await page.evaluate(() => {
+        const root = document.documentElement.style;
+        root.setProperty("--sdt-control-muted", "rgb(1, 2, 3)");
+        root.setProperty("--sdt-control-border", "rgb(4, 5, 6)");
+      });
+      await expect
+        .poll(async () => (await read(field)).color, "the placeholder's colour")
+        .toBe("rgb(1, 2, 3)");
+    });
+
   for (const set of SCHEMES)
     test(`the ${set} set of the example token set: the contrast is at least 4.5`, async ({
       page,
@@ -116,17 +131,17 @@ test.describe("THEME-66, the search field's placeholder: the control border at f
       await page.evaluate(
         ({ border, surface }) => {
           document.documentElement.style.setProperty(
-            "--sdt-control-border",
+            "--sdt-control-muted",
             border,
           );
           document.body.style.backgroundColor = surface;
         },
         {
-          border: value("--sdt-control-border", set),
+          border: value("--sdt-control-muted", set),
           surface: value("--sdt-surface", set),
         },
       );
-      const border = await computed(page, value("--sdt-control-border", set));
+      const border = await computed(page, value("--sdt-control-muted", set));
       await expect
         .poll(async () => (await read(field)).color, "the placeholder's colour")
         .toBe(border);

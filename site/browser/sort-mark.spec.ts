@@ -277,6 +277,22 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
     ]);
   });
 
+  test("[], --sdt-control-muted and another colour as --sdt-control-border set on the root element: each triangle's colour is --sdt-control-muted's value", async ({
+    page,
+  }) => {
+    await start(page, "");
+    await page.evaluate(() => {
+      const root = document.documentElement.style;
+      root.setProperty("--sdt-control-muted", "rgb(1, 2, 3)");
+      root.setProperty("--sdt-control-border", "rgb(4, 5, 6)");
+    });
+    const found = await read(markOf(page, "Name"));
+    expect([found.up.color, found.down.color]).toEqual([
+      "rgb(1, 2, 3)",
+      "rgb(1, 2, 3)",
+    ]);
+  });
+
   // Every engine: no background image and no glyph in `content`, the two things forced colours would drop, and each
   // shown triangle is a triangle (expectTriangles), there and in forced colours, which make a transparent border
   // opaque. The rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (MEASURED
