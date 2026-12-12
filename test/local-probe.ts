@@ -2,6 +2,7 @@ import type {
   LocalSource,
   LocalSourceOptions,
 } from "../src/lib/local/index.ts";
+import type { LocalTableColumn } from "../src/lib/local/query.ts";
 import type { DataTableQuery } from "../src/lib/types.ts";
 
 // The types of test/LocalSourceProbe.svelte, in a .ts file so the typed lint rules can see them
@@ -16,6 +17,8 @@ export interface ProbeOptions {
   onerror?: LocalSourceOptions<ProbeRow>["onerror"];
   // What `rows` returns of the probe's list; it runs again whenever the list or `touch` changes
   rows?: (list: readonly ProbeRow[]) => readonly ProbeRow[];
+  // The table columns the source's query reads for the search (LOCAL-61)
+  tableColumns?: readonly LocalTableColumn<ProbeRow>[];
   // Called with the source in the probe's script, right after createLocalSource returns
   oncreate?: (source: LocalSource<ProbeRow>) => void;
   // An `$effect` of the probe writes the query it returns to `source.query`

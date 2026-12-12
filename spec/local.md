@@ -648,7 +648,7 @@ id, when it has a `value`; else LOCAL-24's text. A categorical filter MUST read 
   | Options | Query (with `limit: 10`) | Rows |
   |---|---|---|
   | T | search '12.50'; search '1,234'; search 'progress' | a; b; a |
-  | T | search '12.5'; search '1234' | none; none |
+  | T | search '1234.5'; search '1234' | none; none |
   | T | text filter amount '12.50'; text filter status '"in progress"' | a; a |
   | T | selection status `['in_progress']`; selection status `['In progress']` | a; none |
   | T | sort amount desc | b, a |
@@ -676,8 +676,8 @@ that text, and only the search: a sort or a filter on it is refused as LOCAL-05 
 without a `value` whose id the map does not hold MUST NOT be searched. No row's property of such an id is read.
 - Examples (rows a `{ amount: 12.5 }`, b `{ amount: 30 }`, each with a getter `status` and a getter `note` that count
   their reads, `status` giving 'in_progress' or 'done', `note` 'hidden'; the map `{ amount: {}, code: { value:
-  ({ row }) => 'c' + row.amount } }`; `tableColumns` amount, status with a `value` giving "In progress" or "Done",
-  and `{ id: 'note' }`):
+  ({ row }) => 'c' + row.amount } }`; `tableColumns` `{ id: 'amount' }`, status with a `value` giving "In progress"
+  or "Done", and `{ id: 'note' }`):
 
   | Query (with `limit: 10`) | Rows, or refused |
   |---|---|
@@ -983,7 +983,8 @@ place is not read again, even a deeply reactive one.
 **LOCAL-61** The wrapper MUST pass `tableColumns` to its query function unchanged, so LOCAL-58 to LOCAL-60 hold for
 it. A table column's `value` that reads state other than its row MUST be read again only when the search or a text
 filter changes or `rows` gives a new list: a change of that state alone answers nothing again.
-- Examples (rows R2 `[{ id: 'a', len: 1 }, { id: 'b', len: 2 }]`; the map `{ id: {}, len: {} }`; `tableColumns`
+- Examples (rows R2 `[{ id: 'a', len: 1 }, { id: 'b', len: 2 }]`; the section's map, which lacks `len`, so `len` joins
+  the search by its shown text (LOCAL-59); `tableColumns`
   `[{ id: 'len', value: ({ row }) => `${row.len} ${unit}` }]`, `unit` the probe's `$state`, at first 'cm'):
 
   | Step | Rows |

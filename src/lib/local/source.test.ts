@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { hydrate, tick, unmount } from "svelte";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import Probe from "../../../test/LocalSourceProbe.svelte";
 import FetchProbe from "../../../test/LocalFetchProbe.svelte";
 import type {
@@ -11,6 +11,7 @@ import type {
 import { useConsoleErrors } from "../../../test/console-spy.ts";
 import { plant, serverBody } from "../../../test/server-html.ts";
 import { flag } from "../../../test/flag.svelte.ts";
+import { unit } from "../../../test/unit-flag.svelte.ts";
 import type { DataTableQuery } from "../types.ts";
 
 // The examples of spec/local.md, section 7: R, the map and the locale 'en' are the probe's
@@ -746,5 +747,61 @@ describe("LOCAL-43", () => {
     expect(live()).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(onerror).not.toHaveBeenCalled();
+  });
+});
+
+// @spec("LOCAL-61")
+describe("LOCAL-61", () => {
+  // The rows R2 and a table column whose `value` reads `unit` besides its row. The probe's map holds no `len`, so the
+  // column joins the search by its text alone (LOCAL-59); LOCAL-61's own map { id: {}, len: {} } would give the same rows.
+  type LenRow = Row & { len: number };
+  const R2 = (): LenRow[] => [
+    { id: "a", len: 1 },
+    { id: "b", len: 2 },
+  ];
+  const tableColumns = [
+    {
+      id: "len",
+      value: ({ row }: { row: Row }) => `${(row as LenRow).len} ${unit.value}`,
+    },
+  ];
+  // The ids the table shows: the first cell of each body row that holds one of R2's ids (not the empty state's notice)
+  const shown = (): string[] =>
+    [...document.querySelectorAll("tbody tr")]
+      .map((tr) => tr.querySelector("td")?.textContent ?? "")
+      .filter((text) => text === "a" || text === "b");
+  const mountLen = (over: Options = {}) =>
+    mount({ query: { limit: 10 }, tableColumns, ...over }, R2());
+  afterEach(() => {
+    unit.value = "cm";
+  });
+
+  // Guard: the query reads the table column's text for the search; red until `tableColumns` reaches the query function
+  it("searches the table column's text, and a change of the state it reads alone answers nothing again", async () => {
+    const { onerror } = mountLen();
+    expect(shown()).toEqual(["a", "b"]);
+    await search("cm");
+    expect(shown()).toEqual(["a", "b"]);
+    // Planted break: the wrapper reads `value` inside its reactive read (not untracked): the search would run again
+    // with 'in' and the table would empty here
+    unit.value = "in";
+    await tick();
+    expect(shown()).toEqual(["a", "b"]);
+    await search("2");
+    expect(shown()).toEqual(["b"]);
+    expect(onerror).not.toHaveBeenCalled();
+  });
+  it("answers again when `rows` reads the same state and returns a new list", async () => {
+    mountLen({
+      rows: () => {
+        void unit.value;
+        return R2().slice();
+      },
+    });
+    await search("cm");
+    expect(shown()).toEqual(["a", "b"]);
+    unit.value = "in";
+    await tick();
+    expect(shown()).toEqual([]);
   });
 });
