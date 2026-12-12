@@ -80,3 +80,70 @@ export function pointerDrag(element: HTMLElement, side: DragSide): () => void {
     side.cancel();
   };
 }
+
+// Places the drop line of a drag (COL-39), an element of the table's region, at the landing edge of the header cell
+// that holds the landing mark, its inline end with `end`, over the table's full height. Its centre stays inside the
+// table, so the line adds nothing to the region's scroll size, and not under the sticky columns, which no drop lands
+// among (STK-07): the table is a stacking context and the line, after it, paints over them. It is placed from the
+// region's padding box and its scroll origin, so a scroll of the region or the page moves it with the cells; the
+// physical `left` (and the stylesheet's `border-left`) is deliberate, the inline side being worked out here
+export function placeLine(
+  line: HTMLElement,
+  table: HTMLTableElement,
+  end: boolean,
+): void {
+  const region = line.parentElement as HTMLElement;
+  const cell = table.querySelector(".sdt-drop-start, .sdt-drop-end") as Element;
+  const rtl = getComputedStyle(cell).direction === "rtl";
+  // Inline coordinates grow towards the inline end: x in LTR, -x in RTL
+  const sign = rtl ? -1 : 1;
+  const edge = (element: Element, after: boolean) => {
+    const box = element.getBoundingClientRect();
+    return sign * (after !== rtl ? box.right : box.left);
+  };
+  const sticky = [...table.querySelectorAll("thead .sdt-sticky")];
+  const whole = table.getBoundingClientRect();
+  const view = region.getBoundingClientRect();
+  const x = Math.min(
+    Math.max(
+      sign * Math.max(edge(cell, end), ...sticky.map((c) => edge(c, true))),
+      whole.left + 1.5,
+    ),
+    whole.right - 1.5,
+  );
+  const place = (name: string, value: number) =>
+    line.style.setProperty(name, `${String(value)}px`);
+  place("left", x - 1.5 - view.left + region.scrollLeft - region.clientLeft);
+  place("top", whole.top - view.top + region.scrollTop - region.clientTop);
+  place("height", whole.height);
+}
+
+// The scroller's free box during a drag, in viewport pixels: from the sticky columns' end to the scroller's end, cut to
+// the table's visible block extent (COL-47)
+export type Band = Readonly<{
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}>;
+
+// The pixels one frame of COL-47's auto-scroll moves the scroller by, physical (negative is to the left, so RTL needs
+// no sign of its own), for a pointer at (x, y), `held` ms after it entered a zone, `frame` ms after the last frame.
+// A zone is 50 px at each side of the band; past its outer line the speed is full; there are no zones in a band under
+// 100 px or outside its block extent. The speed grows with the depth into the zone to 900 px a second, rises from
+// nothing over the first 400 ms, and a frame counts 50 ms at most, so a stalled tab does not jump
+export function scrollStep(
+  x: number,
+  y: number,
+  band: Band,
+  held: number,
+  frame: number,
+): number {
+  const zone = 50;
+  if (y < band.top || y > band.bottom || band.right - band.left < 2 * zone)
+    return 0;
+  const depth =
+    Math.min(Math.max(x - (band.right - zone), 0), zone) / zone -
+    Math.min(Math.max(band.left + zone - x, 0), zone) / zone;
+  return ((900 * depth * Math.min(held / 400, 1)) / 1000) * Math.min(frame, 50);
+}

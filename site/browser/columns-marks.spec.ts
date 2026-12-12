@@ -1,6 +1,8 @@
 // The marks during a drag of a column's grip (spec/table.md COL-39) against site/columns.html: the source mark on the
 // dragged column's header cell, the landing mark at the edge where a release would place it, the end of every drag, and
-// how the line is drawn. The marks are the classes `sdt-dragged`, `sdt-drop-end` and `sdt-drop-start` on a header cell.
+// how the drop line is drawn. The marks are the classes `sdt-dragged`, `sdt-drop-end` and `sdt-drop-start` on a header cell;
+// the drop line is the element `.sdt-drop-line` in the table's region, while a landing mark exists (it has no role or
+// name: it is hidden from assistive technology, so a class finds it).
 // `?many` gives 997 more columns ("Extra 1" ...), so the table's region scrolls sideways.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import {
@@ -60,32 +62,84 @@ async function dragOverDate(page: Page) {
   return drag;
 }
 
-// The line of a header cell's landing mark: the pseudo-element that draws it, with the border on each inline side
-const lineOf = (cell: Locator) =>
-  cell.evaluate((el) => {
-    for (const pseudo of ["::after", "::before"]) {
-      const style = getComputedStyle(el, pseudo);
-      if (style.content === "none" || style.content === "normal") continue;
-      const side = (name: string) => ({
-        style: style.getPropertyValue(`border-${name}-style`),
-        width: parseFloat(style.getPropertyValue(`border-${name}-width`)),
-        color: style.getPropertyValue(`border-${name}-color`),
-      });
-      return {
-        pseudo,
-        left: side("left"),
-        right: side("right"),
-        position: style.position,
-        // The used offsets from the cell's left and right edges, and the height, against the cell's own
-        fromLeft: parseFloat(style.left),
-        fromRight: parseFloat(style.right),
-        height: parseFloat(style.height),
-        cellHeight: el.clientHeight,
-        background: style.backgroundImage,
-      };
-    }
-    return null;
-  });
+// The same, with the drop line there before the row goes on, so a row that then reads "no line" is not a row that never
+// had one
+async function dragWithLine(page: Page) {
+  const drag = await dragOverDate(page);
+  await expect(dropLine(page), "could not check: no drop line").toHaveCount(1);
+  return drag;
+}
+
+// The drop line: the one element in the region that draws the landing, hidden from assistive technology (a class finds
+// it: it has neither a role nor a name)
+const dropLine = (page: Page) =>
+  page.getByRole("region").locator('div.sdt-drop-line[aria-hidden="true"]');
+
+// The line is there (the guard: a row that measures or expects "gone" first fails when no line is drawn), and its box
+// matches the contract: centre within 1 px of the landing edge `side` of `cell` (clamped to the table box, and to `floor`,
+// the end of the sticky columns, where an edge under them is drawn), top and height within 1 px of the table's
+async function expectLine(
+  page: Page,
+  cell: Locator,
+  side: "left" | "right",
+  floor = -Infinity,
+) {
+  await expect(
+    cell,
+    "could not check: the drag shows no landing mark on the cell",
+  ).toHaveClass(/sdt-drop-(start|end)/);
+  await expect(
+    dropLine(page),
+    "no drop line while a landing mark exists",
+  ).toHaveCount(1);
+  await expect
+    .poll(
+      async () => {
+        const [line, table, edge] = await Promise.all([
+          dropLine(page).boundingBox(),
+          page.getByRole("table").boundingBox(),
+          cell.boundingBox(),
+        ]);
+        if (line === null || table === null || edge === null) return Infinity;
+        const at = side === "left" ? edge.x : edge.x + edge.width;
+        const want = Math.min(
+          Math.max(at, table.x + 1.5, floor),
+          table.x + table.width - 1.5,
+        );
+        return Math.max(
+          Math.abs(line.x + line.width / 2 - want),
+          Math.abs(line.y - table.y),
+          Math.abs(line.height - table.height),
+        );
+      },
+      { message: "the line's centre, top or height is off the contract" },
+    )
+    .toBeLessThanOrEqual(1);
+}
+
+// A box the clip of expectDrawn can take, "could not check" without one
+async function boxOf(cell: Locator) {
+  const box = await cell.boundingBox();
+  if (box === null) throw new Error("could not check: the cell has no box");
+  return box;
+}
+
+// "Drawn" is A11Y-11's: a screenshot of the line's clip (`y` and `height` of the clip within the viewport, by default
+// 4 px either side of the line) differs from one of the same clip with the line element taken away. The pointer is
+// held, the same for both shots
+async function expectDrawn(
+  page: Page,
+  clip: { y: number; height: number; x?: number; width?: number },
+) {
+  await expect(dropLine(page), "could not check: no drop line").toHaveCount(1);
+  const line = await dropLine(page).boundingBox();
+  if (line === null) throw new Error("could not check: the line has no box");
+  const box = { x: line.x - 4, width: 11, ...clip };
+  const shown = await page.screenshot({ clip: box, animations: "disabled" });
+  await dropLine(page).evaluate((el) => el.remove());
+  const without = await page.screenshot({ clip: box, animations: "disabled" });
+  expect(shown.equals(without), "the line is not drawn").toBe(false);
+}
 
 // @spec("COL-39")
 test.describe("COL-39, a drag shows the dragged column and where a release would place it", () => {
@@ -136,9 +190,10 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
     page,
   }) => {
     await start(page);
-    const drag = await dragOverDate(page);
+    const drag = await dragWithLine(page);
     await drag.moveTo(await centreOf(headerOf(page, "Name")));
     await expect.poll(() => marks(page)).toEqual({ Name: SOURCE });
+    await expect(dropLine(page)).toHaveCount(0);
   });
 
   test("Name's grip over Date's header cell, then below the table: Name sdt-dragged, no landing mark", async ({
@@ -148,12 +203,13 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
     const table = await page.getByRole("table").boundingBox();
     if (table === null)
       throw new Error("could not check: the table has no box");
-    const drag = await dragOverDate(page);
+    const drag = await dragWithLine(page);
     await drag.moveTo({
       x: table.x + table.width / 2,
       y: table.y + table.height + 40,
     });
     await expect.poll(() => marks(page)).toEqual({ Name: SOURCE });
+    await expect(dropLine(page)).toHaveCount(0);
   });
 
   // ?many: the table's region scrolls sideways; Name's grip rests over Extra 2's header cell, and the region scrolls by
@@ -220,16 +276,17 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
 });
 
 // @spec("COL-39")
-test.describe("COL-39, every end of a drag clears both marks", () => {
+test.describe("COL-39, every end of a drag clears both marks and the drop line", () => {
   // The whole drag, marks drawn and taken off, runs under the strict policy: no violation is recorded (PRD-S1)
   test("a release over Date's header cell: none, and no policy violation through the drag", async ({
     page,
   }) => {
     await start(page);
-    const drag = await dragOverDate(page);
+    const drag = await dragWithLine(page);
     await drag.release();
     await frames(page);
     expect(await marks(page)).toEqual({});
+    await expect(dropLine(page)).toHaveCount(0);
     const list = await listOf(page);
     expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
   });
@@ -239,7 +296,7 @@ test.describe("COL-39, every end of a drag clears both marks", () => {
     const table = await page.getByRole("table").boundingBox();
     if (table === null)
       throw new Error("could not check: the table has no box");
-    const drag = await dragOverDate(page);
+    const drag = await dragWithLine(page);
     await drag.moveTo({
       x: table.x + table.width / 2,
       y: table.y + table.height + 40,
@@ -247,13 +304,15 @@ test.describe("COL-39, every end of a drag clears both marks", () => {
     await drag.release();
     await frames(page);
     expect(await marks(page)).toEqual({});
+    await expect(dropLine(page)).toHaveCount(0);
   });
 
   test("Escape: none", async ({ page }) => {
     await start(page);
-    const drag = await dragOverDate(page);
+    const drag = await dragWithLine(page);
     await page.keyboard.press("Escape");
     await expect.poll(() => marks(page)).toEqual({});
+    await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
     await frames(page);
     expect(await marks(page)).toEqual({});
@@ -276,6 +335,9 @@ test.describe("COL-39, every end of a drag clears both marks", () => {
         message: "could not check: the drag over Date shows no marks",
       })
       .toEqual({ Name: SOURCE, Date: END });
+    await expect(dropLine(page), "could not check: no drop line").toHaveCount(
+      1,
+    );
     const pointerId = await page.evaluate(
       () => (window as unknown as { __pid?: number }).__pid,
     );
@@ -286,6 +348,7 @@ test.describe("COL-39, every end of a drag clears both marks", () => {
       );
     }, pointerId);
     await expect.poll(() => marks(page)).toEqual({});
+    await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
     await frames(page);
     expect(await marks(page)).toEqual({});
@@ -295,10 +358,11 @@ test.describe("COL-39, every end of a drag clears both marks", () => {
     page,
   }) => {
     await start(page);
-    const drag = await dragOverDate(page);
+    const drag = await dragWithLine(page);
     await set(page, { columnState: { hidden: ["name"] } });
     await expect(page.getByRole("columnheader")).toHaveCount(2);
     await expect.poll(() => marks(page)).toEqual({});
+    await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
     await frames(page);
     expect(await marks(page)).toEqual({});
@@ -306,79 +370,121 @@ test.describe("COL-39, every end of a drag clears both marks", () => {
 });
 
 // @spec("COL-39")
-test.describe("COL-39, the marks are drawn: a line along the landing edge, nothing moves, the cursor shows the grab", () => {
-  // Every engine: the landing line is at least 2 CSS px wide, drawn by a border, which forced colours keep, on one side
-  // only, placed against that edge of the cell and as tall as the cell, with no background image: the end edge when the
-  // column moves later, the start edge when earlier, the right and left edges swapping under dir="rtl" on the html
-  // element. The rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (A11Y-11's stated
-  // limits for Firefox and WebKit): "drawn" is A11Y-11's, a screenshot of the cell differs from one of the same cell with
-  // its landing mark taken off
+test.describe("COL-39, the drop line: one line along the landing edge at the table's full height, nothing moves, the cursor shows the grab", () => {
+  // Every engine: the line's centre is at the landing edge of the marked header cell, the end edge when the column moves
+  // later, the start edge when earlier, the physical side swapping under dir="rtl" on the html element; it is as tall
+  // as the table, header to footer (the footer on `?footer`)
   const lines = [
-    { dir: "ltr", from: "Name", to: "Date", mark: END, edge: "right" },
-    { dir: "ltr", from: "Date", to: "Name", mark: START, edge: "left" },
-    { dir: "rtl", from: "Name", to: "Date", mark: END, edge: "left" },
-    { dir: "rtl", from: "Date", to: "Name", mark: START, edge: "right" },
+    { dir: "ltr", from: "Name", to: "Date", side: "right" },
+    { dir: "ltr", from: "Date", to: "Name", side: "left" },
+    { dir: "rtl", from: "Name", to: "Date", side: "left" },
+    { dir: "rtl", from: "Date", to: "Name", side: "right" },
   ] as const;
   for (const row of lines)
-    test(`${row.dir}, ${row.from}'s grip over ${row.to}'s header cell: a line of at least 2 px along its ${row.edge} edge, a border, drawn in forced colours`, async ({
+    test(`${row.dir}, ${row.from}'s grip over ${row.to}'s header cell: the line at its ${row.side} edge, from the table's top over its height`, async ({
       page,
-    }, testInfo) => {
-      await start(page);
+    }) => {
+      await start(page, "?footer");
       if (row.dir === "rtl")
         await page.evaluate(() => {
           document.documentElement.dir = "rtl";
         });
       const drag = await beginDrag(page, gripOf(page, row.from));
       await drag.moveTo(await centreOf(headerOf(page, row.to)));
-      await expect
-        .poll(() => marks(page), {
-          message: "could not check: the drag shows no marks",
-        })
-        .toEqual({ [row.from]: SOURCE, [row.to]: row.mark });
-      const cell = headerOf(page, row.to);
-      const line = await lineOf(cell);
-      expect(line, "no pseudo-element draws the landing mark").not.toBeNull();
-      const other = row.edge === "right" ? "left" : "right";
-      expect(line![row.edge].style).not.toBe("none");
-      expect(line![row.edge].width).toBeGreaterThanOrEqual(2);
-      expect(line![other].width).toBe(0);
-      expect(line!.position).toBe("absolute");
-      expect(
-        Math.abs(row.edge === "right" ? line!.fromRight : line!.fromLeft),
-        `the line is against the ${row.edge} edge`,
-      ).toBeLessThanOrEqual(0.5);
-      expect(
-        Math.abs(line!.height - line!.cellHeight),
-        "the line is as tall as the cell",
-      ).toBeLessThanOrEqual(1);
-      expect(line!.background).toBe("none");
-      if (testInfo.project.name !== "chromium") return;
-      await page.emulateMedia({ forcedColors: "active" });
-      await expect(
-        page.evaluate(() => matchMedia("(forced-colors: active)").matches),
-        "could not check: forced colours is not on",
-      ).resolves.toBe(true);
-      // The pointer is held over the cell by the drag, the same for both shots; animations off, as A11Y-11 says
-      const shown = await cell.screenshot({ animations: "disabled" });
-      await cell.evaluate((el, mark) => el.classList.remove(mark), row.mark);
-      const without = await cell.screenshot({ animations: "disabled" });
-      expect(shown.equals(without)).toBe(false);
+      await expectLine(page, headerOf(page, row.to), row.side);
     });
 
-  test("--sdt-control-border set on the root element is the line's colour", async ({
+  test("over a body cell of Date and over its footer cell: the line is where it is over Date's header cell", async ({
+    page,
+  }) => {
+    await start(page, "?footer");
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await drag.moveTo(await centreOf(dateCell(page)));
+    await expectLine(page, headerOf(page, "Date"), "right");
+    await drag.moveTo(
+      await centreOf(page.getByRole("cell", { name: "Latest", exact: true })),
+    );
+    await expectLine(page, headerOf(page, "Date"), "right");
+  });
+
+  test("the full page with a detail row open: one line across it, as tall as the table", async ({
+    page,
+  }) => {
+    await open(page, "/full.html");
+    await page
+      .getByRole("button", { name: /^Details for / })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("button", { name: /^Details for / }).first(),
+      "could not check: the detail did not open",
+    ).toHaveAttribute("aria-expanded", "true");
+    const drag = await beginDrag(page, gripOf(page, "Date"));
+    await drag.moveTo(await centreOf(headerOf(page, "Code")));
+    await expectLine(page, headerOf(page, "Code"), "left");
+  });
+
+  for (const dir of ["ltr", "rtl"] as const)
+    test(`?many, ${dir}, Name's grip over Extra 2, the region scrolled by 400 px with the pointer still: the line is at the end edge of the cell now under the pointer`, async ({
+      page,
+    }) => {
+      const side = dir === "ltr" ? "right" : "left";
+      await start(page, "?many");
+      if (dir === "rtl")
+        await page.evaluate(() => {
+          document.documentElement.dir = "rtl";
+        });
+      const drag = await beginDrag(page, gripOf(page, "Name"));
+      const point = await centreOf(
+        page.getByRole("columnheader", { name: /^Extra 2(?!\d)/ }),
+      );
+      await drag.moveTo(point);
+      await expectLine(
+        page,
+        page.getByRole("columnheader", { name: /^Extra 2(?!\d)/ }),
+        side,
+      );
+      await page.getByRole("region").evaluate(
+        (el, by) => {
+          el.scrollLeft += by;
+        },
+        dir === "ltr" ? 400 : -400,
+      );
+      const under = () =>
+        page.evaluate(
+          ({ x, y }) =>
+            document.elementFromPoint(x, y)?.closest("th")?.ariaLabel ?? "?",
+          point,
+        );
+      await expect.poll(under).not.toBe("Extra 2");
+      const now = await under();
+      await expectLine(
+        page,
+        page.getByRole("columnheader", { name: new RegExp(`^${now}(?!\\d)`) }),
+        side,
+      );
+    });
+
+  test("the last column as the target: the line lies inside the table, so the region's scroll size does not grow", async ({
     page,
   }) => {
     await start(page);
-    await page.evaluate(() => {
-      document.documentElement.style.setProperty(
-        "--sdt-control-border",
-        "rgb(200, 0, 0)",
-      );
-    });
-    await dragOverDate(page);
-    const line = await lineOf(headerOf(page, "Date"));
-    expect(line, "no pseudo-element draws the landing mark").not.toBeNull();
-    expect(line!.right.color).toBe("rgb(200, 0, 0)");
+    const size = () =>
+      page
+        .getByRole("region")
+        .evaluate((el) => [el.scrollWidth, el.scrollHeight]);
+    const before = await size();
+    const [table, region] = await page
+      .getByRole("region")
+      .evaluate((el) => [el.firstElementChild!.clientWidth, el.clientWidth]);
+    expect(
+      table,
+      "could not check: the table does not fill the region",
+    ).toBeGreaterThanOrEqual(region - 1);
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await drag.moveTo(await centreOf(headerOf(page, "Date")));
+    await expectLine(page, headerOf(page, "Date"), "right");
+    expect(await size()).toEqual(before);
   });
 
   test("every header cell's box during the drag equals its box before it, within 0.5 px", async ({
@@ -404,6 +510,123 @@ test.describe("COL-39, the marks are drawn: a line along the landing edge, nothi
           `${label}'s ${key}`,
         ).toBeLessThanOrEqual(0.5);
     });
+  });
+
+  test("--sdt-control-border set on the root element is the line's colour, a solid border of 3 px", async ({
+    page,
+  }) => {
+    await start(page);
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty(
+        "--sdt-control-border",
+        "rgb(200, 0, 0)",
+      );
+    });
+    await dragOverDate(page);
+    await expect(dropLine(page), "could not check: no drop line").toHaveCount(
+      1,
+    );
+    // The side that carries the border, whichever it is
+    const border = await dropLine(page).evaluate((el) => {
+      const style = getComputedStyle(el);
+      const sides = ["left", "right"].map((side) => ({
+        width: parseFloat(style.getPropertyValue(`border-${side}-width`)),
+        style: style.getPropertyValue(`border-${side}-style`),
+        color: style.getPropertyValue(`border-${side}-color`),
+      }));
+      return sides.find((side) => side.width > 0) ?? null;
+    });
+    expect(border).toEqual({
+      width: 3,
+      style: "solid",
+      color: "rgb(200, 0, 0)",
+    });
+  });
+
+  // "Drawn" in the default colours in every engine; in forced colours (which keep a border) in the bundled Chromium,
+  // whose emulation paints (A11Y-11's stated limits for Firefox and WebKit)
+  test("the line is drawn in the default colours", async ({ page }) => {
+    await start(page);
+    await dragOverDate(page);
+    await expectDrawn(page, await boxOf(headerOf(page, "Date")));
+  });
+
+  test("the line is drawn in forced colours", async ({ page }, testInfo) => {
+    if (testInfo.project.name !== "chromium") return; // A11Y-11's limit
+    await start(page);
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(
+      page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+      "could not check: forced colours is not on",
+    ).resolves.toBe(true);
+    await dragOverDate(page);
+    await expectDrawn(page, await boxOf(headerOf(page, "Date")));
+  });
+
+  // The full page: Name is sticky (FULL-05); the region is scrolled so that Code's start edge lies under it, and Date's
+  // grip is over Code's visible part, so the column would land at Code's start edge: the line stops at the sticky end
+  test("a sticky column over the landing edge: the line stops at the sticky column's end edge, drawn", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 400, height: 640 });
+    await open(page, "/full.html");
+    await expect(
+      gripOf(page, "Date"),
+      "could not check: the full page has no grip on Date",
+    ).toHaveCount(1);
+    const region = page.getByRole("region");
+    await region.evaluate((el) => {
+      el.scrollLeft = 60;
+    });
+    await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBe(60);
+    const name = await headerOf(page, "Name").boundingBox();
+    const code = await headerOf(page, "Code").boundingBox();
+    if (name === null || code === null)
+      throw new Error("could not check: no header box");
+    const floor = name.x + name.width;
+    expect(
+      code.x,
+      "could not check: Code's start edge is not under Name",
+    ).toBeLessThan(floor);
+    const drag = await beginDrag(page, gripOf(page, "Date"));
+    // 51 px after the sticky end: past COL-47's start zone, so the held pointer scrolls nothing
+    await drag.moveTo({ x: floor + 51, y: code.y + code.height / 2 });
+    await expectLine(page, headerOf(page, "Code"), "left", floor);
+    // Scrolled on under the still pointer, Code stays under it: the line stays at the sticky end
+    await region.evaluate((el) => {
+      el.scrollLeft += 10;
+    });
+    await expectLine(page, headerOf(page, "Code"), "left", floor);
+    // The clip lies over Name only (3 px before its end, where the line's start half is): a line painted under the
+    // sticky cell is not drawn there
+    const overName = { x: floor - 3, width: 3 };
+    await expectDrawn(page, { ...overName, y: name.y, height: name.height });
+  });
+
+  // The sticky header (STK-01): the document is scrolled so the header is stuck at `stickyTop`; the line spans the table's
+  // box, beyond the viewport's top, and is drawn over the stuck header
+  test("?stickyHeader, the document scrolled so the header is stuck: the line spans the table and is drawn over the stuck header", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 400 });
+    await start(page, "?stickyHeader");
+    // The page is two rows tall: a spacer after the table lets the document scroll (the header sticks while its offset and
+    // height are at most 30 % of the viewport, STK-04)
+    await page.evaluate(() => {
+      const spacer = document.createElement("div");
+      spacer.style.height = "2000px";
+      document.querySelector("main")?.append(spacer);
+      window.scrollTo(0, 50);
+    });
+    await expect
+      .poll(async () => (await headerOf(page, "Date").boundingBox())?.y)
+      .toBe(48);
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await drag.moveTo(await centreOf(headerOf(page, "Date")));
+    await expectLine(page, headerOf(page, "Date"), "right");
+    const header = await headerOf(page, "Date").boundingBox();
+    if (header === null) throw new Error("could not check: no header box");
+    await expectDrawn(page, { y: header.y, height: header.height });
   });
 
   test("Name's grip: cursor grabbing during the drag, grab after it", async ({

@@ -20,41 +20,29 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.14.0",
+  version: "0.15.0",
   features: [
     {
-      name: "The live row count answers each search, filter and sort",
+      name: "The drop line of a column drag runs the table's full height",
       sentence:
-        "After a search, a filter or a sort the table's hidden live count is spoken once, 400 ms after the last change, also when the number stays the same: on the local data page, press Name to sort by it, and a screen reader says 10 rows displayed 400 ms later, though the page still shows 10 rows.",
+        "While a column's grip is dragged, the place a release would put it is one line at the landing edge over the whole table, header, body and footer rows: on the columns page, press Name's grip and move it over Date, and the line runs down Date's end edge from the header to the last row.",
       views: [
         {
-          label: "The local data page",
-          href: "/local.html",
-          shows: "Item 22",
+          label: "The columns page",
+          href: "/columns.html",
+          shows: "Item 1",
         },
       ],
     },
     {
-      name: "The live count says where the rows shown stand",
+      name: "Focus stays in the table after the filter controls, without a scroll",
       sentence:
-        "A table given its page position through the new pageInfo prop, which both data sources now give in their table props, speaks the pager's own line in place of the row count, 400 ms after a change of the page or the page size as after a search, a filter or a sort: on the full page with three rows per page, press Next page, and a screen reader says Showing 4 to 6 of 30 rows 400 ms later.",
+        "On the full page, apply a text filter on Name, then press \"Clear column filters\": focus moves to the table rather than the page body; a press on the filter's badge moves focus to Name's filter button and leaves the window where it was.",
       views: [
         {
-          label: "The full page, three rows per page",
-          href: "/full.html?pageSize=3",
+          label: "The full page",
+          href: "/full.html",
           shows: "Full page",
-        },
-      ],
-    },
-    {
-      name: "A find field in the column chooser",
-      sentence:
-        "With more than 10 columns the column chooser opens with focus on a field Find columns above its entries (on the columns page with 11 columns, open Columns); typing narrows the entries shown to those whose label holds the text, and No columns match. is said when none does.",
-      views: [
-        {
-          label: "The columns page with 11 columns",
-          href: "/columns.html?many=8",
-          shows: "Extra 8",
         },
       ],
     },
