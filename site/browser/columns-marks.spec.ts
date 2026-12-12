@@ -75,6 +75,18 @@ async function dragWithLine(page: Page) {
 const dropLine = (page: Page) =>
   page.getByRole("region").locator('div.sdt-drop-line[aria-hidden="true"]');
 
+// The side that carries the line's border, whichever it is
+const lineBorder = (page: Page) =>
+  dropLine(page).evaluate((el) => {
+    const style = getComputedStyle(el);
+    const sides = ["left", "right"].map((side) => ({
+      width: parseFloat(style.getPropertyValue(`border-${side}-width`)),
+      style: style.getPropertyValue(`border-${side}-style`),
+      color: style.getPropertyValue(`border-${side}-color`),
+    }));
+    return sides.find((side) => side.width > 0) ?? null;
+  });
+
 // The line is there (the guard: a row that measures or expects "gone" first fails when no line is drawn), and its box
 // matches the contract: centre within 1 px of the landing edge `side` of `cell` (clamped to the table box, and to `floor`,
 // the end of the sticky columns, where an edge under them is drawn), top and height within 1 px of the table's
@@ -512,31 +524,30 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
     });
   });
 
-  test("--sdt-control-border set on the root element is the line's colour, a solid border of 3 px", async ({
+  // The body text's colour (#870): with no token set the line's colour is a body cell's text colour, and `--sdt-text`
+  // set on the root element is its value, a set `--sdt-control-border` notwithstanding
+  test("the line is a solid border of 3 px in the body text's colour, --sdt-text when set", async ({
     page,
   }) => {
     await start(page);
-    await page.evaluate(() => {
-      document.documentElement.style.setProperty(
-        "--sdt-control-border",
-        "rgb(200, 0, 0)",
-      );
-    });
     await dragOverDate(page);
     await expect(dropLine(page), "could not check: no drop line").toHaveCount(
       1,
     );
-    // The side that carries the border, whichever it is
-    const border = await dropLine(page).evaluate((el) => {
-      const style = getComputedStyle(el);
-      const sides = ["left", "right"].map((side) => ({
-        width: parseFloat(style.getPropertyValue(`border-${side}-width`)),
-        style: style.getPropertyValue(`border-${side}-style`),
-        color: style.getPropertyValue(`border-${side}-color`),
-      }));
-      return sides.find((side) => side.width > 0) ?? null;
+    const text = await dateCell(page).evaluate(
+      (el) => getComputedStyle(el).color,
+    );
+    expect(await lineBorder(page)).toEqual({
+      width: 3,
+      style: "solid",
+      color: text,
     });
-    expect(border).toEqual({
+    await page.evaluate(() => {
+      const root = document.documentElement.style;
+      root.setProperty("--sdt-text", "rgb(200, 0, 0)");
+      root.setProperty("--sdt-control-border", "rgb(0, 0, 200)");
+    });
+    expect(await lineBorder(page)).toEqual({
       width: 3,
       style: "solid",
       color: "rgb(200, 0, 0)",
