@@ -1,5 +1,5 @@
-// THEME-45 (spec/table.md section 18): the marks inside the table under forced colours in the compact view, on the
-// full page with the light set and `orderColumn` on, in Chromium's emulation alone (A11Y-11's stated limits), with
+// THEME-45 (spec/table.md section 18): the marks inside the table under forced colours in the compact view (every
+// variant on), on the full page with the light set, in Chromium's emulation alone (A11Y-11's stated limits), with
 // A11Y-11's checks, each of which also runs on its planted break and must fail it (forced.ts).
 import { expect, test, type Page, type TestInfo } from "./fixture.ts";
 import { open } from "./csp.ts";
@@ -63,6 +63,18 @@ test.describe("THEME-45: in the compact view under forced colours the marks insi
   }, testInfo) => {
     if (!(await start(page, testInfo))) return;
     await sortBy(page, "Name");
+    // The precondition: sorted by Name, r1 first in a striped table
+    await expect(
+      page.getByRole("columnheader", { name: /^Name/ }),
+    ).toHaveAttribute("aria-sort", "ascending");
+    await expect(page.locator("table.sdt-striped")).toHaveCount(1);
+    await expect(
+      page
+        .locator("table tbody tr")
+        .first()
+        .getByRole("checkbox", { name: "Select r1", exact: true }),
+      "could not check: r1 is not the first row",
+    ).toHaveCount(1);
     const header = page.getByRole("checkbox", {
       name: "Select all rows on this page",
       exact: true,
@@ -158,9 +170,9 @@ test.describe("THEME-45: in the compact view under forced colours the marks insi
         );
         return taken;
       };
-      // One cycle first (ascending, descending, unsorted): the column's width settles in it (MEASURED: in the compact
-      // view the rank-2 column's first descending press still moved the header's content); A11Y-11's own-colour pass
-      // gives its forced pass the same cycle
+      // One cycle first (ascending, descending, unsorted). MEASURED 2026-12-12, Chromium, compact and forced colours:
+      // the rank-2 mark's shot differed between the first ascending and descending press while every box (cell,
+      // button, mark, neighbour) stayed put in each engine and density, a paint change; after one cycle it does not
       await press("asc");
       await press("desc");
       await sortBy(page, label, lead.length > 0);
@@ -171,6 +183,11 @@ test.describe("THEME-45: in the compact view under forced colours the marks insi
       const asc = await shot(page, clip);
       const brokenAsc = await broken(clip, "-3px");
       await press("desc");
+      // A box that moved would make ascending and descending differ without the mark
+      expect(
+        await clipOf(page, mark, 8),
+        "could not check: the mark moved between ascending and descending",
+      ).toEqual(clip);
       expect(
         asc.equals(await shot(page, clip)),
         "ascending and descending look the same",
@@ -185,6 +202,7 @@ test.describe("THEME-45: in the compact view under forced colours the marks insi
     page,
   }, testInfo) => {
     if (!(await start(page, testInfo))) return;
+    await expect(page.locator("table.sdt-cell-borders")).toHaveCount(1);
     await expectDrawn(
       page.getByRole("separator", { name: "Code width", exact: true }),
       "Code's separator",
