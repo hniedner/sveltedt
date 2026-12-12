@@ -7061,30 +7061,42 @@ own background; "the page" is whatever lies behind the table (the application's 
 one).
 
 **THEME-33** The token-pair table MUST hold a row for each of these pairs, in the light and in the dark set.
-- Examples (the check reads the token-pair table and compares its pairs, by the role columns, with this list; a missing
-  pair is a finding, an extra row is not; no table, or 0 rows, is "could not check"; the test plants a table missing one
-  pair as a canary):
+- Examples (the check reads this list and the token-pair table; each list row gives one pair per background, the
+  backgrounds parted by ";"; a pair is held by a table row whose Foreground role and Background role are the pair's,
+  each cell read without one trailing note in parentheses, and whose Ratio is at least the list's; a missing pair or
+  a lower ratio is a finding, an extra row is not; no list, no table, or 0 rows in either is "could not check"; the
+  test plants a table missing one pair and one with a lower ratio as canaries):
 
-  | Foreground | On each of these backgrounds | Ratio |
+  | Foreground | Backgrounds | Ratio |
   |---|---|---|
-  | body text | the surface, the stripe, the hover surface, the sorted-column surface of rank 1, 2 and 3 or later | 4.5 |
+  | body text | the surface; the stripe; the hover surface; the sorted column, rank 1; the sorted column, rank 2; the sorted column, rank 3 | 4.5 |
   | the selected text | the selected surface | 4.5 |
-  | header text | the header surface | 4.5 |
-  | the focus ring, a row box's border and its checked mark | the surface, the stripe, the hover surface, the selected surface, the sorted-column surface of rank 1, 2 and 3 or later | 3 |
-  | a sort mark, a column separator, the focus ring, the header hover outline | the header surface | 3 |
-  | the progress indicator, the boundary of "Cancel" and of "Try again" | the page | 3 |
+  | the focus ring | the page; the surface; the stripe; the hover surface; the selected surface; the sorted column, rank 1; the sorted column, rank 2; the sorted column, rank 3 | 3 |
+  | a row box's border and its checked mark | the surface; the stripe; the hover surface; the sorted column, rank 1; the sorted column, rank 2; the sorted column, rank 3 | 3 |
+  | a checked row box's accent square | the selected surface | 3 |
+  | a details button's border | the surface; the stripe; the hover surface; the selected surface | 3 |
+  | a sort mark's muted triangle, a grip or a column separator at rest, or a drag's frame | the page; the surface | 3 |
+  | a filter button's border under the pointer, on focus or while its dialog is open | the surface | 3 |
+  | the progress indicator | the page | 3 |
+  | the border of a button or a field | the page | 3 |
   | the filter dialog's text | the filter dialog's background | 4.5 |
   | the filter dialog's border | the filter dialog's background | 3 |
   | the search box's placeholder text | the page | 4.5 |
   | a column chooser's glyph at rest | the filter dialog's background | 3 |
 
-  A checked row box is the browser's native box, a filled accent square with no border of its own: on the selected
-  surface its pair is that square against the surface. The browser draws the box and the focus ring, so the check of
-  this table reads the row only; their ratios on each surface are measured by hand (stated limit).
+  "The sorted column, rank 3" is also every later rank's surface (THEME-25). The header row paints no surface of its
+  own: its marks stand on the page, and on the surface under a sticky header or sticky columns (STK-16, STK-17), whose
+  text is body text on the surface. A plain header's text is the page's, which the application sets, so no pair names
+  it. On the page the filter button's border is a button's border. A checked row box is the browser's native box, a
+  filled accent square with no border of its own: on the selected surface its pair is that square against the
+  surface. The browser draws the box and the focus ring, so the check of this table reads the row only; their ratios
+  on each surface are measured by hand (stated limit).
 
 - Reason: the PRD names these pairs for 1.4.3 and 1.4.11 (section 4.3); a table that drops one leaves a pair no check
   reads (PRD-T4, PRD-A12). Each cell shows one opaque surface (THEME-41), so "selected over stripe" is the selected
-  surface's pair.
+  surface's pair. An earlier list paired header text and the header's marks with "the header surface"; no token
+  paints one and PRD section 4.3 names no such pair, so the list names the surfaces the header stands on instead
+  (a correction, 2026-12-12).
 - Layer: static check.
 - Traces: PRD-T4, PRD-A12.
 
@@ -7383,10 +7395,24 @@ pointer.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-T10, PRD-A1.
 
-**THEME-45** In the compact view, the forced-colours checks of A11Y-11 MUST pass.
-- Example: A11Y-11's rows, in the compact view with the light set: each passes.
+**THEME-45** In the compact view under forced colours, the marks inside the table MUST stay visible: focus
+indicators, box states, sort marks and column separators.
+- Examples (the test runs every row, on the full page in the compact view of this section with the light set, in
+  Chromium's forced-colours emulation with A11Y-11's checks and their planted breaks):
+
+  | Item | Check |
+  |---|---|
+  | every control inside the table that A11Y-45 reaches by Tab, the column separators included | focused and unfocused differ |
+  | the header box, and the box of the striped first row, sorted by Name | unchecked, checked and, for the header box, mixed differ pairwise |
+  | the mark of a sort of one column, and the mark with rank "2" | ascending and descending differ |
+  | a column separator, `cellBorders` on | drawn |
+
+  A11Y-11's other items are not repeated: the skip link, the 30-column region, "Cancel", "Try again", the progress
+  indicator and "Still loading" stand outside the table's rows and cells, the only parts the compact view and the
+  variants restyle (their selectors name only rows, cells and the header's column separator), and A11Y-11 proves
+  them. THEME-41 shows the striped, selected, sorted and hovered cells as `Canvas` under forced colours.
 - Reason: stripes, hover and the sorted-column surface may vanish under forced colours; states keep their own marks
-  (PRD-A8, PRD-T6).
+  (PRD-A8, PRD-T6); the compact padding draws the marks closer to the cell edges and the borders.
 - Layer: real browser (Chromium's emulation, as A11Y-11's).
 - Traces: PRD-A8, PRD-T10.
 

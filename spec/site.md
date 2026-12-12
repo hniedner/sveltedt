@@ -28,7 +28,8 @@
   the method's rule (section 2, step 7).
 - **Queries.** A test finds elements by role, accessible name and visible text, may read the tag, the ARIA and HTML
   attributes, the ancestors and the descendants of an element so found, and may assert that the component holds no
-  element of a named tag or selector; never a test id or a class.
+  element of a named tag or selector; never a test id or a class, except VIEW-02, which reads the table's classes
+  `sdt-compact` and `sdt-cell-borders`, since `cellBorders` changes nothing the list page's one column draws.
 - **Test layers.**
   - **HTTP**: the site server started in the test's own process and sent real requests through `node:http`, with
     each request path written to the wire exactly as the example gives it (a URL parser would remove `..` before
@@ -439,19 +440,24 @@ parts that need them.
 - Traces: PRD-W7, PRD-T4.
 
 **VIEW-02** The list page MUST pass `density`, `cellBorders` and `orderColumn` from its URL to its table.
-- Examples (the test runs every row with `tokens=light`; what it reads is the behaviour the named statement of
-  `spec/table.md` states for that prop):
+- Examples (the test runs every row with `tokens=light`; it reads the table's classes, as THEME-61 reads `sdt-striped`
+  and `sdt-hover`: the page has one column, so its cells share only row edges, which carry the row divider of
+  THEME-59 with or without `cellBorders`; THEME-19 reads the compact padding and THEME-36 the borders on their own
+  pages):
 
-  | URL | The table shows |
+  | URL | The page shows |
   |---|---|
-  | `/?density=compact` | the compact padding of THEME-19 |
-  | `/?cellBorders` | the borders of THEME-36 |
+  | `/?density=compact` | the table with the class `sdt-compact` and without `sdt-cell-borders` |
+  | `/?cellBorders` | the table with the class `sdt-cell-borders` and without `sdt-compact` |
   | `/?cellBorders=1` | the same |
-  | `/?density=compact&cellBorders` | the compact padding and the borders at once |
-  | `/?density=dense` | the alert of THEME-38 for `density` (the value is passed as given) |
-  | `/?cellBorders=true` | the alert of THEME-38 for the variants (the text "true" is passed as given) |
-  | `/?orderColumn=yes` | the alert of THEME-38 for the variants |
-  | `/` | none of the above |
+  | `/?density=compact&cellBorders` | the table with both classes |
+  | `/?density=dense` | the alert of THEME-38 for `density` and no table (the value is passed as given) |
+  | `/?cellBorders=true` | the alert of THEME-38 for the variants and no table (the text "true" is passed as given) |
+  | `/?orderColumn=yes` | the alert of THEME-38 for the variants and no table |
+  | `/` | the table with neither class |
+
+  The two alerts share their text; only their development console line differs, which THEME-38's own test reads, so
+  here the URL alone tells them apart.
 
 - Reason: one page serves every variant view, normal and compact (PRD-W7, PRD section 4.3's variant views); passing
   a value unchanged lets the table's own fault handling show a typo instead of the page hiding it. The surface of
@@ -1857,8 +1863,8 @@ the seven public ones.
 - Examples: GAL-08's rows, on the shadcn-svelte page.
   - Break that turns it red: the dark set's `--card-foreground` given the light set's value, in both copies of the set
     (the browser's scheme reads the media query's copy, the scheme switch the other, GAL-11).
-- Reason: as GAL-08; a library's theme mapped onto the tokens must keep the token pairs (what the map cannot express
-  is #797).
+- Reason: as GAL-08; a library's theme mapped onto the tokens must keep the token pairs, the muted marks'
+  `--sdt-control-muted` among them.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10, PRD-A1, PRD-S1.
 

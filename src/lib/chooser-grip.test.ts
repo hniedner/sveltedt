@@ -13,9 +13,10 @@ interface Item {
 
 // No marker: the chooser grip's statements (COL-49 to COL-53) are real-browser ones (site/browser/chooser-drag.spec.ts);
 // these rows pin the chooser's side of a drag in the simulated DOM, where unit tests, the coverage gate and the mutation
-// run can see what one mouse in a page in light DOM cannot: a table in a shadow root, a second pointer, a line opened
-// before the drag. The simulated DOM has no pointer capture, no elementsFromPoint and never shows a popover, so a row
-// stubs them and sends the events a browser would, as column-grip.test.ts and column-chooser.test.ts do.
+// run can see it, and what one mouse in a page in light DOM cannot: a table in a shadow root, a second pointer, a
+// cancelled pointer, a line opened before the drag. The simulated DOM has no pointer capture, no elementsFromPoint and
+// never shows a popover, so a row stubs them and sends the events a browser would, as column-grip.test.ts and
+// column-chooser.test.ts do.
 const columns: DataTableColumn<Item>[] = (
   [
     ["name", "Name"],
@@ -95,9 +96,43 @@ describe("the chooser's grip in the simulated DOM (COL-50, COL-52)", () => {
     name.element.dispatchEvent(pointer("pointerdown"));
     table.over("date");
     name.element.dispatchEvent(pointer("pointermove"));
+    await tick();
+    // While held: Name's entry is the dragged one, Date's is marked at its end, the side Name comes from
+    expect(table.entry("name").classList).toContain("sdt-dragged");
+    expect(table.entry("date").classList).toContain("sdt-drop-end");
+    expect(table.entry("code").className).not.toMatch(/sdt-drop|sdt-dragged/);
     name.element.dispatchEvent(pointer("pointerup"));
     expect(table.oncolumnstate.mock.calls).toEqual([
       [{ hidden: [], order: ["code", "date", "name"] }],
+    ]);
+  });
+
+  it("Date's grip held over Name's entry marks Name at its start", async () => {
+    const table = await mount();
+    const date = grip(table.entry("date"));
+    date.element.dispatchEvent(pointer("pointerdown"));
+    table.over("name");
+    date.element.dispatchEvent(pointer("pointermove"));
+    await tick();
+    expect(table.entry("name").classList).toContain("sdt-drop-start");
+    expect(table.entry("name").classList).not.toContain("sdt-drop-end");
+  });
+
+  it("a cancelled pointer ends the drag: no marks, no move, and the next press starts a drag", async () => {
+    const table = await mount();
+    const name = grip(table.entry("name"));
+    name.element.dispatchEvent(pointer("pointerdown"));
+    table.over("date");
+    name.element.dispatchEvent(pointer("pointermove"));
+    name.element.dispatchEvent(pointer("pointercancel"));
+    await tick();
+    expect(table.entry("date").className).not.toMatch(/sdt-drop/);
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+    const code = grip(table.entry("code"));
+    code.element.dispatchEvent(pointer("pointerdown", 2));
+    code.element.dispatchEvent(pointer("pointerup", 2));
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], order: ["name", "date", "code"] }],
     ]);
   });
 

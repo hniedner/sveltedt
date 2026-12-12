@@ -194,14 +194,11 @@
   function follow() {
     if (drag !== null) drag.over = entryAt(last.x, last.y);
   }
-  // An entry's marks during a drag (COL-52): the dragged column's, or the edge where it would land
-  function markOf(id: string, index: number) {
-    if (drag === null) return null;
-    if (drag.id === id) return "sdt-dragged";
-    if (drag.over !== id) return null;
-    const from = columns.findIndex((column) => column.id === drag?.id);
-    return index > from ? "sdt-drop-end" : "sdt-drop-start";
-  }
+  // The dragged column's index during a drag, -1 otherwise: an entry it would land on is marked at the edge facing it
+  // (COL-52)
+  const dragFrom = $derived(
+    drag === null ? -1 : columns.findIndex((column) => column.id === drag?.id),
+  );
   // "Narrower", then "Wider"
   const STEPS = [-1, 1] as const;
   // The id of an entry's open line, which its "More actions" controls (COL-41)
@@ -332,11 +329,16 @@
         {@const open = openId === column.id && (movable || size !== undefined)}
         <!-- The entry's line: a column that can move has its grip (COL-49), then the box and label, then its step
            buttons, and an entry with a far move or a width has "More actions" (COL-08, COL-41, COL-42) -->
+        <!-- Its marks during a drag (COL-52): the dragged column's, or the edge where it would land -->
+        {@const dragged = drag?.id === column.id}
+        {@const lands = !dragged && drag?.over === column.id}
         <div
           class={[
             "sdt-option",
             !movable && "sdt-pinned",
-            markOf(column.id, index),
+            dragged && "sdt-dragged",
+            lands && index < dragFrom && "sdt-drop-start",
+            lands && index > dragFrom && "sdt-drop-end",
           ]}
           data-sdt-entry={column.id}
         >
