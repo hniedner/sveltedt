@@ -1631,8 +1631,9 @@ test("ROWS-04: the production /theme?rows=1000 holds its 1000 rows in the server
   await expect(page.locator("tbody tr")).toHaveCount(1000);
 });
 
-// STK-10 of spec/table.md, in the Tailwind 4 app's development server (where esm-env's DEV is true): the /sticky route
-// mounts its table in main > div#wrap.card only when "Mount" is pressed, so the styles a row names are in place first.
+// STK-10 of spec/table.md, in the Tailwind 4 app's development server (esm-env's DEV true; one row in its production
+// server, DEV false): the /sticky route mounts its table in main > div#wrap.card only when "Mount" is pressed, so the
+// styles a row names are in place first.
 // A warning is a console.warn call; the page's console is read over the whole test, so a second warning is seen too.
 const WARNING = (name: string) =>
   `SvelteDT: the sticky header cannot stick inside ${name}, whose overflow is not visible or clip.`;
@@ -1663,6 +1664,7 @@ test.describe("STK-10", () => {
     page: Page,
     css: string,
     query = "",
+    base = DEV,
   ): Promise<ReturnType<typeof watch>> {
     const warned = watch(page);
     await page.addInitScript(() => {
@@ -1672,7 +1674,7 @@ test.describe("STK-10", () => {
         blocked.push(e.violatedDirective),
       );
     });
-    await page.goto(`${DEV}/sticky${query}`);
+    await page.goto(`${base}/sticky${query}`);
     await hydrated(page);
     if (css) await page.addStyleTag({ content: css });
     // Precondition: the policy let the style in, or a "none" row would pass for the wrong reason
@@ -1685,6 +1687,12 @@ test.describe("STK-10", () => {
     await page.getByRole("button", { name: "Mount" }).click();
     await expect(table(page)).toBeVisible();
     await warned.settle();
+    // and the mounted table broke no directive of the page's policy either, read after a sentinel's event: a plain
+    // read right after the mount missed a planted violation, whose event arrives later
+    expect(
+      await entries(page, "stk10"),
+      "the mounted table broke the policy",
+    ).toEqual([]);
     return warned;
   }
 
@@ -1713,6 +1721,21 @@ test.describe("STK-10", () => {
       const { seen } = await open(page, css);
       expect(seen).toEqual([]);
     });
+
+  // The production server's policy refuses a style element: the rule goes into the app's own stylesheet
+  test("on, #wrap { overflow: hidden }, the production build: no warning", async ({
+    page,
+  }) => {
+    await page.route("**/_app/immutable/assets/*.css", async (route) => {
+      const answer = await route.fetch();
+      const body = `${await answer.text()}\n#wrap { overflow: hidden }`;
+      await route.fulfill({ response: answer, body });
+    });
+    const { seen } = await open(page, "", "", PROD);
+    // The routed rule applied, or the row would pass for the wrong reason
+    await expect(page.locator("#wrap")).toHaveCSS("overflow", "hidden");
+    expect(seen).toEqual([]);
+  });
 
   test("off, #wrap { overflow: hidden }: no warning", async ({ page }) => {
     const { seen } = await open(
