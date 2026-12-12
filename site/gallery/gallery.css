@@ -1,7 +1,7 @@
 /* The gallery's frame (spec/site.md, section 14): the page around an example and its tabs, as plain CSS. It styles no
    table element and no sdt- class: the table's look is the package's stylesheet and the page's own styling (the
    example token set, or a styling example's stylesheet such as plain.css), which sets at least --sdt-text and
-   --sdt-surface, the frame's text and background. */
+   --sdt-surface, from which the frame takes its text and background. */
 body {
   margin: 2rem;
   font-family:
@@ -13,7 +13,9 @@ body {
     Arial,
     sans-serif;
   color: var(--sdt-text);
-  background: var(--sdt-surface);
+  /* A tint of the page's own surface toward its text, so the table and the tiles stand out from the page in either
+     scheme under any token set */
+  background: color-mix(in srgb, var(--sdt-surface) 93%, var(--sdt-text));
 }
 
 /* Each page's content, centred in the window */
@@ -123,7 +125,7 @@ a {
   overflow: hidden;
   border: 1px solid var(--sdt-border);
   border-radius: 0.75rem;
-  background: var(--sdt-stripe);
+  background: var(--sdt-surface);
   text-decoration: none;
   transition:
     border-color 0.15s,

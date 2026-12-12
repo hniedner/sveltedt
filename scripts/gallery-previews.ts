@@ -2,10 +2,11 @@
 // gallery so they can be redone whenever an example changes how it looks (issue #871). Build the site first, then run:
 //   pnpm site:build && node scripts/gallery-previews.ts
 // It serves site/dist on 127.0.0.1 at a free port, opens each example page in Playwright's Chromium in the light and
-// the dark scheme, and writes the window's full width from just above the example (its card, or the table where it
-// has none: the toolbar, the header and the first rows) to site/gallery/previews/<page>-<scheme>.png. The window, the
-// clip, the data (the static data mode's fixed rows) and the motion setting are fixed, and the fonts are loaded before
-// each picture.
+// the dark scheme, and writes the table's root (its toolbar, header and first rows) to
+// site/gallery/previews/<page>-<scheme>.png. Through the CSSOM, which the policy allows, the root gets one size, the
+// same inset and its own surface as background on every page, and the rows that would be cut by its lower edge are
+// hidden, so every preview is framed alike and shows whole rows only. The window, the data (the static data mode's fixed rows) and the motion setting are fixed, and the
+// fonts are loaded before each picture.
 // Exit codes (docs/engineering/gates.md, G1): 0 written, 3 could not serve, open or write.
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
@@ -18,10 +19,10 @@ import { CANNOT } from "./pinned.ts";
 const ROOT = join(HERE, "..");
 const OUT = join(ROOT, "site/gallery/previews");
 const PAGES = ["staff", "plain", "tailwind", "shadcn", "daisyui", "bootstrap"];
-// The size IndexPage.svelte gives each preview's width and height; the window is as wide as a preview
-const WIDTH = 800;
-const HEIGHT = 400;
-const PAD = 16;
+// A preview's size, the one IndexPage.svelte gives its width and height, and the inset around the table
+const WIDTH = 760;
+const HEIGHT = WIDTH / 2;
+const PAD = 20;
 
 async function main(): Promise<void> {
   const server = siteServer(join(ROOT, "site/dist"));
@@ -34,7 +35,7 @@ async function main(): Promise<void> {
     for (const scheme of ["light", "dark"] as const)
       for (const name of PAGES) {
         const page = await browser.newPage({
-          viewport: { width: WIDTH, height: 900 },
+          viewport: { width: 1000, height: 900 },
           deviceScaleFactor: 1,
           colorScheme: scheme,
           reducedMotion: "reduce",
@@ -52,22 +53,39 @@ async function main(): Promise<void> {
         await page.evaluate(() => {
           window.scrollTo(0, 0);
         });
-        // The child of main that holds the table: the example's card, or the table's root
-        const example = await page
-          .locator("main > *")
-          .filter({ has: page.locator(".sdt") })
-          .or(page.locator("main > .sdt"))
-          .first()
-          .boundingBox();
-        if (!example) throw new Error(`${name}: the table is not shown`);
+        // The table's root at one size, inset and on its surface; every row whose lower edge falls past the inset hidden
+        const box = await page.evaluate(
+          ([width, height, pad]) => {
+            const root = document.querySelector<HTMLElement>(".sdt");
+            if (root === null) throw new Error("the table is not shown");
+            for (const [name, value] of [
+              ["box-sizing", "border-box"],
+              ["inline-size", `${String(width)}px`],
+              ["block-size", `${String(height)}px`],
+              ["padding", `${String(pad)}px`],
+              ["overflow", "hidden"],
+              ["background", "var(--sdt-surface)"],
+            ])
+              root.style.setProperty(name, value);
+            const bottom = root.getBoundingClientRect().bottom - pad;
+            for (const row of document.querySelectorAll<HTMLElement>(
+              ".sdt tbody tr",
+            ))
+              if (row.getBoundingClientRect().bottom > bottom)
+                row.style.setProperty("display", "none");
+            const { x, y } = root.getBoundingClientRect();
+            return { x, y };
+          },
+          [WIDTH, HEIGHT, PAD],
+        );
         const path = join(OUT, `${name}-${scheme}.png`);
         await page.screenshot({
           path,
           animations: "disabled",
           caret: "hide",
           clip: {
-            x: 0,
-            y: Math.max(0, example.y - PAD),
+            x: box.x,
+            y: box.y,
             width: WIDTH,
             height: HEIGHT,
           },

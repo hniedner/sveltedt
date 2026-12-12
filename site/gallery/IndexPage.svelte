@@ -60,8 +60,8 @@
                 class="preview preview-{scheme}"
                 src={previews[`./previews/${page}-${scheme}.png`]}
                 alt="The staff table styled with {name}, {scheme} scheme"
-                width="800"
-                height="400"
+                width="760"
+                height="380"
               />
             {/each}
             <span class="tile-name">{name}</span>

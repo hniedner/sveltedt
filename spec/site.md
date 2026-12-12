@@ -1585,7 +1585,9 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   written by `scripts/gallery-previews.ts` (as the README's image is by `scripts/readme-screenshot.ts`) and redone
   when an example changes how it looks. A tile shows the preview of the scheme in effect. Vite bundles them as files,
   never inlined as `data:` URLs, which the strict policy refuses.
-- The gallery's frame (`gallery.css`) centres each page's `main` in the window.
+- The gallery's frame (`gallery.css`) centres each page's `main` in the window and paints the page a tint of its
+  `--sdt-surface` toward its `--sdt-text`, so the table and the entry page's tiles stand out from it in either scheme.
+  A styling example's stylesheet paints its own page in its library's terms, a step off the card the table stands on.
 - "The plain CSS page" is the gallery's `plain.html`, the first of PRD-W10's styling examples (#597): under the heading
   "Plain CSS" (`h1`) and a link "All examples" to `index.html`, the staff example given the static data mode's `send`,
   in a card of the page's own markup, then the heading "Source" (`h2`), which names a tab list of three tabs, in this

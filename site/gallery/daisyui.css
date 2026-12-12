@@ -116,9 +116,9 @@
   --sdt-body-font-size: 0.875rem;
 }
 
-/* The page around the example: daisyUI's base-200 page and the card (bg-base-100, rounded-box, a shadow) */
+/* The page around the example: daisyUI's base-300, a step below the card (bg-base-100, rounded-box, a shadow) */
 body {
-  background: var(--color-base-200);
+  background: var(--color-base-300);
   color: var(--color-base-content);
 }
 
