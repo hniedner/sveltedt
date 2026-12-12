@@ -7,4 +7,4 @@
  */
 export { createLocalSource } from "./source.svelte.js";
 export type { LocalSource, LocalSourceOptions } from "./source.svelte.ts";
-export type { LocalColumn, LocalColumns } from "./query.ts";
+export type { LocalColumn, LocalColumns, LocalTableColumn } from "./query.ts";
