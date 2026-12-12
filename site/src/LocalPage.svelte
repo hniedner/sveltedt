@@ -44,12 +44,9 @@
   ];
   const source = createLocalSource<Item>({
     rows: () => items,
-    // The search matches the amount as the cell shows it ("12.50"), not the number's own text ("12.5")
-    columns: {
-      name: {},
-      region: {},
-      amount: { filterValue: ({ row }) => amount(row) },
-    },
+    columns: { name: {}, region: {}, amount: {} },
+    // The search matches each column's text as the cell shows it: the amount "12.50", not the number's own "12.5"
+    tableColumns: columns,
     locale: "en",
     query: { limit: 10 },
   });

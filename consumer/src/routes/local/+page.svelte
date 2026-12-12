@@ -19,6 +19,8 @@
   const source = createLocalSource<Order>({
     rows: () => orders,
     columns: { name: {} },
+    // The search matches each column's text as its cell shows it
+    tableColumns: columns,
     locale: "en",
     query: { limit: 5 },
   });

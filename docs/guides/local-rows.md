@@ -30,6 +30,8 @@ table and pager props as the connection helper and no request. This page of the 
   const source = createLocalSource<Order>({
     rows: () => orders,
     columns: { name: {} },
+    // The search matches each column's text as its cell shows it
+    tableColumns: columns,
     locale: "en",
     query: { limit: 5 },
   });
@@ -61,6 +63,8 @@ the spread overrides a prop before it.
   column's `value`, it is the value, not the text the cell shows); `type` (`"number"`, `"date"` or `"string"`) reads
   values held as text; `sortValue` sorts by another value; `filterValue` gives the text that filters and the search
   match; `searchable: false` keeps the column out of the search.
+- `tableColumns`, optional: the table's columns, passed as they are. The search and a text filter then match the
+  text each cell shows (see below).
 - `locale`, the language whose collation orders text ("item2" before "item10", case ignored).
 - `query`, the initial sort, filters, search, offset and page size (`limit`, required); `onerror`, optional.
 
@@ -69,8 +73,16 @@ ignored. The order and the search depart from DataTables where [departures](../d
 and the page that new rows leave where DEP-70 says. Every option is in the API reference: [the
 wrapper](../api/local.md) and [the query function](../api/query.md).
 
-A value is searched by its own text, not by the text its cell shows. A number shown formatted needs a `filterValue`
-that gives the shown text, as the test site's local page does (`/local.html`):
+With `tableColumns`, the search and a text filter match a column's text as its cell shows it: its map entry's
+`filterValue` if it has one, else the table column's `value`, else the value's own text. A shown column the map does not
+name is searched too, but cannot be sorted or filtered; to keep one out of the search, leave it out of `tableColumns`.
+A column filter with options (categorical) still matches the value's own text, since its options hold your values. A
+number shown "1,234.50" is then found by "1,234", not by "1234"; a `filterValue` that returns both texts finds either.
+A table column's `value` must read only its row: one that reads other state (a unit switch) is read again at the next
+search, or at once if `rows` reads that state too and returns a new list (`() => data.rows.slice()`).
+
+Without `tableColumns`, a value is searched by its own text, not by the text its cell shows, and only the columns the
+map names are searched (DEP-81). A number shown formatted then needs a `filterValue` that gives the shown text:
 
 ```ts
 const amount = (row: Item): string => row.amount.toFixed(2);
@@ -83,6 +95,10 @@ const columns = {
 Likewise a boolean shown as an icon or as "Yes" and "No" is found by "true" and "false" unless it gets a
 `filterValue` or `searchable: false`, and a date is searched as `String(date)`, which depends on the time zone, so a
 server and a browser in different zones can match different rows; a `filterValue` gives a fixed text.
+
+**The same search on a server.** `createLocalQuery` takes `tableColumns` too, so a server that answers the table's
+queries with it matches the rows the browser would. It needs only each column's `id` and `value`: keep those in a
+plain module that both your page and your server import, and the `cell` snippets in the component.
 
 **Rows that arrive later.** The source answers the rows it is given at once, so an empty list shows as an empty, ready
 table. While your rows are on their way, pass `DataTable` the `status` `"loading"` in place of the source's, and leave
