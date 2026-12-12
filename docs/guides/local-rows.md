@@ -69,8 +69,9 @@ ignored. The order and the search depart from DataTables where [departures](../d
 and the page that new rows leave where DEP-70 says. Every option is in the API reference: [the
 wrapper](../api/local.md) and [the query function](../api/query.md).
 
-A value is searched by its own text, not by the text its cell shows. A number shown formatted needs a `filterValue`
-that gives the shown text, as the test site's local page does (`/local.html`):
+A value is searched by its own text, not by the text its cell shows, and the search reads only the columns the map
+names: a column the table shows but the map does not name is not searched (DEP-81). A number shown formatted needs a
+`filterValue` that gives the shown text, as the test site's local page does (`/local.html`):
 
 ```ts
 const amount = (row: Item): string => row.amount.toFixed(2);
