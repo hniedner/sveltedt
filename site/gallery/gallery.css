@@ -69,15 +69,37 @@ a {
 }
 
 [role="tab"]:focus-visible,
-.tabpanel:focus-visible {
+.tabpanel:focus-visible,
+.copy button:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
-/* The panel, which is focusable, scrolls its text */
+/* The panel, which is focusable, scrolls its text under "Copy" and its status, which stay at its top on the code's
+   surface (their class "code" sets the code's colours in either scheme) */
 .tabpanel {
   max-block-size: 32rem;
   overflow: auto;
+}
+
+.copy {
+  position: sticky;
+  inset-block-start: 0;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+}
+
+/* The button in the code's own colours, its border too */
+.copy button {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .tabpanel pre {

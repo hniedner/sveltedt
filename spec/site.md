@@ -1567,15 +1567,15 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   (`h2`), which names a tab list of three tabs, in this order: "Component" (the text of `StaffExample.svelte`), "Server
   handler" (the text of `site/src/people.ts`) and "Request and response" (the last exchange: the request's parameters,
   decoded, one `key=value` per line; an empty line; "Status" and the status; for 200, the body as JSON indented by two
-  spaces). A panel shows its text as text (never as markup) in a `pre`, which is focusable and scrolls it, under a
-  button "Copy" (GAL-26). The files' texts come from the build, so a tab cannot drift from its file.
+  spaces). A panel shows its text as text (never as markup) in a `pre` under a button "Copy" (GAL-26); the panel,
+  which is focusable, scrolls the text under "Copy", which stays at its top. The files' texts come from the build, so
+  a tab cannot drift from its file.
 - "The tabs" follow the ARIA Authoring Practices' tabs pattern with automatic activation (FETCHED 2026-12-08,
   https://www.w3.org/WAI/ARIA/apg/patterns/tabs/): the selected tab alone is in the tab sequence, Right and Left
   arrows select the next and previous tab (wrapping), Home and End the first and last; each tab has `aria-selected`
-  and `aria-controls` naming its panel (`role="tabpanel"`, named by its tab). A panel is not focusable itself: its
-  first element, "Copy", is (FETCHED 2026-12-12, the same page: "When the tabpanel does not contain any focusable
-  elements or the first element with content is not focusable, the tabpanel should set `tabindex="0"`"), so Tab
-  from the selected tab reaches "Copy" and then the code.
+  and `aria-controls` naming its panel (`role="tabpanel"`, named by its tab). Each panel is focusable as the scroller
+  of its text (a keyboard scrolls a focusable scroller only, and Svelte allows `tabindex` on the panel's `div`, not on
+  a `pre`), so Tab from the selected tab reaches the panel, then "Copy".
 - "Copy" copies its panel's text as written (a highlighted tab's, rebuilt from its tokens, never the markup) with
   `navigator.clipboard.writeText`, and a status beside it (`role="status"`) reads "Copied" once the browser has taken
   it, or "Copy failed: the browser refused the clipboard" when `navigator.clipboard` is missing or the write is
@@ -1708,7 +1708,7 @@ and `site/src/people.ts`.
 - Example: Tab from the pager's last button reaches "Component" (selected, `tabindex` 0, the others -1);
   Right selects "Server handler" and shows its panel only; End selects "Request and response"; Right wraps to
   "Component"; Left wraps to "Request and response"; Home selects "Component"; Tab from the selected tab focuses its
-  panel's "Copy", and Tab again its code. Each tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
+  panel, and Tab again its "Copy". Each tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
   - Break that turns it red: every tab with `tabindex` 0.
 - Reason: a visitor on the keyboard reaches the source the same way as with a mouse (PRD-A1).
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -1718,7 +1718,7 @@ and `site/src/people.ts`.
 - Example: open `/gallery/index.html`: its navigation "Examples" holds the tile "SvelteDT stylesheet" linking to
   `staff.html`, and axe reports no violation. Open `/gallery/staff.html`: none; again after a press on "Name"
   (descending), a search for "Tokyo", a press on the pager's next page, and with each tab selected.
-  - Break that turns it red: the code without its `tabindex` (its text scrolls where no key reaches it).
+  - Break that turns it red: a panel without its `tabindex` (its text scrolls where no key reaches it).
 - Reason: the gallery is a page set a visitor uses, held to PRD-A1 as the test site's pages are.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10, PRD-A1.

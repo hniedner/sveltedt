@@ -1,14 +1,15 @@
 <script lang="ts">
   // The tabs pattern of the ARIA Authoring Practices with automatic activation (spec/site.md, section 14): the selected
-  // tab alone is in the tab sequence; the arrows, Home and End select and focus a tab; each panel shows its text as
-  // text and is focusable, since it holds no focusable element. A highlighted tab (highlight.ts) also has its tokens,
-  // each shown as text, in a span with its class (a line break has none).
-  interface Tab {
-    readonly id: string;
-    readonly label: string;
-    readonly text: string;
-    readonly tokens?: readonly (readonly [string, string?])[];
-  }
+  // tab alone is in the tab sequence; the arrows, Home and End select and focus a tab. Each panel, focusable as the
+  // scroller of its text, holds "Copy" and its status above the text, shown as text in a pre; a highlighted tab
+  // (highlight.ts) has tokens, each shown as text in a span with its class (a line break has none), its text theirs
+  // joined.
+  import { tick } from "svelte";
+
+  type Tab = { readonly id: string; readonly label: string } & (
+    | { readonly text: string }
+    | { readonly tokens: readonly (readonly [string, string?])[] }
+  );
 
   // `labelledby`: the id of the visible heading that names the tab list
   const { labelledby, tabs }: { labelledby: string; tabs: readonly Tab[] } =
@@ -16,6 +17,28 @@
 
   let selected = $state(0);
   const buttons: HTMLButtonElement[] = [];
+
+  const textOf = (tab: Tab) =>
+    "text" in tab ? tab.text : tab.tokens.map(([text]) => text).join("");
+
+  // Each panel's status; emptied, drawn, then set, so a second "Copied" is announced again; emptied 3 s after
+  const statuses: Record<string, string> = $state({});
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(timer));
+
+  async function copy(tab: Tab): Promise<void> {
+    clearTimeout(timer);
+    statuses[tab.id] = "";
+    await tick();
+    try {
+      // A missing navigator.clipboard (an insecure origin) throws here, as a refused write rejects
+      await navigator.clipboard.writeText(textOf(tab));
+      statuses[tab.id] = "Copied";
+    } catch {
+      statuses[tab.id] = "Copy failed: the browser refused the clipboard";
+    }
+    timer = setTimeout(() => (statuses[tab.id] = ""), 3000);
+  }
 
   function onkeydown(event: KeyboardEvent): void {
     // A key held with a modifier is the browser's or the system's (Alt+Left goes back)
@@ -62,9 +85,13 @@
     tabindex="0"
     hidden={i !== selected}
   >
+    <div class="copy code">
+      <button type="button" onclick={() => copy(tab)}>Copy</button>
+      <span role="status">{statuses[tab.id] ?? ""}</span>
+    </div>
     <!-- No space between the tags: Prettier breaks lines inside a tag only, where they are not text -->
     <pre
-      class="code">{#if tab.tokens}{#each tab.tokens as [text, name], t (t)}{#if name}<span
+      class="code">{#if "tokens" in tab}{#each tab.tokens as [text, name], t (t)}{#if name}<span
               class={name}>{text}</span
             >{:else}{text}{/if}{/each}{:else}{tab.text}{/if}</pre>
   </div>

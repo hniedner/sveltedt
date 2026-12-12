@@ -1,6 +1,7 @@
 // The highlighted source (spec/site.md, section 14; decision 022): `<file>?highlight` is answered at build time with
-// the file's text and its Shiki tokens, each `[text, class]`, and a stylesheet of those classes, which set the themes'
-// colours as custom properties (gallery.css picks the scheme's): no style attribute, no highlighter in the page.
+// the file's Shiki tokens, each `[text, class]`, which joined are its text, and a stylesheet of those classes, which
+// set the themes' colours as custom properties (gallery.css picks the scheme's): no style attribute, no highlighter
+// in the page.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { extname } from "node:path";
@@ -54,7 +55,7 @@ async function highlighted(file: string) {
     }),
   ]);
   const surface = `.code{${result.rootStyle ?? ""}}`;
-  return { text, tokens, css: [surface, ...rules.values()].join("\n") };
+  return { tokens, css: [surface, ...rules.values()].join("\n") };
 }
 
 export const highlight = (): Plugin => ({
@@ -74,8 +75,8 @@ export const highlight = (): Plugin => ({
     if (!id.startsWith(PREFIX)) return null;
     const file = id.slice(PREFIX.length).replace(/\.(js|css)$/, "");
     this.addWatchFile(file);
-    const { text, tokens, css: sheet } = await highlighted(file);
+    const { tokens, css: sheet } = await highlighted(file);
     if (id.endsWith(".css")) return sheet;
-    return `import ${JSON.stringify(`${PREFIX}${file}.css`)};\nexport default ${JSON.stringify({ text, tokens })};\n`;
+    return `import ${JSON.stringify(`${PREFIX}${file}.css`)};\nexport default ${JSON.stringify({ tokens })};\n`;
   },
 });
