@@ -1075,7 +1075,7 @@ same row elements; and answer a press of the pager and of the sort header.
 - Example (consumer browser): the local page is the consumer's page at `/local`. It renders a `DataTable` with the
   caption "Orders" and an Order column sortable ascending and descending, and a `Pagination` labelled "Orders pages",
   from one `createLocalSource` over the list page's fixed list (`rows: () => orders`), `columns: { name: {} }`,
-  `locale: 'en'` and the query `{ limit: 5 }`. The test opens `/local` in each engine with the page's entry scripts
+  `tableColumns` (its columns), `locale: 'en'` and the query `{ limit: 5 }`. The test opens `/local` in each engine with the page's entry scripts
   held, as CON-17's, reads the table, then releases the scripts and reads it again once the page is hydrated and two
   frames have passed:
 
