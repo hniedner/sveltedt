@@ -8,7 +8,7 @@ The data table. Its props are {@link DataTableProps}.
   import { columnOfCell, headerCellOf } from "./cells.js";
   import { isEmpty, rowKey } from "./checks.js";
   import { columnOrder, movedColumnState, stickyFirst } from "./columns.js";
-  import { placeLine } from "./drag.js";
+  import { placeLine, scrollStep, type Band } from "./drag.js";
   import { clearFocus, clipper, offsetsOf, placeSticky } from "./sticky.js";
   import { detailRows } from "./detail-rows.js";
   import { stickyWarning } from "./faults.js";
@@ -452,6 +452,8 @@ The data table. Its props are {@link DataTableProps}.
       if (drag !== null) return false;
       drag = { id, over: null };
       last = { x, y };
+      // A press outside the zones arms them at once, so a flick whose first move lands in one scrolls
+      armed = !inZone();
       return true;
     },
     move(x: number, y: number): void {
@@ -459,17 +461,128 @@ The data table. Its props are {@link DataTableProps}.
       last = { x, y };
       // Over the dragged column itself, its own mark shows and no landing mark (markOf)
       drag.over = columnAt(x, y);
+      armScroll();
     },
     drop(id: string, x: number, y: number): void {
+      stopScroll();
       drag = null;
       const target = columnAt(x, y);
       if (target !== null && target !== id)
         moveColumn(id, orderIds.indexOf(target));
     },
     cancel(): void {
+      stopScroll();
       drag = null;
     },
   };
+  // A scroll of the region, or of the document in flow, under the pointer: the landing is read again and the line
+  // placed again (COL-39), as one held at the sticky columns' end does not scroll with the cells
+  function follow(): void {
+    grip.move(last.x, last.y);
+    scrolled++;
+  }
+  // The auto-scroll of a drag held at an inline edge (COL-47): one frame loop while the pointer is in a zone, which
+  // arms once the pointer has been outside the zones since the press, so a grip grabbed near an edge does not run off.
+  // The scroller is the region, or the document in flow (STK-09), whose scroll the region's onscroll does not see, so
+  // the loop follows it itself. `entered` is the frame time the pointer came into the zone (the ramp), `carry` the
+  // fraction of a pixel not yet scrolled
+  let armed = false;
+  let scrollFrame = 0;
+  let entered: number | null = null;
+  let previous = 0;
+  let carry = 0;
+  function stopScroll(): void {
+    cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
+    entered = null;
+    carry = 0;
+  }
+  // The band of COL-47 in viewport pixels: the scroller's visible box from the inline end of the sticky header cells,
+  // cut to the table's visible block extent. A grip shows only with the table and its region
+  function band(): Band {
+    const box = (table as HTMLTableElement).getBoundingClientRect();
+    const scroller = region as HTMLDivElement;
+    const view = flow
+      ? {
+          left: 0,
+          right: document.documentElement.clientWidth,
+          top: 0,
+          bottom: innerHeight,
+        }
+      : (() => {
+          // Cut to the viewport, so a region wider than it has its zones where the pointer can reach them
+          const outer = scroller.getBoundingClientRect();
+          const left = outer.left + scroller.clientLeft;
+          return {
+            left: Math.max(left, 0),
+            right: Math.min(
+              left + scroller.clientWidth,
+              document.documentElement.clientWidth,
+            ),
+            top: Math.max(outer.top, 0),
+            bottom: Math.min(outer.bottom, innerHeight),
+          };
+        })();
+    let left = Math.max(view.left, box.left);
+    let right = Math.min(view.right, box.right);
+    const rtl = getComputedStyle(table as HTMLTableElement).direction === "rtl";
+    for (const cell of (table as HTMLTableElement).querySelectorAll(
+      "thead .sdt-sticky",
+    )) {
+      const edge = cell.getBoundingClientRect();
+      if (rtl) right = Math.min(right, edge.left);
+      else left = Math.max(left, edge.right);
+    }
+    return {
+      left,
+      right,
+      top: Math.max(view.top, box.top),
+      bottom: Math.min(view.bottom, box.bottom),
+    };
+  }
+  // The pointer is in a zone or past its outer line: a step at full ramp would move
+  const inZone = (at = band()) => scrollStep(last.x, last.y, at, 400, 50) !== 0;
+  function position(): number {
+    return flow ? scrollX : (region as HTMLDivElement).scrollLeft;
+  }
+  // A pointer move: outside the zones it arms them; in one, armed, it starts the loop unless it runs
+  function armScroll(): void {
+    const zoned = inZone();
+    armed ||= !zoned;
+    if (armed && zoned && scrollFrame === 0)
+      scrollFrame = requestAnimationFrame(autoScroll);
+  }
+  // The next frame is asked for first, so a move the frame itself causes (follow) finds the loop running
+  function autoScroll(now: number): void {
+    if (drag === null) return stopScroll();
+    const at = band();
+    if (!inZone(at)) return stopScroll();
+    scrollFrame = requestAnimationFrame(autoScroll);
+    if (entered === null) entered = previous = now;
+    carry += scrollStep(last.x, last.y, at, now - entered, now - previous);
+    previous = now;
+    const whole = Math.trunc(carry);
+    carry -= whole;
+    if (whole !== 0) scrollOn(whole);
+  }
+  // Scrolls by whole pixels; at the scroller's end the scroll stops, and the next pointer move starts it again. The
+  // document scrolls only while the table reaches past the viewport on that side: a page wider for other content
+  // does not move under a table that is all in view
+  function scrollOn(by: number): void {
+    const before = position();
+    const step = { left: by, behavior: "instant" } as const;
+    if (!flow) (region as HTMLDivElement).scrollBy(step);
+    else if (beyond(by)) scrollBy(step);
+    if (position() === before) stopScroll();
+    else if (flow) follow();
+  }
+  function beyond(by: number): boolean {
+    const box = (table as HTMLTableElement).getBoundingClientRect();
+    return by > 0
+      ? box.right > document.documentElement.clientWidth
+      : box.left < 0;
+  }
+  $effect(() => () => cancelAnimationFrame(scrollFrame));
   // The mark of a header cell during a drag (COL-39): the dragged column's, and the landing edge of the column a release
   // would place it at, its end when the column moves later, its start when earlier
   function markOf(id: string): "dragged" | "start" | "end" | null {
@@ -1079,10 +1192,7 @@ The data table. Its props are {@link DataTableProps}.
         // Stryker disable next-line StringLiteral: held in the browser by STK-09's rows (sticky.spec.ts)
         flow && "sdt-flow",
       ]}
-      onscroll={() => {
-        grip.move(last.x, last.y);
-        scrolled++;
-      }}
+      onscroll={follow}
       role="region"
       aria-label={regionLabel}
     >

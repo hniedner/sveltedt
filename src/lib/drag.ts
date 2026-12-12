@@ -117,3 +117,33 @@ export function placeLine(
   place("top", whole.top - view.top + region.scrollTop - region.clientTop);
   place("height", whole.height);
 }
+
+// The scroller's free box during a drag, in viewport pixels: from the sticky columns' end to the scroller's end, cut to
+// the table's visible block extent (COL-47)
+export type Band = Readonly<{
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}>;
+
+// The pixels one frame of COL-47's auto-scroll moves the scroller by, physical (negative is to the left, so RTL needs
+// no sign of its own), for a pointer at (x, y), `held` ms after it entered a zone, `frame` ms after the last frame.
+// A zone is 50 px at each side of the band; past its outer line the speed is full; there are no zones in a band under
+// 100 px or outside its block extent. The speed grows with the depth into the zone to 900 px a second, rises from
+// nothing over the first 400 ms, and a frame counts 50 ms at most, so a stalled tab does not jump
+export function scrollStep(
+  x: number,
+  y: number,
+  band: Band,
+  held: number,
+  frame: number,
+): number {
+  const zone = 50;
+  if (y < band.top || y > band.bottom || band.right - band.left < 2 * zone)
+    return 0;
+  const depth =
+    Math.min(Math.max(x - (band.right - zone), 0), zone) / zone -
+    Math.min(Math.max(band.left + zone - x, 0), zone) / zone;
+  return ((900 * depth * Math.min(held / 400, 1)) / 1000) * Math.min(frame, 50);
+}

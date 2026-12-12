@@ -449,6 +449,27 @@ test.describe("COL-14, a drop of a grip emits oncolumnstate once, on the release
     await page.mouse.up();
     await expectNoEmit(page);
   });
+
+  // The page's main narrowed to 900 px leaves room past the region's end in the viewport; the held pointer there
+  // scrolls the region (COL-47), and the release still lands on no column
+  test("?many, Name's grip released past the region's inline end: no call", async ({
+    page,
+  }) => {
+    await page.goto("/columns.html?many");
+    await page.evaluate(() => {
+      (document.querySelector("main") as HTMLElement).style.width = "900px";
+    });
+    const region = await page.getByRole("region").boundingBox();
+    if (region === null) throw new Error("could not check: no region");
+    const past = region.x + region.width + 40;
+    expect(past, "could not check: no room past the region's end").toBeLessThan(
+      page.viewportSize()?.width ?? 0,
+    );
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await drag.moveTo({ x: past, y: (await centreOf(gripOf(page, "Name"))).y });
+    await drag.release();
+    await expectNoEmit(page);
+  });
 });
 
 // @spec("COL-15")
