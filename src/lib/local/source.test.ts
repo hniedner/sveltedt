@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { hydrate, tick, unmount } from "svelte";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import Probe from "../../../test/LocalSourceProbe.svelte";
 import FetchProbe from "../../../test/LocalFetchProbe.svelte";
 import type {
@@ -11,6 +11,7 @@ import type {
 import { useConsoleErrors } from "../../../test/console-spy.ts";
 import { plant, serverBody } from "../../../test/server-html.ts";
 import { flag } from "../../../test/flag.svelte.ts";
+import { unit } from "../../../test/unit-flag.svelte.ts";
 import type { DataTableQuery } from "../types.ts";
 
 // The examples of spec/local.md, section 7: R, the map and the locale 'en' are the probe's
@@ -746,5 +747,94 @@ describe("LOCAL-43", () => {
     expect(live()).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(onerror).not.toHaveBeenCalled();
+  });
+});
+
+// @spec("LOCAL-61")
+describe("LOCAL-61", () => {
+  // The rows R2 and a table column whose `value` reads `unit` besides its row. The probe's map holds no `len`, so the
+  // column joins the search by its text alone (LOCAL-59); LOCAL-61's own map { id: {}, len: {} } would give the same rows.
+  type LenRow = Row & { len: number };
+  const R2 = (): LenRow[] => [
+    { id: "a", len: 1 },
+    { id: "b", len: 2 },
+  ];
+  const tableColumns = [
+    {
+      id: "len",
+      value: ({ row }: { row: Row }) => `${(row as LenRow).len} ${unit.value}`,
+    },
+  ];
+  // The ids the table shows: the first cell of each body row that holds one of R2's ids (not the empty state's notice)
+  const shown = (): string[] =>
+    [...document.querySelectorAll("tbody tr")]
+      .map((tr) => tr.querySelector("td")?.textContent ?? "")
+      .filter((text) => text === "a" || text === "b");
+  const mountLen = (over: Options = {}) =>
+    mount({ query: { limit: 10 }, tableColumns, ...over }, R2());
+  afterEach(() => {
+    unit.value = "cm";
+  });
+
+  // Guard: the query reads the table column's text for the search; red until `tableColumns` reaches the query function
+  it("searches the table column's text, and a change of the state it reads alone answers nothing again", async () => {
+    const { onerror } = mountLen();
+    expect(shown()).toEqual(["a", "b"]);
+    await search("cm");
+    expect(shown()).toEqual(["a", "b"]);
+    // Planted break: the wrapper reads `value` inside its reactive read (not untracked): the search would run again
+    // with 'in' and the table would empty here
+    unit.value = "in";
+    await tick();
+    expect(shown()).toEqual(["a", "b"]);
+    // The next search reads the text again: "1 in", "2 in"
+    await search("in");
+    expect(shown()).toEqual(["a", "b"]);
+    await search("cm");
+    expect(shown()).toEqual([]);
+    expect(onerror).not.toHaveBeenCalled();
+  });
+  // The source reads the list once too: a list changed after creation and then a new rows list search as created.
+  // Planted break: the wrapper hands the list it was given to each new query function
+  it("reads `tableColumns` once, at creation, whatever a later new rows list brings", async () => {
+    const given = [{ ...tableColumns[0] }];
+    const { probe } = mountLen({ tableColumns: given });
+    given[0] = { id: "len", value: () => "zzz" };
+    given.push({ id: "other", value: () => "zzz" });
+    probe.setRows(R2());
+    await tick();
+    await search("cm");
+    expect(shown()).toEqual(["a", "b"]);
+    await search("zzz");
+    expect(shown()).toEqual([]);
+  });
+  // A throwing getter on an item is a failure at creation like a refused option (LOCAL-37): onerror, not a throw out of
+  // createLocalSource
+  it("reports a table column whose getter throws through onerror, with the failed state", () => {
+    const thrown = new Error("s3cr3t");
+    const bad = [
+      {
+        get id(): string {
+          throw thrown;
+        },
+      },
+    ];
+    const { onerror, probe } = mountLen({ tableColumns: bad });
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(onerror).toHaveBeenCalledWith(thrown);
+    expect(probe.source().table.status).toBe("failed");
+  });
+  it("answers again when `rows` reads the same state and returns a new list", async () => {
+    mountLen({
+      rows: () => {
+        void unit.value;
+        return R2().slice();
+      },
+    });
+    await search("cm");
+    expect(shown()).toEqual(["a", "b"]);
+    unit.value = "in";
+    await tick();
+    expect(shown()).toEqual([]);
   });
 });
