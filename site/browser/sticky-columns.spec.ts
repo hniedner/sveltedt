@@ -828,6 +828,8 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
         message: "could not check: Column 04 shows no landing mark",
       })
       .toMatch(/^sdt-drop-(start|end)$/);
+    // The landing is drawn: the drop line (COL-39), a class finds it, it has no role; and none once the pointer is over Name
+    await expect(page.locator(".sdt-drop-line")).toHaveCount(1);
     await drag.moveTo(await centreOf(headerOf(page, "Name")));
     await expect
       .poll(async () => {
@@ -835,6 +837,7 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
         return { date: held.Date, column: held["Column 04"] };
       })
       .toEqual({ date: "sdt-dragged", column: undefined });
+    await expect(page.locator(".sdt-drop-line")).toHaveCount(0);
     expect((await marks(page)).Name).toBeUndefined();
   });
 

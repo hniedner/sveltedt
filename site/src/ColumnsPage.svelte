@@ -29,6 +29,7 @@
   // footer "C", Date's footer is a snippet (the text "Latest" in an `em`); it combines with `?widths`. `?align=<value>`
   // gives Code that `align` (THEME-30). `?longlabel` gives Code the label "Code of the item as the supplier writes it
   // on the delivery note, SupplierItemCodeOnTheDeliveryNote", with a word longer than its room (COL-42).
+  // `?stickyHeader` gives `stickyHeader` and `stickyTop` 48 (the drop line over a stuck header, COL-39).
   interface Item {
     id: string;
     name: string;
@@ -186,6 +187,8 @@
     {status}
     {cellBorders}
     {density}
+    stickyHeader={query.has("stickyHeader")}
+    stickyTop={query.has("stickyHeader") ? 48 : undefined}
     onreset={query.has("reset")
       ? () => {
           calls.resets += 1;

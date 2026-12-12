@@ -5077,11 +5077,13 @@ COL-14 says.
 
 **COL-39** During a drag of a grip, the dragged column's header cell MUST carry the source mark, and the header cell of
 the column a release would place it at (COL-14) MUST carry the landing mark at the edge where it would land: its
-inline-end edge when the column moves later, its inline-start edge when it moves earlier. Every end of the drag MUST
-clear both marks.
+inline-end edge when the column moves later, its inline-start edge when it moves earlier. While a header cell carries
+the landing mark, the table MUST show the drop line: one line at that edge over the table's full height. Every end of
+the drag MUST clear both marks and the line.
 - Examples (the test runs every row; the marks are the classes `sdt-dragged`, `sdt-drop-end` and `sdt-drop-start` on a
-  header cell, internal: not among PRD-K3's public classes, so a later drag image can replace them without a break;
-  "drag" and the grips as in COL-14):
+  header cell and the line is the element `sdt-drop-line` in the table's region, all internal: not among PRD-K3's
+  public classes, so a later drag image can replace them without a break; without the table's stylesheet no line is
+  drawn, as no mark is; "drag" and the grips as in COL-14):
 
   | During the drag, before any release | Marks |
   |---|---|
@@ -5092,7 +5094,7 @@ clear both marks.
   | Name's grip below the table | Name's `sdt-dragged`; no landing mark |
   | `?many` (1000 columns, the region scrolls sideways), Name's grip over Extra 2's header cell, then the region scrolled by 400 px with the pointer still | the landing mark on the header cell now under the pointer, and not on Extra 2's |
 
-  | The drag ends by | Marks after it |
+  | The drag ends by | Marks and line after it |
   |---|---|
   | a release over Date's header cell | none |
   | a release below the table | none |
@@ -5100,26 +5102,40 @@ clear both marks.
   | a cancelled pointer (COL-17) | none |
   | Name hidden by the application during the drag (COL-17) | none |
 
-  | Drawing, Name's grip over Date's header cell | Check |
+  | Drawing, Name's grip over Date's header cell (`?footer`) | Check |
   |---|---|
-  | Date's landing mark | a line at least 2 CSS px wide along the cell's inline-end edge (its right edge, and its left edge under `dir="rtl"` on the page's `html` element), drawn by a border |
+  | the drop line | one line drawn by a 3 CSS px border, its centre within 1 px of Date's inline-end edge (its right edge, and its left edge under `dir="rtl"` on the page's `html` element), its top and height the table's within 1 px, the footer included |
+  | Date's grip over Name's header cell | the line at Name's inline-start edge |
+  | Name's grip over a body cell of Date, then over its footer cell | the line as over Date's header cell |
+  | `?many`, Name's grip over Extra 2, then the region scrolled by 400 px with the pointer still | the line at the end edge of the header cell now under the pointer |
+  | Date the last column, the table as wide as its region | the line's centre 1.5 px inside the table's end edge; the region's scroll size as before the drag |
+  | the full page with a detail row open, Date's grip over Code | one line across the detail row, as tall as the table |
+  | the full page (Name sticky), the region scrolled so Code's start edge lies under Name, Date's grip over Code's visible part | the line at Name's end edge, drawn |
+  | `?stickyHeader`, the document scrolled so the header is stuck | the line spans the table and is drawn over the stuck header |
   | `--sdt-control-border` set on the root element | the line's colour is the token's value |
   | every header cell | its box equals its box before the drag, within 0.5 px |
-  | the bundled Chromium's forced-colours emulation | the line is drawn, as A11Y-11 defines it, on Date's header cell's box |
+  | the default colours, and the bundled Chromium's forced-colours emulation | the line is drawn, as A11Y-11 defines it |
   | Name's grip | its computed `cursor` is "grabbing" during the drag and "grab" after it |
 
   Stated limits: the scroll row covers the table's region; a scroll of the page under a still pointer moves the mark
-  at the next pointer move, since the table holds no listener on the window (FOOT-02). The cursor row reads the grip's
-  computed value; the cursor a user sees over other cells while the grip holds the pointer is the engine's choice.
+  at the next pointer move, since the table holds no listener on the window (FOOT-02). A landing edge scrolled out of
+  the region's view is not brought into view (#800). A layout change under a still pointer (a new state or new rows
+  during the drag) moves the line at the next pointer move. A `transform: scale()` or `zoom` on an ancestor of the
+  table places the line off by its factor. The cursor row reads the grip's computed value; the cursor a user sees
+  over other cells while the grip holds the pointer is the engine's choice.
 - Reason: a drag that shows nothing until the application applies the order looks broken, and a touch user has no
   cursor to see what moves (PRD-B11 (b)); the landing edge, not a box around the target, tells the user which side of
   it the column goes, since COL-14 places it after a column it moves past and before one it moves back over. Grids
   show the drag as it happens: AG Grid displays a drag image with the column's label while dragging ("this is what
   the grid will display while dragging", ag-grid.com column moving, FETCHED 2026-12-05). A line drawn by a border
   stays in forced colours, where a background or a shadow alone would vanish (PRD-A8), and it moves nothing, so the
-  pointer stays over what it points at.
+  pointer stays over what it points at. The line runs the table's full height, as Handsontable's column-move guideline
+  does (one element at the target edge, kept inside the table; `manualColumnMove.ts`, FETCHED 2026-12-11), so the
+  drop shows where the eye is in a tall table (PRD-B32); it crosses the row surfaces, so a theme's
+  `--sdt-control-border` must hold 3:1 against its selected-row surface. It stops at the sticky columns' end, since no
+  drop lands among them (STK-07).
 - Layer: real browser (Chromium, Firefox, WebKit; the forced-colours row in the bundled Chromium only, as COL-13).
-- Traces: PRD-B11, PRD-A8.
+- Traces: PRD-B11, PRD-B32, PRD-A8.
 
 ### Column width: separators and the chooser's buttons (milestone 5)
 
@@ -7869,7 +7885,7 @@ records'.
 | COL-17 | PRD-B11 |
 | COL-18 | PRD-A4, PRD-B11 |
 | COL-19 | PRD-B11 |
-| COL-39 | PRD-B11, PRD-A8 |
+| COL-39 | PRD-B11, PRD-B32, PRD-A8 |
 | COL-21 | PRD-B12, PRD-A1 |
 | COL-22 | PRD-B12, PRD-B2, PRD-I3, PRD-A7 |
 | COL-31 | PRD-B12, PRD-B19 |
@@ -8058,7 +8074,7 @@ state in their own statements.
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
-| PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40 | in part: a move to the start or the end in one press (#798); the drop line while dragging (#799) and scrolling during a drag (#800) come later |
+| PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40, COL-39 | in part: a move to the start or the end in one press (#798) and the drop line while dragging (COL-39); scrolling during a drag (#800) comes later |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
 | PRD-B19 | FOOT-01, FOOT-02, FOOT-03, FOOT-04, SORT-24, PAGE-31, PAGE-32, PAGE-33, FOOT-05, FILT-19, FILT-36, COL-28, COL-16, COL-31 | in part: the filter dialog adds no listener on `document` or `window` (FILT-19 by the browser's light dismiss) and states the Escape rule (FILT-36); B19's oracle allows "at most one passive outside-press listener" for the open dialog, and the filter dialog adds none; the column chooser states its own |
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
