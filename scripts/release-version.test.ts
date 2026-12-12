@@ -393,6 +393,7 @@ a prerelease takes the next free number | chore: start; feat: a; tag v0.1.0-rehe
 a prerelease tag at HEAD is resumed | chore: start; feat: a; tag v0.1.0-rehearsal.0 | | rehearsal | 0.1.0-rehearsal.0
 another identifier counts its own numbers | feat: a; tag v0.1.0-rehearsal.0; fix: b | | rc | 0.1.0-rc.0
 the base is the newest by version, not by text | feat: a; tag v0.1.0; feat: b; tag v0.9.0; feat: c; tag v0.10.0; fix: d | v0.1.0 v0.10.0 v0.9.0 | | 0.10.1
+a feat after a declined release counts from it | feat: a; tag v0.1.0; feat: b; tag v0.2.0; feat: c | v0.1.0 | | 0.3.0
 two declined releases move the version on twice | feat: a; tag v0.1.0; feat: b; tag v0.2.0; fix: c; tag v0.2.1; fix: d | v0.1.0 | | 0.2.2
 a prerelease follows the bump from the base | feat: a; tag v0.1.0; feat: b | v0.1.0 | rehearsal | 0.2.0-rehearsal.0
 a prerelease of a fix | feat: a; tag v0.1.0; fix: b | v0.1.0 | rehearsal | 0.1.1-rehearsal.0
@@ -414,7 +415,9 @@ for (const [name, history, published, prerelease, version] of ROWS)
       ...(published ? ["--published", published] : []),
       ...(prerelease ? ["--prerelease", prerelease] : []),
     ];
-    const r = run(history, ...args);
+    // A release from a published base reads the release list (REL-10): it is set to the version, from the first commit
+    const seeded = published && !prerelease && version;
+    const r = run(seeded ? `list ${version}; ${history}` : history, ...args);
     assert.equal(r.stderr, "");
     assert.equal(r.status, 0);
     assert.equal(r.stdout, version ? `version=${version}\n` : "");
@@ -427,7 +430,7 @@ for (const [name, history, published, prerelease, version] of ROWS)
 
 test("REL-02: the notes group the released headers and leave the rest out", () => {
   const { notes } = run(
-    "feat: a; tag v0.1.0; feat(filter): a range filter; docs: a guide; fix!: the page size resets; perf: faster sort",
+    "list 0.2.0; feat: a; tag v0.1.0; feat(filter): a range filter; docs: a guide; fix!: the page size resets; perf: faster sort",
     "--published",
     "v0.1.0",
   );
@@ -455,7 +458,7 @@ test("REL-02: the notes group the released headers and leave the rest out", () =
 
 test("REL-02: the notes hold only the groups that have lines, Added, Changed, Fixed, Performance in order", () => {
   const { notes } = run(
-    "feat: a; tag v0.1.0; perf: p; fix: f; refactor!: r; feat: n",
+    "list 0.2.0; feat: a; tag v0.1.0; perf: p; fix: f; refactor!: r; feat: n",
     "--published",
     "v0.1.0",
   );
@@ -467,7 +470,7 @@ test("REL-02: the notes hold only the groups that have lines, Added, Changed, Fi
     "### Performance",
   ]);
   const fixOnly = run(
-    "feat: a; tag v0.1.0; fix: f",
+    "list 0.1.1; feat: a; tag v0.1.0; fix: f",
     "--published",
     "v0.1.0",
   ).notes;
@@ -476,7 +479,7 @@ test("REL-02: the notes hold only the groups that have lines, Added, Changed, Fi
 
 test("REL-02: the base's notes hold only the commits since the newest published release", () => {
   const { notes } = run(
-    "feat: a; tag v0.1.0; feat: b; tag v0.9.0; feat: c; tag v0.10.0; fix: d",
+    "list 0.10.1; feat: a; tag v0.1.0; feat: b; tag v0.9.0; feat: c; tag v0.10.0; fix: d",
     "--published",
     "v0.1.0 v0.10.0 v0.9.0",
   );
@@ -525,7 +528,7 @@ for (const [name, history, published] of [
 
 test("REL-02: the notes of the next release hold a declined release's changes", () => {
   const { notes } = run(
-    "feat: a; tag v0.1.0; feat: b range; tag v0.2.0; fix: c page",
+    "list 0.2.1; feat: a; tag v0.1.0; feat: b range; tag v0.2.0; fix: c page",
     "--published",
     "v0.1.0",
   );
@@ -605,7 +608,7 @@ test("REL-02: outside a git repository it cannot check (exit 3)", () => {
 });
 
 test("REL-02: the commits of a merged pull request count, its merge commit does not", () => {
-  const root = repo("feat: a; tag v0.1.0");
+  const root = repo("list 0.2.0; feat: a; tag v0.1.0");
   const notesFile = `${root}.md`;
   try {
     git(root, "checkout", "-q", "-b", "topic");
@@ -655,12 +658,12 @@ type Finding = RegExp;
 const TAG_FINDINGS: [string, string, Finding][] = [
   [
     "the summary rewritten, then restored to the base's text",
-    "feat: a; tag v0.1.0; fix: b; summary @v0.1.0",
+    "list 0.1.1; feat: a; tag v0.1.0; fix: b; summary @v0.1.0",
     /not rewritten since v0\.1\.0/,
   ],
   [
     "Security says None only inside a sentence",
-    "feat: a; tag v0.1.0; fix: b; summary secNoneOf",
+    "list 0.1.1; feat: a; tag v0.1.0; fix: b; summary secNoneOf",
     /Security/,
   ],
   [
@@ -706,32 +709,32 @@ const TAG_FINDINGS: [string, string, Finding][] = [
   ],
   [
     "a breaking fix! and Upgrade impact says None",
-    "feat: a; tag v0.1.0; fix!: b; summary upNone",
+    "list 0.2.0; feat: a; tag v0.1.0; fix!: b; summary upNone",
     /Upgrade impact|breaking/i,
   ],
   [
     "a breaking fix! and Upgrade impact says Not breaking",
-    "feat: a; tag v0.1.0; fix!: b; summary upNot",
+    "list 0.2.0; feat: a; tag v0.1.0; fix!: b; summary upNot",
     /Upgrade impact|breaking/i,
   ],
   [
     "a BREAKING CHANGE footer and Upgrade impact says Not breaking",
-    "feat: a; tag v0.1.0; fix: b\\n\\nBREAKING CHANGE: gone; summary upNot",
+    "list 0.2.0; feat: a; tag v0.1.0; fix: b\\n\\nBREAKING CHANGE: gone; summary upNot",
     /Upgrade impact|breaking/i,
   ],
   ...["upNotA", "upNon", "upNo"].map((v): [string, string, RegExp] => [
     `a breaking fix! and Upgrade impact denies it (${v})`,
-    `feat: a; tag v0.1.0; fix!: b; summary ${v}`,
+    `list 0.2.0; feat: a; tag v0.1.0; fix!: b; summary ${v}`,
     /Upgrade impact|breaking/i,
   ]),
   [
     "a breaking commit and Upgrade impact says both breaking and not breaking",
-    "feat: a; tag v0.1.0; fix!: b; summary upNotMixed",
+    "list 0.2.0; feat: a; tag v0.1.0; fix!: b; summary upNotMixed",
     /Upgrade impact|breaking/i,
   ],
   [
     "base v0.1.0, fix, summary unchanged since v0.1.0",
-    "feat: a; tag v0.1.0; = fix: b",
+    "list 0.1.1; feat: a; tag v0.1.0; = fix: b",
     /not rewritten since v0\.1\.0/,
   ],
   // The Screen readers section: each reason names the section's own rule, which no other finding's text holds
@@ -990,7 +993,10 @@ const TAG_PASSES: [string, string, string, string][] = [
 ];
 for (const [name, history, published, version] of TAG_PASSES)
   test(`REL-09: ${name}`, () => {
-    const r = run(history, ...(published ? ["--published", published] : []));
+    const r = run(
+      published ? `list ${version}; ${history}` : history,
+      ...(published ? ["--published", published] : []),
+    );
     assert.equal(r.stderr, "");
     assert.deepEqual([r.status, r.stdout], [0, `version=${version}\n`]);
     const summary = r.summary ?? assert.fail("the repository has a summary");
@@ -1006,6 +1012,125 @@ for (const [name, history, published, version] of TAG_PASSES)
       ),
     );
   });
+
+// @spec("REL-10")
+test("REL-10: the tag job: the list at the published base's version is accumulating, no release (exit 0)", () => {
+  for (const [history, listed, next] of [
+    ["list 0.1.0; feat: a; tag v0.1.0; = feat: b", "0.1.0", "0.2.0"],
+    // a declined v0.2.0 and a later fix: the list stays at the declined version, no release
+    [
+      "list 0.2.0; feat: a; tag v0.1.0; feat: b; tag v0.2.0; = fix: c",
+      "0.2.0",
+      "0.2.1",
+    ],
+  ]) {
+    const r = run(history, "--published", "v0.1.0");
+    assert.deepEqual([r.status, r.stdout, r.notes], [0, "", null], r.stderr);
+    assert.equal(
+      r.stderr,
+      `No release pull request: the release list is for ${listed}; the next release would be ${next}\n`,
+    );
+  }
+});
+for (const [name, history, published, reason] of [
+  [
+    "at neither a tag nor the next version",
+    "list 0.1.1; feat: a; tag v0.1.0; feat: b",
+    "v0.1.0",
+    /0\.1\.1.*0\.2\.0/,
+  ],
+  [
+    "that is missing",
+    "feat: a; tag v0.1.0; feat: b",
+    "v0.1.0",
+    /missing.*0\.2\.0/,
+  ],
+  [
+    "at the patch after a declined release with nothing released since it",
+    "list 0.2.1; feat: a; tag v0.1.0; feat: b; tag v0.2.0; fix(docs): x @ spec/x.md",
+    "v0.1.0",
+    /0\.2\.1/,
+  ],
+  [
+    "at an older of two declined releases",
+    "list 0.2.0; feat: a; tag v0.1.0; feat: b; tag v0.2.0; fix: c; tag v0.2.1; = fix: d",
+    "v0.1.0",
+    /0\.2\.0.*0\.2\.2/,
+  ],
+  [
+    "older than the published base",
+    "list 0.1.0; feat: a; tag v0.1.0; feat: b; tag v0.2.0; fix: c",
+    "v0.1.0 v0.2.0",
+    /0\.1\.0.*0\.2\.1/,
+  ],
+  [
+    "that is a version glob",
+    "list *; feat: a; tag v0.1.0; feat: b",
+    "v0.1.0",
+    /is for \*;/,
+  ],
+] as const)
+  test(`REL-10: the tag job: a list ${name} is a finding (exit 1)`, () => {
+    const r = run(history, "--published", published);
+    assert.deepEqual([r.status, r.stdout, r.notes], [1, "", null], r.stderr);
+    assert.match(
+      r.stderr.split("\n")[0],
+      new RegExp(`^finding: .*${reason.source}`),
+    );
+  });
+test("REL-10: the tag job: a tag of the list's version off HEAD's history is a finding (exit 1)", () => {
+  const root = repo("list 0.2.0; feat: a; tag v0.1.0");
+  const notesFile = `${root}.md`;
+  try {
+    git(root, "checkout", "-q", "-b", "side");
+    writeFileSync(join(root, "src/lib/side.ts"), "s\n");
+    commit(root, "fix: side");
+    git(root, "tag", "v0.2.0");
+    git(root, "checkout", "-q", "main");
+    writeFileSync(join(root, "src/lib/a.ts"), "b\n");
+    writeFileSync(join(root, SUMMARY), fresh(99));
+    commit(root, "fix: b");
+    const r = spawnSync(
+      process.execPath,
+      [SCRIPT, "--notes", notesFile, "--published", "v0.1.0"],
+      { cwd: root, env: childEnv(), encoding: "utf8" },
+    );
+    assert.deepEqual(
+      [r.status, r.stdout, existsSync(notesFile)],
+      [1, "", false],
+      r.stderr,
+    );
+    assert.match(r.stderr, /^finding: .*0\.2\.0.*0\.1\.1/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(notesFile, { force: true });
+  }
+});
+test("REL-10: the tag job: a committed list that does not load cannot be checked (exit 3)", () => {
+  const root = repo("list 0.2.0; feat: a; tag v0.1.0; feat: b");
+  const notesFile = `${root}.md`;
+  try {
+    writeFileSync(join(root, LIST), "export const release = {\n");
+    commit(root, "docs: release list");
+    const r = spawnSync(
+      process.execPath,
+      [SCRIPT, "--notes", notesFile, "--published", "v0.1.0"],
+      { cwd: root, env: childEnv(), encoding: "utf8" },
+    );
+    assert.deepEqual(
+      [r.status, r.stdout, existsSync(notesFile)],
+      [3, "", false],
+      r.stderr,
+    );
+    assert.match(
+      r.stderr,
+      /^could not check: site\/src\/release\.ts does not load/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(notesFile, { force: true });
+  }
+});
 
 test("REL-09: the notes are the summary exactly as in the file, then the groups one heading level down", () => {
   const r = run(
@@ -1272,6 +1397,42 @@ const LIST_PASSES: [string, string][] = [
     "feat: a; tag v0.1.0; list 0.1.0; tag base; = docs: x",
   ],
   [
+    "accumulating: a feat in the range after v0.1.0, the list at 0.1.0 and the summary unchanged",
+    "list 0.1.0; feat: a; tag v0.1.0; tag base; = feat: b",
+  ],
+  [
+    "accumulating: the list stale before the releasing commit and never updated",
+    "feat: a; tag v0.1.0; list 0.1.0; tag base; feat: b",
+  ],
+  [
+    "accumulating: a breaking change and Upgrade impact rewritten in the range",
+    "list 0.1.0; feat: a; tag v0.1.0; tag base; fix!: b; summary upBreaking",
+  ],
+  [
+    "a release pull request: the list moved to 0.2.0 and the summary rewritten in the range",
+    "list 0.1.0; feat: a; tag v0.1.0; = feat: b; tag base; list 0.2.0; summary secGhsa",
+  ],
+  [
+    "a fix on a pending release: the list already at 0.2.0, the summary rewritten since v0.1.0",
+    "feat: a; tag v0.1.0; feat: b; list 0.2.0; tag base; = fix: c",
+  ],
+  [
+    "accumulating: a breaking change before the range only, the summary unchanged in it",
+    "list 0.1.0; feat: a; tag v0.1.0; fix!: b; tag base; = feat: c",
+  ],
+  [
+    "accumulating: a breaking change whose range changes Upgrade impact only",
+    "list 0.1.0; feat: a; tag v0.1.0; summary upNone; tag base; = fix!: b; summary upBreaking",
+  ],
+  [
+    "a feat since v0.1.0, a docs-only range, the list at 0.1.0",
+    "list 0.1.0; feat: a; tag v0.1.0; feat: b; tag base; = docs: x",
+  ],
+  [
+    "a feat after a declined v0.2.0 releases 0.3.0, as the tag job does",
+    "feat: a; tag v0.1.0; feat: b; tag v0.2.0; tag base; feat: c; list 0.3.0",
+  ],
+  [
     "a docs commit only in the range, no list at all (not read)",
     "feat: a; tag v0.1.0; tag base; = docs: x",
   ],
@@ -1283,22 +1444,17 @@ for (const [name, history] of LIST_PASSES)
     assert.deepEqual([r.status, r.stderr], [0, ""], `stderr: ${r.stderr}`);
   });
 
-/** Rows: name, history, the versions the finding's first line must name (none: only that it names the list file). */
-const LIST_FINDINGS: [string, string, string[]][] = [
-  [
-    "a feat in the range after v0.1.0, the list still at 0.1.0",
-    "feat: a; tag v0.1.0; tag base; feat: b; list 0.1.0",
-    ["0.1.0", "0.2.0"],
-  ],
+/** Rows: name, history, the versions the first line names, and what else it names (default: the list file). */
+const LIST_FINDINGS: [string, string, string[], RegExp?][] = [
   [
     "a fix in the range after v0.1.0, the list at 0.2.0",
     "feat: a; tag v0.1.0; tag base; fix: b; list 0.2.0",
-    ["0.2.0", "0.1.1"],
+    ["0.2.0", "0.1.0", "0.1.1"],
   ],
   [
     "a feat before the range and a fix in it, the list at 0.1.1 (the range's own commits alone)",
     "feat: a; tag v0.1.0; feat: b; tag base; fix: c; list 0.1.1",
-    ["0.1.1", "0.2.0"],
+    ["0.1.1", "0.1.0", "0.2.0"],
   ],
   [
     "a feat in the range with no stable tag, the list at 0.2.0",
@@ -1308,28 +1464,89 @@ const LIST_FINDINGS: [string, string, string[]][] = [
   [
     "a feat! after v1.0.0, the list at 1.1.0",
     "feat: a; tag v1.0.0; tag base; feat!: b; summary upBreaking; list 1.1.0",
-    ["1.1.0", "2.0.0"],
+    ["1.1.0", "1.0.0", "2.0.0"],
   ],
   [
-    "the list stale before the releasing commit and never updated",
-    "feat: a; tag v0.1.0; list 0.1.0; tag base; feat: b",
-    ["0.1.0", "0.2.0"],
+    "a fix released before the range, a feat in it, the list at the fix's 0.1.1",
+    "list 0.1.1; feat: a; tag v0.1.0; fix: b; tag base; feat: c",
+    ["0.1.1", "0.1.0", "0.2.0"],
+  ],
+  [
+    "nothing released since v0.1.0 and the list moved to 0.1.1 in the range",
+    "list 0.1.0; feat: a; tag v0.1.0; tag base; list 0.1.1",
+    ["0.1.1", "0.1.0"],
+  ],
+  [
+    "a release pull request whose summary changed since v0.1.0 but not in the range",
+    "list 0.1.0; feat: a; tag v0.1.0; feat: b; tag base; list 0.2.0",
+    [],
+    /release-summary\.md not rewritten since base/,
+  ],
+  [
+    "a release pull request that creates the list at 0.2.0 and leaves the summary as it was",
+    "feat: a; tag v0.1.0; feat: b; tag base; list 0.2.0",
+    [],
+    /release-summary\.md not rewritten since base/,
+  ],
+  [
+    "an accumulating breaking change whose Upgrade impact is unchanged in the range",
+    "list 0.1.0; feat: a; tag v0.1.0; tag base; = fix!: b",
+    [],
+    /Upgrade impact/,
+  ],
+  [
+    "an accumulating breaking change that changes Security but not Upgrade impact",
+    "list 0.1.0; feat: a; tag v0.1.0; summary upNone; tag base; = fix!: b; summary secGhsa",
+    [],
+    /Upgrade impact/,
+  ],
+  [
+    "an accumulating breaking change whose Upgrade impact now says Not breaking",
+    "list 0.1.0; feat: a; tag v0.1.0; tag base; = fix!: b; summary upNot",
+    [],
+    /Upgrade impact/,
+  ],
+  [
+    "an accumulating breaking change that removes the summary",
+    "list 0.1.0; feat: a; tag v0.1.0; tag base; = fix!: b; summary missing",
+    [],
+    /Upgrade impact/,
+  ],
+  [
+    "a feat since v0.1.0, a docs-only range, the list at 0.1.1",
+    "list 0.1.1; feat: a; tag v0.1.0; feat: b; tag base; = docs: x",
+    ["0.1.1", "0.1.0", "0.2.0"],
+  ],
+  [
+    "nothing since v0.1.0, the range changes only the summary, the list at 0.2.0",
+    "list 0.2.0; feat: a; tag v0.1.0; tag base; summary secGhsa",
+    ["0.2.0", "0.1.0"],
+  ],
+  [
+    "nothing since v0.1.0 and the list removed in the range",
+    "list 0.1.0; feat: a; tag v0.1.0; tag base; list none",
+    ["0.1.0"],
   ],
   [
     "a fix in the range and no release list",
     "feat: a; tag v0.1.0; tag base; fix: b; list none",
-    [],
+    ["0.1.0", "0.1.1"],
   ],
 ];
 const noDigitAround = (v: string): RegExp =>
   new RegExp(`(?<!\\d)${v.replaceAll(".", "\\.")}(?!\\d)`);
-for (const [name, history, versions] of LIST_FINDINGS)
+for (const [
+  name,
+  history,
+  versions,
+  names = /site\/src\/release\.ts/,
+] of LIST_FINDINGS)
   test(`REL-10: pull request: ${name} is a finding (exit 1)`, () => {
     const r = since(history);
     assert.deepEqual([r.status, r.stdout], [1, ""], `stderr: ${r.stderr}`);
     const first = r.stderr.split("\n")[0];
     assert.match(first, /^finding: /);
-    assert.match(first, /site\/src\/release\.ts/);
+    assert.match(first, names);
     for (const v of versions) assert.match(first, noDigitAround(v));
   });
 

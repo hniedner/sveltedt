@@ -138,7 +138,8 @@ refusing.
   because npm refused the bare name as too similar to an existing package.
 - **Versions follow semver.** `0.x` while the interface settles, `1.0.0` once the application ships on it. A breaking
   change is a major version with an upgrade note. Each release is a tag; its notes open with a written summary
-  (PRD-S7), followed by the list generated from commit messages.
+  (PRD-S7), followed by the list generated from commit messages. Changes go to `main`, which stays releasable after
+  every merge; a release pull request sets the release list to the next version, and its merge releases.
 - **During development** the application uses a local checkout of the component:
   - pnpm `workspace:` *(fetched, pnpm.io)*;
   - for a Python server, a uv editable path source *(fetched, docs.astral.sh)*;
