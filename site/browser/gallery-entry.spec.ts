@@ -65,9 +65,11 @@ test("GAL-20: the entry page shows one tile per example, named after its stack, 
     const image = link.getByRole("img");
     await expect(image).toHaveCount(1);
     await expect(image).toHaveAttribute("alt", /\S/);
-    // A relative file URL, as GAL-01 holds the pages' own: the tiles are drawn by the page's script, which GAL-01's
-    // static check does not read
-    expect(await image.getAttribute("src")).toMatch(/^(?!\/|data:)\S+\.png$/);
+    // A file of the gallery's folder, never a data: URL: the tiles are drawn by the page's script, which GAL-01's
+    // static check does not read; the bundle resolves the file against its own URL
+    const src = new URL((await image.getAttribute("src")) ?? "", page.url());
+    expect(src.origin).toBe(new URL(page.url()).origin);
+    expect(src.pathname).toMatch(/^\/gallery\/\S+\.png$/);
     // The image lies inside the link's box, and a press on it opens the example
     const [outer, inner] = await Promise.all([
       link.boundingBox(),

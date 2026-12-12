@@ -5,8 +5,8 @@
 // the dark scheme, and writes the table's root (its toolbar, header and first rows) to
 // site/gallery/previews/<page>-<scheme>.png. Through the CSSOM, which the policy allows, the root gets one size, the
 // same inset and its own surface as background on every page, and the rows that would be cut by its lower edge are
-// hidden, so every preview is framed alike and shows whole rows only. The window, the data (the static data mode's fixed rows) and the motion setting are fixed, and the
-// fonts are loaded before each picture.
+// hidden, so every preview is framed alike and shows whole rows only. The window, the data (the static data mode's
+// fixed rows) and the motion setting are fixed, and the fonts are loaded before each picture.
 // Exit codes (docs/engineering/gates.md, G1): 0 written, 3 could not serve, open or write.
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
@@ -53,7 +53,8 @@ async function main(): Promise<void> {
         await page.evaluate(() => {
           window.scrollTo(0, 0);
         });
-        // The table's root at one size, inset and on its surface; every row whose lower edge falls past the inset hidden
+        // The table's root at one size, inset and on its surface; the rows whose lower edge falls past the inset
+        // hidden, all measured before any is hidden, so a hidden row cannot pull a later one up into the picture
         const box = await page.evaluate(
           ([width, height, pad]) => {
             const root = document.querySelector<HTMLElement>(".sdt");
@@ -68,11 +69,10 @@ async function main(): Promise<void> {
             ])
               root.style.setProperty(name, value);
             const bottom = root.getBoundingClientRect().bottom - pad;
-            for (const row of document.querySelectorAll<HTMLElement>(
-              ".sdt tbody tr",
-            ))
-              if (row.getBoundingClientRect().bottom > bottom)
-                row.style.setProperty("display", "none");
+            const cut = [
+              ...document.querySelectorAll<HTMLElement>(".sdt tbody tr"),
+            ].filter((row) => row.getBoundingClientRect().bottom > bottom);
+            for (const row of cut) row.style.setProperty("display", "none");
             const { x, y } = root.getBoundingClientRect();
             return { x, y };
           },

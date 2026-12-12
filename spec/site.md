@@ -1859,10 +1859,10 @@ the seven public ones.
 stack, each one link to its page holding its preview; the staff page MUST carry its stack's name as its title and
 heading.
 - Example: open `/gallery/index.html` in a light browser: the navigation "Examples" holds six links; each has its page
-  as `href`, its stack's name first and a line on its styling after it, and exactly one image with alt text and a
-  relative file URL (no `/` first, no `data:`), drawn inside the link's box and loaded, the light preview of its page; a
-  press on the Bootstrap 5.3 tile's image opens `bootstrap.html`. Open `/gallery/staff.html`: the title reads "SvelteDT
-  stylesheet: SvelteDT examples" and the `h1` "SvelteDT stylesheet".
+  as `href`, its stack's name first and a line on its styling after it, and exactly one image with alt text and a URL
+  that resolves to a `.png` file of the gallery's folder (never `data:`), drawn inside the link's box and loaded, the
+  light preview of its page; a press on the Bootstrap 5.3 tile's image opens `bootstrap.html`. Open
+  `/gallery/staff.html`: the title reads "SvelteDT stylesheet: SvelteDT examples" and the `h1` "SvelteDT stylesheet".
   - Break that turns it red: the first tile named "Staff".
   - Break that turns it red: a tile's image outside its link, beside the link.
 - Reason: a visitor picks an example by its look and by the stack they use; "Staff" names the dataset, which every
