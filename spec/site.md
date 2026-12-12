@@ -481,8 +481,7 @@ parts that need them.
 - Example: as POL-04, in its order of reads (the policy header, the listener present, the page loaded, the table
   rendered, then the listener's list), for each such URL; "the table rendered" is, as the URL's row says, a table,
   the alert of THEME-38 or THEME-61 (the alert rows of VIEW-02, VIEW-05 and VIEW-06) or the unknown-value text
-  (VIEW-03). The
-  list is empty for each.
+  (VIEW-03). The list is empty for each.
 - Reason: the views switch tokens and props without inline styles or scripts (PRD-W4, PRD-S1).
 - Layer: real browser.
 - Traces: PRD-W7, PRD-S1, PRD-W4.
