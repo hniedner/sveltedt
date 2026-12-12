@@ -1545,8 +1545,8 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   staff example (GAL-02 to GAL-07). Part three: the plain CSS page (GAL-08 to GAL-10), the scheme switch (GAL-11, #792),
   the Tailwind 4 page (GAL-12, GAL-13, #598), the shadcn-svelte page (GAL-14, GAL-15, #599), the daisyUI page
   (GAL-16, GAL-17, #600) and the Bootstrap 5.3 page (GAL-18, GAL-19, #601). Part four: the entry page and the frame's
-  centring (GAL-20 to GAL-22, #871). Part five: the highlighted source and "Copy" (GAL-23 to GAL-26, #879). The deploy comes
-  with #681.
+  centring (GAL-20 to GAL-22, #871). Part five: the highlighted source and "Copy" (GAL-23 to GAL-26, #879). The
+  deploy comes with #681.
 - "The static data mode" is `createStaticSend(record)` of `site/src/static-send.ts`: it returns a `send` for
   `createConnection` (bracketed form) that answers each request in the browser with `answerPeople` (section 7), so the
   handler a page shows is the one that answers, and sends no network request. It passes each exchange to `record`
@@ -1573,14 +1573,16 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - "The tabs" follow the ARIA Authoring Practices' tabs pattern with automatic activation (FETCHED 2026-12-08,
   https://www.w3.org/WAI/ARIA/apg/patterns/tabs/): the selected tab alone is in the tab sequence, Right and Left
   arrows select the next and previous tab (wrapping), Home and End the first and last; each tab has `aria-selected`
-  and `aria-controls` naming its panel (`role="tabpanel"`, named by its tab). Each panel is focusable as the scroller
-  of its text (a keyboard scrolls a focusable scroller only, and Svelte allows `tabindex` on the panel's `div`, not on
-  a `pre`), so Tab from the selected tab reaches the panel, then "Copy".
+  and `aria-controls` naming its panel (`role="tabpanel"`, named by its tab). Each panel stays focusable, as before
+  "Copy", by choice: Tab reaches the text itself, which a keyboard user then scrolls without passing through the
+  button (Svelte allows `tabindex` on the panel's `div`, not on a `pre`). Tab from the selected tab reaches the panel,
+  then "Copy".
 - "Copy" copies its panel's text as written (a highlighted tab's, rebuilt from its tokens, never the markup) with
   `navigator.clipboard.writeText`, and a status beside it (`role="status"`) reads "Copied" once the browser has taken
   it, or "Copy failed: the browser refused the clipboard" when `navigator.clipboard` is missing or the write is
-  refused. The status is emptied before each press's result, so a second press is announced again, and 3 seconds
-  after it. The button takes the code's own colours (the theme's text on its surface, about 16:1), its border too.
+  refused. A press empties every panel's status before its result, so only the newest shows and a second press is
+  announced again; the status is emptied 3 seconds after. The button and its status take the code's own colours (the
+  theme's text on its surface), its border too, and stay in view when the code scrolls either way.
 - "The entry page" is the gallery's index, `index.html`: in the gallery's frame, with the scheme switch, the heading
   "SvelteDT examples" (`h1`) and a navigation "Examples" holding one tile per example, in this order: the staff page
   as "SvelteDT stylesheet" (`staff.html`), then "Plain CSS" (`plain.html`), "Tailwind 4" (`tailwind.html`),
@@ -1975,10 +1977,15 @@ not.
   | the same | "Request and response", after the first answer | the panel's text | "Copied" |
   | the real clipboard, write and read granted (Chromium) | "Server handler" | `people.ts`'s text, read back | "Copied" |
   | `writeText` rejecting (every engine) | "Component" | none | "Copy failed: the browser refused the clipboard" |
+  | `navigator.clipboard` missing (every engine) | "Component" | none | the same |
   | `writeText` recorded, a second press after "Copied" | "Component" | the text again | emptied, then "Copied" |
+  | `writeText` recorded, the page clock run 3 s after "Copied" | "Component" | the text | emptied |
+  | `writeText` recorded, "Component" pressed, then "Server handler" | both | both texts in turn | "Component"'s emptied, "Server handler"'s "Copied" |
 
   - Break that turns it red: the button copying the `pre`'s `innerHTML`.
   - Break that turns it red: a rejected write left unhandled (the status stays empty).
+  - Break that turns it red: `navigator.clipboard?.writeText` (a missing clipboard reads "Copied").
+  - Break that turns it red: only the pressed panel's status emptied (the first panel keeps "Copied").
 - Reason: the issue's second addition (#879); a visitor takes the example's code as it runs, and is told when the
   browser refused, instead of finding an empty clipboard later. Chromium alone grants the clipboard to a test (A11Y-11's
   kind of limit); the other engines' rows record the call.

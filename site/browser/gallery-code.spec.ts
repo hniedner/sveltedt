@@ -1,5 +1,5 @@
-// The gallery's highlighted source and "Copy" (spec/site.md, section 14, GAL-24 to GAL-26) against the site's own server, in
-// each engine of playwright.config.ts; the forced-colours row in Chromium alone (A11Y-11's stated limits).
+// The gallery's highlighted source and "Copy" (spec/site.md, section 14, GAL-24 to GAL-26) against the site's own
+// server, in each engine of playwright.config.ts; the forced-colours row in Chromium alone (A11Y-11's stated limits).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
@@ -106,21 +106,32 @@ test("GAL-25: under forced colours the tokens take the system's text colour", as
   expect(tokens).toEqual([text]);
 });
 
-// The page's `navigator.clipboard.writeText` replaced before the page loads: it records each text, or rejects
-async function recordClipboard(page: Page, refuse: boolean): Promise<void> {
-  await page.addInitScript((refused) => {
+// The page's `navigator.clipboard` replaced before the page loads: `writeText` records each text and resolves, or
+// rejects without recording, or the clipboard is missing. The page clock is installed, so the status is emptied only
+// when a test runs the clock
+async function recordClipboard(
+  page: Page,
+  how: "record" | "refuse" | "missing",
+): Promise<void> {
+  await page.clock.install();
+  await page.addInitScript((kind) => {
     const written: string[] = [];
     Object.assign(window, { __written: written });
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
-      value: {
-        writeText: (text: string) =>
-          refused
-            ? Promise.reject(new DOMException("refused", "NotAllowedError"))
-            : (written.push(text), Promise.resolve()),
-      },
+      value:
+        kind === "missing"
+          ? undefined
+          : {
+              writeText: (text: string) =>
+                kind === "refuse"
+                  ? Promise.reject(
+                      new DOMException("refused", "NotAllowedError"),
+                    )
+                  : (written.push(text), Promise.resolve()),
+            },
     });
-  }, refuse);
+  }, how);
 }
 
 const written = (page: Page) =>
@@ -139,7 +150,7 @@ const COMPONENT = readFileSync(
 // @spec("GAL-26")
 test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says so, or says it could not', () => {
   test("the Component tab: the file's text, Copied", async ({ page }) => {
-    await recordClipboard(page, false);
+    await recordClipboard(page, "record");
     await open(page, STAFF);
     await copy(page, "Component").click();
     await expect(status(page, "Component")).toHaveText("Copied");
@@ -149,7 +160,7 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
   test("the Request and response tab: the panel's text, Copied", async ({
     page,
   }) => {
-    await recordClipboard(page, false);
+    await recordClipboard(page, "record");
     await open(page, STAFF);
     const name = "Request and response";
     await page.getByRole("tab", { name, exact: true }).click();
@@ -183,19 +194,49 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
     );
   });
 
-  test("a refused write: Copy failed", async ({ page }) => {
-    await recordClipboard(page, true);
+  for (const how of ["refuse", "missing"] as const)
+    test(`${how === "refuse" ? "a refused write" : "no clipboard"}: Copy failed, nothing written`, async ({
+      page,
+    }) => {
+      await recordClipboard(page, how);
+      await open(page, STAFF);
+      await copy(page, "Component").click();
+      await expect(status(page, "Component")).toHaveText(
+        "Copy failed: the browser refused the clipboard",
+      );
+      expect(await written(page)).toEqual([]);
+    });
+
+  test("3 s after Copied: the status is emptied", async ({ page }) => {
+    await recordClipboard(page, "record");
     await open(page, STAFF);
     await copy(page, "Component").click();
-    await expect(status(page, "Component")).toHaveText(
-      "Copy failed: the browser refused the clipboard",
-    );
+    await expect(status(page, "Component")).toHaveText("Copied");
+    await page.clock.runFor(3000);
+    await expect(status(page, "Component")).toHaveText("");
+  });
+
+  test("Component, then Server handler: only the newest says Copied", async ({
+    page,
+  }) => {
+    await recordClipboard(page, "record");
+    await open(page, STAFF);
+    await copy(page, "Component").click();
+    await expect(status(page, "Component")).toHaveText("Copied");
+    await page
+      .getByRole("tab", { name: "Server handler", exact: true })
+      .click();
+    await copy(page, "Server handler").click();
+    await expect(status(page, "Server handler")).toHaveText("Copied");
+    expect(await written(page)).toHaveLength(2);
+    await page.getByRole("tab", { name: "Component", exact: true }).click();
+    await expect(status(page, "Component")).toHaveText("");
   });
 
   test("a second press after Copied: emptied, then Copied again", async ({
     page,
   }) => {
-    await recordClipboard(page, false);
+    await recordClipboard(page, "record");
     await open(page, STAFF);
     await copy(page, "Component").click();
     await expect(status(page, "Component")).toHaveText("Copied");

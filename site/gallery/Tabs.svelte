@@ -21,22 +21,27 @@
   const textOf = (tab: Tab) =>
     "text" in tab ? tab.text : tab.tokens.map(([text]) => text).join("");
 
-  // Each panel's status; emptied, drawn, then set, so a second "Copied" is announced again; emptied 3 s after
+  // Each panel's status. A press empties every panel's, so only the newest result shows, and draws that before the
+  // result, so a second "Copied" is announced again; one timer empties it 3 s after
   const statuses: Record<string, string> = $state({});
   let timer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(timer));
 
   async function copy(tab: Tab): Promise<void> {
     clearTimeout(timer);
-    statuses[tab.id] = "";
+    for (const id of Object.keys(statuses)) statuses[id] = "";
+    const text = textOf(tab);
     await tick();
+    let said = "Copied";
     try {
       // A missing navigator.clipboard (an insecure origin) throws here, as a refused write rejects
-      await navigator.clipboard.writeText(textOf(tab));
-      statuses[tab.id] = "Copied";
+      await navigator.clipboard.writeText(text);
     } catch {
-      statuses[tab.id] = "Copy failed: the browser refused the clipboard";
+      said = "Copy failed: the browser refused the clipboard";
     }
+    // A press made while this one waited may have armed the timer meanwhile
+    clearTimeout(timer);
+    statuses[tab.id] = said;
     timer = setTimeout(() => (statuses[tab.id] = ""), 3000);
   }
 
