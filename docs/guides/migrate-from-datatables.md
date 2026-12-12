@@ -543,6 +543,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `select`                              | `selection`, with `onselectrow` and `onselectpage`: a first column of boxes, one per row and one in the header; you hold the selected set, across pages, which `selection.isSelected` reads. A press on a box asks you to change it, and Shift with the press asks for a range from your anchor. Select's other ways, such as a press on the row, its styles, and columns or cells, are among its entries not answered yet. |
 | `select.headerCheckbox`               | The header box, shown while `selection` is given: it covers the rows on the page, as `select-page` does, checked while all are selected and mixed while some are; a press calls `onselectpage`, and nothing while the page has no rows. No `select-all` across pages, which a control of yours can do, no clearing of rows beyond the page, and no `none`.                                                                  |
 | `select.keys`, `select.keysWrap`      | DEP-01: no grid keyboard, so no arrow key moves focus between rows; each row's box is a checkbox, reached by Tab and pressed with Space; Shift with the press calls `onselectrow` with `range: true`, and you extend the range from your own anchor.                                                                                                                                                                        |
+| `select.selectable`                   | `selection.isSelectable({ row })`: a row it refuses keeps its box, focusable, `aria-disabled` and dimmed, which shows what `selection.isSelected` says and calls nothing when pressed; `selection.name` can say why. The header box covers the selectable rows on the page only; you add no refused row to your set on `onselectpage` or a range.                                                                           |
 
 ## Select: events
 
@@ -563,6 +564,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `row().deselect()`, `row().select()`, `rows().deselect()`, `rows().select()` | Change your selection state, which `selection.isSelected` reads; the boxes show it once you pass it.                                                                       |
 | `row().selected()`                                                           | `selection.isSelected({ row })`, or your selection state, which it reads.                                                                                                  |
 | `select()`                                                                   | DEP-12: nothing to initialise; selection is on while `selection` is given.                                                                                                 |
+| `select.selectable()`                                                        | DEP-12: no method; pass `selection.isSelectable`, and a new function to change which rows can be selected.                                                                 |
 
 ## StateRestore, CardView and Editor
 
@@ -866,7 +868,7 @@ Every API method is answered above.
 
 ### Select: options
 
-- open: `language.select`, `language.select.cells`, `language.select.columns`, `language.select.rows`, `select.blurable`, `select.className`, `select.info`, `select.items`, `select.selectable`, `select.selector`, `select.style`, `select.toggleable`
+- open: `language.select`, `language.select.cells`, `language.select.columns`, `language.select.rows`, `select.blurable`, `select.className`, `select.info`, `select.items`, `select.selector`, `select.style`, `select.toggleable`
 
 ### Select: events
 
@@ -879,7 +881,7 @@ Every API method is answered above.
 
 ### Select: API
 
-- open: `cell().deselect()`, `cell().select()`, `cell().selected()`, `cells().deselect()`, `cells().select()`, `column().deselect()`, `column().select()`, `column().selected()`, `columns().deselect()`, `columns().select()`, `select.blurable()`, `select.info()`, `select.items()`, `select.selectable()`, `select.selector()`, `select.style()`, `select.toggleable()`
+- open: `cell().deselect()`, `cell().select()`, `cell().selected()`, `cells().deselect()`, `cells().select()`, `column().deselect()`, `column().select()`, `column().selected()`, `columns().deselect()`, `columns().select()`, `select.blurable()`, `select.info()`, `select.items()`, `select.selector()`, `select.style()`, `select.toggleable()`
 
 ### Departures
 

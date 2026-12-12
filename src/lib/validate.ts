@@ -156,30 +156,34 @@ function columnStateFault(columnState: unknown): TableFault | null {
   ]);
 }
 
-// SEL-10: a selection given that is not an object with `isSelected` and `name` functions, or given without both
-// callbacks; then a fault of `rowsNamed`. Null and undefined are no selection
+// SEL-10: a selection given that is not an object with `isSelected` and `name` functions, with an `isSelectable` given
+// that is not a function, or given without both callbacks; then a fault of `rowsNamed`, which calls `isSelectable` as
+// well. Null and undefined are no selection, and no `isSelectable`
 function rowSelectionFault<Row>(
   input: Parameters<typeof validateTable<Row>>[0],
 ): TableFault | null {
   const { selection } = input;
   if (!given(selection)) return null;
-  if (
-    !isObject(selection) ||
-    !functions(
-      selection.isSelected,
-      selection.name,
-      input.onselectrow,
-      input.onselectpage,
-    )
-  )
-    return "selectionInvalid";
+  if (!selectionShaped(input)) return "selectionInvalid";
   return rowsNamed(input.rows, (row) => {
     selection.isSelected({ row });
+    selection.isSelectable?.({ row });
     return selection.name({ row });
   })
     ? null
     : "selectionInvalid";
 }
+
+// The shape SEL-10 asks of a given selection: an object with both functions and an `isSelectable` that is a function
+// or not given, passed with both callbacks
+const selectionShaped = <Row>({
+  selection,
+  onselectrow,
+  onselectpage,
+}: Parameters<typeof validateTable<Row>>[0]): boolean =>
+  isObject(selection) &&
+  functions(selection.isSelected, selection.name, onselectrow, onselectpage) &&
+  (!given(selection.isSelectable) || functions(selection.isSelectable));
 
 // CHILD-09: `expanded` given and not a list of row ids; `detail` given and not a function, or given without both
 // functions, or with a fault of `rowsNamed`. Null and undefined are no list and no detail; `detailName` is read only

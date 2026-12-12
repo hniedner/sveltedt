@@ -132,6 +132,8 @@
   prevails"), agreed with the advisor: PRD-S7's releases start from a release pull request that sets the release
   list's version to the next version; shipped changes accumulate on `main` until then (#864).
   Amended on the owner's decision of 2026-12-11: section 7 lists svelte-datatables-net, as measured that day.
+  Amended by the owner on 2026-12-12 ("Should, build it"): PRD-B34, rows the application marks as not selectable,
+  in the shape agreed with the advisor on #903.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -669,6 +671,18 @@ no longer fits the given columns is normalised as any given column state is.
 - **Reason:** "We should save the column state - both order and hidden columns - if we can also sort but only without
   overcomplicating things. We should meet the expectations that users have from datatables (but we can be better in
   cases)" (owner, 2026-12-05).
+- **Priority:** should
+
+#### PRD-B34
+
+The application can mark a row as not selectable (PRD-B13). That row's box stays a Tab stop and shows what the
+application's selection says, but is `aria-disabled` and greyed, and a press on it emits nothing; its name can say why.
+The header box speaks for the selectable rows on the page only. "Select page" and a range stay the application's, which
+adds no such row to its set; whether clearing drops one it holds stays its call.
+
+- **Reason:** A box that the user presses and that never checks is a control that does nothing; DataTables' Select has
+  `select.selectable`, and MUI X, AG Grid and TanStack Table offer the same (FETCHED 2026-12-12). A box that stays
+  focusable can be found and its name read, which a `disabled` one cannot. "Should, build it" (owner, 2026-12-12).
 - **Priority:** should
 
 **Slow data sources** (explanatory: it restates PRD-B15, PRD-A4, PRD-B20, PRD-B22 to PRD-B24 and PRD-D6 in one place,
@@ -1857,7 +1871,7 @@ optional component, on adopter demand (until then the application's own, in the 
 column groups (multi-row headers), not in 1.0 (owner, 2026-12-07: "I agree NO column groups (multi-row headers) in
 1.0").
 
-**Counts:** 99 must (none depends on an open question), 7 should,
+**Counts:** 101 must (none depends on an open question), 9 should,
 7 later.
 
 ## 5. Decisions made in this PRD
