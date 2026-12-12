@@ -164,8 +164,8 @@ export const settled = (page: Page) =>
 // write without a grant; Firefox and WebKit throw on that grant, so only Chromium gets it. Each engine keeps its own
 // clipboard in a headless run (MEASURED on macOS), and so does each browser process, so two workers of one engine do
 // not share one (MEASURED 2026-12-11 on macOS: two processes per engine each pasted their own text); a headed run may
-// overwrite the developer's own clipboard: run headless to keep it. The per-row check at the end stays because Chromium's clipboard carries over between tests in
-// one worker, so a failed write would paste the previous test's text
+// overwrite the developer's own clipboard: run headless to keep it. The per-row check at the end stays because
+// Chromium's clipboard carries over between tests in one worker, so a failed write would paste the previous test's text
 export async function paste(page: Page, field: Locator, value: string) {
   const context = page.context();
   if (context.browser()?.browserType().name() === "chromium")
