@@ -5254,8 +5254,8 @@ The examples are those of section 12 with `widths` `{ name: 200, code: 120, date
 least 3 against the header, except while the pointer is over its header cell (on a device that can hover) and while
 it has focus, when the mark MUST be full.
 - Examples (the columns page with `widths` `{}`; the test runs every row in Chromium, Firefox and WebKit; the mark is
-  the separator's `::before` and its colour that box's `border-inline-end-color`; "muted" is the control border of
-  SORT-29, "full" the header cell's `color`; the header's background as SORT-29 reads it):
+  the separator's `::before` and its colour that box's `border-inline-end-color`; "muted" is the controls' muted
+  colour of SORT-29, "full" the header cell's `color`; the header's background as SORT-29 reads it):
 
   | Case | "Name width"'s mark |
   |---|---|
@@ -5264,6 +5264,7 @@ it has focus, when the mark MUST be full.
   | Tab moving focus to "Name width", the pointer outside the table | full |
   | on a device that cannot hover (`hasTouch`), the pointer over Name's label | muted |
   | `--sdt-control-border` set on the root element, the pointer outside the table | its colour is the token's value |
+  | `--sdt-control-muted` and another colour as `--sdt-control-border` set on the root element, the pointer outside the table | its colour is `--sdt-control-muted`'s value |
 
 - Reason: muted as the grip (COL-13), the separator recedes behind the label until it is in use; its mark is a
   graphical object, so it keeps 3:1 (WCAG 1.4.11). It is a Tab stop (COL-21), so focus makes it full, as it makes the

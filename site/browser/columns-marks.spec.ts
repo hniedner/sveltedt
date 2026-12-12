@@ -13,13 +13,12 @@ import {
   headerOf,
   set,
 } from "./columns-page.ts";
-import { BORDER, computed, MUTED } from "./colours.ts";
+import { BORDER, computed, EDGE, MUTED } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
 import { settled as frames } from "./reads.ts";
 
 const SOURCE = "sdt-dragged";
 const END = "sdt-drop-end";
-const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
 const START = "sdt-drop-start";
 
 // Every header cell that holds a mark, by its label (the cell's aria-label), with its marks. "No other mark" is that
