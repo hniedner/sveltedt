@@ -28,8 +28,8 @@
   the method's rule (section 2, step 7).
 - **Queries.** A test finds elements by role, accessible name and visible text, may read the tag, the ARIA and HTML
   attributes, the ancestors and the descendants of an element so found, and may assert that the component holds no
-  element of a named tag or selector; never a test id or a class, except VIEW-02, which reads the table's variant
-  classes because the list page's one column shows no cell border.
+  element of a named tag or selector; never a test id or a class, except VIEW-02, which reads the table's classes
+  `sdt-compact` and `sdt-cell-borders`, since `cellBorders` changes nothing the list page's one column draws.
 - **Test layers.**
   - **HTTP**: the site server started in the test's own process and sent real requests through `node:http`, with
     each request path written to the wire exactly as the example gives it (a URL parser would remove `..` before
@@ -440,8 +440,9 @@ parts that need them.
 
 **VIEW-02** The list page MUST pass `density`, `cellBorders` and `orderColumn` from its URL to its table.
 - Examples (the test runs every row with `tokens=light`; it reads the table's classes, as THEME-61 reads `sdt-striped`
-  and `sdt-hover`: the page has one column, which shares no edge, so THEME-36 draws no border here; THEME-19 reads the
-  compact padding and THEME-36 the borders on their own pages):
+  and `sdt-hover`: the page has one column, so its cells share only row edges, which carry the row divider of
+  THEME-59 with or without `cellBorders`; THEME-19 reads the compact padding and THEME-36 the borders on their own
+  pages):
 
   | URL | The page shows |
   |---|---|

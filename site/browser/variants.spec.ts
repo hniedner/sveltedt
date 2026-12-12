@@ -338,9 +338,9 @@ test.describe("VIEW-05, the list page passes striped and hover from its URL", ()
 
 // @spec("VIEW-02")
 test.describe("VIEW-02, the list page passes density, cellBorders and orderColumn from its URL", () => {
-  // The table's classes, as VIEW-02 says: the page's one column shares no edge, so THEME-36 draws no border here;
-  // THEME-19 reads the compact padding through this page's URL. The two alerts share their text: the URL tells them
-  // apart
+  // VIEW-02 reads the table's classes: the page's one column shares only row edges, which carry the row divider with
+  // or without cellBorders; THEME-19 and THEME-36 read the padding and the borders. The two alerts share their text:
+  // the URL tells them apart. The names are fixed class names, so they need no escaping
   const has = (name: string) => new RegExp(`(^|\\s)${name}(\\s|$)`);
   const shows = (compact: boolean, borders: boolean) => ({ compact, borders });
   const ROWS = [
@@ -359,7 +359,7 @@ test.describe("VIEW-02, the list page passes density, cellBorders and orderColum
       const alert = page.getByRole("alert");
       const table = page.getByRole("table");
       await expect(alert.or(table)).toBeVisible();
-      if (expected === "alert") {
+      if (typeof expected === "string") {
         await expect(alert).toHaveCount(1);
         await expect(table).toHaveCount(0);
         return;
