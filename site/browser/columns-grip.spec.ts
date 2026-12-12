@@ -14,7 +14,14 @@ import {
   set,
   settled,
 } from "./columns-page.ts";
-import { computed, contrast, EDGE, headerBackground } from "./colours.ts";
+import {
+  computed,
+  contrast,
+  EDGE,
+  headerBackground,
+  MUTED,
+  setMutedAndBorder,
+} from "./colours.ts";
 import {
   canHover,
   settled as frames,
@@ -333,6 +340,15 @@ test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, unti
       );
     });
     await expectMuted(page, "Name", "rgb(1, 2, 3)");
+  });
+
+  test("--sdt-control-muted and another colour as --sdt-control-border set on the root element: Name's grip's colour is --sdt-control-muted's value", async ({
+    page,
+  }) => {
+    await start(page);
+    await page.mouse.move(0, 0);
+    await setMutedAndBorder(page);
+    await expectMuted(page, "Name", MUTED);
   });
 });
 
