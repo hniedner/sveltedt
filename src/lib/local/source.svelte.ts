@@ -129,14 +129,23 @@ export function createLocalSource<Row = unknown>(
   const { columns, locale, query } = options;
   // The table columns read once, as the map is: each item's id and value, so a list or item changed later reaches no
   // query function built for new rows (LOCAL-61); a list of the wrong shape is copied as it is, for the query
-  // function to refuse (LOCAL-60), a hole as undefined
-  const tableColumns = (
-    Array.isArray(options.tableColumns)
-      ? Array.from(options.tableColumns as readonly unknown[], (item) =>
-          isObject(item) ? { id: item.id, value: item.value } : item,
-        )
-      : options.tableColumns
-  ) as LocalSourceOptions<Row>["tableColumns"];
+  // function to refuse (LOCAL-60), a hole as undefined. A getter that throws here is a failure at creation, which
+  // every query function throws
+  const taken = (():
+    { readonly copy: unknown } | { readonly failure: unknown } => {
+    try {
+      const given: unknown = options.tableColumns;
+      return {
+        copy: Array.isArray(given)
+          ? Array.from(given as readonly unknown[], (item) =>
+              isObject(item) ? { id: item.id, value: item.value } : item,
+            )
+          : given,
+      };
+    } catch (failure) {
+      return { failure };
+    }
+  })();
   // Untracked, so an `onerror` that reads or sets state never makes the reading of the rows depend on it
   const report = (error: unknown): void =>
     untrack(() =>
@@ -153,11 +162,12 @@ export function createLocalSource<Row = unknown>(
   const open = (got: Read<Row>): ((q: DataTableQuery) => LocalPage<Row>) => {
     try {
       if ("failure" in got) throw got.failure;
+      if ("failure" in taken) throw taken.failure;
       return createLocalQuery({
         rows: got.list,
         columns,
         locale,
-        tableColumns,
+        tableColumns: taken.copy as LocalSourceOptions<Row>["tableColumns"],
       });
     } catch (failure) {
       return () => {

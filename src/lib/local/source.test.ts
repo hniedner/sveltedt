@@ -808,6 +808,22 @@ describe("LOCAL-61", () => {
     await search("zzz");
     expect(shown()).toEqual([]);
   });
+  // A throwing getter on an item is a failure at creation like a refused option (LOCAL-37): onerror, not a throw out of
+  // createLocalSource
+  it("reports a table column whose getter throws through onerror, with the failed state", () => {
+    const thrown = new Error("s3cr3t");
+    const bad = [
+      {
+        get id(): string {
+          throw thrown;
+        },
+      },
+    ];
+    const { onerror, probe } = mountLen({ tableColumns: bad });
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(onerror).toHaveBeenCalledWith(thrown);
+    expect(probe.source().table.status).toBe("failed");
+  });
   it("answers again when `rows` reads the same state and returns a new list", async () => {
     mountLen({
       rows: () => {

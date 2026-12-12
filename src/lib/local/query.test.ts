@@ -402,8 +402,12 @@ describe("LOCAL-60", () => {
   // what the check saw. Planted break: the item's fields read again after the check
   it("reads each item's id and value once", () => {
     let reads = 0;
+    let idReads = 0;
     const item = {
-      id: "t",
+      get id() {
+        idReads += 1;
+        return "t";
+      },
       get value() {
         reads += 1;
         return reads === 1 ? () => "zzz" : undefined;
@@ -412,6 +416,7 @@ describe("LOCAL-60", () => {
     const run = createLocalQuery<Row>(options({ tableColumns: [item] }));
     expect(run({ search: "zzz", limit: 10 }).total).toBe(25);
     expect(reads).toBe(1);
+    expect(idReads).toBe(1);
   });
   it("reads an item's value once, at creation", () => {
     const item = { id: "t", value: () => "zzz" };

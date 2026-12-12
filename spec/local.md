@@ -806,7 +806,7 @@ the last answered query's reads again the search text of every column that one o
   search 'y' calls Fv and Fw 3 times each.
   With the map `{ v: {}, w: {} }` and `tableColumns: [{ id: 'w', value: T }]`, T counting: search 'x' calls T 3
   times; then the same with `offset: 1` none (LOCAL-30); sort v asc with search 'x' none (LOCAL-31); search 'y' 3
-  (here).
+  (here); sort w asc with search 'y' none (a sort never reads T, LOCAL-58).
 - Reason: PRD-P4: search text is built per search and kept nowhere; a text cache measured 1.6 to 4.3 times the rows'
   own size.
 - Layer: public interface.
@@ -999,6 +999,7 @@ changes or `rows` gives a new list: a change of that state alone answers nothing
   | then the search 'in'; the search 'cm' | a, b; none |
   | with `rows: () => { void unit; return R2.slice(); }`: the search 'cm', then `unit` set to 'in' | a, b; then none |
   | the given list's item replaced by one whose `value` gives 'zzz', another such item pushed, then a new list R2: the search 'cm'; the search 'zzz' | a, b; none |
+  | an item whose getter `id` throws | `createLocalSource` returns; `onerror` called once with the thrown error; `status` `'failed'` (as LOCAL-37) |
 
 - Reason: the table column's `value` gives the text a cell shows for its row (`DataTableColumn`); the query function
   keeps no text and reads it per search (LOCAL-32), and the wrapper reruns only what `rows` reads. A `value` that reads
