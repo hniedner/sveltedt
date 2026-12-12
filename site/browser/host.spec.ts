@@ -716,7 +716,7 @@ test.describe("THEME-52", () => {
         await page.evaluate(() => {
           document.documentElement.style.colorScheme = "";
         });
-        // The four tokens, set on the root element, paint the dialog
+        // The four tokens, set on the root element, paint the dialog; the muted token, set too, does not
         await page.evaluate(() => {
           const root = document.documentElement.style;
           root.setProperty("--sdt-dialog-background", "rgb(4, 5, 6)");
