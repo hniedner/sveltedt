@@ -639,7 +639,8 @@ describe("LOCAL-58", () => {
     ["12.50", []],
     ["12.5", ["a"]],
   ])("without tableColumns the search %j gives %j", (t, rows) => {
-    expect(idsOf(search(t), undefined)).toEqual(rows);
+    // run(undefined): idsOf's default would put T back in place of an undefined argument
+    expect(ids(run(undefined)(search(t)).rows)).toEqual(rows);
   });
   // Planted break: the table value placed before the map's filterValue
   it("the map's filterValue stays the search text before a table value", () => {
@@ -660,7 +661,7 @@ describe("LOCAL-58", () => {
   });
   // Passes today. Planted break: a column without a `value` searched by some invented text, or skipped
   it("a table column without a value is searched as LOCAL-24 reads the property", () => {
-    const t: readonly LocalTableColumn<Shop>[] = [{ id: "amount" }, T[1]!];
+    const t: readonly LocalTableColumn<Shop>[] = [{ id: "amount" }, T[1]];
     expect(idsOf(search("12.5"), t)).toEqual(["a"]);
     expect(idsOf(search("12.50"), t)).toEqual([]);
     // The other column's value is read in the same query: this half is red until `tableColumns` is read
