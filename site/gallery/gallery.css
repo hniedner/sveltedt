@@ -69,21 +69,80 @@ a {
 }
 
 [role="tab"]:focus-visible,
-.tabpanel:focus-visible {
+.tabpanel:focus-visible,
+.copy button:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 
-/* The panel, which is focusable, scrolls its text */
+/* The panel, which is focusable, scrolls its text under "Copy" and its status, which stay at its top on the code's
+   surface (their class "code" sets the code's colours in either scheme) */
 .tabpanel {
   max-block-size: 32rem;
   overflow: auto;
+}
+
+.copy {
+  position: sticky;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+}
+
+/* The button in the code's own colours, its border too */
+.copy button {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .tabpanel pre {
   margin: 0;
   padding: 1rem;
   font-size: 0.875rem;
+}
+
+/* The highlighted source (highlight.ts): the code and its tokens take the themes' colours, which the build's
+   stylesheet sets as custom properties (a token's own, else the code's, which it inherits); the light theme's, and
+   the dark theme's under the styling examples' two conditions. The surface is the themes', so the tokens' contrast
+   does not depend on the page's palette. */
+.code {
+  background: var(--shiki-light-bg);
+}
+
+:is(.code, .code span) {
+  color: var(--shiki-light);
+  font-style: var(--shiki-light-font-style, normal);
+  font-weight: var(--shiki-light-font-weight, normal);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme="light"]) .code {
+    background: var(--shiki-dark-bg);
+  }
+
+  :root:not([data-scheme="light"]) :is(.code, .code span) {
+    color: var(--shiki-dark);
+    font-style: var(--shiki-dark-font-style, normal);
+    font-weight: var(--shiki-dark-font-weight, normal);
+  }
+}
+
+:root[data-scheme="dark"] .code {
+  background: var(--shiki-dark-bg);
+}
+
+:root[data-scheme="dark"] :is(.code, .code span) {
+  color: var(--shiki-dark);
+  font-style: var(--shiki-dark-font-style, normal);
+  font-weight: var(--shiki-dark-font-weight, normal);
 }
 
 /* The browser's own controls (the scheme switch's select) follow the example token set's scheme on the staff page */

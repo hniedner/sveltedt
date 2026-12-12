@@ -28,8 +28,9 @@ import { CANNOT, PASS } from "./pinned.ts";
 
 /**
  * PREV-01: the site built in a copy under `dir` whose `@coding_doc/sveltedt` holds `contents` (the tarball's files);
- * its build folder. Every other package of the copy is a link to the repository's own node_modules, so nothing is
- * installed; the site and svelte.config.js are copied without node_modules and dist.
+ * its build folder. Every other package of the copy is a link to the repository's own node_modules, and the site's
+ * own development dependencies to the site's (#879), so nothing is installed; the site and svelte.config.js are copied
+ * without node_modules and dist.
  */
 export function build(
   root: string,
@@ -47,6 +48,13 @@ export function build(
   for (const entry of readdirSync(join(root, "node_modules")))
     if (entry !== ".bin")
       symlinkSync(join(root, "node_modules", entry), join(modules, entry));
+  mkdirSync(join(copy, "site", "node_modules"));
+  for (const entry of readdirSync(join(root, "site", "node_modules")))
+    if (!entry.startsWith(".") && entry !== "@coding_doc")
+      symlinkSync(
+        join(root, "site", "node_modules", entry),
+        join(copy, "site", "node_modules", entry),
+      );
   const pkg = join(modules, "@coding_doc", "sveltedt");
   for (const [path, bytes] of contents) {
     mkdirSync(dirname(join(pkg, path)), { recursive: true });
