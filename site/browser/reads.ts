@@ -162,8 +162,9 @@ export const settled = (page: Page) =>
 // Puts `value` into the field with one paste from the clipboard, as a user's paste does, and checks the engine kept
 // every character. Not `insertText` or `fill`: Firefox drops U+0001 and U+007F from both. Chromium refuses a clipboard
 // write without a grant; Firefox and WebKit throw on that grant, so only Chromium gets it. Each engine keeps its own
-// clipboard in a headless run (MEASURED on macOS), but a headed run may overwrite the developer's own clipboard: run
-// headless to keep it. The per-row check at the end stays because Chromium's clipboard carries over between tests in
+// clipboard in a headless run (MEASURED on macOS), and so does each browser process, so two workers of one engine do
+// not share one (MEASURED 2026-12-11 on macOS: two processes per engine each pasted their own text); a headed run may
+// overwrite the developer's own clipboard: run headless to keep it. The per-row check at the end stays because Chromium's clipboard carries over between tests in
 // one worker, so a failed write would paste the previous test's text
 export async function paste(page: Page, field: Locator, value: string) {
   const context = page.context();

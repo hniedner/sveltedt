@@ -12,7 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 # Two Playwright workers in every job that runs playwright.config.ts (browser, branded, webkit-macos, coverage): its
-# tests ran one at a time and the jobs grew with the rows (#861); a local run stays at one unless set
+# tests ran one at a time and the jobs grew with the rows (#861); a local run stays at one unless set. The budget job's
+# own config keeps one worker, as its times are calibrated serially, and windows.yml sets none
 env:
   SDT_PW_WORKERS: "2"
 
