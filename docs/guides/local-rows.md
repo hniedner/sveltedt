@@ -30,7 +30,7 @@ table and pager props as the connection helper and no request. This page of the 
   const source = createLocalSource<Order>({
     rows: () => orders,
     columns: { name: {} },
-    // The search matches each column's text as its cell shows it
+    // The search matches each column's text as its `value` gives it for the cell
     tableColumns: columns,
     locale: "en",
     query: { limit: 5 },
@@ -64,7 +64,7 @@ the spread overrides a prop before it.
   values held as text; `sortValue` sorts by another value; `filterValue` gives the text that filters and the search
   match; `searchable: false` keeps the column out of the search.
 - `tableColumns`, optional: the table's columns, passed as they are. The search and a text filter then match the
-  text each cell shows (see below).
+  text each column's `value` gives for the cell (see below).
 - `locale`, the language whose collation orders text ("item2" before "item10", case ignored).
 - `query`, the initial sort, filters, search, offset and page size (`limit`, required); `onerror`, optional.
 
@@ -74,8 +74,10 @@ and the page that new rows leave where DEP-70 says. Every option is in the API r
 wrapper](../api/local.md) and [the query function](../api/query.md).
 
 With `tableColumns`, the search and a text filter match a column's text as its cell shows it: its map entry's
-`filterValue` if it has one, else the table column's `value`, else the value's own text. A shown column the map does not
-name is searched too, but cannot be sorted or filtered; to keep one out of the search, leave it out of `tableColumns`.
+`filterValue` if it has one, else the table column's `value`, else the value's own text; a `cell` snippet is not read.
+A shown column with a `value` that the map does not name is searched too, but cannot be sorted or filtered; one with
+only a `cell` is not searched. To keep a column the map does not name out of the search, leave it out of
+`tableColumns`: a map entry `{ searchable: false }` for it would let a sort or a filter read it.
 A column filter with options (categorical) still matches the value's own text, since its options hold your values. A
 number shown "1,234.50" is then found by "1,234", not by "1234"; a `filterValue` that returns both texts finds either.
 A table column's `value` must read only its row: one that reads other state (a unit switch) is read again at the next
@@ -207,7 +209,7 @@ answer, so a page that switches from one to the other keeps the `{#if source.pag
 offers no "Try again": the source answers again when new rows arrive or a later change is answered.
 
 **On a server.** The query function, `createLocalQuery` from `@coding_doc/sveltedt/query`, runs in plain Node with no
-bundler and no Svelte: it takes the rows, the column map and the locale, and answers a query with one page and the
+bundler and no Svelte: it takes the rows, the column map, the locale and `tableColumns`, and answers a query with one page and the
 two counts the pager shows. The test site's route `/api/orders` answers the connection page with it. A search's cost
 grows with the rows times the searchable cells times the words of the search text, and on a server the client chooses
 that text. Measured in Node 26 on a laptop, with every word found in every row: 10,000 rows of 3 columns took 217 ms
