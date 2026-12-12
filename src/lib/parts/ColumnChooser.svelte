@@ -1,7 +1,7 @@
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
   import { nextColumnState } from "../columns.js";
-  import { pointerDrag } from "../drag.js";
+  import type { DragSide } from "../drag.js";
   import { findable, narrowed } from "../filters.js";
   import { steppedWidth, type Resize } from "../widths.js";
   import type {
@@ -9,6 +9,7 @@
     DataTableColumnState,
     DataTableMessages,
   } from "../types.js";
+  import EntryGrip from "./EntryGrip.svelte";
   import { Popover } from "./popover.svelte.js";
 
   type Props = {
@@ -151,39 +152,38 @@
       ? id
       : null;
   }
-  // Makes a grip drag its entry (COL-50). It reads no state when attached, so a new `columns` or `columnState` during
-  // a drag does not end it; the column is the entry's when the press comes. A release over another entry moves the
-  // dragged column to that entry's place among all the columns, as the header's grip does (COL-14), and focus returns
-  // to the grip (COL-53)
-  const dragGrip = (grip: HTMLElement) =>
-    pointerDrag(grip, {
-      start() {
-        if (drag !== null) return false;
-        drag = {
-          id: (grip.parentElement as HTMLElement).dataset.sdtEntry as string,
-          over: null,
-        };
-        openId = null;
-        return true;
-      },
-      move(x, y) {
-        if (drag !== null) drag.over = entryAt(x, y);
-      },
-      drop(x, y) {
-        const id = drag?.id;
-        drag = null;
-        const target = entryAt(x, y);
-        if (target === null || target === id || id === undefined) return;
-        pressed = grip;
-        onmove(
-          id,
-          columns.findIndex((column) => column.id === target),
-        );
-      },
-      cancel() {
-        drag = null;
-      },
-    });
+  // A grip's side of its drag (COL-50): the column is the entry's when the press comes, as the list may have moved it. A
+  // release over another entry moves the dragged column to that entry's place among all the columns, as the header's
+  // grip does (COL-14), and focus returns to the grip (COL-53)
+  const dragSide = (grip: HTMLElement): DragSide => ({
+    start() {
+      if (drag !== null) return false;
+      drag = {
+        id: (grip.parentElement as HTMLElement).dataset.sdtEntry as string,
+        over: null,
+      };
+      openId = null;
+      return true;
+    },
+    move(x, y) {
+      if (drag !== null) drag.over = entryAt(x, y);
+    },
+    // pointerDrag calls `drop` only during the drag its `start` opened
+    drop(x, y) {
+      const { id } = drag as { id: string };
+      drag = null;
+      const target = entryAt(x, y);
+      if (target === null || target === id) return;
+      pressed = grip;
+      onmove(
+        id,
+        columns.findIndex((column) => column.id === target),
+      );
+    },
+    cancel() {
+      drag = null;
+    },
+  });
   // An entry's marks during a drag (COL-52): the dragged column's, or the edge where it would land
   function markOf(id: string, index: number) {
     if (drag === null) return null;
@@ -326,14 +326,7 @@
           data-sdt-entry={column.id}
         >
           {#if movable}
-            <!-- Hidden from assistive technology and no Tab stop: the buttons are the keyboard way (COL-49) -->
-            <span
-              class={["sdt-grip", drag?.id === column.id && "sdt-grip-held"]}
-              data-sdt-grip
-              aria-hidden="true"
-              tabindex="-1"
-              {@attach dragGrip}
-            ></span>
+            <EntryGrip held={drag?.id === column.id} side={dragSide} />
           {/if}
           <label class={[locked(column.id) && "sdt-locked"]}>
             <input

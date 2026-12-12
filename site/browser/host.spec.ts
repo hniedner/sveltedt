@@ -918,6 +918,13 @@ test.describe("THEME-16", () => {
       await columns.click();
       const dialog = page.getByRole("dialog", { name: "Columns" });
       await expect(dialog.getByRole("checkbox")).toHaveCount(3);
+      // The entries' grips (COL-49), flex items, so blocks
+      await expectEach(
+        dialog.locator("[data-sdt-grip]"),
+        box("block", ["0px"], ["0px"], NONE),
+        3,
+        FILLED_FONT,
+      );
       await expectEach(
         dialog,
         box("block", ["0px"], ["12px"], LINE, { position: "fixed" }),

@@ -1,7 +1,7 @@
 // The column chooser's grip (spec/table.md section 12, "Column order: the chooser's grip", #895) against
 // site/columns.html, and site/full.html where Name is sticky (FULL-05): the grip in each entry (COL-49), the drop that
 // emits once (COL-50), Escape and the other ends (COL-51), the marks (COL-52), the announcement and focus (COL-53).
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import {
   beginDrag,
   box,
@@ -198,6 +198,13 @@ const expectFull = (page: Page, label: string) =>
     })
     .toBe(true);
 
+// A pointer target of at least 24 by 24 CSS px
+async function expectTarget(target: Locator) {
+  const found = await target.boundingBox();
+  expect(found?.width).toBeGreaterThanOrEqual(24);
+  expect(found?.height).toBeGreaterThanOrEqual(24);
+}
+
 // @spec("COL-49")
 test.describe("COL-49, each entry of a column that is not sticky holds a grip: 24 by 24, no Tab stop, muted", () => {
   for (const label of LABELS)
@@ -208,35 +215,20 @@ test.describe("COL-49, each entry of a column that is not sticky holds a grip: 2
       const grip = gripIn(page, label);
       await expect(grip).toHaveCount(1);
       await expect(grip).toHaveAttribute("aria-hidden", "true");
-      expect(
-        await grip.evaluate((el, name) => {
-          const input = [
-            ...(el.parentElement as Element).querySelectorAll("input"),
-          ].find((found) => found.labels?.[0]?.textContent?.trim() === name);
-          return input
-            ? Boolean(
-                el.compareDocumentPosition(input) &
-                Node.DOCUMENT_POSITION_FOLLOWING,
-              )
-            : null;
-        }, label),
-      ).toBe(true);
-      const found = await grip.boundingBox();
-      expect(found?.width).toBeGreaterThanOrEqual(24);
-      expect(found?.height).toBeGreaterThanOrEqual(24);
+      // Before its box: the entry's first child, the box's label after it
+      await expect(
+        entryOf(page, label).locator(":scope > :first-child"),
+      ).toHaveAttribute("data-sdt-grip");
+      await expectTarget(grip);
     });
 
   test("?longlabel: Code's grip is at least 24 by 24 CSS px", async ({
     page,
   }) => {
     await open(page, "/columns.html?longlabel");
-    const grip = chooser(page)
-      .locator(".sdt-option")
-      .nth(1)
-      .locator("[data-sdt-grip]");
-    const found = await grip.boundingBox();
-    expect(found?.width).toBeGreaterThanOrEqual(24);
-    expect(found?.height).toBeGreaterThanOrEqual(24);
+    await expectTarget(
+      chooser(page).locator(".sdt-option").nth(1).locator("[data-sdt-grip]"),
+    );
   });
 
   test("Code and Date hidden, Name the last shown column: Name's entry holds a grip", async ({
