@@ -9,17 +9,21 @@
   import { longOrders, type Order } from "./orders.ts";
 
   // A `tokens` value the page does not know, shown instead of the table (VIEW-03); not given for a known one. The
-  // variants as the URL gives them (VIEW-05): not in it, not given; empty or 1, true; 0, false; any other text as given;
-  // the density as the URL gives it, any text (VIEW-02)
+  // variants as the URL gives them (VIEW-05, VIEW-02): not in it, not given; empty or 1, true; 0, false; any other
+  // text as given; the density as the URL gives it, any text (VIEW-02)
   const {
     unknownTokens,
     striped,
     hover,
+    cellBorders,
+    orderColumn,
     density,
   }: {
     unknownTokens?: string;
     striped?: unknown;
     hover?: unknown;
+    cellBorders?: unknown;
+    orderColumn?: unknown;
     density?: string;
   } = $props();
 
@@ -79,6 +83,8 @@
       {onsort}
       striped={striped as boolean | undefined}
       hover={hover as boolean | undefined}
+      cellBorders={cellBorders as boolean | undefined}
+      orderColumn={orderColumn as boolean | undefined}
       density={density as DataTableDensity | undefined}
     />
     <Pagination
