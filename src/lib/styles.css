@@ -900,7 +900,7 @@
 /* Its mark, a line along the cell's end edge, is drawn by a border, which forced colours keep. It is muted as the
    grip's, full in its header cell's colour while the pointer is over the cell and while it has focus. The two rules
    after it tie with it, so they win by order */
-/* @spec("COL-21") */
+/* @spec("COL-48") */
 .sdt-separator {
   color: var(
     --sdt-control-muted,
@@ -909,18 +909,18 @@
 }
 
 @media (hover: hover) {
-  /* @spec("COL-21") */
+  /* @spec("COL-48") */
   :where(.sdt-th:hover) > .sdt-separator {
     color: inherit;
   }
 }
 
-/* @spec("COL-21") */
+/* @spec("COL-48") */
 .sdt-separator:where(:focus) {
   color: inherit;
 }
 
-/* @spec("COL-21") */
+/* @spec("COL-48") */
 .sdt-separator::before {
   content: "";
   display: block;

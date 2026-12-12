@@ -1,5 +1,5 @@
 // The search field's placeholder (spec/table.md THEME-66) on the host pages of THEME-10 with the controls of THEME-51
-// and the message `searchPlaceholder` "Name or id" (?controls&placeholder): the control border's colour at full
+// and the message `searchPlaceholder` "Name or id" (?controls&placeholder): the controls' muted colour at full
 // opacity, legible against the page. The placeholder is read as the field's `::placeholder`.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -65,7 +65,7 @@ async function useScheme(page: Page, scheme: string): Promise<void> {
 }
 
 // @spec("THEME-66")
-test.describe("THEME-66, the search field's placeholder: the control border at full opacity, at least 4.5:1 against the page", () => {
+test.describe("THEME-66, the search field's placeholder: the muted colour at full opacity, at least 4.5:1 against the page", () => {
   for (const host of HOSTS)
     for (const scheme of SCHEMES) {
       // Bootstrap keeps its white body under a dark scheme, where the fallback is a light grey: THEME-66's stated case
@@ -106,15 +106,25 @@ test.describe("THEME-66, the search field's placeholder: the control border at f
     });
 
   for (const host of HOSTS)
-    test(`${host}, --sdt-control-muted and another --sdt-control-border set on the root element: the colour is --sdt-control-muted's value`, async ({
-      page,
-    }) => {
-      const field = await start(page, host);
-      await setMutedAndBorder(page);
-      await expect
-        .poll(async () => (await read(field)).color, "the placeholder's colour")
-        .toBe(MUTED);
-    });
+    for (const border of [true, false])
+      test(`${host}, --sdt-control-muted set on the root element, ${border ? "and another --sdt-control-border" : "alone"}: the colour is --sdt-control-muted's value`, async ({
+        page,
+      }) => {
+        const field = await start(page, host);
+        await setMutedAndBorder(page);
+        if (!border)
+          await page.evaluate(() =>
+            document.documentElement.style.removeProperty(
+              "--sdt-control-border",
+            ),
+          );
+        await expect
+          .poll(
+            async () => (await read(field)).color,
+            "the placeholder's colour",
+          )
+          .toBe(MUTED);
+      });
 
   for (const set of SCHEMES)
     test(`the ${set} set of the example token set: the contrast is at least 4.5`, async ({
