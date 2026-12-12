@@ -5144,7 +5144,7 @@ region, and the document with `stickyHeader` (STK-09), which scrolls only while 
 on that side. A zone is 50 CSS px wide, inside the scroller's visible box: the
 start zone begins at the inline end of the last sticky header cell, the end zone ends at the scroller's inline end;
 there are no zones where less than 100 px lie between those two lines, and none outside the table's visible block
-extent, each cut to the viewport. A zone acts only after the pointer has been outside both zones since the press,
+extent; the scroller's box is cut to the viewport. A zone acts only after the pointer has been outside both zones since the press,
 the press included. The speed grows with the
 depth into the zone up to 900 CSS px a second at its outer line, and rises from nothing over the first 400 ms in it;
 a pointer past the outer line (over the sticky columns, or beyond the scroller) scrolls at full speed and has no
@@ -5165,7 +5165,8 @@ drag.
   | `?many`, Name's grip held past the region's end | the region scrolls; Name's dragged mark only, no line; moved back to the region's middle: a landing mark and the line; released past the end: nothing emitted |
   | `?many`, after a drag that scrolled and was released, a grip pressed in the end zone and moved 5 px within it | the region stays |
   | `?many`, Name's grip pressed outside the zones and moved in one step into the end zone | the region scrolls |
-  | `?many=20`, Name's grip held at the end zone's x 20 px below the table; then at the header row | the region stays; then it scrolls |
+  | `?many=20`, Name's grip moved from the middle down below the table, then across to the end zone's x; then up to the header row | the region stays at 0; then it scrolls |
+  | `?many`, the region 2000 px wide in a narrower viewport, Name's grip held 25 px before the viewport's end | the region scrolls |
   | `?stickyHeader`, the table 800 px wide on a page 3000 px wide, Name's grip held in the table's end zone | the document stays |
   | `?many`, Name's grip held in the end zone until the region scrolls, then released; or then Escape | the region stays |
   | `?many`, as above, the application hides Name during the scroll | the region stays |

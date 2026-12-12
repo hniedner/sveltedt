@@ -367,19 +367,46 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
   });
 
   // The zones act only within the table's visible block extent: held at the end zone's x below the table, the region
-  // stays; moved up to the header row, it scrolls (the control)
+  // stays; moved up to the header row, it scrolls (the control). The pointer reaches the point below the table from
+  // the middle, down and then across, so the loop never ran before the "stays"
   test("?many=20, Name's grip held at the end zone's x 20 px below the table: the region stays; at the header row it scrolls", async ({
     page,
   }) => {
     await start(page, "?many=20");
     const table = await page.getByRole("table").boundingBox();
     if (table === null) throw new Error("could not check: no table box");
-    const { right, y } = await band(page, "region");
+    const { left, right, y } = await band(page, "region");
+    const below = table.y + table.height + 20;
     const drag = await beginDrag(page, gripOf(page, "Name"));
-    await holdAt(page, drag, "region", right - 25);
-    await drag.moveTo({ x: right - 25, y: table.y + table.height + 20 });
+    await drag.moveTo({ x: (left + right) / 2, y });
+    await drag.moveTo({ x: (left + right) / 2, y: below });
+    await drag.moveTo({ x: right - 25, y: below });
     await expectStays(page, "region");
+    expect(await position(page, "region")).toBe(0);
     await drag.moveTo({ x: right - 25, y });
+    await expectScrolling(page, "region", 0, await furthest(page, "region"));
+    await page.keyboard.press("Escape");
+  });
+
+  // A region wider than the viewport (the page's main 2000 px wide): its end zone is cut to the viewport, so a pointer
+  // can reach it
+  test("?many, the region 2000 px wide in a narrower viewport, Name's grip held 25 px before the viewport's end: the region scrolls", async ({
+    page,
+  }) => {
+    await start(page, "?many");
+    await page.evaluate(() => {
+      (document.querySelector("main") as HTMLElement).style.width = "2000px";
+    });
+    const region = await page.getByRole("region").boundingBox();
+    const view = page.viewportSize();
+    if (region === null || view === null)
+      throw new Error("could not check: no region or viewport");
+    expect(
+      region.x + region.width,
+      "could not check: the region ends inside the viewport",
+    ).toBeGreaterThan(view.width + 100);
+    const drag = await beginDrag(page, gripOf(page, "Name"));
+    await holdAt(page, drag, "region", view.width - 25);
     await expectScrolling(page, "region", 0, await furthest(page, "region"));
     await page.keyboard.press("Escape");
   });
