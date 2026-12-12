@@ -175,11 +175,12 @@ mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, t
 survivors in the "Mutation survivors" issue it updates. A run after the merge comes after the tag (gates.md G8).
 
 **The release list.** Shipped changes accumulate on `main` while the `version` of `site/src/release.ts` (the "New in
-this release" page of the release preview) stays at the last release's. The release pull request sets it to the
-version the release will get, and its merge releases; any other version fails the `static` job with the list's, the
-last and the next version. A feature pull request writes its draft entry for the list in its description, and the
-release pull request copies it. `main` stays releasable after every merge: a feature that needs several pull requests
-lives on a short `feat/<issue>` branch with one pull request to `main`, or each part is complete on its own.
+this release" page of the release preview) stays at the newest stable tag's (a declined release's counts). The release
+pull request sets it to the version the release will get, and its merge releases; any other version fails the `static`
+job with the list's, the tag's and the next version. A feature pull request writes its draft entry for the list in its
+description, and the release pull request copies it. `main` stays releasable after every merge: a feature that needs
+several pull requests lives on a short `feat/<issue>` branch with one pull request to `main`, or each part is complete
+on its own.
 
 It describes everything since the last published release: after a declined release, extend the text rather than
 replace it. Write one line per paragraph or list item (a release body shows each line break), use absolute links,

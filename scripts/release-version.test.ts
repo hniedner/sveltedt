@@ -1046,6 +1046,12 @@ for (const [name, history, published, reason] of [
     /missing.*0\.2\.0/,
   ],
   [
+    "at the patch after a declined release with nothing released since it",
+    "list 0.2.1; feat: a; tag v0.1.0; feat: b; tag v0.2.0; fix(docs): x @ spec/x.md",
+    "v0.1.0",
+    /0\.2\.1/,
+  ],
+  [
     "at an older of two declined releases",
     "list 0.2.0; feat: a; tag v0.1.0; feat: b; tag v0.2.0; fix: c; tag v0.2.1; = fix: d",
     "v0.1.0",

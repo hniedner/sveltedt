@@ -590,7 +590,9 @@ async function main(argv: string[]): Promise<number> {
     if (stable) {
       // The committed list, read from a copy (the working tree's manifest may not say its module type)
       const listed = await listedAt("HEAD");
-      if (listed !== version) {
+      // Nothing released since the newest stable tag (a declined one with only non-releasing commits after it): no
+      // version to release, whatever the list says
+      if (listed !== version || !releases(released(tagged.commits))) {
         // Accumulating: the list at the newest stable tag on HEAD's history (the base, or a declined release after
         // it), as the pull-request check holds it; any other version is a finding
         const held = listed === tagged.base?.join(".");
