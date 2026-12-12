@@ -28,6 +28,12 @@ const PAIRS: [string, string, string, number][] = [
     "--sdt-dialog-background",
     3,
   ],
+  [
+    "a sort mark, grip or separator at rest",
+    "--sdt-control-muted",
+    "--sdt-surface",
+    3,
+  ],
 ];
 
 // Opens an example page and waits for its first ten rows and the pager's current page

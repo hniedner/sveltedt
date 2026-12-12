@@ -1815,8 +1815,8 @@ the seven public ones.
 - Examples: GAL-08's rows, on the shadcn-svelte page.
   - Break that turns it red: the dark set's `--card-foreground` given the light set's value, in both copies of the set
     (the browser's scheme reads the media query's copy, the scheme switch the other, GAL-11).
-- Reason: as GAL-08; a library's theme mapped onto the tokens must keep the token pairs (what the map cannot express
-  is #797).
+- Reason: as GAL-08; a library's theme mapped onto the tokens must keep the token pairs, the muted marks'
+  `--sdt-control-muted` among them.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10, PRD-A1, PRD-S1.
 
