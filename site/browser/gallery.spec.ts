@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
 import { listOf, open } from "./csp.ts";
-import { axeClean } from "./reads.ts";
+import { axeClean, tabKey } from "./reads.ts";
 
 const STAFF = "/gallery/staff.html";
 const SITE = join(import.meta.dirname, "..");
@@ -71,6 +71,7 @@ test.describe("GAL-03: the source tabs hold exactly the text of their files", ()
       await expect
         .poll(() =>
           panel(page, name)
+            .locator("pre")
             .evaluate((node) => node.textContent)
             .catch(() => null),
         )
@@ -91,7 +92,7 @@ test("GAL-04: the Request and response tab shows the last exchange", async ({
     table(page).getByRole("columnheader", { name: /Salary/ }),
   ).toHaveAttribute("aria-sort", "ascending");
   await tab(page, "Request and response").click();
-  const shown = panel(page, "Request and response");
+  const shown = panel(page, "Request and response").locator("pre");
   await expect(shown).toContainText("order[0][column]=5");
   await expect(shown).toContainText("order[0][dir]=asc");
   await expect(shown).toContainText("Status 200");
@@ -116,7 +117,10 @@ test("GAL-04: the Request and response tab shows the last exchange", async ({
 });
 
 // @spec("GAL-05")
-test("GAL-05: the source tabs follow the tabs pattern", async ({ page }) => {
+test("GAL-05: the source tabs follow the tabs pattern", async ({
+  page,
+  browserName,
+}) => {
   await open(page, STAFF);
   await expect(firstCells(page)).toHaveText(Array(10).fill("Aiko Ashford"));
   const only = async (selected: (typeof TABS)[number]) => {
@@ -155,6 +159,11 @@ test("GAL-05: the source tabs follow the tabs pattern", async ({ page }) => {
   await only("Component");
   await page.keyboard.press("Tab");
   await expect(panel(page, "Component")).toBeFocused();
+  // WebKit on macOS reaches a button by Alt+Tab only (reads.ts)
+  await page.keyboard.press(tabKey(browserName));
+  await expect(
+    panel(page, "Component").getByRole("button", { name: "Copy", exact: true }),
+  ).toBeFocused();
   for (const name of TABS) {
     const controls = await tab(page, name).getAttribute("aria-controls");
     const id = await tab(page, name).getAttribute("id");

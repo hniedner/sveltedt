@@ -11,8 +11,8 @@
    table's Baseline 2022.
 
    Two places the map cannot follow the theme: shadcn-svelte draws a field's border in --input (1.26:1 on white) and
-   its placeholder in --muted-foreground (4.73:1), while the table's --sdt-control-border paints both and must hold
-   the placeholder's 4.5:1, so the borders here are --muted-foreground, heavier than shadcn-svelte's own; and the
+   its placeholder in --muted-foreground (4.73:1); --sdt-control-muted, the placeholder and the muted marks, is
+   --muted-foreground, and so is --sdt-control-border, heavier than shadcn-svelte's own, since --input misses 3:1; the
    theme's tables are not striped, so the stripe is the card itself and only the hover marks a row.
 
    The theme's values are from shadcn-svelte, under the MIT License:
@@ -103,6 +103,7 @@
   --sdt-header-border: var(--border);
   --sdt-progress: var(--primary);
   --sdt-control-border: var(--muted-foreground);
+  --sdt-control-muted: var(--muted-foreground);
   --sdt-control-disabled: var(--muted-foreground);
   --sdt-button-background: var(--secondary);
   --sdt-button-text: var(--secondary-foreground);

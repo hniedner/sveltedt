@@ -44,12 +44,26 @@ test.describe("VIEW-03, an unknown tokens value shows its text and no table", ()
     });
 });
 
-// VIEW-05's URLs; the last two show the alert of THEME-61
+// VIEW-05's and VIEW-02's URLs; the alert rows show THEME-61's or THEME-38's alert
 const VARIANT_ROWS = [
-  ...["/?striped=0", "/?striped", "/?striped=1", "/?hover=0", "/?hover"].map(
-    (url) => ({ url }),
-  ),
-  ...["/?striped=true", "/?hover=yes"].map((url) => ({ url, alert: true })),
+  ...[
+    "/?striped=0",
+    "/?striped",
+    "/?striped=1",
+    "/?hover=0",
+    "/?hover",
+    "/?density=compact",
+    "/?cellBorders",
+    "/?cellBorders=1",
+    "/?density=compact&cellBorders",
+  ].map((url) => ({ url })),
+  ...[
+    "/?striped=true",
+    "/?hover=yes",
+    "/?density=dense",
+    "/?cellBorders=true",
+    "/?orderColumn=yes",
+  ].map((url) => ({ url, alert: true })),
 ];
 
 // VIEW-06's URLs on the table page: with no `tokens`, no token set

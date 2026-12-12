@@ -28,7 +28,8 @@
   the method's rule (section 2, step 7).
 - **Queries.** A test finds elements by role, accessible name and visible text, may read the tag, the ARIA and HTML
   attributes, the ancestors and the descendants of an element so found, and may assert that the component holds no
-  element of a named tag or selector; never a test id or a class.
+  element of a named tag or selector; never a test id or a class, except VIEW-02, which reads the table's classes
+  `sdt-compact` and `sdt-cell-borders`, since `cellBorders` changes nothing the list page's one column draws.
 - **Test layers.**
   - **HTTP**: the site server started in the test's own process and sent real requests through `node:http`, with
     each request path written to the wire exactly as the example gives it (a URL parser would remove `..` before
@@ -439,19 +440,24 @@ parts that need them.
 - Traces: PRD-W7, PRD-T4.
 
 **VIEW-02** The list page MUST pass `density`, `cellBorders` and `orderColumn` from its URL to its table.
-- Examples (the test runs every row with `tokens=light`; what it reads is the behaviour the named statement of
-  `spec/table.md` states for that prop):
+- Examples (the test runs every row with `tokens=light`; it reads the table's classes, as THEME-61 reads `sdt-striped`
+  and `sdt-hover`: the page has one column, so its cells share only row edges, which carry the row divider of
+  THEME-59 with or without `cellBorders`; THEME-19 reads the compact padding and THEME-36 the borders on their own
+  pages):
 
-  | URL | The table shows |
+  | URL | The page shows |
   |---|---|
-  | `/?density=compact` | the compact padding of THEME-19 |
-  | `/?cellBorders` | the borders of THEME-36 |
+  | `/?density=compact` | the table with the class `sdt-compact` and without `sdt-cell-borders` |
+  | `/?cellBorders` | the table with the class `sdt-cell-borders` and without `sdt-compact` |
   | `/?cellBorders=1` | the same |
-  | `/?density=compact&cellBorders` | the compact padding and the borders at once |
-  | `/?density=dense` | the alert of THEME-38 for `density` (the value is passed as given) |
-  | `/?cellBorders=true` | the alert of THEME-38 for the variants (the text "true" is passed as given) |
-  | `/?orderColumn=yes` | the alert of THEME-38 for the variants |
-  | `/` | none of the above |
+  | `/?density=compact&cellBorders` | the table with both classes |
+  | `/?density=dense` | the alert of THEME-38 for `density` and no table (the value is passed as given) |
+  | `/?cellBorders=true` | the alert of THEME-38 for the variants and no table (the text "true" is passed as given) |
+  | `/?orderColumn=yes` | the alert of THEME-38 for the variants and no table |
+  | `/` | the table with neither class |
+
+  The two alerts share their text; only their development console line differs, which THEME-38's own test reads, so
+  here the URL alone tells them apart.
 
 - Reason: one page serves every variant view, normal and compact (PRD-W7, PRD section 4.3's variant views); passing
   a value unchanged lets the table's own fault handling show a typo instead of the page hiding it. The surface of
@@ -1569,8 +1575,8 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   staff example (GAL-02 to GAL-07). Part three: the plain CSS page (GAL-08 to GAL-10), the scheme switch (GAL-11, #792),
   the Tailwind 4 page (GAL-12, GAL-13, #598), the shadcn-svelte page (GAL-14, GAL-15, #599), the daisyUI page
   (GAL-16, GAL-17, #600) and the Bootstrap 5.3 page (GAL-18, GAL-19, #601). Part four: the entry page and the frame's
-  centring (GAL-20 to GAL-22, #871). Part five: the highlighted source (GAL-23 to GAL-25, #879). The deploy comes
-  with #681.
+  centring (GAL-20 to GAL-22, #871). Part five: the highlighted source and "Copy" (GAL-23 to GAL-26, #879). The
+  deploy comes with #681.
 - "The static data mode" is `createStaticSend(record)` of `site/src/static-send.ts`: it returns a `send` for
   `createConnection` (bracketed form) that answers each request in the browser with `answerPeople` (section 7), so the
   handler a page shows is the one that answers, and sends no network request. It passes each exchange to `record`
@@ -1591,13 +1597,22 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   (`h2`), which names a tab list of three tabs, in this order: "Component" (the text of `StaffExample.svelte`), "Server
   handler" (the text of `site/src/people.ts`) and "Request and response" (the last exchange: the request's parameters,
   decoded, one `key=value` per line; an empty line; "Status" and the status; for 200, the body as JSON indented by two
-  spaces). A panel shows its text as text (never as markup) in a `pre`; the panel, which is focusable, scrolls it. The
-  files' texts come from the build (Vite's `?raw`), so a tab cannot drift from its file.
+  spaces). A panel shows its text as text (never as markup) in a `pre` under a button "Copy" (GAL-26); the panel,
+  which is focusable, scrolls the text under "Copy", which stays at its top. The files' texts come from the build, so
+  a tab cannot drift from its file.
 - "The tabs" follow the ARIA Authoring Practices' tabs pattern with automatic activation (FETCHED 2026-12-08,
   https://www.w3.org/WAI/ARIA/apg/patterns/tabs/): the selected tab alone is in the tab sequence, Right and Left
   arrows select the next and previous tab (wrapping), Home and End the first and last; each tab has `aria-selected`
-  and `aria-controls` naming its panel, and each panel (`role="tabpanel"`, named by its tab) is focusable, since it
-  holds no focusable element.
+  and `aria-controls` naming its panel (`role="tabpanel"`, named by its tab). Each panel stays focusable, as before
+  "Copy", by choice: Tab reaches the text itself, which a keyboard user then scrolls without passing through the
+  button (Svelte allows `tabindex` on the panel's `div`, not on a `pre`). Tab from the selected tab reaches the panel,
+  then "Copy".
+- "Copy" copies its panel's text as written (a highlighted tab's, rebuilt from its tokens, never the markup) with
+  `navigator.clipboard.writeText`, and a status beside it (`role="status"`) reads "Copied" once the browser has taken
+  it, or "Copy failed: the browser refused the clipboard" when `navigator.clipboard` is missing or the write is
+  refused. A press empties every panel's status before its result, so only the newest shows and a second press is
+  announced again; the status is emptied 3 seconds after. The button and its status take the code's own colours (the
+  theme's text on its surface), its border too, and stay in view when the code scrolls either way.
 - "The entry page" is the gallery's index, `index.html`: in the gallery's frame, with the scheme switch, the heading
   "SvelteDT examples" (`h1`) and a navigation "Examples" holding one tile per example, in this order: the staff page
   as "SvelteDT stylesheet" (`staff.html`), then "Plain CSS" (`plain.html`), "Tailwind 4" (`tailwind.html`),
@@ -1663,7 +1678,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   in the session's storage and read again when a gallery page loads. A styling example's stylesheet honours
   `data-scheme` beside its `prefers-color-scheme` query; the staff page and the entry page, whose example token set
   reads `data-theme`, set `data-theme` to the scheme in effect (for "System", the browser's `prefers-color-scheme`).
-- GAL-02 to GAL-06, GAL-08, GAL-09, GAL-11 to GAL-22, GAL-24 and GAL-25 run on the site's server (`/gallery/`).
+- GAL-02 to GAL-06, GAL-08, GAL-09, GAL-11 to GAL-22 and GAL-24 to GAL-26 run on the site's server (`/gallery/`).
 
 **GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
 `Content-Security-Policy` and whose `content` is exactly the strict policy, and MUST hold no `src` or `href` that
@@ -1725,7 +1740,7 @@ and `site/src/people.ts`.
 - Example: Tab from the pager's last button reaches "Component" (selected, `tabindex` 0, the others -1);
   Right selects "Server handler" and shows its panel only; End selects "Request and response"; Right wraps to
   "Component"; Left wraps to "Request and response"; Home selects "Component"; Tab from the selected tab focuses its
-  panel. Each tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
+  panel, and Tab again its "Copy". Each tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
   - Break that turns it red: every tab with `tabindex` 0.
 - Reason: a visitor on the keyboard reaches the source the same way as with a mouse (PRD-A1).
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -1848,8 +1863,8 @@ the seven public ones.
 - Examples: GAL-08's rows, on the shadcn-svelte page.
   - Break that turns it red: the dark set's `--card-foreground` given the light set's value, in both copies of the set
     (the browser's scheme reads the media query's copy, the scheme switch the other, GAL-11).
-- Reason: as GAL-08; a library's theme mapped onto the tokens must keep the token pairs (what the map cannot express
-  is #797).
+- Reason: as GAL-08; a library's theme mapped onto the tokens must keep the token pairs, the muted marks'
+  `--sdt-control-muted` among them.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10, PRD-A1, PRD-S1.
 
@@ -1982,6 +1997,31 @@ least 4.5:1 against the code's surface, on the surface of the scheme in effect.
 - Layer: real browser, in Chromium.
 - Traces: PRD-W10, PRD-A1.
 
+**GAL-26** "Copy" MUST put its panel's text, exactly as written, on the clipboard and say so, or say that it could
+not.
+- Examples (the test runs every row, on the staff page):
+
+  | The clipboard, then | A press on "Copy" in | The written text | The status |
+  |---|---|---|---|
+  | `writeText` recorded by the page (every engine) | "Component" | `StaffExample.svelte`'s text, read from disk | "Copied" |
+  | the same | "Request and response", after the first answer | the panel's text | "Copied" |
+  | the real clipboard, write and read granted (Chromium) | "Server handler" | `people.ts`'s text, read back | "Copied" |
+  | `writeText` rejecting (every engine) | "Component" | none | "Copy failed: the browser refused the clipboard" |
+  | `navigator.clipboard` missing (every engine) | "Component" | none | the same |
+  | `writeText` recorded, a second press after "Copied" | "Component" | the text again | emptied, then "Copied" |
+  | `writeText` recorded, the page clock run 3 s after "Copied" | "Component" | the text | emptied |
+  | `writeText` recorded, "Component" pressed, then "Server handler" | both | both texts in turn | "Component"'s emptied, "Server handler"'s "Copied" |
+
+  - Break that turns it red: the button copying the `pre`'s `innerHTML`.
+  - Break that turns it red: a rejected write left unhandled (the status stays empty).
+  - Break that turns it red: `navigator.clipboard?.writeText` (a missing clipboard reads "Copied").
+  - Break that turns it red: only the pressed panel's status emptied (the first panel keeps "Copied").
+- Reason: the issue's second addition (#879); a visitor takes the example's code as it runs, and is told when the
+  browser refused, instead of finding an empty clipboard later. Chromium alone grants the clipboard to a test (A11Y-11's
+  kind of limit); the other engines' rows record the call.
+- Layer: real browser, in Chromium, Firefox and WebKit; the real clipboard in Chromium.
+- Traces: PRD-W10, PRD-A1.
+
 ## Trace
 
 ### Statement -> PRD
@@ -2086,6 +2126,7 @@ least 4.5:1 against the code's surface, on the surface of the scheme in effect.
 | GAL-23 | PRD-W10 |
 | GAL-24 | PRD-W10, PRD-A1, PRD-S1 |
 | GAL-25 | PRD-W10, PRD-A1 |
+| GAL-26 | PRD-W10, PRD-A1 |
 
 ### PRD must -> statements
 
@@ -2093,7 +2134,7 @@ least 4.5:1 against the code's surface, on the surface of the scheme in effect.
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
-| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews and the highlighted source; the deploy is `spec/release.md`'s REL-12, the documentation pages with their issues |
+| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25, GAL-26 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews, the highlighted source and "Copy"; the deploy is `spec/release.md`'s REL-12, the documentation pages with their issues |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
@@ -2107,7 +2148,7 @@ least 4.5:1 against the code's surface, on the surface of the scheme in effect.
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, GAL-25 | in part: the example page and the gallery's pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, the highlighted source's tokens at 4.5:1 in both schemes and under forced colours, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
+| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, GAL-25, GAL-26 | in part: the example page and the gallery's pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, the highlighted source's tokens at 4.5:1 in both schemes and under forced colours, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 | PRD-K3 | GAL-10 | in part: the plain CSS example names only the public classes; the public surface itself is `spec/table.md`'s and `spec/package.md`'s |
