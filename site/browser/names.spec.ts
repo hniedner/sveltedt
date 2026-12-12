@@ -122,7 +122,9 @@ test.describe("A11Y-44, the names the component gives its own controls are uniqu
         .getByRole("button", { name: `More actions ${label}`, exact: true })
         .click();
       await expect(
-        page.getByRole("button", { name: `Wider ${label}`, exact: true }),
+        page
+          .getByRole("button", { name: `Wider ${label}`, exact: true })
+          .first(),
         "could not check: the line is not open",
       ).toBeVisible();
       await expectUnique(page, `"More actions ${label}" open`, [
