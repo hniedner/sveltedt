@@ -889,6 +889,8 @@ The data table. Its props are {@link DataTableProps}.
   // each, read from the header row's leading cells by an observer, at once and on each change of their size (a resize,
   // a wider content, a viewport change). The cells it watches follow the shown columns and the box and details
   // columns. Without a ResizeObserver (an adopter's jsdom test, a server render) no cell gets an offset
+  // Another first value is equivalent, measured (#801): the CSSOM drops a non-length, the observer then replaces it
+  // Stryker disable next-line ArrayDeclaration: see above
   let offsets = $state.raw<readonly number[]>([]);
   $effect(() => {
     const row = headRow;
@@ -920,8 +922,13 @@ The data table. Its props are {@link DataTableProps}.
   // clears its cells' offsets once
   let hadSticky = false;
   $effect(() => {
+    // Unsliced is equivalent, measured (#801): placeRow stops at a row's first cell that does not stick
+    // Stryker disable next-line MethodExpression: see above
     const at = offsets.slice(0, stickyCount);
     const element = table;
+    // The inner condition made false is equivalent, measured (#801): no sticky column, nothing to place or clear. The
+    // line's other ConditionalExpression mutants: killed by FOOT-02 (listeners.test.ts), CONN-16 (connection.test.ts)
+    // Stryker disable next-line ConditionalExpression: see above
     if (!element || (stickyCount === 0 && !hadSticky)) return;
     // Read after the check, as above
     void shownRows.current;
@@ -953,11 +960,16 @@ The data table. Its props are {@link DataTableProps}.
         clearFocus(target, { table, region, flow, stuck, top });
     });
   }
+  // Emptied is equivalent, measured (#801): a frame left at unmount finds `table` and `region` unbound
+  // Stryker disable next-line ArrowFunction: see above
   $effect(() => () => cancelAnimationFrame(focusFrame));
   let skipTarget: HTMLDivElement | undefined = $state();
   // In development, a warning names the ancestor that keeps the sticky header from sticking (STK-10): checked when the
   // table mounts with `stickyHeader` and when it turns on, and at no other time (no observer, PRD-B19)
   $effect(() => {
+    // Made false, a production build warns an empty text: STK-10's production row (consumer.spec.ts), not run by
+    // Stryker; made true, it never warns: STK-10's rows in sticky.test.ts
+    // Stryker disable next-line ConditionalExpression: see above
     if (!DEV) return;
     const element = table;
     if (!flow || !element) return;
