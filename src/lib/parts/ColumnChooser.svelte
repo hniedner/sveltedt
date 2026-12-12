@@ -136,7 +136,7 @@
   // The column whose grip holds a drag, one at a time, and the column of the entry under the pointer (COL-50, COL-52)
   let drag = $state<{ id: string; over: string | null } | null>(null);
   // The column of the entry at a point of the viewport, null for anything else: outside this chooser, its find field,
-  // the line "More actions" opens (which a drag's start closes), and a sticky column's entry, no place to land (COL-50).
+  // the line "More actions" opens, and a sticky column's entry, no place to land (COL-50).
   // Read from the dialog's own root, which sees into a shadow root the table is in
   function entryAt(x: number, y: number): string | null {
     const root = pop.dialog.getRootNode() as Document | ShadowRoot;
