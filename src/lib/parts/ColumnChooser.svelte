@@ -135,6 +135,8 @@
   };
   // The column whose grip holds a drag, one at a time, and the column of the entry under the pointer (COL-50, COL-52)
   let drag = $state<{ id: string; over: string | null } | null>(null);
+  // The drag's last point, read again when the chooser scrolls under a still pointer (COL-52)
+  let last = { x: 0, y: 0 };
   // The column of the entry at a point of the viewport, null for anything else: outside this chooser, its find field,
   // the line "More actions" opens, and a sticky column's entry, no place to land (COL-50).
   // Read from the dialog's own root, which sees into a shadow root the table is in
@@ -162,10 +164,13 @@
         id: (grip.parentElement as HTMLElement).dataset.sdtEntry as string,
         over: null,
       };
+      // A drag's start closes an open line "More actions" (COL-52)
+      openId = null;
       return true;
     },
     move(x, y) {
-      if (drag !== null) drag.over = entryAt(x, y);
+      last = { x, y };
+      follow();
     },
     // pointerDrag calls `drop` only during the drag its `start` opened
     drop(x, y) {
@@ -183,6 +188,10 @@
       drag = null;
     },
   });
+  // The entry under the drag's last point, on a move and on a scroll of the chooser (COL-52)
+  function follow() {
+    if (drag !== null) drag.over = entryAt(last.x, last.y);
+  }
   // An entry's marks during a drag (COL-52): the dragged column's, or the edge where it would land
   function markOf(id: string, index: number) {
     if (drag === null) return null;
@@ -299,6 +308,7 @@
   aria-label={words.columns}
   onkeydown={pop.dialogKey}
   onfocusout={pop.closeOnLeave}
+  onscroll={follow}
   onbeforetoggle={pop.beforeToggle}
   ontoggle={pop.focusFirst}
 >
@@ -321,7 +331,11 @@
         <!-- The entry's line: a column that can move has its grip (COL-49), then the box and label, then its step
            buttons, and an entry with a far move or a width has "More actions" (COL-08, COL-41, COL-42) -->
         <div
-          class={["sdt-option", markOf(column.id, index)]}
+          class={[
+            "sdt-option",
+            !movable && "sdt-pinned",
+            markOf(column.id, index),
+          ]}
           data-sdt-entry={column.id}
         >
           {#if movable}

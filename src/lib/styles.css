@@ -1056,6 +1056,12 @@
   flex: none;
 }
 
+/* A sticky column's entry, which has no grip, starts its box where the others' start, after a grip and the gap (COL-49) */
+/* @spec("COL-49") */
+.sdt-option:where(.sdt-pinned) {
+  padding-inline-start: calc(24px + 0.5rem);
+}
+
 /* The landing mark of a drag in the chooser (COL-52): a line at the entry's edge where the column would land, across
    the entry, centred on the edge, in the chooser's text colour; a border, so forced colours keep it, on a placed
    pseudo-element, so it takes no room; over the next entry, whose controls' borders would cover it */
