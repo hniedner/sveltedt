@@ -3,7 +3,8 @@ name: Release
 # Publishes the version of a tag v<version> to npm by trusted publishing (no token is stored) after the owner's approval
 # in the `npm` environment, then makes its draft GitHub release public (spec/release.md REL-04 to REL-07), then deploys
 # the gallery of a stable version to GitHub Pages (REL-12). tag.yml starts it by a dispatch on the tag it created;
-# npm's trusted publisher names this file. Before approving, the owner has accepted the release preview (PRD-S7); a
+# npm's trusted publisher names this file. The owner is asked to approve only once NVDA passed on the tag's commit
+# (the readers job, REL-13). Before approving, the owner has accepted the release preview (PRD-S7); a
 # declined release is rejected in the environment, never left waiting.
 on:
   workflow_dispatch:
@@ -73,10 +74,54 @@ jobs:
           path: ${{ runner.temp }}/pack/${{ steps.pack.outputs.tarball }}
           if-no-files-found: error
 
+  # Waits for NVDA on the release commit (REL-13, PRD release criterion 5): the Windows workflow's run on the push to
+  # main at the tag's commit, whose NVDA jobs for Chrome and Edge must have passed (the jobs, not the run: a skipped job
+  # leaves a run green). Reads GitHub's API only; runs no action and no repository code. A failed NVDA job is re-run in
+  # that run, then this job; a runner failure that does not pass on re-runs leaves the break-glass (PRD-S7).
+  readers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read # the Windows workflow's runs and jobs
+    steps:
+      - name: NVDA passed on the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # The push run of the commit; one failed API call waits and asks again, within the job's timeout
+          while :; do
+            run=$(gh api "repos/$GH_REPO/actions/workflows/windows.yml/runs?head_sha=$SHA&event=push&branch=main" \
+              --jq '.workflow_runs[0] // {} | {id, status, html_url}') || { sleep 60; continue; }
+            [ "$(jq -r .status <<< "$run")" = completed ] && break
+            echo "Waiting for the Windows run on $SHA: $(jq -r '.status // "not started"' <<< "$run")."
+            sleep 60
+          done
+          id=$(jq -r .id <<< "$run")
+          url=$(jq -r .html_url <<< "$run")
+          # The latest attempt of each job (the default filter). A browser's NVDA jobs are matched by name, whatever the
+          # matrix adds after the browser (`nvda (chrome, 1)`): at least one, and every one passed
+          jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$id/jobs" --jq '.jobs[] | {name, conclusion}' | jq -s .)
+          for browser in chrome msedge; do
+            seen=$(jq -c --arg b "$browser" '[.[] | select(.name | test("^nvda \\(" + $b + "[,)]"))]' <<< "$jobs")
+            if ! jq -e 'length > 0 and all(.conclusion == "success")' <<< "$seen" > /dev/null; then
+              names=$(jq -r 'map("\(.name): \(.conclusion)") | join("; ") | if . == "" then "no such job" end' <<< "$seen")
+              {
+                echo "NVDA with $browser on $SHA did not pass ($names): $url."
+                echo "Re-run its failed jobs there, then this job. If no re-run can pass, this release failed for good:"
+                echo "delete its draft release, fix, and the next release takes its changes (CONTRIBUTING.md)."
+              } | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          done
+          echo "NVDA passed on $SHA with Chrome and Edge: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Waits for the owner's approval in the `npm` environment. Runs no repository code: it downloads the build job's
   # tarball and hands it to npm. It cannot write to the repository.
   publish:
-    needs: build
+    needs: [build, readers]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

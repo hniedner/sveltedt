@@ -38,7 +38,8 @@
   GitHub release, and starts the release run on the tag). `release.yml`: `build` (**the build job**: packs the
   tarball of the tag), `publish` (**the publish job**: runs `npm publish`), `finish` (**the finish job**: attaches
   the tarball and publishes the GitHub release), `site` (**the site job**: builds the public site's gallery),
-  `deploy` (**the deploy job**: deploys the gallery to GitHub Pages).
+  `deploy` (**the deploy job**: deploys the gallery to GitHub Pages), `readers` (**the readers job**: waits for the
+  NVDA jobs on the release commit, REL-13).
 - **A stable version** is three numbers (`0.2.1`); **a prerelease** adds `-<identifier>.<number>`
   (`0.1.0-rehearsal.0`). **A published release** is a GitHub release that is not a draft. **The shipped files** are
   those the packed package is made of: `src/lib/`, `package.json`, `LICENSE`, `NOTICE` and `README.md`.
@@ -641,6 +642,39 @@ with no key but `id`, `name` and `uses`.
 - Layer: static check.
 - Traces: PRD-W10.
 
+**REL-13** A release MUST NOT be published before NVDA read the task script on the release commit: the publish job
+MUST need the readers job, which MUST pass only once the Windows workflow's (`windows.yml`) run on a push to `main` at
+the tag's commit (`github.sha`) has completed with its NVDA jobs for Chrome and Edge concluded `success` (each
+browser's jobs found by the name's start, `nvda (chrome` or `nvda (msedge` before `,` or `)`: at least one, every
+one, their latest attempt), and MUST fail when one did not or none was found. The two jobs and
+the readers job's steps MUST NOT have an `if` or `continue-on-error`. So that every release commit has that run with
+those jobs, the Windows workflow's `push` trigger MUST be `branches: [main]` with no `paths`, its `nvda` job MUST run
+under exactly `if: inputs.jobs != 'contrast'` with a default browser list (the matrix's fallback after `||`) holding
+`chrome` and `msedge`, and that job and its step that runs the task script (`playwright test`) MUST NOT have a
+`continue-on-error`, nor that step an `if` or `shell`.
+- Held by review: the readers step's shell beyond the order of its command words (the wait, the retry of a failed API
+  call, the match of the jobs' names, the message, which names both ways out of a red: re-run, or the steps of a
+  release run that failed for good); the job's permission (`actions: read`, which SUP-03 does not restrict) and that it runs no
+  action and no repository code.
+- Examples: a release commit whose push run passed: the readers job passes within a minute and the owner is asked
+  to approve; a run still going: the job waits (up to its timeout); NVDA with Edge failed on the release commit: the
+  job fails and names the run, whose failed jobs are re-run, then the readers job; a runner failure that does not
+  pass on re-runs while a security fix cannot wait: the owner's break-glass publish (PRD-S7), listed in the release
+  record with its reason. Canary rows (one per clause): the publish job without the readers job in its needs; an
+  `if` or `continue-on-error` on either job or on the readers step; the readers step without the push-event filter,
+  without one of the two browsers, or with the SHA of another source; a `paths` filter on the Windows push, or another
+  branch; the `nvda` job's `if` narrowed; Chrome or Edge left out of its default list; the task-script step with
+  `continue-on-error` or an `if`.
+- Reason: PRD release criterion 5 ("The CI-driven screen-reader runs of PRD-A5 are green on the release commit")
+  and PRD-S7 ("a minor or major release only after the PRD-A5 checks for it are green"), checked before the owner's
+  approval instead of by his reading; every release, patch and prerelease included, since a patch can change what
+  NVDA says. The push run is the one every release commit has: the tag job tags only `main`'s head (REL-01), a push
+  run is never cancelled (its concurrency group is its own run), and a dispatch may run no NVDA job. The jobs are
+  read, not the run's conclusion: a skipped job leaves a run green. Firefox's NVDA job joins the default list when
+  PRD-A5 resumes it.
+- Layer: static check of the keys and of the order of the readers step's command words.
+- Traces: PRD-A5, PRD-S7.
+
 ## Trace
 
 ### Statement -> PRD
@@ -667,15 +701,16 @@ with no key but `id`, `name` and `uses`.
 | REL-10 | PRD-S7 |
 | REL-11 | PRD-K3 |
 | REL-12 | PRD-W10 |
+| REL-13 | PRD-A5, PRD-S7 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
 | PRD-S5 | SUP-01, SUP-03, SUP-04, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is held by the review of each workflow change (pnpm freezes the lockfile in CI by default); "actions pinned by commit SHA" and Dependabot's cooldown are zizmor's, in `ci.yml`'s static job (`pnpm run suppressions` refuses an inline zizmor ignore comment for either, and a tracked file `.gitignore` hides from it; a change to `.github/zizmor.yml` is held by review); the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
-| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; all of REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
+| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10, REL-13 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; all of REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
 | PRD-K3 | REL-09, REL-11 | in part: its release notes (REL-09), and the mark of a breaking change, the deprecation rule and a token's fallback value (REL-11, held by review); the exports paths are PKG-01 of `spec/package.md`, the public classes, the ARIA state selectors and the one-object arguments are `spec/table.md`'s |
-| PRD-A5 | REL-09 | in part: the release statement of the reader runs and the versions recorded per release (the summary's Screen readers section); the runs themselves are A11Y-50 of `spec/table.md`, and their place in the trace is #759 |
+| PRD-A5 | REL-09, REL-13 | in part: the release statement of the reader runs and the versions recorded per release (the summary's Screen readers section, REL-09); no publish before the NVDA jobs passed on the release commit (REL-13); the runs themselves are A11Y-50 of `spec/table.md`, whose place in the trace is #759 |
 | PRD-W10 | REL-12 | in part: the deploy from each stable release tag; the gallery's pages are `spec/site.md`'s (GAL-01 to GAL-07), the Pages settings the owner's |
 | PRD-D5 | REL-09 | in part: the release notes as the changelog and their Upgrade impact section as the upgrade notes (REL-09); `SECURITY.md` (private vulnerability reporting, the support promise) is held by review; that private vulnerability reporting is turned on is a repository setting (`docs/engineering/gates.md`, G13 row S2) |
 

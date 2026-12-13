@@ -1,6 +1,6 @@
-// check-release: the static checks of REL-01, REL-03, REL-05 to REL-07, REL-12 and REL-09's pull-request check of
-// spec/release.md over the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml and
-// release.yml, every other workflow and action, the package manifest's scripts and `.node-version` (all but the other
+// check-release: the static checks of REL-01, REL-03, REL-05 to REL-07, REL-12, REL-13 and REL-09's pull-request check of
+// spec/release.md over the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml,
+// release.yml, windows.yml's push run that REL-13 waits for, every other workflow and action, the package manifest's scripts and `.node-version` (all but the other
 // workflows and actions needed), read with check-supply's YAML reader. The rules read YAML keys; of the shell in `run:`
 // blocks they read only the order of a few command words, without comments (from a `#` that starts a word), so
 // rewording a line passes. Three things are read whole: the publish step, line for line and comments included, because
@@ -24,6 +24,7 @@ const WF = ".github/workflows/";
 const CI = `${WF}ci.yml`;
 const TAG = `${WF}tag.yml`;
 const RELEASE = `${WF}release.yml`;
+const WINDOWS = `${WF}windows.yml`;
 const NODE = ".node-version";
 const MANIFEST = "package.json";
 const isRead = (f: string): boolean =>
@@ -82,6 +83,7 @@ interface View {
   ci: Map_;
   tag: Map_;
   release: Map_;
+  windows: Map_;
   node: string;
   runs: Run[];
   /** Each workflow's jobs: its file, `<file base> <job id>` and the job. */
@@ -115,6 +117,22 @@ const finishRun = (v: View): string =>
   steps(relJob(v, "finish"))
     .map((s) => run(s))
     .join(" ");
+
+/** The Windows workflow's nvda job, and its step that runs the task script. */
+const nvdaJob = (v: View): Map_ => m(m(v.windows.jobs).nvda);
+const taskStep = (v: View): Map_ | undefined =>
+  steps(nvdaJob(v)).find((s) => /\bplaywright test\b/.test(run(s)));
+/** The browsers of the nvda matrix's fallback list (after `||`): the push run's. */
+function pushBrowsers(v: View): unknown[] {
+  const at = /\|\|\s*fromJSON\('(\[[^']*\])'\)\s*\}\}$/.exec(
+    flat(m(m(nvdaJob(v).strategy).matrix).browser),
+  );
+  try {
+    return at ? list(JSON.parse(at[1])) : [];
+  } catch {
+    return [];
+  }
+}
 
 // REL-05: a package manager, and a subcommand of one that changes the registry (yarn's under `yarn npm`)
 const PM = /\b(?:pnpm|pn|pnpx|pnx|npm|npx|yarn|yarnpkg|corepack|bun)\b/i;
@@ -487,6 +505,77 @@ const RULES: Rule[] = [
       );
     },
   ],
+  // ---- REL-13: no publish before NVDA passed on the release commit, whose Windows push run holds those jobs
+  [
+    "REL-13",
+    RELEASE,
+    "the publish job needs the readers job",
+    (v) => list(relJob(v, "publish").needs).includes("readers"),
+  ],
+  [
+    "REL-13",
+    RELEASE,
+    "the readers job and its steps have no if or continue-on-error",
+    (v) => {
+      const j = relJob(v, "readers");
+      const no = (x: Map_): boolean =>
+        !("if" in x) && !("continue-on-error" in x);
+      return "steps" in j && no(j) && steps(j).every(no);
+    },
+  ],
+  [
+    "REL-13",
+    RELEASE,
+    "the readers step reads the Windows workflow's push run on main at the tag's commit and the NVDA jobs of Chrome and Edge in it",
+    (v) =>
+      steps(relJob(v, "readers")).some((s) => {
+        const r = run(s);
+        const browsers = /\bfor browser in ([a-z ]+); do\b/
+          .exec(r)?.[1]
+          .split(" ");
+        return (
+          m(s.env).SHA === "${{ github.sha }}" &&
+          inOrder(
+            r,
+            "actions/workflows/windows.yml/runs?head_sha=$SHA&event=push&branch=main",
+            "actions/runs/$id/jobs",
+          ) &&
+          !!browsers?.includes("chrome") &&
+          browsers.includes("msedge")
+        );
+      }),
+  ],
+  [
+    "REL-13",
+    WINDOWS,
+    "the Windows workflow runs on every push to main: branches [main], no paths",
+    (v) => {
+      const push = m(m(v.windows.on).push);
+      return (
+        keys(push) === "branches" &&
+        JSON.stringify(list(push.branches)) === '["main"]'
+      );
+    },
+  ],
+  [
+    "REL-13",
+    WINDOWS,
+    "the nvda job runs unless only the contrast jobs are asked for, and the push run's browsers hold chrome and msedge",
+    (v) => {
+      const b = pushBrowsers(v);
+      return (
+        cond(nvdaJob(v).if) === "inputs.jobs != 'contrast'" &&
+        b.includes("chrome") &&
+        b.includes("msedge")
+      );
+    },
+  ],
+  [
+    "REL-13",
+    WINDOWS,
+    "the nvda job and its task-script step have no continue-on-error, and that step no if or shell",
+    (v) => !("continue-on-error" in nvdaJob(v)) && plain(taskStep(v)),
+  ],
   // ---- REL-09: every pull request and push to main checks the release summary over its own commits
   [
     "REL-09",
@@ -518,7 +607,7 @@ export function analyse(files: Files): {
       unreadable.push(`${file}: ${"why" in p ? p.why : "not a mapping"}`);
     else docs.set(file, p.doc);
   }
-  for (const f of [CI, TAG, RELEASE, NODE, MANIFEST])
+  for (const f of [CI, TAG, RELEASE, WINDOWS, NODE, MANIFEST])
     if (!files.has(f)) unreadable.push(`${f}: not tracked`);
   let scripts: Map_ = {};
   try {
@@ -559,6 +648,7 @@ export function analyse(files: Files): {
     ci: docs.get(CI)!,
     tag: docs.get(TAG)!,
     release: docs.get(RELEASE)!,
+    windows: docs.get(WINDOWS)!,
     node: files.get(NODE)!,
     runs,
     jobs,
@@ -1273,6 +1363,125 @@ const tableRows = (id: string, table: Table): Row<Files>[] =>
     found,
     plant: bend(file, f), // the manifest is JSON, which the YAML reader reads
   }));
+const W = WINDOWS;
+const readersStep = (d: Map_): Map_ => steps(jobIn(d, "readers"))[0] ?? {};
+const nvdaIn = (d: Map_): Map_ => jobIn(d, "nvda");
+const matrixOf = (d: Map_): Map_ => m(m(nvdaIn(d).strategy).matrix);
+const REL13: Table = [
+  [
+    "the publish job without needs: readers",
+    true,
+    R,
+    (d) => void (jobIn(d, "publish").needs = ["build"]),
+  ],
+  ["no readers job", true, R, (d) => void delete m(d.jobs).readers],
+  [
+    "an if on the readers job",
+    true,
+    R,
+    (d) => void (jobIn(d, "readers").if = "${{ always() }}"),
+  ],
+  [
+    "continue-on-error on the readers step",
+    true,
+    R,
+    (d) => void (readersStep(d)["continue-on-error"] = true),
+  ],
+  [
+    "an if on the readers step",
+    true,
+    R,
+    (d) => void (readersStep(d).if = "false"),
+  ],
+  [
+    "the readers step's SHA from github.ref",
+    true,
+    R,
+    envOf("readers", () => true, "SHA", "${{ github.ref }}"),
+  ],
+  [
+    "the readers step without the push filter",
+    true,
+    R,
+    edit("readers", "&event=push", ""),
+  ],
+  [
+    "the readers step without Edge",
+    true,
+    R,
+    edit("readers", "for browser in chrome msedge", "for browser in chrome"),
+  ],
+  [
+    "the readers step with Firefox added",
+    false,
+    R,
+    edit(
+      "readers",
+      "for browser in chrome msedge",
+      "for browser in firefox chrome msedge",
+    ),
+  ],
+  [
+    "a paths filter on the Windows push",
+    true,
+    W,
+    (d) => void (m(m(d.on).push).paths = ["src/**"]),
+  ],
+  [
+    "the Windows push on another branch",
+    true,
+    W,
+    (d) => void (m(m(d.on).push).branches = ["release"]),
+  ],
+  [
+    "the nvda job only on a dispatch",
+    true,
+    W,
+    (d) => void (nvdaIn(d).if = "github.event_name == 'workflow_dispatch'"),
+  ],
+  [
+    "the nvda job's if in ${{ }}",
+    false,
+    W,
+    (d) => void (nvdaIn(d).if = "${{ inputs.jobs != 'contrast' }}"),
+  ],
+  [
+    "Chrome left out of the push run's browsers",
+    true,
+    W,
+    (d) =>
+      void (matrixOf(d).browser = String(matrixOf(d).browser).replace(
+        /\["chrome", "msedge"\]'\) \}\}$/,
+        `["msedge"]') }}`,
+      )),
+  ],
+  [
+    "Firefox added to the push run's browsers",
+    false,
+    W,
+    (d) =>
+      void (matrixOf(d).browser =
+        `\${{ fromJSON('["firefox", "chrome", "msedge"]') || fromJSON('["firefox", "chrome", "msedge"]') }}`),
+  ],
+  [
+    "continue-on-error on the nvda job",
+    true,
+    W,
+    (d) => void (nvdaIn(d)["continue-on-error"] = true),
+  ],
+  [
+    "continue-on-error on the task-script step",
+    true,
+    W,
+    onStep("nvda", runs("playwright test"), "continue-on-error", true),
+  ],
+  [
+    "an if on the task-script step",
+    true,
+    W,
+    onStep("nvda", runs("playwright test"), "if", "always()"),
+  ],
+];
 const NODE_ROWS: Row<Files>[] = [
   {
     id: "REL-05",
@@ -1299,6 +1508,7 @@ export const ROWS: Row<Files>[] = [
   ...tableRows("REL-06", REL06),
   ...tableRows("REL-07", REL07),
   ...tableRows("REL-12", REL12),
+  ...tableRows("REL-13", REL13),
   ...tableRows("REL-09", REL09),
 ];
 

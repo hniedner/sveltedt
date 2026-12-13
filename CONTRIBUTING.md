@@ -203,12 +203,14 @@ pull request that changes how a gallery example or the table looks redoes them: 
    (Actions, Tag, "Run workflow" on `main`, kind `rehearsal` or `release`). While a release run is open or an earlier
    draft release exists, it releases nothing; once that release is published, a push to `main` with the list still
    at the next version releases the rest (or start the Tag workflow by hand).
-2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; its publish
-   job then waits in the `npm` environment for the owner's approval.
+2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it, and its readers
+   job waits until the Windows workflow's run on the tag's commit has passed its NVDA jobs for Chrome and Edge
+   (`spec/release.md`, REL-13); only then does its publish job wait in the `npm` environment for the owner's approval.
+   A failed NVDA job is re-run in that Windows run, then the readers job; one that no re-run can pass makes a release
+   run that failed for good (below).
 3. The owner reviews the preview of a release (the test site built from the release candidate, with its "New in
    this release" page) only when his review could change something: a decision that is not clear-cut, a fact that
-   needs him, or a tiebreak (PRD-S7); then the approval waits for his acceptance. A minor or major release is approved
-   only once its PRD-A5 checks are green. Approve only a run on the tag the draft release names. To start the
+   needs him, or a tiebreak (PRD-S7); then the approval waits for his acceptance. Approve only a run on the tag the draft release names. To start the
    preview: `git fetch --tags`, a worktree at `v<version>`, `pnpm install --frozen-lockfile`, then
    `node scripts/preview.ts`. It packs the tag's
    sources (with the repository's version field, not the release run's tarball), builds the site against that
@@ -224,7 +226,7 @@ pull request that changes how a gallery example or the table looks redoes them: 
 A declined release is **rejected** in the environment, never left waiting, and its draft is deleted
 (`gh release delete v<version>`, which keeps the tag). Its tag stays (`v*` tags can be neither moved nor deleted),
 and its changes go into the next release's notes under the next free version. A release run that failed for good
-(say, a package check finding) is handled the same way: delete its draft, fix, and the next release takes its
+(say, a package check finding, or NVDA failing on the tag's commit) is handled the same way: delete its draft, fix, and the next release takes its
 changes. If a run stops after the tag was
 created, re-run the Tag job while `main` is still at that commit (it resumes the tag), or start the release by hand:
 `gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on
