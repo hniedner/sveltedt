@@ -2,8 +2,9 @@
   // The tabs pattern of the ARIA Authoring Practices with automatic activation (spec/site.md, section 14): the selected
   // tab alone is in the tab sequence; the arrows, Home and End select and focus a tab. Each panel, focusable as the
   // scroller of its text, holds "Copy" and its status above the text, shown as text in a pre; a highlighted tab
-  // (highlight.ts) has tokens, each shown as text in a span with its class (a line break has none), its text theirs
-  // joined.
+  // (highlight.ts, exchange.ts) has tokens, each shown as text in a span with its class (a line break has none), its
+  // text theirs joined. A hidden panel holds its text plain: a 1000-row response is some 30,000 spans, which would
+  // slow every exchange behind a tab nobody looks at (MEASURED: a sort 2.5x slower).
   import { tick } from "svelte";
 
   type Tab = { readonly id: string; readonly label: string } & (
@@ -96,8 +97,8 @@
     </div>
     <!-- No space between the tags: Prettier breaks lines inside a tag only, where they are not text -->
     <pre
-      class="code">{#if "tokens" in tab}{#each tab.tokens as [text, name], t (t)}{#if name}<span
+      class="code">{#if "tokens" in tab && i === selected}{#each tab.tokens as [text, name], t (t)}{#if name}<span
               class={name}>{text}</span
-            >{:else}{text}{/if}{/each}{:else}{tab.text}{/if}</pre>
+            >{:else}{text}{/if}{/each}{:else}{textOf(tab)}{/if}</pre>
   </div>
 {/each}

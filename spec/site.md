@@ -1657,7 +1657,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - Layer: unit.
 - Traces: PRD-W3.
 
-## 14. The gallery (GAL, #596, #597, #792, #598, #599, #600, #601, #871, #879)
+## 14. The gallery (GAL, #596, #597, #792, #598, #599, #600, #601, #871, #879, #937)
 
 - "The gallery" is the public site's examples gallery (PRD-W10): the pages under `site/gallery/`, built by their own
   Vite configuration, `site/gallery/vite.config.ts`, into the build folder's `gallery/` folder. The site's build runs
@@ -1675,10 +1675,10 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 - "A gallery page" is an `.html` file of the build folder's `gallery/` folder.
 - Part one: the gallery's build and its index page (GAL-01). Part two: the static data mode, the page frame and the
   staff example (GAL-02 to GAL-07). Part three: the plain CSS page (GAL-08 to GAL-10), the scheme switch (GAL-11, #792),
-  the Tailwind 4 page (GAL-12, GAL-13, #598), the shadcn-svelte page (GAL-14, GAL-15, #599), the daisyUI page
-  (GAL-16, GAL-17, #600) and the Bootstrap 5.3 page (GAL-18, GAL-19, #601). Part four: the entry page and the frame's
-  centring (GAL-20 to GAL-22, #871). Part five: the highlighted source and "Copy" (GAL-23 to GAL-26, #879). The
-  deploy comes with #681.
+  the Tailwind 4 page (GAL-12, GAL-13, #598), the shadcn-svelte page (GAL-14, GAL-15, #599), the daisyUI page (GAL-16,
+  GAL-17, #600) and the Bootstrap 5.3 page (GAL-18, GAL-19, #601). Part four: the entry page and the frame's centring
+  (GAL-20 to GAL-22, #871). Part five: the highlighted source and "Copy" (GAL-23 to GAL-26, #879). Part six: the way
+  back and the staff page's "Request" and "Response" tabs (GAL-27, GAL-28, #937). The deploy comes with #681.
 - "The static data mode" is `createStaticSend(record)` of `site/src/static-send.ts`: it returns a `send` for
   `createConnection` (bracketed form) that answers each request in the browser with `answerPeople` (section 7), so the
   handler a page shows is the one that answers, and sends no network request. It passes each exchange to `record`
@@ -1693,15 +1693,22 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   `{ limit: 10, sort: [{ id: "name", direction: "asc" }] }`, and renders `DataTable` (caption "Staff", region "Staff
   table", row id `id`) with the helper's props, the columns of the example page (section 12) with search, `PageSize`
   (`sizes` 10, 100 and 1000) as the table's `actions` snippet and `Pagination` ("Staff pages") after the table.
-- "The staff page" is the gallery's `staff.html`, titled "SvelteDT stylesheet: SvelteDT examples": under the heading
-  "SvelteDT stylesheet" (`h1`, the name of its styling stack: the package's stylesheet with the example token set) and a
-  link "All examples" to `index.html`, the staff example given the static data mode's `send`, then the heading "Source"
-  (`h2`), which names a tab list of three tabs, in this order: "Component" (the text of `StaffExample.svelte`), "Server
-  handler" (the text of `site/src/people.ts`) and "Request and response" (the last exchange: the request's parameters,
-  decoded, one `key=value` per line; an empty line; "Status" and the status; for 200, the body as JSON indented by two
-  spaces). A panel shows its text as text (never as markup) in a `pre` under a button "Copy" (GAL-26); the panel,
-  which is focusable, scrolls the text under "Copy", which stays at its top. The files' texts come from the build, so
-  a tab cannot drift from its file.
+- "The staff page" is the gallery's `staff.html`, titled "SvelteDT stylesheet: SvelteDT examples": after the way back
+  and the scheme switch, under the heading "SvelteDT stylesheet" (`h1`, the name of its styling stack: the package's
+  stylesheet with the example token set), the staff example given the static data mode's `send`, then the heading
+  "Source" (`h2`), which names a tab list of four tabs, in this order: "Component" (the text of `StaffExample.svelte`),
+  "Server handler" (the text of `site/src/people.ts`), "Request" (the last exchange's request as one JSON object: each
+  parameter's decoded name a key and its decoded value a string, as the server receives them, in the order sent,
+  indented by two spaces; the bracketed form sends each name once and none is a bare number, which a JSON object would
+  move first) and "Response" (the last exchange's answer: "Status" and the status on one line, and for 200 the body as
+  JSON indented by two spaces on the lines after it); before the first exchange "Request" reads "No request yet." and
+  "Response" "No response yet.". A panel shows its text as text (never as markup) in a `pre` under a button "Copy"
+  (GAL-26); the panel, which is focusable, scrolls the text under "Copy", which stays at its top. The files' texts come
+  from the build, so a tab cannot drift from its file.
+- "The way back" is a paragraph at the start of each example page's `main` (the staff page and the five styling
+  examples), before the scheme switch and the heading, holding one link "All examples" to `index.html`: an arrow "←"
+  before its words, hidden from assistive technology, so the link's name stays "All examples"; the gallery's frame
+  sets it in bold, the same on every page.
 - "The tabs" follow the ARIA Authoring Practices' tabs pattern with automatic activation (FETCHED 2026-12-08,
   https://www.w3.org/WAI/ARIA/apg/patterns/tabs/): the selected tab alone is in the tab sequence, Right and Left
   arrows select the next and previous tab (wrapping), Home and End the first and last; each tab has `aria-selected`
@@ -1728,25 +1735,33 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   when an example changes how it looks. A tile shows the preview of the scheme in effect. Vite bundles them as files,
   never inlined as `data:` URLs, which the strict policy refuses.
 - "The highlighted source" is a tab's text coloured at build time: the "Stylesheet" (CSS), "Component" (Svelte) and
-  "Server handler" (TypeScript) tabs of every example page; "Request and response" stays plain. The gallery's build
-  reads each file through a `?highlight` import (`site/gallery/highlight.ts`), which Shiki (a development dependency
-  of the site, decision 022) splits into tokens; the page renders each token as a `span` with a class, as text, and the
-  classes' colours come from a stylesheet, since `style-src 'self'` refuses a `style` attribute. A page ships no
-  highlighter and no grammar. The code paints the themes' own surface, GitHub's "light default" in the light scheme
-  and "dark default" in the dark one, chosen by the styling examples' two conditions (`prefers-color-scheme: dark`
-  unless `data-scheme` is `light`, and `data-scheme="dark"`).
+  "Server handler" (TypeScript) tabs of every example page. The gallery's build reads each file through a `?highlight`
+  import (`site/gallery/highlight.ts`), which Shiki (a development dependency of the site, decision 022) splits into
+  tokens; the page renders each token as a `span` with a class, as text, and the classes' colours come from a
+  stylesheet, since `style-src 'self'` refuses a `style` attribute. The code paints the themes' own surface, GitHub's
+  "light default" in the light scheme and "dark default" in the dark one, chosen by the styling examples' two
+  conditions (`prefers-color-scheme: dark` unless `data-scheme` is `light`, and `data-scheme="dark"`).
+- "The highlighted exchange" is the staff page's "Request" and "Response" tabs, coloured in the browser, since their
+  text is made there: the page's own few lines (`site/gallery/exchange.ts`, no grammar and no highlighter) split the
+  text into tokens, and the page renders them as it renders the build's (a `span` with a class, its text as text, never
+  `{@html}`). Both show JSON: in each, each key, each string, each number, `true`, `false` and `null`, and each brace,
+  bracket, colon and comma is a token, and in "Response" the status too; white space is none. The classes take the
+  colours GitHub's two themes give those kinds in JSON (a key, a string, a number, and the code's own colour for the
+  punctuation), on the same surface. A page ships no Shiki and no grammar. A highlighted tab shows its tokens while it
+  is selected and its text plain while hidden: a response of 1000 rows is some 30,000 tokens, which behind a hidden tab
+  made a sort 2.5 times slower (MEASURED 2026-12-13, Chromium and Firefox).
 - The gallery's frame (`gallery.css`) centres each page's `main` in the window and paints the page a tint of its
   `--sdt-surface` toward its `--sdt-text`, so the table and the entry page's tiles stand out from it in either scheme.
   A styling example's stylesheet paints its own page in its library's terms, a step off the card the table stands on.
-- "The plain CSS page" is the gallery's `plain.html`, the first of PRD-W10's styling examples (#597): under the heading
-  "Plain CSS" (`h1`) and a link "All examples" to `index.html`, the staff example given the static data mode's `send`,
-  in a card of the page's own markup, then the heading "Source" (`h2`), which names a tab list of three tabs, in this
+- "The plain CSS page" is the gallery's `plain.html`, the first of PRD-W10's styling examples (#597): after the way back
+  and the scheme switch, under the heading "Plain CSS" (`h1`), the staff example given the static data mode's `send`, in
+  a card of the page's own markup, then the heading "Source" (`h2`), which names a tab list of three tabs, in this
   order: "Stylesheet" (the text of `site/gallery/plain.css`), "Component" and "Server handler" (as on the staff page).
   The page loads the package's stylesheet, the gallery's frame (`gallery.css`) and `plain.css`, no other styling.
-  `plain.css` gives the tokens a light set and, under `prefers-color-scheme: dark` unless `data-scheme` is `light`,
-  and under `data-scheme="dark"`, a dark set with `color-scheme: dark`, so the page follows the user's scheme and the
-  scheme switch; its selectors name the public classes, the state attributes and the controls' selectors of the
-  styling guide (`docs/styling.md`, "Classes"), and elements of the page's own markup.
+  `plain.css` gives the tokens a light set and, under `prefers-color-scheme: dark` unless `data-scheme` is `light`, and
+  under `data-scheme="dark"`, a dark set with `color-scheme: dark`, so the page follows the user's scheme and the scheme
+  switch; its selectors name the public classes, the state attributes and the controls' selectors of the styling guide
+  (`docs/styling.md`, "Classes"), and elements of the page's own markup.
 - "The Tailwind 4 page" is the gallery's `tailwind.html`, the second styling example (#598): laid out as the plain CSS
   page, under the heading "Tailwind 4", with `TailwindExample.svelte` in place of the staff example and its card, and
   the tabs "Stylesheet" (the text of `site/gallery/tailwind.css`), "Component" (the text of `TailwindExample.svelte`)
@@ -1830,20 +1845,23 @@ and `site/src/people.ts`.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10.
 
-**GAL-04** The "Request and response" tab MUST show the last exchange.
-- Example: press "Salary" in the table's header, then select "Request and response": the panel holds the lines
-  `order[0][column]=5` and `order[0][dir]=asc`, a line `draw=` with the draw of that request, "Status 200", and a
-  body whose `"draw"` is that number and whose first row's `"salary"` is the table's first Salary amount.
+**GAL-04** The "Request" and "Response" tabs MUST show the last exchange.
+- Example: on `/gallery/staff.html`, press "Salary" in the table's header: "Request" holds one JSON object whose
+  `"order[0][column]"` is `"5"` and `"order[0][dir]"` `"asc"`; "Response" holds the line "Status 200", then a body
+  whose `"draw"` is the request's and whose first row's `"salary"` is the table's first Salary amount. Their colours
+  are GAL-24's and their copy GAL-26's.
   - Break that turns it red: `record` called before the first request only.
-- Reason: the protocol a server must speak is shown by the request it receives and the answer it gives.
+  - Break that turns it red: the body in "Request".
+- Reason: the protocol a server must speak is shown by the request it receives and the answer it gives, each in a tab
+  of its own (#937).
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10.
 
 **GAL-05** The tabs MUST follow the tabs pattern.
-- Example: Tab from the pager's last button reaches "Component" (selected, `tabindex` 0, the others -1);
-  Right selects "Server handler" and shows its panel only; End selects "Request and response"; Right wraps to
-  "Component"; Left wraps to "Request and response"; Home selects "Component"; Tab from the selected tab focuses its
-  panel, and Tab again its "Copy". Each tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
+- Example: Tab from the pager's last button reaches "Component" (selected, `tabindex` 0, the others -1); Right selects
+  "Server handler" and shows its panel only; End selects "Response"; Right wraps to "Component"; Left wraps to
+  "Response"; Home selects "Component"; Tab from the selected tab focuses its panel, and Tab again its "Copy". Each
+  tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
   - Break that turns it red: every tab with `tabindex` 0.
 - Reason: a visitor on the keyboard reaches the source the same way as with a mouse (PRD-A1).
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -2048,7 +2066,7 @@ no axe violation and no policy violation.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10.
 
-**GAL-23** No script of the gallery's folder MAY hold a highlighter or a grammar.
+**GAL-23** No script of the gallery's folder MAY hold Shiki or a grammar.
 - Examples (the test runs every row; a grammar is a script holding the word `scopeName`, which every TextMate grammar
   names itself by, and Shiki a script holding `ShikiError`, its error's name, both kept by minification; the canaries
   are planted in a copy of the built folder and must be found):
@@ -2057,17 +2075,20 @@ no axe violation and no policy violation.
   |---|---|
   | the gallery as built | passes |
   | a file `canary.js` holding `"scopeName":"source.css"` | found: a grammar |
-  | a file `canary.js` holding `name = "ShikiError"` | found: a highlighter |
+  | a file `canary.js` holding `name = "ShikiError"` | found: Shiki |
 
   Break that turns it red: a page importing `shiki` instead of a `?highlight` module.
-- Reason: highlighting is a build step (#879); a grammar in the page would cost every visitor its size for a
-  colouring that never changes.
+- Reason: highlighting the source is a build step (#879); a grammar in the page would cost every visitor its size for
+  a colouring that never changes. The highlighted exchange's few lines (about 0.3 kB compressed, against Shiki's
+  run-time core with a JSON grammar at about 69 kB, MEASURED 2026-12-13 with Vite's minifier) are no grammar: JSON
+  from `JSON.stringify` needs none (#937).
 - Layer: static check (vitest, Node, over the real build folder), in `site/gallery.test.ts` beside GAL-01's.
 - Traces: PRD-W10.
 
 **GAL-24** Each highlighted tab of each example page MUST show its code in at least three token colours, each at
 least 4.5:1 against the code's surface, on the surface of the scheme in effect.
-- Examples (the test runs every row, on the staff page and the five styling examples, each highlighted tab; "light"
+- Examples (the test runs every row, on the staff page and the five styling examples, each highlighted tab, the
+  staff page's "Request" and "Response" after the first answer among them; "light"
   and "dark" are the `pre`'s computed background, of relative luminance above 0.5 or below 0.1; each distinct token
   colour is compared with that background, unrounded):
 
@@ -2107,7 +2128,7 @@ not.
   | The clipboard, then | A press on "Copy" in | The written text | The status |
   |---|---|---|---|
   | `writeText` recorded by the page (every engine) | "Component" | `StaffExample.svelte`'s text, read from disk | "Copied" |
-  | the same | "Request and response", after the first answer | the panel's text | "Copied" |
+  | the same | "Response", after the first answer | the panel's text | "Copied" |
   | the real clipboard, write and read granted (Chromium) | "Server handler" | `people.ts`'s text, read back | "Copied" |
   | `writeText` rejecting (every engine) | "Component" | none | "Copy failed: the browser refused the clipboard" |
   | `navigator.clipboard` missing (every engine) | "Component" | none | the same |
@@ -2124,6 +2145,36 @@ not.
   kind of limit); the other engines' rows record the call.
 - Layer: real browser, in Chromium, Firefox and WebKit; the real clipboard in Chromium.
 - Traces: PRD-W10, PRD-A1.
+
+**GAL-27** Each example page MUST show the way back before its heading.
+- Example: on each of `staff.html`, `plain.html`, `tailwind.html`, `shadcn.html`, `daisyui.html` and `bootstrap.html`
+  under `/gallery/`, the `main`'s first link, which the first Tab reaches, is named "All examples", links to
+  `index.html` and reads "← All examples"; its bottom is at or above the `h1`'s top, and its computed `font-weight` is
+  600 or more.
+
+  - Break that turns it red: the link left as a paragraph under the heading.
+- Reason: the owner found the way back easy to miss under the heading (#937); a visitor looks for it at the top, as
+  on most sites with an index of examples.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10, PRD-A1.
+
+**GAL-28** The highlighted exchange's tokens MUST join to the tab's text and give each kind its own class.
+- Examples (the test runs every row on the module's functions, which take the request's query string, or the status
+  and the body as the static data mode records them; "kinds" are each token's class; the punctuation's tokens, of
+  their own class, and the white space, of none, are not listed):
+
+  | Input | Tokens, as text and kind |
+  |---|---|
+  | the request `order%5B0%5D%5Bdir%5D=asc&draw=1&q=a%20b%22` | an object on five lines, indented by two spaces, in that order: `"order[0][dir]"`, `"draw"` and `"q"` keys, `"asc"`, `"1"` and `"a b\""` strings |
+  | the status 400 | `Status `, `400` number, and no body |
+  | the status 200 and the body `{ "draw": 3, "data": [{ "name": "Aiko \"A\"", "ok": true, "x": null, "n": -1.5, "e": 1e21, "a:b": "c: d" }] }` | `Status `, `200` number, then the body indented by two spaces with `"draw"`, `"data"`, `"name"`, `"ok"`, `"x"`, `"n"`, `"e"` and `"a:b"` keys, `"Aiko \"A\""` and `"c: d"` strings, `3`, `true`, `null`, `-1.5` and `1e+21` numbers |
+
+  In every row the tokens' texts, joined, equal the tab's text.
+  - Break that turns it red: a key told from a string by a colon anywhere in it (`"c: d"` reads as a key).
+- Reason: "Copy" copies the text rebuilt from the tokens (GAL-26), so a token may not drop or add a character; the
+  colours must follow JSON's kinds, as the source tabs' follow their grammars.
+- Layer: unit (vitest, Node), in `site/gallery/exchange.test.ts`.
+- Traces: PRD-W10.
 
 ## 15. The documentation pages (SITEDOC, #924)
 
@@ -2352,6 +2403,8 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | GAL-24 | PRD-W10, PRD-A1, PRD-S1 |
 | GAL-25 | PRD-W10, PRD-A1 |
 | GAL-26 | PRD-W10, PRD-A1 |
+| GAL-27 | PRD-W10, PRD-A1 |
+| GAL-28 | PRD-W10 |
 | SITEDOC-01 | PRD-W10, PRD-S1 |
 | SITEDOC-02 | PRD-W10, PRD-S1 |
 | SITEDOC-03 | PRD-W10 |
@@ -2364,7 +2417,7 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
-| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25, GAL-26, SITEDOC-01, SITEDOC-02, SITEDOC-03, SITEDOC-04, SITEDOC-05 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its three tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews, the highlighted source and "Copy", the documentation pages; the deploy is `spec/release.md`'s REL-12 |
+| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25, GAL-26, GAL-27, GAL-28, SITEDOC-01, SITEDOC-02, SITEDOC-03, SITEDOC-04, SITEDOC-05 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its four tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews, the highlighted source and exchange, "Copy", the way back and the documentation pages; the deploy is `spec/release.md`'s REL-12 |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, SITEDOC-01, SITEDOC-02, SITEDOC-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
@@ -2378,7 +2431,7 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, GAL-25, GAL-26, SITEDOC-04 | in part: the example page, the gallery's pages and the documentation pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, the highlighted source's tokens at 4.5:1 in both schemes and under forced colours, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
+| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, GAL-25, GAL-26, GAL-27, SITEDOC-04 | in part: the example page, the gallery's pages and the documentation pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, the highlighted source's tokens at 4.5:1 in both schemes and under forced colours, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 | PRD-K3 | GAL-10 | in part: the plain CSS example names only the public classes; the public surface itself is `spec/table.md`'s and `spec/package.md`'s |

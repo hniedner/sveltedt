@@ -19,9 +19,11 @@
 </script>
 
 <main>
+  <p class="back">
+    <a href="index.html"><span aria-hidden="true">←</span> All examples</a>
+  </p>
   <SchemeSwitch />
   <h1>Bootstrap 5.3</h1>
-  <p><a href="index.html">All examples</a></p>
   <div class="card">
     <StaffExample {send} />
   </div>

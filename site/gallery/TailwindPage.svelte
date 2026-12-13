@@ -18,9 +18,11 @@
 </script>
 
 <main>
+  <p class="back">
+    <a href="index.html"><span aria-hidden="true">←</span> All examples</a>
+  </p>
   <SchemeSwitch />
   <h1>Tailwind 4</h1>
-  <p><a href="index.html">All examples</a></p>
   <TailwindExample {send} />
   <h2 id="source">Source</h2>
   <Tabs labelledby="source" {tabs} />
