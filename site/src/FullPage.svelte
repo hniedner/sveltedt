@@ -78,6 +78,8 @@
       label: "Date",
       value: ({ row }) => row.date,
       sortable: ["asc", "desc"],
+      // The footer row (FULL-12): every date of the list is in April 2026, so it holds on every page, sort and filter
+      footer: "April 2026",
     },
   ];
   // The initial query is read once, at creation: the page's props come from the URL and do not change after the mount
@@ -101,9 +103,26 @@
     isSelected: ({ row }: { row: FullRow }) => selected.has(row.id),
     name: ({ row }: { row: FullRow }) => `Select ${row.id}`,
   };
-  function onselectrow({ rowId, selected: on }: DataTableSelectRowEvent): void {
-    if (on) selected.add(rowId);
-    else selected.delete(rowId);
+  // The anchor of a Shift range (FULL-10): the row whose box was pressed last, with or without Shift. A Shift press
+  // gives every row shown from the anchor to the pressed row the pressed box's next state; with no anchor, or one not
+  // shown, it changes the pressed row only
+  let anchor: string | number | undefined;
+  function onselectrow({
+    rowId,
+    selected: on,
+    range,
+  }: DataTableSelectRowEvent): void {
+    const ids: (string | number)[] = source.table.rows.map((row) => row.id);
+    const from = range && anchor !== undefined ? ids.indexOf(anchor) : -1;
+    const to = ids.indexOf(rowId);
+    const span =
+      from === -1
+        ? [rowId]
+        : ids.slice(Math.min(from, to), Math.max(from, to) + 1);
+    for (const id of span)
+      if (on) selected.add(id);
+      else selected.delete(id);
+    anchor = rowId;
   }
   // The header box selects or clears the rows on the page
   function onselectpage(on: boolean): void {
@@ -111,6 +130,18 @@
       if (on) selected.add(row.id);
       else selected.delete(row.id);
   }
+  // The class rules (FULL-11): the Oak rows in italics, the Date cells of 1 to 7 April underlined; neither changes a
+  // colour or a line box
+  const rowClass = ({ row }: { row: FullRow }): string | undefined =>
+    row.name === "Oak" ? "italic" : undefined;
+  const cellClass = ({
+    row,
+    column,
+  }: {
+    row: FullRow;
+    column: DataTableColumn<FullRow>;
+  }): string | undefined =>
+    column.id === "date" && row.date <= "2026-04-07" ? "underline" : undefined;
   const detailName = ({ row }: { row: FullRow }): string =>
     `Details for ${row.id}`;
 
@@ -162,6 +193,8 @@
         (next: DataTableColumnState) => (columnState = next),
       )}
       {selection}
+      {rowClass}
+      {cellClass}
       onselectrow={logged("onselectrow", onselectrow)}
       onselectpage={logged("onselectpage", onselectpage)}
       {detail}
