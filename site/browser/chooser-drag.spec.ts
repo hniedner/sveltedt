@@ -579,7 +579,10 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     await drag.release();
   });
 
-  test("?many=30, Name's grip over Code's entry, the wheel scrolls the chooser: the mark follows the pointer", async ({
+  // The chooser is scrolled by script, not by the wheel: in CI's branded Chrome a wheel during the drag left the chooser
+  // unscrolled for 5 s in 2 of 3 runs (#899), in the browser's input path (the component handles no wheel event and
+  // prevents no wheel default); the component's side is its `scroll` listener, which any scroll reaches
+  test("?many=30, Name's grip over Code's entry, the chooser scrolls by 200 px: the mark follows the pointer", async ({
     page,
   }) => {
     await open(page, "/columns.html?many=30");
@@ -587,10 +590,13 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     const at = await centreOf(entryOf(page, "Code"));
     await drag.moveTo(at);
     await expect(entryOf(page, "Code")).toHaveClass(/sdt-drop-end/);
-    await page.mouse.wheel(0, 200);
-    await expect
-      .poll(() => chooser(page).evaluate((dialog) => dialog.scrollTop))
-      .toBeGreaterThan(0);
+    expect(
+      await chooser(page).evaluate((dialog) => {
+        dialog.scrollBy({ top: 200, behavior: "instant" });
+        return dialog.scrollTop;
+      }),
+      "could not check: the chooser did not scroll",
+    ).toBeGreaterThan(0);
     // The entry under the still pointer now, read in the page
     const under = () =>
       page.evaluate(
