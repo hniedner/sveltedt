@@ -249,6 +249,8 @@ names the region by its caption, and its update of 5 October 2026 says a focusab
 
 ## Documentation
 
+- [The documentation site](https://hniedner.github.io/sveltedt/docs/index.html): this README, the guides and the API
+  reference as web pages beside the examples, from the same release.
 - [The API reference](docs/api/README.md): every export, prop and type, generated from the package's types.
 - [The styling guide](docs/styling.md): import and theme it, with the tokens, their contrast pairs and the public
   classes.
