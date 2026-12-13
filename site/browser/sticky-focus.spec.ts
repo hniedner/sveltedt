@@ -78,10 +78,18 @@ const frames = (page: Page, smooth = false) =>
     }
   }, smooth);
 
-// "A key press, then focused": Shift, the control focused by script (it then matches `:focus-visible`), two frames
-async function keyFocus(page: Page, control: Locator): Promise<void> {
+// "A key press, then focused": Shift, the control focused by script (it then matches `:focus-visible`), two frames.
+// `preventScroll` keeps the browser's own focus scroll out, so only the component's scroll moves the control
+async function keyFocus(
+  page: Page,
+  control: Locator,
+  preventScroll = false,
+): Promise<void> {
   await page.keyboard.press("Shift");
-  await control.focus();
+  await control.evaluate(
+    (el: HTMLElement, preventScroll) => el.focus({ preventScroll }),
+    preventScroll,
+  );
   await expect(control).toBeFocused();
   expect(await control.evaluate((el) => el.matches(":focus-visible"))).toBe(
     true,
@@ -674,7 +682,11 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         "could not check: the link must lie past the inner end",
       ).toBeGreaterThan(1);
       expect(first.end, "could not check: no room").toBeLessThan(first.start);
-      await keyFocus(page, link);
+      // WebKit's own focus scroll reveals a partly clipped link with its focus ring and whole-pixel offsets, about
+      // 1.4 px past the least distance on Linux, and races the component's frame; Chromium and Firefox leave it to
+      // the component. With preventScroll every engine measures the component's scroll (WebKit truncates it to a
+      // whole pixel, under 1 px)
+      await keyFocus(page, link, true);
       expect(Math.abs((await gaps()).end)).toBeLessThan(1);
     });
 
