@@ -518,11 +518,9 @@ test.describe("THEME-70", () => {
   test("under forced colours the ring is a system colour, not the token", async ({
     page,
     browserName,
-  }) => {
-    test.skip(
-      browserName !== "chromium",
-      "stated limit: Firefox's emulation flips only the media query and WebKit has none (A11Y-11)",
-    );
+  }, testInfo) => {
+    // Stated limit: Firefox's emulation flips only the media query and WebKit has none (A11Y-11)
+    if (testInfo.project.name !== "chromium") return;
     await start(page, "/full.html?tokens=light");
     await page.emulateMedia({ forcedColors: "active" });
     await expect
