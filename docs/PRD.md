@@ -132,6 +132,8 @@
   prevails"), agreed with the advisor: PRD-S7's releases start from a release pull request that sets the release
   list's version to the next version; shipped changes accumulate on `main` until then (#864).
   Amended on the owner's decision of 2026-12-11: section 7 lists svelte-datatables-net, as measured that day.
+  Amended on 2026-12-12, carrying out the call on #461 agreed with the advisor: PRD-B33's state is loaded with the
+  first page and saved by the application, the connection helper takes no part, and the sort is not saved (#461).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -659,12 +661,15 @@ Reordering columns is made easier than in the first columns release (PRD-B11).
 
 #### PRD-B33
 
-The column state, both the order of the columns (PRD-B11) and the hidden columns (PRD-B10), can be saved on the server,
-and the sort with it if that adds no complexity. Users get what DataTables' `stateSave` (with `stateLoadCallback` and
-`stateSaveCallback`) keeps for these, and more where SvelteDT does better. How the connection helper (PRD-B20) loads
-and saves the state is settled in its spec, and a first page loaded on the server keeps working. The component still
-stores no preferences (section 2): it passes the state on, and the application's server keeps it; a saved state that
-no longer fits the given columns is normalised as any given column state is.
+The column state, both the order of the columns (PRD-B11) and the hidden columns (PRD-B10), can be saved on the server.
+Users get what DataTables' `stateSave` (with `stateLoadCallback` and `stateSaveCallback`) keeps for these, and more
+where SvelteDT does better. The application loads the saved state with the first page, so a first page loaded on the
+server shows it, and saves it from `oncolumnstate`; the connection helper (PRD-B20) takes no part, and its requests do
+not change with the state. The sort is not saved: it would add complexity, as "Reset table" restores the initial sort,
+so a saved sort restored there would become the one Reset brings back; the query in the page's address keeps it instead.
+The component still stores no preferences (section 2): it passes the state on, and the application's server keeps it; a
+saved state that no longer fits the given columns is normalised as any given column state is. The guide shows how
+(`docs/guides/connect-a-server.md`).
 
 - **Reason:** "We should save the column state - both order and hidden columns - if we can also sort but only without
   overcomplicating things. We should meet the expectations that users have from datatables (but we can be better in
