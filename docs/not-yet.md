@@ -26,12 +26,19 @@ Planned, in this order:
 
 Not yet scheduled:
 
+- **Accessibility proofs held in part** (PRD-A11, PRD-A12): the clipping check of the zoom, 320 px and spacing views
+  tests overlap between controls only, and the browser check of computed colours covers the surface, the stripe and the
+  hover surface but not the other surfaces. SvelteDT claims that axe finds no serious or critical violation in
+  Chromium, Firefox and WebKit, not that every WCAG 2.2 AA criterion is proved.
+- **The full page's remaining duties** (PRD-W6): the full page has selection, the column chooser, reordering, resizing,
+  a sticky leading column and child rows; a Shift range worked out by the page, a link and a menu in a cell snippet,
+  the `criteria` and actions snippets, a `rowClass` and a `cellClass` rule and a footer row are not on it yet.
 - **The default words and the CSS names in the API report** (PRD-K1): the [API reference](api/README.md) is the
   report of the exported types and fails CI on an unreviewed change; the default-word map, the stylesheet's `--sdt-*`
   names and the public classes are not in it yet.
 - **A public documentation site** (PRD-W10) on GitHub Pages; until then the documents live in this repository.
 
-After the 1.0 release (decided in [#611]):
+After the 1.0 release (placed there in [#611]):
 
 - **Further screen readers and touch** (PRD-A13, PRD-A14, PRD-E2, each a should): the task script with JAWS and Chrome,
   with VoiceOver on iOS and with TalkBack on Android, and touch in emulated iOS Safari and Android Chrome.
@@ -42,11 +49,14 @@ Not planned (owner's decisions; each may follow if adopters ask):
   snippets, and the application places the pager.
 - **An advanced-search builder** (conditions combined with and/or): it stays the application's (PRD section 5.2),
   shown in the `panels` snippet; a separate optional component may follow.
-- **Tests in the floor versions and in real Safari** (PRD-E1): the browser tests run in Playwright's Chromium, Firefox
-  and WebKit at the lockfile's versions, in the stable Google Chrome and in WebKit on macOS; Chrome and Edge 114,
-  Firefox 128 and Safari 17 are covered only by static checks of the JavaScript APIs and the stylesheet, and WebKit
-  stands for Safari, which Playwright cannot drive ([What SvelteDT does](features.md) says the same).
+- **Tests in the floor versions and in real Safari** (PRD-E1, decided in [#181]): the browser tests run in
+  Playwright's Chromium, Firefox and WebKit at the lockfile's versions, in the stable Google Chrome and in WebKit on
+  macOS; Chrome and Edge 114, Firefox 128 and Safari 17 are covered only by static checks of the JavaScript APIs and
+  the stylesheet, and WebKit stands for Safari, which Playwright cannot drive ([What SvelteDT does](features.md) says
+  the same). Runs in the floor versions may follow if adopters ask; real Safari cannot while Playwright cannot drive
+  it.
 
+[#181]: https://github.com/hniedner/sveltedt/issues/181
 [#248]: https://github.com/hniedner/sveltedt/issues/248
 [#250]: https://github.com/hniedner/sveltedt/issues/250
 [#252]: https://github.com/hniedner/sveltedt/issues/252
