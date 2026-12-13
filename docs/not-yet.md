@@ -34,6 +34,9 @@ Not yet scheduled:
   worked out by the page, the column chooser, reordering, resizing, a sticky leading column, child rows, a `rowClass`
   and a `cellClass` rule and a footer row; the `criteria` and actions snippets ([#932]) and a link and a menu in a
   cell snippet ([#933]) are not on it yet.
+- **An accessibility statement** (PRD-D3, [#935]): no document states the claim, the criteria proved so far, what
+  the application must supply, the policy allowance for SvelteKit's route announcer and the known limits in one
+  place; they are spread over the [product requirements](PRD.md), the README and the [styling guide](styling.md).
 - **A public documentation site** (PRD-W10, [#924]): the gallery is on GitHub Pages; the documents live in this
   repository until they join it.
 
@@ -72,3 +75,4 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#924]: https://github.com/hniedner/sveltedt/issues/924
 [#932]: https://github.com/hniedner/sveltedt/issues/932
 [#933]: https://github.com/hniedner/sveltedt/issues/933
+[#935]: https://github.com/hniedner/sveltedt/issues/935
