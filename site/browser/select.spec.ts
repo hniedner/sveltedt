@@ -427,7 +427,7 @@ const detailsHead = (page: Page) =>
 // its own to fit
 const spilled = async (page: Page, selector: string) => {
   // A key press first, so a control focused by script matches :focus-visible
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift");
   return page.getByRole("table").evaluate((table, sel) => {
     const out: string[] = [];
     const controls = table.querySelectorAll<HTMLElement>(sel);

@@ -1,7 +1,13 @@
 // THEME-70 (spec/table.md section 18): the component's own focus ring. Each view of the statement's table walks the
 // component's Tab stops with A11Y-45's walk (tab-walk.ts), opens each dialog in turn, and reads the ring of every stop;
 // the elements only script can focus (the region, the table, a grip, the skip link's target) are read the same way.
-import { expect, test, type ElementHandle, type Page } from "./fixture.ts";
+import {
+  expect,
+  test,
+  type ElementHandle,
+  type Locator,
+  type Page,
+} from "./fixture.ts";
 import { more } from "./columns-page.ts";
 import { channels, computed, contrast } from "./colours.ts";
 import { tabKey } from "./reads.ts";
@@ -10,6 +16,30 @@ import { walk, type Each } from "./tab-walk.ts";
 // THEME-70's elements, as the stylesheet's rule names them
 const OWN =
   ".sdt-button, .sdt-field, .sdt-sort, .sdt-box > input, .sdt-option input, .sdt-separator, .sdt-grip, .sdt-skip, .sdt-skip-end, .sdt-dialog, .sdt-region, .sdt-table";
+
+// THEME-70's elements that are Tab stops: each walk must read every kind its scope shows (the grips, the skip target,
+// the dialogs, the region and the table are focused by script, in their own rows)
+const TAB_STOPS = [
+  ".sdt-button",
+  ".sdt-field",
+  ".sdt-sort",
+  ".sdt-box > input",
+  ".sdt-option input",
+  ".sdt-separator",
+  ".sdt-skip",
+];
+// The kinds of THEME-70's Tab stops a scope shows before its walk (the skip link is hidden until focused)
+const shown = (scope: Locator) =>
+  scope.evaluate(
+    (root, kinds) =>
+      kinds.filter((kind) =>
+        [...root.querySelectorAll(kind)].some(
+          (element) =>
+            element.checkVisibility() || element.matches(".sdt-skip"),
+        ),
+      ),
+    TAB_STOPS,
+  );
 
 const DIALOGS = ["Filter Name", "Filter Code", "Columns"] as const;
 const CODE_LINE = "Columns, Code's line open";
@@ -26,10 +56,11 @@ type Read = {
   chain: string[];
   component: boolean;
   listed: boolean;
+  kinds: string[];
 };
 const read = (element: ElementHandle, inside: boolean) =>
   element.evaluate(
-    (focused: Element, [within, own]): Read => {
+    (focused: Element, [within, own, stops]): Read => {
       const style = getComputedStyle(focused);
       const chain: string[] = [];
       for (
@@ -44,12 +75,14 @@ const read = (element: ElementHandle, inside: boolean) =>
         offset: parseFloat(style.outlineOffset),
         colour: style.outlineColor,
         chain,
-        // The component's own element: itself or an ancestor carries an `sdt` class (the application's controls do not)
+        // Inside the component: itself or an ancestor carries an `sdt` class. That holds for an application's control
+        // in a cell too; the pages walked hold none, so every stop inside must be one THEME-70 lists
         component: focused.closest('[class*="sdt"]') !== null,
         listed: focused.matches(own),
+        kinds: stops.filter((kind) => focused.matches(kind)),
       };
     },
-    [inside, OWN] as const,
+    [inside, OWN, TAB_STOPS] as const,
   );
 
 const transparent = (colour: string): boolean => channels(colour)[3] === 0;
@@ -88,11 +121,11 @@ async function ringFailures(
 }
 
 // The check A11Y-45's walk hands each Tab stop to: the component's own stops only (an application's control in a cell,
-// an action or a panel is not among them), counted in `seen`
+// an action or a panel is not among them), counted in `seen`, with the kinds of THEME-70's Tab stops they are
 const ringEach =
-  (page: Page, want: Want, seen: string[]): Each =>
+  (page: Page, want: Want, seen: string[], kinds: Set<string>): Each =>
   async (name, element) => {
-    const { component, listed } = await read(element, false);
+    const { component, listed, kinds: its } = await read(element, false);
     if (!component) return [];
     // A stop inside the component that THEME-70 does not list is a control the statement (and the rule) misses; the
     // pages walked hold no application control inside the component
@@ -101,6 +134,7 @@ const ringEach =
         `${name}: inside the component but not among THEME-70's elements`,
       ];
     seen.push(name);
+    for (const kind of its) kinds.add(kind);
     return ringFailures(page, name, element, want);
   };
 
@@ -300,16 +334,24 @@ test.describe("THEME-70", () => {
       await start(page, view.url);
       const colour = await view.prepare(page);
       const seen: string[] = [];
-      const each = ringEach(page, { colour }, seen);
+      const kinds = new Set<string>();
+      const each = ringEach(page, { colour }, seen, kinds);
       await page
         .locator("h1, body")
         .first()
         .click({ position: { x: 1, y: 1 } });
+      const expected = await shown(page.locator("main"));
       const main = await walk(page, page.locator("main"), tabKey(browserName), {
         indicator: false,
         each,
       });
       const failures = [...main.failures];
+      // Every control in the Tab order was reached, and every kind of THEME-70's Tab stops the page shows was read
+      expect(main.missed, "controls the walk did not reach").toEqual([]);
+      expect(
+        expected.filter((kind) => !kinds.has(kind)),
+        "kinds shown but never read",
+      ).toEqual([]);
       expect(
         seen.length,
         "could not check: the walk read no stop of the component",
@@ -319,11 +361,18 @@ test.describe("THEME-70", () => {
           await test.step(`the dialog of "${name}"`, async () => {
             const dialog = await openByKey(page, name);
             const before = seen.length;
+            const inDialog = await shown(dialog);
+            kinds.clear();
             const found = await walk(page, dialog, tabKey(browserName), {
               indicator: false,
               each,
             });
             failures.push(...found.failures.map((line) => `${name}: ${line}`));
+            expect(found.missed, `${name}: controls not reached`).toEqual([]);
+            expect(
+              inDialog.filter((kind) => !kinds.has(kind)),
+              `${name}: kinds shown but never read`,
+            ).toEqual([]);
             expect(
               seen.length - before,
               `could not check: the walk of "${name}" read no stop`,
@@ -384,6 +433,35 @@ test.describe("THEME-70", () => {
       );
     });
 
+  // The column chooser in the light view: an entry's grip and the dialog itself, each focused by script after a key
+  // press (a press inside the dialog that lands on no control focuses the dialog, FILT-36), on its background
+  test("the light view: the column chooser's grip and the dialog itself, focused by script after a key press, show the ring", async ({
+    page,
+    browserName,
+  }) => {
+    await start(page, "/full.html?tokens=light");
+    const colour = await computed(page, SET_LIGHT);
+    const dialog = await openByKey(page, "Columns");
+    const failures: string[] = [];
+    const grip = await dialog
+      .locator("[data-sdt-grip]")
+      .first()
+      .elementHandle();
+    if (grip === null)
+      throw new Error("could not check: no grip in the chooser");
+    await focusAfterKey(page, browserName, grip);
+    failures.push(
+      ...(await ringFailures(page, "the chooser's grip", grip, { colour })),
+    );
+    const own = await dialog.elementHandle();
+    if (own === null) throw new Error("could not check: no dialog");
+    await focusAfterKey(page, browserName, own);
+    failures.push(
+      ...(await ringFailures(page, "the chooser", own, { colour })),
+    );
+    expect(failures).toEqual([]);
+  });
+
   // THEME-10's host pages: a framework's reset of the search box's offset (Bootstrap's `[type=search]`) loses
   for (const host of ["none", "bootstrap"])
     test(`the ${host} host: the search box's outline-offset is 1 px while it matches :focus-visible`, async ({
@@ -395,6 +473,18 @@ test.describe("THEME-70", () => {
       await expect(search).toHaveCount(1);
       const element = await search.elementHandle();
       if (element === null) throw new Error("could not check: no search box");
+      // The host's own reset is in force on a search field outside the component (Bootstrap's -2 px)
+      expect(
+        await page.evaluate(() => {
+          const probe = document.createElement("input");
+          probe.type = "search";
+          document.body.append(probe);
+          const offset = getComputedStyle(probe).outlineOffset;
+          probe.remove();
+          return offset;
+        }),
+        "could not check: the host's reset is not the one this row is about",
+      ).toBe(host === "bootstrap" ? "-2px" : "0px");
       await focusAfterKey(page, browserName, element);
       expect(
         await element.evaluate((e) => getComputedStyle(e).outlineOffset),
@@ -444,6 +534,8 @@ test.describe("THEME-70", () => {
     // The component's own ring is drawn (not the browser's), and the engine has replaced its colour
     expect(ring.style).toBe("solid");
     expect(ring.width).toBeGreaterThanOrEqual(2);
+    // The engine forces the colour to the system's highlight (MEASURED in Chromium's emulation, #922)
     expect(ring.colour).not.toBe(await computed(page, SET_LIGHT));
+    expect(ring.colour).toBe(await computed(page, "Highlight"));
   });
 });

@@ -517,7 +517,8 @@
    outside the element, so the colour beside it is the surface, the page or the dialog's background. The browsers' own
    rings fall short of 3:1 (WebKit's is about 2:1 on every surface, #922). One class's weight: a framework's reset of
    the same weight (Bootstrap's on a search field's offset) loses by the load order, an application's rule of a class
-   and an element wins. Under forced colours the colour is forced, as for every outline */
+   and an element wins. Under forced colours the colour is forced, as for every outline. Longhands, so a token that is
+   no colour leaves the ring drawn in the initial colour instead of making the whole outline invalid */
 /* @spec("THEME-70") */
 .sdt-button:where(:focus-visible),
 .sdt-field:where(:focus-visible),
@@ -531,7 +532,9 @@
 .sdt-dialog:where(:focus-visible),
 .sdt-region:where(:focus-visible),
 .sdt-table:where(:focus-visible) {
-  outline: 2px solid var(--sdt-focus, var(--sdt-text, CanvasText));
+  outline-style: solid;
+  outline-width: 2px;
+  outline-color: var(--sdt-focus, var(--sdt-text, CanvasText));
   outline-offset: 1px;
 }
 

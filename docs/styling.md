@@ -326,14 +326,15 @@ shown columns' widths together, plus 40 px for each of the box column and the de
 wraps every cell's text inside its cell, a long word included. The widths are set on the header cells and the table
 through the CSSOM, which a strict content-security policy allows; before a server-rendered table hydrates, its columns
 are equal at the region's width. The box and details cells drop their inline padding and centre their control, so the 34
-px details button keeps room for its focus ring (3 px on each side: its width and offset); a rule that gives them inline padding again, such as one on `.sdt-table
-.sdt-cell`, crowds the control out of its 40 px. Each data column's header cell ends with a separator (`sdt-separator`),
-a 24 by 24 px target over the cell's end padding, after the cell's last part; its `margin-inline-end` of `-0.625rem`
-matches the header cell's default padding, so a rule that changes that padding changes the separator's margin with it.
-The separator shows the `col-resize` cursor and takes touch drags for itself (`touch-action: none`); during a drag its
-column is drawn at the dragged width through the same CSSOM route. Two limits: the separator shortens the line it ends
-by 14 px, so an end-aligned header sits 14 px (a centred one 7 px) off its data; and Chrome and Edge 114 to 117 place it
-by a `dir="rtl"` around the table, not by a direction set in CSS alone.
+px details button keeps room for its focus ring (3 px on each side: its width and offset); a rule that gives them inline
+padding again, such as one on `.sdt-table .sdt-cell`, crowds the control out of its 40 px. Each data column's header
+cell ends with a separator (`sdt-separator`), a 24 by 24 px target over the cell's end padding, after the cell's last
+part; its `margin-inline-end` of `-0.625rem` matches the header cell's default padding, so a rule that changes that
+padding changes the separator's margin with it. The separator shows the `col-resize` cursor and takes touch drags for
+itself (`touch-action: none`); during a drag its column is drawn at the dragged width through the same CSSOM route. Two
+limits: the separator shortens the line it ends by 14 px, so an end-aligned header sits 14 px (a centred one 7 px) off
+its data; and Chrome and Edge 114 to 117 place it by a `dir="rtl"` around the table, not by a direction set in CSS
+alone.
 
 In the column chooser, the line an entry's "More actions" opens (`sdt-option sdt-sizes`, one entry's at a time) then
 holds "Narrower" and "Wider", after "Move to start" and "Move to end" where the column is not sticky, at the dialog's

@@ -1242,8 +1242,8 @@ own focus indicator.
 **A11Y-07** The region MUST show a visible focus indicator when it is focused by keyboard.
 - Example: the region of the 30-column table of A11Y-12: Tab to it; its computed outline, or at least one entry of its
   computed box shadow, has a width (outline) or a spread or blur (shadow) of at least 1 CSS px with a colour whose
-  alpha is above 0, and differs from its unfocused style; a transparent outline fails. Its contrast is a later
-  statement (PRD-A12).
+  alpha is above 0, and differs from its unfocused style; a transparent outline fails. Its colour and contrast
+  are THEME-70's (PRD-A12).
 - Reason: keyboard users must see where they are (WCAG 2.4.7).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A1.
@@ -2471,8 +2471,8 @@ the columns it names.
 **SORT-19** A sort button MUST show a visible focus indicator when it is focused by keyboard.
 - Example (as A11Y-07, for the sort buttons): Tab to "Name"; its computed outline, or at least one entry of
   its computed box shadow, has a width (outline) or a spread or blur (shadow) of at least 1 CSS px with a colour
-  whose alpha is above 0, and differs from its unfocused style; a transparent outline fails. Its contrast is a later
-  statement (PRD-A12).
+  whose alpha is above 0, and differs from its unfocused style; a transparent outline fails. Its colour and contrast
+  are THEME-70's (PRD-A12).
 - Reason: keyboard users must see where they are (WCAG 2.4.7).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A1.
@@ -2941,8 +2941,8 @@ control's own focus indicator.
 **PAGE-29** Every control of the pager MUST show a visible focus indicator when it is focused by keyboard.
 - Examples (as A11Y-07, for the pager; the test runs every row; Tab to the element; its computed outline, or at least
   one entry of its computed box shadow, has a width (outline) or a spread or blur (shadow) of at least 1 CSS px with a
-  colour whose alpha is above 0, and differs from its unfocused style; a transparent outline fails; its contrast is a
-  later statement, PRD-A12):
+  colour whose alpha is above 0, and differs from its unfocused style; a transparent outline fails; its colour and
+  contrast are THEME-70's, PRD-A12):
 
   | Element |
   |---|
@@ -7265,10 +7265,11 @@ and the table: 2 px inside it), with a contrast of at least 3 against the colour
   boxes, the separators, the grips, the skip link and its target, the filter dialogs and the column chooser, the region
   and the table (A11Y-28, A11Y-30). An application's own controls in cells, actions and panels are not among them.
 - Examples (the test runs every row in Chromium, Firefox and WebKit; the stops of A11Y-45's Tab walk that are the
-  component's, each dialog opened in turn, and the region, the table, the grips and the skip target focused by script
-  after a key press; for each it reads the computed `outline-style`, `outline-width`, `outline-offset` and
-  `outline-color`, and "the colour beside it": the computed background of the nearest ancestor that paints an opaque
-  one, else the page's; a colour with alpha below 1 fails):
+  component's, each dialog opened in turn, and the region, the table, the grips (a header cell's and the column
+  chooser's), the skip target and the column chooser itself focused by script after a key press; for each it reads the
+  computed `outline-style`, `outline-width`, `outline-offset` and `outline-color`, and "the colour beside it": the
+  computed background of the nearest ancestor that paints an opaque one, else the page's; a colour with alpha below 1
+  fails):
 
   | View | The ring's colour | Beside it |
   |---|---|---|
@@ -7276,14 +7277,14 @@ and the table: 2 px inside it), with a contrast of at least 3 against the colour
   | the dark view, the first row selected | `--sdt-focus` of the dark set | each element's, at least 3 |
   | the example page with the dark set, `--sdt-focus` removed, no `color-scheme` | `--sdt-text` of the dark set | each element's, at least 3 |
   | the no-token view under a light and under a dark `color-scheme` | `CanvasText` | each element's, at least 3 |
-  | each host page of THEME-10 (the search box, whose framework may reset its offset) | `--sdt-focus` | the offset is 1 px |
+  | each host page of THEME-10 (the search box, whose framework may reset its offset; the host's reset is first read on a search field outside the component) | not read | the offset is 1 px |
   | the light view with a page rule `.app :focus-visible { outline-color: rgb(255, 0, 0) }` on an ancestor | `rgb(255, 0, 0)` | not read |
 
-  Under Chromium's forced-colours emulation the ring's computed colour is a system colour, not the token; Firefox's
-  emulation flips only the media query and WebKit has none (A11Y-11's stated limits), and the paint under a real
-  contrast theme is the Windows run's (A11Y-11). Stated limit: a page that splits its pairs, dark by its own colours
-  without `color-scheme` and with no `--sdt-focus`, gets the light body text as the ring on its light page around
-  the header and the toolbar (about 1.1:1); the styling guide says to set the token.
+  Under Chromium's forced-colours emulation the ring's computed colour is a system colour (`Highlight`), not the token;
+  Firefox's emulation flips only the media query and WebKit has none (A11Y-11's stated limits), and the paint under a
+  real contrast theme is the Windows run's (A11Y-11). Stated limit: a page that splits its pairs, dark by its own
+  colours without `color-scheme` and with no `--sdt-focus`, gets the light body text as the ring on its light page
+  around the header and the toolbar (about 1.1:1); the styling guide says to set the token.
 - Reason: PRD-A12 asks 3:1 for focus indicators with a browser check of computed colours, and the browsers' own rings
   are not readable that way and fall short: WebKit's is about 2:1 on every surface (MEASURED 2026-12-13, #922). One
   class's weight, so a framework's reset of the same weight loses by the load order and an application's rule of a

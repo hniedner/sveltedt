@@ -8,7 +8,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   function and snippet it calls for a row or a cell takes one object (`value({ row })`, `getRowId({ row })`, a
   `cell` snippet's `{ row, column }`);
 - the wide table: the region scrolls sideways when the table is wider than it, and only then is a Tab stop, so the
-  arrow keys scroll it once it has focus; its focus indicator is the browser's own ring, the caption is hidden visually
+  arrow keys scroll it once it has focus; its focus indicator is the component's own ring (`--sdt-focus`), the caption is hidden visually
   and still names the table, hovering or focusing shows nothing new, and Tab follows the reading order (heading
   controls, actions, the region, then the cells row by row, after the skip link). Proved in Chromium, Firefox and WebKit on the test site's
   table page (`/table.html`). axe finds no serious or critical violation in the loading, failed, empty, ready, busy,
