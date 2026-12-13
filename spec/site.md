@@ -2101,7 +2101,7 @@ least 4.5:1 against the code's surface, on the surface of the scheme in effect.
 
   On the staff page no policy violation is logged (the styling examples' own rows hold theirs, GAL-08 and the like).
   - Break that turns it red: the tabs given `?raw` text again (one colour).
-  - Break that turns it red: `gallery.css` without its `data-scheme="dark"` rule (light code under "Dark" chosen).
+  - Break that turns it red: `code-colours.css` without its `data-scheme="dark"` rule (light code under "Dark" chosen).
   - Break that turns it red: the media rule without `:not([data-scheme="light"])` (dark code under "Light" chosen).
   - Break that turns it red: the dark theme "github-dark" (its comments 3.05:1).
 - Reason: the issue's first addition (#879); a visitor reads markup faster in colour, a light block on a dark page

@@ -74,8 +74,7 @@ h2 {
   font-size: 0.875em;
 }
 
-/* Inline code on a tint of the page; a block's surface and colours come with the --shiki-* mapping (code.css holds
-   only those properties) */
+/* Inline code on a tint of the page, a block on its code surface (code.css) */
 :not(pre) > code {
   padding: 0.1em 0.3em;
   border-radius: 0.25rem;

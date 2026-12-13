@@ -1,6 +1,6 @@
 // The highlighted source (spec/site.md, section 14; decision 022): `<file>?highlight` is answered at build time with
 // the file's Shiki tokens, each `[text, class]`, which joined are its text, and a stylesheet of those classes, which
-// set the themes' colours as custom properties (gallery.css picks the scheme's): no style attribute, no highlighter
+// set the themes' colours as custom properties (code-colours.css picks the scheme's): no style attribute, no highlighter
 // in the page.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";

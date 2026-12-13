@@ -262,7 +262,8 @@ export async function renderDocs(
     out: new Map(),
   };
   const own = (name: string) => readFileSync(join(import.meta.dirname, name));
-  // The code surface's rule, which a page of plain fences needs too, and each fence's token classes, once each
+  // The code surface's rule, which a page of plain fences needs too, and each fence's token classes, once each; then
+  // the colours that pick the scheme's from them (code-colours.css, which the gallery shares)
   const css = new Set((await highlightText("", "css")).css.split("\n"));
   for (const doc of docs) {
     const tokens = md.parse(String(readTracked(root, doc)), {});
@@ -273,7 +274,10 @@ export async function renderDocs(
   }
   build.out.set("docs/docs.css", own("docs.css"));
   build.out.set("docs/scheme.js", own("docs-scheme.js"));
-  build.out.set("docs/code.css", `${[...css].join("\n")}\n`);
+  build.out.set(
+    "docs/code.css",
+    `${[...css].join("\n")}\n${own("code-colours.css").toString()}`,
+  );
   return build.out;
 }
 
