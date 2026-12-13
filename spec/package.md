@@ -52,7 +52,8 @@
   CON-54 states the cells page, which the guide "Cells and filters" shows: `cell`, `heading` and `actions` snippets
   and a text and a categorical filter over the local data source (PRD-D4, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
-  the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports.
+  the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports, and REF-05 and REF-06 its default
+  words and its CSS section.
   SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
   runtime-external build, the stylesheet (PRD-P3) and each further export path (PRD-P5).
 
@@ -1689,21 +1690,21 @@ hold at least one entry and appear once, and every list item of those sections M
 
 **REF-01** The files under `docs/api/` MUST equal, byte for byte and file for file, the Markdown that TypeDoc with
 typedoc-plugin-markdown writes from the packed package's declarations of the exports `.` and `./connection`, with the
-options `scripts/check-reference.ts` sets.
+options `scripts/check-reference.ts` sets, and the two pages of REF-05 and REF-06.
 - Examples (the first row is the real repository; the others run on a copy of it; the rows that change `docs/api/`
-  alone compare it with the real repository's pages, which the first row holds equal to what TypeDoc writes):
+  alone compare it with the real repository's pages, which the first row holds equal to what the check writes):
 
   | Copy | Result |
   |---|---|
   | the repository as it is | passes, naming each file compared |
-  | a file added to `docs/api/` that TypeDoc does not write | finding naming that file and no other |
+  | a file added to `docs/api/` that the check does not write | finding naming that file and no other |
   | one byte added to `docs/api/connection.md` | finding naming it and no other file |
   | `docs/api/connection.md` deleted | finding naming it and no other file |
-  | `docs/api/` absent | finding naming each file TypeDoc writes |
+  | `docs/api/` absent | finding naming each file the check writes |
   | a `{@link}` in a comment of `src/lib` that resolves to nothing | finding with TypeDoc's message |
   | no `node_modules` (TypeDoc not installed) | could not check |
   | a prop renamed in `src/lib/types.ts`, a file added to `docs/api/` and `docs/api/connection.md` deleted | finding naming `docs/api/sveltedt.md` |
-  | the same, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds the renamed prop, `connection.md` again and no file TypeDoc does not write |
+  | the same, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds the renamed prop, `connection.md` again and no file the check does not write |
   | the broken `{@link}`, then `--write` | finding, and `docs/api/` is left as it was |
 
   Every finding names the command that rewrites the reference. The command line checks and writes the `--root` it
@@ -1750,7 +1751,7 @@ show a description of the members whose own comment it does not print.
   what the tarball ships. Stated limits: a callback's parameters, and the members of their types, are not checked
   (TypeDoc reads nothing under a parameter), so each callback's description names its arguments; a comment holding
   only tags counts as a description; tokens are CSS, not in the declarations: their descriptions are the Paints column
-  of the styling guide's token table (THEME-47), and the API report shows them when PRD-K1's CSS section joins it.
+  of the styling guide's token table (THEME-47), and the API report's CSS section lists their names (REF-06).
 - Layer: pack.
 - Traces: PRD-D2.
 
@@ -1801,6 +1802,48 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
   label spans lines is reported at line 1.
 - Layer: static check.
 - Traces: PRD-D2.
+
+**REF-05** `docs/api/words.md` MUST show the default words of the packed package: for each of its three maps
+(`defaultMessages`, `defaultPagerMessages` and `defaultPageSizeMessages` of `dist/messages.js`), every key with its
+value, a text as a JSON string and a function as its packed source, keys in alphabetical order; and the top-level
+declarations of `dist/messages.js` that are not exported, as the packed source, since the words read them.
+- Examples (REF-01's check writes and compares the page; the first row is the real repository, the others a copy):
+
+  | Copy | Result |
+  |---|---|
+  | the repository as it is | passes; the page holds `cancel: "Cancel"` and `const number = new Intl.NumberFormat("en-US");` |
+  | `cancel` changed to `"Stop"` in `src/lib/messages.ts` | finding naming `docs/api/words.md` and no other file |
+  | the same, then `--write` | passes, and the page holds `cancel: "Stop"` |
+  | the locale of `number` changed | finding naming `docs/api/words.md` |
+  | a key moved inside its map | passes |
+  | one of the three maps missing from `dist/messages.js`, or a value neither a text nor a function | could not check |
+
+- Reason: the default words are not exported, so TypeDoc does not show them, yet a changed default English name breaks
+  a consumer's tests (PRD-K3); the shared declarations are shown because a word that formats a number reads them.
+- Layer: pack.
+- Traces: PRD-K1.
+
+**REF-06** `docs/api/css.md` MUST show the `--sdt-*` names that the packed stylesheet (`dist/styles.css`) reads, in
+alphabetical order, and for each of the seven public classes of PRD-K3, in PRD-K3's order, the elements of the packed
+markup (`dist/**/*.svelte`) whose class attribute or `class:` directive writes it, in alphabetical order.
+- Examples (REF-01's check writes and compares the page; the first row is the real repository, the others a copy):
+
+  | Copy | Result |
+  |---|---|
+  | the repository as it is | passes; the page lists `--sdt-border` and `sdt-cell` on `td` and `th` |
+  | a `--sdt-*` name added to a declaration of `src/lib/styles.css` | finding naming `docs/api/css.md` and no other file |
+  | `sdt-pager` written on a `div` instead of the `nav` | finding naming `docs/api/css.md` |
+  | `sdt-th` renamed in the markup | finding naming `docs/api/css.md` (its row lists no element) |
+  | an internal `sdt-*` class renamed | passes |
+  | no stylesheet in the tarball, no `--sdt-*` name read, or no `.svelte` file | could not check |
+
+  Canary, run with every check and write: the packed markup with the first public class it writes (in PRD-K3's order)
+  renamed, in memory, must give a page that differs from the real one; if it does not, the step could not check. The
+  first written, not a fixed class, so that a real rename of `sdt-th` is the finding above, not a canary failure.
+- Reason: the tokens and the public classes are the styling surface a consumer builds on (PRD-K3), and neither is a
+  type TypeDoc shows. Internal classes are left out: they can change in any release.
+- Layer: pack.
+- Traces: PRD-K1, PRD-K3.
 
 ## 5. The size budgets (SIZE)
 
@@ -2004,6 +2047,8 @@ package.
 | REF-02 | PRD-D2 |
 | REF-03 | PRD-D2 |
 | REF-04 | PRD-D2 |
+| REF-05 | PRD-K1 |
+| REF-06 | PRD-K1, PRD-K3 |
 | SIZE-01 | PRD-P3 |
 | SIZE-02 | PRD-P3 |
 | SIZE-03 | PRD-P3 |
@@ -2019,8 +2064,8 @@ package.
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
 | PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, CON-50, CON-51, CON-52, CON-53, CON-54, CON-55, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
-| PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
-| PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
+| PRD-K1 | REF-01, REF-05, REF-06 | in part: the report of the exported types, held to the packed declarations (REF-01), its default words (REF-05) and its CSS section with the canary (REF-06); runes, generics and no `any` in exported types are not stated here |
+| PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`) and listed in the API report's CSS section (REF-06) |
 | PRD-D3 | CON-14, CON-30 | in part: the development warning is absent from a production build, and the control run names an allowance that is no longer needed (CON-30); the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
 | PRD-B20 | PKG-01, CON-15, CON-19, CON-51, CON-52, CON-53 | in part: the rest is `spec/connection.md` |
