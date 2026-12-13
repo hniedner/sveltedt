@@ -1426,6 +1426,18 @@ const REL13: Table = [
     edit("readers", "&event=push", ""),
   ],
   [
+    "the readers step without the commit filter",
+    true,
+    R,
+    edit("readers", "head_sha=$SHA", "head_sha=0000"),
+  ],
+  [
+    "the readers step on another workflow's runs",
+    true,
+    R,
+    edit("readers", "workflows/windows.yml/runs", "workflows/ci.yml/runs"),
+  ],
+  [
     "the readers step without the branch filter",
     true,
     R,
