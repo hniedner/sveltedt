@@ -250,7 +250,10 @@ $0 budget, no self-hosted runners.
     reports (`reports/`) are uploaded as one artifact, also when the job fails.
   - `browser`: real-browser component tests and journey tests, `check-repo.ts site <engine>`, one job for each of
     Playwright's three projects `chromium`, `firefox` and `webkit` (a matrix, each job running to its end). The step
-    requires every spec in its engine and names the engine of each failure. The jobs run in Playwright's own image
+    requires every spec in its engine and names the engine of each failure. On a pull request a second step reruns
+    the spec files the pull request adds or changes in the job's engine, ten times or as often as 600 test runs
+    allow, with retries off; over 300 tests it only warns, and a change to a helper, page or `src/lib` file selects
+    no spec (owner 2026-12-13). The jobs run in Playwright's own image
     (`mcr.microsoft.com/playwright`, pinned by tag and digest, `--user 1001` as in its CI example) with the engines
     inside *(fetched, playwright-ci, playwright-docker)*. Its tag must equal the `@playwright/test` pin: Dependabot does
     not update an image under `container:`, so the `@playwright/test` pull request edits the tag and digest by hand,
