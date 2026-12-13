@@ -1,6 +1,7 @@
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
   import { nextColumnState } from "../columns.js";
+  import type { DragSide } from "../drag.js";
   import { findable, narrowed } from "../filters.js";
   import { steppedWidth, type Resize } from "../widths.js";
   import type {
@@ -8,6 +9,7 @@
     DataTableColumnState,
     DataTableMessages,
   } from "../types.js";
+  import EntryGrip from "./EntryGrip.svelte";
   import { Popover } from "./popover.svelte.js";
 
   type Props = {
@@ -116,8 +118,9 @@
   // first entry after the sticky ones cannot move to the start or earlier, the last later or to the end (COL-10)
   const atEnd = (index: number, to: number) =>
     to === index || to < pinned || to >= columns.length;
-  // The move button whose move was emitted, until the next columns, for the focus of COL-11
-  let pressed: HTMLButtonElement | null = null;
+  // The move button whose move was emitted, or the grip whose drop was (COL-53), until the next columns, for the focus
+  // of COL-11
+  let pressed: HTMLElement | null = null;
   // A press focuses the button, also where a click does not (WebKit), so focus stays on it (COL-10); a move is
   // emitted unless the column is at that end
   const move = (
@@ -130,6 +133,61 @@
     pressed = event.currentTarget;
     onmove(columns[index].id, to);
   };
+  // The column whose grip holds a drag, one at a time, and the column of the entry under the pointer (COL-50, COL-52)
+  let drag = $state<{ id: string; over: string | null } | null>(null);
+  // The column of the entry at a point of the viewport, null for anything else: outside this chooser, its find field,
+  // the line "More actions" opens, and a sticky column's entry, no place to land (COL-50).
+  // Read from the dialog's own root, which sees into a shadow root the table is in
+  function entryAt(x: number, y: number): string | null {
+    const root = pop.dialog.getRootNode() as Document | ShadowRoot;
+    const entry = root
+      .elementsFromPoint(x, y)
+      .find(
+        (el) =>
+          el.matches("[data-sdt-entry]") &&
+          el.closest(".sdt-dialog") === pop.dialog,
+      );
+    const id = entry?.getAttribute("data-sdt-entry") ?? null;
+    return columns.some((column) => column.id === id && column.sticky !== true)
+      ? id
+      : null;
+  }
+  // A grip's side of its drag (COL-50): the column is the entry's when the press comes, as the list may have moved it. A
+  // release over another entry moves the dragged column to that entry's place among all the columns, as the header's
+  // grip does (COL-14), and focus returns to the grip (COL-53)
+  const dragSide = (grip: HTMLElement): DragSide => ({
+    start() {
+      if (drag !== null) return false;
+      drag = {
+        id: (grip.parentElement as HTMLElement).dataset.sdtEntry as string,
+        over: null,
+      };
+      return true;
+    },
+    move(x, y) {
+      if (drag !== null) drag.over = entryAt(x, y);
+    },
+    // pointerDrag calls `drop` only during the drag its `start` opened
+    drop(x, y) {
+      const { id } = drag as { id: string };
+      drag = null;
+      const target = entryAt(x, y);
+      if (target === null || target === id) return;
+      pressed = grip;
+      onmove(
+        id,
+        columns.findIndex((column) => column.id === target),
+      );
+    },
+    cancel() {
+      drag = null;
+    },
+  });
+  // The dragged column's index during a drag, -1 otherwise: an entry it would land on is marked at the edge facing it
+  // (COL-52)
+  const dragFrom = $derived(
+    drag === null ? -1 : columns.findIndex((column) => column.id === drag?.id),
+  );
   // "Narrower", then "Wider"
   const STEPS = [-1, 1] as const;
   // The id of an entry's open line, which its "More actions" controls (COL-41)
@@ -257,9 +315,23 @@
         {@const movable = column.sticky !== true}
         <!-- Open only while the line can hold a button: a column made sticky with no widths leaves none (COL-41) -->
         {@const open = openId === column.id && (movable || size !== undefined)}
-        <!-- The entry's line: its box and label, then a column that can move has its step buttons, and an entry with a
-           far move or a width has "More actions" (COL-08, COL-41, COL-42) -->
-        <div class="sdt-option">
+        <!-- The entry's line: a column that can move has its grip (COL-49), then the box and label, then its step
+           buttons, and an entry with a far move or a width has "More actions" (COL-08, COL-41, COL-42) -->
+        <!-- Its marks during a drag (COL-52): the dragged column's, or the edge where it would land -->
+        {@const dragged = drag?.id === column.id}
+        {@const lands = !dragged && drag?.over === column.id}
+        <div
+          class={[
+            "sdt-option",
+            dragged && "sdt-dragged",
+            lands && index < dragFrom && "sdt-drop-start",
+            lands && index > dragFrom && "sdt-drop-end",
+          ]}
+          data-sdt-entry={column.id}
+        >
+          {#if movable}
+            <EntryGrip held={drag?.id === column.id} side={dragSide} />
+          {/if}
           <label class={[locked(column.id) && "sdt-locked"]}>
             <input
               type="checkbox"
