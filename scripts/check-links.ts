@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import MarkdownIt from "markdown-it";
 import type { Env, Token } from "markdown-it";
+import { headingAnchors } from "../site/gallery/anchors.ts";
 import { isResult, result, scriptMain, trackedFiles } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
@@ -25,38 +26,13 @@ interface Link {
   readonly href: string;
 }
 
-/** GitHub's anchor of a heading's text: lower case, letters, digits, `-`, `_` and spaces kept, each space a `-`. */
-export function slug(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
-    .replace(/ /g, "-");
-}
-
-/** The text a reader sees in an inline token (markup dropped, code spans kept as their text). */
-const shownText = (inline: Token): string =>
-  (inline.children ?? [])
-    .filter((c) => c.type === "text" || c.type === "code_inline")
-    .map((c) => c.content)
-    .join("");
-
-/** The heading anchors (repeats suffixed -1, -2) and the <a> ids and names of a Markdown text. */
+/** The heading anchors and the <a> ids and names of a Markdown text. */
 function anchorsOf(tokens: readonly Token[]): Set<string> {
-  const anchors = new Set<string>();
-  const seen = new Map<string, number>();
-  tokens.forEach((t, i) => {
-    if (t.type === "heading_open") {
-      const base = slug(shownText(tokens[i + 1]));
-      const n = seen.get(base) ?? 0;
-      seen.set(base, n + 1);
-      anchors.add(n ? `${base}-${String(n)}` : base);
-    }
-    const html = [t, ...(t.children ?? [])].filter((c) =>
-      c.type.startsWith("html_"),
-    );
-    for (const h of html)
-      for (const m of h.content.matchAll(ANCHOR)) anchors.add(m[1]);
-  });
+  const anchors = new Set(headingAnchors(tokens));
+  for (const t of tokens)
+    for (const h of [t, ...(t.children ?? [])])
+      if (h.type.startsWith("html_"))
+        for (const m of h.content.matchAll(ANCHOR)) anchors.add(m[1]);
   return anchors;
 }
 

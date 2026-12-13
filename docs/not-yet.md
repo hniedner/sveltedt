@@ -33,6 +33,9 @@ Not yet scheduled:
 - **The full page's last duty** (PRD-W6, [#933]): the full page has selection with a Shift range worked out by the
   page, the column chooser, reordering, resizing, a sticky leading column, child rows, a `rowClass` and a `cellClass`
   rule, a footer row and the `criteria` and actions snippets; a link and a menu in a cell snippet are not on it yet.
+- **An accessibility statement** (PRD-D3, [#935]): no document states the claim, the criteria proved so far, what
+  the application must supply, the policy allowance for SvelteKit's route announcer and the known limits in one
+  place; they are spread over the [product requirements](PRD.md), the README and the [styling guide](styling.md).
 - **A public documentation site** (PRD-W10, [#924]): the gallery is on GitHub Pages; the documents live in this
   repository until they join it.
 
@@ -70,3 +73,4 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#922]: https://github.com/hniedner/sveltedt/issues/922
 [#924]: https://github.com/hniedner/sveltedt/issues/924
 [#933]: https://github.com/hniedner/sveltedt/issues/933
+[#935]: https://github.com/hniedner/sveltedt/issues/935
