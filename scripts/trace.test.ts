@@ -872,8 +872,14 @@ for (const [name, files, why] of [
     assert.match(expectTrace(fixture(files), 1), why);
   });
 }
-test("trace: a marker in another windows/ file is not read", () => {
-  const out = expectTrace(fixture({ "windows/other.ts": PW() }), 0);
+test("trace: a marker in another windows/ file, or in a file of the same name elsewhere, is not read", () => {
+  const out = expectTrace(
+    fixture({
+      "windows/other.ts": PW(),
+      "windows/sub/nvda-tasks.ts": PW(mark("TST-02")),
+    }),
+    0,
+  );
   assert.match(
     out,
     /0 marker\(s\), 0 test result\(s\) read; 0 of 2 statements tested$/m,
