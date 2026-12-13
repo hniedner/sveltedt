@@ -39,6 +39,9 @@ type Reading = {
   background: string;
   borders: string[];
   fill: string;
+  // What lets a computed colour stand for its paint: each border side drawn, the button opaque and with no surface
+  // of its own, so its border and mark lie on the cell's
+  painted: { styles: string[]; widths: number[]; opacity: string; own: string };
 };
 
 // Puts each case's row in its state, one case at a time, and reads the details cell, its button's four border colours
@@ -55,24 +58,39 @@ async function read(
   } else await page.mouse.move(0, 0);
   const cell = detailsCell(row);
   const button = cell.getByRole("button", { name: /^Details for / });
-  const [background, borders, fill]: [string, string[], string] =
-    await Promise.all([
-      cell.evaluate((e) => getComputedStyle(e).backgroundColor),
-      button.evaluate((e) => {
-        const s = getComputedStyle(e);
-        return [
-          s.borderTopColor,
-          s.borderRightColor,
-          s.borderBottomColor,
-          s.borderLeftColor,
-        ];
-      }),
-      button
-        .locator("svg path")
-        .first()
-        .evaluate((e) => getComputedStyle(e).fill),
-    ]);
-  return { background, borders, fill };
+  const [background, [borders, painted], fill]: [
+    string,
+    [string[], Reading["painted"]],
+    string,
+  ] = await Promise.all([
+    cell.evaluate((e) => getComputedStyle(e).backgroundColor),
+    button.evaluate((e): [string[], Reading["painted"]] => {
+      const s = getComputedStyle(e);
+      const sides = ["Top", "Right", "Bottom", "Left"] as const;
+      return [
+        sides.map((side) =>
+          s.getPropertyValue(`border-${side.toLowerCase()}-color`),
+        ),
+        {
+          styles: sides.map((side) =>
+            s.getPropertyValue(`border-${side.toLowerCase()}-style`),
+          ),
+          widths: sides.map((side) =>
+            parseFloat(
+              s.getPropertyValue(`border-${side.toLowerCase()}-width`),
+            ),
+          ),
+          opacity: s.opacity,
+          own: s.backgroundColor,
+        },
+      ];
+    }),
+    button
+      .locator("svg path")
+      .first()
+      .evaluate((e) => getComputedStyle(e).fill),
+  ]);
+  return { background, borders, fill, painted };
 }
 
 // @spec("THEME-69")
@@ -85,11 +103,17 @@ test.describe("THEME-69", () => {
       await expect(
         page.getByRole("checkbox", { name: "Select r1", exact: true }),
       ).toBeVisible();
-      if (scheme)
+      if (scheme) {
         await page.evaluate(
           (s) => (document.documentElement.style.colorScheme = s),
           scheme,
         );
+        expect(
+          await page.evaluate(
+            () => getComputedStyle(document.documentElement).colorScheme,
+          ),
+        ).toBe(scheme);
+      }
       const readings: { shows: string; reading: Reading }[] = [];
       for (const { id, selected, pointer, shows } of CASES) {
         const box = page.getByRole("checkbox", {
@@ -97,7 +121,10 @@ test.describe("THEME-69", () => {
           exact: true,
         });
         // The selected row is read last (a selection stays), so the others show their unselected surfaces
-        if (selected) await box.check();
+        if (selected) {
+          await box.check();
+          await expect(rowOf(page, id)).toHaveClass(/sdt-selected/);
+        }
         readings.push({ shows, reading: await read(page, id, pointer) });
       }
       // Guard: the four surfaces are told apart and opaque, so each contrast below is read on its own surface
@@ -108,6 +135,17 @@ test.describe("THEME-69", () => {
         `${readings.map(({ reading }) => reading.background).join(" ")} differ`,
       ).toBe(4);
       for (const { shows, reading } of readings) {
+        const { styles, widths, opacity, own } = reading.painted;
+        expect(styles, `the border is drawn on ${shows}`).not.toContain("none");
+        expect(
+          Math.min(...widths),
+          `the border is drawn on ${shows}`,
+        ).toBeGreaterThan(0);
+        expect(opacity, `the button is opaque on ${shows}`).toBe("1");
+        expect(
+          channels(own)[3],
+          `the button has no surface of its own on ${shows}`,
+        ).toBe(0);
         for (const [index, side] of [
           "top",
           "right",
