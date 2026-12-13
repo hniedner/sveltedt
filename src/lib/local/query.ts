@@ -168,14 +168,12 @@ const ENTRY_FIELDS: readonly (readonly [
 function checkEntry(id: string, entry: unknown): void {
   if (!isRecord(entry))
     refuse(
-      `The column map entry of the column id ${JSON.stringify(id)} must be an object.`,
+      `The column map entry of the column id ${named(id)} must be an object.`,
     );
   for (const [field, check, words] of ENTRY_FIELDS) {
     const value = (entry as Readonly<Record<string, unknown>>)[field];
     if (value !== undefined && !check(value))
-      refuse(
-        `The ${field} of the column id ${JSON.stringify(id)} must be ${words}.`,
-      );
+      refuse(`The ${field} of the column id ${named(id)} must be ${words}.`);
   }
 }
 
@@ -303,13 +301,26 @@ function readQuery(query: unknown): Required<DataTableQuery> {
   return read as unknown as Required<DataTableQuery>;
 }
 
+// A column id as a refusal names it (LOCAL-05, LOCAL-63): past 64 UTF-16 units by its length alone, else as JSON writes
+// it with each control, format and separator character as `\u` and four hex digits, an astral one as its two units, so
+// a client's id cannot split a log line, reorder its text or hide in it. The connection's request.ts holds the same
+// rule (CONN-58): this file imports nothing (LOCAL-07)
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+const named = (id: string): string =>
+  id.length > 64
+    ? `an id of ${id.length} characters`
+    : JSON.stringify(id).replace(UNSEEN, (char) =>
+        Array.from(
+          char.split(""),
+          (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`,
+        ).join(""),
+      );
+
 // A refusal when the sort or the filters name a column id that is not an own key of the map. The id is the
-// client's text: past 64 characters the message gives its length alone (LOCAL-05).
+// client's text, named by `named` (LOCAL-05).
 function checkIds(query: Required<DataTableQuery>, columns: object): void {
   const unmapped = (ids: readonly string[]) =>
     ids.find((id) => !Object.hasOwn(columns, id));
-  const named = (id: string) =>
-    id.length > 64 ? `an id of ${id.length} characters` : JSON.stringify(id);
   const sorted = unmapped(query.sort.map((entry) => entry.id));
   if (sorted !== undefined)
     refuse(
@@ -468,7 +479,7 @@ function callFor<Row>(
       return read({ row });
     } catch (cause) {
       throw new Error(
-        `The ${field} of the column id ${JSON.stringify(id)} threw at row ${index}.`,
+        `The ${field} of the column id ${named(id)} threw at row ${index}.`,
         { cause },
       );
     }
@@ -501,7 +512,7 @@ function sortKeys<Row>(
     const key = isEmpty(held) ? EMPTY_KEY : reader(held);
     if (key === undefined)
       refuse(
-        `The column id ${JSON.stringify(id)} cannot sort a value of kind ${typeof held} (row ${index})` +
+        `The column id ${named(id)} cannot sort a value of kind ${typeof held} (row ${index})` +
           `${
             // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: wording that no statement fixes
             entry.type === undefined ? "" : ` as type '${entry.type}'`
@@ -672,7 +683,7 @@ function filterTexts<Row>(
     const text = call(row, index);
     if (typeof text !== "string")
       refuse(
-        `The ${field} of the column id ${JSON.stringify(id)} returned a value of kind ${typeof text} (row ${index}); ` +
+        `The ${field} of the column id ${named(id)} returned a value of kind ${typeof text} (row ${index}); ` +
           // Stryker disable next-line StringLiteral: wording that no statement fixes
           "it must return a text.",
       );
@@ -698,7 +709,7 @@ function searchTexts<Row>(
     const text = valueText(held);
     if (text === undefined)
       refuse(
-        `The column id ${JSON.stringify(id)} cannot search a value of kind ${typeof held} (row ${index}); give its ` +
+        `The column id ${named(id)} cannot search a value of kind ${typeof held} (row ${index}); give its ` +
           `entry a filterValue that returns its text${remedy}.`,
       );
     return fold(text as string);
@@ -744,7 +755,7 @@ function checkFilters(filters: Readonly<Record<string, unknown>>): void {
   const id = Object.keys(filters).find((key) => !isFilterState(filters[key]));
   if (id !== undefined)
     refuse(
-      `The filter of the column id ${JSON.stringify(id)} must be { kind: 'text', text } with a text, or ` +
+      `The filter of the column id ${named(id)} must be { kind: 'text', text } with a text, or ` +
         // Stryker disable next-line StringLiteral: wording that no statement fixes
         "{ kind: 'categorical', selected } with a list of texts.",
     );
@@ -876,8 +887,8 @@ function within(order: Int32Array, kept: Kept): Int32Array {
 /**
  * Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
  * page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
- * sort or filter on a column id the map lacks, throws an `Error` that names it (an id of more than 64 characters by
- * its length alone).
+ * sort or filter on a column id the map lacks, throws an `Error` that names it: an id of more than 64 characters by
+ * its length alone, any other with its control, format and separator characters escaped (`\u2028`).
  *
  * Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
  * into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a

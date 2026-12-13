@@ -201,3 +201,63 @@ describe("CONN-45", () => {
     },
   );
 });
+
+// @spec("CONN-58")
+describe("CONN-58", () => {
+  // The ids of the spec's table, the same as LOCAL-63's: the id, what the message names, the raw text it must not hold
+  const ids: [string, string, string, string][] = [
+    ["64 x", "x".repeat(64), JSON.stringify("x".repeat(64)), "an id of"],
+    ["65 x", "x".repeat(65), "an id of 65 characters", "x".repeat(65)],
+    ["U+2028", "a\u2028b", '"a\\u2028b"', "\u2028"],
+    ["U+202E", "\u202Eevil", '"\\u202eevil"', "\u202E"],
+    ["U+0085", "x\u0085y", '"x\\u0085y"', "\u0085"],
+    ["U+FEFF", "\uFEFFid", '"\\ufeffid"', "\uFEFF"],
+    ["U+E0001", "\u{E0001}t", '"\\udb40\\udc01t"', "\u{E0001}"],
+    ["quote and backslash", 'q"\\', '"q\\"\\\\"', '"q"\\"'],
+  ];
+  const messageOf = (query: ConnectionQuery, form: (typeof FORMS)[number]) => {
+    let thrown: unknown;
+    try {
+      createConnectionRequest({ columns: M, form }, query);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    return (thrown as Error).message;
+  };
+
+  it.each(ids.flatMap((row) => FORMS.map((form) => [form, ...row] as const)))(
+    "%s, %s: a sort entry's id no map entry serves is named by the one rule",
+    (form, _, id, named, raw) => {
+      const message = messageOf(
+        { limit: 10, sort: [{ id, direction: "asc" }] },
+        form,
+      );
+      expect(message).toContain(named);
+      expect(message).not.toContain(raw);
+    },
+  );
+
+  it.each(FORMS)(
+    "%s: a filter's id no map entry serves is named by the one rule",
+    (form) => {
+      const message = messageOf(
+        { limit: 10, filters: { "a\u2028b": { kind: "text", text: "B" } } },
+        form,
+      );
+      expect(message).toContain('"a\\u2028b"');
+      expect(message).not.toContain("\u2028");
+    },
+  );
+
+  it("onsort with an id no entry serves calls onerror once with the id named by the one rule", () => {
+    const probe = mount();
+    probe.connection.table.onsort([{ id: "\uFEFFid", direction: "asc" }]);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    const [error] = probe.onerror.mock.calls[0] ?? [];
+    probe.unmount();
+    const message = (error as Error).message;
+    expect(message).toContain('"\\ufeffid"');
+    expect(message).not.toContain("\uFEFF");
+  });
+});

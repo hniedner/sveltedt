@@ -42,6 +42,10 @@
   (CONN-25); `query` reads the current query. A column id is "served" when a map entry's `id` is that id; the first such
   entry serves it. A sort entry without an `id` is served by no entry. The "decimal text" of a number is its digits
   only, without sign, space, point or exponent (`'57'`, `'057'`).
+- **A column id in a refusal** is named by one rule, the local query function's too (`spec/local.md`, LOCAL-63): an
+  id of more than 64 UTF-16 units by its length alone ("an id of 65 characters"); any other in double quotes as JSON
+  writes it, each control, format, line-separator or paragraph-separator character (Unicode Cc, Cf, Zl, Zp) written as
+  `\u` and four lower-case hex digits, a character past U+FFFF as its two UTF-16 units (CONN-58).
 - **Examples.** The map M is `[{ data: 'name', name: 'n', id: 'name' }, { data: 'code', name: 'c', id: 'code' },
   { data: 'status', name: 's', id: 'status' }]`, its `data` and `name` both names the server knows; the initial query
   Q0 is sort `[name asc]`, no filter, search `""`, offset 0, limit 10. Status has a categorical filter (`spec/table.md`
@@ -907,6 +911,33 @@ id that no map entry serves; the `Error`'s message is the helper's (CONN-16, CON
 - Layer: component.
 - Traces: PRD-B20.
 
+**CONN-58** A refusal that names a column id MUST name it by the rule of the Conventions, as the local query function
+does (`spec/local.md`, LOCAL-63).
+- Examples (the test runs every row; each id as the id of a sort entry that no entry of the map M serves, thrown by
+  `createConnectionRequest` (CONN-45); the message holds what the row names, and no character of the id raw past those
+  shown; the same ids as LOCAL-63's):
+
+  | Id | Named |
+  |---|---|
+  | `'x'.repeat(64)` | the 64 `x` in double quotes |
+  | `'x'.repeat(65)` | "an id of 65 characters" |
+  | `'a\u2028b'` | `"a\u2028b"`, the escape as six characters, no U+2028 in the message |
+  | `'\u202Eevil'` | `"\u202eevil"` |
+  | `'x\u0085y'` | `"x\u0085y"` |
+  | `'\uFEFFid'` | `"\ufeffid"` |
+  | `'\u{E0001}t'` | `"\udb40\udc01t"` |
+  | `'q"\\'` | `"q\"\\"`, as JSON writes it |
+
+  The rule holds for a filter too: the third id as a filter's column id no entry serves gives `"a\u2028b"` with the
+  escape; and `table.onsort([{ id: '\uFEFFid', direction: 'asc' }])` on a mounted probe calls `onerror` once with a
+  message holding `"\ufeffid"`.
+- Reason: `createConnectionRequest` runs on a server with a query read from the address, and a server may log or
+  return its message; a line separator would split a log line, a bidi control would reorder what a reader sees, and an
+  unbounded id would repeat the client's text at any length. One rule with the local query function, so a server
+  that uses both names an id the same way.
+- Layer: component.
+- Traces: PRD-B20.
+
 ## 5. The query, read and written (CONN)
 
 These statements add `query`, a getter and a setter on the returned object (PRD-B20: "a readable and writable
@@ -1184,12 +1215,13 @@ while `pager` is.
 | CONN-54 | PRD-B20 |
 | CONN-55 | PRD-B20 |
 | CONN-56 | PRD-B20, PRD-B33 |
+| CONN-58 | PRD-B20 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-56 | in part: the export path is PKG-01 of `spec/package.md` |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-56, CONN-58 | in part: the export path is PKG-01 of `spec/package.md` |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |

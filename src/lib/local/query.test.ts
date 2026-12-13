@@ -269,6 +269,62 @@ describe("LOCAL-05", () => {
   });
 });
 
+// @spec("LOCAL-63")
+describe("LOCAL-63", () => {
+  // The ids of the spec's table, the same as CONN-58's: the id, what the message names, the raw text it must not hold
+  const ids: [string, string, string, string][] = [
+    ["64 x", "x".repeat(64), JSON.stringify("x".repeat(64)), "an id of"],
+    ["65 x", "x".repeat(65), "an id of 65 characters", "x".repeat(65)],
+    ["U+2028", "a\u2028b", '"a\\u2028b"', "\u2028"],
+    ["U+202E", "\u202Eevil", '"\\u202eevil"', "\u202E"],
+    ["U+0085", "x\u0085y", '"x\\u0085y"', "\u0085"],
+    ["U+FEFF", "\uFEFFid", '"\\ufeffid"', "\uFEFF"],
+    ["U+E0001", "\u{E0001}t", '"\\udb40\\udc01t"', "\u{E0001}"],
+    ["quote and backslash", 'q"\\', '"q\\"\\\\"', '"q"\\"'],
+  ];
+
+  it.each(ids)(
+    "%s: a sort id the map does not hold is named by the one rule",
+    (_, id, named, raw) => {
+      const run = createLocalQuery<Row>(options());
+      const q = { sort: [{ id, direction: "asc" }], limit: 10 };
+      const message = refusal(() => run(bad<DataTableQuery>(q))).message;
+      expect(message).toContain(named);
+      expect(message).not.toContain(raw);
+    },
+  );
+
+  it("names a filter id the map does not hold by the one rule", () => {
+    const run = createLocalQuery<Row>(options());
+    const q = {
+      filters: { "a\u2028b": { kind: "text", text: "x" } },
+      limit: 10,
+    };
+    const message = refusal(() => run(bad<DataTableQuery>(q))).message;
+    expect(message).toContain('"a\\u2028b"');
+    expect(message).not.toContain("\u2028");
+  });
+
+  it("names the id of a map entry that is not an object by the one rule", () => {
+    const error = refusal(() =>
+      createLocalQuery<Row>(options({ columns: { ["a\u2028b"]: 5 } })),
+    );
+    const message = error.message;
+    expect(message).toContain('"a\\u2028b"');
+    expect(message).not.toContain("\u2028");
+  });
+
+  it("names the id of a filter whose state has neither shape by the one rule", () => {
+    const run = createLocalQuery<Row>(
+      options({ columns: { ["a\u2028b"]: {} } }),
+    );
+    const q = { filters: { "a\u2028b": { kind: "x" } }, limit: 10 };
+    const message = refusal(() => run(bad<DataTableQuery>(q))).message;
+    expect(message).toContain('"a\\u2028b"');
+    expect(message).not.toContain("\u2028");
+  });
+});
+
 // @spec("LOCAL-06")
 describe("LOCAL-06", () => {
   const rows: [string, Record<string, unknown>, string[]][] = [

@@ -43,6 +43,10 @@
   id. No message holds a value of any row (PRD-S4); part 1 reads no row value, so the statements that trace PRD-S4
   start in part 2. A refusal leaves the function as it was: the next query is answered as if the refused one had not
   been asked, though the sort values the refused query read for a whole column are not read again (LOCAL-29).
+- **A column id in a refusal** is named by one rule, the connection helper's too (`spec/connection.md`, CONN-58): an
+  id of more than 64 UTF-16 units by its length alone ("an id of 65 characters"); any other in double quotes as JSON
+  writes it, each control, format, line-separator or paragraph-separator character (Unicode Cc, Cf, Zl, Zp) written as
+  `\u` and four lower-case hex digits, a character past U+FFFF as its two UTF-16 units (LOCAL-63).
 - **Examples.** R is a list of 25 rows `{ id: 'r0' }` to `{ id: 'r24' }`, in that order; M is the map `{ id: {} }`.
   Unless a row says otherwise, the options are `{ rows: R, columns: M, locale: 'en' }`. A page is written as the ids
   of its rows.
@@ -155,6 +159,32 @@ id, and the index of the first row that is not an object.
   names it where it is made. A missing or malformed locale cannot be the explicit locale PRD-B21's order needs, so
   that a server and a browser order alike; which locales the order supports is part 2's. The type does not reach a
   JavaScript caller.
+- Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-63** Every refusal that names a column id MUST name it by the rule of the Conventions, whether the id comes
+from the query or from the map.
+- Examples (the test runs every row; each id as the id of a sort entry that the map `{ id: {} }` does not hold, with
+  `limit: 10`; the message holds what the row names, and no character of the id raw past those shown; the same ids as
+  CONN-58's):
+
+  | Id | Named |
+  |---|---|
+  | `'x'.repeat(64)` | the 64 `x` in double quotes |
+  | `'x'.repeat(65)` | "an id of 65 characters" |
+  | `'a\u2028b'` | `"a\u2028b"`, the escape as six characters, no U+2028 in the message |
+  | `'\u202Eevil'` | `"\u202eevil"` |
+  | `'x\u0085y'` | `"x\u0085y"` |
+  | `'\uFEFFid'` | `"\ufeffid"` |
+  | `'\u{E0001}t'` | `"\udb40\udc01t"` |
+  | `'q"\\'` | `"q\"\\"`, as JSON writes it |
+
+  The rule holds for the other messages too: the third id as a filter's column id the map does not hold; as the id of
+  a map entry that is not an object (`{ ['a\u2028b']: 5 }`); and as a filter's column id the map holds whose state has
+  neither shape (`{ kind: 'x' }`): each message holds `"a\u2028b"` with the escape, no U+2028.
+- Reason: the id may be the client's text, and a server may log or return the message (LOCAL-05). A line separator
+  would split a log line, a bidi control would reorder what a reader sees, and an invisible format character would
+  hide which id it was. JSON's own escapes keep the rest readable, and the connection helper names an id the same way.
 - Layer: public interface.
 - Traces: PRD-B21.
 
@@ -1349,12 +1379,13 @@ of those that pass.
 | LOCAL-59 | PRD-B21, PRD-B25 |
 | LOCAL-60 | PRD-B21, PRD-S4 |
 | LOCAL-61 | PRD-B21 |
+| LOCAL-63 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-61 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-61, LOCAL-63 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28, LOCAL-60 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23, LOCAL-58, LOCAL-59 | in part: the search field is `spec/table.md`'s |
