@@ -14,6 +14,8 @@
   // so a new `columns` or `columnState`, or `held` itself, does not end a drag (COL-51)
   $effect(() => {
     const grip = element;
+    // Equivalent as true: the effect first runs once bind:this has set the element, and is torn down with it
+    // Stryker disable next-line ConditionalExpression: see above
     if (grip) return pointerDrag(grip, side(grip));
   });
 </script>

@@ -25,8 +25,8 @@ const columns: DataTableColumn<Item>[] = (
   ] as const
 ).map(([id, label]) => ({ id, label, value: ({ row }) => row[id] }));
 
-// The table inside a shadow root, as a web component holds it, its chooser shown
-async function mount() {
+// The table inside a shadow root, as a web component holds it, its chooser shown; `sticky` names sticky columns
+async function mount(sticky: readonly string[] = []) {
   const host = document.createElement("div");
   document.body.append(host);
   onTestFinished(() => host.remove());
@@ -36,7 +36,7 @@ async function mount() {
     target: root as unknown as HTMLElement,
     props: {
       rows: [{ id: "r1", name: "Alpha", code: "A-1", date: "2026-01-01" }],
-      columns,
+      columns: columns.map((c) => ({ ...c, sticky: sticky.includes(c.id) })),
       getRowId: ({ row }: { row: Item }) => row.id,
       caption: "Orders",
       regionLabel: "Orders table",
@@ -52,18 +52,18 @@ async function mount() {
   const entry = (id: string) =>
     root.querySelector<HTMLElement>(`[data-sdt-entry="${id}"]`)!;
   // The shadow root lists the entry placed at a point, and only it: the document's list would hold the host, not the
-  // entry
-  const places = new Map<string, string>();
+  // entry. `listed` places any elements at a point instead
+  const places = new Map<string, Element[]>();
   Object.defineProperty(root, "elementsFromPoint", {
     configurable: true,
-    value: (x: number, y: number) => {
-      const id = places.get(`${String(x)},${String(y)}`);
-      return id === undefined ? [] : [entry(id), dialog, host];
-    },
+    value: (x: number, y: number) =>
+      places.get(`${String(x)},${String(y)}`) ?? [],
   });
+  const listed = (elements: Element[], x = 5, y = 5) =>
+    places.set(`${String(x)},${String(y)}`, elements);
   const over = (id: string, x = 5, y = 5) =>
-    places.set(`${String(x)},${String(y)}`, id);
-  return { dialog, entry, over, oncolumnstate };
+    listed([entry(id), dialog, host], x, y);
+  return { root, host, dialog, entry, over, listed, oncolumnstate };
 }
 
 // A grip with the capture of a browser
@@ -179,5 +179,97 @@ describe("the chooser's grip in the simulated DOM (COL-50, COL-52)", () => {
     table.dialog.dispatchEvent(new Event("scroll"));
     await tick();
     expect(table.entry("date").className).not.toMatch(/sdt-drop/);
+  });
+
+  it.each([
+    ["no entry", () => undefined],
+    [
+      "Name's own entry",
+      (table: Awaited<ReturnType<typeof mount>>) => table.over("name"),
+    ],
+  ])("a release over %s moves nothing", async (_, place) => {
+    const table = await mount();
+    const name = grip(table.entry("name"));
+    name.element.dispatchEvent(pointer("pointerdown"));
+    place(table);
+    name.element.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
+
+  it("a sticky column's entry is no place to land: no mark, and a release there moves nothing", async () => {
+    const table = await mount(["name"]);
+    const date = grip(table.entry("date"));
+    date.element.dispatchEvent(pointer("pointerdown"));
+    table.over("name");
+    date.element.dispatchEvent(pointer("pointermove"));
+    await tick();
+    expect(table.entry("name").className).not.toMatch(/sdt-drop/);
+    date.element.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
+
+  it("the point's list is read past Code's box, which is no entry, and an entry outside the chooser, to Date's entry", async () => {
+    const table = await mount();
+    const box = table.entry("code").querySelector('input[type="checkbox"]')!;
+    const outside = document.createElement("div");
+    outside.dataset.sdtEntry = "code";
+    table.host.append(outside);
+    const name = grip(table.entry("name"));
+    name.element.dispatchEvent(pointer("pointerdown"));
+    table.listed([box, outside, table.entry("date"), table.dialog]);
+    name.element.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], order: ["code", "date", "name"] }],
+    ]);
+  });
+
+  it("a move to a point with no entry takes the landing mark away", async () => {
+    const table = await mount();
+    const name = grip(table.entry("name"));
+    name.element.dispatchEvent(pointer("pointerdown"));
+    table.over("date");
+    name.element.dispatchEvent(pointer("pointermove"));
+    await tick();
+    expect(table.entry("date").classList).toContain("sdt-drop-end");
+    name.element.dispatchEvent(pointer("pointermove", 1, 90, 90));
+    await tick();
+    expect(table.entry("date").className).not.toMatch(/sdt-drop/);
+  });
+
+  it("a scroll of the chooser with no drag marks nothing and throws nothing", async () => {
+    const table = await mount();
+    const errors: unknown[] = [];
+    const record = (event: ErrorEvent) => errors.push(event.error);
+    window.addEventListener("error", record);
+    onTestFinished(() => window.removeEventListener("error", record));
+    table.over("date");
+    table.dialog.dispatchEvent(new Event("scroll"));
+    await tick();
+    expect(errors).toEqual([]);
+    expect(table.entry("date").className).not.toMatch(/sdt-drop/);
+  });
+
+  it("a scroll before the first move marks the entry at the press's point", async () => {
+    const table = await mount();
+    table.over("name", 40, 40);
+    grip(table.entry("date")).element.dispatchEvent(
+      pointer("pointerdown", 1, 40, 40),
+    );
+    table.dialog.dispatchEvent(new Event("scroll"));
+    await tick();
+    expect(table.entry("name").classList).toContain("sdt-drop-start");
+  });
+
+  it("an entry's grip is marked held only while it holds a drag", async () => {
+    const table = await mount();
+    const name = grip(table.entry("name"));
+    const classes = () => [...name.element.classList];
+    expect(classes()).toEqual(["sdt-grip"]);
+    name.element.dispatchEvent(pointer("pointerdown"));
+    await tick();
+    expect(classes()).toEqual(["sdt-grip", "sdt-grip-held"]);
+    name.element.dispatchEvent(pointer("pointerup"));
+    await tick();
+    expect(classes()).toEqual(["sdt-grip"]);
   });
 });
