@@ -136,8 +136,8 @@ function exempt(target: Element, table: HTMLTableElement): boolean {
     target.matches(".sdt-table, .sdt-region") ||
     // Stryker disable next-line BooleanLiteral: the walk
     !target.matches(":focus-visible") ||
-    // Survives Stryker made false: the application popover and dialog rows kill it in the browser
-    // Stryker disable next-line BooleanLiteral: the application popover and dialog rows
+    // Survives Stryker made false: the application popover row kills it in the browser
+    // Stryker disable next-line BooleanLiteral: the application popover row
     (layer !== null && !layer.contains(table))
   );
 }
@@ -256,7 +256,7 @@ function nameOf(element: Element): string {
     .filter(Boolean);
   return [
     element.localName,
-    // Survives Stryker made a text: STK-10's rows (consumer.spec.ts) kill it in the browser
+    // Uncovered in Stryker's run when made a text: STK-10's rows (consumer.spec.ts) kill it in the browser
     element.id ? `#${element.id}` : "",
     // Stryker disable next-line StringLiteral,ArrowFunction: STK-10's rows (consumer.spec.ts)
     ...classes.map((name) => `.${name}`),
