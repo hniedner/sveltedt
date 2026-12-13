@@ -19,5 +19,6 @@
     "vitest.async.config.ts",
     "playwright.config.ts",
     "playwright.budget.config.ts"
-  ]
+  ],
+  "exclude": ["test/async"]
 }

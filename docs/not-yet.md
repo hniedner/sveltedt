@@ -25,21 +25,11 @@ Planned, in this order:
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
-- **Styling variants** (PRD-T13, PRD-T10; [#720]): `orderColumn` and the proof that the compact view keeps the
-  default view's accessibility. Until then the public classes and the class hooks of the [styling guide](styling.md)
-  style the table.
 - **The test site's page with every feature** (PRD-W6, [#172]): the page needs the features above.
 - **The 50,000-row dataset on the site** (PRD-W3, [#596]): the generator and the synthetic-shape check of checked-in
   fixtures exist, but the site does not yet build its rows at start or page through them.
 - **Recorded exchanges with four DataTables backends** (PRD-W11; [#248] to [#250], [#252]): the connection helper's
   tests use the answers of one backend, datatables-backend, not recordings of four.
-- **The migration guide's answers** (PRD-D8; [#647], [#675]): the
-  [migration guide](guides/migrate-from-datatables.md) answers every entry of DataTables' core reference index but
-  one, every departure, StateRestore, CardView and Editor once each, by name (CardView's answer is open), every entry
-  of AutoFill, Buttons, ColReorder, ColumnControl, FixedColumns, FixedHeader, KeyTable, RowGroup, Scroller,
-  SearchBuilder and SearchPanes, and the entries of Responsive, RowReorder and Select sorted equivalent or departure.
-  Every other entry of the fourteen extensions, their API methods included, is listed as not answered yet, sorted
-  open; the core's one, `orderClasses`, waits for `orderColumn` ([#720]).
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
@@ -80,9 +70,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#596]: https://github.com/hniedner/sveltedt/issues/596
 [#611]: https://github.com/hniedner/sveltedt/issues/611
 [#645]: https://github.com/hniedner/sveltedt/issues/645
-[#647]: https://github.com/hniedner/sveltedt/issues/647
-[#675]: https://github.com/hniedner/sveltedt/issues/675
-[#720]: https://github.com/hniedner/sveltedt/issues/720
 [#749]: https://github.com/hniedner/sveltedt/issues/749
 [#750]: https://github.com/hniedner/sveltedt/issues/750
 [#751]: https://github.com/hniedner/sveltedt/issues/751
