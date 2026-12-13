@@ -144,6 +144,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # the merge commit's first parent, the pull request's base, for the repeat step
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -155,6 +156,27 @@ jobs:
         env:
           ENGINE: ${{ matrix.engine }}
         run: node scripts/check-repo.ts site "${ENGINE}"
+      # Most flaky tests are flaky from the commit that adds them (Lam et al., OOPSLA 2020): the spec files the pull
+      # request adds or changes run again, ten times or as often as 600 test runs allow, retries off. HEAD^1 of the
+      # pull request's merge commit is its base, as in gate-step.ts baseCommit(). Neither git nor Playwright is read
+      # through a pipe, so an error of either fails the step instead of reading as no test.
+      - name: Repeat the new and changed specs
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 15
+        shell: bash
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          changed=$(git diff --name-only --diff-filter=AMR HEAD^1 -- 'site/browser/*.spec.ts' ':!site/browser/budget')
+          mapfile -t specs < <(printf '%s' "${changed}")
+          if [ "${#specs[@]}" -eq 0 ]; then echo "- No new or changed browser spec" >> "${GITHUB_STEP_SUMMARY}"; exit 0; fi
+          out=$(pnpm exec playwright test --list --project="${ENGINE}" "${specs[@]}")
+          n=$(sed -n 's/^Total: \([0-9]*\) tests\{0,1\} in .*/\1/p' <<< "${out}")
+          if [ -z "${n}" ]; then echo "::error::no test count in: ${out}"; exit 1; fi
+          reps=$(( 600 / n < 10 ? 600 / n : 10 ))
+          if [ "${reps}" -lt 2 ]; then echo "::warning::${n} new or changed browser tests: too many to repeat"; exit 0; fi
+          echo "- ${ENGINE}: ${n} test(s) in ${specs[*]}, each run ${reps} times" | tee -a "${GITHUB_STEP_SUMMARY}"
+          pnpm exec playwright test --project="${ENGINE}" --repeat-each "${reps}" --retries=0 --output test-results/repeat "${specs[@]}"
       # Also when the browser step fails: a failed test's trace and the consumer servers' log (#217). The log is
       # written on every run that reaches the web servers, so a folder without it is an error, not a warning.
       - name: Upload the engine's results
