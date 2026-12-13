@@ -311,7 +311,10 @@ const PAGES: {
     address: "/full.html?pageSize=3",
     stops: [
       SKIP,
+      // The page's own action and criterion (spec/site.md FULL-14, FULL-13)
+      "button Clear selection",
       "input Search",
+      "select Dates",
       "button Reset table",
       "button Columns",
       "input Name",
