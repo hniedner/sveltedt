@@ -7166,13 +7166,14 @@ one).
 
   "The sorted column, rank 3" is also every later rank's surface (THEME-25). Only a data column is sorted and the
   component puts text alone in a data cell, so no focus ring, box or mark of the component's stands on a sorted-column
-  surface; a control an application renders there is the application's pair. The header row paints no surface of its
-  own: its marks stand on the page, and on the surface under a sticky header or sticky columns (STK-16, STK-17), whose
-  text is body text on the surface. A plain header's text is the page's, which the application sets, so no pair names
-  it. On the page the filter button's border is a button's border. A checked row box is the browser's native box, a
-  filled accent square with no border of its own: on the selected surface its pair is that square against the
-  surface. The browser draws the box and the focus ring, so the check of this table reads the row only; their ratios
-  on each surface are measured by hand (stated limit).
+  surface: PRD section 4.3's ring, box borders and marks on the sorted-column surface hold with no pair to list (a
+  correction, 2026-12-13, #922); a control an application renders there is the application's pair. The header row paints
+  no surface of its own: its marks stand on the page, and on the surface under a sticky header or sticky columns
+  (STK-16, STK-17), whose text is body text on the surface. A plain header's text is the page's, which the application
+  sets, so no pair names it. On the page the filter button's border is a button's border. A checked row box is the
+  browser's native box, a filled accent square with no border of its own: on the selected surface its pair is that
+  square against the surface. The browser draws the box and the focus ring, so the check of this table reads the row
+  only; their ratios on each surface are measured by hand (stated limit).
 
 - Reason: the PRD names these pairs for 1.4.3 and 1.4.11 (section 4.3); a table that drops one leaves a pair no check
   reads (PRD-T4, PRD-A12). Each cell shows one opaque surface (THEME-41), so "selected over stripe" is the selected
@@ -7230,10 +7231,13 @@ surface, the hover surface, the sorted-column surface of its rank, the stripe an
 
 **THEME-69** In each theme view, a data row's details button MUST have a contrast of at least 3 between its border
 and the surface its cell shows, and between its mark and that surface.
-- Examples (the test runs every row on the full page with `striped` and `hover` on, in a desktop context without
-  touch; in each view it first asserts that the four cells' backgrounds differ pairwise and each has alpha 1; it reads
-  the details cell's computed background, the button's computed border colour on each of its four sides, and the
-  computed `fill` of its mark's path; a colour with alpha below 1 fails, as it cannot be decided):
+- Examples (the test runs each case, rows r1 and r2, on the full page with `striped` and `hover` on, in a desktop
+  context without touch; in each view it first asserts that the four cells' backgrounds differ pairwise and each has
+  alpha 1, and in a no-token view that the page's computed `color-scheme` is the one set; it reads the details cell's
+  computed background, the button's computed border colour on each of its four sides, and the
+  computed `fill` of its mark's path; a colour with alpha below 1 fails, as it cannot be decided; and so that each
+  colour stands for its paint, that every border side has a style other than `none` and a width above 0 and that the
+  button has opacity 1 and a transparent background):
 
   | Row | Selected | Pointer over its row | Surface shown |
   |---|---|---|---|
@@ -7247,8 +7251,8 @@ and the surface its cell shows, and between its mark and that surface.
   never sorted, so no sorted-column surface is read (THEME-33).
 - Reason: PRD-A12 asks the browser check of computed colours in each theme view, and THEME-17 checks the example set's
   pairs only as written; a cascade that puts another surface or border colour on the cell is caught only where it is
-  painted. The button's border is `--sdt-control-border`, on surfaces the selected row darkens (PRD section 4.3,
-  1.4.11).
+  painted. The button's border is `--sdt-control-border`, and the selected surface is the darkest it stands on in the
+  light set (PRD section 4.3, 1.4.11).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A12.
 
@@ -8494,7 +8498,7 @@ state in their own statements.
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47, THEME-66 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
-| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66, THEME-69 | in part: the browser check of computed colours in each theme view is THEME-64's for body text on the surface, the stripe and the hover surface, THEME-41's for the selected and sorted-column surfaces, and THEME-69's for the details button's border and mark on each surface its cell shows; no ring, box or mark of the component's stands on a sorted-column surface (THEME-33); the focus ring and the row box are the browser's, measured by hand, and come with #922 |
+| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66, THEME-69 | in part: the unit check over the example sets' pairs is THEME-17's (over THEME-33's list); in the browser, THEME-64 and THEME-41 read that each surface and its text compute to the token's value (light and dark views; THEME-41 the light view) and the text's contrast in the no-token view, and THEME-69 reads the details button's border and mark against each surface its cell shows, in every view; no ring, box or mark of the component's stands on a sorted-column surface (THEME-33); the row box is the browser's, measured by hand (stated limit, THEME-33); the focus ring is the browser's until the component draws its own, whose browser check is #922's next branch |
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in full |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |
