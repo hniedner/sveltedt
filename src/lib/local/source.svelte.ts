@@ -138,6 +138,7 @@ export function createLocalSource<Row = unknown>(
       const map: unknown = options.columns;
       const given: unknown = options.tableColumns;
       return {
+        // The fields createLocalQuery reads, as it copies them (query.ts stays free of imports, LOCAL-07)
         columns: isObject(map)
           ? Object.fromEntries(
               Object.entries(map).map(([id, entry]) => [

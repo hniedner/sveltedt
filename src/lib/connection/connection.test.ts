@@ -2064,8 +2064,7 @@ describe("CONN-57", () => {
   it("keeps the sort entry of options.query: a changed direction changes not the request", async () => {
     const options = q0();
     const probe = await settled({ query: options });
-    const entry = options.sort[0];
-    if (entry) edit(entry, { direction: "desc" });
+    edit(options.sort[0], { direction: "desc" });
     expect(nextPage(probe)?.get("order[0][dir]")).toBe("asc");
   });
   it("keeps the filters of a written query: a pushed value and an added filter change not the request", async () => {
@@ -2108,26 +2107,48 @@ describe("CONN-57", () => {
     const probe = await settled({ query: options });
     probe.connection.table.onsort([codeDesc]);
     await probe.answer(1, A1());
-    const entry = options.sort[0];
-    if (entry) edit(entry, { direction: "desc" });
+    edit(options.sort[0], { direction: "desc" });
     probe.connection.table.onreset();
     const request = requestAfter(probe);
     expect(probe.send).toHaveBeenCalledTimes(3);
     expect(request?.get("order[0][column]")).toBe("0");
     expect(request?.get("order[0][dir]")).toBe("asc");
   });
-  it("restores the initial sort on table.onreset after the shown sort's entry is edited", async () => {
+  it("restores the initial sort on table.onreset after the sort a reset showed is edited", async () => {
     const probe = await settled({ query: q0() });
-    probe.connection.table.onreset();
-    await probe.answer(1, A1());
-    const entry = probe.connection.table.sort[0];
-    if (entry) edit(entry, { direction: "desc" });
     probe.connection.table.onsort([codeDesc]);
+    await probe.answer(1, A1());
+    // The reset shows the initial sort again, now the sort the reset rule gave
+    probe.connection.table.onreset();
     await probe.answer(2, A1());
+    edit(probe.connection.table.sort[0], { direction: "desc" });
+    probe.connection.table.onsort([codeDesc]);
+    await probe.answer(3, A1());
     probe.connection.table.onreset();
     const request = requestAfter(probe);
-    expect(probe.send).toHaveBeenCalledTimes(4);
+    expect(probe.send).toHaveBeenCalledTimes(5);
     expect(request?.get("order[0][column]")).toBe("0");
     expect(request?.get("order[0][dir]")).toBe("asc");
+  });
+  it("reads an entry's and a filter state's inherited fields, as the type checks read them", async () => {
+    const probe = await settled({ query: q0() });
+    // A class whose fields are accessors on its prototype, as Svelte 5 compiles `$state` fields
+    class Entry {
+      get id(): string {
+        return "code";
+      }
+      get direction(): "desc" {
+        return "desc";
+      }
+    }
+    probe.connection.table.onsort([new Entry()]);
+    const sorted = requestAfter(probe);
+    expect(sorted?.get("order[0][column]")).toBe("1");
+    expect(sorted?.get("order[0][dir]")).toBe("desc");
+    await probe.answer(1, A1());
+    probe.connection.table.onfilters({
+      name: Object.create(text("a")) as DataTableFilterState,
+    });
+    expect(requestAfter(probe)?.get("columns[0][search][value]")).toBe("a");
   });
 });

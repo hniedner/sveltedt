@@ -1184,7 +1184,7 @@ rows.
   | `table.onsort(L)`, L `[{ id: 'id', direction: 'desc' }]` | `L[0].direction = 'asc'` | r14 to r5 |
   | `table.onfilters(F)`, F `{ id: { kind: 'text', text: 'r1' } }` | `F.id.text = 'r2'` | r19 alone |
   | created `{ sort: S, limit: 10 }`, S `[{ id: 'id', direction: 'desc' }]` | `S[0].direction = 'asc'` | r24 to r15 |
-  | `table.onreset()` once before, from S | `table.sort[0].direction = 'asc'` | r24 to r15 |
+  | from S, `table.onsort([{ id: 'id', direction: 'asc' }])`, then `table.onreset()` | `table.sort[0].direction = 'asc'` | r24 to r15 |
 
   The map: created with the map C of the Examples, `C.id.searchable = false`, then a new list of the same rows and
   `table.onsearch('r1')`: r1 to r18, "Showing 1 to 10 of 11 rows (filtered from 25 total rows)".

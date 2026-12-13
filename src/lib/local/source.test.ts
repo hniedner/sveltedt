@@ -854,7 +854,7 @@ describe("LOCAL-62", () => {
   it("keeps the sort list of the query at creation: a changed entry changes neither the page nor query.sort", async () => {
     const S = desc();
     const { probe } = mount({ query: { sort: S, limit: 10 } });
-    edit(S[0] ?? {}, { direction: "asc" });
+    edit(S[0], { direction: "asc" });
     await nextPage();
     expect(ids()).toEqual(range(14, 5));
     expect(probe.source().query.sort).toEqual(desc());
@@ -876,7 +876,7 @@ describe("LOCAL-62", () => {
     const { probe } = mount();
     probe.source().table.onsort(L);
     await tick();
-    edit(L[0] ?? {}, { direction: "asc" });
+    edit(L[0], { direction: "asc" });
     await nextPage();
     expect(ids()).toEqual(range(14, 5));
   });
@@ -894,16 +894,19 @@ describe("LOCAL-62", () => {
     const { probe } = mount({ query: { sort: S, limit: 10 } });
     probe.source().table.onsort([{ id: "id", direction: "asc" }]);
     await tick();
-    edit(S[0] ?? {}, { direction: "asc" });
+    edit(S[0], { direction: "asc" });
     probe.source().table.onreset();
     await tick();
     expect(ids()).toEqual(range(24, 15));
   });
-  it("restores the creation sort on table.onreset after the shown sort's entry is changed", async () => {
+  it("restores the creation sort on table.onreset after the sort a reset showed is changed", async () => {
     const { probe } = mount({ query: { sort: desc(), limit: 10 } });
+    probe.source().table.onsort([{ id: "id", direction: "asc" }]);
+    await tick();
+    // The reset shows the creation sort again, now the sort the reset rule gave
     probe.source().table.onreset();
     await tick();
-    edit(probe.source().table.sort[0] ?? {}, { direction: "asc" });
+    edit(probe.source().table.sort[0], { direction: "asc" });
     // A page change, so the reset differs from the held query whatever the edit reached
     await nextPage();
     probe.source().table.onreset();

@@ -13,22 +13,32 @@ import type {
 export type HeldQuery = Required<DataTableQuery>;
 
 /**
- * A copy of a sort list, each entry copied too, so a later change the caller makes in place reaches nothing (CONN-57,
- * LOCAL-62). A value that is no list, or an entry that is no object, is kept as it is for the type checks to refuse;
- * `map` keeps a hole a hole.
+ * A copy of a sort list, each entry read as its type names it (`id`, `direction`), so a later change the caller makes
+ * in place reaches nothing (CONN-57, LOCAL-62) and a field an entry inherits, such as a class's `$state` field, counts
+ * as the checks read it. A value that is no list, or an entry that is no object, is kept as it is for the type checks
+ * to refuse; `map` keeps a hole a hole.
  */
 export const copySort = <T>(sort: T): T =>
   (Array.isArray(sort)
-    ? sort.map((entry: unknown) => (isObject(entry) ? { ...entry } : entry))
+    ? sort.map((entry: unknown) =>
+        isObject(entry)
+          ? { id: entry["id"], direction: entry["direction"] }
+          : entry,
+      )
     : sort) as T;
 
-// A filter state copied, its selected list with it; anything else kept as it is for the type checks to refuse
-const copyState = (state: unknown): unknown =>
-  isObject(state)
-    ? Array.isArray(state["selected"])
-      ? { ...state, selected: state["selected"].slice() }
-      : { ...state }
-    : state;
+// A filter state read as its kind's type names it, its selected list copied; anything else kept as it is for the type
+// checks to refuse
+const copyState = (state: unknown): unknown => {
+  if (!isObject(state)) return state;
+  const { kind } = state;
+  if (kind !== "categorical") return { kind, text: state["text"] };
+  const selected = state["selected"];
+  return {
+    kind,
+    selected: Array.isArray(selected) ? selected.slice() : selected,
+  };
+};
 
 /**
  * A copy of a filters record, each filter state and selected list copied too (CONN-57, LOCAL-62). An entries copy

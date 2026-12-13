@@ -1139,8 +1139,12 @@ in-place change to any of those objects changes neither `query`, the next reques
   | `table.onsort(L)`, L `[code desc]` | `L.push({ id: 'name', direction: 'asc' })` | `order[0][column]=1`, no `order[1]` key |
   | `table.onfilters(F)`, F `{ name: text 'a' }` | `F.name.text = 'b'` | `columns[0][search][value]=a` |
   | `options.query` Q0, S its sort list | `S[0].direction = 'desc'` | `order[0][column]=0`, `order[0][dir]=asc` |
-  | `table.onreset()` answered once before | `table.sort[0].direction = 'desc'` | `order[0][column]=0`, `order[0][dir]=asc` |
+  | `table.onsort([code desc])`, then `table.onreset()`, each answered | `table.sort[0].direction = 'desc'` | `order[0][column]=0`, `order[0][dir]=asc` |
 
+  Each entry and filter state is read by the fields its type names, so a field it inherits counts as the type checks
+  read it: `table.onsort([e])`, `e` a class instance whose `id` (`code`) and `direction` (`desc`) are accessors of its
+  prototype, as Svelte 5 compiles `$state` fields, sends `order[0][column]=1`, `order[0][dir]=desc`; `table.onfilters({
+  name: Object.create(text 'a') })` sends `columns[0][search][value]=a`.
 - Reason: an application keeps its own lists in `$state` and builds the next query from the last one; a list held by
   reference would turn its later edit into a silent change of the request and of "Reset table", which nothing reports
   (PRD-B20). A copy per query taken costs one pass over its few entries.
