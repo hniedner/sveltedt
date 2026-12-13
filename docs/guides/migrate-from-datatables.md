@@ -275,6 +275,10 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `columnToggle`, `columnVisibility`                                                        | A button of yours in the `actions` snippet that passes the next `columnState`, with those columns' ids added to or removed from `hidden`.                                                                                       |
 | `copy`, `copyHtml5`, `csv`, `csvHtml5`, `excel`, `excelHtml5`, `pdf`, `pdfHtml5`, `print` | DEP-03: no export, print or copy; export policy is the application's, so a button of yours in the `actions` snippet exports what your policy allows, from the rows in your code.                                                |
 | `pageLength`                                                                              | `PageSize`, the page-size select on its own, or the `sizes` of `Pagination`; no "All" size (DEP-13).                                                                                                                            |
+| `collection`, `spacer`                                                                    | DEP-12: there are no button objects to group; a dropdown or a gap between buttons is your own markup in the `actions` snippet.                                                                                                  |
+| `colOrder`, `columnOrder`                                                                 | The columns' sort buttons in their headers, while a column has `sortable`; a hidden column is sorted by a button of yours that calls `onsort` (the helper's `table.onsort`) with the next order, such as `[{ id, direction }]`. |
+| `colvisGroup`                                                                             | A button of yours in the `actions` snippet that passes the next `columnState`, with those columns' ids added to or removed from `hidden`.                                                                                       |
+| `colvisRestore`                                                                           | A button of yours in the `actions` snippet that passes the next `columnState` with the `hidden` you started with, such as `[]`, and `order` and `widths` as they are now.                                                       |
 
 ## Buttons: API
 
@@ -345,34 +349,49 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## FixedColumns: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                            | SvelteDT                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fixedColumns`, `fixedColumns.start`                                  | A column's `sticky: true`: it sticks at the inline start while the table scrolls sideways (the document with `stickyHeader`, the region without it), and the sticky columns come first, in their given order, and cannot be moved; you mark the columns rather than give a count. FixedColumns' default, the first column fixed, is `sticky: true` on your first column. |
+| `fixedColumns.left`, `fixedColumns.leftColumns`                       | In a left-to-right table, a column's `sticky: true`, as for `fixedColumns.start`; in a right-to-left table the left is the end (DEP-83).                                                                                                                                                                                                                                 |
+| `fixedColumns.end`, `fixedColumns.right`, `fixedColumns.rightColumns` | DEP-83: no column sticks at the inline end in 1.0; in a right-to-left table the right is the start, where a column's `sticky: true` sticks.                                                                                                                                                                                                                              |
+| `language.fixedColumns.button`                                        | No built-in button to label: a button of yours in the `actions` snippet carries its own text.                                                                                                                                                                                                                                                                            |
 
 ## FixedColumns: buttons
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables     | SvelteDT                                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `fixedColumns` | A button of yours in the `actions` snippet that sets or clears `sticky` on your columns and passes the next `columns`. |
 
 ## FixedColumns: API
 
-| DataTables       | SvelteDT                                           |
-| ---------------- | -------------------------------------------------- |
-| `fixedColumns()` | DEP-12: no API object, so no namespace of methods. |
+| DataTables                                        | SvelteDT                                                                                                                                                                         |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixedColumns()`                                  | DEP-12: no API object, so no namespace of methods.                                                                                                                               |
+| `fixedColumns().left()`, `fixedColumns().start()` | Your `columns`: count the ones with `sticky: true` for the number, and set or clear `sticky` on them to change it. `left()` is the start in a left-to-right table only (DEP-83). |
+| `fixedColumns().end()`, `fixedColumns().right()`  | DEP-83: no column sticks at the inline end in 1.0; in a right-to-left table `right()` is the start, as for `start()`.                                                            |
 
 ## FixedHeader: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                       | SvelteDT                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixedHeader`, `fixedHeader.header`              | `stickyHeader`: the header row sticks below the viewport's top while the document scrolls the rows under it, only while `stickyTop` plus its height is at most 30 % of the viewport's height. No ancestor of the table may set `overflow` other than `visible` or `clip`, so a scrolling wrapper of yours around it must go. Off by default, where FixedHeader's header is on once the extension is. |
+| `fixedHeader.headerOffset`                       | `stickyTop`, in CSS px: the height of your fixed bar, below which the header sticks.                                                                                                                                                                                                                                                                                                                 |
+| `fixedHeader.footer`, `fixedHeader.footerOffset` | DEP-82: no sticky footer in 1.0; the footer row stays at the end of the table, and a figure that must stay in view goes in your own bar.                                                                                                                                                                                                                                                             |
 
 ## FixedHeader: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables         | SvelteDT                                                                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixedheader-mode` | DEP-12: no events. The header sticks by the browser's sticky positioning, not by switching modes; it stops sticking, by the 30 % rule of `stickyHeader`, when it would take too much of the viewport. |
 
 ## FixedHeader: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                               | SvelteDT                                                                                                                                                    |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixedHeader.adjust()`                                                   | DEP-12: no method to call; the table measures the header row and the sticky cells again when their size, the viewport's height or the shown columns change. |
+| `fixedHeader.disable()`, `fixedHeader.enable()`, `fixedHeader.enabled()` | `stickyHeader`: pass `true` or `false` to switch it, and read your own value for its state.                                                                 |
+| `fixedHeader.headerOffset()`                                             | `stickyTop`: pass the new distance; read your own value for it.                                                                                             |
+| `fixedHeader.footerOffset()`                                             | DEP-82: no sticky footer, so no offset to set; `stickyTop` is the header's.                                                                                 |
 
 ## KeyTable: options
 
@@ -656,6 +675,8 @@ index pages, by the Library column), so theirs leads to the extension's page.
 | DEP-79    | One header row in 1.0; no column groups (multi-row headers).                                                                                                                                                                                                            |
 | DEP-80    | A "Skip past table" link, shown only while focused, is the table's first Tab stop (an addition); a test of yours that counts Tab presses from before the table counts one more. Its words come from `messages.skipTable`.                                               |
 | DEP-81    | Without `tableColumns`, the local data source searches a value by its own text and only the columns its column map names: a number shown "12.50" is found by "12.5". Pass `tableColumns` (on a server too) or a `filterValue` that returns the shown text.              |
+| DEP-82    | No sticky footer in 1.0: the footer row stays at the end of the table; a figure that must stay in view goes in your own bar.                                                                                                                                            |
+| DEP-83    | Columns stick at the inline start only in 1.0: a column's `sticky: true` holds it at the start, the left in a left-to-right table and the right in a right-to-left one.                                                                                                 |
 
 ## Not answered yet
 
@@ -709,7 +730,7 @@ Every event is answered above.
 
 ### Buttons: buttons
 
-- open: `collection`, `colOrder`, `columnOrder`, `colvisGroup`, `colvisRestore`, `spacer`
+Every button is answered above.
 
 ### Buttons: API
 
@@ -745,30 +766,27 @@ Every API method is answered above.
 
 ### FixedColumns: options
 
-- open: `fixedColumns`, `fixedColumns.end`, `fixedColumns.left`, `fixedColumns.leftColumns`, `fixedColumns.right`,
-  `fixedColumns.rightColumns`, `fixedColumns.start`, `language.fixedColumns.button`
+Every option is answered above.
 
 ### FixedColumns: buttons
 
-- open: `fixedColumns`
+Every button is answered above.
 
 ### FixedColumns: API
 
-- open: `fixedColumns().end()`, `fixedColumns().left()`, `fixedColumns().right()`, `fixedColumns().start()`
+Every API method is answered above.
 
 ### FixedHeader: options
 
-- open: `fixedHeader`, `fixedHeader.footer`, `fixedHeader.footerOffset`, `fixedHeader.header`,
-  `fixedHeader.headerOffset`
+Every option is answered above.
 
 ### FixedHeader: events
 
-- open: `fixedheader-mode`
+Every event is answered above.
 
 ### FixedHeader: API
 
-- open: `fixedHeader.adjust()`, `fixedHeader.disable()`, `fixedHeader.enable()`, `fixedHeader.enabled()`,
-  `fixedHeader.footerOffset()`, `fixedHeader.headerOffset()`
+Every API method is answered above.
 
 ### KeyTable: options
 
