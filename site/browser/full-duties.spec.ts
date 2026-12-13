@@ -179,9 +179,9 @@ test.describe("FULL-12, the full page ends its table with a footer row holding A
 
 const dates = (page: Page) => page.getByRole("combobox", { name: "Dates" });
 const ALL_IDS = fullList.map((row) => row.id);
-const FIRST_HALF = [
-  "r1", "r2", "r5", "r6", "r9", "r10", "r13", "r14", "r18", "r19", "r22", "r23", "r26", "r27", "r30",
-]; // prettier-ignore
+// FULL-13's 15 rows of 1 to 15 April, by id
+const FIRST_HALF =
+  "r1 r2 r5 r6 r9 r10 r13 r14 r18 r19 r22 r23 r26 r27 r30".split(" ");
 const SECOND_HALF = ALL_IDS.filter((id) => !FIRST_HALF.includes(id));
 // The rows shown, by id: each body row's Date cell is one row's (each day is used once)
 async function expectRows(page: Page, ids: string[]): Promise<void> {

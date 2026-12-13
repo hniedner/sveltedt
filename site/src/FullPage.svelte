@@ -181,7 +181,12 @@
 {#snippet criteria()}
   <label class="inline-flex items-center gap-1">
     Dates
-    <select bind:value={dates} class="h-7 border px-1">
+    <select
+      value={dates}
+      onchange={(event) =>
+        (dates = event.currentTarget.value as keyof typeof RANGES)}
+      class="h-7 border px-1"
+    >
       {#each Object.entries(RANGES) as [value, { label }] (value)}
         <option {value}>{label}</option>
       {/each}
