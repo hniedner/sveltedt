@@ -13,7 +13,7 @@ import type {
   ConnectionQuery,
   ConnectionRequest,
 } from "../src/lib/connection/index.ts";
-import type { DataTableQuery } from "../src/lib/types.ts";
+import type { DataTableColumnState, DataTableQuery } from "../src/lib/types.ts";
 
 // The harness of the connection helper's tests (spec/connection.md, Conventions): the examples M, Q0, A1 and D, and
 // the probe mounted with a recording `send`. Shared by the test files of sections 1 to 3 and of section 4.
@@ -61,10 +61,12 @@ export function run<Send>(
   ) => ConnectionOptions,
   // What each call of `onerror` also does, given the connection (it exists before the helper's first request)
   onError?: (connection: Connection<Row>) => void,
-  // `inScript` runs in the probe's script, right after the helper returns; `follow` is the probe's prop of that name
+  // `inScript` runs in the probe's script, right after the helper returns; `follow` and `columnState` are the probe's
+  // props of those names
   probe: {
     inScript?: (connection: Connection<Row>) => void;
     follow?: () => DataTableQuery;
+    columnState?: DataTableColumnState;
   } = {},
 ) {
   const settle: {
@@ -89,6 +91,7 @@ export function run<Send>(
       errorsAtConnect = onerror.mock.calls.length;
     },
     follow: probe.follow,
+    columnState: probe.columnState,
   });
   return {
     send,
