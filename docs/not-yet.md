@@ -25,9 +25,6 @@ Planned, in this order:
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
   the JavaScript APIs and the stylesheet; WebKit stands for Safari, which Playwright cannot drive.
-- **Styling variants** (PRD-T13, PRD-T10; [#720]): `orderColumn` and the proof that the compact view keeps the
-  default view's accessibility. Until then the public classes and the class hooks of the [styling guide](styling.md)
-  style the table.
 - **The test site's page with every feature** (PRD-W6, [#172]): the page needs the features above.
 - **The 50,000-row dataset on the site** (PRD-W3, [#596]): the generator and the synthetic-shape check of checked-in
   fixtures exist, but the site does not yet build its rows at start or page through them.
@@ -73,7 +70,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#596]: https://github.com/hniedner/sveltedt/issues/596
 [#611]: https://github.com/hniedner/sveltedt/issues/611
 [#645]: https://github.com/hniedner/sveltedt/issues/645
-[#720]: https://github.com/hniedner/sveltedt/issues/720
 [#749]: https://github.com/hniedner/sveltedt/issues/749
 [#750]: https://github.com/hniedner/sveltedt/issues/750
 [#751]: https://github.com/hniedner/sveltedt/issues/751
