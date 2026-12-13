@@ -55,6 +55,27 @@ function mount(selected: readonly string[] = [], props: Props = {}) {
   return { ...view, onselectrow, onselectpage };
 }
 
+// Invalid input in tests the types do not allow
+const cast = (value: unknown): never => value as never;
+
+// The props of a selection with `isSelectable` (PRD-B34), selecting the rows of `selected`
+type Selectable = (context: { row: Item }) => unknown;
+const refusing = (
+  isSelectable: Selectable,
+  selected: string[] = [],
+): Props => ({
+  selection: {
+    isSelected: ({ row }: { row: Item }) => selected.includes(row.id),
+    name: ({ row }: { row: Item }) => "Select row " + row.name,
+    isSelectable: cast(isSelectable),
+  },
+});
+// Refusing the rows of `ids`
+const not =
+  (...ids: string[]): Selectable =>
+  ({ row }) =>
+    !ids.includes(row.id);
+
 const PAGE = "Select all rows on this page";
 const box = (name: string): HTMLInputElement =>
   screen.getByRole<HTMLInputElement>("checkbox", { name });
@@ -128,6 +149,29 @@ describe("SEL-02", () => {
     "%s: the header box shows its state",
     (_, rows, selected, state, disabled) => {
       mount(selected, { rows });
+      expect(stateOf(headerBox())).toBe(state);
+      expect(headerBox().getAttribute("aria-disabled")).toBe(
+        disabled ? "true" : null,
+      );
+    },
+  );
+
+  // Refused rows count in neither state, and a page of refused rows has nothing to select (PRD-B34)
+  it.each<[string, string[], string[], string, boolean]>([
+    ["r1 refused; none selected", ["r1"], [], "not checked", false],
+    ["r1 refused; r2 selected", ["r1"], ["r2"], "checked", false],
+    ["r1 refused; r1 selected", ["r1"], ["r1"], "not checked", false],
+    [
+      "both refused; both selected",
+      ["r1", "r2"],
+      ["r1", "r2"],
+      "not checked",
+      true,
+    ],
+  ])(
+    "%s: the header box shows its state",
+    (_, refused, selected, state, disabled) => {
+      mount([], refusing(not(...refused), selected));
       expect(stateOf(headerBox())).toBe(state);
       expect(headerBox().getAttribute("aria-disabled")).toBe(
         disabled ? "true" : null,
@@ -233,6 +277,24 @@ describe("SEL-07", () => {
     },
   );
 
+  // null: no call, the header box being aria-disabled (SEL-02)
+  it.each<[string, string[], string[], boolean | null]>([
+    ["r2, with r1 refused", ["r1"], ["r2"], false],
+    ["none, with r1 refused", ["r1"], [], true],
+    ["r1 and r2, both refused", ["r1", "r2"], [], null],
+  ])(
+    "shown rows selected %s: a press on the header box",
+    async (_, refused, selected, next) => {
+      const { onselectrow, onselectpage } = mount(
+        [],
+        refusing(not(...refused), selected),
+      );
+      await fireEvent.click(headerBox());
+      expect(onselectpage.mock.calls).toEqual(next === null ? [] : [[next]]);
+      expect(onselectrow).not.toHaveBeenCalled();
+    },
+  );
+
   it("no rows on the page: a press on the aria-disabled header box calls nothing", async () => {
     const { onselectrow, onselectpage } = mount([], { rows: [] });
     expect(headerBox().getAttribute("aria-disabled")).toBe("true");
@@ -257,6 +319,72 @@ describe("SEL-08", () => {
     await fireEvent.click(headerBox().closest("th") as HTMLElement);
     expect(onselectrow).not.toHaveBeenCalled();
     expect(onselectpage).not.toHaveBeenCalled();
+  });
+});
+
+// @spec("SEL-15")
+describe("SEL-15", () => {
+  // A box's state, then ", aria-disabled" while it carries aria-disabled="true"
+  const read = (input: HTMLInputElement): string =>
+    stateOf(input) +
+    (input.getAttribute("aria-disabled") === "true" ? ", aria-disabled" : "");
+
+  it.each<[string, Props, string[]]>([
+    ["isSelectable not given", {}, ["not checked", "not checked"]],
+    [
+      "isSelectable null, as not given",
+      refusing(cast(null)),
+      ["not checked", "not checked"],
+    ],
+    [
+      "true for r2 only",
+      refusing(not("r1")),
+      ["not checked, aria-disabled", "not checked"],
+    ],
+    [
+      "true for r2 only, r1 selected",
+      refusing(not("r1"), ["r1"]),
+      ["checked, aria-disabled", "not checked"],
+    ],
+    [
+      "returns 1 for r1 and 0 for r2",
+      refusing(({ row }) => (row.id === "r1" ? 1 : 0)),
+      ["not checked", "not checked, aria-disabled"],
+    ],
+    [
+      "returns undefined for r1 and true for r2",
+      refusing(({ row }) => (row.id === "r1" ? undefined : true)),
+      ["not checked, aria-disabled", "not checked"],
+    ],
+  ])("%s: the row boxes", (_, props, expected) => {
+    mount([], props);
+    expect(bodyBoxes().map(read)).toEqual(expected);
+    // Still a Tab stop: neither disabled nor taken out of the Tab order
+    for (const input of bodyBoxes()) {
+      expect(input.hasAttribute("disabled")).toBe(false);
+      expect(input.hasAttribute("tabindex")).toBe(false);
+    }
+  });
+
+  it("a refused row the application holds selected keeps its row's sdt-selected", () => {
+    mount([], refusing(not("r1"), ["r1"]));
+    expect(box("Select row Beta").closest("tr")?.classList).toContain(
+      "sdt-selected",
+    );
+  });
+
+  it("the application's name can say why a box is refused", () => {
+    const { selection } = refusing(not("r1"));
+    mount([], {
+      selection: cast({
+        ...selection,
+        name: ({ row }: { row: Item }) =>
+          row.name + " cannot be selected: archived",
+      }),
+    });
+    expect(
+      box("Beta cannot be selected: archived").getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 });
 
@@ -302,8 +430,6 @@ describe("SEL-04", () => {
   });
 });
 
-// Invalid input in tests the types do not allow
-const cast = (value: unknown): never => value as never;
 const errors = useConsoleErrors();
 const LINE = "SvelteDT: selectionInvalid: The row selection is not valid.";
 const isSelected = ({ row }: { row: Item }): boolean => row.id === "r9";
@@ -375,6 +501,20 @@ describe("SEL-10", () => {
     [
       "isSelected throwing for r1",
       { selection: { isSelected: cast(forR1(fail, isSelected)), name } },
+    ],
+    [
+      "isSelectable not a function",
+      { selection: { isSelected, name, isSelectable: cast(true) } },
+    ],
+    [
+      "isSelectable throwing for r1",
+      {
+        selection: {
+          isSelected,
+          name,
+          isSelectable: cast(forR1(fail, () => true)),
+        },
+      },
     ],
   ])(
     "%s shows only the fixed alert, no table, and logs the code",

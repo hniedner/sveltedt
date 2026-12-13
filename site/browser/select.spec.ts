@@ -18,7 +18,7 @@ import {
   set,
 } from "./columns-page.ts";
 import { computed, STRIPE } from "./colours.ts";
-import { pressLabel, settled, tabKey } from "./reads.ts";
+import { pressLabel, settled, shiftTabKey, tabKey } from "./reads.ts";
 
 type SelectWindow = Window & {
   __calls: {
@@ -143,6 +143,111 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
     // Focus by script, not by the click: WebKit does not focus a clicked control
     await pageBox(page).focus();
     await expect(pageBox(page)).toBeFocused();
+  });
+});
+
+// A box's computed opacity
+const opacityOf = (target: Locator) =>
+  target.evaluate((el) => getComputedStyle(el).opacity);
+
+// @spec("SEL-16")
+test.describe("SEL-16, a press on a refused box emits nothing and leaves what isSelected says", () => {
+  // aria-disabled: Playwright takes the box for not enabled, so a press is forced
+  for (const [input, selected, after] of [
+    ["click", [], NOT],
+    ["Space, with focus on the box", [], NOT],
+    ["Shift and click", [], NOT],
+    ["Shift and Space, with focus on the box", [], NOT],
+    ["click", ["r1"], CHECKED],
+  ] as const)
+    test(`r1 refused, selected ${selected.join(", ") || "none"}; ${input} on Select row Beta: no call`, async ({
+      page,
+    }) => {
+      await page.goto("/select.html?refuse=r1");
+      if (selected.length > 0) {
+        await set(page, { selected: [...selected] });
+        await expect.poll(() => shown(rowBox(page, "Beta"))).toEqual(after);
+      }
+      const beta = rowBox(page, "Beta");
+      if (input.includes("Space")) {
+        await beta.focus();
+        await page.keyboard.press(
+          input.startsWith("Shift") ? "Shift+Space" : "Space",
+        );
+      } else
+        await beta.click({
+          force: true,
+          modifiers: input.startsWith("Shift") ? ["Shift"] : [],
+        });
+      const { onselectrow, onselectpage } = await calls(page);
+      expect({ onselectrow, onselectpage }).toEqual({
+        onselectrow: [],
+        onselectpage: [],
+      });
+      expect(await shown(beta)).toEqual(after);
+    });
+
+  test("r1 refused; a press on the label of Select row Beta: no call, not checked", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?refuse=r1");
+    await pressLabel(page, rowBox(page, "Beta"));
+    expect((await calls(page)).onselectrow).toEqual([]);
+    expect(await shown(rowBox(page, "Beta"))).toEqual(NOT);
+  });
+
+  test('r1 refused; Shift and Tab from "Details for Beta" lands on Select row Beta', async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto("/select.html?refuse=r1");
+    await page.getByRole("button", { name: "Details for Beta" }).focus();
+    await page.keyboard.press(shiftTabKey(browserName));
+    await expect(rowBox(page, "Beta")).toBeFocused();
+  });
+
+  // A screen reader's press is a click that moves no focus and has no pointer (detail 0)
+  test("r1 refused; Shift and Space on Select row Beta, then a click with no pointer on Select row alpha: no range", async ({
+    page,
+  }) => {
+    await page.goto("/select.html?refuse=r1");
+    await rowBox(page, "Beta").focus();
+    await page.keyboard.press("Shift+Space");
+    await rowBox(page, "alpha").dispatchEvent("click", { detail: 0 });
+    expect((await calls(page)).onselectrow).toEqual([
+      { rowId: "r2", selected: true },
+    ]);
+  });
+});
+
+// @spec("SEL-17")
+test.describe("SEL-17, a box with aria-disabled is drawn at half opacity unless it has keyboard focus", () => {
+  test("r1 refused: Select row Beta 0.5 at rest and 1 by Shift and Tab; alpha 1; Beta's cell and label 1", async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto("/select.html?refuse=r1");
+    const beta = rowBox(page, "Beta");
+    expect(await opacityOf(beta)).toBe("0.5");
+    expect(await opacityOf(rowBox(page, "alpha"))).toBe("1");
+    expect(await opacityOf(beta.locator("xpath=ancestor::label[1]"))).toBe("1");
+    expect(await opacityOf(beta.locator("xpath=ancestor::td[1]"))).toBe("1");
+    await page.getByRole("button", { name: "Details for Beta" }).focus();
+    await page.keyboard.press(shiftTabKey(browserName));
+    await expect(beta).toBeFocused();
+    expect(await opacityOf(beta)).toBe("1");
+  });
+
+  test("no rows on the page: the header box 0.5", async ({ page }) => {
+    await page.goto("/select.html");
+    await set(page, { rows: [] });
+    await expect(rowBox(page, "Beta")).toHaveCount(0);
+    expect(await opacityOf(pageBox(page))).toBe("0.5");
+  });
+
+  test("r1 and r2 refused: the header box 0.5", async ({ page }) => {
+    await page.goto("/select.html?refuse=r1,r2");
+    expect(await opacityOf(pageBox(page))).toBe("0.5");
   });
 });
 
