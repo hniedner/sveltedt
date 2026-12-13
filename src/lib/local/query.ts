@@ -99,6 +99,8 @@ export interface LocalPage<Row> {
   readonly unfilteredTotal: number;
 }
 
+// isRecord, isCount and isSortEntry have twins in checks.ts (isObject, isSortEntry) and pager.ts (isCount), which this
+// file cannot import (LOCAL-07); a change to one is made to its twin
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): boolean =>
@@ -564,7 +566,7 @@ function sortedPositions(
 // (DEP-18); the dotless i is i (DEP-21); combining marks are removed from decomposed text too; no HTML entities are
 // decoded.
 
-// DataTables' escape set: / . * + ? | ( ) [ ] { } \ $ ^ -
+// DataTables' escape set: / . * + ? | ( ) [ ] { } \ $ ^ -; its twin is connection/request.ts's escaped (LOCAL-07)
 const escapeRegex = (text: string): string =>
   text.replace(/[/.*+?|()[\]{}\\$^-]/g, "\\$&");
 

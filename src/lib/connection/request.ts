@@ -66,7 +66,7 @@ export function refusalOf(
 const noSearch = () => ({ value: "", regex: false });
 
 // One selected value with each of `/ . * + ? | ( ) [ ] { } \ $ ^ -` behind a backslash: the set of DataTables' own
-// escapeRegex (CONN-10)
+// escapeRegex (CONN-10); its twin is local/query.ts's escapeRegex, which cannot import this module (LOCAL-07)
 const escaped = (value: string): string =>
   value.replace(/[/.*+?|()[\]{}\\$^-]/g, "\\$&");
 
