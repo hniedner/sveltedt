@@ -124,17 +124,24 @@ export function createConnection<Row = unknown>(
     load();
   }
   const onpage = (next: number): void => apply({ kind: "page", offset: next });
+  // A sort or filters that break their type, which only plain JavaScript can pass, are refused as written ones are
+  // (CONN-16, CONN-29, CONN-53), null and undefined read as none; only the intent's own field is checked, so a held
+  // initial query refused for another field (CONN-54) is still repaired by the intent and reported by load()
   function onsort(next: DataTableSortEntry[]): void {
-    const refused = refusal(options.columns, next);
+    const held = misfit({ sort: next, limit: 1 });
+    if (held instanceof Error) return options.onerror(held);
+    const refused = refusal(options.columns, held.sort);
     if (refused !== undefined) return options.onerror(refused);
-    apply({ kind: "sort", sort: next });
+    apply({ kind: "sort", sort: held.sort });
   }
   function onfilters(
     next: Readonly<Record<string, DataTableFilterState>>,
   ): void {
-    const refused = refusal(options.columns, [], Object.keys(next));
+    const held = misfit({ filters: next, limit: 1 });
+    if (held instanceof Error) return options.onerror(held);
+    const refused = refusal(options.columns, [], Object.keys(held.filters));
     if (refused !== undefined) return options.onerror(refused);
-    apply({ kind: "filters", filters: next });
+    apply({ kind: "filters", filters: held.filters });
   }
   const onsearch = (text: string): void =>
     apply({ kind: "search", search: text });

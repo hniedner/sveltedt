@@ -2,7 +2,7 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 15 of the site spec. Later parts add their statements to this file; the trace at the end says
+- **Status:** parts 1 to 17 of the site spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
@@ -16,7 +16,8 @@
   the table the README shows. Part 11: the list page's long list and its page of 1000 rows (LIST-05). Part 12: PRD-W3's
   dataset (section 13), the people route over it (section 7) and the gallery's build and its index page (section 14).
   Part 13: the full page's `dir=rtl` view (FULL-08). Part 14: the full page's spacing view (FULL-09). Part 15: the full
-  page's Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12). Other request methods
+  page's Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12). Part 16: the documentation
+  pages (section 15). Part 17: the full page's `criteria` and actions snippets (FULL-13, FULL-14). Other request methods
   (beyond the header SRV-02 puts on every response), the rest of the JSON endpoint (its column filters and test-mode
   switches) and the other views of PRD-W7 come with later parts.
 
@@ -30,7 +31,8 @@
 - **Queries.** A test finds elements by role, accessible name and visible text, may read the tag, the ARIA and HTML
   attributes, the ancestors and the descendants of an element so found, and may assert that the component holds no
   element of a named tag or selector; never a test id or a class, except VIEW-02, which reads the table's classes
-  `sdt-compact` and `sdt-cell-borders`, since `cellBorders` changes nothing the list page's one column draws.
+  `sdt-compact` and `sdt-cell-borders`, since `cellBorders` changes nothing the list page's one column draws, and
+  SITEDOC-05, which reads a code block's token classes, the only carrier of their colours before a stylesheet applies.
 - **Test layers.**
   - **HTTP**: the site server started in the test's own process and sent real requests through `node:http`, with
     each request path written to the wire exactly as the example gives it (a URL parser would remove `..` before
@@ -540,10 +542,10 @@ given, an empty value or `1` is `true`, `0` is `false`, and any other value is p
 The full page is page "full" of PRD-W6, the build's `full.html`, served at `/full.html`. This part gives it the table
 that `spec/table.md` section 16 (milestone 7: FULL-01, FULL-02; milestone 9: FULL-08, FULL-09) and section 18 (milestone
 8: FULL-03 to FULL-06) run on, with the page's own Shift range, row and cell class rules and footer row (FULL-10 to
-FULL-12); the rest of PRD-W6 comes later. "The second fixed list" is the site's list of 30 rows r1 to r30 (rk is its
-k-th row) with the columns Name, Code and Date, sorted by no column; Name holds 10 values three times each; each row has
-details (CHILD-01), r1 and r2 hold the smallest Name (so a sort by Name keeps them first, THEME-41), and r2's Code cell
-holds five lines of text.
+FULL-12) and its `criteria` and actions snippets (FULL-13, FULL-14); the rest of PRD-W6 comes later. "The second fixed
+list" is the site's list of 30 rows r1 to r30 (rk is its k-th row) with the columns Name, Code and Date, sorted by no
+column; Name holds 10 values three times each; each row has details (CHILD-01), r1 and r2 hold the smallest Name (so a
+sort by Name keeps them first, THEME-41), and r2's Code cell holds five lines of text.
 
 **FULL-01** The full page MUST show one table holding the second fixed list, with every feature of `spec/table.md`
 section 16's list on.
@@ -744,6 +746,47 @@ cells of 1 to 7 April 2026 through `cellClass`.
 
 - Reason: PRD-W6 asks for a footer row; every date of the second fixed list is in April 2026, so the footer stays true
   on every page, sort and filter, and the page computes nothing for it (as `footer` states).
+- Layer: real browser.
+- Traces: PRD-W6.
+
+**FULL-13** The full page MUST pass a `criteria` snippet holding the select "Dates", with the options "All of April"
+(chosen at load), "1 to 15 April" and "16 to 30 April", and MUST give its table only the rows of the second fixed list
+whose date falls in the option chosen, from the first page on each change; "Reset table" MUST choose "All of April"
+again.
+- Examples (the test runs every row from a freshly loaded `/full.html`, or the URL the row names; "the rows" are the
+  body rows shown, by id, and the line the pager's information line):
+
+  | Then | The page shows |
+  |---|---|
+  | nothing | "All of April" chosen; the rows r1 to r30; the line "Showing 1 to 30 of 30 rows" |
+  | "1 to 15 April" | the rows r1, r2, r5, r6, r9, r10, r13, r14, r18, r19, r22, r23, r26, r27, r30; the line "Showing 1 to 15 of 15 rows" |
+  | "16 to 30 April" | the other 15 rows, r3 first; the line "Showing 1 to 15 of 15 rows" |
+  | "1 to 15 April", then Name's text filter "Oak" | the rows r14, r23; the line "Showing 1 to 2 of 2 rows (filtered from 15 total rows)" |
+  | "1 to 15 April", then "Reset table" | "All of April" chosen; the rows r1 to r30 |
+  | `/full.html?pageSize=3`, the next page twice, then "1 to 15 April" | the rows r1, r2, r5; the line "Showing 1 to 3 of 15 rows" |
+
+  The line's totals are those of the rows the page gives the table: the table knows only its own search and filters
+  (STATE-30's reason), so the criterion adds no "filtered from" of its own.
+- Reason: PRD-W6 asks for the `criteria` snippet; a range of dates is the application's own criterion (DEP-26: a range
+  goes through the application's criteria). A new criterion starts at the first page, as the table's own sort,
+  filters and search do; "Reset table" brings the table back to its first view, so the page clears its own criterion
+  with it.
+- Layer: real browser.
+- Traces: PRD-W6.
+
+**FULL-14** The full page MUST pass an `actions` snippet holding the button "Clear selection", whose press clears
+every selected row, on every page.
+- Examples (the test runs every row from a freshly loaded page; it reads the selected rows from the checked row boxes,
+  on each page):
+
+  | URL, then | The rows selected |
+  |---|---|
+  | `/full.html`, r1, r2, "Clear selection" | none |
+  | `/full.html?pageSize=3`, r1, the next page, r4, "Clear selection", the page before | none |
+  | `/full.html`, "Clear selection" | none, and the page shows no fault |
+
+- Reason: PRD-W6 asks for the actions snippet; the application keeps the selected set across pages, so only it can
+  clear the set, rows on other pages included.
 - Layer: real browser.
 - Traces: PRD-W6.
 
@@ -2128,6 +2171,108 @@ not.
   colours must follow JSON's kinds, as the source tabs' follow their grammars.
 - Layer: unit (vitest, Node), in `site/gallery/exchange.test.ts`.
 - Traces: PRD-W10.
+## 15. The documentation pages (SITEDOC, #924)
+
+- "The documentation pages" are the HTML pages the gallery's build writes into the gallery folder's `docs/` folder,
+  one per published document, so the deploy that publishes the gallery (REL-12) publishes them from the same release
+  tag (PRD-W10). Each is a gallery page (section 14); GAL-01's and POL-04's rows take the documentation pages in the
+  change that builds them ("What a statement covers").
+- "The published documents" are `README.md`, `SECURITY.md`, `CONTRIBUTING.md` and every `.md` file directly in
+  `docs/`, `docs/guides/` and `docs/api/`, except `docs/PRD.md`, `docs/datatables-index.md` (PRD-D8's licensed
+  snapshot) and `docs/release-summary.md` (a release's input).
+- "A document's page": `README.md` is `docs/index.html`; another root file `X.md` is `docs/X.html`; `docs/<p>.md` is
+  `docs/<p>.html`, except that a folder's `README.md` is that folder's `index.html`.
+- "The build's commit" is `SDT_SITE_COMMIT` when it is set, else the commit the repository's `HEAD` names.
+- A heading's id on a page is its anchor on GitHub, by the link check's rule (REF-04 of `spec/package.md`).
+- A page path in this section's examples is a path in the gallery folder; a document's path is one in the repository.
+
+**SITEDOC-01** Each published document MUST have one page, at its path, titled "<its first heading's text>: SvelteDT
+documentation", with the document's raw HTML shown as text, its HTML comments outside code shown as nothing, its
+relative images beside the pages and its images from elsewhere shown as their alt text.
+- Examples (the test runs every row over the build folder; a fixture row builds the documents of a temporary folder):
+
+  | The document | Result |
+  |---|---|
+  | `README.md` | `docs/index.html`, title "SvelteDT: SvelteDT documentation" |
+  | `SECURITY.md`, `CONTRIBUTING.md` | `docs/SECURITY.html`, `docs/CONTRIBUTING.html`, the first titled "Security policy: SvelteDT documentation" |
+  | `docs/api/README.md` | `docs/api/index.html` |
+  | `docs/guides/own-server.md`, `connect-a-server.md`, `local-rows.md`, `migrate-from-datatables.md` | each `docs/guides/<name>.html` |
+  | `docs/departures.md`, `docs/styling.md` | `docs/departures.html`, `docs/styling.html` |
+  | `docs/PRD.md`, `docs/release-summary.md` | no page |
+  | fixture: a line `<!-- quick start: begin -->`, and `x <!-- note --> y` in a paragraph | nothing shown for either comment |
+  | fixture: `<!-- note -->` inside a code fence | shown as written |
+  | fixture: `<script>alert(1)</script>` on lines of its own | the text shown, no `script` element |
+  | fixture: `x <img src=x onerror=alert(1)> y` in a paragraph | the text shown, no `img` element |
+  | fixture: a first heading `A <b> & "c"` | the title's text `A <b> & "c": SvelteDT documentation` |
+  | fixture: `![table](images/t.png)` and `[![badge](https://img.shields.io/x.svg)](https://example.org/)` | an `img` naming the copied `images/t.png`; the link's text "badge", no `img` |
+  | fixture: a table column aligned right | its cells carry no `style` attribute |
+
+  - Break that turns it red: the published set built from `docs/guides/` only (README's row has no page).
+  - Break that turns it red: markdown-it's `html` option on with only `html_block` escaped (the `img` row).
+- Reason: PRD-W10 puts the documents on the public site beside the gallery; the strict policy forbids inline styles
+  and a document's HTML is text a reader of the source sees, never markup the page runs (PRD-S1).
+- Layer: static check (vitest, Node, over the real build folder and a fixture build).
+- Traces: PRD-W10, PRD-S1.
+
+**SITEDOC-02** Every link of a documentation page MUST resolve on the site, name GitHub at the build's commit, or be
+an `https:` link to another host (neither `https://github.com/hniedner/sveltedt/` nor the site's own address); every
+image MUST be a file of the gallery folder.
+- Examples (the test runs every row; the canaries are planted in a copy of the built folder and must be found):
+
+  | The link, or the canary | Result |
+  |---|---|
+  | each `a href` and `img src` of each page as built | passes |
+  | `<a href="https://example.org/">` | passes (another site) |
+  | `<a href="styling.md">` | found: a Markdown file, not a page |
+  | `<a href="styling.html#no-such-heading">` | found: no such id on the page |
+  | `<a href="https://github.com/hniedner/sveltedt/blob/main/src/lib/index.ts">` | found: not the build's commit |
+  | `<a href="https://github.com/hniedner/sveltedt/blob/<commit>/docs/styling.md">` | found: a published document on GitHub |
+  | `<img src="https://img.shields.io/x.svg">` | found: an image outside the folder |
+  | `<a href="https://hniedner.github.io/sveltedt/index.html">` | found: the site's own address, not relative |
+
+  - Break that turns it red: links to `.md` files left as written (the first canary's kind, on the real pages).
+- Reason: a reader follows a link to a page of the same release, or to the source at the commit the pages were built
+  from, never to a file that moved since; the strict policy blocks an image from elsewhere.
+- Layer: static check (vitest, Node, over the real build folder).
+- Traces: PRD-W10, PRD-S1.
+
+**SITEDOC-03** The entry page and the documentation pages MUST link to each other, and a documentation page MUST
+show the scheme chosen in the gallery.
+- Example: on the entry page, "Documentation" opens `docs/index.html`; its "Examples" opens the entry page again;
+  `docs/guides/connect-a-server.html` loads its listener and its stylesheet (no failed request); after "Dark" is
+  chosen on the entry page, a documentation page's root element has `data-scheme="dark"`.
+  - Break that turns it red: a guide's page writing `csp-listener.js` without `../../`.
+- Reason: a visitor moves between the examples and the documents of one release; a scheme chosen once holds.
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10.
+
+**SITEDOC-04** A documentation page MUST hold no serious or critical axe violation, in either scheme.
+- Example (the test runs every row, light and dark): `docs/index.html`, `docs/api/sveltedt.html` and
+  `docs/guides/connect-a-server.html`.
+  - Break that turns it red: the code colours of the light scheme under dark (low contrast).
+- Reason: the documentation is read by everyone the table serves (PRD-A1).
+- Layer: real browser, in Chromium, Firefox and WebKit.
+- Traces: PRD-W10, PRD-A1.
+
+**SITEDOC-05** A code block of a documentation page MUST show its text as written, its tokens coloured by the grammar
+its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plain for any other fence.
+- Examples (the test runs every row; "as written" is the text a browser shows after parsing the markup):
+
+  | The fence, and its text | Result |
+  |---|---|
+  | `svelte`: `<script lang="ts">`, `&&`, `<`, `</script>` and `<img src=x onerror=alert(1)>` | as written, no `script` or `img` element, two or more token classes, each in the stylesheet |
+  | `ts`: `"<b>"` and `&amp;` | the same |
+  | `typescript`: `Array<string>` | the same |
+  | `css`: `content: "</style>"` | the same |
+  | `sh`, `markdown`, none or `constructor`: `echo "<b>x</b>" &lt; && cat <a.md`, `</code></pre><img src=x>` | as written, no `b` or `img` element, no token class, no stylesheet |
+  | one text (a `<style>` element and a TypeScript line) under `svelte`, `ts`, `typescript` and `css` | the same markup under `ts` and `typescript`, three different ones under `svelte`, `ts` and `css` |
+
+  - Break that turns it red: a token's text not escaped (markdown-it inserts a highlighter's markup as it is).
+  - Break that turns it red: `ts` mapped to the CSS grammar (the last row).
+- Reason: 11 of the documents' fences are Svelte components opening with `<script>`; a page that ran one would break
+  the strict policy and show a reader the wrong code (PRD-S1, PRD-W10).
+- Layer: unit (vitest, jsdom).
+- Traces: PRD-W10, PRD-S1.
 
 ## Trace
 
@@ -2170,6 +2315,8 @@ not.
 | FULL-10 | PRD-W6 |
 | FULL-11 | PRD-W6 |
 | FULL-12 | PRD-W6 |
+| FULL-13 | PRD-W6 |
+| FULL-14 | PRD-W6 |
 | API-01 | PRD-W2 |
 | API-02 | PRD-W2 |
 | API-03 | PRD-W2 |
@@ -2239,6 +2386,11 @@ not.
 | GAL-26 | PRD-W10, PRD-A1 |
 | GAL-27 | PRD-W10, PRD-A1 |
 | GAL-28 | PRD-W10 |
+| SITEDOC-01 | PRD-W10, PRD-S1 |
+| SITEDOC-02 | PRD-W10, PRD-S1 |
+| SITEDOC-03 | PRD-W10 |
+| SITEDOC-04 | PRD-W10, PRD-A1 |
+| SITEDOC-05 | PRD-W10, PRD-S1 |
 
 ### PRD must -> statements
 
@@ -2246,11 +2398,11 @@ not.
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
-| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25, GAL-26, GAL-27, GAL-28 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its four tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews, the highlighted source and exchange, "Copy" and the way back; the deploy is `spec/release.md`'s REL-12, the documentation pages with their issues |
+| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25, GAL-26, GAL-27, GAL-28, SITEDOC-01, SITEDOC-02, SITEDOC-03, SITEDOC-04, SITEDOC-05 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its four tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews, the highlighted source and exchange, "Copy", the way back and the documentation pages; the deploy is `spec/release.md`'s REL-12 |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, SITEDOC-01, SITEDOC-02, SITEDOC-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
-| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09, FULL-10, FULL-11, FULL-12 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07), its Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the `criteria` and actions snippets and the link and menu in a cell snippet come later |
+| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09, FULL-10, FULL-11, FULL-12, FULL-13, FULL-14 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07), its Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the link and menu in a cell snippet come later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, VIEW-06, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01, EXPAGE-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10 | in part: the orders route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; the people route adds multi-column sort and the global search over PRD-W3's rows (#596); column filters and the test-mode switches come with later parts; both order and page with PRD-B21's query function, as PRD 5.3 asks |
@@ -2260,7 +2412,7 @@ not.
 | PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
 | PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
 | PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, GAL-25, GAL-26, GAL-27 | in part: the example page and the gallery's pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, the highlighted source's tokens at 4.5:1 in both schemes and under forced colours, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
+| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, GAL-25, GAL-26, GAL-27, SITEDOC-04 | in part: the example page, the gallery's pages and the documentation pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, the highlighted source's tokens at 4.5:1 in both schemes and under forced colours, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
 | PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
 | PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
 | PRD-K3 | GAL-10 | in part: the plain CSS example names only the public classes; the public surface itself is `spec/table.md`'s and `spec/package.md`'s |
