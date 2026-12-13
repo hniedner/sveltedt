@@ -28,7 +28,7 @@ export const release: Release = {
         "Each entry of the column chooser, but a sticky column's, has a grip before its box that drags the column like the header's grip: on the columns page, press \"Columns\", press Date's grip and release it over Name's entry, and Date moves to the first place, in the chooser and in the table.",
       views: [
         {
-          label: "The columns page",
+          label: "The columns page, the chooser",
           href: "/columns.html",
           shows: "Item 1",
         },
@@ -52,7 +52,7 @@ export const release: Release = {
         "While a column's grip is dragged, the drop line takes the body text's colour, so it stands out from the table's border when a column is dragged to the first or last position: on the columns page, drag Name's grip over Date's header, the last column, and the line runs down Date's end edge.",
       views: [
         {
-          label: "The columns page",
+          label: "The columns page, a drag to the last column",
           href: "/columns.html",
           shows: "Item 1",
         },
