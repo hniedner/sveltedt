@@ -28,7 +28,7 @@ const text = (folder: string, ending: string): string =>
     .join("\n");
 
 // @spec("PREV-01")
-test("PREV-01: the build takes the scripts and the stylesheet from the tarball", () => {
+test("PREV-01: the build takes the scripts and the stylesheet from the tarball, the documents from the checkout", () => {
   const made = packed(ROOT, join(scratch, "pack"));
   assert.ok(
     typeof made !== "string",
@@ -67,6 +67,18 @@ test("PREV-01: the build takes the scripts and the stylesheet from the tarball",
   assert.match(
     text(join(folder, "assets"), ".js"),
     /Try again \(preview marker\)/,
+  );
+  const head = spawnSync("git", ["-C", ROOT, "rev-parse", "HEAD"], {
+    encoding: "utf8",
+  }).stdout.trim();
+  assert.match(head, /^[0-9a-f]{40}$/, "could not check: no HEAD commit");
+  assert.ok(
+    readFileSync(
+      join(folder, "gallery", "docs", "index.html"),
+      "utf8",
+    ).includes(
+      `<a href="https://github.com/hniedner/sveltedt/blob/${head}/README.md">Source of this page</a>`,
+    ),
   );
 });
 

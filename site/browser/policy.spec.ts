@@ -61,6 +61,15 @@ test.describe("POL-04", () => {
         await expect(
           page.getByRole("heading", { level: 1, name: "Local source memory" }),
         ).toBeVisible();
+      // A documentation page holds no table either: the level-1 heading its title names (section 15)
+      else if (file.startsWith("gallery/docs/"))
+        await expect(
+          page.getByRole("heading", {
+            level: 1,
+            name: (await page.title()).replace(/: SvelteDT documentation$/, ""),
+            exact: true,
+          }),
+        ).toBeVisible();
       // Any other page shows a table's region, an alert or (the pager page) a pager's nav
       else
         await expect(

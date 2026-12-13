@@ -36,8 +36,6 @@ Not yet scheduled:
 - **An accessibility statement** (PRD-D3, [#935]): no document states the claim, the criteria proved so far, what
   the application must supply, the policy allowance for SvelteKit's route announcer and the known limits in one
   place; they are spread over the [product requirements](PRD.md), the README and the [styling guide](styling.md).
-- **A public documentation site** (PRD-W10, [#924]): the gallery is on GitHub Pages; the documents live in this
-  repository until they join it.
 
 After the 1.0 release (placed there in [#611]):
 
@@ -71,6 +69,5 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#754]: https://github.com/hniedner/sveltedt/issues/754
 [#760]: https://github.com/hniedner/sveltedt/issues/760
 [#922]: https://github.com/hniedner/sveltedt/issues/922
-[#924]: https://github.com/hniedner/sveltedt/issues/924
 [#933]: https://github.com/hniedner/sveltedt/issues/933
 [#935]: https://github.com/hniedner/sveltedt/issues/935

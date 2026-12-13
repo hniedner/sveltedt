@@ -16,6 +16,8 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { pageOf, publishedDocuments } from "./gallery/docs.ts";
 import config from "./gallery/vite.config.ts";
 
 const GALLERY = join(import.meta.dirname, "dist", "gallery");
@@ -41,6 +43,18 @@ const configured = (Array.isArray(input) ? input : [])
       .join("/"),
   )
   .sort();
+// ... and the documentation pages (section 15), one per published document
+const tracked = spawnSync(
+  "git",
+  ["-C", join(import.meta.dirname, ".."), "ls-files", "-z"],
+  {
+    encoding: "utf8",
+  },
+).stdout.split("\0");
+const expected = [
+  ...configured,
+  ...publishedDocuments(tracked).map(pageOf),
+].sort();
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -92,9 +106,9 @@ function galleryFindings(folder: string): string[] {
         `${relative(folder, join(entry.parentPath, entry.name)).split(sep).join("/")}: a data: URL`,
       );
   for (const page of pages)
-    if (!configured.includes(page))
+    if (!expected.includes(page))
       found.push(`${page}: a page the configuration does not build`);
-  for (const page of configured)
+  for (const page of expected)
     if (!pages.includes(page))
       found.push(`${page}: a page the configuration builds, not in the folder`);
   for (const page of pages)
@@ -186,12 +200,13 @@ describe("GAL-01", () => {
     expect(htmlFiles(GALLERY)).toContain("index.html");
   });
 
-  it.each(configured)("%s as built has no finding", (page) => {
+  it.each(expected)("%s as built has no finding", (page) => {
     expect(asBuilt().filter((line) => line.startsWith(`${page}:`))).toEqual([]);
   });
 
-  it("holds exactly the pages its configuration builds", () => {
-    expect(htmlFiles(GALLERY)).toEqual(configured);
+  it("holds exactly the pages its configuration builds and the documentation pages", () => {
+    expect(expected).toContain("docs/index.html");
+    expect(htmlFiles(GALLERY)).toEqual(expected);
   });
 
   it("finds the meta element moved after <meta charset>", () => {
@@ -253,9 +268,12 @@ describe("GAL-01", () => {
     expect(galleryFindings(folder)).toContain("canary.js: a data: URL");
   });
 
-  it("finds a file canary.html beside the gallery's pages", () => {
-    expect(planted(built, "canary.html")).toContain(
-      "canary.html: a page the configuration does not build",
-    );
-  });
+  it.each(["canary.html", "docs/canary.html"])(
+    "finds a file %s beside the gallery's pages",
+    (name) => {
+      expect(planted(built, name)).toContain(
+        `${name}: a page the configuration does not build`,
+      );
+    },
+  );
 });

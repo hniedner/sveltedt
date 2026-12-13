@@ -30,7 +30,7 @@ import { CANNOT, PASS } from "./pinned.ts";
  * PREV-01: the site built in a copy under `dir` whose `@coding_doc/sveltedt` holds `contents` (the tarball's files);
  * its build folder. Every other package of the copy is a link to the repository's own node_modules, and the site's
  * own development dependencies to the site's (#879), so nothing is installed; the site and svelte.config.js are copied
- * without node_modules and dist.
+ * without node_modules and dist. The documentation pages come from `root` itself (SDT_SITE_DOCS).
  */
 export function build(
   root: string,
@@ -60,10 +60,12 @@ export function build(
     mkdirSync(dirname(join(pkg, path)), { recursive: true });
     writeFileSync(join(pkg, path), bytes);
   }
+  // The documentation pages are built from the checkout itself, whose git names their files and commit (section 15)
   const vite = run(
     join(root, "node_modules", ".bin", "vite"),
     ["build", "--config", "site/vite.config.ts"],
     copy,
+    { ...childEnv(), SDT_SITE_DOCS: root },
   );
   if (vite.status === 0) return join(copy, "site", "dist");
   // A missing binary, the timeout or a full output buffer leave no status and put the cause in `error`
