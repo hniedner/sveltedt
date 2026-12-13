@@ -391,9 +391,10 @@ id (as CONN-16, for the filters).
   | mount with filters `{ code: { kind: 'text', text: 'B' } }` | none | as given | once, message holds `code` |
   | `reload()` after that mount | none | as given | once more, message holds `code` |
 
-  After the refused mount, `table.status` is `'failed'`. Filters that break their type in a `table.onfilters` call,
-  which only plain JavaScript can pass, are refused as written ones are (CONN-53); `table.onfilters(null)` and
-  `table.onfilters(undefined)` clear the filters, as written filters of that value do; none throws out of `onfilters`.
+  After the refused mount, `table.status` is `'failed'`. A filter given as null in a `table.onfilters` call, which only
+  plain JavaScript can pass, is refused as written filters that break their type are (CONN-53), not thrown out of
+  `onfilters`; `table.onfilters(null)` and `table.onfilters(undefined)` clear the filters, as written filters of that
+  value do.
 
 - Reason: without an index the backend cannot be told which column; sending the request without it would show rows
   that do not match the boxes (PRD-B20).
