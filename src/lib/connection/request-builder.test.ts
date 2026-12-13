@@ -268,7 +268,7 @@ describe("CONN-58", () => {
     expect(message).not.toContain("\uFEFF");
   });
 
-  it("onsort with an entry with no id, in plain JavaScript, calls onerror once with the id named undefined", () => {
+  it("onsort with an entry with no id, in plain JavaScript, calls onerror once refusing a sort entry with no id, never naming it undefined", () => {
     const probe = mount();
     probe.connection.table.onsort([
       { direction: "asc" },
@@ -276,6 +276,8 @@ describe("CONN-58", () => {
     expect(probe.onerror).toHaveBeenCalledTimes(1);
     const [error] = probe.onerror.mock.calls[0] ?? [];
     probe.unmount();
-    expect((error as Error).message).toContain("column id undefined.");
+    const message = (error as Error).message;
+    expect(message).toBe("No column map entry serves a sort entry with no id.");
+    expect(message).not.toContain("undefined");
   });
 });

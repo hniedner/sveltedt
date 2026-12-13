@@ -931,8 +931,9 @@ does (`spec/local.md`, LOCAL-63).
   | `'q"\\'` | `"q\"\\"`, as JSON writes it |
 
   The rule holds for a filter too: the third id as a filter's column id no entry serves gives `"a\u2028b"` with the
-  escape; and `table.onsort([{ id: '\uFEFFid', direction: 'asc' }])` on a mounted probe calls `onerror` once with a
-  message holding `"\ufeffid"`.
+  escape; `table.onsort([{ id: '\uFEFFid', direction: 'asc' }])` on a mounted probe calls `onerror` once with a
+  message holding `"\ufeffid"`; and `table.onsort([{ direction: 'asc' }])`, an entry with no id in plain JavaScript,
+  calls it once with the message "No column map entry serves a sort entry with no id.", which names no id.
 - Reason: `createConnectionRequest` runs on a server with a query read from the address, and a server may log or
   return its message; a line separator would split a log line, a bidi control would reorder what a reader sees, and an
   unbounded id would repeat the client's text at any length. One rule with the local query function, so a server
