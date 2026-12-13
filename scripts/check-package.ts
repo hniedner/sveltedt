@@ -587,11 +587,16 @@ export const missedCanaries = (
   rows: Canary[] = CANARIES,
 ): string[] => missedRows(base, rows, (c) => analyse(c, repo));
 
-export const run = (cmd: string, args: string[], cwd: string) =>
+export const run = (
+  cmd: string,
+  args: string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv = childEnv(),
+) =>
   spawnSync(cmd, args, {
     cwd,
     encoding: "utf8",
-    env: childEnv(),
+    env,
     timeout: 300_000, // not forever
   });
 
