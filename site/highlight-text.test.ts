@@ -33,19 +33,34 @@ describe("SITEDOC-05: a code block shows its text as written, highlighted for Sv
       expect(host.children.length).toBe(1);
       expect(host.querySelectorAll("script, img, b, style").length).toBe(0);
       expect(classes.size).toBeGreaterThanOrEqual(2);
-      for (const name of classes) expect(css).toContain(`.${name}{`);
+      for (const name of classes)
+        expect(css).toMatch(new RegExp(`\\.${name}\\s*\\{`));
     },
   );
 
-  it.each([["sh"], ["markdown"], [""]])(
-    "%s: the text as written, plain, no element from it",
+  it.each([["sh"], ["markdown"], [""], ["constructor"]])(
+    "%s: the text as written, plain, no element from it, no stylesheet",
     async (lang) => {
-      const text = 'echo "<b>x</b>" && cat <a.md\n';
-      const { html } = await highlightText(text, lang);
+      const text =
+        'echo "<b>x</b>" &lt; && cat <a.md\n</code></pre><img src=x>\n';
+      const { html, css } = await highlightText(text, lang);
       const { host, text: shown, classes } = parsed(html);
       expect(shown).toBe(text);
-      expect(host.querySelectorAll("b").length).toBe(0);
+      expect(host.children.length).toBe(1);
+      expect(host.querySelectorAll("b, img").length).toBe(0);
       expect(classes.size).toBe(0);
+      expect(css).toBe("");
     },
   );
+
+  it("each fence names its own grammar: ts and typescript alike, svelte, ts and css apart", async () => {
+    const text = '<style>a { color: red; }</style>\nconst a = "b";\n';
+    const [svelteHtml, ts, typescript, cssHtml] = await Promise.all(
+      ["svelte", "ts", "typescript", "css"].map(
+        async (lang) => (await highlightText(text, lang)).html,
+      ),
+    );
+    expect(typescript).toBe(ts);
+    expect(new Set([svelteHtml, ts, cssHtml]).size).toBe(3);
+  });
 });

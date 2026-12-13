@@ -31,7 +31,8 @@
 - **Queries.** A test finds elements by role, accessible name and visible text, may read the tag, the ARIA and HTML
   attributes, the ancestors and the descendants of an element so found, and may assert that the component holds no
   element of a named tag or selector; never a test id or a class, except VIEW-02, which reads the table's classes
-  `sdt-compact` and `sdt-cell-borders`, since `cellBorders` changes nothing the list page's one column draws.
+  `sdt-compact` and `sdt-cell-borders`, since `cellBorders` changes nothing the list page's one column draws, and
+  SITEDOC-05, which reads a code block's token classes, the only carrier of their colours before a stylesheet applies.
 - **Test layers.**
   - **HTTP**: the site server started in the test's own process and sent real requests through `node:http`, with
     each request path written to the wire exactly as the example gives it (a URL parser would remove `..` before
@@ -2083,7 +2084,8 @@ not.
 
 - "The documentation pages" are the HTML pages the gallery's build writes into the gallery folder's `docs/` folder,
   one per published document, so the deploy that publishes the gallery (REL-12) publishes them from the same release
-  tag (PRD-W10). Each is a gallery page (section 14): GAL-01's static check and POL-04's browser check hold it.
+  tag (PRD-W10). Each is a gallery page (section 14); GAL-01's and POL-04's rows take the documentation pages in the
+  change that builds them ("What a statement covers").
 - "The published documents" are `README.md`, `SECURITY.md`, `CONTRIBUTING.md` and every `.md` file directly in
   `docs/`, `docs/guides/` and `docs/api/`, except `docs/PRD.md`, `docs/datatables-index.md` (PRD-D8's licensed
   snapshot) and `docs/release-summary.md` (a release's input).
@@ -2091,36 +2093,44 @@ not.
   `docs/<p>.html`, except that a folder's `README.md` is that folder's `index.html`.
 - "The build's commit" is `SDT_SITE_COMMIT` when it is set, else the commit the repository's `HEAD` names.
 - A heading's id on a page is its anchor on GitHub, by the link check's rule (REF-04 of `spec/package.md`).
+- A page path in this section's examples is a path in the gallery folder; a document's path is one in the repository.
 
-**SITEDOC-01** Each published document MUST have one page, at its path, titled from its first heading, with the
-document's raw HTML shown as text and its HTML comments shown as nothing.
+**SITEDOC-01** Each published document MUST have one page, at its path, titled "<its first heading's text>: SvelteDT
+documentation", with the document's raw HTML shown as text, its HTML comments outside code shown as nothing, its
+relative images beside the pages and its images from elsewhere shown as their alt text.
 - Examples (the test runs every row over the build folder; a fixture row builds the documents of a temporary folder):
 
   | The document | Result |
   |---|---|
   | `README.md` | `docs/index.html`, title "SvelteDT: SvelteDT documentation" |
-  | `SECURITY.md`, `CONTRIBUTING.md` | `docs/SECURITY.html`, `docs/CONTRIBUTING.html` |
+  | `SECURITY.md`, `CONTRIBUTING.md` | `docs/SECURITY.html`, `docs/CONTRIBUTING.html`, the first titled "Security policy: SvelteDT documentation" |
   | `docs/api/README.md` | `docs/api/index.html` |
   | `docs/guides/own-server.md`, `connect-a-server.md`, `local-rows.md`, `migrate-from-datatables.md` | each `docs/guides/<name>.html` |
   | `docs/departures.md`, `docs/styling.md` | `docs/departures.html`, `docs/styling.html` |
   | `docs/PRD.md`, `docs/release-summary.md` | no page |
-  | fixture: a line `<!-- quick start: begin -->` | nothing on the page |
-  | fixture: `<img src=x onerror=alert(1)>` in a paragraph | the text shown, no `img` element |
+  | fixture: a line `<!-- quick start: begin -->`, and `x <!-- note --> y` in a paragraph | nothing shown for either comment |
+  | fixture: `<!-- note -->` inside a code fence | shown as written |
+  | fixture: `<script>alert(1)</script>` on lines of its own | the text shown, no `script` element |
+  | fixture: `x <img src=x onerror=alert(1)> y` in a paragraph | the text shown, no `img` element |
+  | fixture: a first heading `A <b> & "c"` | the title's text `A <b> & "c": SvelteDT documentation` |
+  | fixture: `![table](images/t.png)` and `[![badge](https://img.shields.io/x.svg)](https://example.org/)` | an `img` naming the copied `images/t.png`; the link's text "badge", no `img` |
   | fixture: a table column aligned right | its cells carry no `style` attribute |
 
   - Break that turns it red: the published set built from `docs/guides/` only (README's row has no page).
-  - Break that turns it red: markdown-it's `html` option on with HTML rendered as written (the `img` row).
+  - Break that turns it red: markdown-it's `html` option on with only `html_block` escaped (the `img` row).
 - Reason: PRD-W10 puts the documents on the public site beside the gallery; the strict policy forbids inline styles
   and a document's HTML is text a reader of the source sees, never markup the page runs (PRD-S1).
 - Layer: static check (vitest, Node, over the real build folder and a fixture build).
 - Traces: PRD-W10, PRD-S1.
 
-**SITEDOC-02** Every link of a documentation page MUST resolve on the site or name GitHub at the build's commit.
+**SITEDOC-02** Every link of a documentation page MUST resolve on the site, name GitHub at the build's commit, or be
+an absolute link to another site; every image MUST be a file of the gallery folder.
 - Examples (the test runs every row; the canaries are planted in a copy of the built folder and must be found):
 
   | The link, or the canary | Result |
   |---|---|
   | each `a href` and `img src` of each page as built | passes |
+  | `<a href="https://example.org/">` | passes (another site) |
   | `<a href="styling.md">` | found: a Markdown file, not a page |
   | `<a href="styling.html#no-such-heading">` | found: no such id on the page |
   | `<a href="https://github.com/hniedner/sveltedt/blob/main/src/lib/index.ts">` | found: not the build's commit |
@@ -2152,8 +2162,8 @@ show the scheme chosen in the gallery.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10, PRD-A1.
 
-**SITEDOC-05** A code block of a documentation page MUST show its text as written, its tokens coloured for `svelte`,
-`ts`, `typescript` and `css`, plain for any other fence.
+**SITEDOC-05** A code block of a documentation page MUST show its text as written, its tokens coloured by the grammar
+its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plain for any other fence.
 - Examples (the test runs every row; "as written" is the text a browser shows after parsing the markup):
 
   | The fence, and its text | Result |
@@ -2162,9 +2172,11 @@ show the scheme chosen in the gallery.
   | `ts`: `"<b>"` and `&amp;` | the same |
   | `typescript`: `Array<string>` | the same |
   | `css`: `content: "</style>"` | the same |
-  | `sh`, `markdown` or none: `echo "<b>x</b>" && cat <a.md` | as written, no `b` element, no token class |
+  | `sh`, `markdown`, none or `constructor`: `echo "<b>x</b>" &lt; && cat <a.md`, `</code></pre><img src=x>` | as written, no `b` or `img` element, no token class, no stylesheet |
+  | one text (a `<style>` element and a TypeScript line) under `svelte`, `ts`, `typescript` and `css` | the same markup under `ts` and `typescript`, three different ones under `svelte`, `ts` and `css` |
 
   - Break that turns it red: a token's text not escaped (markdown-it inserts a highlighter's markup as it is).
+  - Break that turns it red: `ts` mapped to the CSS grammar (the last row).
 - Reason: 11 of the documents' fences are Svelte components opening with `<script>`; a page that ran one would break
   the strict policy and show a reader the wrong code (PRD-S1, PRD-W10).
 - Layer: unit (vitest, jsdom).

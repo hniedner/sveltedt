@@ -83,7 +83,8 @@ export async function highlightText(
   text: string,
   lang: string,
 ): Promise<{ html: string; css: string }> {
-  const grammar = FENCES[lang];
+  // Own names only: a fence named `constructor` is no grammar
+  const grammar = Object.hasOwn(FENCES, lang) ? FENCES[lang] : undefined;
   if (grammar === undefined)
     return {
       html: `<pre class="code"><code>${escaped(text)}</code></pre>`,
