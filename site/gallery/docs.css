@@ -68,10 +68,14 @@ h2 {
 
 :is(code, pre) {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:is(:not(pre) > code, pre) {
   font-size: 0.875em;
 }
 
-/* Inline code on a tint of the page, a block on its code surface (code.css) */
+/* Inline code on a tint of the page; a block's surface and colours come with the --shiki-* mapping (code.css holds
+   only those properties) */
 :not(pre) > code {
   padding: 0.1em 0.3em;
   border-radius: 0.25rem;
@@ -95,10 +99,8 @@ img {
   max-inline-size: 100%;
 }
 
-/* A wide table scrolls inside the page's width rather than widening it */
+/* A wide table wraps its cells' text rather than widening the page; it keeps display: table, so its role holds */
 table {
-  display: block;
-  overflow-x: auto;
   border-collapse: collapse;
 }
 
@@ -107,6 +109,7 @@ td {
   border: 1px solid color-mix(in srgb, CanvasText 25%, Canvas);
   padding: 0.25rem 0.5rem;
   vertical-align: top;
+  overflow-wrap: anywhere;
 }
 
 th {

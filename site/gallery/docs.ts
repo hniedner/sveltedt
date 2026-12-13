@@ -65,7 +65,9 @@ const html = (tokens: Token[], i: number): string =>
     : md.utils.escapeHtml(tokens[i].content);
 md.renderer.rules.html_block = html;
 md.renderer.rules.html_inline = html;
-md.renderer.rules.fence = (tokens, i) => String(tokens[i].meta?.html);
+// A code block is focusable, so a keyboard scrolls a line wider than the page (axe's scrollable-region-focusable)
+md.renderer.rules.fence = (tokens, i) =>
+  String(tokens[i].meta?.html).replace(/^<pre /, '<pre tabindex="0" ');
 const image = md.renderer.rules.image;
 // An image from elsewhere, which the policy blocks, is its alt text
 md.renderer.rules.image = (tokens, i, options, env, self) =>
