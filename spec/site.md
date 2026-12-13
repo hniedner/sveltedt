@@ -705,13 +705,14 @@ pressed row only.
   | `/full.html`, r3, Shift r6 | r3, r4, r5, r6 |
   | `/full.html`, r6, Shift r3 | r3, r4, r5, r6 |
   | `/full.html`, r3, Shift r6, Shift r4 | r3 (r4 was selected: r4 to r6 are cleared) |
+  | `/full.html`, r3, r6, r3, Shift r5 | r3, r4, r5, r6 (the anchor is r3, though its press cleared it) |
   | `/full.html`, Shift r4 | r4 |
   | `/full.html`, "Name" (ascending), r1, Shift r13 | r1, r2, r13 (shown together; r3 to r12 not) |
   | `/full.html?pageSize=3`, r2, the next page, Shift r5 | r2, r5 |
 
 - Reason: the table only reports `range: true`; the application keeps the anchor and works out the range (PRD-W6,
-  `spec/table.md` section 9). The anchor rule is the one of a mail client's list of boxes; a range runs over the rows
-  the user sees, so a sort or another page decides what it holds.
+  `spec/table.md` section 13, SEL-04). The anchor rule is the one of a mail client's list of boxes; a range runs over
+  the rows the user sees, so a sort or another page decides what it holds.
 - Layer: real browser.
 - Traces: PRD-W6.
 
@@ -724,12 +725,12 @@ cells of 1 to 7 April 2026 through `cellClass`.
   |---|---|
   | r3, r14, r23 (Oak) | every cell's `font-style` `italic` |
   | r1 (Ash) | no cell's `font-style` `italic` |
-  | r30, r13, r26, r9, r22, r5, r18 (1 to 7 April) | the Date cell's `text-decoration-line` `underline`; its Name cell's not |
+  | r30, r13, r26, r9, r22, r5, r18 (1 to 7 April) | the Date cell's `text-decoration-line` `underline`; its Name and Code cells' not |
   | r1 (8 April) | the Date cell's `text-decoration-line` not `underline` |
 
 - Reason: PRD-W6 asks for a `rowClass` and a `cellClass` rule on the full page; italics and an underline change no
-  colour and no line box, so the views that `spec/table.md` sections 16 and 18 read on the page (the contrast, the
-  forced colours, the clipping) stay as they are.
+  colour and no line height, so the contrast and forced-colours views that `spec/table.md` sections 16 and 18 read on
+  the page stay as they are, and its clipping check passes with them on.
 - Layer: real browser.
 - Traces: PRD-W6.
 

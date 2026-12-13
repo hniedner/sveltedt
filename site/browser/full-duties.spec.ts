@@ -48,6 +48,17 @@ test.describe("FULL-10, a press of a row's box with Shift selects the range from
     await expectSelected(page, ["r3"]);
   });
 
+  test("r3, r6, r3, Shift r5: r3 to r6 (the anchor is r3, though its press cleared it)", async ({
+    page,
+  }) => {
+    await page.goto("/full.html");
+    await press(page, "r3");
+    await press(page, "r6");
+    await press(page, "r3");
+    await press(page, "r5", true);
+    await expectSelected(page, ["r3", "r4", "r5", "r6"]);
+  });
+
   test("Shift r4 with no anchor: r4 only", async ({ page }) => {
     await page.goto("/full.html");
     await press(page, "r4", true);
@@ -61,6 +72,12 @@ test.describe("FULL-10, a press of a row's box with Shift selects the range from
     const header = page.getByRole("columnheader", { name: /^Name/ });
     await header.getByRole("button", { name: /^Name/ }).click();
     await expect(header).toHaveAttribute("aria-sort", "ascending");
+    // The rows shown in the sorted order before the presses: Ash is r1, r2, r13
+    await expect(
+      bodyRows(page)
+        .nth(2)
+        .filter({ has: box(page, "r13") }),
+    ).toHaveCount(1);
     await press(page, "r1");
     await press(page, "r13", true);
     await expectSelected(page, ["r1", "r2", "r13"]);
@@ -108,7 +125,7 @@ test.describe("FULL-11, rowClass italicises the Oak rows and cellClass underline
   });
 
   for (const id of APRIL_1_TO_7)
-    test(`${id} (1 to 7 April): the Date cell is underlined, the Name cell is not`, async ({
+    test(`${id} (1 to 7 April): the Date cell is underlined, the Name and Code cells are not`, async ({
       page,
     }) => {
       await page.goto("/full.html");
@@ -117,10 +134,11 @@ test.describe("FULL-11, rowClass italicises the Oak rows and cellClass underline
         "text-decoration-line",
         "underline",
       );
-      await expect(cells.nth(NAME)).not.toHaveCSS(
-        "text-decoration-line",
-        "underline",
-      );
+      for (const at of [NAME, NAME + 1])
+        await expect(cells.nth(at)).not.toHaveCSS(
+          "text-decoration-line",
+          "underline",
+        );
     });
 
   test("r1 (8 April): the Date cell is not underlined", async ({ page }) => {
@@ -134,12 +152,20 @@ test.describe("FULL-11, rowClass italicises the Oak rows and cellClass underline
 
 // @spec("FULL-12")
 test.describe("FULL-12, the full page ends its table with a footer row holding April 2026 under Date", () => {
-  for (const url of ["/full.html", "/full.html?pageSize=3&page=2"])
+  // Each URL with the first row it shows, so the page asked for is the one read
+  for (const { url, first } of [
+    { url: "/full.html", first: "r1" },
+    { url: "/full.html?pageSize=3&page=2", first: "r4" },
+  ])
     test(`${url}: one footer row, "April 2026" under Date, the other cells empty`, async ({
       page,
     }) => {
       await page.goto(url);
-      await expect(bodyRows(page).first()).toBeVisible();
+      await expect(
+        bodyRows(page)
+          .first()
+          .filter({ has: box(page, first) }),
+      ).toHaveCount(1);
       const row = page.locator("table tfoot tr");
       await expect(row).toHaveCount(1);
       const cells = cellsOf(row);

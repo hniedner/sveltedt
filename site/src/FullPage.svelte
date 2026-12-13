@@ -131,7 +131,7 @@
       else selected.delete(row.id);
   }
   // The class rules (FULL-11): the Oak rows in italics, the Date cells of 1 to 7 April underlined; neither changes a
-  // colour or a line box
+  // colour or a line height
   const rowClass = ({ row }: { row: FullRow }): string | undefined =>
     row.name === "Oak" ? "italic" : undefined;
   const cellClass = ({
