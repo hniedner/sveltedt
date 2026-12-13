@@ -5228,7 +5228,7 @@ background, except while the pointer is over its entry (on a device that can hov
   | each of Name, Code and Date | its entry holds one grip, before its box; the grip's box is at least 24 by 24 CSS px; it has `aria-hidden="true"` |
   | `?longlabel` | Code's grip is at least 24 by 24 CSS px |
   | Code and Date hidden, so Name is the last shown column (COL-03) | Name's entry holds a grip |
-  | the full page | Name's entry holds no grip; Code's holds one |
+  | the full page | Name's entry holds no grip; Code's holds one; Name's box starts within 1 px of where Code's does |
   | Tab from the first control of the chooser through its last | never lands on a grip |
   | the pointer outside the chooser, in the light and the dark `color-scheme` | Name's grip is muted; its contrast against the chooser's background (the first opaque `background-color` from the grip up) is at least 3 |
   | the pointer over Name's label | Name's grip is full, Code's muted |
@@ -5238,8 +5238,8 @@ background, except while the pointer is over its entry (on a device that can hov
 - Reason: the header's grip (COL-13) cannot reach a column that is hidden, and in a long list a move of a few places
   takes one drag instead of several presses; AG Grid's columns tool panel and Material React Table's column menu
   reorder by a drag in the list (FETCHED 2026-12-12, #460). The buttons stay the keyboard and single-pointer way
-  (COL-08), so the grip adds no stop and no name. A sticky column does not move (STK-07). A long label cannot squeeze
-  the grip, as it cannot squeeze the buttons (COL-42).
+  (COL-08), so the grip adds no stop and no name. A sticky column does not move (STK-07); its box keeps the others'
+  line. A long label cannot squeeze the grip, as it cannot squeeze the buttons (COL-42).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B32, PRD-B11, PRD-A1.
 
@@ -5256,6 +5256,7 @@ place counted among all the columns.
   | Name's grip, released over its own entry | no call |
   | Name's grip, released below the chooser, over the page | no call; the chooser stays open |
   | `?many=10`, Name's grip, released over the find field (COL-44) | no call |
+  | `?many=10`, "Extra 1" typed in the find field (Extra 1 and Extra 10 shown, COL-45); Extra 1's grip held over Extra 10's entry, which carries `sdt-drop-end`, and released there | `{ hidden: [], order: ['name', 'code', 'date', 'extra-2', …, 'extra-10', 'extra-1'] }`, once |
   | Date's grip, released in the chooser below its last entry | no call |
   | the full page, Code's grip released over Name's entry | no call |
 
@@ -5288,8 +5289,9 @@ the next drag MUST work.
 
 **COL-52** During a drag of an entry's grip, the dragged entry MUST carry the source mark, and the entry of the column
 a release would place it at (COL-50) MUST carry the landing mark and draw a line at the edge where it would land: its
-block-end edge when the column moves later, its block-start edge when it moves earlier. Every end of the drag MUST
-clear both marks.
+block-end edge when the column moves later, its block-start edge when it moves earlier. A scroll of the chooser under a
+still pointer MUST move the landing mark to the entry now under it. A drag's start MUST close an open line "More
+actions" (COL-41). Every end of the drag MUST clear both marks.
 - Examples (the test runs every row; the marks are COL-39's internal classes `sdt-dragged`, `sdt-drop-end` and
   `sdt-drop-start`, on the entry):
 
@@ -5300,6 +5302,8 @@ clear both marks.
   | Name's grip over Date's entry, then back over its own | Name's `sdt-dragged`; no landing mark |
   | Name's grip below the chooser | Name's `sdt-dragged`; no landing mark |
   | the full page, Code's grip over Name's entry | Code's `sdt-dragged`; no landing mark |
+  | `?many=30` (the chooser scrolls), Name's grip over Code's entry, then the chooser scrolls by 200 px with the pointer still (the test scrolls it by script; the component reacts to any scroll) | the landing mark on the entry now under the pointer, not on Code's |
+  | Date's line "More actions" open, then a drag of Name's grip starts | Date's "More actions" has `aria-expanded="false"` and its line is gone |
 
   | The drag ends by | Marks after it |
   |---|---|
@@ -5316,6 +5320,7 @@ clear both marks.
   | `--sdt-dialog-text` set on the root element | the line's colour is its value |
   | Name's entry | its frame, the `::after` of `sdt-dragged`, is COL-39's: a 2 CSS px dashed border in the controls' muted colour |
   | every entry | its box equals its box before the drag, within 0.5 px |
+  | the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) | a screenshot of the 3 px band at Date's block-end edge differs between `sdt-drop-end` on Date's entry and the class removed by script (A11Y-11's "drawn" for a mark of the entry itself, which hiding the entry would not isolate) |
 
 - Reason: the user sees where the column would land before letting go, as with the header's drop line (COL-39); the
   line is a border, so forced colours keep it (A11Y-11), and it takes no room, so the list does not shift.
@@ -5323,7 +5328,7 @@ clear both marks.
 - Traces: PRD-B32, PRD-B11, PRD-A8.
 
 **COL-53** A drop of an entry's grip MUST be announced as a move of the chooser is (COL-12), and after it focus MUST be
-on the dragged entry's grip.
+on the dragged entry's grip. The grip MUST take touch drags for itself, and the rest of the chooser MUST scroll by touch.
 - Examples (the test runs every row; `columnState` becomes the emitted state):
 
   | Drag | Status region holds, added once | Focus after |
@@ -5331,8 +5336,16 @@ on the dragged entry's grip.
   | Name's grip to Date's entry | "Name moved to position 3 of 3" | Name's grip, in the last entry |
   | Date's grip to Name's entry | "Date moved to position 1 of 3" | Date's grip, in the first entry |
 
+  | Touch | Check |
+  |---|---|
+  | every engine | each grip's computed `touch-action` is `none`; Name's label, its entry and the dialog have `auto` (`touch-action` is not inherited, so each box on the way is read) |
+  | the bundled Chromium, a trusted touch drag of Name's grip to Date's entry | `{ hidden: [], order: ['code', 'date', 'name'] }`, once |
+  | the bundled Chromium, `?many=30`, a trusted touch swipe up from Code's label | the chooser scrolls |
+
   The press gives the grip focus, as the header's (COL-16); the list moves the entry by taking it out of the document,
-  and focus returns to the grip as it returns to a pressed button (COL-11).
+  and focus returns to the grip as it returns to a pressed button (COL-11). Stated limits: a trusted touch runs in the
+  bundled Chromium only, as COL-19's; a touch drag does not scroll the chooser, so in a list taller than the chooser
+  a touch user reaches a far place with the buttons "Move earlier", "Move later", "Move to start" and "Move to end".
 - Reason: the drop is announced like a button move (PRD-A4), and focus stays where the user acted.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B32, PRD-B11, PRD-A4.
@@ -8426,7 +8439,7 @@ state in their own statements.
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
-| PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40, COL-39, COL-47, COL-49, COL-50, COL-51, COL-52, COL-53 | in part: a move to the start or the end in one press (#798), the drop line while dragging (COL-39, #799) and scrolling during a drag (COL-47, #800), a grip and drag inside the chooser's list (COL-49 to COL-53, #895); the list's drag in a narrowed list, by touch and with a line open is #895's second part |
+| PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40, COL-39, COL-47, COL-49, COL-50, COL-51, COL-52, COL-53 | in full: a move to the start or the end in one press (#798), the drop line while dragging (COL-39, #799) and scrolling during a drag (COL-47, #800), a grip and drag inside the chooser's list (COL-49 to COL-53, #895) |
 | PRD-B34 | SEL-02, SEL-07, SEL-10, SEL-15, SEL-16, SEL-17 | in full |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
 | PRD-B19 | FOOT-01, FOOT-02, FOOT-03, FOOT-04, SORT-24, PAGE-31, PAGE-32, PAGE-33, FOOT-05, FILT-19, FILT-36, COL-28, COL-16, COL-31, COL-51 | in part: the filter dialog adds no listener on `document` or `window` (FILT-19 by the browser's light dismiss) and states the Escape rule (FILT-36); B19's oracle allows "at most one passive outside-press listener" for the open dialog, and the filter dialog adds none; the column chooser states its own |

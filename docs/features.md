@@ -157,7 +157,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   entries narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
   columns match." when none does (in a status region), and is empty again when the chooser reopens; a box or move
   pressed while it narrows acts on all columns, and a move is announced with the column's place among all of them.
-  Each header cell holds a grip that takes mouse, pen and touch drags to reorder. With
+  Each header cell holds a grip that takes mouse, pen and touch drags to reorder, and so does each chooser entry of a
+  column that is not sticky, a hidden column's included, dropped on another such entry; a touch drag does not scroll the
+  chooser, so in a list longer than the chooser a touch user reaches a far place with the move buttons. With
   `widths` the columns are resizable: each header cell ends with a separator, a Tab stop that Left and Right move in
   steps of 10 px, Home and End to the narrowest (50 px) and the widest (1000 px), and that takes a drag; the
   chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way with one press and a way
