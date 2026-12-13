@@ -7300,7 +7300,9 @@ nor covered by a sticky cell or the stuck header, while its element matches `:fo
   the element focused differs from one of it blurred, by more than 2 levels in a channel, in at least 90 % of the pixels
   of one of the two lines of pixels the ring covers on each of the four sides, the corners left out: 1 and 2 CSS px
   outside the border box for a ring drawn outside, 2 and 3 CSS px inside it for a separator; a side outside the viewport
-  is "could not check"; focus comes by Tab, or by script after a key press where the element is no Tab stop):
+  is "could not check"; a ring cut to 1 of its 2 px still passes, a stated limit of reading the better line where the
+  engines snap the ring differently; focus comes by Tab, or by script after a key press where the element is no Tab
+  stop):
 
   | Page and state | Element |
   |---|---|
@@ -7318,8 +7320,8 @@ nor covered by a sticky cell or the stuck header, while its element matches `:fo
   end edge. STK-08's scroll counts a control's outline (its width and offset) as part of the control, so the ring it
   brings clear of a sticky cell or the stuck header is clear too. The region's scroll margin of 3 px keeps its ring's
   side in view when the browsers' own focus scroll brings it to the viewport's edge. Stated limit: a region flush with
-  the viewport's edge has that side of its ring outside the viewport (the test keeps 8 px around the region, as an
-  application's layout does).
+  the edge of the viewport, or of an ancestor that clips its overflow, has that side of its ring cut there (the test
+  keeps 8 px around the region, as an application's layout does).
 - Reason: a computed colour cannot see a ring the region or a dialog cuts, or one a sticky cell or the stuck header
   paints over (THEME-70 reads colours only); an outline is drawn outside its element's box, so the edge of a scroller,
   a stacking context or a scroll into view by the least distance takes it (#922).

@@ -62,7 +62,7 @@ type Line = { side: Side; fixed: [number, number]; from: number; to: number };
 // The two pixel lines the ring covers on each side: 1 and 2 CSS px outside the border box (offset 1, width 2), or 2 and
 // 3 px inside it for a separator (offset -4: clear of its mark, the 2 px at its end edge). Edges are rounded to the
 // pixel grid, as the engines draw an outline there; a side counts by the better of its two lines, so an engine that
-// snaps the ring a pixel the other way still reads it
+// snaps the ring a pixel the other way still reads it, and a ring cut to 1 of its 2 px passes (THEME-71's stated limit)
 function linesOf(
   box: { left: number; top: number; right: number; bottom: number },
   inside: boolean,

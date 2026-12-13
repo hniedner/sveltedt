@@ -635,7 +635,6 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         await halfUnderCode(page, link);
         await keyFocus(page, link);
         await expectReach(link);
-        await expectReach(link);
         expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
       });
 
@@ -656,7 +655,6 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         const link = page.getByRole("link", { name });
         await startAbove(page, link, header(page));
         await keyFocus(page, link);
-        await expectReach(link);
         await expectReach(link);
         expect(Math.abs(await startGap(link, header(page), "y"))).toBeLessThan(
           1,
@@ -750,7 +748,6 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         const link = page.getByRole("link", { name: "Go Row 005" });
         await startAbove(page, link, page.locator(".bar"));
         await keyFocus(page, link);
-        await expectReach(link);
         await expectReach(link);
         expect(
           Math.abs(await startGap(link, page.locator(".bar"), "y")),
