@@ -25,10 +25,12 @@ import {
   GUIDE_CANARIES,
   LAYOUT_CANARIES,
   LAST_RELEASE,
+  PAIR_CANARIES,
   layout,
   TOKEN_CANARIES,
   TOKEN_SET,
   TOKEN_SET_CANARIES,
+  tokenPairs,
   tokenSet,
 } from "./check-stylesheet.ts";
 
@@ -366,9 +368,16 @@ const SPEC_TEXT = `# Spec
 **THEME-12** A static statement.
 - Reason: r.
 - Layer: static check.
+
+**THEME-33** Pairs.
+- Examples (the list):
+
+  | Foreground | Backgrounds | Ratio |
+  |---|---|---|
+  | a | b; c | 3 |
 `;
 const PAIRS =
-  "## Token pairs\n\n| Foreground role | Foreground token | Background role | Background token | Ratio |\n|---|---|---|---|---|\n| a | `--sdt-border` | b | none | 3 |\n";
+  "## Token pairs\n\n| Foreground role | Foreground token | Background role | Background token | Ratio |\n|---|---|---|---|---|\n| a | `--sdt-border` | b | none | 3 |\n| a (the note) | `--sdt-border` | c | none | 3.5 |\n";
 const GUIDE = `## Tokens\n\n| Token | Paints | Fallback |\n|---|---|---|\n| \`--sdt-border\` | x | \`GrayText\` |\n\n${PAIRS}`;
 const GOOD_SHEET =
   '/* @spec("THEME-10") */\n.sdt-x { border-color: var(--sdt-border, GrayText); padding: 0 }\n';
@@ -502,6 +511,46 @@ miss("THEME-34", () => {
   );
   missed(TOKEN_SET_CANARIES, { ...set, expect: "cannot" }, "THEME-34");
   missed(TOKEN_SET_CANARIES, { ...cannot, expect: [] }, "THEME-34");
+});
+miss("THEME-33", () => {
+  const rows = PAIR_CANARIES.find((c) => c.expect !== "cannot")!;
+  const cannot = PAIR_CANARIES.find((c) => c.expect === "cannot")!;
+  missed(
+    PAIR_CANARIES,
+    { ...rows, expect: [...rows.expect, "never said"] },
+    "THEME-33",
+  );
+  missed(PAIR_CANARIES, { ...rows, expect: "cannot" }, "THEME-33");
+  missed(PAIR_CANARIES, { ...cannot, expect: [] }, "THEME-33");
+});
+test("THEME-33: a guide that lacks a listed pair is a finding of the step naming it", () => {
+  const r = check(
+    fixture({
+      ...GOOD,
+      "docs/styling.md": GUIDE.replace(/\| a \(the note\).*\n/, ""),
+    }),
+  );
+  assert.match(
+    r.details.join("\n"),
+    /THEME-33 docs\/styling\.md: no row for "a" on "c"/,
+  );
+});
+test("THEME-33: a spec without the list cannot be checked", () => {
+  const r = check(
+    fixture({
+      ...GOOD,
+      "spec/table.md": SPEC_TEXT.replace(/\*\*THEME-33\*\*[\s\S]*$/, ""),
+    }),
+  );
+  assert.equal(r.code, 3, r.summary);
+  assert.match(r.summary, /THEME-33/);
+});
+test("THEME-33: the repository's own styling guide holds every pair its spec lists", () => {
+  const read = (f: string): string => readFileSync(join(HERE, "..", f), "utf8");
+  assert.deepEqual(
+    tokenPairs(read("spec/table.md"), read("docs/styling.md")),
+    [],
+  );
 });
 test("the step exits 3 when the token table cannot be read", () => {
   const files: Record<string, string> = { ...GOOD };

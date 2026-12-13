@@ -12,6 +12,7 @@ import {
   Q0,
 } from "../../../test/connection-harness.ts";
 import type { Body, Row } from "../../../test/connection-harness.ts";
+import type { DataTableSortEntry } from "../types.ts";
 import type {
   Connection,
   ConnectionColumn,
@@ -520,6 +521,15 @@ describe("CONN-16", () => {
     expect(probe.connection.table.sort).toEqual([nameAsc]);
     expect(probe.connection.pager?.offset).toBe(20);
     expect(messages(probe)).toEqual([expect.stringContaining("code")]);
+  });
+  it("sends nothing and keeps the sort on table.onsort with an entry without an id, which matches no map entry without one", async () => {
+    const probe = mount({ columns: MNoCode });
+    await probe.answer(0, A1());
+    const sort = [{ direction: "asc" }] as unknown as DataTableSortEntry[];
+    probe.connection.table.onsort(sort);
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.connection.table.sort).toEqual([nameAsc]);
+    expect(messages(probe)).toEqual([expect.stringContaining("sort")]);
   });
   it("sends nothing, keeps the sort, fails and names code once on a mount with sort [code asc]", () => {
     const probe = mount({

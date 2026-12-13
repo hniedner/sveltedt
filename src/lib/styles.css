@@ -684,7 +684,8 @@
 
 @media (hover: hover) {
   /* @spec("COL-13") */
-  :where(.sdt-th:hover) > .sdt-grip {
+  /* @spec("COL-49") */
+  :where(.sdt-th:hover, .sdt-option:hover) > .sdt-grip {
     color: inherit;
   }
 }
@@ -1055,6 +1056,43 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* A chooser entry's grip keeps its 24 px beside a long label, as the buttons do (COL-49) */
+/* @spec("COL-49") */
+:where(.sdt-option) > .sdt-grip {
+  flex: none;
+}
+
+/* The landing mark of a drag in the chooser (COL-52): a line at the entry's edge where the column would land, across
+   the entry, centred on the edge, in the chooser's text colour; a border, so forced colours keep it, on a placed
+   pseudo-element, so it takes no room; over the next entry, whose controls' borders would cover it */
+/* @spec("COL-52") */
+.sdt-option:where(.sdt-drop-start, .sdt-drop-end) {
+  position: relative;
+}
+
+/* @spec("COL-52") */
+.sdt-option:where(.sdt-drop-start, .sdt-drop-end)::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  block-size: 3px;
+  pointer-events: none;
+}
+
+/* @spec("COL-52") */
+.sdt-option:where(.sdt-drop-start)::after {
+  inset-block-start: -1.5px;
+  border-block-start: 3px solid currentColor;
+}
+
+/* @spec("COL-52") */
+.sdt-option:where(.sdt-drop-end)::after {
+  inset-block-end: -1.5px;
+  border-block-end: 3px solid currentColor;
 }
 
 /* The line "More actions" opens, at the dialog's inline end, wrapping where the dialog is narrow (COL-42) */
