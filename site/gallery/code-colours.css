@@ -7,8 +7,9 @@
   background: var(--shiki-light-bg);
 }
 
-/* The highlighted exchange (exchange.ts): JSON's kinds in GitHub's two themes, as Shiki's JSON grammar gives them
-   (read from its tokens, 2026-12-13); set as the same custom properties, so the rules below pick the scheme's */
+/* The highlighted exchange (exchange.ts; the gallery only): JSON's kinds in GitHub's two themes, as Shiki's JSON
+   grammar gives them (read from its tokens, 2026-12-13); set as the same custom properties, so the rules below pick
+   the scheme's */
 .json-key {
   --shiki-light: #116329;
   --shiki-dark: #7ee787;
