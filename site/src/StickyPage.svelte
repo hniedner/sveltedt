@@ -47,6 +47,7 @@
   //   ?nested           with `?expanded`, row 1's detail holds a nested table ("Inner table", no rows, `status`
   //                     'stopped' and an `onretry` that passes 'loading') in place of the text and the link
   //   ?inDialog         the table inside an application `dialog`, opened with `showModal()`
+  //   ?regionBorder     an 8 px border at the region's inline start (the class "region-border", sticky.css)
   // A test changes the table after the mount through window.__table.set({ columnState, sticky, given, longName, otherIds }):
   // `columnState` replaces it, `sticky` is the list of the sticky column ids, `given` the ids in the order `columns`
   // gives them, `longName` true gives every Name a long text of one word, so Name grows wider, `otherIds` true gives every row another id (`s001` for `r001`) and the same texts.
@@ -71,6 +72,8 @@
   );
   if (params.has("rtl")) document.documentElement.dir = "rtl";
   if (params.has("smooth")) document.documentElement.classList.add("smooth");
+  if (params.has("regionBorder"))
+    document.documentElement.classList.add("region-border");
   const wide = Number(params.get("cols") ?? 3);
   const due = params.has("due");
   const list = (name: string): string[] | undefined =>

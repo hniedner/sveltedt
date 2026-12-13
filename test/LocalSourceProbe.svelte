@@ -48,7 +48,10 @@
       const list = given.deep ? proxied : raw;
       return given.options.rows?.(list) ?? list;
     },
-    columns: { id: {}, obj: { value: () => ({}), searchable: false } },
+    columns: given.options.columns ?? {
+      id: {},
+      obj: { value: () => ({}), searchable: false },
+    },
     locale: given.options.locale ?? "en",
     // A query given as null reaches the source as null
     query: "query" in given.options ? given.options.query! : { limit: 10 },

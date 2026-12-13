@@ -114,10 +114,10 @@ function isLocale(value: unknown): boolean {
   if (typeof value !== "string") return false;
   try {
     Intl.getCanonicalLocales(value);
-    return true;
   } catch {
     return false;
   }
+  return true;
 }
 
 const refuse = (message: string): never => {
@@ -168,14 +168,12 @@ const ENTRY_FIELDS: readonly (readonly [
 function checkEntry(id: string, entry: unknown): void {
   if (!isRecord(entry))
     refuse(
-      `The column map entry of the column id ${JSON.stringify(id)} must be an object.`,
+      `The column map entry of the column id ${named(id)} must be an object.`,
     );
   for (const [field, check, words] of ENTRY_FIELDS) {
     const value = (entry as Readonly<Record<string, unknown>>)[field];
     if (value !== undefined && !check(value))
-      refuse(
-        `The ${field} of the column id ${JSON.stringify(id)} must be ${words}.`,
-      );
+      refuse(`The ${field} of the column id ${named(id)} must be ${words}.`);
   }
 }
 
@@ -303,13 +301,26 @@ function readQuery(query: unknown): Required<DataTableQuery> {
   return read as unknown as Required<DataTableQuery>;
 }
 
+// A column id as a refusal names it (LOCAL-05, LOCAL-63): past 64 UTF-16 units by its length alone, else as JSON writes
+// it with each control, format and separator character as `\u` and four hex digits, an astral one as its two units, so
+// a client's id cannot split a log line, reorder its text or hide in it. The connection's request.ts holds the same
+// rule (CONN-58): this file imports nothing (LOCAL-07)
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+const named = (id: string): string =>
+  id.length > 64
+    ? `an id of ${id.length} characters`
+    : JSON.stringify(id).replace(UNSEEN, (char) =>
+        Array.from(
+          char.split(""),
+          (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`,
+        ).join(""),
+      );
+
 // A refusal when the sort or the filters name a column id that is not an own key of the map. The id is the
-// client's text: past 64 characters the message gives its length alone (LOCAL-05).
+// client's text, named by `named` (LOCAL-05).
 function checkIds(query: Required<DataTableQuery>, columns: object): void {
   const unmapped = (ids: readonly string[]) =>
     ids.find((id) => !Object.hasOwn(columns, id));
-  const named = (id: string) =>
-    id.length > 64 ? `an id of ${id.length} characters` : JSON.stringify(id);
   const sorted = unmapped(query.sort.map((entry) => entry.id));
   if (sorted !== undefined)
     refuse(
@@ -377,6 +388,7 @@ const inRanges = (fields: RegExpExecArray): boolean =>
   ISO_RANGES.every(
     ([at, lowest, highest]) =>
       fields[at] === undefined ||
+      // Survives Stryker made true (V8 refuses month 00 itself); LOCAL-16's browser test kills it in Firefox
       (Number(fields[at]) >= lowest && Number(fields[at]) <= highest),
   );
 function dayExists(fields: RegExpExecArray): boolean {
@@ -392,6 +404,7 @@ function dayExists(fields: RegExpExecArray): boolean {
 // 24 is only the end of a day: 24:00, 24:00:00 or 24:00:00.000
 const endsDay = (fields: RegExpExecArray): boolean =>
   fields[4] !== "24" ||
+  // Survives Stryker without `^`, equivalent: the one point follows the first four digits, so a match starts at 0
   /^0000\.0+$/.test(`${fields[5]}${fields[6] ?? "00"}${fields[7] ?? ".0"}`);
 // Engines differ on text outside the calendar or the clock (2024-02-30 is 1 March in V8 and Firefox, NaN in WebKit;
 // MEASURED 2026-12-04), so it is empty here; within them, every engine reads the format alike
@@ -432,6 +445,8 @@ const READERS: Readonly<Record<string, Reader>> = {
 };
 
 const order = (a: unknown, b: unknown): number =>
+  // Survives Stryker with `a > b` made false (0, not 1): V8's and WebKit's sorts give the right order without it, and
+  // the ranks compare in order; Firefox's does not, and LPAGE-02's browser rows (local.spec.ts) kill it there
   (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;
 
 function compareKeys(a: Key, b: Key, collator: Intl.Collator): number {
@@ -464,7 +479,7 @@ function callFor<Row>(
       return read({ row });
     } catch (cause) {
       throw new Error(
-        `The ${field} of the column id ${JSON.stringify(id)} threw at row ${index}.`,
+        `The ${field} of the column id ${named(id)} threw at row ${index}.`,
         { cause },
       );
     }
@@ -497,7 +512,7 @@ function sortKeys<Row>(
     const key = isEmpty(held) ? EMPTY_KEY : reader(held);
     if (key === undefined)
       refuse(
-        `The column id ${JSON.stringify(id)} cannot sort a value of kind ${typeof held} (row ${index})` +
+        `The column id ${named(id)} cannot sort a value of kind ${typeof held} (row ${index})` +
           `${
             // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: wording that no statement fixes
             entry.type === undefined ? "" : ` as type '${entry.type}'`
@@ -534,7 +549,9 @@ function sortedPositions(
   const tie = entries[0].sign;
   const compare = (a: number, b: number): number => {
     for (const { rank, sign } of entries)
+      // Survives Stryker with `/` for `*`, equivalent: the sign is 1 or -1 and the difference not 0
       if (rank[a] !== rank[b]) return sign * (rank[a] - rank[b]);
+    // Survives Stryker with `/` for `*`, equivalent: a and b are distinct positions, so the sign is the same
     return tie * (a - b);
   };
   return Int32Array.from({ length: count }, (_, index) => index).sort(compare);
@@ -586,6 +603,8 @@ const pattern = (escaped: string): RegExp => {
 };
 
 // A word in straight or curly double quotes is a phrase; a quote that closes nothing stays
+// Each survives Stryker without `^`, equivalent: a word is tried only when it starts with the quote, so a match
+// starts at 0
 const PHRASES: Readonly<Record<string, RegExp>> = {
   '"': /^"(.*)"$/,
   "\u201C": /^\u201C(.*)\u201D$/,
@@ -614,6 +633,7 @@ const PARTS = /!?["\u201C][^"\u201D]+["\u201D]|[^ ]+/g;
 function parts(text: string): string[] {
   const last = Math.max(text.lastIndexOf('"'), text.lastIndexOf("\u201D"));
   const cut = text.indexOf(" ", last);
+  // Survives Stryker made `<= 0`, equivalent: a cut at 0 means no closing quote, so no phrase either way
   if (cut < 0) return text.match(PARTS) ?? [];
   return [
     ...(text.substring(0, cut).match(PARTS) ?? []),
@@ -663,7 +683,7 @@ function filterTexts<Row>(
     const text = call(row, index);
     if (typeof text !== "string")
       refuse(
-        `The ${field} of the column id ${JSON.stringify(id)} returned a value of kind ${typeof text} (row ${index}); ` +
+        `The ${field} of the column id ${named(id)} returned a value of kind ${typeof text} (row ${index}); ` +
           // Stryker disable next-line StringLiteral: wording that no statement fixes
           "it must return a text.",
       );
@@ -689,7 +709,7 @@ function searchTexts<Row>(
     const text = valueText(held);
     if (text === undefined)
       refuse(
-        `The column id ${JSON.stringify(id)} cannot search a value of kind ${typeof held} (row ${index}); give its ` +
+        `The column id ${named(id)} cannot search a value of kind ${typeof held} (row ${index}); give its ` +
           `entry a filterValue that returns its text${remedy}.`,
       );
     return fold(text as string);
@@ -735,7 +755,7 @@ function checkFilters(filters: Readonly<Record<string, unknown>>): void {
   const id = Object.keys(filters).find((key) => !isFilterState(filters[key]));
   if (id !== undefined)
     refuse(
-      `The filter of the column id ${JSON.stringify(id)} must be { kind: 'text', text } with a text, or ` +
+      `The filter of the column id ${named(id)} must be { kind: 'text', text } with a text, or ` +
         // Stryker disable next-line StringLiteral: wording that no statement fixes
         "{ kind: 'categorical', selected } with a list of texts.",
     );
@@ -858,6 +878,7 @@ function inOrder(order: Int32Array, positions: Int32Array): Int32Array {
 
 // The kept positions in the given order, without testing a row again (LOCAL-31)
 function within(order: Int32Array, kept: Kept): Int32Array {
+  // Survives Stryker made false, equivalent: the kept positions are already in that order; only its time differs
   if (order === kept.order) return kept.positions;
   if (kept.positions.length === order.length) return order;
   return inOrder(order, kept.positions);
@@ -866,8 +887,9 @@ function within(order: Int32Array, kept: Kept): Int32Array {
 /**
  * Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
  * page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
- * sort or filter on a column id the map lacks, throws an `Error` that names it (an id of more than 64 characters by
- * its length alone).
+ * sort or filter on a column id the map lacks, throws an `Error` that names it: an id of more than 64 characters by
+ * its length alone, any other with its control, format and separator characters escaped (`\u2028`). The message is
+ * plain text, to escape as any text where a page shows it.
  *
  * Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
  * into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a
@@ -932,6 +954,8 @@ export function createLocalQuery<Row>(
   // only for new filters or search (LOCAL-30 to LOCAL-32)
   const next = (read: Required<DataTableQuery>): Kept => {
     const [sort, filters] = [sortKey(read), filterKey(read)];
+    // Survives Stryker made false, equivalent: the ranks are kept per column, so sorting again reads no value
+    // (LOCAL-30) and gives the same order; only its time differs
     const order = sort === kept.sort ? kept.order : ordered(read);
     const positions =
       filters === kept.filters

@@ -275,6 +275,10 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `columnToggle`, `columnVisibility`                                                        | A button of yours in the `actions` snippet that passes the next `columnState`, with those columns' ids added to or removed from `hidden`.                                                                                       |
 | `copy`, `copyHtml5`, `csv`, `csvHtml5`, `excel`, `excelHtml5`, `pdf`, `pdfHtml5`, `print` | DEP-03: no export, print or copy; export policy is the application's, so a button of yours in the `actions` snippet exports what your policy allows, from the rows in your code.                                                |
 | `pageLength`                                                                              | `PageSize`, the page-size select on its own, or the `sizes` of `Pagination`; no "All" size (DEP-13).                                                                                                                            |
+| `collection`, `spacer`                                                                    | DEP-12: there are no button objects to group; a dropdown or a gap between buttons is your own markup in the `actions` snippet.                                                                                                  |
+| `colOrder`, `columnOrder`                                                                 | The columns' sort buttons in their headers, while a column has `sortable`; a hidden column is sorted by a button of yours that calls `onsort` (the helper's `table.onsort`) with the next order, such as `[{ id, direction }]`. |
+| `colvisGroup`                                                                             | A button of yours in the `actions` snippet that passes the next `columnState`, with those columns' ids added to or removed from `hidden`.                                                                                       |
+| `colvisRestore`                                                                           | A button of yours in the `actions` snippet that passes the next `columnState` with the `hidden` you started with, such as `[]`, and `order` and `widths` as they are now.                                                       |
 
 ## Buttons: API
 
@@ -287,10 +291,13 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## ColReorder: options
 
-| DataTables         | SvelteDT                                                                                                                                                                                                                                                                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `colReorder`       | `oncolumnstate`: while it is given, the user moves columns by the chooser's "Move to start", "Move earlier", "Move later" and "Move to end" and by dragging a header cell's grip, and each move gives the next `columnState` with `order`. It also offers hiding columns, and resizing them while `columnState.widths` is given. |
-| `colReorder.order` | `columnState.order`, the display order as a list of column ids; null or absent: the order of `columns`.                                                                                                                                                                                                                          |
+| DataTables              | SvelteDT                                                                                                                                                                                                                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `colReorder`            | `oncolumnstate`: while it is given, the user moves columns by the chooser's "Move to start", "Move earlier", "Move later" and "Move to end" and by dragging a header cell's grip, and each move gives the next `columnState` with `order`. It also offers hiding columns, and resizing them while `columnState.widths` is given. |
+| `colReorder.order`      | `columnState.order`, the display order as a list of column ids; null or absent: the order of `columns`.                                                                                                                                                                                                                          |
+| `colReorder.columns`    | DEP-84: no column lock in 1.0; a column's `sticky: true` keeps it in place at the start, where it also sticks, and no column can be held at the end.                                                                                                                                                                             |
+| `colReorder.enable`     | DEP-84: moving is on while `oncolumnstate` is given, together with the column chooser and the grips; it cannot be switched off alone: leaving out `oncolumnstate` turns off the chooser and the grips with it.                                                                                                                   |
+| `colReorder.headerRows` | DEP-79: one header row, so there is no row to choose; the grip in each header cell starts a drag.                                                                                                                                                                                                                                |
 
 ## ColReorder: events
 
@@ -304,6 +311,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `colReorder.move()`, `colReorder.order()`, `colReorder.reset()` | `columnState.order`: read it for the order, pass the next `columnState` with a new `order` to move columns, and `order: null` for the order of `columns`. |
 | `colReorder.transpose()`                                        | DEP-12: no index translation; `columnState.order` holds column ids, and a column is named by its `id` wherever it shows.                                  |
+| `colReorder.disable()`, `colReorder.enable()`                   | DEP-84: pass `oncolumnstate` to turn the chooser and the grips on, and leave it out to turn them off; moving alone cannot be switched.                    |
 
 ## ColumnControl: options
 
@@ -335,6 +343,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `searchDateTime`, `searchNumber`                             | DEP-26: no built-in range filter in 1.0; a range goes through your criteria. Other comparisons, such as equals or greater than, are your criteria too, in your `criteria` snippet (DEP-10).                                                                                                                                                                                                                 |
 | `searchList`                                                 | A categorical filter, `{ kind: "categorical", options }`: its dialog offers the options as checkboxes, and `onfilters` gets the selected values (DEP-68).                                                                                                                                                                                                                                                   |
 | `searchText`                                                 | A text filter, `{ kind: "text" }`: a field in the column's filter dialog. The local data source matches its words as it does the search's (DEP-78); with the connection helper the server decides. Its other comparisons (equals, starts with, empty and the rest) are your criteria (DEP-10).                                                                                                              |
+| `info`                                                       | DEP-85: no header tooltip in 1.0; explain your columns in the `heading` or `panels` snippet or beside the table.                                                                                                                                                                                                                                                                                            |
 
 ## ColumnControl: API
 
@@ -345,34 +354,49 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## FixedColumns: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                            | SvelteDT                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fixedColumns`, `fixedColumns.start`                                  | A column's `sticky: true`: it sticks at the inline start while the table scrolls sideways (the document with `stickyHeader`, the region without it), and the sticky columns come first, in their given order, and cannot be moved; you mark the columns rather than give a count. FixedColumns' default, the first column fixed, is `sticky: true` on your first column. |
+| `fixedColumns.left`, `fixedColumns.leftColumns`                       | In a left-to-right table, a column's `sticky: true`, as for `fixedColumns.start`; in a right-to-left table the left is the end (DEP-83).                                                                                                                                                                                                                                 |
+| `fixedColumns.end`, `fixedColumns.right`, `fixedColumns.rightColumns` | DEP-83: no column sticks at the inline end in 1.0; in a right-to-left table the right is the start, where a column's `sticky: true` sticks.                                                                                                                                                                                                                              |
+| `language.fixedColumns.button`                                        | No built-in button to label: a button of yours in the `actions` snippet carries its own text.                                                                                                                                                                                                                                                                            |
 
 ## FixedColumns: buttons
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables     | SvelteDT                                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `fixedColumns` | A button of yours in the `actions` snippet that sets or clears `sticky` on your columns and passes the next `columns`. |
 
 ## FixedColumns: API
 
-| DataTables       | SvelteDT                                           |
-| ---------------- | -------------------------------------------------- |
-| `fixedColumns()` | DEP-12: no API object, so no namespace of methods. |
+| DataTables                                        | SvelteDT                                                                                                                                                                         |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixedColumns()`                                  | DEP-12: no API object, so no namespace of methods.                                                                                                                               |
+| `fixedColumns().left()`, `fixedColumns().start()` | Your `columns`: count the ones with `sticky: true` for the number, and set or clear `sticky` on them to change it. `left()` is the start in a left-to-right table only (DEP-83). |
+| `fixedColumns().end()`, `fixedColumns().right()`  | DEP-83: no column sticks at the inline end in 1.0; in a right-to-left table `right()` is the start, as for `start()`.                                                            |
 
 ## FixedHeader: options
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                       | SvelteDT                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixedHeader`, `fixedHeader.header`              | `stickyHeader`: the header row sticks below the viewport's top while the document scrolls the rows under it, only while `stickyTop` plus its height is at most 30 % of the viewport's height. No ancestor of the table may set `overflow` other than `visible` or `clip`, so a scrolling wrapper of yours around it must go. Off by default, where FixedHeader's header is on once the extension is. |
+| `fixedHeader.headerOffset`                       | `stickyTop`, in CSS px: the height of your fixed bar, below which the header sticks.                                                                                                                                                                                                                                                                                                                 |
+| `fixedHeader.footer`, `fixedHeader.footerOffset` | DEP-82: no sticky footer in 1.0; the footer row stays at the end of the table, and a figure that must stay in view goes in your own bar.                                                                                                                                                                                                                                                             |
 
 ## FixedHeader: events
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables         | SvelteDT                                                                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixedheader-mode` | DEP-12: no events. The header sticks by the browser's sticky positioning, not by switching modes; it stops sticking, by the 30 % rule of `stickyHeader`, when it would take too much of the viewport. |
 
 ## FixedHeader: API
 
-| DataTables | SvelteDT |
-| ---------- | -------- |
+| DataTables                                                               | SvelteDT                                                                                                                                                    |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixedHeader.adjust()`                                                   | DEP-12: no method to call; the table measures the header row and the sticky cells again when their size, the viewport's height or the shown columns change. |
+| `fixedHeader.disable()`, `fixedHeader.enable()`, `fixedHeader.enabled()` | `stickyHeader`: pass `true` or `false` to switch it, and read your own value for its state.                                                                 |
+| `fixedHeader.headerOffset()`                                             | `stickyTop`: pass the new distance; read your own value for it.                                                                                             |
+| `fixedHeader.footerOffset()`                                             | DEP-82: no sticky footer, so no offset to set; `stickyTop` is the header's.                                                                                 |
 
 ## KeyTable: options
 
@@ -504,6 +528,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `language.searchPanes.collapse`, `language.searchPanes.collapseMessage`, `language.searchPanes.emptyPanes`, `language.searchPanes.loadMessage`, `language.searchPanes.showMessage`, `language.searchPanes.title`, `searchPanes.i18n.collapse`, `searchPanes.i18n.collapseMessage`, `searchPanes.i18n.emptyPanes`, `searchPanes.i18n.loadMessage`, `searchPanes.i18n.showMessage`, `searchPanes.i18n.title`                                                                              | DEP-10: no panes, so none of their words: the title, the collapse and show buttons, and the loading and no-panes messages.                                                                                                                                                                                                                                                                 |
 | `language.searchPanes.emptyMessage`, `searchPanes.emptyMessage`, `searchPanes.i18n.emptyMessage`                                                                                                                                                                                                                                                                                                                                                                                        | `messages.emptyOption`, default "(empty)": the label of the option for no value, which a categorical filter offers while it has `emptyOption: true`, not because a cell is empty; one text for the table.                                                                                                                                                                                  |
 | `searchPanes.clear`                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | DEP-54: applied column filters show as clearable badges, with "Clear column filters"; no option hides them.                                                                                                                                                                                                                                                                                |
+| `columns.searchPanes.emptyMessage`                                                                                                                                                                                                                                                                                                                                                                                                                                                      | DEP-86: `messages.emptyOption` labels the option for no value of every categorical filter with `emptyOption: true`; no label per column.                                                                                                                                                                                                                                                   |
 
 ## SearchPanes: features
 
@@ -541,8 +566,9 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `language.select.aria.headerCheckbox` | `messages.selectPage`, default "Select all rows on this page": the header box's accessible name.                                                                                                                                                                                                                                                                                                                            |
 | `language.select.aria.rowCheckbox`    | `selection.name({ row })`: each row's box gets its own accessible name, such as `'Select row ' + row.name`.                                                                                                                                                                                                                                                                                                                 |
 | `select`                              | `selection`, with `onselectrow` and `onselectpage`: a first column of boxes, one per row and one in the header; you hold the selected set, across pages, which `selection.isSelected` reads. A press on a box asks you to change it, and Shift with the press asks for a range from your anchor. Select's other ways, such as a press on the row, its styles, and columns or cells, are among its entries not answered yet. |
-| `select.headerCheckbox`               | The header box, shown while `selection` is given: it covers the rows on the page, as `select-page` does, checked while all are selected and mixed while some are; a press calls `onselectpage`, and nothing while the page has no rows. No `select-all` across pages, which a control of yours can do, no clearing of rows beyond the page, and no `none`.                                                                  |
+| `select.headerCheckbox`               | The header box, shown while `selection` is given: it covers the selectable rows on the page (see `select.selectable`), as `select-page` does, checked while all are selected and mixed while some are; a press calls `onselectpage`, and nothing while the page has no selectable row. No `select-all` across pages, which a control of yours can do, no clearing of rows beyond the page, and no `none`.                   |
 | `select.keys`, `select.keysWrap`      | DEP-01: no grid keyboard, so no arrow key moves focus between rows; each row's box is a checkbox, reached by Tab and pressed with Space; Shift with the press calls `onselectrow` with `range: true`, and you extend the range from your own anchor.                                                                                                                                                                        |
+| `select.selectable`                   | `selection.isSelectable({ row })`: a row it refuses keeps its box, focusable, `aria-disabled` and dimmed, which shows what `selection.isSelected` says and calls nothing when pressed; `selection.name` can say why. The header box covers the selectable rows on the page only; you add no refused row to your set on `onselectpage` or a range.                                                                           |
 
 ## Select: events
 
@@ -563,6 +589,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `row().deselect()`, `row().select()`, `rows().deselect()`, `rows().select()` | Change your selection state, which `selection.isSelected` reads; the boxes show it once you pass it.                                                                       |
 | `row().selected()`                                                           | `selection.isSelected({ row })`, or your selection state, which it reads.                                                                                                  |
 | `select()`                                                                   | DEP-12: nothing to initialise; selection is on while `selection` is given.                                                                                                 |
+| `select.selectable()`                                                        | DEP-12: no method; pass `selection.isSelectable`, and a new function to change which rows can be selected.                                                                 |
 
 ## StateRestore, CardView and Editor
 
@@ -656,6 +683,11 @@ index pages, by the Library column), so theirs leads to the extension's page.
 | DEP-79    | One header row in 1.0; no column groups (multi-row headers).                                                                                                                                                                                                            |
 | DEP-80    | A "Skip past table" link, shown only while focused, is the table's first Tab stop (an addition); a test of yours that counts Tab presses from before the table counts one more. Its words come from `messages.skipTable`.                                               |
 | DEP-81    | Without `tableColumns`, the local data source searches a value by its own text and only the columns its column map names: a number shown "12.50" is found by "12.5". Pass `tableColumns` (on a server too) or a `filterValue` that returns the shown text.              |
+| DEP-82    | No sticky footer in 1.0: the footer row stays at the end of the table; a figure that must stay in view goes in your own bar.                                                                                                                                            |
+| DEP-83    | Columns stick at the inline start only in 1.0: a column's `sticky: true` holds it at the start, the left in a left-to-right table and the right in a right-to-left one.                                                                                                 |
+| DEP-84    | No column lock and no switch for moving alone in 1.0: moving is on while `oncolumnstate` is given, and among your columns only sticky ones stay in place, at the start.                                                                                                 |
+| DEP-85    | No header tooltip or description for a column in 1.0; explain your columns in the `heading` or `panels` snippet or beside the table.                                                                                                                                    |
+| DEP-86    | One label for the option for no value, for the whole table: `messages.emptyOption`.                                                                                                                                                                                     |
 
 ## Not answered yet
 
@@ -709,7 +741,7 @@ Every event is answered above.
 
 ### Buttons: buttons
 
-- open: `collection`, `colOrder`, `columnOrder`, `colvisGroup`, `colvisRestore`, `spacer`
+Every button is answered above.
 
 ### Buttons: API
 
@@ -717,7 +749,7 @@ Every API method is answered above.
 
 ### ColReorder: options
 
-- open: `colReorder.columns`, `colReorder.enable`, `colReorder.headerRows`
+Every option is answered above.
 
 ### ColReorder: events
 
@@ -725,7 +757,7 @@ Every event is answered above.
 
 ### ColReorder: API
 
-- open: `colReorder.disable()`, `colReorder.enable()`
+Every API method is answered above.
 
 ### ColumnControl: options
 
@@ -737,7 +769,7 @@ Every button is answered above.
 
 ### ColumnControl: content
 
-- open: `info`
+Every content type is answered above.
 
 ### ColumnControl: API
 
@@ -745,30 +777,27 @@ Every API method is answered above.
 
 ### FixedColumns: options
 
-- open: `fixedColumns`, `fixedColumns.end`, `fixedColumns.left`, `fixedColumns.leftColumns`, `fixedColumns.right`,
-  `fixedColumns.rightColumns`, `fixedColumns.start`, `language.fixedColumns.button`
+Every option is answered above.
 
 ### FixedColumns: buttons
 
-- open: `fixedColumns`
+Every button is answered above.
 
 ### FixedColumns: API
 
-- open: `fixedColumns().end()`, `fixedColumns().left()`, `fixedColumns().right()`, `fixedColumns().start()`
+Every API method is answered above.
 
 ### FixedHeader: options
 
-- open: `fixedHeader`, `fixedHeader.footer`, `fixedHeader.footerOffset`, `fixedHeader.header`,
-  `fixedHeader.headerOffset`
+Every option is answered above.
 
 ### FixedHeader: events
 
-- open: `fixedheader-mode`
+Every event is answered above.
 
 ### FixedHeader: API
 
-- open: `fixedHeader.adjust()`, `fixedHeader.disable()`, `fixedHeader.enable()`, `fixedHeader.enabled()`,
-  `fixedHeader.footerOffset()`, `fixedHeader.headerOffset()`
+Every API method is answered above.
 
 ### KeyTable: options
 
@@ -850,7 +879,7 @@ Every API method is answered above.
 
 ### SearchPanes: options
 
-- open: `columns.searchPanes.emptyMessage`
+Every option is answered above.
 
 ### SearchPanes: features
 
@@ -866,7 +895,7 @@ Every API method is answered above.
 
 ### Select: options
 
-- open: `language.select`, `language.select.cells`, `language.select.columns`, `language.select.rows`, `select.blurable`, `select.className`, `select.info`, `select.items`, `select.selectable`, `select.selector`, `select.style`, `select.toggleable`
+- open: `language.select`, `language.select.cells`, `language.select.columns`, `language.select.rows`, `select.blurable`, `select.className`, `select.info`, `select.items`, `select.selector`, `select.style`, `select.toggleable`
 
 ### Select: events
 
@@ -879,7 +908,7 @@ Every API method is answered above.
 
 ### Select: API
 
-- open: `cell().deselect()`, `cell().select()`, `cell().selected()`, `cells().deselect()`, `cells().select()`, `column().deselect()`, `column().select()`, `column().selected()`, `columns().deselect()`, `columns().select()`, `select.blurable()`, `select.info()`, `select.items()`, `select.selectable()`, `select.selector()`, `select.style()`, `select.toggleable()`
+- open: `cell().deselect()`, `cell().select()`, `cell().selected()`, `cells().deselect()`, `cells().select()`, `column().deselect()`, `column().select()`, `column().selected()`, `columns().deselect()`, `columns().select()`, `select.blurable()`, `select.info()`, `select.items()`, `select.selector()`, `select.style()`, `select.toggleable()`
 
 ### Departures
 
