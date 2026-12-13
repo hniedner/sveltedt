@@ -68,8 +68,8 @@ A search applies as the user types.
 The query held, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and `limit`
 are the pager's). The same object while the query is unchanged. Read it from the returned object, never
 destructured: it is a getter. While an initial query that the rows cannot answer is held, it reads as given, or as
-the empty query when it is no object (a value not to write back into the page's address). The source keeps the
-lists and objects it was given: replace them, never change them in place.
+the empty query when it is no object (a value not to write back into the page's address). The source holds copies
+of the sort and filters it is given, so a list or object changed later in place reaches nothing (LOCAL-62).
 
 ###### Returns
 

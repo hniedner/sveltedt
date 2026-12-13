@@ -291,10 +291,13 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## ColReorder: options
 
-| DataTables         | SvelteDT                                                                                                                                                                                                                                                                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `colReorder`       | `oncolumnstate`: while it is given, the user moves columns by the chooser's "Move to start", "Move earlier", "Move later" and "Move to end" and by dragging a header cell's grip, and each move gives the next `columnState` with `order`. It also offers hiding columns, and resizing them while `columnState.widths` is given. |
-| `colReorder.order` | `columnState.order`, the display order as a list of column ids; null or absent: the order of `columns`.                                                                                                                                                                                                                          |
+| DataTables              | SvelteDT                                                                                                                                                                                                                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `colReorder`            | `oncolumnstate`: while it is given, the user moves columns by the chooser's "Move to start", "Move earlier", "Move later" and "Move to end" and by dragging a header cell's grip, and each move gives the next `columnState` with `order`. It also offers hiding columns, and resizing them while `columnState.widths` is given. |
+| `colReorder.order`      | `columnState.order`, the display order as a list of column ids; null or absent: the order of `columns`.                                                                                                                                                                                                                          |
+| `colReorder.columns`    | DEP-84: no column lock in 1.0; a column's `sticky: true` keeps it in place at the start, where it also sticks, and no column can be held at the end.                                                                                                                                                                             |
+| `colReorder.enable`     | DEP-84: moving is on while `oncolumnstate` is given, together with the column chooser and the grips; it cannot be switched off alone: leaving out `oncolumnstate` turns off the chooser and the grips with it.                                                                                                                   |
+| `colReorder.headerRows` | DEP-79: one header row, so there is no row to choose; the grip in each header cell starts a drag.                                                                                                                                                                                                                                |
 
 ## ColReorder: events
 
@@ -308,6 +311,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `colReorder.move()`, `colReorder.order()`, `colReorder.reset()` | `columnState.order`: read it for the order, pass the next `columnState` with a new `order` to move columns, and `order: null` for the order of `columns`. |
 | `colReorder.transpose()`                                        | DEP-12: no index translation; `columnState.order` holds column ids, and a column is named by its `id` wherever it shows.                                  |
+| `colReorder.disable()`, `colReorder.enable()`                   | DEP-84: pass `oncolumnstate` to turn the chooser and the grips on, and leave it out to turn them off; moving alone cannot be switched.                    |
 
 ## ColumnControl: options
 
@@ -339,6 +343,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `searchDateTime`, `searchNumber`                             | DEP-26: no built-in range filter in 1.0; a range goes through your criteria. Other comparisons, such as equals or greater than, are your criteria too, in your `criteria` snippet (DEP-10).                                                                                                                                                                                                                 |
 | `searchList`                                                 | A categorical filter, `{ kind: "categorical", options }`: its dialog offers the options as checkboxes, and `onfilters` gets the selected values (DEP-68).                                                                                                                                                                                                                                                   |
 | `searchText`                                                 | A text filter, `{ kind: "text" }`: a field in the column's filter dialog. The local data source matches its words as it does the search's (DEP-78); with the connection helper the server decides. Its other comparisons (equals, starts with, empty and the rest) are your criteria (DEP-10).                                                                                                              |
+| `info`                                                       | DEP-85: no header tooltip in 1.0; explain your columns in the `heading` or `panels` snippet or beside the table.                                                                                                                                                                                                                                                                                            |
 
 ## ColumnControl: API
 
@@ -523,6 +528,7 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 | `language.searchPanes.collapse`, `language.searchPanes.collapseMessage`, `language.searchPanes.emptyPanes`, `language.searchPanes.loadMessage`, `language.searchPanes.showMessage`, `language.searchPanes.title`, `searchPanes.i18n.collapse`, `searchPanes.i18n.collapseMessage`, `searchPanes.i18n.emptyPanes`, `searchPanes.i18n.loadMessage`, `searchPanes.i18n.showMessage`, `searchPanes.i18n.title`                                                                              | DEP-10: no panes, so none of their words: the title, the collapse and show buttons, and the loading and no-panes messages.                                                                                                                                                                                                                                                                 |
 | `language.searchPanes.emptyMessage`, `searchPanes.emptyMessage`, `searchPanes.i18n.emptyMessage`                                                                                                                                                                                                                                                                                                                                                                                        | `messages.emptyOption`, default "(empty)": the label of the option for no value, which a categorical filter offers while it has `emptyOption: true`, not because a cell is empty; one text for the table.                                                                                                                                                                                  |
 | `searchPanes.clear`                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | DEP-54: applied column filters show as clearable badges, with "Clear column filters"; no option hides them.                                                                                                                                                                                                                                                                                |
+| `columns.searchPanes.emptyMessage`                                                                                                                                                                                                                                                                                                                                                                                                                                                      | DEP-86: `messages.emptyOption` labels the option for no value of every categorical filter with `emptyOption: true`; no label per column.                                                                                                                                                                                                                                                   |
 
 ## SearchPanes: features
 
@@ -679,6 +685,9 @@ index pages, by the Library column), so theirs leads to the extension's page.
 | DEP-81    | Without `tableColumns`, the local data source searches a value by its own text and only the columns its column map names: a number shown "12.50" is found by "12.5". Pass `tableColumns` (on a server too) or a `filterValue` that returns the shown text.              |
 | DEP-82    | No sticky footer in 1.0: the footer row stays at the end of the table; a figure that must stay in view goes in your own bar.                                                                                                                                            |
 | DEP-83    | Columns stick at the inline start only in 1.0: a column's `sticky: true` holds it at the start, the left in a left-to-right table and the right in a right-to-left one.                                                                                                 |
+| DEP-84    | No column lock and no switch for moving alone in 1.0: moving is on while `oncolumnstate` is given, and among your columns only sticky ones stay in place, at the start.                                                                                                 |
+| DEP-85    | No header tooltip or description for a column in 1.0; explain your columns in the `heading` or `panels` snippet or beside the table.                                                                                                                                    |
+| DEP-86    | One label for the option for no value, for the whole table: `messages.emptyOption`.                                                                                                                                                                                     |
 
 ## Not answered yet
 
@@ -740,7 +749,7 @@ Every API method is answered above.
 
 ### ColReorder: options
 
-- open: `colReorder.columns`, `colReorder.enable`, `colReorder.headerRows`
+Every option is answered above.
 
 ### ColReorder: events
 
@@ -748,7 +757,7 @@ Every event is answered above.
 
 ### ColReorder: API
 
-- open: `colReorder.disable()`, `colReorder.enable()`
+Every API method is answered above.
 
 ### ColumnControl: options
 
@@ -760,7 +769,7 @@ Every button is answered above.
 
 ### ColumnControl: content
 
-- open: `info`
+Every content type is answered above.
 
 ### ColumnControl: API
 
@@ -870,7 +879,7 @@ Every API method is answered above.
 
 ### SearchPanes: options
 
-- open: `columns.searchPanes.emptyMessage`
+Every option is answered above.
 
 ### SearchPanes: features
 
