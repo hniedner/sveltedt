@@ -149,22 +149,44 @@ function attribute(
 }
 
 /** Every `class` attribute (any case) and `class:` directive in a component's markup, at any depth: plain elements,
- * svelte:element and components. */
+ * svelte:element and components; each with the name of the node that carries it. */
 function classAttributes(
   node: unknown,
-  out: AttributeNode[] = [],
-): AttributeNode[] {
-  if (Array.isArray(node)) for (const n of node) classAttributes(n, out);
+  owner = "",
+  out: [AttributeNode, string][] = [],
+): [AttributeNode, string][] {
+  if (Array.isArray(node)) for (const n of node) classAttributes(n, owner, out);
   else if (node && typeof node === "object") {
-    const n = node as Partial<AttributeNode>;
+    const n = node as Partial<AttributeNode> & { attributes?: unknown };
     if (
       n.type === "ClassDirective" ||
       (n.type === "Attribute" && /^class$/i.test(n.name ?? ""))
     )
-      out.push(n as AttributeNode);
-    for (const v of Object.values(node)) classAttributes(v, out);
+      out.push([n as AttributeNode, owner]);
+    const carrier = Array.isArray(n.attributes) ? (n.name ?? "") : owner;
+    for (const v of Object.values(node)) classAttributes(v, carrier, out);
   }
   return out;
+}
+
+/** The literal class names one attribute writes: its text, a string expression, or an array's strings and `&&` strings. */
+function literalNames(attr: AttributeNode): string[] {
+  if (attr.type === "ClassDirective") return [attr.name];
+  if (attr.value === true) return [];
+  const parts = Array.isArray(attr.value) ? attr.value : [attr.value];
+  const expr = parts.length === 1 ? parts[0].expression : undefined;
+  const e = expr ? unchain(expr) : undefined;
+  const texts = !e
+    ? parts.map((p) => p.data ?? "")
+    : e.type === "ArrayExpression"
+      ? (e.elements ?? []).map((x) => {
+          const u = x && unchain(x);
+          return (
+            u && text(u.type === "LogicalExpression" && u.right ? u.right : u)
+          );
+        })
+      : [text(e)];
+  return texts.flatMap((t) => (t ?? "").split(/\s+/)).filter(Boolean);
 }
 
 interface Script {
@@ -223,6 +245,21 @@ function classStrings(source: string): Finding[] {
   return out;
 }
 
+/** Each `sdt`/`sdt-*` class the components' markup writes as a literal, with the names of the elements that carry it. */
+export function writtenClasses(
+  files: Record<string, string>,
+): Map<string, Set<string>> {
+  const written = new Map<string, Set<string>>();
+  for (const source of Object.values(files))
+    for (const [attr, owner] of classAttributes(
+      parse(source, { modern: true }).fragment,
+    ))
+      for (const name of literalNames(attr))
+        if (name === "sdt" || name.startsWith("sdt-"))
+          written.set(name, (written.get(name) ?? new Set()).add(owner));
+  return written;
+}
+
 export function analyse(files: Record<string, string>): {
   read: number;
   findings: Finding[];
@@ -237,7 +274,7 @@ export function analyse(files: Record<string, string>): {
       ast.instance,
       ast.module,
     ] as (Script | null)[]);
-    for (const attr of classAttributes(ast.fragment)) {
+    for (const [attr] of classAttributes(ast.fragment)) {
       read++;
       const problem = attribute(attr, imported);
       if (problem)

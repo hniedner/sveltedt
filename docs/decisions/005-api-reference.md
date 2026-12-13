@@ -56,7 +56,8 @@ checked in under `docs/api/` and the check fails when it differs (Svelte's patte
 - Upkeep: a TypeDoc, TypeScript, Svelte or `@sveltejs/package` bump can rewrite `docs/api/`; its pull request runs
   `node scripts/check-reference.ts --write` and the diff is reviewed. TypeDoc and its plugin have their own Dependabot
   group so that such a pull request holds no other update back.
-- PRD-K1's API report is this reference (owner, 2026-12-03: one tool, not API Extractor beside it); its default-word
-  map and CSS section are still to come.
+- PRD-K1's API report is this reference (owner, 2026-12-03: one tool, not API Extractor beside it); its default words
+  ([`words.md`](../api/words.md)) and CSS section ([`css.md`](../api/css.md)) are pages the same script generates
+  beside TypeDoc's (#923).
 - **Reopens when** the rest of the toolchain supports TypeScript 7 and TypeDoc does not, or the plugin has had no
   release for 12 months; then API Extractor.

@@ -778,6 +778,10 @@ function loadFindings(node: ChildNode): Finding[] {
   }));
 }
 
+/** The distinct `--sdt-*` names the stylesheet's declarations read (THEME-02's list; REF-06). */
+export const tokensRead = (css: string): string[] =>
+  analyse(css, CANARY_SPECS).reads.tokens;
+
 export function analyse(
   css: string,
   specs: Map<string, boolean>,

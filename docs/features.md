@@ -7,19 +7,19 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - the read-only table: rows in the order given, text or snippet cells, a caption and a labelled region; every
   function and snippet it calls for a row or a cell takes one object (`value({ row })`, `getRowId({ row })`, a
   `cell` snippet's `{ row, column }`);
-- the wide table: the region scrolls sideways when the table is wider than it, and only then is a Tab stop, so the
-  arrow keys scroll it once it has focus; its focus indicator is the browser's own ring, the caption is hidden visually
-  and still names the table, hovering or focusing shows nothing new, and Tab follows the reading order (heading
-  controls, actions, the region, then the cells row by row, after the skip link). Proved in Chromium, Firefox and WebKit on the test site's
-  table page (`/table.html`). axe finds no serious or critical violation in the loading, failed, empty, ready, busy,
-  focused-region and invalid-input states, there and on `/table-plain.html` (the package stylesheet, the site's layout
-  rules and no token), whose focus ring also shows; axe's incomplete (undecidable) items are left to manual review.
-  Mounting, new rows, state changes and unmounting leave the window where it was (observed for two frames).
-  Limits: "loading" is read at whatever moment the real clock gives (A11Y-25 owns its sub-states); a focused region that
-  stops overflowing loses its Tab stop and focus is not moved (not tested); the stop follows widths, not the
-  stylesheet (without the package stylesheet the region is no scroll container, yet a table wider than it still makes
-  it a stop); a height cap on the region is not supported (the region
-  would scroll vertically without a stop); without `ResizeObserver` (a jsdom test) the region is never a stop;
+- the wide table: the region scrolls sideways when the table is wider than it, and only then is a Tab stop, so the arrow
+  keys scroll it once it has focus; its focus indicator is the component's own ring (`--sdt-focus`), the caption is
+  hidden visually and still names the table, hovering or focusing shows nothing new, and Tab follows the reading order
+  (heading controls, actions, the region, then the cells row by row, after the skip link). Proved in Chromium, Firefox
+  and WebKit on the test site's table page (`/table.html`). axe finds no serious or critical violation in the loading,
+  failed, empty, ready, busy, focused-region and invalid-input states, there and on `/table-plain.html` (the package
+  stylesheet, the site's layout rules and no token), whose focus ring also shows; axe's incomplete (undecidable) items
+  are left to manual review. Mounting, new rows, state changes and unmounting leave the window where it was (observed
+  for two frames). Limits: "loading" is read at whatever moment the real clock gives (A11Y-25 owns its sub-states); a
+  focused region that stops overflowing loses its Tab stop and focus is not moved (not tested); the stop follows widths,
+  not the stylesheet (without the package stylesheet the region is no scroll container, yet a table wider than it still
+  makes it a stop); a height cap on the region is not supported (the region would scroll vertically without a stop);
+  without `ResizeObserver` (a jsdom test) the region is never a stop;
 - the "Skip past table" link: the component's first Tab stop, hidden until it has focus and then shown over the
   table's first corner, at least 24 by 24 CSS px; a press moves focus to an empty element at the component's end that
   only script can focus, so the next Tab reaches the first control after the table (a `Pagination` placed there

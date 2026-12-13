@@ -35,6 +35,26 @@ const EARLIER: readonly { href: string; shows: string }[] = [
   { href: "/host-none.html?rowheader", shows: "Beta" },
   { href: "/table.html?rows=1000", shows: "Item 1000" },
   { href: "/select.html", shows: "Go Beta" },
+  { href: "/?density=compact", shows: "Order 07" },
+  { href: "/?tokens=dark&density=compact", shows: "Order 07" },
+  {
+    href: "/sticky.html?stickyHeader&stickyTop=48&bar",
+    shows: "Go Row 200",
+  },
+  {
+    href: "/sticky.html?stickyHeader&stickyTop=48&bar&cols=30&stickyCols=name,code",
+    shows: "Column 30",
+  },
+  {
+    href: "/sticky.html?stickyHeader&stickyTop=48&bar&cols=30&stickyCols=name,code&far",
+    shows: "Go Row 200",
+  },
+  { href: "/full.html", shows: "Full page" },
+  { href: "/full.html?orderColumn", shows: "Full page" },
+  { href: "/full.html?pageSize=3", shows: "Full page" },
+  { href: "/columns.html?footer", shows: "2 items" },
+  { href: "/columns.html", shows: "Item 1" },
+  { href: "/columns.html?many=8", shows: "Extra 8" },
 ];
 
 // Each view once, those the release list links and the earlier ones, with the text it shows
