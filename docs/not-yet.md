@@ -37,6 +37,9 @@ Not yet scheduled:
 - **The default words and the CSS names in the API report** (PRD-K1, [#923]): the [API reference](api/README.md) is the
   report of the exported types and fails CI on an unreviewed change; the default-word map, the stylesheet's `--sdt-*`
   names and the public classes are not in it yet.
+- **An accessibility statement** (PRD-D3, [#935]): no document states the claim, the criteria proved so far, what
+  the application must supply, the policy allowance for SvelteKit's route announcer and the known limits in one
+  place; they are spread over the [product requirements](PRD.md), the README and the [styling guide](styling.md).
 - **A public documentation site** (PRD-W10, [#924]): the gallery is on GitHub Pages; the documents live in this
   repository until they join it.
 
@@ -76,3 +79,4 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#924]: https://github.com/hniedner/sveltedt/issues/924
 [#932]: https://github.com/hniedner/sveltedt/issues/932
 [#933]: https://github.com/hniedner/sveltedt/issues/933
+[#935]: https://github.com/hniedner/sveltedt/issues/935

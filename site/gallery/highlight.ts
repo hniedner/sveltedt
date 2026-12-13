@@ -29,11 +29,17 @@ const highlighter = createHighlighterCore({
   engine: createJavaScriptRegexEngine(),
 });
 
-// Each class is named after its token's style, so the names do not depend on the order Vite loads the files
-async function highlighted(file: string) {
-  const text = readFileSync(file, "utf8");
-  const lang = LANGS[extname(file)];
-  if (lang === undefined) throw new Error(`${file}: no grammar for ${QUERY}`);
+// The fence names a documentation page's code block may carry (SITEDOC-05); any other is shown plain
+const FENCES: Record<string, string> = {
+  css: "css",
+  svelte: "svelte",
+  ts: "typescript",
+  typescript: "typescript",
+};
+
+// A text's Shiki tokens, each `[text, class]` (a line break `["\n"]`), and the stylesheet of their classes. Each class
+// is named after its token's style, so the names do not depend on the order Vite loads the files
+async function tokensOf(text: string, lang: string) {
   const result = (await highlighter).codeToTokens(text, {
     lang,
     themes: { light: "github-light-default", dark: "github-dark-default" },
@@ -56,6 +62,42 @@ async function highlighted(file: string) {
   ]);
   const surface = `.code{${result.rootStyle ?? ""}}`;
   return { tokens, css: [surface, ...rules.values()].join("\n") };
+}
+
+async function highlighted(file: string) {
+  const lang = LANGS[extname(file)];
+  if (lang === undefined) throw new Error(`${file}: no grammar for ${QUERY}`);
+  return tokensOf(readFileSync(file, "utf8"), lang);
+}
+
+const escaped = (text: string): string =>
+  text.replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c,
+  );
+
+/** A documentation page's code block (SITEDOC-05): a `pre` whose text is `text` as written, every token's text escaped
+ * (markdown-it inserts a highlighter's markup as it is), and the stylesheet of its token classes; plain when `lang`
+ * names no grammar. */
+export async function highlightText(
+  text: string,
+  lang: string,
+): Promise<{ html: string; css: string }> {
+  const grammar = FENCES[lang];
+  if (grammar === undefined)
+    return {
+      html: `<pre class="code"><code>${escaped(text)}</code></pre>`,
+      css: "",
+    };
+  const { tokens, css: sheet } = await tokensOf(text, grammar);
+  const spans = tokens
+    .map(([content, name]) =>
+      name === undefined
+        ? escaped(content)
+        : `<span class="${name}">${escaped(content)}</span>`,
+    )
+    .join("");
+  return { html: `<pre class="code"><code>${spans}</code></pre>`, css: sheet };
 }
 
 export const highlight = (): Plugin => ({
