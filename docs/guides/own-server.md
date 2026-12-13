@@ -219,7 +219,7 @@ language:
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import type { DataTableQuery } from "@coding_doc/sveltedt";
-import { createLocalQuery } from "@coding_doc/sveltedt/query";
+import { createLocalQuery, isQueryRefusal } from "@coding_doc/sveltedt/query";
 import { orders } from "../../../lib/orders.ts";
 
 const answer = createLocalQuery({
@@ -252,13 +252,14 @@ export const POST: RequestHandler = async ({ request }) => {
     limit > 100
   )
     error(400, "Invalid query.");
-  // The query function checks the rest of the query (its shape, the directions, the column ids) and throws on what
-  // it cannot answer; over these fixed rows and this map nothing else makes it throw. A route over a database checks
-  // the query itself and answers its own faults with HTTP 500.
+  // The query function checks the rest of the query (its shape, the directions, the column ids) and throws a
+  // QueryRefusal on what it cannot answer: HTTP 400. Anything else it throws is a fault of the server's own rows, map
+  // or host: rethrown, so SvelteKit logs it and answers HTTP 500. A route over a database checks the query itself.
   try {
     return json(answer(query as DataTableQuery));
-  } catch {
-    error(400, "Invalid query.");
+  } catch (thrown) {
+    if (isQueryRefusal(thrown)) error(400, "Invalid query.");
+    throw thrown;
   }
 };
 ```
@@ -280,9 +281,11 @@ Everything in the request comes from the browser, and anyone can send it by hand
 - Answer only the rows the user may see, and only the fields the page shows: the query function returns the row
   objects it was given whole. Check access as on every other route of your app.
 
-A query the route cannot answer is refused with HTTP 400, and the page shows the failed state. Over these fixed rows
-only a bad query makes the query function throw; a route over a database answers its own faults with HTTP 500, which
-the page shows the same way. What the query function costs on a server, and how it reads values, is in the guide
+A query the route cannot answer is refused with HTTP 400, and the page shows the failed state. The query function
+throws an `Error` named `QueryRefusal` for it, which `isQueryRefusal` recognises; tell the two kinds apart by that,
+never by the message, whose wording may change. Anything else it throws is a fault of the server's own rows, map or
+host: the route rethrows it, so it is logged and answered with HTTP 500, which the page shows the same way. A
+refusal's message may go back to the client; a fault's names your map and must not. What the query function costs on a server, and how it reads values, is in the guide
 [Rows the application holds](local-rows.md), under "On a server".
 
 ## What this guide does not cover yet

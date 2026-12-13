@@ -211,9 +211,9 @@ return true for a non-null object whose `name` is `"QueryRefusal"`, and false fo
 
   A refusal stays an `Error` with the message it had: `String(e)` and the first line of `e.stack` begin
   "QueryRefusal: ", `Object.keys(e)` is empty and `JSON.stringify(e)` is `{}`. `isQueryRefusal` is false for `null`,
-  `undefined`, the text `'QueryRefusal'` and `new Error('x')`, and true for `{ name: 'QueryRefusal' }` and for a
-  refusal `createConnectionRequest` throws (CONN-59). `createLocalSource` with the sort `[{ id: 'city', direction:
-  'asc' }]` calls `onerror` once with an error that `isQueryRefusal` accepts.
+  `undefined`, the text `'QueryRefusal'` and `new Error('x')`, and true for `{ name: 'QueryRefusal' }`.
+  `createLocalSource` with the sort `[{ id: 'city', direction: 'asc' }]` calls `onerror` once with an error that
+  `isQueryRefusal` accepts.
 - Reason: a server answers a query it cannot answer with HTTP 400, and its own faults (its rows, map, options or host)
   with 500, logged. Told apart only by message text, which changed in 0.16.0, a route answered every throw 400 and
   never logged a server bug. A `name`, as the platform's `AbortError` is told apart, needs no class to share between

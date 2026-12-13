@@ -126,6 +126,41 @@ const refuse = (message: string): never => {
   throw new Error(message);
 };
 
+/**
+ * An `Error` for a query that cannot be answered, decidable from the query and the map's keys alone; its message may
+ * go back to the client. Every other `Error` is a fault (rows, map, options, host, network) and keeps its own `name`.
+ */
+export interface QueryRefusal extends Error {
+  /** The contract: `"QueryRefusal"`, for logs and grouping too. */
+  readonly name: "QueryRefusal";
+}
+
+// The name set non-enumerable, as the prototype's is, so `JSON.stringify` reads the error as before (LOCAL-64, CONN-59)
+function queryRefusal(message: string): QueryRefusal {
+  const error = new Error(message);
+  Object.defineProperty(error, "name", {
+    value: "QueryRefusal",
+    writable: true,
+    configurable: true,
+  });
+  return error as QueryRefusal;
+}
+
+// A refusal of what the query says, decidable from the query and the map's keys alone; `refuse` is for the rest
+const refuseQuery = (message: string): never => {
+  throw queryRefusal(message);
+};
+
+/**
+ * Whether `error` is a `QueryRefusal`, by its `name` alone, so it also recognises one from another copy of the package:
+ * answer it with HTTP 400, and let every other error reach the log as a fault. An error passed from a worker is not
+ * recognised: `structuredClone` keeps only the platform's own error names.
+ */
+export const isQueryRefusal = (error: unknown): error is QueryRefusal =>
+  typeof error === "object" &&
+  error !== null &&
+  (error as { readonly name?: unknown }).name === "QueryRefusal";
+
 const isFunction = (value: unknown): boolean => typeof value === "function";
 const TYPES: readonly unknown[] = ["string", "number", "date"];
 
@@ -293,12 +328,13 @@ const QUERY_FIELDS: readonly (readonly [
 
 // The query with its defaults, or a refusal naming its first field that is not of its shape
 function readQuery(query: unknown): Required<DataTableQuery> {
-  if (!isRecord(query)) refuse("The query must be an object.");
+  if (!isRecord(query)) refuseQuery("The query must be an object.");
   const read: Record<string, unknown> = {};
   for (const [field, fallback, check, words] of QUERY_FIELDS) {
     const value = (query as Readonly<Record<string, unknown>>)[field];
     read[field] = value === undefined ? fallback : value;
-    if (!check(read[field])) refuse(`The query's ${field} must be ${words}.`);
+    if (!check(read[field]))
+      refuseQuery(`The query's ${field} must be ${words}.`);
   }
   return read as unknown as Required<DataTableQuery>;
 }
@@ -325,12 +361,12 @@ function checkIds(query: Required<DataTableQuery>, columns: object): void {
     ids.find((id) => !Object.hasOwn(columns, id));
   const sorted = unmapped(query.sort.map((entry) => entry.id));
   if (sorted !== undefined)
-    refuse(
+    refuseQuery(
       `The column map has no entry for the sort's column id ${named(sorted)}.`,
     );
   const filtered = unmapped(Object.keys(query.filters));
   if (filtered !== undefined)
-    refuse(
+    refuseQuery(
       `The column map has no entry for the filter's column id ${named(filtered)}.`,
     );
 }
@@ -598,7 +634,7 @@ const pattern = (escaped: string): RegExp => {
     compiled.test("\u0100");
     return compiled;
   } catch {
-    return refuse(
+    return refuseQuery(
       `A word of the search or a filter is too long to match (${escaped.length} characters once escaped).`,
     );
   }
@@ -756,7 +792,7 @@ const isFilterState = (state: unknown): boolean => {
 function checkFilters(filters: Readonly<Record<string, unknown>>): void {
   const id = Object.keys(filters).find((key) => !isFilterState(filters[key]));
   if (id !== undefined)
-    refuse(
+    refuseQuery(
       `The filter of the column id ${named(id)} must be { kind: 'text', text } with a text, or ` +
         // Stryker disable next-line StringLiteral: wording that no statement fixes
         "{ kind: 'categorical', selected } with a list of texts.",
@@ -887,11 +923,11 @@ function within(order: Int32Array, kept: Kept): Int32Array {
 }
 
 /**
- * Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
- * page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
- * sort or filter on a column id the map lacks, throws an `Error` that names it: an id of more than 64 characters by
- * its length alone, any other with its control, format and separator characters escaped (`\u2028`). The message is
- * plain text, to escape as any text where a page shows it.
+ * Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one page,
+ * the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a sort or
+ * filter on a column id the map lacks, throws an `Error` that names it (a {@link QueryRefusal} when the query is at
+ * fault): an id of more than 64 characters by its length alone, any other with its control, format and separator
+ * characters escaped (`\u2028`). The message is plain text, to escape as any text where a page shows it.
  *
  * Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
  * into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a

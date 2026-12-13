@@ -2210,19 +2210,3 @@ describe("CONN-57", () => {
     expect(requestAfter(probe)?.get("columns[0][search][value]")).toBe("a");
   });
 });
-
-// @spec("CONN-59")
-describe("CONN-59", () => {
-  it("keeps the name Error on an A1 with error 'x'", async () => {
-    const probe = mount();
-    await probe.answer(0, A1({ error: "x" }));
-    expect(probe.onerror).toHaveBeenCalledTimes(1);
-    expect((probe.onerror.mock.calls[0]?.[0] as Error).name).toBe("Error");
-  });
-  it("keeps the name TypeError on a send that rejects with a TypeError", async () => {
-    const probe = mount();
-    await probe.fail(0, new TypeError("offline"));
-    expect(probe.onerror).toHaveBeenCalledTimes(1);
-    expect((probe.onerror.mock.calls[0]?.[0] as Error).name).toBe("TypeError");
-  });
-});

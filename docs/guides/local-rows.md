@@ -221,4 +221,8 @@ twice, or a word or selected value too long to match (about 32,000 characters in
 refused with an `Error` that holds none of the text, and a column id the map lacks is named by its length alone when it
 has more than 64 characters, else with its control, format and separator characters escaped, so it cannot split a log
 line or reorder its text with a bidi control. The connection helper names an id the same way. The message is plain
-text: a page that shows it escapes it as any text, never as HTML.
+text: a page that shows it escapes it as any text, never as HTML. What the query alone makes the function refuse
+(its shape, a column id the map lacks, a filter of neither kind, a word too long to match) is an `Error` named
+`QueryRefusal`, which `isQueryRefusal` from the same module recognises: a route answers it with HTTP 400. Anything
+else it throws (a value no sort orders, a column function that throws, a bad option) is a fault of the server's own
+rows or map: let it reach the log and answer HTTP 500, as the guide [Answer the table from your own server](own-server.md) does.
