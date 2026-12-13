@@ -6059,13 +6059,14 @@ move or drop places a column before or between them (COL-08 to COL-14 apply to t
 
 **STK-08** A control inside the component that receives keyboard focus MUST NOT be left fully hidden by the bar, the
 stuck header or a sticky column, and the component MUST scroll it clear of them itself, its outline's reach beyond its
-box (the outline's width and offset, where it has one) counted as part of it (THEME-71): by the least distance that
-puts its block-start side below the bar (with `stickyHeader`) and, in a body or footer row while the header is stuck,
-below the header row, and its inline-start side past the last sticky cell of its own row, while it stays in the
-viewport; where the control is larger than the room left, its start sides win. It MUST NOT scroll for the `table`
-element or the region of any SvelteDT table (a table nested in a detail row too), for a control inside a sticky cell
-on the inline axis, for a control in a row without a sticky cell on the inline axis, for a control inside a popover or
-a modal dialog that does not hold the table, or for focus that does not match `:focus-visible`.
+box (the outline's width and offset, where it has one) counted as part of it (THEME-71): by the least whole number of
+px that puts its block-start side below the bar (with `stickyHeader`) and, in a body or footer row while the header
+is stuck, below the header row, and its inline-start side past the last sticky cell of its own row, while it stays in
+the viewport; where the control is larger than the room left, or no whole number of px brings it in, its start
+sides win. It MUST NOT scroll for the `table` element or the region of any SvelteDT table (a table nested in a detail
+row too), for a control inside a sticky cell on the inline axis, for a control in a row without a sticky cell on the
+inline axis, for a control inside a popover or a modal dialog that does not hold the table, or for focus that does
+not match `:focus-visible`.
 - Examples (the test runs every row; `stickyHeader`, `stickyTop` 48 with the bar, Name and Code `sticky`, 30 columns,
   selection on, 50 rows (12 for a walk; the test first asserts that a walk's page scrolls more than 300 px) and
   Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk": Tab forward from
@@ -7312,6 +7313,7 @@ nor covered by a sticky cell or the stuck header, while its element matches `:fo
   | sticky columns, the region scrolled sideways by 200 px | the region |
   | the stuck header, the window scrolled 300 px | a body row's box, the first below the header |
   | the region narrower than the table (the 320 view) | the last column's sort button, reached by Tab, which scrolls the region to it |
+  | the region narrower than the table (the 320 view) | the last column's sort button, focused by script with no scroll of the browser's own, so STK-08's scroll alone brings it in |
   | an open filter dialog whose options scroll (more than 10) | its last option's box, reached by Tab, which scrolls the dialog to it |
   | the table page, 30 columns, a viewport 600 px wide: the region taller than the viewport | the region, reached by Tab, which Chromium and WebKit scroll to the viewport's top: its top side |
 

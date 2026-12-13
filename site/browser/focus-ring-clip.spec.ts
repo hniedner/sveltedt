@@ -473,6 +473,41 @@ test.describe("THEME-71", () => {
       if (element === null) throw new Error("could not check: no focus");
       await check(page, "the last column's sort button", element);
     });
+
+    // The browser's own focus scroll is left out, so STK-08's scroll alone brings the button in, by a distance with a
+    // fraction of a px (the box's width); WebKit scrolls by whole px and dropped the fraction: the ring was cut
+    test("the region narrower than the table: the last column's sort button, focused by script with no scroll of the browser's own", async ({
+      page,
+    }) => {
+      await page.goto("/full.html?tokens=light");
+      const area = page.locator(".sdt-region");
+      await expect(area).toBeVisible();
+      const handle = await handleOf(area, "region");
+      const sort = await handleOf(
+        page.locator("th .sdt-sort", { hasText: /^Date/ }),
+        "Date's sort button",
+      );
+      expect(
+        await sort.evaluate(
+          (e, region) =>
+            e.getBoundingClientRect().right >
+            region.getBoundingClientRect().right,
+          handle,
+        ),
+        "could not check: the sort button already lies in the region",
+      ).toBe(true);
+      await focusAfterKey(page, sort);
+      await settled(page);
+      expect(
+        await handle.evaluate((e) => e.scrollLeft),
+        "could not check: STK-08 did not scroll the region to the sort button",
+      ).toBeGreaterThan(0);
+      await check(
+        page,
+        "the last column's sort button, focused by script",
+        sort,
+      );
+    });
   });
 
   test("an open filter dialog whose options scroll: its last option's box, reached by Tab", async ({

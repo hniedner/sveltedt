@@ -65,12 +65,13 @@ export function clearance(
   };
 }
 
-// The shift that brings [start, end] inside [from, to], the start first
+// The shift that brings [start, end] inside [from, to], the start first, in whole px that keep the start inside:
+// WebKit scrolls by whole px and drops a fraction, which would leave the control's ring that fraction short
 function into(start: number, end: number, from: number, to: number): number {
   // Stryker disable next-line EqualityOperator: equivalent, at equality both branches give 0
-  if (start < from) return start - from;
-  // Stryker disable next-line EqualityOperator: equivalent, at equality min(0, start - from) is 0 (start >= from here)
-  if (end > to) return Math.min(end - to, start - from);
+  if (start < from) return Math.floor(start - from);
+  // Stryker disable next-line EqualityOperator: equivalent, at equality min(0, floor(start - from)) is 0 (start >= from)
+  if (end > to) return Math.min(Math.ceil(end - to), Math.floor(start - from));
   return 0;
 }
 
