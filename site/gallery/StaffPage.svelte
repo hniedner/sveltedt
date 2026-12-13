@@ -1,8 +1,9 @@
 <script lang="ts">
   // The staff page (spec/site.md, section 14): the staff example answered in the browser by the static data mode, and
-  // in tabs the example's source, the handler that answers and the last request and response
+  // in tabs the example's source, the handler that answers, and the last request and its response, each highlighted
   import handler from "../src/people.ts?highlight";
   import { createStaticSend, type Exchange } from "../src/static-send.ts";
+  import { requestTokens, responseTokens } from "./exchange.ts";
   import StaffExample from "./StaffExample.svelte";
   import component from "./StaffExample.svelte?highlight";
   import SchemeSwitch from "./SchemeSwitch.svelte";
@@ -13,30 +14,35 @@
     last = exchange;
   });
 
-  // The request's parameters decoded, one per line; an empty line; the status; for 200, the body as JSON
-  const exchange = $derived(
-    last === undefined
-      ? "No request yet."
-      : [
-          ...[...new URLSearchParams(last.request)].map(
-            ([key, value]) => `${key}=${value}`,
-          ),
-          "",
-          `Status ${String(last.status)}`,
-          ...(last.status === 200 ? [JSON.stringify(last.body, null, 2)] : []),
-        ].join("\n"),
-  );
   const tabs = $derived([
     { id: "component", label: "Component", ...component },
     { id: "handler", label: "Server handler", ...handler },
-    { id: "exchange", label: "Request and response", text: exchange },
+    last === undefined
+      ? { id: "request", label: "Request", text: "No request yet." }
+      : {
+          id: "request",
+          label: "Request",
+          tokens: requestTokens(last.request),
+        },
+    last === undefined
+      ? { id: "response", label: "Response", text: "No response yet." }
+      : {
+          id: "response",
+          label: "Response",
+          tokens: responseTokens(
+            last.status,
+            last.status === 200 ? last.body : undefined,
+          ),
+        },
   ]);
 </script>
 
 <main>
+  <p class="back">
+    <a href="index.html"><span aria-hidden="true">←</span> All examples</a>
+  </p>
   <SchemeSwitch />
   <h1>SvelteDT stylesheet</h1>
-  <p><a href="index.html">All examples</a></p>
   <StaffExample {send} />
   <h2 id="source">Source</h2>
   <Tabs labelledby="source" {tabs} />

@@ -129,7 +129,7 @@ function highlighterFindings(folder: string): string[] {
     const name = relative(folder, path).split(sep).join("/");
     const text = readFileSync(path, "utf8");
     if (/\bscopeName\b/.test(text)) found.push(`${name}: a grammar`);
-    if (text.includes("ShikiError")) found.push(`${name}: a highlighter`);
+    if (text.includes("ShikiError")) found.push(`${name}: Shiki`);
   }
   return found;
 }
@@ -149,7 +149,7 @@ describe("GAL-23", () => {
     return highlighterFindings(folder);
   }
 
-  it("the gallery as built holds no grammar and no highlighter, in scripts it has (otherwise: could not check)", () => {
+  it("the gallery as built holds no grammar and no Shiki, in scripts it has (otherwise: could not check)", () => {
     expect(
       readdirSync(GALLERY, { recursive: true }).filter((name) =>
         String(name).endsWith(".js"),
@@ -166,7 +166,7 @@ describe("GAL-23", () => {
 
   it("finds Shiki", () => {
     expect(planted('class E extends Error { name = "ShikiError"; }\n')).toEqual(
-      ["canary.js: a highlighter"],
+      ["canary.js: Shiki"],
     );
   });
 });
