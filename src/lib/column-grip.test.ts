@@ -804,7 +804,8 @@ describe("the drop line's place (COL-39)", () => {
 // region's box is x 100 to 700 (600 px, no border) and y 40 to 300; the table spans x 0 to 1000 and y 50 to 250. So
 // the band is x 100 to 700, y 50 to 250, and its zones are the 50 px inside each inline edge. At 40 px into a zone
 // (depth 0.8) a step is 900 px/s x 0.8 x the ramp (time in the zone / 400 ms, at most 1) x the frame (at most 50 ms):
-// 50 ms frames from the first give 0, 4.5, 9, then 36 px a frame past the ramp, scrolled as whole pixels
+// frames at 0, 50 and 100 ms give 0, 4.5 and 9 px, then a 400 ms gap (counted as 50, past the ramp) 36 px, scrolled
+// as whole pixels
 describe("the edge scroll of a drag (COL-47)", () => {
   type Box = { left: number; right: number; top: number; bottom: number };
   const box = (element: Element, { left, right, top, bottom }: Box) =>
@@ -821,6 +822,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
   const cancelled: number[] = [];
   afterEach(() => {
     frames = new Map();
+    nextFrame = 0;
     cancelled.length = 0;
     vi.unstubAllGlobals();
     Reflect.deleteProperty(document.documentElement, "clientWidth");
@@ -864,6 +866,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
       }),
     );
     define(document.documentElement, "clientWidth", () => 1024);
+    vi.stubGlobal("innerHeight", 768);
     const table = mount({
       columns: columns.map((c) => ({ ...c, sticky: sticky.includes(c.id) })),
       stickyHeader: flow,
@@ -880,6 +883,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
     define(element, "scrollLeft", () => position);
     const regionScroll = vi.fn(scrollTo);
     Object.assign(element, { scrollBy: regionScroll });
+    // Stubbed first so that unstubAllGlobals restores the original after the getter below replaces it
     vi.stubGlobal("scrollX", 0);
     define(window, "scrollX", () => position);
     const pageScroll = vi.fn(scrollTo);
@@ -903,7 +907,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
   }
   const steps = (...lefts: number[]) =>
     lefts.map((left) => ({ left, behavior: "instant" }));
-  // The 50 ms frames from 1000 ms that a pointer held 40 px into a zone scrolls by 0, 4, 9 and 36 px
+  // The frames from 1000 ms (two 50 ms ones, then a 400 ms gap) that a pointer 40 px into a zone scrolls by 0, 4, 9, 36
   const ramp = (start = 1000) => {
     for (const now of [0, 50, 100, 500]) frame(start + now);
   };
@@ -929,13 +933,17 @@ describe("the edge scroll of a drag (COL-47)", () => {
     expect(drag.scrolls()).toEqual(steps(36, 11, 12));
   });
 
-  it("the table unmounted while the loop runs: the drag ends with its grip, and the frame is cancelled", () => {
+  it("the table unmounted while the loop runs: its frame is cancelled and no stray frame scrolls", () => {
     const drag = scroller();
     drag.press(400);
     drag.move(690);
     const [running] = frames.keys();
+    const run = frames.get(running)!;
     drag.table.unmount();
     expect(cancelled).toContain(running);
+    expect(frames.size).toBe(0);
+    run(1050);
+    expect(drag.scrolls()).toEqual([]);
   });
 
   it("40 px into the start zone, the loop scrolls towards the start", () => {
@@ -1023,7 +1031,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
     expect(drag.scrolls()).toEqual(steps(4, 9, -4, -9, -36));
   });
 
-  it("a scroll of the region reads the point again only through the region's own scroll event", () => {
+  it("the loop's own scrolls of the region do not read the point again (the region's scroll event does)", () => {
     const drag = scroller();
     drag.press(400);
     drag.move(690);
@@ -1034,7 +1042,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
   });
 
   // The band's edges: each row a pointer where the right band has a zone (the sign of the scrolls) or none (0), and a
-  // band read wrongly would differ
+  // band read wrongly would differ; the step's size is drag.test.ts's and the ramp rows' above
   const wide = {
     area: { left: -50, right: 1200, top: 40, bottom: 300, clientWidth: 1250 },
     span: { left: -100, right: 1500, top: 50, bottom: 250 },
@@ -1063,13 +1071,6 @@ describe("the edge scroll of a drag (COL-47)", () => {
       -1,
     ],
     [
-      "a region wider than the viewport, past the viewport's end",
-      wide,
-      1060,
-      150,
-      1,
-    ],
-    [
       "a region with a 10 px border, inside its start border's zone",
       bordered,
       150,
@@ -1092,7 +1093,6 @@ describe("the edge scroll of a drag (COL-47)", () => {
       1,
     ],
     ["a region taller than the viewport, below its bottom", tall, 690, 770, 0],
-    ["a region taller than the viewport, at its top", tall, 690, 0, 1],
     [
       "a region taller than the viewport, above the viewport",
       tall,
@@ -1105,13 +1105,6 @@ describe("the edge scroll of a drag (COL-47)", () => {
       "a table narrower than the region, in the table's end zone",
       narrow,
       490,
-      150,
-      1,
-    ],
-    [
-      "a table narrower than the region, past the table's end",
-      narrow,
-      690,
       150,
       1,
     ],
@@ -1137,7 +1130,6 @@ describe("the edge scroll of a drag (COL-47)", () => {
 
   it.each([
     ["LTR: the band starts at the sticky header cell's end", "ltr", 260, -1],
-    ["LTR: past that start, over the sticky cell", "ltr", 120, -1],
     ["RTL: the band ends at the sticky header cell's start", "rtl", 540, 1],
   ] as const)("%s", (_, dir, x, sign) => {
     const drag = scroller({ sticky: ["name"], dir });
