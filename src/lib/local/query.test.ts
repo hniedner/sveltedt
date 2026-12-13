@@ -522,7 +522,9 @@ describe("LOCAL-60", () => {
 describe("LOCAL-64", () => {
   const text = { kind: "text", text: "x" };
   const word = "x".repeat(40_000);
-  const sortOf = (id: string) => ({ sort: [{ id, direction: "asc" }] });
+  const sortOf = (id: string) => ({
+    sort: [{ id, direction: "asc" as const }],
+  });
   // One query of each family of LOCAL-04's and LOCAL-05's tables (their messages are proven there), LOCAL-27's and
   // LOCAL-46's
   const refused: [string, unknown][] = [
