@@ -10,9 +10,9 @@ import { luminance } from "./gallery-look.ts";
 
 const STAFF = "/gallery/staff.html";
 const CODE = ["Component", "Server handler"] as const;
-// Each example page and its highlighted tabs
 // The staff page's "Request" and "Response" are coloured in the browser, once the first answer is in
 const EXCHANGE = ["Request", "Response"] as const;
+// Each example page and its highlighted tabs
 const PAGES = [
   [STAFF, [...CODE, ...EXCHANGE]],
   ...["plain", "tailwind", "shadcn", "daisyui", "bootstrap"].map(

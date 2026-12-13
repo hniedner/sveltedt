@@ -1652,12 +1652,13 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   stylesheet with the example token set), the staff example given the static data mode's `send`, then the heading
   "Source" (`h2`), which names a tab list of four tabs, in this order: "Component" (the text of `StaffExample.svelte`),
   "Server handler" (the text of `site/src/people.ts`), "Request" (the last exchange's request as one JSON object: each
-  parameter's name as sent and its value, both decoded, the value a string as the server receives it, in the order sent,
-  indented by two spaces) and "Response" (the last exchange's answer: "Status" and the status on one line, and for 200
-  the body as JSON indented by two spaces on the lines after it); before the first exchange "Request" reads "No request
-  yet." and "Response" "No response yet.". A panel shows its text as text (never as markup) in a `pre` under a button
-  "Copy" (GAL-26); the panel, which is focusable, scrolls the text under "Copy", which stays at its top. The files'
-  texts come from the build, so a tab cannot drift from its file.
+  parameter's decoded name a key and its decoded value a string, as the server receives them, in the order sent,
+  indented by two spaces; the bracketed form sends each name once and none is a bare number, which a JSON object would
+  move first) and "Response" (the last exchange's answer: "Status" and the status on one line, and for 200 the body as
+  JSON indented by two spaces on the lines after it); before the first exchange "Request" reads "No request yet." and
+  "Response" "No response yet.". A panel shows its text as text (never as markup) in a `pre` under a button "Copy"
+  (GAL-26); the panel, which is focusable, scrolls the text under "Copy", which stays at its top. The files' texts come
+  from the build, so a tab cannot drift from its file.
 - "The way back" is a paragraph at the start of each example page's `main` (the staff page and the five styling
   examples), before the scheme switch and the heading, holding one link "All examples" to `index.html`: an arrow "←"
   before its words, hidden from assistive technology, so the link's name stays "All examples"; the gallery's frame
@@ -1700,7 +1701,9 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
   `{@html}`). Both show JSON: in each, each key, each string, each number, `true`, `false` and `null`, and each brace,
   bracket, colon and comma is a token, and in "Response" the status too; white space is none. The classes take the
   colours GitHub's two themes give those kinds in JSON (a key, a string, a number, and the code's own colour for the
-  punctuation), on the same surface. A page ships no Shiki and no grammar.
+  punctuation), on the same surface. A page ships no Shiki and no grammar. A highlighted tab shows its tokens while it
+  is selected and its text plain while hidden: a response of 1000 rows is some 30,000 tokens, which behind a hidden tab
+  made a sort 2.5 times slower (MEASURED 2026-12-13, Chromium and Firefox).
 - The gallery's frame (`gallery.css`) centres each page's `main` in the window and paints the page a tint of its
   `--sdt-surface` toward its `--sdt-text`, so the table and the entry page's tiles stand out from it in either scheme.
   A styling example's stylesheet paints its own page in its library's terms, a step off the card the table stands on.
@@ -1800,7 +1803,6 @@ and `site/src/people.ts`.
   `"order[0][column]"` is `"5"` and `"order[0][dir]"` `"asc"`; "Response" holds the line "Status 200", then a body
   whose `"draw"` is the request's and whose first row's `"salary"` is the table's first Salary amount. Their colours
   are GAL-24's and their copy GAL-26's.
-
   - Break that turns it red: `record` called before the first request only.
   - Break that turns it red: the body in "Request".
 - Reason: the protocol a server must speak is shown by the request it receives and the answer it gives, each in a tab
@@ -1809,10 +1811,10 @@ and `site/src/people.ts`.
 - Traces: PRD-W10.
 
 **GAL-05** The tabs MUST follow the tabs pattern.
-- Example: Tab from the pager's last button reaches "Component" (selected, `tabindex` 0, the others -1);
-  Right selects "Server handler" and shows its panel only; End selects "Response"; Right wraps to "Component"; Left
-  wraps to "Response"; Home selects "Component"; Tab from the selected tab focuses its
-  panel, and Tab again its "Copy". Each tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
+- Example: Tab from the pager's last button reaches "Component" (selected, `tabindex` 0, the others -1); Right selects
+  "Server handler" and shows its panel only; End selects "Response"; Right wraps to "Component"; Left wraps to
+  "Response"; Home selects "Component"; Tab from the selected tab focuses its panel, and Tab again its "Copy". Each
+  tab's `aria-controls` names the panel whose `aria-labelledby` names the tab.
   - Break that turns it red: every tab with `tabindex` 0.
 - Reason: a visitor on the keyboard reaches the source the same way as with a mouse (PRD-A1).
 - Layer: real browser, in Chromium, Firefox and WebKit.
@@ -2026,7 +2028,7 @@ no axe violation and no policy violation.
   |---|---|
   | the gallery as built | passes |
   | a file `canary.js` holding `"scopeName":"source.css"` | found: a grammar |
-  | a file `canary.js` holding `name = "ShikiError"` | found: a highlighter |
+  | a file `canary.js` holding `name = "ShikiError"` | found: Shiki |
 
   Break that turns it red: a page importing `shiki` instead of a `?highlight` module.
 - Reason: highlighting the source is a build step (#879); a grammar in the page would cost every visitor its size for
@@ -2116,7 +2118,8 @@ not.
 
   | Input | Tokens, as text and kind |
   |---|---|
-  | the request `draw=1&order%5B0%5D%5Bdir%5D=asc` | the text `{"draw": "1", "order[0][dir]": "asc"}` indented by two spaces: `"draw"` and `"order[0][dir]"` keys, `"1"` and `"asc"` strings |
+  | the request `order%5B0%5D%5Bdir%5D=asc&draw=1&q=a%20b%22` | an object on five lines, indented by two spaces, in that order: `"order[0][dir]"`, `"draw"` and `"q"` keys, `"asc"`, `"1"` and `"a b\""` strings |
+  | the status 400 | `Status `, `400` number, and no body |
   | the status 200 and the body `{ "draw": 3, "data": [{ "name": "Aiko \"A\"", "ok": true, "x": null, "n": -1.5, "e": 1e21, "a:b": "c: d" }] }` | `Status `, `200` number, then the body indented by two spaces with `"draw"`, `"data"`, `"name"`, `"ok"`, `"x"`, `"n"`, `"e"` and `"a:b"` keys, `"Aiko \"A\""` and `"c: d"` strings, `3`, `true`, `null`, `-1.5` and `1e+21` numbers |
 
   In every row the tokens' texts, joined, equal the tab's text.

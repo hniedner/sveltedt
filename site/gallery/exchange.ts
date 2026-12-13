@@ -18,7 +18,7 @@ function jsonTokens(json: string): Token[] {
     tokens.push([match[0], kind]);
     at = match.index + match[0].length;
   }
-  if (at < json.length) tokens.push([json.slice(at)]);
+  // JSON.stringify's text ends in a token, so nothing follows the last
   return tokens;
 }
 

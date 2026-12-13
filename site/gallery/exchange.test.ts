@@ -10,22 +10,32 @@ const joined = (tokens: Tokens) => tokens.map(([text]) => text).join("");
 // The coloured tokens alone, in order, but the punctuation; the white space between them has no class
 const coloured = (tokens: Tokens) =>
   tokens.filter(([, kind]) => kind !== undefined && kind !== "json-punct");
+
 // @spec("GAL-28")
 describe("GAL-28: the highlighted exchange's tokens join to the tab's text and give each kind its own class", () => {
   it("a request: one JSON object of the decoded parameters in the order sent, keys and strings", () => {
-    const tokens = requestTokens("draw=1&order%5B0%5D%5Bdir%5D=asc");
+    const tokens = requestTokens("order%5B0%5D%5Bdir%5D=asc&draw=1&q=a%20b%22");
     expect(joined(tokens)).toBe(
-      '{\n  "draw": "1",\n  "order[0][dir]": "asc"\n}',
+      '{\n  "order[0][dir]": "asc",\n  "draw": "1",\n  "q": "a b\\""\n}',
     );
     expect(coloured(tokens)).toEqual([
-      ['"draw"', "json-key"],
-      ['"1"', "json-string"],
       ['"order[0][dir]"', "json-key"],
       ['"asc"', "json-string"],
+      ['"draw"', "json-key"],
+      ['"1"', "json-string"],
+      ['"q"', "json-key"],
+      ['"a b\\""', "json-string"],
     ]);
     expect(
       tokens.filter(([, kind]) => kind === "json-punct").map(([text]) => text),
-    ).toEqual(["{", ":", ",", ":", "}"]);
+    ).toEqual(["{", ":", ",", ":", ",", ":", "}"]);
+  });
+
+  it("a status other than 200: the status, and no body", () => {
+    expect(responseTokens(400, undefined)).toEqual([
+      ["Status "],
+      ["400", "json-number"],
+    ]);
   });
 
   it("a 200 body: each kind of JSON its class, the text indented by two spaces", () => {
