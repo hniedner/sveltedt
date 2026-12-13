@@ -32,7 +32,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
   `scripts/`, svelte-check over everything else, jscpd (`.jscpd.json`), and the gate's own tests
   (`scripts/*.test.ts`, run by `node --test`). The ESLint bans hold THEME-07 (no inline style): its test,
   `scripts/lint-bans.test.ts`, plants each banned form and checks that every file under `src/lib` carries the bans.
-- `node scripts/check-repo.ts all`, the checks of our own (gates.md G1). Each ends with one line: `PASS`, `FINDING`,
+- `node scripts/check-repo.ts all`, the checks of our own (gates.md G1); `pnpm gate:push` runs every one of them but
+  `browser` (see below). Each ends with one line: `PASS`, `FINDING`,
   `COULD NOT CHECK`, or `NOT APPLICABLE` when there is nothing of its kind to check. "Could not check" blocks exactly
   like a finding (method section 6). `node scripts/check-repo.ts <step>...` runs the named steps.
   - **dependencies:** what ships is `esm-env` (the range Svelte declares) and the `svelte` peer; development versions
@@ -88,8 +89,11 @@ CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commit
 their headers, actionlint and zizmor, and the `budget` job: PRD-P2's time budgets in Chromium
 (`node scripts/check-repo.ts site budget`), which hold only on CI's runner, so a local run of it informs and proves
 nothing; its `gate` check is required on `main`. Mutation testing runs weekly
-and before each release (gates.md G8). Before a pull request, run the checks your change touches; run the whole
-`pnpm gate` when the change touches the gate, the build or many files.
+and before each release (gates.md G8). Before a pull request, and before each later push that changes code, tests,
+configuration or the site, run `pnpm gate:push`: the whole local gate but its Firefox and WebKit runs, so a failure CI
+finds in Chromium shows up first, a failed browser test naming the folder that keeps its trace where Playwright kept
+one; a text-only change needs `pnpm run static` only. Run the whole `pnpm gate` when the change touches the gate or the
+build.
 
 ## Git hooks and commit headers
 
