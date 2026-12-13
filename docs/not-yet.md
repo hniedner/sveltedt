@@ -13,14 +13,13 @@ Planned, in this order:
   control (PRD-A6), and the criterion-by-criterion proof of PRD section 4.3
   ([#100], [#120], [#309]). SvelteDT claims that axe finds no serious or critical violation in Chromium, Firefox and
   WebKit, not that every WCAG 2.2 AA criterion is proved.
-- **Screen-reader runs beyond the first task script** (PRD-A5, [#749], [#750], [#751], [#752], [#753], [#754], [#759]):
+- **Screen-reader runs beyond the first task script** (PRD-A5, [#749], [#750], [#751], [#752], [#753], [#754]):
   NVDA runs the first part of the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in the Windows
   workflow (Firefox, until the last milestone before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is
   not a required check; a filter's alert, status, description and row count, "Clear column filters", loading, selection,
   moving a column, a sort's rank and `aria-sort` heard through table navigation are not in the script yet, one filter
   row (a closed dialog's button heard as collapsed) is not run in any browser while Firefox says "expanded", VoiceOver
-  is not driven in CI, the trace does not read the Windows run's results, and no screen reader is run by hand before the
-  1.0 release. Each release's summary names the reader runs and their versions; they are copied by hand, and the check
+  is not driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs and their versions; they are copied by hand, and the check
   holds their shape, not that they are the run's ([#760]).
 - **The browser floor and real Safari** (PRD-E1, [#181]): the tests run in the browsers' current versions, not in
   Chrome and Edge 114, Firefox 128 or Safari 17; those floor versions are covered only in part, by static checks of
@@ -89,5 +88,4 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#752]: https://github.com/hniedner/sveltedt/issues/752
 [#753]: https://github.com/hniedner/sveltedt/issues/753
 [#754]: https://github.com/hniedner/sveltedt/issues/754
-[#759]: https://github.com/hniedner/sveltedt/issues/759
 [#760]: https://github.com/hniedner/sveltedt/issues/760
