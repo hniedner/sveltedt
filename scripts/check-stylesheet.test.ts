@@ -543,12 +543,9 @@ test("THEME-17: a token pair below the ratio its table asks is a finding of the 
       [TOKEN_SET]: GOOD_SET.replace("#767676", "#aaaaaa"),
     }),
   );
-  assert.match(
-    r.details.join("\n"),
-    new RegExp(
-      `THEME-17 ${TOKEN_SET.replace(/\./g, "\\.")}: light set: "a" on "b" is 2\\.32, the table asks 3`,
-    ),
-  );
+  const details = r.details.join("\n");
+  const expected = `THEME-17 ${TOKEN_SET}: light set: "a" on "b" is 2.32, the table asks 3`;
+  assert.ok(details.includes(expected), details);
 });
 test("THEME-17: the repository's own example set meets every ratio its styling guide asks", () => {
   const read = (f: string): string => readFileSync(join(HERE, "..", f), "utf8");
