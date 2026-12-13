@@ -2175,6 +2175,7 @@ not.
   colours must follow JSON's kinds, as the source tabs' follow their grammars.
 - Layer: unit (vitest, Node), in `site/gallery/exchange.test.ts`.
 - Traces: PRD-W10.
+
 ## 15. The documentation pages (SITEDOC, #924)
 
 - "The documentation pages" are the HTML pages the gallery's build writes into the gallery folder's `docs/` folder,
