@@ -205,7 +205,9 @@ anything else.
   | each query of LOCAL-05's table | `"QueryRefusal"` |
   | the filter state `{ kind: 'x' }` (LOCAL-27) | `"QueryRefusal"` |
   | the search word too long to match (LOCAL-46) | `"QueryRefusal"` |
-  | `createLocalQuery` with each option LOCAL-06 refuses, a map entry of an unknown type, `tableColumns` of `5`, of `[5]` or naming an id twice (LOCAL-60), and the locale `'xx'` the host does not support (LOCAL-12) | `"Error"` |
+  | `createLocalQuery` with each option LOCAL-06 refuses, and a map entry of an unknown type | `"Error"` |
+  | `createLocalQuery` with `tableColumns` of `5`, of `[5]`, or naming an id twice (LOCAL-60) | `"Error"` |
+  | `createLocalQuery` with the locale `'xx'`, which the host does not support (LOCAL-12) | `"Error"` |
   | a sort by a column whose `value` gives `{}` (LOCAL-10) | `"Error"` |
   | a search for `r` over a column whose `value` gives `{}`, and over one whose `filterValue` gives `5` | `"Error"` |
   | a sort by a column whose `value` throws (LOCAL-28), with its `cause` | `"Error"` |
@@ -213,7 +215,7 @@ anything else.
   A refusal stays an `Error` with the message it had: `String(e)` and the first line of `e.stack` begin
   "QueryRefusal: ", `Object.keys(e)` is empty and `JSON.stringify(e)` is `{}`. `isQueryRefusal` is false for `null`,
   `undefined`, the text `'QueryRefusal'`, `new Error('x')`, `{}`, `{ name: 'QueryRefusal' }` and a function named
-  `QueryRefusal`, and true for `{ name: 'QueryRefusal', message: 'm' }`.
+  `QueryRefusal` with a text `message`, and true for `{ name: 'QueryRefusal', message: 'm' }`.
   `createLocalSource` with the sort `[{ id: 'city', direction: 'asc' }]` calls `onerror` once with an error that
   `isQueryRefusal` accepts.
 - Reason: a server answers a query it cannot answer with HTTP 400, and its own faults (its rows, map, options or host)

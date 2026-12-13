@@ -649,7 +649,11 @@ describe("LOCAL-64", () => {
       { name: "QueryRefusal" },
       false,
     ],
-    ["a function named QueryRefusal", function QueryRefusal() {}, false],
+    [
+      "a function named QueryRefusal, with a message",
+      Object.assign(function QueryRefusal() {}, { message: "m" }),
+      false,
+    ],
     [
       "{ name: 'QueryRefusal', message: 'm' }",
       { name: "QueryRefusal", message: "m" },
