@@ -1,6 +1,6 @@
 // The gallery's staff page and index against the site's own server (spec/site.md, section 14, GAL-02 to GAL-06, and
-// GAL-20 for the staff page's name), in each engine of playwright.config.ts. The source files are read from disk by
-// the test, never through the page's code.
+// GAL-20 for the staff page's name; GAL-27, the way back, on every example page), in each engine of playwright.config.ts.
+// The source files are read from disk by the test, never through the page's code.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
@@ -9,7 +9,9 @@ import { axeClean, tabKey } from "./reads.ts";
 
 const STAFF = "/gallery/staff.html";
 const SITE = join(import.meta.dirname, "..");
-const TABS = ["Component", "Server handler", "Request and response"] as const;
+const TABS = ["Component", "Server handler", "Request", "Response"] as const;
+// Each example page of the gallery
+const PAGES = ["staff", "plain", "tailwind", "shadcn", "daisyui", "bootstrap"];
 
 const table = (page: Page) => page.getByRole("table", { name: "Staff" });
 const firstCells = (page: Page) =>
@@ -80,7 +82,7 @@ test.describe("GAL-03: the source tabs hold exactly the text of their files", ()
 });
 
 // @spec("GAL-04")
-test("GAL-04: the Request and response tab shows the last exchange", async ({
+test("GAL-04: the Request and Response tabs show the last exchange", async ({
   page,
 }) => {
   await open(page, STAFF);
@@ -91,25 +93,26 @@ test("GAL-04: the Request and response tab shows the last exchange", async ({
   await expect(
     table(page).getByRole("columnheader", { name: /Salary/ }),
   ).toHaveAttribute("aria-sort", "ascending");
-  await tab(page, "Request and response").click();
-  const shown = panel(page, "Request and response").locator("pre");
-  await expect(shown).toContainText("order[0][column]=5");
-  await expect(shown).toContainText("order[0][dir]=asc");
-  await expect(shown).toContainText("Status 200");
-  const text = (await shown.textContent()) ?? "";
-  const lines = text.split("\n");
-  const draw = /^draw=(\d+)$/m.exec(text);
-  expect(draw, "a line draw= with the request's draw").not.toBeNull();
-  expect(lines).toContain("order[0][column]=5");
-  expect(lines).toContain("order[0][dir]=asc");
-  expect(lines).toContain("");
-  const split = lines.indexOf("Status 200");
-  expect(split, "a line Status 200").toBeGreaterThan(-1);
-  const body = JSON.parse(lines.slice(split + 1).join("\n")) as {
-    draw: number;
-    data: { salary: number }[];
+  // Each tab's text once its retrying check has passed: the request as one JSON object (a body there would not
+  // parse), the response's status line, then its body
+  const textOf = async (name: string, until: string) => {
+    await tab(page, name).click();
+    const shown = panel(page, name).locator("pre");
+    await expect(shown).toContainText(until);
+    return (await shown.textContent()) ?? "";
   };
-  expect(body.draw).toBe(Number(draw?.[1]));
+  const request = JSON.parse(
+    await textOf("Request", '"order[0][dir]": "asc"'),
+  ) as Record<string, string>;
+  expect(request).toMatchObject({
+    "order[0][column]": "5",
+    "order[0][dir]": "asc",
+  });
+  const [status, ...rest] = (
+    await textOf("Response", `"draw": ${request["draw"] ?? "?"}`)
+  ).split("\n");
+  expect(status).toBe("Status 200");
+  const body = JSON.parse(rest.join("\n")) as { data: { salary: number }[] };
   // A retrying read: aria-sort and the panel can update before the table has drawn the sorted rows
   await expect(
     table(page).locator("tbody tr").first().locator("td:nth-child(6)"),
@@ -146,14 +149,14 @@ test("GAL-05: the source tabs follow the tabs pattern", async ({
   await expect(tab(page, "Server handler")).toBeFocused();
   await only("Server handler");
   await page.keyboard.press("End");
-  await expect(tab(page, "Request and response")).toBeFocused();
-  await only("Request and response");
+  await expect(tab(page, "Response")).toBeFocused();
+  await only("Response");
   await page.keyboard.press("ArrowRight");
   await expect(tab(page, "Component")).toBeFocused();
   await only("Component");
   await page.keyboard.press("ArrowLeft");
-  await expect(tab(page, "Request and response")).toBeFocused();
-  await only("Request and response");
+  await expect(tab(page, "Response")).toBeFocused();
+  await only("Response");
   await page.keyboard.press("Home");
   await expect(tab(page, "Component")).toBeFocused();
   await only("Component");
@@ -229,4 +232,31 @@ test("GAL-06: the staff page raises no axe violation, opened, sorted, searched, 
   }
   // Nor did any of it break the strict policy (POL-04 checks the page as loaded only)
   expect(await listOf(page)).toEqual([]);
+});
+
+// @spec("GAL-27")
+test("GAL-27: each example page shows the way back before its heading", async ({
+  page,
+  browserName,
+}) => {
+  for (const name of PAGES) {
+    await open(page, `/gallery/${name}.html`);
+    const back = page.getByRole("main").getByRole("link").first();
+    await expect(back, name).toHaveAccessibleName("All examples");
+    await expect(back, name).toHaveAttribute("href", "index.html");
+    await expect(back, name).toHaveText("← All examples");
+    // The page's first focusable element (WebKit: Alt+Tab reaches a link)
+    await page.keyboard.press(tabKey(browserName));
+    await expect(back, name).toBeFocused();
+    const link = await back.boundingBox();
+    const heading = await page.getByRole("heading", { level: 1 }).boundingBox();
+    expect(
+      (link?.y ?? Infinity) + (link?.height ?? 0),
+      `${name}: the link above the heading`,
+    ).toBeLessThanOrEqual(heading?.y ?? -Infinity);
+    expect(
+      Number(await back.evaluate((a) => getComputedStyle(a).fontWeight)),
+      `${name}: bold`,
+    ).toBeGreaterThanOrEqual(600);
+  }
 });

@@ -11,8 +11,10 @@ import { luminance } from "./gallery-look.ts";
 const STAFF = "/gallery/staff.html";
 const CODE = ["Component", "Server handler"] as const;
 // Each example page and its highlighted tabs
+// The staff page's "Request" and "Response" are coloured in the browser, once the first answer is in
+const EXCHANGE = ["Request", "Response"] as const;
 const PAGES = [
-  [STAFF, CODE],
+  [STAFF, [...CODE, ...EXCHANGE]],
   ...["plain", "tailwind", "shadcn", "daisyui", "bootstrap"].map(
     (name) => [`/gallery/${name}.html`, ["Stylesheet", ...CODE]] as const,
   ),
@@ -24,6 +26,8 @@ async function readCode(page: Page, name: string) {
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
   const pre = page.getByRole("tabpanel", { name, exact: true }).locator("pre");
+  // The exchange's tabs are drawn with the first answer
+  await expect(pre).not.toHaveText(/^No re(quest|sponse) yet\.$/);
   return pre.evaluate((element) => ({
     background: getComputedStyle(element).backgroundColor,
     text: getComputedStyle(element).color,
@@ -69,7 +73,7 @@ test.describe("GAL-24: each highlighted tab shows its code in token colours at 4
           const { background, tokens } = await readCode(page, name);
           expect(
             tokens.length,
-            `${name}: at least three token colours`,
+            `${name}: at least 3 token colours`,
           ).toBeGreaterThanOrEqual(3);
           const surface = luminance(background);
           if (dark)
@@ -157,12 +161,10 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
     expect(await written(page)).toEqual([COMPONENT]);
   });
 
-  test("the Request and response tab: the panel's text, Copied", async ({
-    page,
-  }) => {
+  test("the Response tab: the panel's text, Copied", async ({ page }) => {
     await recordClipboard(page, "record");
     await open(page, STAFF);
-    const name = "Request and response";
+    const name = "Response";
     await page.getByRole("tab", { name, exact: true }).click();
     const pre = page
       .getByRole("tabpanel", { name, exact: true })
