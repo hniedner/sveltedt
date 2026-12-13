@@ -359,6 +359,7 @@ id when it has one.
   | Intent or mount | `send` calls after it | `table.sort` | `onerror` |
   |---|---|---|---|
   | `table.onsort([code asc])` | none | `[name asc]` | once, message holds `code` |
+  | `table.onsort([{ direction: 'asc' }])` (no `id`; plain JavaScript) | none | `[name asc]` | once (no id to name) |
   | mount with sort `[code asc]` | none | `[code asc]` | once, message holds `code` |
   | `reload()` after that mount | none | `[code asc]` | once more, message holds `code` |
   | mount with sort `[{ direction: 'asc' }]` (no `id`; plain JavaScript) | none | as given | once (no id to name) |

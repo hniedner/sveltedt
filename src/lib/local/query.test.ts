@@ -287,7 +287,8 @@ describe("LOCAL-06", () => {
       (locale): [string, Record<string, unknown>, string[]] => [
         `locale ${JSON.stringify(locale)}`,
         { locale },
-        ["locale"],
+        // The option's own sentence, not an engine's error that names the locale
+        ["locale must be a BCP 47 language tag"],
       ],
     ),
   ];
