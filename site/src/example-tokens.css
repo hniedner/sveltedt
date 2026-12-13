@@ -16,6 +16,7 @@
   --sdt-border: #cbd5e1;
   --sdt-header-border: #94a3b8;
   --sdt-progress: #1d4ed8;
+  --sdt-focus: #1d4ed8;
   --sdt-control-border: #64748b;
   --sdt-control-muted: #64748b;
   --sdt-control-disabled: #94a3b8;
@@ -50,6 +51,7 @@
   --sdt-border: #475569;
   --sdt-header-border: #64748b;
   --sdt-progress: #93c5fd;
+  --sdt-focus: #93c5fd;
   --sdt-control-border: #94a3b8;
   --sdt-control-muted: #94a3b8;
   --sdt-control-disabled: #64748b;

@@ -20,6 +20,7 @@ The `--sdt-*` names the stylesheet reads:
 - `--sdt-dialog-background`
 - `--sdt-dialog-shadow`
 - `--sdt-dialog-text`
+- `--sdt-focus`
 - `--sdt-header-align`
 - `--sdt-header-border`
 - `--sdt-header-font-size`

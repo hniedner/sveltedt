@@ -1242,8 +1242,8 @@ own focus indicator.
 **A11Y-07** The region MUST show a visible focus indicator when it is focused by keyboard.
 - Example: the region of the 30-column table of A11Y-12: Tab to it; its computed outline, or at least one entry of its
   computed box shadow, has a width (outline) or a spread or blur (shadow) of at least 1 CSS px with a colour whose
-  alpha is above 0, and differs from its unfocused style; a transparent outline fails. Its contrast is a later
-  statement (PRD-A12).
+  alpha is above 0, and differs from its unfocused style; a transparent outline fails. Its colour and contrast
+  are THEME-70's (PRD-A12).
 - Reason: keyboard users must see where they are (WCAG 2.4.7).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A1.
@@ -2471,8 +2471,8 @@ the columns it names.
 **SORT-19** A sort button MUST show a visible focus indicator when it is focused by keyboard.
 - Example (as A11Y-07, for the sort buttons): Tab to "Name"; its computed outline, or at least one entry of
   its computed box shadow, has a width (outline) or a spread or blur (shadow) of at least 1 CSS px with a colour
-  whose alpha is above 0, and differs from its unfocused style; a transparent outline fails. Its contrast is a later
-  statement (PRD-A12).
+  whose alpha is above 0, and differs from its unfocused style; a transparent outline fails. Its colour and contrast
+  are THEME-70's (PRD-A12).
 - Reason: keyboard users must see where they are (WCAG 2.4.7).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A1.
@@ -2941,8 +2941,8 @@ control's own focus indicator.
 **PAGE-29** Every control of the pager MUST show a visible focus indicator when it is focused by keyboard.
 - Examples (as A11Y-07, for the pager; the test runs every row; Tab to the element; its computed outline, or at least
   one entry of its computed box shadow, has a width (outline) or a spread or blur (shadow) of at least 1 CSS px with a
-  colour whose alpha is above 0, and differs from its unfocused style; a transparent outline fails; its contrast is a
-  later statement, PRD-A12):
+  colour whose alpha is above 0, and differs from its unfocused style; a transparent outline fails; its colour and
+  contrast are THEME-70's, PRD-A12):
 
   | Element |
   |---|
@@ -7151,7 +7151,7 @@ one).
   |---|---|---|
   | body text | the surface; the stripe; the hover surface; the sorted column, rank 1; the sorted column, rank 2; the sorted column, rank 3 | 4.5 |
   | the selected text | the selected surface | 4.5 |
-  | the focus ring | the page; the surface; the stripe; the hover surface; the selected surface | 3 |
+  | the focus ring | the page; the surface; the stripe; the hover surface; the selected surface; the filter dialog's background | 3 |
   | a row box's border and its checked mark | the surface; the stripe; the hover surface | 3 |
   | a checked row box's accent square | the selected surface | 3 |
   | a details button's border | the surface; the stripe; the hover surface; the selected surface | 3 |
@@ -7172,8 +7172,8 @@ one).
   (STK-16, STK-17), whose text is body text on the surface. A plain header's text is the page's, which the application
   sets, so no pair names it. On the page the filter button's border is a button's border. A checked row box is the
   browser's native box, a filled accent square with no border of its own: on the selected surface its pair is that
-  square against the surface. The browser draws the box and the focus ring, so the check of this table reads the row
-  only; their ratios on each surface are measured by hand (stated limit).
+  square against the surface. The browser draws the box, so the check of this table reads its rows only; their ratios
+  on each surface are measured by hand (stated limit). The focus ring is the component's (THEME-70), in `--sdt-focus`.
 
 - Reason: the PRD names these pairs for 1.4.3 and 1.4.11 (section 4.3); a table that drops one leaves a pair no check
   reads (PRD-T4, PRD-A12). Each cell shows one opaque surface (THEME-41), so "selected over stripe" is the selected
@@ -7256,13 +7256,49 @@ and the surface its cell shows, and between its mark and that surface.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A12.
 
+**THEME-70** Each of the component's focusable elements MUST show, while it matches `:focus-visible`, a solid outline
+of at least 2 CSS px in `--sdt-focus`, else `--sdt-text`, else `CanvasText`, 1 px outside its border box (the region
+and the table: 2 px inside it), with a contrast of at least 3 against the colour beside it.
+- Elements: the buttons (`sdt-button`: the details buttons, the line above the region, "Cancel", "Try again", a filter
+  button, the column chooser's button and its steps, the pager's), the fields (`sdt-field`: the search box, the
+  page-size select, the find fields), the sort buttons, the header and row boxes, a filter's and the chooser's option
+  boxes, the separators, the grips, the skip link and its target, the filter dialogs and the column chooser, the region
+  and the table (A11Y-28, A11Y-30). An application's own controls in cells, actions and panels are not among them.
+- Examples (the test runs every row in Chromium, Firefox and WebKit; the stops of A11Y-45's Tab walk that are the
+  component's, each dialog opened in turn, and the region, the table, the grips (a header cell's and the column
+  chooser's), the skip target and the column chooser itself focused by script after a key press; for each it reads the
+  computed `outline-style`, `outline-width`, `outline-offset` and `outline-color`, and "the colour beside it": the
+  computed background of the nearest ancestor that paints an opaque one, else the page's; a colour with alpha below 1
+  fails):
+
+  | View | The ring's colour | Beside it |
+  |---|---|---|
+  | the light view, the first row selected | `--sdt-focus` of the light set | each element's, at least 3 |
+  | the dark view, the first row selected | `--sdt-focus` of the dark set | each element's, at least 3 |
+  | the example page with the dark set, `--sdt-focus` removed, no `color-scheme` | `--sdt-text` of the dark set | each element's, at least 3 |
+  | the no-token view under a light and under a dark `color-scheme` | `CanvasText` | each element's, at least 3 |
+  | each host page of THEME-10 (the search box, whose framework may reset its offset; the host's reset is first read on a search field outside the component) | not read | the offset is 1 px |
+  | the light view with a page rule `.app :focus-visible { outline-color: rgb(255, 0, 0) }` on an ancestor | `rgb(255, 0, 0)` | not read |
+
+  Under Chromium's forced-colours emulation the ring's computed colour is a system colour (`Highlight`), not the token;
+  Firefox's emulation flips only the media query and WebKit has none (A11Y-11's stated limits), and the paint under a
+  real contrast theme is the Windows run's (A11Y-11). Stated limit: a page that splits its pairs, dark by its own
+  colours without `color-scheme` and with no `--sdt-focus`, gets the light body text as the ring on its light page
+  around the header and the toolbar (about 1.1:1); the styling guide says to set the token.
+- Reason: PRD-A12 asks 3:1 for focus indicators with a browser check of computed colours, and the browsers' own rings
+  are not readable that way and fall short: WebKit's is about 2:1 on every surface (MEASURED 2026-12-13, #922). One
+  class's weight, so a framework's reset of the same weight loses by the load order and an application's rule of a
+  class and an element wins (THEME-11).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A12, PRD-A1.
+
 **THEME-17** For each row of the token-pair table, the example token set's colours MUST have at least the row's
 contrast, in the light and in the dark set.
 - Examples (the check reads the example token set and the token-pair table and compares the ratio unrounded, for each
   row in each set; it reads a value written as hex (3, 4, 6 or 8 digits) or `rgb()`/`rgba()`, and any other value of a
   token a row names is "could not check". A Background token `none` is the page, which in the example set is
   `--sdt-surface`: the example page paints its body with it (site/src/example.css). A Foreground token `none` is the
-  browser's own colour (the focus ring, a row box): the check skips the row and names how many rows it skipped (stated
+  browser's own colour (a row box): the check skips the row and names how many rows it skipped (stated
   limit: measured by hand, THEME-33). A Ratio that is not a number of at least 1, no token-pair table, no set, or 0
   rows compared is "could not check"; a row that cannot be checked never hides another row's finding. The canaries
   hold every row of this table, and further rows for each colour syntax and each case named here):
@@ -8365,6 +8401,7 @@ records'.
 | THEME-67 | PRD-A2, PRD-T7 |
 | THEME-68 | PRD-A2, PRD-T17 |
 | THEME-69 | PRD-A12 |
+| THEME-70 | PRD-A12, PRD-A1 |
 | THEME-30 | PRD-T14, PRD-I3 |
 | THEME-58 | PRD-T2, PRD-I3 |
 | THEME-31 | PRD-B16, PRD-T7, PRD-T14 |
@@ -8498,7 +8535,7 @@ state in their own statements.
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47, THEME-66 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
-| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66, THEME-69 | in part: the unit check over the example sets' pairs is THEME-17's (over THEME-33's list); in the browser, THEME-64 and THEME-41 read that each surface and its text compute to the token's value (light and dark views; THEME-41 the light view) and the text's contrast in the no-token view, and THEME-69 reads the details button's border and mark against each surface its cell shows, in every view; no ring, box or mark of the component's stands on a sorted-column surface (THEME-33); the row box is the browser's, measured by hand (stated limit, THEME-33); the focus ring is the browser's until the component draws its own, whose browser check is #922's next branch |
+| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66, THEME-69, THEME-70 | in part: the unit check over the example sets' pairs is THEME-17's (over THEME-33's list, the focus ring's pairs among them); in the browser, THEME-64 and THEME-41 read that each surface and its text compute to the token's value (light and dark views; THEME-41 the light view) and the text's contrast in the no-token view, THEME-69 reads the details button's border and mark against each surface its cell shows, in every view, and THEME-70 the focus ring's colour and its contrast against what lies beside it, in every view; no ring, box or mark of the component's stands on a sorted-column surface (THEME-33); the row box is the browser's, measured by hand (stated limit, THEME-33); a ring cut at the region's or a dialog's edge, or covered by a sticky cell, comes with #922's clipping branch |
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in full |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |

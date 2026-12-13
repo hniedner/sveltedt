@@ -30,10 +30,10 @@ Planned, in this order:
 
 Not yet scheduled:
 
-- **The full page's remaining duties** (PRD-W6, [#921]): the full page has selection, the column chooser,
-  reordering, resizing, a sticky leading column and child rows; a Shift range worked out by the page, a link and a
-  menu in a cell snippet, the `criteria` and actions snippets, a `rowClass` and a `cellClass` rule and a footer row
-  are not on it yet.
+- **The full page's remaining duties** (PRD-W6, [#932], [#933]): the full page has selection with a Shift range
+  worked out by the page, the column chooser, reordering, resizing, a sticky leading column, child rows, a `rowClass`
+  and a `cellClass` rule and a footer row; the `criteria` and actions snippets ([#932]) and a link and a menu in a
+  cell snippet ([#933]) are not on it yet.
 - **A public documentation site** (PRD-W10, [#924]): the gallery is on GitHub Pages; the documents live in this
   repository until they join it.
 
@@ -68,6 +68,7 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#753]: https://github.com/hniedner/sveltedt/issues/753
 [#754]: https://github.com/hniedner/sveltedt/issues/754
 [#760]: https://github.com/hniedner/sveltedt/issues/760
-[#921]: https://github.com/hniedner/sveltedt/issues/921
 [#922]: https://github.com/hniedner/sveltedt/issues/922
 [#924]: https://github.com/hniedner/sveltedt/issues/924
+[#932]: https://github.com/hniedner/sveltedt/issues/932
+[#933]: https://github.com/hniedner/sveltedt/issues/933

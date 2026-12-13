@@ -420,28 +420,41 @@ const boxHead = (page: Page) =>
   page.getByRole("columnheader").filter({ has: pageBox(page) });
 const detailsHead = (page: Page) =>
   page.getByRole("columnheader", { name: "Details", exact: true });
-// The controls (`selector`, in the header and every body row) whose border box, with 2 px around it for a focus
-// outline, does not lie inside their cell's border box: how many it measured and the names of those, none expected, so
-// a selector that matches nothing cannot pass. The stylesheet sets no
-// focus outline of its own, so the 2 px stand for each engine's default ring; the details button keeps 3 px on each
-// side in its 40 px cell, and an application's thicker outline is its own to fit
-const spilled = (page: Page, selector: string) =>
-  page.getByRole("table").evaluate((table, sel) => {
+// The controls (`selector`, in the header and every body row) whose border box, with the focus ring around it (its
+// width and offset, read from the control while a key press has put it in focus-visible), does not lie inside their
+// cell's border box: how many it measured and the names of those, none expected, so a selector that matches nothing
+// cannot pass. The details button keeps 3 px on each side in its 40 px cell, and an application's thicker outline is
+// its own to fit
+const spilled = async (page: Page, selector: string) => {
+  // A key press first, so a control focused by script matches :focus-visible
+  await page.keyboard.press("Shift");
+  return page.getByRole("table").evaluate((table, sel) => {
     const out: string[] = [];
-    const controls = table.querySelectorAll(sel);
+    const controls = table.querySelectorAll<HTMLElement>(sel);
     for (const control of controls) {
+      // A box's label is the target measured; the ring is on the field inside it
+      const focusable =
+        control.querySelector<HTMLElement>("input, button") ?? control;
+      focusable.focus({ preventScroll: true });
+      const ring = getComputedStyle(focusable);
+      if (!focusable.matches(":focus-visible") || ring.outlineStyle === "none")
+        throw new Error("could not check: the control shows no focus ring");
+      const reach =
+        parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+      focusable.blur();
       const c = control.getBoundingClientRect();
       const cell = control.closest("th, td")!.getBoundingClientRect();
       if (
-        c.left - 2 < cell.left - 0.5 ||
-        c.right + 2 > cell.right + 0.5 ||
-        c.top - 2 < cell.top - 0.5 ||
-        c.bottom + 2 > cell.bottom + 0.5
+        c.left - reach < cell.left - 0.5 ||
+        c.right + reach > cell.right + 0.5 ||
+        c.top - reach < cell.top - 0.5 ||
+        c.bottom + reach > cell.bottom + 0.5
       )
         out.push(control.getAttribute("aria-label") ?? control.tagName);
     }
     return { measured: controls.length, spilled: out };
   }, selector);
+};
 
 // @spec("SEL-12")
 test.describe("SEL-12, while resizable the box column is 40 px wide with no separator, and the table counts it", () => {
@@ -699,7 +712,7 @@ for (const view of [
 ]) {
   // @spec("SEL-14")
   // With both control columns and with the box column alone (`?nodetail`): the box cell fits its content, 44 px at
-  // 1280 px (the spec's figure), every box's label lies inside its cell with room for a 2 px focus outline, and each
+  // 1280 px (the spec's figure), every box's label lies inside its cell with room for the focus ring, and each
   // label keeps its 24 by 24 px target
   for (const query of ["", "?nodetail"])
     test(`SEL-14, without resizable columns the box column is as wide as its content, at ${view.width} px${query}`, async ({
@@ -724,7 +737,7 @@ for (const view of [
 
   // @spec("CHILD-20")
   // The details cell fits its content, 54 px at 1280 px (the spec's figure), and every details button lies inside its
-  // cell with room for a 2 px focus outline
+  // cell with room for the focus ring
   test(`CHILD-20, without resizable columns the details column is as wide as its content, at ${view.width} px`, async ({
     browser,
   }) => {
