@@ -167,16 +167,28 @@ jobs:
         env:
           ENGINE: ${{ matrix.engine }}
         run: |
-          changed=$(git diff --name-only --diff-filter=AMR HEAD^1 -- 'site/browser/*.spec.ts' ':!site/browser/budget')
+          changed=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- \
+            'site/browser/*.spec.ts' ':!site/browser/budget')
           mapfile -t specs < <(printf '%s' "${changed}")
-          if [ "${#specs[@]}" -eq 0 ]; then echo "- No new or changed browser spec" >> "${GITHUB_STEP_SUMMARY}"; exit 0; fi
+          if [ "${#specs[@]}" -eq 0 ]; then
+            echo "- No new or changed browser spec" >> "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
           out=$(pnpm exec playwright test --list --project="${ENGINE}" "${specs[@]}")
           n=$(sed -n 's/^Total: \([0-9]*\) tests\{0,1\} in .*/\1/p' <<< "${out}")
-          if [ -z "${n}" ]; then echo "::error::no test count in: ${out}"; exit 1; fi
+          if [ -z "${n}" ]; then
+            echo "::error::no test count in Playwright's list:"
+            printf '%s\n' "${out}"
+            exit 1
+          fi
           reps=$(( 600 / n < 10 ? 600 / n : 10 ))
-          if [ "${reps}" -lt 2 ]; then echo "::warning::${n} new or changed browser tests: too many to repeat"; exit 0; fi
+          if [ "${reps}" -lt 2 ]; then
+            echo "::warning::${n} new or changed browser tests: too many to repeat"
+            exit 0
+          fi
           echo "- ${ENGINE}: ${n} test(s) in ${specs[*]}, each run ${reps} times" | tee -a "${GITHUB_STEP_SUMMARY}"
-          pnpm exec playwright test --project="${ENGINE}" --repeat-each "${reps}" --retries=0 --output test-results/repeat "${specs[@]}"
+          pnpm exec playwright test --project="${ENGINE}" --repeat-each "${reps}" --retries=0 \
+            --output test-results/repeat "${specs[@]}"
       # Also when the browser step fails: a failed test's trace and the consumer servers' log (#217). The log is
       # written on every run that reaches the web servers, so a folder without it is an error, not a warning.
       - name: Upload the engine's results
