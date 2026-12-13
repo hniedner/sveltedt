@@ -39,8 +39,7 @@ Planned, in this order:
   of AutoFill, Buttons, ColReorder, ColumnControl, FixedColumns, FixedHeader, KeyTable, RowGroup, Scroller,
   SearchBuilder and SearchPanes, and the entries of Responsive, RowReorder and Select sorted equivalent or departure.
   Every other entry of the fourteen extensions, their API methods included, is listed as not answered yet, sorted
-  open (Select's two on rows that cannot be selected wait for the owner's decision, [#903]); the core's one,
-  `orderClasses`, waits for `orderColumn` ([#720]).
+  open; the core's one, `orderClasses`, waits for `orderColumn` ([#720]).
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
@@ -92,4 +91,3 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#754]: https://github.com/hniedner/sveltedt/issues/754
 [#759]: https://github.com/hniedner/sveltedt/issues/759
 [#760]: https://github.com/hniedner/sveltedt/issues/760
-[#903]: https://github.com/hniedner/sveltedt/issues/903
