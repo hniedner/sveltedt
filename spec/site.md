@@ -2124,7 +2124,8 @@ relative images beside the pages and its images from elsewhere shown as their al
 - Traces: PRD-W10, PRD-S1.
 
 **SITEDOC-02** Every link of a documentation page MUST resolve on the site, name GitHub at the build's commit, or be
-an absolute link to another site; every image MUST be a file of the gallery folder.
+an `https:` link to another host (neither `https://github.com/hniedner/sveltedt/` nor the site's own address); every
+image MUST be a file of the gallery folder.
 - Examples (the test runs every row; the canaries are planted in a copy of the built folder and must be found):
 
   | The link, or the canary | Result |
