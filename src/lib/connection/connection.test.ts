@@ -522,15 +522,34 @@ describe("CONN-16", () => {
     expect(probe.connection.pager?.offset).toBe(20);
     expect(messages(probe)).toEqual([expect.stringContaining("code")]);
   });
-  it("sends nothing and keeps the sort on table.onsort with an entry without an id, which matches no map entry without one", async () => {
-    const probe = mount({ columns: MNoCode });
-    await probe.answer(0, A1());
-    const sort = [{ direction: "asc" }] as unknown as DataTableSortEntry[];
-    probe.connection.table.onsort(sort);
-    expect(probe.send).toHaveBeenCalledTimes(1);
-    expect(probe.connection.table.sort).toEqual([nameAsc]);
-    expect(messages(probe)).toEqual([expect.stringContaining("sort")]);
-  });
+  // A sort that breaks its type, which only plain JavaScript can pass, is refused as a written one is (CONN-53), never
+  // thrown out of onsort, and names no id
+  it.each([
+    // No id: it would match the first map entry without one
+    ["no id", [{ direction: "asc" }]],
+    ["a null id", [{ id: null, direction: "asc" }]],
+    ["a Symbol id", [{ id: Symbol("x"), direction: "asc" }]],
+    ["a BigInt id", [{ id: 1n, direction: "asc" }]],
+    ["a function id", [{ id: () => "name", direction: "asc" }]],
+    ["a null entry", [null]],
+    // A hole at place 0
+    [
+      "a sparse list",
+      Object.assign([], { 1: { id: "name", direction: "asc" } }),
+    ],
+  ])(
+    "table.onsort with %s calls onerror once with the message of a sort that breaks its type, and sends nothing",
+    async (_, sort) => {
+      const probe = mount({ columns: MNoCode });
+      await probe.answer(0, A1());
+      probe.connection.table.onsort(sort as unknown as DataTableSortEntry[]);
+      expect(probe.send).toHaveBeenCalledTimes(1);
+      expect(probe.connection.table.sort).toEqual([nameAsc]);
+      expect(messages(probe)).toEqual([
+        "The query has a sort its type does not allow.",
+      ]);
+    },
+  );
   it("sends nothing, keeps the sort, fails and names code once on a mount with sort [code asc]", () => {
     const probe = mount({
       columns: MNoCode,

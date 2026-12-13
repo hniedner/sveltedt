@@ -37,12 +37,9 @@ export function refusal(
   ids: readonly string[] = [],
 ): Error | undefined {
   const entry = entries.find((e) => servedIndex(columns, e.id) < 0);
-  // An entry with no id, in plain JavaScript, has no id to name (CONN-16, CONN-58)
   if (entry !== undefined)
     return new Error(
-      (entry.id as string | undefined) === undefined
-        ? "No column map entry serves a sort entry with no id."
-        : `No column map entry serves the sort's column id ${quoted(entry.id)}.`,
+      `No column map entry serves the sort's column id ${quoted(entry.id)}.`,
     );
   const id = ids.find((key) => servedIndex(columns, key) < 0);
   if (id === undefined) return undefined;

@@ -124,8 +124,12 @@ export function createConnection<Row = unknown>(
     load();
   }
   const onpage = (next: number): void => apply({ kind: "page", offset: next });
+  // A sort that breaks its type, which only plain JavaScript can pass, is refused as a written one is (CONN-16,
+  // CONN-53), so no entry reaches `refusal` without a string id
   function onsort(next: DataTableSortEntry[]): void {
-    const refused = refusal(options.columns, next);
+    const held = misfit({ ...query, sort: next });
+    const refused =
+      held instanceof Error ? held : refusal(options.columns, next);
     if (refused !== undefined) return options.onerror(refused);
     apply({ kind: "sort", sort: next });
   }
