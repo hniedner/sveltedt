@@ -135,15 +135,9 @@ A colour you set on a token should keep at least this contrast ratio against its
 | the focus ring (the browser's own; not isolated)                                              | none                   | the surface                    | `--sdt-surface`           | 3     |
 | the focus ring (the browser's own; not isolated)                                              | none                   | the stripe                     | `--sdt-stripe`            | 3     |
 | the focus ring (the browser's own; not isolated)                                              | none                   | the hover surface              | `--sdt-hover`             | 3     |
-| the focus ring (the browser's own; not isolated)                                              | none                   | the sorted column, rank 1      | `--sdt-sorted-1`          | 3     |
-| the focus ring (the browser's own; not isolated)                                              | none                   | the sorted column, rank 2      | `--sdt-sorted-2`          | 3     |
-| the focus ring (the browser's own; not isolated)                                              | none                   | the sorted column, rank 3      | `--sdt-sorted-3`          | 3     |
 | a row box's border and its checked mark (the browser's)                                       | none                   | the surface                    | `--sdt-surface`           | 3     |
 | a row box's border and its checked mark (the browser's)                                       | none                   | the stripe                     | `--sdt-stripe`            | 3     |
 | a row box's border and its checked mark (the browser's)                                       | none                   | the hover surface              | `--sdt-hover`             | 3     |
-| a row box's border and its checked mark (the browser's)                                       | none                   | the sorted column, rank 1      | `--sdt-sorted-1`          | 3     |
-| a row box's border and its checked mark (the browser's)                                       | none                   | the sorted column, rank 2      | `--sdt-sorted-2`          | 3     |
-| a row box's border and its checked mark (the browser's)                                       | none                   | the sorted column, rank 3      | `--sdt-sorted-3`          | 3     |
 | a details button's border                                                                     | `--sdt-control-border` | the surface                    | `--sdt-surface`           | 3     |
 | a details button's border                                                                     | `--sdt-control-border` | the stripe                     | `--sdt-stripe`            | 3     |
 | a details button's border                                                                     | `--sdt-control-border` | the hover surface              | `--sdt-hover`             | 3     |
