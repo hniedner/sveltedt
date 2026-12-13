@@ -43,6 +43,10 @@
   id. No message holds a value of any row (PRD-S4); part 1 reads no row value, so the statements that trace PRD-S4
   start in part 2. A refusal leaves the function as it was: the next query is answered as if the refused one had not
   been asked, though the sort values the refused query read for a whole column are not read again (LOCAL-29).
+- **A column id in a refusal** is named by one rule, the connection helper's too (`spec/connection.md`, CONN-58): an
+  id of more than 64 UTF-16 units by its length alone ("an id of 65 characters"); any other in double quotes as JSON
+  writes it, each control, format, line-separator or paragraph-separator character (Unicode Cc, Cf, Zl, Zp) written as
+  `\u` and four lower-case hex digits, a character past U+FFFF as its two UTF-16 units (LOCAL-63).
 - **Examples.** R is a list of 25 rows `{ id: 'r0' }` to `{ id: 'r24' }`, in that order; M is the map `{ id: {} }`.
   Unless a row says otherwise, the options are `{ rows: R, columns: M, locale: 'en' }`. A page is written as the ids
   of its rows.
@@ -155,6 +159,36 @@ id, and the index of the first row that is not an object.
   names it where it is made. A missing or malformed locale cannot be the explicit locale PRD-B21's order needs, so
   that a server and a browser order alike; which locales the order supports is part 2's. The type does not reach a
   JavaScript caller.
+- Layer: public interface.
+- Traces: PRD-B21.
+
+**LOCAL-63** Every refusal that names a column id MUST name it by the rule of the Conventions, whether the id comes
+from the query or from the map.
+- Examples (the test runs every row; each id as the id of a sort entry that the map `{ id: {} }` does not hold, with
+  `limit: 10`; the message holds what the row names, and no character of the id raw past those shown; the same ids as
+  CONN-58's):
+
+  | Id | Named |
+  |---|---|
+  | `'x'.repeat(64)` | the 64 `x` in double quotes |
+  | `'x'.repeat(65)` | "an id of 65 characters" |
+  | `'\u{1F600}'.repeat(33)` | "an id of 66 characters" (UTF-16 units, not characters) |
+  | `'a\u2028b'` | `"a\u2028b"`, the escape as six characters, no U+2028 in the message |
+  | `'a\u2029b'` | `"a\u2029b"` |
+  | `'\u202Eevil'` | `"\u202eevil"` |
+  | `'x\u0085y'` | `"x\u0085y"` |
+  | `'\uFEFFid'` | `"\ufeffid"` |
+  | `'\u{E0001}t'` | `"\udb40\udc01t"` |
+  | `'q"\\'` | `"q\"\\"`, as JSON writes it |
+
+  The rule holds for the other messages too: the third id as a filter's column id the map does not hold; as the id of
+  a map entry that is not an object (`{ ['a\u2028b']: 5 }`); as a filter's column id the map holds whose state has
+  neither shape (`{ kind: 'x' }`); and as the id of a map entry whose `value` is `5`, whose `value` throws (sorted by
+  it), whose `value` gives `{}` (sorted by it, and searched for `r`), or whose `filterValue` gives `5` (searched for
+  `r`): each message holds `"a\u2028b"` with the escape, no U+2028.
+- Reason: the id may be the client's text, and a server may log or return the message (LOCAL-05). A line separator
+  would split a log line, a bidi control would reorder what a reader sees, and an invisible format character would
+  hide which id it was. JSON's own escapes keep the rest readable, and the connection helper names an id the same way.
 - Layer: public interface.
 - Traces: PRD-B21.
 
@@ -1167,6 +1201,33 @@ names each column at most once), no query equals it.
 - Layer: component.
 - Traces: PRD-B21.
 
+**LOCAL-62** The wrapper MUST copy the sort list and the filters record of each query it takes (`query` at creation,
+a written query, the list `table.onsort` receives, the record `table.onfilters` receives), each sort entry, filter
+state and selected list with them, MUST keep the sort "Reset table" restores apart from the sort it shows, and MUST read
+the column map once, at creation, each entry's fields with it: a later in-place change to any of those objects changes
+neither `query`, the page nor what "Reset table" restores, and a changed map reaches no query function built for new
+rows.
+- Examples (the test runs every row; the change comes after creation; in the first four rows the page is the one
+  `pager.onpage(10)` shows next, in the next two the one `table.onreset()` shows after `table.onsort([{ id: 'id',
+  direction: 'asc' }])` in the first and after `pager.onpage(10)` in the second):
+
+  | Taken | Changed in place | The page |
+  |---|---|---|
+  | created `{ sort: S, limit: 10 }`, S `[{ id: 'id', direction: 'desc' }]` | `S[0].direction = 'asc'` | r14 to r5; `query.sort` id descending |
+  | written `{ filters: F, limit: 10 }`, F `{ id: { kind: 'text', text: 'r1' } }` | `F.id.text = 'r2'` | r19 alone, "Showing 11 to 11 of 11 rows (filtered from 25 total rows)" |
+  | `table.onsort(L)`, L `[{ id: 'id', direction: 'desc' }]` | `L[0].direction = 'asc'` | r14 to r5 |
+  | `table.onfilters(F)`, F `{ id: { kind: 'text', text: 'r1' } }` | `F.id.text = 'r2'` | r19 alone |
+  | created `{ sort: S, limit: 10 }`, S `[{ id: 'id', direction: 'desc' }]` | `S[0].direction = 'asc'` | r24 to r15 |
+  | from S, `table.onsort([{ id: 'id', direction: 'asc' }])`, then `table.onreset()` | `table.sort[0].direction = 'asc'` | r24 to r15 |
+
+  The map: created with the map C of the Examples, `C.id.searchable = false`, then a new list of the same rows and
+  `table.onsearch('r1')`: r1 to r18, "Showing 1 to 10 of 11 rows (filtered from 25 total rows)".
+- Reason: as the connection helper's (CONN-57): an application that edits its own list or map in place would otherwise
+  change the page and "Reset table" silently. The map was read once by each query function but given again, the
+  application's own object, to each one built for new rows.
+- Layer: component.
+- Traces: PRD-B21.
+
 ## 8. Time budgets at 10,000 rows (LOCAL, milestone 10)
 
 These statements add no option. The **local reference page** is the test site's `budget-local.html` (PRD-P4): the
@@ -1349,12 +1410,14 @@ of those that pass.
 | LOCAL-59 | PRD-B21, PRD-B25 |
 | LOCAL-60 | PRD-B21, PRD-S4 |
 | LOCAL-61 | PRD-B21 |
+| LOCAL-62 | PRD-B21 |
+| LOCAL-63 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-61 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-63 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28, LOCAL-60 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23, LOCAL-58, LOCAL-59 | in part: the search field is `spec/table.md`'s |

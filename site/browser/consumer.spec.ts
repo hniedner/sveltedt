@@ -1940,11 +1940,13 @@ test.describe("STK-10", () => {
       expect(seen).toEqual([WARNING(name)]);
     });
 
+  // html's overflow is the viewport's, so html itself is never named
   for (const css of [
     "#wrap { overflow: clip }",
     "#wrap { overflow-x: clip }",
     "",
     "body { overflow: hidden }",
+    "html { overflow: hidden }",
   ])
     test(`on, ${css || "no styles"}: no warning`, async ({ page }) => {
       const { seen } = await open(page, css);

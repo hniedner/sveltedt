@@ -219,4 +219,6 @@ caps the length of its search and filter texts first; the table's own fields sen
 Reading those texts into words, and a text as a number, takes time linear in their length; a sort that names a column
 twice, or a word or selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome), is
 refused with an `Error` that holds none of the text, and a column id the map lacks is named by its length alone when it
-has more than 64 characters.
+has more than 64 characters, else with its control, format and separator characters escaped, so it cannot split a log
+line or reorder its text with a bidi control. The connection helper names an id the same way. The message is plain
+text: a page that shows it escapes it as any text, never as HTML.
