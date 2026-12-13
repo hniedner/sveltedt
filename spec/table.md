@@ -6058,13 +6058,15 @@ move or drop places a column before or between them (COL-08 to COL-14 apply to t
 - Traces: PRD-B11, PRD-B14.
 
 **STK-08** A control inside the component that receives keyboard focus MUST NOT be left fully hidden by the bar, the
-stuck header or a sticky column, and the component MUST scroll it clear of them itself: by the least distance that
-puts its block-start side below the bar (with `stickyHeader`) and, in a body or footer row while the header is stuck,
-below the header row, and its inline-start side past the last sticky cell of its own row, while it stays in the
-viewport; where the control is larger than the room left, its start sides win. It MUST NOT scroll for the `table`
-element or the region of any SvelteDT table (a table nested in a detail row too), for a control inside a sticky cell
-on the inline axis, for a control in a row without a sticky cell on the inline axis, for a control inside a popover or
-a modal dialog that does not hold the table, or for focus that does not match `:focus-visible`.
+stuck header or a sticky column, and the component MUST scroll it clear of them itself, its outline's reach beyond its
+box (the outline's width and offset, where it has one) counted as part of it (THEME-71): by the least whole number of
+px that puts its block-start side below the bar (with `stickyHeader`) and, in a body or footer row while the header
+is stuck, below the header row, and its inline-start side past the last sticky cell of its own row, while it stays in
+the viewport; where the control is larger than the room left, or no whole number of px brings it in, its start
+sides win. It MUST NOT scroll for the `table` element or the region of any SvelteDT table (a table nested in a detail
+row too), for a control inside a sticky cell on the inline axis, for a control in a row without a sticky cell on the
+inline axis, for a control inside a popover or a modal dialog that does not hold the table, or for focus that does
+not match `:focus-visible`.
 - Examples (the test runs every row; `stickyHeader`, `stickyTop` 48 with the bar, Name and Code `sticky`, 30 columns,
   selection on, 50 rows (12 for a walk; the test first asserts that a walk's page scrolls more than 300 px) and
   Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk": Tab forward from
@@ -6084,12 +6086,12 @@ a modal dialog that does not hold the table, or for focus that does not match `:
   | the zoom view, `stickyTop` 100 (the test first asserts that the header is not sticky) | the walk |
   | the 320 view (the test first asserts that the header is not sticky) | the walk |
   | the 320 view, no `stickyHeader`, no bar: the region scrolls sideways | the walk, its inline check only |
-  | 1280 by 800, the window scrolled so that "Go Row 020" lies half under Code | a key press, then that link focused: its inline-start side lies within 1 px of Code's inline-end side |
-  | 1280 by 800, the window scrolled so that "Go Row 020" starts 10 px above the stuck header row's block-end side; the same for a link "Foot link" in Date's footer cell | a key press, then that link focused: its block-start side lies within 1 px of the header row's block-end side |
-  | the zoom view, `stickyTop` 100, the window scrolled so that "Go Row 005" starts 10 px above the bar's block-end side | a key press, then that link focused: its block-start side lies within 1 px of the bar's block-end side |
-  | no `stickyHeader`, no bar, the table inside an application `dialog` opened with `showModal()`, the region scrolled so that "Go Row 001" lies half under Code | a key press, then that link focused: its inline-start side lies within 1 px of Code's inline-end side |
-  | no `stickyHeader`, no bar, an 8 px border at the region's inline start, the viewport narrowed so that "Go Row 001" ends past the region's inner end (`clientLeft + clientWidth` from its left) by less than the room before it | a key press, then that link focused with `preventScroll`, so only the component's scroll moves it (WebKit's own focus scroll brings its focus ring in too, about 1.4 px past the least distance): its inline-end side lies within 1 px of the inner end |
-  | 1280 by 800, a text field "Note Row 020" after the link in row 20's Date cell, the window scrolled so that it lies half under Code | a mouse click on its visible half: it is the focused element, and its inline-start side lies within 1 px of Code's inline-end side |
+  | 1280 by 800, the window scrolled so that "Go Row 020" lies half under Code | a key press, then that link focused: its inline-start side lies its outline's reach, within 1 px, past Code's inline-end side |
+  | 1280 by 800, the window scrolled so that "Go Row 020" starts 10 px above the stuck header row's block-end side; the same for a link "Foot link" in Date's footer cell | a key press, then that link focused: its block-start side lies its outline's reach, within 1 px, below the header row's block-end side |
+  | the zoom view, `stickyTop` 100, the window scrolled so that "Go Row 005" starts 10 px above the bar's block-end side | a key press, then that link focused: its block-start side lies its outline's reach, within 1 px, below the bar's block-end side |
+  | no `stickyHeader`, no bar, the table inside an application `dialog` opened with `showModal()`, the region scrolled so that "Go Row 001" lies half under Code | a key press, then that link focused: its inline-start side lies its outline's reach, within 1 px, past Code's inline-end side |
+  | no `stickyHeader`, no bar, an 8 px border at the region's inline start, the viewport narrowed so that "Go Row 001" ends past the region's inner end (`clientLeft + clientWidth` from its left) by less than the room before it | a key press, then that link focused with `preventScroll`, so only the component's scroll moves it (WebKit's own focus scroll brings its focus ring in too, about 1.4 px past the least distance): its inline-end side lies its outline's reach, within 1 px, before the inner end |
+  | 1280 by 800, a text field "Note Row 020" after the link in row 20's Date cell, the window scrolled so that it lies half under Code | a mouse click on its visible half: it is the focused element, and its inline-start side lies its outline's reach, within 1 px, past Code's inline-end side |
   | 1280 by 800, the window scrolled 600 px down and 100 px sideways | a key press, then Name's sort button focused, then the box of the row whose top is nearest the viewport's middle: the window's scroll position is unchanged after each |
   | 1280 by 800, `detail` with row 1 expanded, its detail holding the link "Open Row 001" after a text; the window scrolled sideways 100 px | Tab from the control before "Open Row 001" onto it: the window's scroll position is unchanged |
   | 1280 by 800, `detail` with row 1 expanded, its detail holding a nested SvelteDT table (`status 'stopped'`, `onretry` passed, which passes `status 'loading'`); the window scrolled so that the nested table starts 10 px above the stuck header row's block-end side | a key press, then its "Try again" focused, then Enter (focus moves to the nested `table` element, A11Y-30): the window's scroll position is unchanged |
@@ -7256,9 +7258,10 @@ and the surface its cell shows, and between its mark and that surface.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A12.
 
-**THEME-70** Each of the component's focusable elements MUST show, while it matches `:focus-visible`, a solid outline
-of at least 2 CSS px in `--sdt-focus`, else `--sdt-text`, else `CanvasText`, 1 px outside its border box (the region
-and the table: 2 px inside it), with a contrast of at least 3 against the colour beside it.
+**THEME-70** Each of the component's focusable elements MUST show, while it matches `:focus-visible`, a solid outline of
+at least 2 CSS px in `--sdt-focus`, else `--sdt-text`, else `CanvasText`, 1 px outside its border box (a separator: 4 px
+inside it, clear of its mark; the table: none of its own, the region draws its ring, THEME-71), with a contrast of at
+least 3 against the colour beside it.
 - Elements: the buttons (`sdt-button`: the details buttons, the line above the region, "Cancel", "Try again", a filter
   button, the column chooser's button and its steps, the pager's), the fields (`sdt-field`: the search box, the
   page-size select, the find fields), the sort buttons, the header and row boxes, a filter's and the chooser's option
@@ -7267,9 +7270,9 @@ and the table: 2 px inside it), with a contrast of at least 3 against the colour
 - Examples (the test runs every row in Chromium, Firefox and WebKit; the stops of A11Y-45's Tab walk that are the
   component's, each dialog opened in turn, and the region, the table, the grips (a header cell's and the column
   chooser's), the skip target and the column chooser itself focused by script after a key press; for each it reads the
-  computed `outline-style`, `outline-width`, `outline-offset` and `outline-color`, and "the colour beside it": the
-  computed background of the nearest ancestor that paints an opaque one, else the page's; a colour with alpha below 1
-  fails):
+  computed `outline-style`, `outline-width`, `outline-offset` and `outline-color` (for the table: the region's, and that
+  the table draws none), and "the colour beside it": the computed background of the nearest ancestor that paints an
+  opaque one, else the page's; a colour with alpha below 1 fails):
 
   | View | The ring's colour | Beside it |
   |---|---|---|
@@ -7289,6 +7292,41 @@ and the table: 2 px inside it), with a contrast of at least 3 against the colour
   are not readable that way and fall short: WebKit's is about 2:1 on every surface (MEASURED 2026-12-13, #922). One
   class's weight, so a framework's reset of the same weight loses by the load order and an application's rule of a
   class and an element wins (THEME-11).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A12, PRD-A1.
+
+**THEME-71** THEME-70's ring MUST be painted whole: neither cut by the region, a dialog or the viewport's scrolling,
+nor covered by a sticky cell or the stuck header, while its element matches `:focus-visible`.
+- Examples (the test runs every row in Chromium, Firefox and WebKit, in the light view; "painted whole": a screenshot of
+  the element focused differs from one of it blurred, by more than 2 levels in a channel, in at least 90 % of the pixels
+  of one of the two lines of pixels the ring covers on each of the four sides, the corners left out: 1 and 2 CSS px
+  outside the border box for a ring drawn outside, 2 and 3 CSS px inside it for a separator; a side outside the viewport
+  is "could not check"; a ring cut to 1 of its 2 px still passes, a stated limit of reading the better line where the
+  engines snap the ring differently; focus comes by Tab, or by script after a key press where the element is no Tab
+  stop):
+
+  | Page and state | Element |
+  |---|---|
+  | the full page, nothing scrolled | the first body row's box, and the header box |
+  | sticky columns, Name and Code `sticky`, the columns resizable | Name's separator, between two sticky header cells; the last column's separator |
+  | sticky columns, nothing scrolled | the table (A11Y-28's hand-over) |
+  | sticky columns, the region scrolled sideways by 200 px | the region |
+  | the stuck header, the window scrolled 300 px | a body row's box, the first below the header |
+  | the region narrower than the table (the 320 view) | the last column's sort button, reached by Tab, which scrolls the region to it |
+  | the region narrower than the table (the 320 view) | the last column's sort button, focused by script with no scroll of the browser's own, so STK-08's scroll alone brings it in |
+  | an open filter dialog whose options scroll (more than 10) | its last option's box, reached by Tab, which scrolls the dialog to it |
+  | the table page, 30 columns, a viewport 600 px wide: the region taller than the viewport | the region, reached by Tab, which Chromium and WebKit scroll to the viewport's top: its top side |
+
+  The table's ring is the region's: inside the region the cells would paint over a ring drawn inside the table, and the
+  region would cut one drawn outside. A separator's ring is drawn inside its own box, which ends at its header cell's
+  end edge. STK-08's scroll counts a control's outline (its width and offset) as part of the control, so the ring it
+  brings clear of a sticky cell or the stuck header is clear too. The region's scroll margin of 3 px keeps its ring's
+  side in view when the browsers' own focus scroll brings it to the viewport's edge. Stated limit: a region flush with
+  the edge of the viewport, or of an ancestor that clips its overflow, has that side of its ring cut there (the test
+  keeps 8 px around the region, as an application's layout does).
+- Reason: a computed colour cannot see a ring the region or a dialog cuts, or one a sticky cell or the stuck header
+  paints over (THEME-70 reads colours only); an outline is drawn outside its element's box, so the edge of a scroller,
+  a stacking context or a scroll into view by the least distance takes it (#922).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A12, PRD-A1.
 
@@ -8402,6 +8440,7 @@ records'.
 | THEME-68 | PRD-A2, PRD-T17 |
 | THEME-69 | PRD-A12 |
 | THEME-70 | PRD-A12, PRD-A1 |
+| THEME-71 | PRD-A12, PRD-A1 |
 | THEME-30 | PRD-T14, PRD-I3 |
 | THEME-58 | PRD-T2, PRD-I3 |
 | THEME-31 | PRD-B16, PRD-T7, PRD-T14 |
@@ -8515,7 +8554,7 @@ state in their own statements.
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
 | PRD-B23 | STATE-11, STATE-15, STATE-16, STATE-17, STATE-18, STATE-19, STATE-26, A11Y-25, A11Y-27, A11Y-28, A11Y-31 | in full |
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
-| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-48, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52, COL-44, COL-45, COL-46, COL-49 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
+| PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-48, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52, COL-44, COL-45, COL-46, COL-49, THEME-70, THEME-71 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
 | PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
 | PRD-A4 | A11Y-05, A11Y-53, I18N-04, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08, COL-46, COL-53 | in full |
@@ -8535,7 +8574,7 @@ state in their own statements.
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47, THEME-66 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
-| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66, THEME-69, THEME-70 | in part: the unit check over the example sets' pairs is THEME-17's (over THEME-33's list, the focus ring's pairs among them); in the browser, THEME-64 and THEME-41 read that each surface and its text compute to the token's value (light and dark views; THEME-41 the light view) and the text's contrast in the no-token view, THEME-69 reads the details button's border and mark against each surface its cell shows, in every view, and THEME-70 the focus ring's colour and its contrast against what lies beside it, in every view; no ring, box or mark of the component's stands on a sorted-column surface (THEME-33); the row box is the browser's, measured by hand (stated limit, THEME-33); a ring cut at the region's or a dialog's edge, or covered by a sticky cell, comes with #922's clipping branch |
+| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66, THEME-69, THEME-70, THEME-71 | in part: the unit check over the example sets' pairs is THEME-17's (over THEME-33's list, the focus ring's pairs among them); in the browser, THEME-64 and THEME-41 read that each surface and its text compute to the token's value (light and dark views; THEME-41 the light view) and the text's contrast in the no-token view, THEME-69 reads the details button's border and mark against each surface its cell shows, in every view, and THEME-70 the focus ring's colour and its contrast against what lies beside it, in every view; no ring, box or mark of the component's stands on a sorted-column surface (THEME-33); the row box is the browser's, measured by hand (stated limit, THEME-33); THEME-71 reads that the ring is painted whole at the region's and a dialog's edges and beside sticky cells; what stays out: the row box, measured by hand, and a ring cut by a clipping edge the region is flush with (stated limits of THEME-33 and THEME-71) |
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in full |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |

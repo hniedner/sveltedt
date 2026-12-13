@@ -884,6 +884,9 @@ The data table. Its props are {@link DataTableProps}.
   // otherwise)
   let region = $state<HTMLDivElement | null>(null);
   let table = $state<HTMLTableElement | null>(null);
+  // The table holds keyboard focus (A11Y-28, A11Y-30): the region draws its ring, as the cells would cover one drawn
+  // inside the table and the region would cut one drawn outside (THEME-71)
+  let tableRing = $state(false);
   // The box and details columns' header cells, pinned at their width while the columns are resizable (SEL-12,
   // CHILD-12)
   let boxHead = $state<HTMLTableCellElement | null>(null);
@@ -1225,6 +1228,7 @@ The data table. Its props are {@link DataTableProps}.
         "sdt-region",
         // Stryker disable next-line StringLiteral: held in the browser by STK-09's rows (sticky.spec.ts)
         flow && "sdt-flow",
+        tableRing && "sdt-table-ring",
       ]}
       onscroll={follow}
       role="region"
@@ -1247,7 +1251,12 @@ The data table. Its props are {@link DataTableProps}.
           density === "compact" && "sdt-compact",
         ]}
         aria-busy={busy || status === "loading"}
-        onblur={(event) => event.currentTarget.removeAttribute("tabindex")}
+        onfocus={(event) =>
+          (tableRing = event.currentTarget.matches(":focus-visible"))}
+        onblur={(event) => {
+          event.currentTarget.removeAttribute("tabindex");
+          tableRing = false;
+        }}
       >
         <caption class="sdt-caption">
           {caption}{#if shownColumns.some((column) => column.sortable)}{SPACE}<span>
