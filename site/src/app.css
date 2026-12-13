@@ -31,3 +31,21 @@
   background: Canvas;
   color: CanvasText;
 }
+
+/* The full page's cell menu (FULL-15): a popover, so the region's scroll does not clip it; under its button where the
+   browser anchors a popover to the button that opens it, else where the browser places a popover, centred */
+.cell-menu {
+  padding: 0.25rem 0;
+  color: CanvasText;
+  background: Canvas;
+  border: 1px solid CanvasText;
+}
+@supports (position-area: block-end) and (position-anchor: auto) {
+  .cell-menu {
+    margin: 0;
+    inset: auto;
+    position-anchor: auto;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}

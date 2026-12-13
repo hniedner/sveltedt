@@ -339,6 +339,9 @@ const PAGES: {
       ...["r1", "r2", "r3"].flatMap((id) => [
         `input Select ${id}`,
         `button Details for ${id}`,
+        // The cell actions (FULL-15); the closed menu's items are no stops
+        `a Open ${id}`,
+        `button Actions for ${id}`,
       ]),
       "select rows per page",
       "button First page",

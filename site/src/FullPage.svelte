@@ -76,7 +76,7 @@
     {
       id: "date",
       label: "Date",
-      value: ({ row }) => row.date,
+      cell: date,
       sortable: ["asc", "desc"],
       // The footer row (FULL-12): every date of the list is in April 2026, so it holds on every page, sort and filter
       footer: "April 2026",
@@ -164,6 +164,16 @@
     column: DataTableColumn<FullRow>;
   }): string | undefined =>
     column.id === "date" && row.date <= "2026-04-07" ? "underline" : undefined;
+  // The cell menu's items (FULL-15) change the page's own state, as the details button and the row's box would
+  function toggleDetails(id: string): void {
+    expanded = expanded.includes(id)
+      ? expanded.filter((open) => open !== id)
+      : [...expanded, id];
+  }
+  function toggleSelected(id: string): void {
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+  }
   const detailName = ({ row }: { row: FullRow }): string =>
     `Details for ${row.id}`;
 
@@ -214,6 +224,46 @@
   >
     Clear selection
   </button>
+{/snippet}
+
+<!-- The cell actions (FULL-15): the date, then on a line of its own a link and the page's own menu, a popover its button
+     opens without a script; each item acts on the row and closes the menu, which returns focus to its button -->
+{#snippet date({ row }: { readonly row: FullRow })}
+  <span class="block">{row.date}</span>
+  <span class="flex flex-wrap items-center gap-2">
+    <a href="#{row.id}" class="inline-flex min-h-6 items-center">
+      Open<span class="sr-only"> {row.id}</span>
+    </a>
+    <button
+      type="button"
+      popovertarget="menu-{row.id}"
+      class="min-h-6 border px-2"
+    >
+      Actions<span class="sr-only"> for {row.id}</span>
+    </button>
+    <span id="menu-{row.id}" popover class="cell-menu">
+      <button
+        type="button"
+        popovertarget="menu-{row.id}"
+        popovertargetaction="hide"
+        class="block min-h-6 w-full px-2 text-start"
+        onclick={() => toggleDetails(row.id)}
+      >
+        {expanded.includes(row.id) ? "Hide" : "Show"} details of {row.id}
+      </button>
+      <button
+        type="button"
+        popovertarget="menu-{row.id}"
+        popovertargetaction="hide"
+        class="block min-h-6 w-full px-2 text-start"
+        onclick={() => toggleSelected(row.id)}
+      >
+        {selected.has(row.id) ? "Remove" : "Add"}
+        {row.id}
+        {selected.has(row.id) ? "from" : "to"} selection
+      </button>
+    </span>
+  </span>
 {/snippet}
 
 {#snippet detail({ row }: { readonly row: FullRow })}
