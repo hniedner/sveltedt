@@ -46,15 +46,14 @@ export function createConnection<Row = unknown>(
   // a `$derived` over five fields: on the server a derived created during the render is computed once, so a write in
   // the script would not reach it, and after unmount a derived is no longer recomputed
   // A query that is not an object is held as the empty one, whose missing limit refuses every load (CONN-54)
-  let query = $state.raw<HeldQuery>(
-    hold(Object(options.query) as DataTableQuery),
-  );
+  const first = hold(Object(options.query) as DataTableQuery);
+  let query = $state.raw<HeldQuery>(first);
   // The sort of the query, which a reset restores (CONN-14), a copy of its own so a change to the sort shown does not
   // reach it (CONN-57); none when it breaks its type, so a reset can recover from an initial query refused by CONN-54
   const initialSort =
-    misfit({ sort: query.sort, limit: 1 }) instanceof Error
+    misfit({ sort: first.sort, limit: 1 }) instanceof Error
       ? []
-      : copySort(query.sort);
+      : copySort(first.sort);
   // Whether a first page was given and still answers the query: the mount below follows what creation did, unless a
   // different query written before it dropped the page (CONN-52)
   let given = options.answer !== undefined;
