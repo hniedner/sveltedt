@@ -1167,6 +1167,33 @@ names each column at most once), no query equals it.
 - Layer: component.
 - Traces: PRD-B21.
 
+**LOCAL-62** The wrapper MUST copy the sort list and the filters record of each query it takes (`query` at creation,
+a written query, the list `table.onsort` receives, the record `table.onfilters` receives), each sort entry, filter
+state and selected list with them, MUST keep the sort "Reset table" restores apart from the sort it shows, and MUST read
+the column map once, at creation, each entry's fields with it: a later in-place change to any of those objects changes
+neither `query`, the page nor what "Reset table" restores, and a changed map reaches no query function built for new
+rows.
+- Examples (the test runs every row; the change comes after creation; in the first four rows the page is the one
+  `pager.onpage(10)` shows next, in the next two the one `table.onreset()` shows after `table.onsort([{ id: 'id',
+  direction: 'asc' }])` in the first and after `pager.onpage(10)` in the second):
+
+  | Taken | Changed in place | The page |
+  |---|---|---|
+  | created `{ sort: S, limit: 10 }`, S `[{ id: 'id', direction: 'desc' }]` | `S[0].direction = 'asc'` | r14 to r5; `query.sort` id descending |
+  | written `{ filters: F, limit: 10 }`, F `{ id: { kind: 'text', text: 'r1' } }` | `F.id.text = 'r2'` | r19 alone, "Showing 11 to 11 of 11 rows (filtered from 25 total rows)" |
+  | `table.onsort(L)`, L `[{ id: 'id', direction: 'desc' }]` | `L[0].direction = 'asc'` | r14 to r5 |
+  | `table.onfilters(F)`, F `{ id: { kind: 'text', text: 'r1' } }` | `F.id.text = 'r2'` | r19 alone |
+  | created `{ sort: S, limit: 10 }`, S `[{ id: 'id', direction: 'desc' }]` | `S[0].direction = 'asc'` | r24 to r15 |
+  | `table.onreset()` once before, from S | `table.sort[0].direction = 'asc'` | r24 to r15 |
+
+  The map: created with the map C of the Examples, `C.id.searchable = false`, then a new list of the same rows and
+  `table.onsearch('r1')`: r1 to r18, "Showing 1 to 10 of 11 rows (filtered from 25 total rows)".
+- Reason: as the connection helper's (CONN-57): an application that edits its own list or map in place would otherwise
+  change the page and "Reset table" silently. The map was read once by each query function but given again, the
+  application's own object, to each one built for new rows.
+- Layer: component.
+- Traces: PRD-B21.
+
 ## 8. Time budgets at 10,000 rows (LOCAL, milestone 10)
 
 These statements add no option. The **local reference page** is the test site's `budget-local.html` (PRD-P4): the
@@ -1349,12 +1376,13 @@ of those that pass.
 | LOCAL-59 | PRD-B21, PRD-B25 |
 | LOCAL-60 | PRD-B21, PRD-S4 |
 | LOCAL-61 | PRD-B21 |
+| LOCAL-62 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-61 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-62 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28, LOCAL-60 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23, LOCAL-58, LOCAL-59 | in part: the search field is `spec/table.md`'s |

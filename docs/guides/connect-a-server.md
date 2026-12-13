@@ -288,8 +288,8 @@ Writing `connection.query = { ... }` replaces the whole query. A field you leave
 current value: change one field with `connection.query = { ...connection.query, offset: 20 }`. The helper sends one
 request for the new query, aborting one still running. A query equal to the current one does nothing; `reload()`
 sends the same query again. A query whose fields break its type, or that sorts or filters by a column the map does
-not serve, is refused: `onerror` is called once, and nothing changes. The helper keeps the lists and objects you
-give it, so replace them rather than change them in place.
+not serve, is refused: `onerror` is called once, and nothing changes. The helper copies the sort and filters you
+give it, so a change you make to them afterwards reaches nothing: write a new query instead.
 
 A query read from the page's address is text anyone can put in a link. Build it field by field from what you parsed:
 sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds and options

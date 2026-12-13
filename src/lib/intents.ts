@@ -12,10 +12,42 @@ import type {
 /** The query a helper holds: every field of `DataTableQuery`, its defaults applied. */
 export type HeldQuery = Required<DataTableQuery>;
 
-/** `query` with each default applied, field by field: a field given as `undefined` takes its default too. */
+/**
+ * A copy of a sort list, each entry copied too, so a later change the caller makes in place reaches nothing (CONN-57,
+ * LOCAL-62). A value that is no list, or an entry that is no object, is kept as it is for the type checks to refuse;
+ * `map` keeps a hole a hole.
+ */
+export const copySort = <T>(sort: T): T =>
+  (Array.isArray(sort)
+    ? sort.map((entry: unknown) => (isObject(entry) ? { ...entry } : entry))
+    : sort) as T;
+
+// A filter state copied, its selected list with it; anything else kept as it is for the type checks to refuse
+const copyState = (state: unknown): unknown =>
+  isObject(state)
+    ? Array.isArray(state["selected"])
+      ? { ...state, selected: state["selected"].slice() }
+      : { ...state }
+    : state;
+
+/**
+ * A copy of a filters record, each filter state and selected list copied too (CONN-57, LOCAL-62). An entries copy
+ * keeps an id such as `__proto__` an own key (FILT-31); a value that is no record (a list too) is kept as it is.
+ */
+export const copyFilters = <T>(filters: T): T =>
+  (isObject(filters)
+    ? Object.fromEntries(
+        Object.entries(filters).map(([id, state]) => [id, copyState(state)]),
+      )
+    : filters) as T;
+
+/**
+ * `query` with each default applied, field by field: a field given as `undefined` takes its default too. The sort
+ * list and the filters record are copies (CONN-57, LOCAL-62).
+ */
 export const hold = (query: DataTableQuery): HeldQuery => ({
-  sort: query.sort ?? [],
-  filters: query.filters ?? {},
+  sort: copySort(query.sort ?? []),
+  filters: copyFilters(query.filters ?? {}),
   search: query.search ?? "",
   offset: query.offset ?? 0,
   limit: query.limit,
@@ -103,14 +135,19 @@ type Rules = {
 };
 
 // A new order, filter or search starts at the first page; a new size keeps the page that holds the first row shown;
-// a reset restores the initial order, clears the filters and the search and keeps the size
+// a reset restores the initial order, clears the filters and the search and keeps the size. A sort or filters taken
+// is a copy, so neither the caller's list nor the helper's initial sort is the one shown (CONN-57, LOCAL-62)
 const RULES: Rules = {
-  sort: (query, { sort }) => ({ ...query, sort, offset: 0 }),
-  filters: (query, { filters }) => ({ ...query, filters, offset: 0 }),
+  sort: (query, { sort }) => ({ ...query, sort: copySort(sort), offset: 0 }),
+  filters: (query, { filters }) => ({
+    ...query,
+    filters: copyFilters(filters),
+    offset: 0,
+  }),
   search: (query, { search }) => ({ ...query, search, offset: 0 }),
   reset: (query, { sort }) => ({
     ...query,
-    sort,
+    sort: copySort(sort),
     filters: {},
     search: "",
     offset: 0,

@@ -12,7 +12,7 @@ import {
   Q0,
 } from "../../../test/connection-harness.ts";
 import type { Body, Row } from "../../../test/connection-harness.ts";
-import type { DataTableSortEntry } from "../types.ts";
+import type { DataTableFilterState, DataTableSortEntry } from "../types.ts";
 import type {
   Connection,
   ConnectionColumn,
@@ -989,7 +989,7 @@ describe("CONN-20", () => {
     await probe.fail(1, E);
     expect(probe.connection.table.status).toBe("failed");
     expect(probe.connection.table.busy).toBe(false);
-    expect(probe.connection.table.filters.name).toBe(beta);
+    expect(probe.connection.table.filters.name).toEqual(beta);
     expect(probe.connection.table.rows).toBe(D);
     expect(probe.onerror).toHaveBeenCalledTimes(1);
     expect(probe.onerror.mock.calls[0]?.[0]).toBe(E);
@@ -1531,7 +1531,7 @@ describe("CONN-28", () => {
     const read = sent(probe);
     expect(read("start")).toBe("0");
     expect(read("columns[0][search][value]")).toBe("beta");
-    expect(probe.connection.table.filters.name).toBe(beta);
+    expect(probe.connection.table.filters.name).toEqual(beta);
     expect(probe.connection.pager?.offset).toBe(0);
   });
   it("sends the record as given on table.onfilters: a filter it leaves out goes, the search stays", async () => {
@@ -1544,7 +1544,8 @@ describe("CONN-28", () => {
     expect(read("columns[0][search][value]")).toBe("");
     expect(read("columns[1][search][value]")).toBe("B");
     expect(read("search[value]")).toBe("x");
-    expect(probe.connection.table.filters).toBe(next);
+    expect(probe.connection.table.filters).toEqual(next);
+    expect(probe.connection.table.filters).not.toBe(next);
     expect(probe.connection.table.search).toBe("x");
   });
   it("clears every filter and keeps the search on table.onfilters({})", async () => {
@@ -2017,4 +2018,116 @@ describe("CONN-36", () => {
       );
     },
   );
+});
+
+// @spec("CONN-57")
+describe("CONN-57", () => {
+  // A fresh Q0 per test: the rows edit its lists in place, and the shared Q0 of the harness must stay as it is
+  const q0 = (): { sort: DataTableSortEntry[]; limit: number } => ({
+    sort: [{ id: "name", direction: "asc" }],
+    limit: 10,
+  });
+  const nameAsc = { id: "name", direction: "asc" };
+  const codeDesc: DataTableSortEntry = { id: "code", direction: "desc" };
+  // A sort entry or filter state edited in place, as an application's own object allows
+  const edit = (target: object, change: object): void => {
+    Object.assign(target, change);
+  };
+  // The probe with A1 settled, then the request of the next intent, answered
+  const settled = async (options: Partial<ConnectionParamsOptions>) => {
+    const probe = mount(options);
+    await probe.answer(0, A1());
+    return probe;
+  };
+  // The request of the latest call of `send`
+  const requestAfter = (probe: Awaited<ReturnType<typeof settled>>) => {
+    const n = probe.send.mock.calls.length;
+    return probe.send.mock.calls[n - 1]?.[0]?.request;
+  };
+  // The request `pager.onpage(10)` sends next
+  const nextPage = (probe: Awaited<ReturnType<typeof settled>>) => {
+    const before = probe.send.mock.calls.length;
+    probe.connection.pager?.onpage(10);
+    expect(probe.send).toHaveBeenCalledTimes(before + 1);
+    return requestAfter(probe);
+  };
+  it("keeps the sort list of options.query: a push into it changes neither the request nor query.sort", async () => {
+    const options = q0();
+    const probe = await settled({ query: options });
+    options.sort.push(codeDesc);
+    const request = nextPage(probe);
+    expect(request?.get("order[0][column]")).toBe("0");
+    expect(request?.get("order[0][dir]")).toBe("asc");
+    expect(request?.has("order[1][column]")).toBe(false);
+    expect(probe.connection.query.sort).toEqual([nameAsc]);
+  });
+  it("keeps the sort entry of options.query: a changed direction changes not the request", async () => {
+    const options = q0();
+    const probe = await settled({ query: options });
+    const entry = options.sort[0];
+    if (entry) edit(entry, { direction: "desc" });
+    expect(nextPage(probe)?.get("order[0][dir]")).toBe("asc");
+  });
+  it("keeps the filters of a written query: a pushed value and an added filter change not the request", async () => {
+    const probe = await settled({ query: q0() });
+    const selected = ["active"];
+    const filters: Record<string, DataTableFilterState> = {
+      status: { kind: "categorical", selected },
+    };
+    probe.connection.query = { filters, limit: 10 };
+    await probe.answer(1, A1());
+    selected.push("inactive");
+    filters.name = text("x");
+    const request = nextPage(probe);
+    expect(request?.get("columns[2][search][value]")).toBe("^(active)$");
+    expect(request?.get("columns[0][search][value]")).toBe("");
+    expect(probe.connection.query.filters).toEqual({
+      status: { kind: "categorical", selected: ["active"] },
+    });
+  });
+  it("keeps the list table.onsort receives: a push into it changes not the request", async () => {
+    const probe = await settled({ query: q0() });
+    const list: DataTableSortEntry[] = [{ ...codeDesc }];
+    probe.connection.table.onsort(list);
+    await probe.answer(1, A1());
+    list.push({ id: "name", direction: "asc" });
+    const request = nextPage(probe);
+    expect(request?.get("order[0][column]")).toBe("1");
+    expect(request?.has("order[1][column]")).toBe(false);
+  });
+  it("keeps the record table.onfilters receives: an edit of a filter changes not the request", async () => {
+    const probe = await settled({ query: q0() });
+    const filters = { name: text("a") };
+    probe.connection.table.onfilters(filters);
+    await probe.answer(1, A1());
+    filters.name.text = "b";
+    expect(nextPage(probe)?.get("columns[0][search][value]")).toBe("a");
+  });
+  it("restores the initial sort on table.onreset after the initial list's entry is edited", async () => {
+    const options = q0();
+    const probe = await settled({ query: options });
+    probe.connection.table.onsort([codeDesc]);
+    await probe.answer(1, A1());
+    const entry = options.sort[0];
+    if (entry) edit(entry, { direction: "desc" });
+    probe.connection.table.onreset();
+    const request = requestAfter(probe);
+    expect(probe.send).toHaveBeenCalledTimes(3);
+    expect(request?.get("order[0][column]")).toBe("0");
+    expect(request?.get("order[0][dir]")).toBe("asc");
+  });
+  it("restores the initial sort on table.onreset after the shown sort's entry is edited", async () => {
+    const probe = await settled({ query: q0() });
+    probe.connection.table.onreset();
+    await probe.answer(1, A1());
+    const entry = probe.connection.table.sort[0];
+    if (entry) edit(entry, { direction: "desc" });
+    probe.connection.table.onsort([codeDesc]);
+    await probe.answer(2, A1());
+    probe.connection.table.onreset();
+    const request = requestAfter(probe);
+    expect(probe.send).toHaveBeenCalledTimes(4);
+    expect(request?.get("order[0][column]")).toBe("0");
+    expect(request?.get("order[0][dir]")).toBe("asc");
+  });
 });

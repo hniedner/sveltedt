@@ -1123,6 +1123,30 @@ while `pager` is.
 - Layer: component.
 - Traces: PRD-B20.
 
+**CONN-57** The helper MUST copy the sort list and the filters record of each query it takes (`options.query`, a
+written query, the list `table.onsort` receives, the record `table.onfilters` receives), each sort entry, filter state
+and selected list with them, and MUST keep the sort "Reset table" restores apart from the sort it shows: a later
+in-place change to any of those objects changes neither `query`, the next request nor what "Reset table" restores.
+- Examples (the test runs every row; A1 settled first, then the change; in the first five rows the request is the one
+  `pager.onpage(10)` sends next, in the last two the one `table.onreset()` sends after `table.onsort([code desc])` is
+  answered):
+
+  | Taken | Changed in place | The request |
+  |---|---|---|
+  | `options.query` Q0, S its sort list | `S.push({ id: 'code', direction: 'desc' })` | `order[0][column]=0`, `order[0][dir]=asc`, no `order[1]` key; `query.sort` is `[name asc]` |
+  | `options.query` Q0, S its sort list | `S[0].direction = 'desc'` | `order[0][dir]=asc` |
+  | written `{ filters: F, limit: 10 }`, F `{ status: categorical ['active'] }` | `F.status.selected.push('inactive')`, `F.name = { kind: 'text', text: 'x' }` | Status filtered by `active` alone, no filter on Name, as before the change |
+  | `table.onsort(L)`, L `[code desc]` | `L.push({ id: 'name', direction: 'asc' })` | `order[0][column]=1`, no `order[1]` key |
+  | `table.onfilters(F)`, F `{ name: text 'a' }` | `F.name.text = 'b'` | `columns[0][search][value]=a` |
+  | `options.query` Q0, S its sort list | `S[0].direction = 'desc'` | `order[0][column]=0`, `order[0][dir]=asc` |
+  | `table.onreset()` answered once before | `table.sort[0].direction = 'desc'` | `order[0][column]=0`, `order[0][dir]=asc` |
+
+- Reason: an application keeps its own lists in `$state` and builds the next query from the last one; a list held by
+  reference would turn its later edit into a silent change of the request and of "Reset table", which nothing reports
+  (PRD-B20). A copy per query taken costs one pass over its few entries.
+- Layer: component.
+- Traces: PRD-B20.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1184,12 +1208,13 @@ while `pager` is.
 | CONN-54 | PRD-B20 |
 | CONN-55 | PRD-B20 |
 | CONN-56 | PRD-B20, PRD-B33 |
+| CONN-57 | PRD-B20 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-56 | in part: the export path is PKG-01 of `spec/package.md` |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-57 | in part: the export path is PKG-01 of `spec/package.md` |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |

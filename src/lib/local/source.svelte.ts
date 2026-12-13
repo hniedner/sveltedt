@@ -8,7 +8,7 @@ import type {
   PaginationQueryProps,
 } from "../types.ts";
 import { isObject, isSortEntry } from "../checks.js";
-import { hold, misfit, nextQuery, sameQuery } from "../intents.js";
+import { copySort, hold, misfit, nextQuery, sameQuery } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { createLocalQuery } from "./query.js";
 import type { LocalColumns, LocalPage, LocalTableColumn } from "./query.ts";
@@ -70,8 +70,8 @@ export interface LocalSource<Row> {
    * The query held, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and `limit`
    * are the pager's). The same object while the query is unchanged. Read it from the returned object, never
    * destructured: it is a getter. While an initial query that the rows cannot answer is held, it reads as given, or as
-   * the empty query when it is no object (a value not to write back into the page's address). The source keeps the
-   * lists and objects it was given: replace them, never change them in place.
+   * the empty query when it is no object (a value not to write back into the page's address). The source holds copies
+   * of the sort and filters it is given, so a list or object changed later in place reaches nothing (LOCAL-62).
    */
   get query(): Required<DataTableQuery>;
   /**
@@ -126,16 +126,34 @@ const asAsked: Place = (offset) => offset;
 export function createLocalSource<Row = unknown>(
   options: LocalSourceOptions<Row>,
 ): LocalSource<Row> {
-  const { columns, locale, query } = options;
-  // The table columns read once, as the map is: each item's id and value, so a list or item changed later reaches no
-  // query function built for new rows (LOCAL-61); a list of the wrong shape is copied as it is, for the query
-  // function to refuse (LOCAL-60), a hole as undefined. A getter that throws here is a failure at creation, which
-  // every query function throws
+  const { locale, query } = options;
+  // The column map and the table columns read once, at creation: each map entry's fields (LOCAL-62) and each item's id
+  // and value (LOCAL-61), so a map, list or item changed later reaches no query function built for new rows. A map or
+  // list of the wrong shape is copied as it is, for the query function to refuse (LOCAL-60), a hole as undefined. A
+  // getter that throws here is a failure at creation, which every query function throws
   const taken = (():
-    { readonly copy: unknown } | { readonly failure: unknown } => {
+    | { readonly columns: unknown; readonly copy: unknown }
+    | { readonly failure: unknown } => {
     try {
+      const map: unknown = options.columns;
       const given: unknown = options.tableColumns;
       return {
+        columns: isObject(map)
+          ? Object.fromEntries(
+              Object.entries(map).map(([id, entry]) => [
+                id,
+                isObject(entry)
+                  ? {
+                      value: entry.value,
+                      type: entry.type,
+                      sortValue: entry.sortValue,
+                      filterValue: entry.filterValue,
+                      searchable: entry.searchable,
+                    }
+                  : entry,
+              ]),
+            )
+          : map,
         copy: Array.isArray(given)
           ? Array.from(given as readonly unknown[], (item) =>
               isObject(item) ? { id: item.id, value: item.value } : item,
@@ -165,7 +183,7 @@ export function createLocalSource<Row = unknown>(
       if ("failure" in taken) throw taken.failure;
       return createLocalQuery({
         rows: got.list,
-        columns,
+        columns: taken.columns as LocalColumns<Row>,
         locale,
         tableColumns: taken.copy as LocalSourceOptions<Row>["tableColumns"],
       });
@@ -185,8 +203,9 @@ export function createLocalSource<Row = unknown>(
   let held = $state.raw(hold(isObject(query) ? query : ({} as DataTableQuery)));
   // The answered page; none while the source has failed
   let page = $state.raw<LocalPage<Row>>();
-  // The sort a reset restores: none when the initial one breaks its type, so a reset can recover (LOCAL-35)
-  const initialSort = isSortList(held.sort) ? held.sort : [];
+  // The sort a reset restores, a copy of its own so a change to the sort shown does not reach it (LOCAL-62): none when
+  // the initial one breaks its type, so a reset can recover (LOCAL-35)
+  const initialSort = isSortList(held.sort) ? copySort(held.sort) : [];
   // Whether an answered query is the one held in value; a defined page means the held query was answered, so it is of
   // its type and the compare cannot throw
   const answered = (asked: HeldQuery): boolean =>
