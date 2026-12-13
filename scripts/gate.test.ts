@@ -86,6 +86,11 @@ test("GATE-09: pnpm gate runs static and then all; static runs each tool, and al
   assert.deepEqual(all, ALL);
   for (const engine of ["chromium", "firefox", "webkit"])
     assert.ok(known.includes(engine), `no step runs ${engine}`);
+  // The gate before a push: every step of all but browser, whose Chromium run diff-coverage holds
+  assert.equal(
+    scripts["gate:push"],
+    `pnpm run static && node scripts/check-repo.ts ${ALL.filter((s) => s !== "browser").join(" ")}`,
+  );
 });
 
 // @spec("GATE-10")
