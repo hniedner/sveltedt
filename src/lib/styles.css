@@ -531,18 +531,33 @@
 .sdt-skip-end:where(:focus-visible),
 .sdt-dialog:where(:focus-visible),
 .sdt-region:where(:focus-visible),
-.sdt-table:where(:focus-visible) {
+.sdt-region:where(.sdt-table-ring) {
   outline-style: solid;
   outline-width: 2px;
   outline-color: var(--sdt-focus, var(--sdt-text, CanvasText));
   outline-offset: 1px;
 }
 
-/* The region and the table clip what lies outside them, so their ring is drawn inside (THEME-70) */
-/* @spec("THEME-70") */
-.sdt-region:where(:focus-visible),
+/* The browsers' own focus scroll brings a region taller than the viewport to its edge: a margin of the ring's reach
+   keeps the ring's side in view (THEME-71) */
+/* @spec("THEME-71") */
+.sdt-region {
+  scroll-margin: 3px;
+}
+
+/* The table's ring is the region's (THEME-71): inside the region the cells paint over a ring drawn inside the table,
+   and a sticky cell over its start side, and the region cuts one drawn outside */
+/* @spec("THEME-71") */
 .sdt-table:where(:focus-visible) {
-  outline-offset: -2px;
+  outline-style: none;
+}
+
+/* A separator's ring is drawn inside its own box (THEME-71): the box ends at its header cell's end edge, where the
+   next cell, a sticky one too, would paint over a ring drawn outside; 4 px in, so it stays clear of the mark, the
+   2 px at the box's end edge */
+/* @spec("THEME-71") */
+.sdt-separator:where(:focus-visible) {
+  outline-offset: -4px;
 }
 
 /* A field's inline padding is a size token (THEME-37), in rem as every padding token is; after the controls' rule,

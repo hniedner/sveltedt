@@ -50,6 +50,7 @@
     The same server-driven table of 50,000 rows, styled six ways. Each example
     shows its stylesheet, its component and the server handler that answers it.
   </p>
+  <p><a href="docs/index.html">Documentation</a></p>
   <nav aria-label="Examples">
     <ul class="tiles">
       {#each examples as { page, name, line } (page)}
