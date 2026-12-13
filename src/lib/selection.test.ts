@@ -507,6 +507,10 @@ describe("SEL-10", () => {
       { selection: { isSelected, name, isSelectable: cast(true) } },
     ],
     [
+      "isSelectable not a function, no rows to call it on",
+      { rows: [], selection: { isSelected, name, isSelectable: cast(true) } },
+    ],
+    [
       "isSelectable throwing for r1",
       {
         selection: {

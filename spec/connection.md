@@ -363,12 +363,16 @@ id when it has one.
   | Intent or mount | `send` calls after it | `table.sort` | `onerror` |
   |---|---|---|---|
   | `table.onsort([code asc])` | none | `[name asc]` | once, message holds `code` |
-  | `table.onsort([{ direction: 'asc' }])` (no `id`; plain JavaScript) | none | `[name asc]` | once (no id to name) |
+  | `table.onsort([{ direction: 'asc' }])` (no `id`; plain JavaScript) | none | `[name asc]` | once, "The query has a sort its type does not allow." (CONN-53; no id to name) |
   | mount with sort `[code asc]` | none | `[code asc]` | once, message holds `code` |
   | `reload()` after that mount | none | `[code asc]` | once more, message holds `code` |
-  | mount with sort `[{ direction: 'asc' }]` (no `id`; plain JavaScript) | none | as given | once (no id to name) |
+  | mount with sort `[{ direction: 'asc' }]` (no `id`; plain JavaScript) | none | as given | once, "The query has a sort its type does not allow." (CONN-54; no id to name) |
 
-  After a refused mount, `table.status` is `'failed'`.
+  After a refused mount, `table.status` is `'failed'`. A `table.onsort` entry whose `id` is null, a Symbol, a BigInt or
+  a function, a null entry and a hole in the list are refused as the entry with no `id` is, with the same message;
+  none is thrown out of `onsort`. `table.onsort(null)` and `table.onsort(undefined)` clear the sort, as a written sort
+  of that value does. Only the sort is checked: an initial query refused for another field (CONN-54) is repaired by a
+  sort where the sort's rule resets that field (an offset breaking its type becomes 0).
 
 - Reason: without an index the backend cannot be told which column; sending the request without it would show rows
   that do not match the marks, and an entry without an `id` would otherwise match the first map entry without one,
@@ -387,7 +391,10 @@ id (as CONN-16, for the filters).
   | mount with filters `{ code: { kind: 'text', text: 'B' } }` | none | as given | once, message holds `code` |
   | `reload()` after that mount | none | as given | once more, message holds `code` |
 
-  After the refused mount, `table.status` is `'failed'`.
+  After the refused mount, `table.status` is `'failed'`. A filter given as null in a `table.onfilters` call, which only
+  plain JavaScript can pass, is refused as written filters that break their type are (CONN-53), not thrown out of
+  `onfilters`; `table.onfilters(null)` and `table.onfilters(undefined)` clear the filters, as written filters of that
+  value do.
 
 - Reason: without an index the backend cannot be told which column; sending the request without it would show rows
   that do not match the boxes (PRD-B20).
