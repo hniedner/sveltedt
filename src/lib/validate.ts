@@ -11,10 +11,20 @@ import {
 import { faultLine, type TableFault } from "./faults.js";
 import { pageInfoValid } from "./pager.js";
 import { filterOf } from "./filters.js";
-import type { DataTableProps } from "./types.ts";
+import type {
+  DataTableColumn,
+  DataTableProps,
+  DataTableStatus,
+} from "./types.ts";
 
 // undefined never reaches here: DataTable.svelte defaults status to 'ready' first; null does, and is refused (RND-05)
-const STATUSES: readonly unknown[] = ["loading", "ready", "failed", "stopped"];
+// Listed as the keys of a Record over the union, so a status added to the type and missing here fails to compile
+const STATUSES: readonly unknown[] = Object.keys({
+  loading: true,
+  ready: true,
+  failed: true,
+  stopped: true,
+} satisfies Record<DataTableStatus, true>);
 
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
@@ -37,10 +47,16 @@ const labelEmpty = (column: Column): boolean => isEmpty(column.label);
 const contentMissing = (column: Column): boolean =>
   typeof column.value !== "function" && typeof column.cell !== "function";
 
+// The props of `Keys`, each a required key whose value keeps its own type (undefined for an optional prop left out), so a
+// call that forgets one does not compile. Not mapped over `Keys` itself: that copies `?`, and `-?` would drop undefined
+type Given<Props, Keys extends keyof Props> = {
+  [Key in keyof Required<Pick<Props, Keys>>]: Props[Key];
+};
+
 // The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
 // THEME-31's, FTR-06's, THEME-61's and then STK-11's, or null when the input is valid
 export function validateTable<Row>(
-  input: Pick<
+  input: Given<
     DataTableProps<Row>,
     | "rows"
     | "columns"
@@ -227,7 +243,12 @@ function rowsNamed<Row>(
 }
 
 // Stryker restore BlockStatement
-const ALIGNS: readonly unknown[] = ["start", "center", "end"];
+// As STATUSES, held to the type of a column's align
+const ALIGNS: readonly unknown[] = Object.keys({
+  start: true,
+  center: true,
+  end: true,
+} satisfies Record<NonNullable<DataTableColumn<unknown>["align"]>, true>);
 // A setting given as undefined or null counts as not given (sections 17 and 18 of the spec)
 const given = (value: unknown): boolean =>
   value !== undefined && value !== null;

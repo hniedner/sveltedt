@@ -182,11 +182,12 @@ export function createLocalSource<Row = unknown>(
   let rows = "list" in seen ? seen.list : undefined;
   let run = untrack(() => open(seen));
   // A query that is no object is held as the empty one, whose missing limit the first answer refuses (LOCAL-37)
-  let held = $state.raw(hold(isObject(query) ? query : ({} as DataTableQuery)));
+  const first = hold(isObject(query) ? query : ({} as DataTableQuery));
+  let held = $state.raw(first);
   // The answered page; none while the source has failed
   let page = $state.raw<LocalPage<Row>>();
   // The sort a reset restores: none when the initial one breaks its type, so a reset can recover (LOCAL-35)
-  const initialSort = isSortList(held.sort) ? held.sort : [];
+  const initialSort = isSortList(first.sort) ? first.sort : [];
   // Whether an answered query is the one held in value; a defined page means the held query was answered, so it is of
   // its type and the compare cannot throw
   const answered = (asked: HeldQuery): boolean =>

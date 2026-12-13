@@ -1,14 +1,14 @@
 # Notes for coding agents
 
 SvelteDT is a data table component for Svelte 5, built statement by statement: the component in `src/lib/`, a test
-site that uses it in `site/`. Its styling target is one stylesheet with prefixed tokens (docs/PRD.md); the code built
-so far still uses Tailwind 4 classes until that change.
+site that uses it in `site/`. Its styling is one stylesheet with prefixed tokens (docs/PRD.md): every class in
+`src/lib` is an `sdt-*` class.
 
 - **The rules:** [the engineering method](docs/engineering/method.md) binds every change; [the companion](docs/engineering/gates.md)
   says how each check works. Read them before planning a change.
 - **The gate:** `pnpm gate` (`pnpm run static`, then `node scripts/check-repo.ts all`). Report its last line as it
   is; `COULD NOT CHECK` is not a pass.
-- **The package name** will be `@coding_doc/sveltedt` (npm refused the bare name).
+- **The package name** is `@coding_doc/sveltedt` (npm refused the bare name).
 - **Order of work:** product requirements ([docs/PRD.md](docs/PRD.md), approved), then specs (`spec/`; a test marks
   its statement with `// @spec("ID")`, gates.md G6), then tests, then code (method section 2). Do not build
   what no requirement asks for.
