@@ -472,3 +472,196 @@ address that writes a space as `%20`, or carries a key of its own, is not rewrit
 page's next change of the query writes the address as `format` does, without those keys. `reset: false` keeps focus on
 the control the reader pressed and the page where it was scrolled. A changed search replaces the history entry, so Back
 does not step through each word typed; any other change adds one.
+
+## Keeping the column state on your server
+
+The table does not store which columns a user hid, how they ordered them or how wide they made them: it shows the
+`columnState` it is given and calls `oncolumnstate` with the next one. To keep it across visits, your application
+loads it with the first page and saves each change, the role of DataTables' `stateSave` with `stateLoadCallback` and
+`stateSaveCallback`. The connection helper takes no part, and its requests are the same whatever the table shows. The
+sort is not part of it: the helper holds the sort in its query, and "Reset table" restores the query's initial sort,
+so a saved sort restored there would become the one Reset brings back. Keep it in the address instead, as the section
+above shows.
+
+The consumer project's page `src/routes/column-state/+page.svelte` keeps each visitor's column state on its server.
+One module reads a stored state and posts the changes:
+
+<!-- quick start: consumer/src/lib/column-state.ts -->
+
+```ts
+// The column state the column-state page keeps on its server: `read` builds it from a stored value, and `saver` posts
+// each change the user makes. A stored value outlives your releases and the table shows its invalid-input alert for a
+// state of the wrong shape, so `read` takes each field only where it has its type; ids that name no column are kept,
+// as the table ignores them.
+import type { DataTableColumnState } from "@coding_doc/sveltedt";
+
+// At most as many ids as a table of yours has columns
+const MAX = 100;
+const ids = (value: unknown): string[] | undefined =>
+  Array.isArray(value) &&
+  value.length <= MAX &&
+  value.every((id) => typeof id === "string")
+    ? value
+    : undefined;
+
+export function read(stored: unknown): DataTableColumnState {
+  const { hidden, order, widths } =
+    typeof stored === "object" && stored !== null
+      ? (stored as Record<string, unknown>)
+      : {};
+  return {
+    hidden: ids(hidden) ?? [],
+    order: ids(order) ?? null,
+    // Always given, so the columns stay resizable for a first visit and for a state saved before they were
+    widths:
+      typeof widths === "object" &&
+      widths !== null &&
+      !Array.isArray(widths) &&
+      Object.keys(widths).length <= MAX
+        ? Object.fromEntries(
+            Object.entries(widths).filter(([, width]) =>
+              Number.isFinite(width),
+            ),
+          )
+        : {},
+  };
+}
+
+// Posts each state it is given, one request at a time: a state given while one is on its way waits, and a later one
+// replaces it, so a held key or a quick series of changes sends the first and the last. `keepalive` lets the post on
+// its way finish when the user leaves the page; a state still waiting is lost. A failed post is logged; the page keeps
+// showing the state.
+export function saver(): (state: DataTableColumnState) => void {
+  let sending = false;
+  let waiting: DataTableColumnState | undefined;
+  async function post(state: DataTableColumnState): Promise<void> {
+    sending = true;
+    try {
+      const answer = await fetch("/column-state/state", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(state),
+        keepalive: true,
+      });
+      if (!answer.ok)
+        console.error(`The column state was not saved: ${answer.status}.`);
+    } catch (error) {
+      console.error("The column state was not saved.", error);
+    }
+    sending = false;
+    const next = waiting;
+    waiting = undefined;
+    if (next) void post(next);
+  }
+  return (state) => {
+    if (sending) waiting = state;
+    else void post(state);
+  };
+}
+```
+
+The server load reads the visitor's saved state with the first page, so the server's HTML already shows the saved order
+and hidden columns. It passes the state through `read` even though the route stores only what `read` gave: a state your
+database holds from an earlier release, or that other code wrote, may no longer have the shape the table takes, and the
+table would show its invalid-input alert in place of the rows. The widths are set in the browser, as a strict
+content-security policy refuses them in the markup, so they apply once the page hydrates:
+
+<!-- quick start: consumer/src/routes/column-state/+page.server.ts -->
+
+```ts
+// The first page and the visitor's saved column state, both loaded on the server, so its HTML shows the saved order
+// and hidden columns. The state goes through `read`, as anything stored does.
+import type { PageServerLoad } from "./$types";
+import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
+import { read } from "../../lib/column-state.ts";
+import { firstAnswer } from "../../lib/first-answer.ts";
+import { map, query } from "../../lib/first-page.ts";
+import { newVisitor, states, VISITOR } from "../../lib/server/column-states.ts";
+
+export const load: PageServerLoad = async ({ cookies, fetch }) => {
+  let visitor = cookies.get(VISITOR);
+  if (visitor === undefined || !states.has(visitor)) {
+    visitor = newVisitor();
+    // A year. SvelteKit makes it `secure` unless the request is http://localhost (adapter-node takes every request
+    // as https unless ORIGIN says otherwise: to try the build over plain http, set ORIGIN=http://localhost:<port>).
+    // Over plain http elsewhere (http://127.0.0.1 too, in WebKit) the browser does not send it back: nothing is saved.
+    cookies.set(VISITOR, visitor, {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  }
+  return {
+    columnState: read(states.get(visitor)),
+    answer: await firstAnswer(
+      fetch,
+      createConnectionRequest({ columns: map }, query),
+    ),
+  };
+};
+```
+
+This example keeps the states in a map in memory, by a visitor cookie the load gives out, at most 1,000 of them
+([`src/lib/server/column-states.ts`](../../consumer/src/lib/server/column-states.ts)); your application keeps them in
+its database, by its signed-in user.
+
+The route the page posts each change to names the checks your own route makes:
+
+<!-- quick start: consumer/src/routes/column-state/state/+server.ts -->
+
+```ts
+// The route the column-state page posts each change of its column state to. It changes data, so your application's
+// own checks come first: the signed-in user from your authentication, where this example takes the visitor's cookie,
+// and a defence against cross-site requests. A page of another site can post a form or plain text without asking,
+// which SvelteKit's origin check (`csrf`, on by default) refuses; it can post JSON only after a CORS preflight, which
+// this app does not answer, so the route takes JSON only. If your app allows credentialed CORS requests from other
+// origins, add a CSRF token.
+import { error } from "@sveltejs/kit";
+import type { RequestHandler } from "./$types";
+import { read } from "../../../lib/column-state.ts";
+import { states, VISITOR } from "../../../lib/server/column-states.ts";
+
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+export const POST: RequestHandler = async ({ cookies, request }) => {
+  if (request.headers.get("content-type") !== "application/json")
+    error(415, "Send the column state as JSON.");
+  // The body's declared length, before it is read: 16,000 bytes hold the state of 100 columns whose ids
+  // have up to 40 characters. A body sent without
+  // one (chunked) is refused too.
+  const length = request.headers.get("content-length");
+  if (length === null || !(Number(length) <= 16000))
+    error(413, "The column state is too large.");
+  // Only a visitor the page's load gave out
+  const visitor = cookies.get(VISITOR);
+  if (visitor === undefined || !states.has(visitor))
+    error(401, "Open the page first.");
+  // Stored as `read` gives it, so a body of the wrong shape stores the default
+  states.set(visitor, read(parse(await request.text())));
+  return new Response(null, { status: 204 });
+};
+```
+
+The page ([`src/routes/column-state/+page.svelte`](../../consumer/src/routes/column-state/+page.svelte)) is the
+first-page page with `columnState` from the load, held in `$state.raw`, and an `oncolumnstate` that sets it at once and
+then gives it to `saver`.
+
+Compared with DataTables' `stateSave`:
+
+- The state is saved on each change the user makes, not on every draw, so paging and sorting send no saves.
+- It is loaded with the page, not before the table draws in the browser, so nothing waits: the order and the hidden
+  columns are in the server's HTML, and only the widths apply once the page hydrates.
+- The widths are kept too; DataTables' own state keeps none.
+- A state saved before you added or removed a column still applies: ids that name no column change nothing, and the
+  columns it does not name follow the named ones, in their given order. Nothing expires; DataTables drops a state
+  older than `stateDuration`.
+- A failed save is logged, and the page keeps showing the state until it is reloaded.
+- With the page open in two tabs, the last change saved wins.
+- `keepalive` lets the save on its way finish when the user leaves the page; a change still waiting behind it is lost.
