@@ -516,7 +516,10 @@ interface PwTest {
   projectName: string;
   status: string;
   annotations?: { type: string }[];
-  results: { error?: { message?: string } }[];
+  results: {
+    error?: { message?: string };
+    attachments?: { path?: string }[];
+  }[];
 }
 interface PwSuite {
   file: string;
@@ -631,8 +634,15 @@ const pwBad = ([file, title, t]: PwRow): string[] => {
     return [`${head}: marked test.fail`];
   if (t.status === "expected") return [];
   if (t.status === "skipped") return [`${head}: skipped`];
-  const why = tail(t.results.at(-1)?.error?.message ?? t.status);
-  return [`${head}: ${why.slice(0, 3).join(" / ")}`];
+  const last = t.results.at(-1);
+  const why = tail(last?.error?.message ?? t.status)
+    .slice(0, 3)
+    .join(" / ");
+  // The folder that keeps a failed test's trace and error context (retain-on-failure): its full reason and its page
+  const kept = last?.attachments?.find((a) => a.path)?.path;
+  return [
+    kept ? `${head}: ${why} (kept in ${dirname(kept)}/)` : `${head}: ${why}`,
+  ];
 };
 
 /**
