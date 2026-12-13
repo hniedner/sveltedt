@@ -200,7 +200,7 @@
   // (COL-52)
   const dragFrom = $derived(
     // Equivalent: with no drag, findIndex finds no column (`drag?.id` is undefined, and `?.` is for the types) and no
-    // mark reads the index (a landing needs a drag)
+    // mark reads the index (a landing needs a drag); the condition made true is killed by the start mark's row
     // Stryker disable next-line ConditionalExpression,OptionalChaining,UnaryOperator: see above
     drag === null ? -1 : columns.findIndex((column) => column.id === drag?.id),
   );

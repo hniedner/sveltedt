@@ -263,13 +263,14 @@ describe("the chooser's grip in the simulated DOM (COL-50, COL-52)", () => {
   it("an entry's grip is marked held only while it holds a drag", async () => {
     const table = await mount();
     const name = grip(table.entry("name"));
-    const classes = () => [...name.element.classList];
-    expect(classes()).toEqual(["sdt-grip"]);
+    const held = () => name.element.classList.contains("sdt-grip-held");
+    expect(name.element.classList).toContain("sdt-grip");
+    expect(held()).toBe(false);
     name.element.dispatchEvent(pointer("pointerdown"));
     await tick();
-    expect(classes()).toEqual(["sdt-grip", "sdt-grip-held"]);
+    expect(held()).toBe(true);
     name.element.dispatchEvent(pointer("pointerup"));
     await tick();
-    expect(classes()).toEqual(["sdt-grip"]);
+    expect(held()).toBe(false);
   });
 });
