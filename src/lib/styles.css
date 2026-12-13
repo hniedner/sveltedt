@@ -843,7 +843,7 @@
    the dimming of the chooser's buttons that cannot act (COL-43); with keyboard focus at full, so its focus outline
    stays whole */
 /* @spec("SEL-17") */
-.sdt-box > input:where([aria-disabled="true"]:not(:focus-visible)) {
+.sdt-box > :where(input[aria-disabled="true"]:not(:focus-visible)) {
   opacity: 0.5;
 }
 
