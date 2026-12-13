@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { createLocalQuery } from "./query.ts";
+import { createLocalQuery, isQueryRefusal } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
 
@@ -515,5 +515,119 @@ describe("LOCAL-60", () => {
     item.value = () => "yyy";
     expect(run({ search: "zzz", limit: 10 }).total).toBe(25);
     expect(run({ search: "yyy", limit: 10 }).total).toBe(0);
+  });
+});
+
+// @spec("LOCAL-64")
+describe("LOCAL-64", () => {
+  const text = { kind: "text", text: "x" };
+  const word = "x".repeat(40_000);
+  const sortOf = (id: string) => ({ sort: [{ id, direction: "asc" }] });
+  // One query of each family of LOCAL-04's and LOCAL-05's tables (their messages are proven there), LOCAL-27's and
+  // LOCAL-46's
+  const refused: [string, unknown][] = [
+    ["a bad offset (LOCAL-04)", { offset: -1, limit: 10 }],
+    ["a bad limit (LOCAL-04)", { limit: 0 }],
+    ["a sort that is a text (LOCAL-04)", { sort: "id", limit: 10 }],
+    [
+      "a bad sort direction (LOCAL-04)",
+      { sort: [{ id: "id", direction: "up" }] },
+    ],
+    ["filters that are a list (LOCAL-04)", { filters: [], limit: 10 }],
+    ["a search that is a number (LOCAL-04)", { search: 3, limit: 10 }],
+    ["a query that is null (LOCAL-04)", null],
+    [
+      "a sort on an id the map lacks (LOCAL-05)",
+      { ...sortOf("city"), limit: 10 },
+    ],
+    [
+      "a filter on an id the map lacks (LOCAL-05)",
+      { filters: { city: text }, limit: 10 },
+    ],
+    [
+      "a sort on a 65-character id (LOCAL-05)",
+      { ...sortOf("x".repeat(65)), limit: 10 },
+    ],
+    [
+      "the filter state { kind: 'x' } (LOCAL-27)",
+      { filters: { id: { kind: "x" } }, limit: 10 },
+    ],
+    ["a search word too long to match (LOCAL-46)", { search: word, limit: 10 }],
+  ];
+  it.each(refused)("%s has the name QueryRefusal", (_row, q) => {
+    const run = createLocalQuery<Row>(options());
+    const error = refusal(() => run(bad<DataTableQuery>(q)));
+    expect(error.name).toBe("QueryRefusal");
+    expect(isQueryRefusal(error)).toBe(true);
+  });
+
+  it("keeps a refusal an Error that reads QueryRefusal in its text and stack and lists no own key", () => {
+    const run = createLocalQuery<Row>(options());
+    const error = refusal(() => run({ limit: 0 }));
+    expect(String(error).startsWith("QueryRefusal: ")).toBe(true);
+    expect(error.stack?.split("\n")[0]).toMatch(/^QueryRefusal: /);
+    expect(Object.keys(error)).toEqual([]);
+    expect(JSON.stringify(error)).toBe("{}");
+  });
+
+  const V = [
+    { id: "r0", v: 1 },
+    { id: "r1", v: 2 },
+  ];
+  const cause = new Error("boom");
+  const throws = (): never => {
+    throw cause;
+  };
+  const faults: [string, () => unknown][] = [
+    ["rows null (LOCAL-06)", () => createLocalQuery(options({ rows: null }))],
+    [
+      "columns { id: 5 } (LOCAL-06)",
+      () => createLocalQuery(options({ columns: { id: 5 } })),
+    ],
+    ["locale 'x' (LOCAL-06)", () => createLocalQuery(options({ locale: "x" }))],
+    [
+      "a sort by a column whose value gives {} (LOCAL-10)",
+      () =>
+        createLocalQuery(
+          options({ rows: V, columns: { v: { value: () => ({}) } } }),
+        )({ ...sortOf("v"), limit: 10 }),
+    ],
+    [
+      "a search over a column whose value gives {}",
+      () =>
+        createLocalQuery(
+          options({ rows: V, columns: { v: { value: () => ({}) } } }),
+        )({ search: "r", limit: 10 }),
+    ],
+    [
+      "a search over a column whose filterValue gives 5",
+      () =>
+        createLocalQuery(
+          options({ rows: V, columns: { v: { filterValue: () => 5 } } }),
+        )({ search: "r", limit: 10 }),
+    ],
+    [
+      "a sort by a column whose value throws, with its cause (LOCAL-28)",
+      () =>
+        createLocalQuery(
+          options({ rows: V, columns: { v: { value: throws } } }),
+        )({ ...sortOf("v"), limit: 10 }),
+    ],
+  ];
+  it.each(faults)("%s keeps the name Error", (row, call) => {
+    const error = refusal(call);
+    expect(error.name).toBe("Error");
+    expect(isQueryRefusal(error)).toBe(false);
+    if (row.includes("throws")) expect(error.cause).toBe(cause);
+  });
+
+  it.each([
+    ["null", null, false],
+    ["undefined", undefined, false],
+    ["the text 'QueryRefusal'", "QueryRefusal", false],
+    ["new Error('x')", new Error("x"), false],
+    ["{ name: 'QueryRefusal' }", { name: "QueryRefusal" }, true],
+  ])("isQueryRefusal(%s)", (_label, value, expected) => {
+    expect(isQueryRefusal(value)).toBe(expected);
   });
 });

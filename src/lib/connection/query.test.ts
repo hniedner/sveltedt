@@ -868,3 +868,19 @@ describe("CONN-54", () => {
     target.remove();
   });
 });
+
+// @spec("CONN-59")
+describe("CONN-59", () => {
+  it("gives onerror a QueryRefusal for a written query whose sort is 'id'", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.query = {
+      sort: "id",
+      limit: 10,
+    } as unknown as DataTableQuery;
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect((probe.onerror.mock.calls[0]?.[0] as Error).name).toBe(
+      "QueryRefusal",
+    );
+  });
+});
