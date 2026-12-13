@@ -750,23 +750,26 @@ cells of 1 to 7 April 2026 through `cellClass`.
 
 **FULL-13** The full page MUST pass a `criteria` snippet holding the select "Dates", with the options "All of April"
 (chosen at load), "1 to 15 April" and "16 to 30 April", and MUST give its table only the rows of the second fixed list
-whose date falls in the option chosen; "Reset table" MUST choose "All of April" again.
-- Examples (the test runs every row from a freshly loaded `/full.html`; "the rows" are the body rows shown, by id,
-  and the line the pager's information line):
+whose date falls in the option chosen, from the first page on each change; "Reset table" MUST choose "All of April"
+again.
+- Examples (the test runs every row from a freshly loaded `/full.html`, or the URL the row names; "the rows" are the
+  body rows shown, by id, and the line the pager's information line):
 
   | Then | The page shows |
   |---|---|
   | nothing | "All of April" chosen; the rows r1 to r30; the line "Showing 1 to 30 of 30 rows" |
   | "1 to 15 April" | the rows r1, r2, r5, r6, r9, r10, r13, r14, r18, r19, r22, r23, r26, r27, r30; the line "Showing 1 to 15 of 15 rows" |
-  | "16 to 30 April" | the other 15 rows, r3 first |
-  | "1 to 15 April", then Name's text filter "Oak" | the rows r14, r23 |
+  | "16 to 30 April" | the other 15 rows, r3 first; the line "Showing 1 to 15 of 15 rows" |
+  | "1 to 15 April", then Name's text filter "Oak" | the rows r14, r23; the line "Showing 1 to 2 of 2 rows (filtered from 15 total rows)" |
   | "1 to 15 April", then "Reset table" | "All of April" chosen; the rows r1 to r30 |
+  | `/full.html?pageSize=3`, the next page twice, then "1 to 15 April" | the rows r1, r2, r5; the line "Showing 1 to 3 of 15 rows" |
 
-  The line counts no filtered total for the criterion: the table knows only its own search and filters, and the rows
-  the page gives it are its whole list (STATE-03's reason).
+  The line's totals are those of the rows the page gives the table: the table knows only its own search and filters
+  (STATE-30's reason), so the criterion adds no "filtered from" of its own.
 - Reason: PRD-W6 asks for the `criteria` snippet; a range of dates is the application's own criterion (DEP-26: a range
-  goes through the application's criteria), and "Reset table" brings the table back to its first view, so the page
-  clears its own criterion with it.
+  goes through the application's criteria). A new criterion starts at the first page, as the table's own sort,
+  filters and search do; "Reset table" brings the table back to its first view, so the page clears its own criterion
+  with it.
 - Layer: real browser.
 - Traces: PRD-W6.
 

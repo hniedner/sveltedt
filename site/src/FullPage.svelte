@@ -84,14 +84,26 @@
   ];
   // The page's own criterion (FULL-13): a range of dates, applied to the list before the table's sort, filters,
   // search and pages; the table knows only its own, so its information line counts no filtered total for it
-  const RANGES = {
-    all: { label: "All of April", from: "2026-04-01", to: "2026-04-30" },
+  const RANGES: Record<
+    "all" | "first" | "second",
+    { label: string; from?: string; to?: string }
+  > = {
+    all: { label: "All of April" },
     first: { label: "1 to 15 April", from: "2026-04-01", to: "2026-04-15" },
     second: { label: "16 to 30 April", from: "2026-04-16", to: "2026-04-30" },
   };
   let dates = $state<keyof typeof RANGES>("all");
-  const inRange = (row: FullRow): boolean =>
-    row.date >= RANGES[dates].from && row.date <= RANGES[dates].to;
+  const inRange = ({ date }: FullRow): boolean => {
+    const { from, to } = RANGES[dates];
+    return (
+      from === undefined || to === undefined || (from <= date && date <= to)
+    );
+  };
+  // A new criterion starts at the first page, as the table's own sort, filters and search do
+  function choose(next: keyof typeof RANGES): void {
+    source.query = { ...source.query, offset: 0 };
+    dates = next;
+  }
   // The initial query is read once, at creation: the page's props come from the URL and do not change after the mount
   const source = createLocalSource<FullRow>({
     rows: () => (empty ? [] : fullList.filter(inRange)),
@@ -184,7 +196,7 @@
     <select
       value={dates}
       onchange={(event) =>
-        (dates = event.currentTarget.value as keyof typeof RANGES)}
+        choose(event.currentTarget.value as keyof typeof RANGES)}
       class="h-7 border px-1"
     >
       {#each Object.entries(RANGES) as [value, { label }] (value)}

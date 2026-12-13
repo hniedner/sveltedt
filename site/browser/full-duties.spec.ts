@@ -222,13 +222,18 @@ test.describe("FULL-13, the criteria snippet's select Dates gives the table only
     );
   });
 
-  test("16 to 30 April: the other 15 rows, r3 first", async ({ page }) => {
+  test("16 to 30 April: the other 15 rows, r3 first, Showing 1 to 15 of 15 rows", async ({
+    page,
+  }) => {
     await page.goto("/full.html");
     await dates(page).selectOption({ label: "16 to 30 April" });
     await expectRows(page, SECOND_HALF);
+    await expect(page.getByRole("navigation")).toContainText(
+      "Showing 1 to 15 of 15 rows",
+    );
   });
 
-  test("1 to 15 April, then Name's text filter Oak: r14 and r23", async ({
+  test("1 to 15 April, then Name's text filter Oak: r14 and r23, filtered from 15", async ({
     page,
   }) => {
     await page.goto("/full.html");
@@ -240,6 +245,9 @@ test.describe("FULL-13, the criteria snippet's select Dates gives the table only
     await page.getByLabel("Filter Name text").fill("Oak");
     await page.keyboard.press("Escape");
     await expectRows(page, ["r14", "r23"]);
+    await expect(page.getByRole("navigation")).toContainText(
+      "Showing 1 to 2 of 2 rows (filtered from 15 total rows)",
+    );
   });
 
   test("1 to 15 April, then Reset table: All of April chosen, r1 to r30", async ({
@@ -253,6 +261,22 @@ test.describe("FULL-13, the criteria snippet's select Dates gives the table only
       "All of April",
     );
     await expectRows(page, ALL_IDS);
+  });
+
+  test("pageSize=3, the next page twice, then 1 to 15 April: the first page, r1, r2, r5", async ({
+    page,
+  }) => {
+    await page.goto("/full.html?pageSize=3");
+    const next = page.getByRole("button", { name: "Next page", exact: true });
+    await next.click();
+    await expectRows(page, ["r4", "r5", "r6"]);
+    await next.click();
+    await expectRows(page, ["r7", "r8", "r9"]);
+    await dates(page).selectOption({ label: "1 to 15 April" });
+    await expectRows(page, ["r1", "r2", "r5"]);
+    await expect(page.getByRole("navigation")).toContainText(
+      "Showing 1 to 3 of 15 rows",
+    );
   });
 });
 
@@ -275,6 +299,7 @@ test.describe("FULL-14, the actions snippet's button Clear selection clears ever
   }) => {
     await page.goto("/full.html?pageSize=3");
     await press(page, "r1");
+    await expectSelected(page, ["r1"]);
     await page.getByRole("button", { name: "Next page", exact: true }).click();
     await press(page, "r4");
     await expectSelected(page, ["r4"]);
