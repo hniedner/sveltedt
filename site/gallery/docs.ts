@@ -2,7 +2,7 @@
 // of the gallery's folder, its links rewritten to the pages or to GitHub at the build's commit, its code highlighted by
 // highlight.ts. The pages are plain files: no client chunk, no inline script or style.
 import { spawnSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import MarkdownIt from "markdown-it";
 import type { Token } from "markdown-it";
@@ -43,8 +43,11 @@ export const pageOf = (doc: string): string =>
     .replace(/(^|\/)README\.md$/, "$1index.md")
     .replace(/\.md$/, ".html");
 
-const relativeTo = (page: string, path: string): string =>
-  posix.relative(posix.dirname(page), path);
+// A relative path that would read as a scheme (`javascript:x`) keeps `./` in front
+const relativeTo = (page: string, path: string): string => {
+  const link = posix.relative(posix.dirname(page), path);
+  return ABSOLUTE.test(link) ? `./${link}` : link;
+};
 
 const decoded = (text: string): string => {
   try {
@@ -76,6 +79,10 @@ interface Build {
   readonly root: string;
   readonly commit: string;
   readonly tracked: ReadonlySet<string>;
+  // The folders that hold a tracked file, as REF-04 counts a folder
+  readonly folders: ReadonlySet<string>;
+  // Each copied image's repository path, by its file in the gallery folder
+  readonly images: Map<string, string>;
   readonly pages: ReadonlyMap<string, string>;
   readonly out: Map<string, string | Buffer>;
 }
@@ -105,11 +112,16 @@ function linkTarget(href: string, doc: string, build: Build): string {
   const repoPath = posix.normalize(decoded(named)).replace(/\/$/, "");
   const target = build.pages.get(repoPath);
   if (target !== undefined) return relativeTo(page, target) + fragment;
-  const folder = statSync(join(build.root, repoPath), {
-    throwIfNoEntry: false,
-  })?.isDirectory();
+  const folder = build.folders.has(repoPath);
   const where = repoPath === "." ? "" : encodeURI(repoPath);
   return `${REPO}${folder ? "tree" : "blob"}/${build.commit}/${where}${fragment}`;
+}
+
+// A tracked file's bytes; a symbolic link git tracks would publish whatever it points at
+function readTracked(root: string, path: string): Buffer {
+  if (lstatSync(join(root, path)).isSymbolicLink())
+    throw new Error(`${path} is a symbolic link`);
+  return readFileSync(join(root, path));
 }
 
 // A relative image is copied beside the pages, if git tracks it; one from elsewhere is marked to show its alt text
@@ -122,9 +134,17 @@ function imageSource(token: Token, doc: string, build: Build): void {
   const path = posix.normalize(posix.join(posix.dirname(doc), decoded(src)));
   if (!build.tracked.has(path))
     throw new Error(`${doc}: the image ${src} is not a file git tracks`);
+  // A raster image only: an SVG or a page opened at its own address runs its scripts outside the pages' policy
+  if (!/\.(?:png|jpe?g|gif|webp|avif)$/i.test(path))
+    throw new Error(
+      `${doc}: the image ${src} is not a PNG, JPEG, GIF, WebP or AVIF file`,
+    );
   const file = sitePath(path);
-  if (!build.out.has(file))
-    build.out.set(file, readFileSync(join(build.root, path)));
+  const other = build.images.get(file);
+  if (other !== undefined && other !== path)
+    throw new Error(`${other} and ${path} both make ${file}`);
+  build.images.set(file, path);
+  build.out.set(file, readTracked(build.root, path));
   token.attrSet("src", relativeTo(pageOf(doc), file));
 }
 
@@ -217,10 +237,24 @@ export async function renderDocs(
     owners.set(page, doc);
     pages.set(doc, page);
   }
+  if (!owners.has("docs/index.html"))
+    throw new Error(
+      "no README.md among the tracked files of the documents' root",
+    );
+  const folders = new Set(
+    tracked.flatMap((f) =>
+      f
+        .split("/")
+        .slice(0, -1)
+        .map((_, i, parts) => parts.slice(0, i + 1).join("/")),
+    ),
+  );
   const build: Build = {
     root,
     commit,
     tracked: new Set(tracked),
+    folders: new Set([".", ...folders]),
+    images: new Map(),
     pages,
     out: new Map(),
   };
@@ -228,7 +262,7 @@ export async function renderDocs(
   // The code surface's rule, which a page of plain fences needs too, and each fence's token classes, once each
   const css = new Set((await highlightText("", "css")).css.split("\n"));
   for (const doc of docs) {
-    const tokens = md.parse(readFileSync(join(root, doc), "utf8"), {});
+    const tokens = md.parse(String(readTracked(root, doc)), {});
     for (const sheet of await prepare(tokens, doc, build))
       for (const rule of sheet.split("\n")) if (rule) css.add(rule);
     const body = md.renderer.render(tokens, md.options, {});
@@ -244,7 +278,9 @@ export async function renderDocs(
 function git(root: string, ...args: string[]): string {
   const r = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
   if (r.status !== 0)
-    throw new Error(`git ${args.join(" ")} failed in ${root}: ${r.stderr}`);
+    throw new Error(
+      `git ${args.join(" ")} failed in ${root}: ${r.error?.message ?? r.stderr}`,
+    );
   return r.stdout;
 }
 
@@ -254,7 +290,7 @@ export const docs = (): Plugin => ({
   apply: "build",
   async generateBundle() {
     const root =
-      process.env.SDT_SITE_DOCS ?? join(import.meta.dirname, "..", "..");
+      process.env.SDT_SITE_DOCS || join(import.meta.dirname, "..", "..");
     const files = await renderDocs(
       root,
       git(root, "ls-files", "-z").split("\0").filter(Boolean),

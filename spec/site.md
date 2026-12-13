@@ -2113,7 +2113,7 @@ relative images beside the pages and its images from elsewhere shown as their al
   | `docs/api/README.md` | `docs/api/index.html` |
   | `docs/guides/own-server.md`, `connect-a-server.md`, `local-rows.md`, `migrate-from-datatables.md` | each `docs/guides/<name>.html` |
   | `docs/departures.md`, `docs/styling.md` | `docs/departures.html`, `docs/styling.html` |
-  | `docs/PRD.md`, `docs/release-summary.md` | no page |
+  | `docs/PRD.md`, `docs/release-summary.md`, `docs/datatables-index.md`, `docs/engineering/method.md` | no page |
   | fixture: a line `<!-- quick start: begin -->`, and `x <!-- note --> y` in a paragraph | nothing shown for either comment |
   | fixture: `<!-- note -->` inside a code fence | shown as written |
   | fixture: `<script>alert(1)</script>` on lines of its own | the text shown, no `script` element |
@@ -2122,7 +2122,9 @@ relative images beside the pages and its images from elsewhere shown as their al
   | fixture: `![table](images/t.png)` and `[![badge](https://img.shields.io/x.svg)](https://example.org/)` | an `img` naming the copied `images/t.png`; the link's text "badge", no `img` |
   | fixture: a table column aligned right | its cells carry no `style` attribute |
   | fixture: `![x](../x.png)` naming a file git does not track | the build fails, naming the file |
-  | fixture: `SECURITY.md` and `docs/SECURITY.md` | the build fails, naming both |
+  | fixture: `SECURITY.md` and `docs/SECURITY.md`; or images `img/a.png` and `docs/img/a.png` | the build fails, naming both |
+  | fixture: an image `x.svg`, or `x.png` that git tracks as a symbolic link | the build fails, naming it |
+  | fixture: no `README.md` | the build fails |
 
   - Break that turns it red: the published set built from `docs/guides/` only (README's row has no page).
   - Break that turns it red: markdown-it's `html` option on with only `html_block` escaped (the `img` row).
@@ -2135,13 +2137,16 @@ relative images beside the pages and its images from elsewhere shown as their al
 elsewhere, never to the site's own address; a link to a file on GitHub (`https://github.com/hniedner/sveltedt/blob/`
 or `tree/`) MUST name the build's commit and a path that is not a published document, except the page's own link
 "Source of this page" in its footer; every image MUST be a file of the gallery folder.
-- Examples (the test runs every row; the canaries are planted in a copy of the built folder and must be found):
+- Examples (the test runs every row; the canaries are planted in a copy of the built folder and must be found; the
+  fixture row builds the documents of a temporary folder at the commit `<commit>`):
 
   | The link, or the canary | Result |
   |---|---|
   | each `a href` and `img src` of each page as built | passes |
   | `<a href="https://example.org/">` | passes (another site) |
   | `<a href="https://github.com/hniedner/sveltedt/issues/1">` | passes (a page of GitHub, not a file) |
+  | `<a href="mailto:a@example.org">` | found: not a web link |
+  | fixture: README's links `docs/b.md#x`, `LICENSE`, `src/`, `https://github.com/hniedner/sveltedt/blob/main/LICENSE`, `https://hniedner.github.io/sveltedt/staff.html` and `https://hniedner.github.io/sveltedt/docs/javascript:alert(1)` | `b.html#x`; GitHub `blob/<commit>/LICENSE`, `tree/<commit>/src`, `blob/<commit>/LICENSE`; `../staff.html`; `./javascript:alert(1)` |
   | `<a href="styling.md">` | found: a Markdown file, not a page |
   | `<a href="styling.html#no-such-heading">` | found: no such id on the page |
   | `<a href="https://github.com/hniedner/sveltedt/blob/main/src/lib/index.ts">` | found: not the build's commit |
@@ -2152,7 +2157,7 @@ or `tree/`) MUST name the build's commit and a path that is not a published docu
   - Break that turns it red: links to `.md` files left as written (the first canary's kind, on the real pages).
 - Reason: a reader follows a link to a page of the same release, or to the source at the commit the pages were built
   from, never to a file that moved since; the strict policy blocks an image from elsewhere.
-- Layer: static check (vitest, Node, over the real build folder).
+- Layer: static check (vitest, Node, over the real build folder and a fixture build).
 - Traces: PRD-W10, PRD-S1.
 
 **SITEDOC-03** The entry page and the documentation pages MUST link to each other, and a documentation page MUST

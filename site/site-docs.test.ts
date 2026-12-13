@@ -10,6 +10,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -100,12 +101,14 @@ describe("SITEDOC-01: one page per published document, titled, its HTML as text"
     expect(title("docs/SECURITY.html")).toBe(`Security policy${SUFFIX}`);
   });
 
-  it.each(["docs/PRD.html", "docs/release-summary.html"])(
-    "builds no page %s",
-    (page) => {
-      expect(existsSync(join(GALLERY, page))).toBe(false);
-    },
-  );
+  it.each([
+    "docs/PRD.html",
+    "docs/release-summary.html",
+    "docs/datatables-index.html",
+    "docs/engineering/method.html",
+  ])("builds no page %s", (page) => {
+    expect(existsSync(join(GALLERY, page))).toBe(false);
+  });
 
   it("builds a page for every published document of the repository", () => {
     const docs = publishedDocuments(git("ls-files", "-z").split("\0"));
@@ -201,6 +204,38 @@ describe("SITEDOC-01: one page per published document, titled, its HTML as text"
         "docs/SECURITY.md": "# S\n",
       }),
     ).rejects.toThrow(/SECURITY\.md.*docs\/SECURITY\.md/);
+  });
+
+  it("fails on two images with one file, naming both", async () => {
+    await expect(
+      built({
+        "README.md": "# T\n\n![a](img/a.png) ![b](docs/img/a.png)\n",
+        "img/a.png": "a",
+        "docs/img/a.png": "b",
+      }),
+    ).rejects.toThrow(/img\/a\.png.*docs\/img\/a\.png/);
+  });
+
+  it("fails on an image that is not a raster file, naming it", async () => {
+    await expect(
+      built({ "README.md": "# T\n\n![x](x.svg)\n", "x.svg": "<svg/>" }),
+    ).rejects.toThrow(/x\.svg/);
+  });
+
+  it("fails on an image git tracks as a symbolic link, naming it", async () => {
+    const root = scratch();
+    writeFileSync(join(root, "README.md"), "# T\n\n![x](x.png)\n");
+    writeFileSync(join(root, "secret"), "s");
+    symlinkSync(join(root, "secret"), join(root, "x.png"));
+    await expect(
+      renderDocs(root, ["README.md", "x.png"], "0123abc"),
+    ).rejects.toThrow(/x\.png is a symbolic link/);
+  });
+
+  it("fails without README.md", async () => {
+    await expect(built({ "SECURITY.md": "# S\n" })).rejects.toThrow(
+      /no README\.md/,
+    );
   });
 });
 
@@ -308,10 +343,36 @@ describe("SITEDOC-02: every link resolves on the site or leads elsewhere, GitHub
   }
 
   it("each link and image of each page as built passes (otherwise: could not check)", () => {
-    expect(index, "could not check: no docs/index.html").not.toBe("");
+    expect(index, "could not check: no docs/index.html").toContain("</body>");
     const { found, read } = linkFindings(GALLERY, commit, published);
     expect(read).toBeGreaterThan(100);
     expect(found).toEqual([]);
+  });
+
+  it("rewrites a document's links to the pages, to GitHub at the commit, or keeps them relative", async () => {
+    const out = await built({
+      "README.md": [
+        "# T",
+        "",
+        "[a](docs/b.md#x) [l](LICENSE) [f](src/) [m](https://github.com/hniedner/sveltedt/blob/main/LICENSE)",
+        "[s](https://hniedner.github.io/sveltedt/staff.html) [j](https://hniedner.github.io/sveltedt/docs/javascript:alert(1))",
+        "",
+      ].join("\n"),
+      "docs/b.md": "# B\n",
+      LICENSE: "",
+      "src/a.ts": "",
+    });
+    const hrefs = [
+      ...parse(String(out.get("docs/index.html"))).querySelectorAll("main a"),
+    ].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual([
+      "b.html#x",
+      `${REPO}blob/0123abc/LICENSE`,
+      `${REPO}tree/0123abc/src`,
+      `${REPO}blob/0123abc/LICENSE`,
+      "../staff.html",
+      "./javascript:alert(1)",
+    ]);
   });
 
   it.each([
@@ -334,6 +395,10 @@ describe("SITEDOC-02: every link resolves on the site or leads elsewhere, GitHub
     [
       `<a href="${REPO}blob/${commit}/docs/styling.md">x</a>`,
       `${REPO}blob/${commit}/docs/styling.md: a published document on GitHub`,
+    ],
+    [
+      '<a href="mailto:a@example.org">x</a>',
+      "mailto:a@example.org: not a web link",
     ],
     [
       '<img src="https://img.shields.io/x.svg" alt="x">',
