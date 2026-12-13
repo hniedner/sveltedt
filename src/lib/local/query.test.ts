@@ -275,7 +275,14 @@ describe("LOCAL-63", () => {
   const ids: [string, string, string, string][] = [
     ["64 x", "x".repeat(64), JSON.stringify("x".repeat(64)), "an id of"],
     ["65 x", "x".repeat(65), "an id of 65 characters", "x".repeat(65)],
+    [
+      "33 astral",
+      "\u{1F600}".repeat(33),
+      "an id of 66 characters",
+      "\u{1F600}",
+    ],
     ["U+2028", "a\u2028b", '"a\\u2028b"', "\u2028"],
+    ["U+2029", "a\u2029b", '"a\\u2029b"', "\u2029"],
     ["U+202E", "\u202Eevil", '"\\u202eevil"', "\u202E"],
     ["U+0085", "x\u0085y", '"x\\u0085y"', "\u0085"],
     ["U+FEFF", "\uFEFFid", '"\\ufeffid"', "\uFEFF"],
@@ -293,6 +300,33 @@ describe("LOCAL-63", () => {
       expect(message).not.toContain(raw);
     },
   );
+
+  // The id of each other message that names a column id, through the map entry that gives it
+  const K = "a\u2028b";
+  const sortK = { sort: [{ id: K, direction: "asc" }], limit: 10 };
+  const searchR = { search: "r", limit: 10 };
+  const throws = () => {
+    throw new Error("x");
+  };
+  const sites: [
+    string,
+    Record<string, unknown>,
+    Record<string, unknown> | undefined,
+  ][] = [
+    ["an entry field of the wrong kind", { value: 5 }, undefined],
+    ["a value that throws", { value: throws }, sortK],
+    ["a value the order cannot read", { value: () => ({}) }, sortK],
+    ["a filterValue that returns no text", { filterValue: () => 5 }, searchR],
+    ["a value the search cannot read", { value: () => ({}) }, searchR],
+  ];
+  it.each(sites)("names the id of %s by the one rule", (_, entry, q) => {
+    const message = refusal(() => {
+      const run = createLocalQuery<Row>(options({ columns: { [K]: entry } }));
+      if (q !== undefined) run(bad<DataTableQuery>(q));
+    }).message;
+    expect(message).toContain('"a\\u2028b"');
+    expect(message).not.toContain("\u2028");
+  });
 
   it("names a filter id the map does not hold by the one rule", () => {
     const run = createLocalQuery<Row>(options());

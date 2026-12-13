@@ -241,7 +241,8 @@ The column map: an entry for each column id, read by `createLocalQuery` and `cre
 Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
 page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
 sort or filter on a column id the map lacks, throws an `Error` that names it: an id of more than 64 characters by
-its length alone, any other with its control, format and separator characters escaped (`\u2028`).
+its length alone, any other with its control, format and separator characters escaped (`\u2028`). The message is
+plain text, to escape as any text where a page shows it.
 
 Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
 into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a

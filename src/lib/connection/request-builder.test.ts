@@ -208,7 +208,14 @@ describe("CONN-58", () => {
   const ids: [string, string, string, string][] = [
     ["64 x", "x".repeat(64), JSON.stringify("x".repeat(64)), "an id of"],
     ["65 x", "x".repeat(65), "an id of 65 characters", "x".repeat(65)],
+    [
+      "33 astral",
+      "\u{1F600}".repeat(33),
+      "an id of 66 characters",
+      "\u{1F600}",
+    ],
     ["U+2028", "a\u2028b", '"a\\u2028b"', "\u2028"],
+    ["U+2029", "a\u2029b", '"a\\u2029b"', "\u2029"],
     ["U+202E", "\u202Eevil", '"\\u202eevil"', "\u202E"],
     ["U+0085", "x\u0085y", '"x\\u0085y"', "\u0085"],
     ["U+FEFF", "\uFEFFid", '"\\ufeffid"', "\uFEFF"],

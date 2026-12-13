@@ -172,7 +172,9 @@ from the query or from the map.
   |---|---|
   | `'x'.repeat(64)` | the 64 `x` in double quotes |
   | `'x'.repeat(65)` | "an id of 65 characters" |
+  | `'\u{1F600}'.repeat(33)` | "an id of 66 characters" (UTF-16 units, not characters) |
   | `'a\u2028b'` | `"a\u2028b"`, the escape as six characters, no U+2028 in the message |
+  | `'a\u2029b'` | `"a\u2029b"` |
   | `'\u202Eevil'` | `"\u202eevil"` |
   | `'x\u0085y'` | `"x\u0085y"` |
   | `'\uFEFFid'` | `"\ufeffid"` |
@@ -180,8 +182,10 @@ from the query or from the map.
   | `'q"\\'` | `"q\"\\"`, as JSON writes it |
 
   The rule holds for the other messages too: the third id as a filter's column id the map does not hold; as the id of
-  a map entry that is not an object (`{ ['a\u2028b']: 5 }`); and as a filter's column id the map holds whose state has
-  neither shape (`{ kind: 'x' }`): each message holds `"a\u2028b"` with the escape, no U+2028.
+  a map entry that is not an object (`{ ['a\u2028b']: 5 }`); as a filter's column id the map holds whose state has
+  neither shape (`{ kind: 'x' }`); and as the id of a map entry whose `value` is `5`, whose `value` throws (sorted by
+  it), whose `value` gives `{}` (sorted by it, and searched for `r`), or whose `filterValue` gives `5` (searched for
+  `r`): each message holds `"a\u2028b"` with the escape, no U+2028.
 - Reason: the id may be the client's text, and a server may log or return the message (LOCAL-05). A line separator
   would split a log line, a bidi control would reorder what a reader sees, and an invisible format character would
   hide which id it was. JSON's own escapes keep the rest readable, and the connection helper names an id the same way.

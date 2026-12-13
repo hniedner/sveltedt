@@ -921,7 +921,9 @@ does (`spec/local.md`, LOCAL-63).
   |---|---|
   | `'x'.repeat(64)` | the 64 `x` in double quotes |
   | `'x'.repeat(65)` | "an id of 65 characters" |
+  | `'\u{1F600}'.repeat(33)` | "an id of 66 characters" (UTF-16 units, not characters) |
   | `'a\u2028b'` | `"a\u2028b"`, the escape as six characters, no U+2028 in the message |
+  | `'a\u2029b'` | `"a\u2029b"` |
   | `'\u202Eevil'` | `"\u202eevil"` |
   | `'x\u0085y'` | `"x\u0085y"` |
   | `'\uFEFFid'` | `"\ufeffid"` |
