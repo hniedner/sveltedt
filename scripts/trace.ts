@@ -350,6 +350,8 @@ export function readMarkers(
 
 /** A test source: `.test.` or `.spec.` JavaScript or TypeScript. */
 const TEST_SOURCE = /\.(?:test|spec)\.[cm]?[jt]s$/;
+/** The Windows workflow's NVDA tests (A11Y-50): their markers are read, their results are that run's (REL-13). */
+const WINDOWS_SOURCE = "windows/nvda-tasks.ts";
 /** The folders the gate expects Vitest to run; a marker in a test file there that the run misses cannot be checked. */
 const COVERED = /^(?:src|site|test)\//;
 
@@ -359,7 +361,7 @@ const COVERED = /^(?:src|site|test)\//;
  * results this step does not read) and `stray` (outside the covered folders and scripts/: the trace cannot say it ran
  * them; their markers are not read). Canary fixtures are inputs, never tests, and appear nowhere. Stated limit: a
  * marker in a stray test file, a helper, a .tsx or a .svelte file is not seen: the step reads markers only in files
- * TEST_SOURCE matches, under src/, site/, test/ or scripts/.
+ * TEST_SOURCE matches, under src/, site/, test/ or scripts/, and in WINDOWS_SOURCE, which `trace` adds itself.
  */
 export function traceSources(list: Set<string>): {
   read: string[];
@@ -608,6 +610,9 @@ function isNodeReport(r: unknown): r is NodeReport {
   );
 }
 
+/** A clause of the PASS line that counts `n` of `what`, absent when there are none. */
+const clause = (n: number, what: string): string => (n ? `; ${n} ${what}` : "");
+
 /**
  * The step: spec statements and markers read, results judged, untested statements listed. The marked files' results
  * go to reports/trace/. `gate` holds the statements that check-repo steps proved earlier in this run, each with its
@@ -638,7 +643,8 @@ function trace(
   );
   const src = traceSources(list);
   const markers: Marker[] = [];
-  for (const f of [...src.read, ...src.scripts]) {
+  const windows = list.has(WINDOWS_SOURCE) ? [WINDOWS_SOURCE] : [];
+  for (const f of [...src.read, ...src.scripts, ...windows]) {
     const r = readMarkers(f, readFileSync(join(root, f), "utf8"));
     markers.push(...r.markers);
     findings.push(...r.problems);
@@ -664,6 +670,8 @@ function trace(
   // A browser spec's results are the browser step's, from its own Playwright run (in CI, in its own job): its markers
   // are checked here like any other, but this step never counts them as tested, and reports/trace/ gets no file
   const left = markers.filter((m) => isBrowserSpec(m.file));
+  // Likewise the Windows run's: checked here, counted as left to that run, and the release run requires it (REL-13)
+  const leftWindows = markers.filter((m) => m.file === WINDOWS_SOURCE);
   const read = markers.filter(
     (m) => src.read.includes(m.file) && !isBrowserSpec(m.file),
   );
@@ -718,7 +726,7 @@ function trace(
     ]);
   return result(
     PASS,
-    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${held.length ? `, ${held.length} held by review` : ""}${left.length ? `; ${left.length} marker(s) left to the browser step` : ""}${untraced.length ? `; ${untraced.length} PRD must(s) no statement traces` : ""}`,
+    `${specFiles.length} spec file(s), ${statements.length} statement(s), ${markers.length} marker(s), ${results} test result(s) read; ${tested.size} of ${statements.length} statements tested${byGate.length ? ` by a marked test, ${byGate.length} by a gate step (${gateSteps.join(", ")})` : ""}${held.length ? `, ${held.length} held by review` : ""}${clause(left.length, "marker(s) left to the browser step")}${clause(leftWindows.length, "marker(s) left to the Windows run")}${clause(untraced.length, "PRD must(s) no statement traces")}`,
     listed,
   );
 }
