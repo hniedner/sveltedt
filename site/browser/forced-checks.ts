@@ -89,7 +89,7 @@ function unfiltered(
 }
 
 // A shot's pixels as RGBA bytes, each row's filter undone
-function pixels(png: Buffer): {
+export function pixels(png: Buffer): {
   width: number;
   height: number;
   rgba: Uint8Array;

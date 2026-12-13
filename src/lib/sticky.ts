@@ -65,12 +65,13 @@ export function clearance(
   };
 }
 
-// The shift that brings [start, end] inside [from, to], the start first
+// The shift that brings [start, end] inside [from, to], the start first, in whole px that keep the start inside:
+// WebKit scrolls by whole px and drops a fraction, which would leave the control's ring that fraction short
 function into(start: number, end: number, from: number, to: number): number {
   // Stryker disable next-line EqualityOperator: equivalent, at equality both branches give 0
-  if (start < from) return start - from;
-  // Stryker disable next-line EqualityOperator: equivalent, at equality min(0, start - from) is 0 (start >= from here)
-  if (end > to) return Math.min(end - to, start - from);
+  if (start < from) return Math.floor(start - from);
+  // Stryker disable next-line EqualityOperator: equivalent, at equality min(0, floor(start - from)) is 0 (start >= from)
+  if (end > to) return Math.min(Math.ceil(end - to), Math.floor(start - from));
   return 0;
 }
 
@@ -95,11 +96,7 @@ export function clearFocus(target: Element, parts: FocusParts): void {
   if (exempt(target, parts.table)) return;
   // Stryker disable next-line ConditionalExpression,StringLiteral,EqualityOperator: the walk, and in right to left
   const rtl = getComputedStyle(parts.table).direction === "rtl";
-  const { x, y } = clearance(
-    target.getBoundingClientRect(),
-    bandOf(target, parts, rtl),
-    rtl,
-  );
+  const { x, y } = clearance(withRing(target), bandOf(target, parts, rtl), rtl);
   // Survives Stryker made false: the walk, and the region's sideways walk kill it in the browser
   // Stryker disable next-line LogicalOperator: the walk
   if (x !== 0 || y !== 0)
@@ -110,6 +107,28 @@ export function clearFocus(target: Element, parts: FocusParts): void {
       // Stryker disable next-line StringLiteral: the walk
       behavior: "instant",
     });
+}
+
+// The control's box grown by what its outline reaches past it (its width and offset), so the scroll leaves its focus
+// ring clear too (THEME-71); a control with no outline, or one drawn inside, keeps its box
+function withRing(target: Element): Edges {
+  const box = target.getBoundingClientRect();
+  // No layout (a simulated DOM, where every box is 0 by 0): no ring is drawn, and nothing must scroll
+  if (box.width === 0 && box.height === 0) return box;
+  const style = getComputedStyle(target);
+  const reach =
+    style.outlineStyle === "none"
+      ? 0
+      : Math.max(
+          0,
+          parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
+        );
+  return {
+    top: box.top - reach,
+    bottom: box.bottom + reach,
+    left: box.left - reach,
+    right: box.right + reach,
+  };
 }
 
 // The room the control must lie in: the viewport below the bar (the document scrolls) or the region's inner box

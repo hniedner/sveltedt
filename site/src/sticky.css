@@ -54,5 +54,5 @@ html.region-border .sdt-region {
 /* ?tall: a control taller than the room below the header in the zoom view (STK-08) */
 .tall {
   display: block;
-  block-size: 300px;
+  block-size: 290px;
 }
