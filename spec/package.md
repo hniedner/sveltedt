@@ -448,7 +448,7 @@ back to it.
 
   | App | Pages | Entries |
   |---|---|---|
-  | the Tailwind 4 app | `/`, `/cells`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query` | none |
+  | the Tailwind 4 app | `/`, `/cells`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query`, `/column-state` | none |
   | the plain app | `/`, `/hook` | none |
   | the Bootstrap app | `/`, `/theme`, `/theme?rows=0`, `/theme?app` | none |
 
@@ -1263,6 +1263,64 @@ installed package, and answer the page size, the sort, both filters and the sear
 - Layer: consumer browser.
 - Traces: PRD-D4, PRD-W8.
 
+**CON-55** The consumer's column-state page, built for production, MUST keep each visitor's column state on its
+server: its server load reads the saved state with the first page, so the server's HTML shows the saved order and
+hidden columns, and each change the user makes is posted to its state route, one request at a time.
+- Example (consumer browser): the column-state page is the consumer's page at `/column-state`, whose module, load and route
+  the guide `docs/guides/connect-a-server.md` shows (DOC-01). One module, `src/lib/column-state.ts`, holds `read`, which builds a
+  column state from a stored value field by field, and `saver`, which posts each state it is given as JSON to
+  `/column-state/state` with `keepalive`, one at a time: a state given while one is on its way waits, a later one
+  replaces it, and a failed post is logged with `console.error`. A server module keeps the states in memory by visitor,
+  the value of the cookie `sdt-visitor`, at most 1,000, dropping the oldest (no row shows the cap); the load gives out a new visitor (a
+  cookie `httpOnly`, `sameSite` `lax`, kept a year) when the request carries none it gave out.
+  The load passes the visitor's state through `read` and fetches the first page as CON-51's does, with its map and the
+  query `{ limit: 5 }`; the page creates the helper with them and renders `DataTable` (caption "Orders"; Order, the
+  name, sortable both ways; Code, the id) with that `columnState` and an `oncolumnstate` that sets it and gives it to
+  the `saver`. The state route takes a POST whose `content-type` is `application/json` and whose declared length is at
+  most 16,000 bytes, from a visitor the load gave out, stores `read` of its body and answers 204. Each test opens the
+  page in a new browser context (a new visitor), waits for the state route's answer to each post, and reads the
+  server's HTML (its header row and its 5 body rows) in a context without JavaScript that carries the visitor's
+  cookies, before it opens the page:
+
+  | Step | The server's HTML | Once hydrated | Posts |
+  |---|---|---|---|
+  | open `/column-state` | header row Order, Code | the same; a separator "Order width" (the state's `widths` is `{}`) | none |
+  | press "Move earlier Code" in the chooser and Right on the separator "Code width", then reload | header row Code, Order | Code's header cell 160 px wide | two, the last `{ hidden: [], order: ['code', 'name'], widths: { code: 160 } }` |
+  | another visitor opens the page | header row Order, Code | the same | |
+  | uncheck Code in the chooser, then reload | header row Order only | the same | one more |
+  | with every post held, Right three times on "Order width", then each post released | | Order's header cell 180 px wide | two in all: the second with `widths.name` 180 |
+  | the first post answered 500, then Right on "Order width" | | the console's error "The column state was not saved: 500." | the next post, `widths.name` 170, answered 204 |
+  | a state of unknown and missing ids posted by the test (`{ hidden: ['gone'], order: ['gone', 'code'] }`), then reload | header row Code, Order; no alert | the same | |
+
+  The state route, called by the test with the visitor's cookie unless a row says otherwise: a body of the wrong shape
+  (`null`, `[]`) is stored as `read` gives it (204, and the page then shows the default, header row Order, Code); a
+  `content-type` of `application/xml` answers 415, and one of `text/plain` 403 (SvelteKit's own origin check); a
+  declared length over 16,000 answers 413, and one of 16,000 is taken; no visitor, or one the load did not give out
+  (`made-up`), answers 401; none of them changes the state stored. Breaks that
+  turn it red: a load that ignores the saved order, or a page that drops it only in the server render (the header
+  rows); a `read` that leaves `widths` out (a first visit then has no separator); a `saver` that posts each state at
+  once, or that posts a waiting state twice (the held row); a load that reads another visitor's state (the other
+  visitor's row); the route without its content-type check or its visitor check (the `application/xml` and `made-up`
+  rows). The load's `read` guards a store written by an earlier release; this store holds only what `read` gave, so
+  no row shows it.
+- Contract check, under this statement (no page): `read(stored)` gives `{ hidden, order, widths }`, each field taken
+  from `stored` only where it has its type, else its default, so the table never shows its invalid-input alert for it:
+
+  | `stored` | The result |
+  |---|---|
+  | `undefined`, `null`, `"x"`, `[]` | `{ hidden: [], order: null, widths: {} }` |
+  | `{ hidden: 'a', order: 'b', widths: [1] }` | `{ hidden: [], order: null, widths: {} }` |
+  | `{ hidden: ['a', 1] }`, a list of 101 ids | `hidden` `[]` (a list of strings only, at most 100) |
+  | `widths` with 101 entries | `widths` `{}` (at most 100) |
+  | `{ hidden: ['gone'], order: ['gone', 'name'], widths: { gone: 90, name: '1', code: NaN } }` | `{ hidden: ['gone'], order: ['gone', 'name'], widths: { gone: 90 } }`: ids that name no column are kept, as the table ignores them (COL-25) |
+
+- Reason: PRD-B33 keeps the column state on the application's server, loaded with the first page so a server-rendered
+  page shows it (the widths are set in the browser, after hydration, as `DataTableColumnState` says), and saved only
+  on a user's change; a stored value outlives the application's releases, so it is read field by field, never passed
+  through; adopters copy the route, so it names its checks.
+- Layer: consumer browser.
+- Traces: PRD-B33, PRD-W8.
+
 **CON-49** In the consumer's slow page, built for production, when "Cancel" goes while it has focus, focus MUST move
 to the `table` element without scrolling, as A11Y-28 of `spec/table.md` states.
 - Examples (the slow page is the consumer's page at `/slow`; it renders a `DataTable` with the caption "Orders",
@@ -1368,6 +1426,9 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | `docs/guides/connect-a-server.md` | `consumer/src/routes/connection/orders/+server.ts` |
   | `docs/guides/connect-a-server.md` | `consumer/src/lib/first-page.ts` |
   | `docs/guides/connect-a-server.md` | `consumer/src/routes/first-page/+page.server.ts` |
+| `docs/guides/connect-a-server.md` | `consumer/src/lib/column-state.ts` |
+| `docs/guides/connect-a-server.md` | `consumer/src/routes/column-state/+page.server.ts` |
+| `docs/guides/connect-a-server.md` | `consumer/src/routes/column-state/state/+server.ts` |
   | `docs/guides/cells-and-filters.md` | `consumer/src/routes/cells/+page.svelte` |
   | `docs/guides/cells-and-filters.md` | `consumer/src/lib/restored-selection.ts` |
   | `docs/guides/local-rows.md` | `consumer/src/routes/local/+page.svelte` |
@@ -1929,6 +1990,7 @@ package.
 | CON-52 | PRD-B20, PRD-W8 |
 | CON-53 | PRD-B20, PRD-W8 |
 | CON-54 | PRD-D4, PRD-W8 |
+| CON-55 | PRD-B33, PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8, PRD-D6, PRD-D4 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
@@ -1955,7 +2017,7 @@ package.
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36, CON-49 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor, and CON-49 holds A11Y-28 there; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K3 | PKG-01 | in part: removing an `exports` path or condition fails PKG-01's table; the rest of PRD-K3 is not this file's (`spec/table.md` states the public classes, the ARIA state selectors and the props' one-object arguments; REL-09 and REL-11 of `spec/release.md` the release notes, the mark of a breaking change, the deprecation rule and a token's fallback value) |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, CON-50, CON-51, CON-52, CON-53, CON-54, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, CON-50, CON-51, CON-52, CON-53, CON-54, CON-55, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01 | in part: the report of the exported types, held to the packed declarations; the default words (not exported) and the CSS section (the `--sdt-*` names and the public classes, with its canary) are not in it yet, and REF-01's "file TypeDoc does not write" row changes when they join it; runes, generics and no `any` are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`), not yet in the API report, which shows them when PRD-K1's CSS section joins it |
