@@ -221,7 +221,7 @@ async function focusSortButton(page: Page, browserName: string) {
 
 // The computed ring of an element: its style, width and colour
 const ringOf = (element: ElementHandle) =>
-  element.evaluate((e) => {
+  element.evaluate((e: Element) => {
     const style = getComputedStyle(e);
     return {
       style: style.outlineStyle,
