@@ -1,6 +1,8 @@
-// The full page's Shift range, its row and cell class rules and its footer row (spec/site.md section 6: FULL-10 to
-// FULL-12), on site/full.html: the second fixed list (site/src/full-list.ts), a box and a details column before Name.
+// The full page's Shift range, its row and cell class rules, its footer row and its criteria and actions snippets
+// (spec/site.md section 6: FULL-10 to FULL-14), on site/full.html: the second fixed list (site/src/full-list.ts), a box
+// and a details column before Name.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { fullList } from "../src/full-list.ts";
 
 const bodyRows = (page: Page) => page.locator("table tbody tr");
 const box = (page: Page, id: string) =>
@@ -173,4 +175,156 @@ test.describe("FULL-12, the full page ends its table with a footer row holding A
       await expect(cells.nth(DATE)).toHaveText("April 2026");
       for (const at of [0, 1, 2, 3]) await expect(cells.nth(at)).toHaveText("");
     });
+});
+
+const dates = (page: Page) => page.getByRole("combobox", { name: "Dates" });
+const ALL_IDS = fullList.map((row) => row.id);
+// FULL-13's 15 rows of 1 to 15 April, by id
+const FIRST_HALF =
+  "r1 r2 r5 r6 r9 r10 r13 r14 r18 r19 r22 r23 r26 r27 r30".split(" ");
+const SECOND_HALF = ALL_IDS.filter((id) => !FIRST_HALF.includes(id));
+// The rows shown, by id: each body row's Date cell is one row's (each day is used once)
+async function expectRows(page: Page, ids: string[]): Promise<void> {
+  const dayOf = (id: string) => fullList.find((row) => row.id === id)?.date;
+  await expect(bodyRows(page).locator(":scope > :last-child")).toHaveText(
+    ids.map((id) => dayOf(id) ?? id),
+  );
+}
+
+// @spec("FULL-13")
+test.describe("FULL-13, the criteria snippet's select Dates gives the table only the rows whose date falls in the option", () => {
+  test("nothing: All of April chosen, r1 to r30, Showing 1 to 30 of 30 rows", async ({
+    page,
+  }) => {
+    await page.goto("/full.html");
+    await expect(dates(page).locator("option:checked")).toHaveText(
+      "All of April",
+    );
+    await expect(dates(page).getByRole("option")).toHaveText([
+      "All of April",
+      "1 to 15 April",
+      "16 to 30 April",
+    ]);
+    await expectRows(page, ALL_IDS);
+    await expect(page.getByRole("navigation")).toContainText(
+      "Showing 1 to 30 of 30 rows",
+    );
+  });
+
+  test("1 to 15 April: the 15 rows, Showing 1 to 15 of 15 rows", async ({
+    page,
+  }) => {
+    await page.goto("/full.html");
+    await dates(page).selectOption({ label: "1 to 15 April" });
+    await expectRows(page, FIRST_HALF);
+    await expect(page.getByRole("navigation")).toContainText(
+      "Showing 1 to 15 of 15 rows",
+    );
+  });
+
+  test("16 to 30 April: the other 15 rows, r3 first, Showing 1 to 15 of 15 rows", async ({
+    page,
+  }) => {
+    await page.goto("/full.html");
+    await dates(page).selectOption({ label: "16 to 30 April" });
+    await expectRows(page, SECOND_HALF);
+    await expect(page.getByRole("navigation")).toContainText(
+      "Showing 1 to 15 of 15 rows",
+    );
+  });
+
+  test("1 to 15 April, then Name's text filter Oak: r14 and r23, filtered from 15", async ({
+    page,
+  }) => {
+    await page.goto("/full.html");
+    await dates(page).selectOption({ label: "1 to 15 April" });
+    await expectRows(page, FIRST_HALF);
+    await page
+      .getByRole("button", { name: "Filter Name", exact: true })
+      .click();
+    await page.getByLabel("Filter Name text").fill("Oak");
+    await page.keyboard.press("Escape");
+    await expectRows(page, ["r14", "r23"]);
+    await expect(page.getByRole("navigation")).toContainText(
+      "Showing 1 to 2 of 2 rows (filtered from 15 total rows)",
+    );
+  });
+
+  test("1 to 15 April, then Reset table: All of April chosen, r1 to r30", async ({
+    page,
+  }) => {
+    await page.goto("/full.html");
+    await dates(page).selectOption({ label: "1 to 15 April" });
+    await expectRows(page, FIRST_HALF);
+    await page.getByRole("button", { name: "Reset table" }).click();
+    await expect(dates(page).locator("option:checked")).toHaveText(
+      "All of April",
+    );
+    await expectRows(page, ALL_IDS);
+  });
+
+  test("pageSize=3, the next page twice, then 1 to 15 April: the first page, r1, r2, r5", async ({
+    page,
+  }) => {
+    await page.goto("/full.html?pageSize=3");
+    const next = page.getByRole("button", { name: "Next page", exact: true });
+    await next.click();
+    await expectRows(page, ["r4", "r5", "r6"]);
+    await next.click();
+    await expectRows(page, ["r7", "r8", "r9"]);
+    await dates(page).selectOption({ label: "1 to 15 April" });
+    await expectRows(page, ["r1", "r2", "r5"]);
+    await expect(page.getByRole("navigation")).toContainText(
+      "Showing 1 to 3 of 15 rows",
+    );
+  });
+});
+
+// @spec("FULL-14")
+test.describe("FULL-14, the actions snippet's button Clear selection clears every selected row, on every page", () => {
+  const clear = (page: Page) =>
+    page.getByRole("button", { name: "Clear selection", exact: true });
+
+  test("r1, r2, Clear selection: none selected", async ({ page }) => {
+    await page.goto("/full.html");
+    await press(page, "r1");
+    await press(page, "r2");
+    await expectSelected(page, ["r1", "r2"]);
+    await clear(page).click();
+    await expectSelected(page, []);
+  });
+
+  test("pageSize=3, r1, next page, r4, Clear selection, the page before: none selected", async ({
+    page,
+  }) => {
+    await page.goto("/full.html?pageSize=3");
+    await press(page, "r1");
+    await expectSelected(page, ["r1"]);
+    await page.getByRole("button", { name: "Next page", exact: true }).click();
+    await press(page, "r4");
+    await expectSelected(page, ["r4"]);
+    await clear(page).click();
+    await expectSelected(page, []);
+    await page
+      .getByRole("button", { name: "Previous page", exact: true })
+      .click();
+    await expect(box(page, "r1")).toBeVisible();
+    await expectSelected(page, []);
+  });
+
+  test("Clear selection with nothing selected: none selected, no alert, no console error", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/full.html");
+    await expect(box(page, "r1")).toBeVisible();
+    await clear(page).click();
+    await expectSelected(page, []);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 });

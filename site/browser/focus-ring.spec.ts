@@ -75,9 +75,11 @@ const read = (element: ElementHandle, inside: boolean) =>
         offset: parseFloat(style.outlineOffset),
         colour: style.outlineColor,
         chain,
-        // Inside the component: itself or an ancestor carries an `sdt` class. That holds for an application's control
-        // in a cell too; the pages walked hold none, so every stop inside must be one THEME-70 lists
-        component: focused.closest('[class*="sdt"]') !== null,
+        // The component's own stop: one THEME-70 lists, or a control carrying an `sdt-` class itself. An application's
+        // control in a snippet (the full page's "Dates" and "Clear selection", FULL-13 and FULL-14) carries neither
+        component:
+          focused.matches(own) ||
+          /(^|\s)sdt-/.test(focused.getAttribute("class") ?? ""),
         listed: focused.matches(own),
         kinds: stops.filter((kind) => focused.matches(kind)),
       };
@@ -127,8 +129,7 @@ const ringEach =
   async (name, element) => {
     const { component, listed, kinds: its } = await read(element, false);
     if (!component) return [];
-    // A stop inside the component that THEME-70 does not list is a control the statement (and the rule) misses; the
-    // pages walked hold no application control inside the component
+    // A stop of the component that THEME-70 does not list is a control the statement (and the rule) misses
     if (!listed)
       return [
         `${name}: inside the component but not among THEME-70's elements`,

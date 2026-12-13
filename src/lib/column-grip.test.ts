@@ -797,3 +797,417 @@ describe("the drop line's place (COL-39)", () => {
     },
   );
 });
+
+// The edge scroll of a drag (COL-47; the scrolling itself: columns-edge-scroll.spec.ts), its loop and the band it reads
+// in the simulated DOM, which lays nothing out and draws no frames: a row gives the boxes a browser would, in viewport
+// px, runs each frame itself at the time it names, and records the scrolls asked for. The viewport is 1024 x 768. The
+// region's box is x 100 to 700 (600 px, no border) and y 40 to 300; the table spans x 0 to 1000 and y 50 to 250. So
+// the band is x 100 to 700, y 50 to 250, and its zones are the 50 px inside each inline edge. At 40 px into a zone
+// (depth 0.8) a step is 900 px/s x 0.8 x the ramp (time in the zone / 400 ms, at most 1) x the frame (at most 50 ms):
+// frames at 0, 50 and 100 ms give 0, 4.5 and 9 px, then a 400 ms gap (counted as 50, past the ramp) 36 px, scrolled
+// as whole pixels
+describe("the edge scroll of a drag (COL-47)", () => {
+  type Box = { left: number; right: number; top: number; bottom: number };
+  const box = (element: Element, { left, right, top, bottom }: Box) =>
+    vi.spyOn(element, "getBoundingClientRect").mockReturnValue({
+      ...{ left, right, top, bottom, x: left, y: top },
+      ...{ width: right - left, height: bottom - top, toJSON: () => ({}) },
+    });
+  const define = (target: object, key: string, get: () => number) =>
+    Object.defineProperty(target, key, { configurable: true, get });
+
+  // The frames asked for and not yet run or cancelled, by their id
+  let frames = new Map<number, FrameRequestCallback>();
+  let nextFrame = 0;
+  const cancelled: number[] = [];
+  afterEach(() => {
+    frames = new Map();
+    nextFrame = 0;
+    cancelled.length = 0;
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(document.documentElement, "clientWidth");
+  });
+  // Runs the frames asked for so far at `now`
+  function frame(now: number) {
+    const due = [...frames];
+    frames = new Map();
+    for (const [, run] of due) run(now);
+  }
+
+  type Options = {
+    sticky?: readonly string[];
+    flow?: boolean;
+    dir?: "ltr" | "rtl";
+    area?: Box & { clientLeft?: number; clientWidth?: number };
+    span?: Box;
+    // The scroller's furthest scroll: a scroll past it stops there
+    end?: number;
+  };
+  function scroller({
+    sticky = [],
+    flow = false,
+    dir = "ltr",
+    area = { left: 100, right: 700, top: 40, bottom: 300 },
+    span = { left: 0, right: 1000, top: 50, bottom: 250 },
+    end = 1000,
+  }: Options = {}) {
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn((run: FrameRequestCallback) => {
+        frames.set(++nextFrame, run);
+        return nextFrame;
+      }),
+    );
+    vi.stubGlobal(
+      "cancelAnimationFrame",
+      vi.fn((id: number) => {
+        cancelled.push(id);
+        frames.delete(id);
+      }),
+    );
+    define(document.documentElement, "clientWidth", () => 1024);
+    vi.stubGlobal("innerHeight", 768);
+    const table = mount({
+      columns: columns.map((c) => ({ ...c, sticky: sticky.includes(c.id) })),
+      stickyHeader: flow,
+    });
+    table.container.setAttribute("dir", dir);
+    const element = region(table);
+    box(element, area);
+    define(element, "clientLeft", () => area.clientLeft ?? 0);
+    define(element, "clientWidth", () => area.clientWidth ?? 600);
+    let position = 0;
+    const scrollTo = ({ left }: ScrollToOptions) => {
+      position = Math.min(Math.max(position + (left ?? 0), -end), end);
+    };
+    define(element, "scrollLeft", () => position);
+    const regionScroll = vi.fn(scrollTo);
+    Object.assign(element, { scrollBy: regionScroll });
+    // Stubbed first so that unstubAllGlobals restores the original after the getter below replaces it
+    vi.stubGlobal("scrollX", 0);
+    define(window, "scrollX", () => position);
+    const pageScroll = vi.fn(scrollTo);
+    vi.stubGlobal("scrollBy", pageScroll);
+    box(table.container.querySelector("table")!, span);
+    // Date's grip: a sticky column has none
+    const held = gripOf(table, "Date");
+    stubPoint();
+    const at = (type: string, x: number, y = 150) =>
+      held.grip.dispatchEvent(pointer(type, { clientX: x, clientY: y }));
+    return {
+      table,
+      held,
+      press: (x: number, y?: number) => at("pointerdown", x, y),
+      move: (x: number, y?: number) => at("pointermove", x, y),
+      drop: (x: number) => at("pointerup", x),
+      // The scrolls asked of the region and of the document, by their left
+      scrolls: () => regionScroll.mock.calls.map(([step]) => step),
+      pageScrolls: () => pageScroll.mock.calls.map(([step]) => step),
+    };
+  }
+  const steps = (...lefts: number[]) =>
+    lefts.map((left) => ({ left, behavior: "instant" }));
+  // The frames from 1000 ms (two 50 ms ones, then a 400 ms gap) that a pointer 40 px into a zone scrolls by 0, 4, 9, 36
+  const ramp = (start = 1000) => {
+    for (const now of [0, 50, 100, 500]) frame(start + now);
+  };
+
+  it("a press in the middle and a move 40 px into the end zone: a frame loop scrolls the region on the ramp, by whole pixels", () => {
+    const drag = scroller();
+    drag.press(400);
+    expect(frames.size).toBe(0);
+    drag.move(690);
+    expect(frames.size).toBe(1);
+    ramp();
+    expect(drag.scrolls()).toEqual(steps(4, 9, 36));
+    // The loop runs on, and the document is not scrolled
+    expect(frames.size).toBe(1);
+    expect(drag.pageScrolls()).toEqual([]);
+  });
+
+  it("a frame's own length counts: after the ramp, 16 ms frames scroll 11.52 px each", () => {
+    const drag = scroller();
+    drag.press(400);
+    drag.move(690);
+    for (const now of [1000, 1400, 1416, 1432]) frame(now);
+    expect(drag.scrolls()).toEqual(steps(36, 11, 12));
+  });
+
+  it("the table unmounted while the loop runs: its frame is cancelled and no stray frame scrolls", () => {
+    const drag = scroller();
+    drag.press(400);
+    drag.move(690);
+    const [running] = frames.keys();
+    const run = frames.get(running)!;
+    drag.table.unmount();
+    expect(cancelled).toContain(running);
+    expect(frames.size).toBe(0);
+    run(1050);
+    expect(drag.scrolls()).toEqual([]);
+  });
+
+  it("40 px into the start zone, the loop scrolls towards the start", () => {
+    const drag = scroller();
+    drag.press(400);
+    drag.move(110);
+    ramp();
+    expect(drag.scrolls()).toEqual(steps(-4, -9, -36));
+  });
+
+  it("a second move in the zone while the loop runs asks for no second loop", () => {
+    const drag = scroller();
+    drag.press(400);
+    drag.move(690);
+    drag.move(695);
+    expect(frames.size).toBe(1);
+  });
+
+  it("a press in a zone does not arm it: moves in the zone scroll nothing until the pointer has left the zones", () => {
+    const drag = scroller();
+    drag.press(690);
+    drag.move(690);
+    drag.move(695);
+    expect(frames.size).toBe(0);
+    drag.move(400);
+    expect(frames.size).toBe(0);
+    drag.move(690);
+    expect(frames.size).toBe(1);
+  });
+
+  it("the pointer leaving the zone stops the loop at its next frame", () => {
+    const drag = scroller();
+    drag.press(400);
+    drag.move(690);
+    frame(1000);
+    frame(1050);
+    drag.move(400);
+    frame(1100);
+    expect(frames.size).toBe(0);
+    expect(drag.scrolls()).toEqual(steps(4));
+  });
+
+  it.each([
+    ["a drop", (drag: ReturnType<typeof scroller>) => drag.drop(690)],
+    [
+      "a cancelled pointer",
+      (drag: ReturnType<typeof scroller>) =>
+        drag.held.grip.dispatchEvent(pointer("pointercancel")),
+    ],
+  ])("%s cancels the loop's frame, and no later frame scrolls", (_, end) => {
+    const drag = scroller();
+    drag.press(400);
+    drag.move(690);
+    frame(1000);
+    const [running] = frames.keys();
+    end(drag);
+    expect(cancelled).toContain(running);
+    expect(frames.size).toBe(0);
+    frame(1050);
+    expect(drag.scrolls()).toEqual([]);
+  });
+
+  it("a frame that finds the drag gone scrolls nothing and asks for no next frame", () => {
+    const drag = scroller();
+    drag.press(400);
+    drag.move(690);
+    const [run] = frames.values();
+    drag.drop(690);
+    run(1000);
+    expect(frames.size).toBe(0);
+    expect(drag.scrolls()).toEqual([]);
+  });
+
+  it("at the scroller's end the loop stops; the next move in the zone starts it again, from the ramp's start", () => {
+    const drag = scroller({ end: 4 });
+    drag.press(400);
+    drag.move(690);
+    ramp();
+    // 4 px reach the end; the 9 px scroll moves nothing, so the loop stops there
+    expect(drag.scrolls()).toEqual(steps(4, 9));
+    expect(frames.size).toBe(0);
+    drag.move(110);
+    expect(frames.size).toBe(1);
+    ramp(2000);
+    expect(drag.scrolls()).toEqual(steps(4, 9, -4, -9, -36));
+  });
+
+  it("the loop's own scrolls of the region do not read the point again (the region's scroll event does)", () => {
+    const drag = scroller();
+    drag.press(400);
+    drag.move(690);
+    const reads = elementsFromPoint.mock.calls.length;
+    ramp();
+    expect(drag.scrolls()).toHaveLength(3);
+    expect(elementsFromPoint.mock.calls.length).toBe(reads);
+  });
+
+  // The band's edges: each row a pointer where the right band has a zone (the sign of the scrolls) or none (0), and a
+  // band read wrongly would differ; the step's size is drag.test.ts's and the ramp rows' above
+  const wide = {
+    area: { left: -50, right: 1200, top: 40, bottom: 300, clientWidth: 1250 },
+    span: { left: -100, right: 1500, top: 50, bottom: 250 },
+  };
+  const bordered = {
+    area: { left: 100, right: 720, top: 40, bottom: 300, clientLeft: 10 },
+  };
+  const tall = {
+    area: { left: 100, right: 700, top: -20, bottom: 900 },
+    span: { left: 0, right: 1000, top: -100, bottom: 2000 },
+  };
+  const narrow = { span: { left: 200, right: 500, top: 50, bottom: 250 } };
+  it.each([
+    [
+      "a region wider than the viewport, near the viewport's end",
+      wide,
+      1000,
+      150,
+      1,
+    ],
+    [
+      "a region wider than the viewport, near the viewport's start",
+      wide,
+      30,
+      150,
+      -1,
+    ],
+    [
+      "a region with a 10 px border, inside its start border's zone",
+      bordered,
+      150,
+      150,
+      -1,
+    ],
+    ["a region with a 10 px border, in its end zone", bordered, 700, 150, 1],
+    [
+      "a region with a 10 px border, before its end zone",
+      bordered,
+      655,
+      150,
+      0,
+    ],
+    [
+      "a region taller than the viewport, 8 px above its bottom",
+      tall,
+      690,
+      760,
+      1,
+    ],
+    ["a region taller than the viewport, below its bottom", tall, 690, 770, 0],
+    [
+      "a region taller than the viewport, above the viewport",
+      tall,
+      690,
+      -10,
+      0,
+    ],
+    ["the region's top above the table's: between them", {}, 690, 45, 0],
+    [
+      "a table narrower than the region, in the table's end zone",
+      narrow,
+      490,
+      150,
+      1,
+    ],
+    [
+      "a table narrower than the region, in the table's start zone",
+      narrow,
+      210,
+      150,
+      -1,
+    ],
+    ["a table narrower than the region, below the table", narrow, 600, 260, 0],
+  ] as const)(
+    "%s (x %d, y %d): scrolls of sign %d",
+    (_, options, x, y, sign) => {
+      const drag = scroller(options);
+      drag.press(400, 150);
+      drag.move(x, y);
+      ramp();
+      const moved = drag.scrolls().map(({ left }) => Math.sign(left ?? 0));
+      expect(moved).toEqual(sign === 0 ? [] : [sign, sign, sign]);
+    },
+  );
+
+  it.each([
+    ["LTR: the band starts at the sticky header cell's end", "ltr", 260, -1],
+    ["RTL: the band ends at the sticky header cell's start", "rtl", 540, 1],
+  ] as const)("%s", (_, dir, x, sign) => {
+    const drag = scroller({ sticky: ["name"], dir });
+    const cell = headerCell(drag.table, "Name");
+    box(
+      cell,
+      dir === "ltr"
+        ? { left: 100, right: 250, top: 50, bottom: 90 }
+        : { left: 550, right: 700, top: 50, bottom: 90 },
+    );
+    drag.press(400);
+    drag.move(x);
+    ramp();
+    // Not the scroll that brings the focused grip clear of the sticky column (STK-07), which names a top too
+    const moved = drag
+      .scrolls()
+      .filter((step) => !("top" in step))
+      .map(({ left }) => Math.sign(left ?? 0));
+    expect(moved).toEqual([sign, sign, sign]);
+  });
+
+  // In flow (a sticky header) the scroller is the document: the band is the viewport cut to the table, and the page
+  // scrolls only while the table reaches past the viewport on the side it scrolls to
+  describe("in flow", () => {
+    it("the table past the viewport's end: the document scrolls, the landing is read again after each scroll", () => {
+      const drag = scroller({
+        flow: true,
+        span: { left: 0, right: 1500, top: 50, bottom: 250 },
+      });
+      drag.press(400);
+      drag.move(1014);
+      const reads = elementsFromPoint.mock.calls.length;
+      ramp();
+      expect(drag.pageScrolls()).toEqual(steps(4, 9, 36));
+      expect(drag.scrolls()).toEqual([]);
+      expect(elementsFromPoint.mock.calls.length).toBe(reads + 3);
+      expect(elementsFromPoint).toHaveBeenLastCalledWith(1014, 150);
+    });
+
+    it("the table past the viewport's start: the document scrolls towards the start", () => {
+      const drag = scroller({
+        flow: true,
+        span: { left: -500, right: 900, top: 50, bottom: 250 },
+      });
+      drag.press(400);
+      drag.move(10);
+      ramp();
+      expect(drag.pageScrolls()).toEqual(steps(-4, -9, -36));
+    });
+
+    it.each([
+      ["the end", { left: 0, right: 1024, top: 50, bottom: 250 }, 1014],
+      ["the start", { left: 0, right: 1500, top: 50, bottom: 250 }, 10],
+    ])(
+      "the table not past the viewport at %s: nothing scrolls and the loop stops",
+      (_, span, x) => {
+        const drag = scroller({ flow: true, span });
+        drag.press(400);
+        drag.move(x);
+        ramp();
+        expect(drag.pageScrolls()).toEqual([]);
+        expect(frames.size).toBe(0);
+      },
+    );
+
+    it("the band is the viewport's height cut to the table, whatever the region's box", () => {
+      const drag = scroller({
+        flow: true,
+        area: { left: 300, right: 400, top: 300, bottom: 400 },
+        span: { left: 0, right: 1500, top: -100, bottom: 2000 },
+      });
+      drag.press(500, 10);
+      drag.move(1014, 760);
+      ramp();
+      expect(drag.pageScrolls()).toHaveLength(3);
+      drag.move(1014, 770);
+      frame(2000);
+      expect(frames.size).toBe(0);
+    });
+  });
+});

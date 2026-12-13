@@ -219,7 +219,8 @@ Seven classes are public, and removing one or moving it to another element is a 
 component's root element), `sdt-table`, `sdt-head-row`, `sdt-th`, `sdt-row`, `sdt-cell` and `sdt-pager` (the pager's
 `nav`). For state, select on these attributes instead: `aria-sort` on the lead sorted header, `aria-busy` on the table
 while it loads, and `aria-current="page"` on the pager's current page. Every other `sdt-*` class is internal and can
-change in any release.
+change in any release. The API report's [CSS page](api/css.md) lists the tokens and the elements each public class
+is on, generated from the package.
 
 The stylesheet's selectors have one class at most, so a rule of a public class and an element beats them in any load
 order. Restyle the controls that way:
