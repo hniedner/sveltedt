@@ -299,7 +299,7 @@ test("an unknown argument is a usage error, exit 2", () => {
 const written = (files: Record<string, string>): [string, string[]][] =>
   [...writtenClasses(files)]
     .map(([name, owners]): [string, string[]] => [name, [...owners].sort()])
-    .sort(([a], [b]) => a.localeCompare(b));
+    .sort(([a], [b]) => (a < b ? -1 : 1));
 
 // @spec("REF-06")
 test("REF-06: a class is listed with every element that writes it, in each form of the attribute and in every file", () => {

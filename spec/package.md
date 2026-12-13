@@ -1805,7 +1805,8 @@ fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or
 
 **REF-05** `docs/api/words.md` MUST show the default words of the packed package: for each of its three maps
 (`defaultMessages`, `defaultPagerMessages` and `defaultPageSizeMessages` of `dist/messages.js`), every key with its
-value, a text as a JSON string and a function as its packed source, keys in alphabetical order; and the top-level
+value, a text as a JSON string and a function as its packed source, keys in code-unit order (a capital before a
+lowercase letter); and the top-level
 declarations of `dist/messages.js` that are not exported, as the packed source, since the words read them.
 - Examples (REF-01's check writes and compares the page; the first row is the real repository, the others a copy):
 
@@ -1816,7 +1817,7 @@ declarations of `dist/messages.js` that are not exported, as the packed source, 
   | the same, then `--write` | passes, and the page holds `cancel: "Stop"` |
   | the locale of `number` changed | finding naming `docs/api/words.md` |
   | a key moved inside its map | passes |
-  | one of the three maps missing from `dist/messages.js`, or a value neither a text nor a function | could not check |
+  | no `dist/messages.js`, one that does not load, one of the three maps missing or empty, or a value neither a text nor a function | could not check |
 
 - Reason: the default words are not exported, so TypeDoc does not show them, yet a changed default English name breaks
   a consumer's tests (PRD-K3); the shared declarations are shown because a word that formats a number reads them.
@@ -1824,8 +1825,8 @@ declarations of `dist/messages.js` that are not exported, as the packed source, 
 - Traces: PRD-K1.
 
 **REF-06** `docs/api/css.md` MUST show the `--sdt-*` names that the packed stylesheet (`dist/styles.css`) reads, in
-alphabetical order, and for each of the seven public classes of PRD-K3, in PRD-K3's order, the elements of the packed
-markup (`dist/**/*.svelte`) whose class attribute or `class:` directive writes it, in alphabetical order.
+code-unit order, and for each of the seven public classes of PRD-K3, in PRD-K3's order, the elements of the packed
+markup (`dist/**/*.svelte`) whose class attribute or `class:` directive writes it, in code-unit order.
 - Examples (REF-01's check writes and compares the page; the first row is the real repository, the others a copy):
 
   | Copy | Result |
@@ -1837,9 +1838,9 @@ markup (`dist/**/*.svelte`) whose class attribute or `class:` directive writes i
   | an internal `sdt-*` class renamed | passes |
   | no stylesheet in the tarball, no `--sdt-*` name read, or no `.svelte` file | could not check |
 
-  Canary, run with every check and write: the packed markup with the first public class it writes (in PRD-K3's order)
-  renamed, in memory, must give a page that differs from the real one; if it does not, the step could not check. The
-  first written, not a fixed class, so that a real rename of `sdt-th` is the finding above, not a canary failure.
+  Canary, run with every check and write: the packed markup with every public class renamed, in memory, must give a
+  page that differs from the real one; if it does not, the step could not check. Every class, not one, so that a real
+  rename of `sdt-th` is the finding above, not a canary failure.
 - Reason: the tokens and the public classes are the styling surface a consumer builds on (PRD-K3), and neither is a
   type TypeDoc shows. Internal classes are left out: they can change in any release.
 - Layer: pack.
