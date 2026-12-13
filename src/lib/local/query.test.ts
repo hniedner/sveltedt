@@ -580,13 +580,27 @@ describe("LOCAL-64", () => {
   const throws = (): never => {
     throw cause;
   };
-  const faults: [string, () => unknown][] = [
-    ["rows null (LOCAL-06)", () => createLocalQuery(options({ rows: null }))],
+  // Each option that `createLocalQuery` refuses, one row per check (LOCAL-06, LOCAL-12, LOCAL-60)
+  const badOptions: [string, Partial<Record<string, unknown>>][] = [
+    ["rows null", { rows: null }],
+    ["a row that is no object", { rows: [{ id: "r0" }, null] }],
+    ["columns null", { columns: null }],
+    ["columns { id: 5 }", { columns: { id: 5 } }],
+    ["a map entry of an unknown type", { columns: { id: { type: "x" } } }],
+    ["tableColumns 5", { tableColumns: 5 }],
+    ["tableColumns [5]", { tableColumns: [5] }],
     [
-      "columns { id: 5 } (LOCAL-06)",
-      () => createLocalQuery(options({ columns: { id: 5 } })),
+      "tableColumns naming an id twice",
+      { tableColumns: [{ id: "a" }, { id: "a" }] },
     ],
-    ["locale 'x' (LOCAL-06)", () => createLocalQuery(options({ locale: "x" }))],
+    ["locale 'x'", { locale: "x" }],
+    ["locale 'xx', which the host does not support", { locale: "xx" }],
+  ];
+  const faults: [string, () => unknown, unknown?][] = [
+    ...badOptions.map(([row, given]): [string, () => unknown] => [
+      `the option ${row}`,
+      () => createLocalQuery(options(given)),
+    ]),
     [
       "a sort by a column whose value gives {} (LOCAL-10)",
       () =>
@@ -614,13 +628,14 @@ describe("LOCAL-64", () => {
         createLocalQuery(
           options({ rows: V, columns: { v: { value: throws } } }),
         )({ ...sortOf("v"), limit: 10 }),
+      cause,
     ],
   ];
-  it.each(faults)("%s keeps the name Error", (row, call) => {
+  it.each(faults)("%s keeps the name Error", (_row, call, cause) => {
     const error = refusal(call);
     expect(error.name).toBe("Error");
     expect(isQueryRefusal(error)).toBe(false);
-    if (row.includes("throws")) expect(error.cause).toBe(cause);
+    expect(error.cause).toBe(cause);
   });
 
   it.each([
@@ -628,7 +643,18 @@ describe("LOCAL-64", () => {
     ["undefined", undefined, false],
     ["the text 'QueryRefusal'", "QueryRefusal", false],
     ["new Error('x')", new Error("x"), false],
-    ["{ name: 'QueryRefusal' }", { name: "QueryRefusal" }, true],
+    ["{}", {}, false],
+    [
+      "{ name: 'QueryRefusal' }, with no message",
+      { name: "QueryRefusal" },
+      false,
+    ],
+    ["a function named QueryRefusal", function QueryRefusal() {}, false],
+    [
+      "{ name: 'QueryRefusal', message: 'm' }",
+      { name: "QueryRefusal", message: "m" },
+      true,
+    ],
   ])("isQueryRefusal(%s)", (_label, value, expected) => {
     expect(isQueryRefusal(value)).toBe(expected);
   });

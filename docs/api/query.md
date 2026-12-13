@@ -222,8 +222,9 @@ only a browser has throws there. It is called once per row by each new search or
 
 ### QueryRefusal
 
-An `Error` for a query that cannot be answered, decidable from the query and the map's keys alone; its message may
-go back to the client. Every other `Error` is a fault (rows, map, options, host, network) and keeps its own `name`.
+An `Error` for a query that cannot be answered, decidable from the query and the map's keys alone (save a word too
+long for the host to match, about 32,000 characters in V8); its message may go back to the client. Every other
+`Error` is a fault (rows, map, options, host, network) and keeps its own `name`.
 
 #### Extends
 
@@ -285,9 +286,10 @@ The column map: an entry for each column id, read by `createLocalQuery` and `cre
 
 > `const` **isQueryRefusal**: (`error`) => `error is QueryRefusal`
 
-Whether `error` is a `QueryRefusal`, by its `name` alone, so it also recognises one from another copy of the package:
-answer it with HTTP 400, and let every other error reach the log as a fault. An error passed from a worker is not
-recognised: `structuredClone` keeps only the platform's own error names.
+Whether `error` is a `QueryRefusal`: an object with a text `message` whose `name` is `"QueryRefusal"`, not checked to
+be an `Error`, so it also recognises one from another copy of the package. Answer it with HTTP 400, and let every
+other error reach the log as a fault; wrap only the query call, so no other code's error is taken for one. An error
+passed from a worker is not recognised: `structuredClone` keeps only the platform's own error names.
 
 #### Parameters
 

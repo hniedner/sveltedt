@@ -195,7 +195,8 @@ from the query or from the map.
 **LOCAL-64** An `Error` the query function throws for what the query says, decidable from the query and the map's
 keys alone (LOCAL-04, LOCAL-05, LOCAL-27, LOCAL-46), MUST have the `name` `"QueryRefusal"`; every other `Error` the
 query module throws keeps the `name` `"Error"`. `isQueryRefusal(e)`, exported from `@coding_doc/sveltedt/query`, MUST
-return true for a non-null object whose `name` is `"QueryRefusal"`, and false for anything else.
+return true for a non-null object whose `name` is `"QueryRefusal"` and whose `message` is a text, and false for
+anything else.
 - Examples (the test runs every row):
 
   | Thrown by | `name` |
@@ -204,14 +205,15 @@ return true for a non-null object whose `name` is `"QueryRefusal"`, and false fo
   | each query of LOCAL-05's table | `"QueryRefusal"` |
   | the filter state `{ kind: 'x' }` (LOCAL-27) | `"QueryRefusal"` |
   | the search word too long to match (LOCAL-46) | `"QueryRefusal"` |
-  | `createLocalQuery` with `rows: null`, with `columns: { id: 5 }`, with `locale: 'x'` (LOCAL-06) | `"Error"` |
+  | `createLocalQuery` with each option LOCAL-06 refuses, a map entry of an unknown type, `tableColumns` of `5`, of `[5]` or naming an id twice (LOCAL-60), and the locale `'xx'` the host does not support (LOCAL-12) | `"Error"` |
   | a sort by a column whose `value` gives `{}` (LOCAL-10) | `"Error"` |
   | a search for `r` over a column whose `value` gives `{}`, and over one whose `filterValue` gives `5` | `"Error"` |
   | a sort by a column whose `value` throws (LOCAL-28), with its `cause` | `"Error"` |
 
   A refusal stays an `Error` with the message it had: `String(e)` and the first line of `e.stack` begin
   "QueryRefusal: ", `Object.keys(e)` is empty and `JSON.stringify(e)` is `{}`. `isQueryRefusal` is false for `null`,
-  `undefined`, the text `'QueryRefusal'` and `new Error('x')`, and true for `{ name: 'QueryRefusal' }`.
+  `undefined`, the text `'QueryRefusal'`, `new Error('x')`, `{}`, `{ name: 'QueryRefusal' }` and a function named
+  `QueryRefusal`, and true for `{ name: 'QueryRefusal', message: 'm' }`.
   `createLocalSource` with the sort `[{ id: 'city', direction: 'asc' }]` calls `onerror` once with an error that
   `isQueryRefusal` accepts.
 - Reason: a server answers a query it cannot answer with HTTP 400, and its own faults (its rows, map, options or host)
