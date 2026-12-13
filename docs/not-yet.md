@@ -8,6 +8,10 @@ list (a feature tested in part is listed by hand).
 
 Planned, in this order:
 
+- **Non-text contrast on the selected and sorted-column surfaces in the browser** (PRD-A12, [#922]): the unit check
+  over the example tokens' pairs is done; the browser check of computed colours is traced for the surface, the stripe
+  and the hover surface only. SvelteDT claims that axe finds no serious or critical violation in Chromium,
+  Firefox and WebKit, not that every WCAG 2.2 AA criterion is proved.
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#749], [#750], [#751], [#752], [#753], [#754], [#759]):
   NVDA runs the first part of the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in the Windows
   workflow (Firefox, until the last milestone before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is
@@ -26,17 +30,15 @@ Planned, in this order:
 
 Not yet scheduled:
 
-- **Accessibility proofs held in part** (PRD-A11, PRD-A12): the clipping check of the zoom, 320 px and spacing views
-  tests overlap between controls only, and the browser check of computed colours covers the surface, the stripe and the
-  hover surface but not the other surfaces. SvelteDT claims that axe finds no serious or critical violation in
-  Chromium, Firefox and WebKit, not that every WCAG 2.2 AA criterion is proved.
-- **The full page's remaining duties** (PRD-W6): the full page has selection, the column chooser, reordering, resizing,
-  a sticky leading column and child rows; a Shift range worked out by the page, a link and a menu in a cell snippet,
-  the `criteria` and actions snippets, a `rowClass` and a `cellClass` rule and a footer row are not on it yet.
-- **The default words and the CSS names in the API report** (PRD-K1): the [API reference](api/README.md) is the
+- **The full page's remaining duties** (PRD-W6, [#921]): the full page has selection, the column chooser,
+  reordering, resizing, a sticky leading column and child rows; a Shift range worked out by the page, a link and a
+  menu in a cell snippet, the `criteria` and actions snippets, a `rowClass` and a `cellClass` rule and a footer row
+  are not on it yet.
+- **The default words and the CSS names in the API report** (PRD-K1, [#923]): the [API reference](api/README.md) is the
   report of the exported types and fails CI on an unreviewed change; the default-word map, the stylesheet's `--sdt-*`
   names and the public classes are not in it yet.
-- **A public documentation site** (PRD-W10) on GitHub Pages; until then the documents live in this repository.
+- **A public documentation site** (PRD-W10, [#924]): the gallery is on GitHub Pages; the documents live in this
+  repository until they join it.
 
 After the 1.0 release (placed there in [#611]):
 
@@ -70,3 +72,7 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#754]: https://github.com/hniedner/sveltedt/issues/754
 [#759]: https://github.com/hniedner/sveltedt/issues/759
 [#760]: https://github.com/hniedner/sveltedt/issues/760
+[#921]: https://github.com/hniedner/sveltedt/issues/921
+[#922]: https://github.com/hniedner/sveltedt/issues/922
+[#923]: https://github.com/hniedner/sveltedt/issues/923
+[#924]: https://github.com/hniedner/sveltedt/issues/924
