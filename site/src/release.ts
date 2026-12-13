@@ -49,7 +49,7 @@ export const release: Release = {
     {
       name: "The drop line of a column drag is easier to see at the table's edges",
       sentence:
-        "While a column's grip is dragged, the drop line takes the body text's colour, so it stands out from the table's border when a column is dragged to the first or last position: on the columns page, drag Name's grip to the right of the last column.",
+        "While a column's grip is dragged, the drop line takes the body text's colour, so it stands out from the table's border when a column is dragged to the first or last position: on the columns page, drag Name's grip over Date's header, the last column, and the line runs down Date's end edge.",
       views: [
         {
           label: "The columns page",
@@ -73,7 +73,7 @@ export const release: Release = {
     {
       name: "The local source's search matches the text a cell shows",
       sentence:
-        "Given the table's columns as tableColumns, the local source's search and text filters match each cell's text as the column's value gives it: on the local data page, type 37.50 in Search, and the three items whose amount the table shows as 37.50 remain.",
+        "Given the table's columns as tableColumns, the local source's search and text filters match each cell's text as the column's value gives it: on the local data page, type 37.50 in Search, and the three items whose shown amount holds it remain (37.50, 137.50 and 237.50), where the number's own text, 37.5, matched none.",
       views: [
         {
           label: "The local data page",
