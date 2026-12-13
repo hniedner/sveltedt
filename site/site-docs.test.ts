@@ -159,7 +159,7 @@ describe("SITEDOC-01: one page per published document, titled, its HTML as text"
 
   it("copies a relative image beside the pages and shows an image from elsewhere as its alt text", async () => {
     const out = await built({
-      "README.md": "# T\n",
+      "README.md": "# T\n\n![table](docs/images/t.png)\n",
       "docs/images.md":
         "# I\n\n![table](images/t.png) and [![badge](https://img.shields.io/x.svg)](https://example.org/)\n",
       "docs/images/t.png": "png",
@@ -175,6 +175,12 @@ describe("SITEDOC-01: one page per published document, titled, its HTML as text"
     ).toEqual(["images/t.png"]);
     const link = main?.querySelector('a[href="https://example.org/"]');
     expect(link?.textContent).toBe("badge");
+    // The same image from a second document: one copy, named relative to that page
+    expect(
+      parse(String(out.get("docs/index.html")))
+        .querySelector("main img")
+        ?.getAttribute("src"),
+    ).toBe("images/t.png");
   });
 
   it("gives an aligned column's cells no style attribute", async () => {
@@ -222,15 +228,21 @@ describe("SITEDOC-01: one page per published document, titled, its HTML as text"
     ).rejects.toThrow(/x\.svg/);
   });
 
-  it("fails on an image git tracks as a symbolic link, naming it", async () => {
-    const root = scratch();
-    writeFileSync(join(root, "README.md"), "# T\n\n![x](x.png)\n");
-    writeFileSync(join(root, "secret"), "s");
-    symlinkSync(join(root, "secret"), join(root, "x.png"));
-    await expect(
-      renderDocs(root, ["README.md", "x.png"], "0123abc"),
-    ).rejects.toThrow(/x\.png is a symbolic link/);
-  });
+  it.each(["x.png", "SECURITY.md"])(
+    "fails on %s that git tracks as a symbolic link, naming it",
+    async (link) => {
+      const root = scratch();
+      writeFileSync(join(root, "README.md"), "# T\n\n![x](x.png)\n");
+      writeFileSync(join(root, "secret"), "# s\n");
+      writeFileSync(join(root, "x.png"), "png");
+      writeFileSync(join(root, "SECURITY.md"), "# S\n");
+      rmSync(join(root, link));
+      symlinkSync(join(root, "secret"), join(root, link));
+      await expect(
+        renderDocs(root, ["README.md", "x.png", "SECURITY.md"], "0123abc"),
+      ).rejects.toThrow(`${link} is a symbolic link`);
+    },
+  );
 
   it("fails without README.md", async () => {
     await expect(built({ "SECURITY.md": "# S\n" })).rejects.toThrow(
@@ -359,8 +371,10 @@ describe("SITEDOC-02: every link resolves on the site or leads elsewhere, GitHub
         "",
       ].join("\n"),
       "docs/b.md": "# B\n",
+      "docs/guides/g.md":
+        "# G\n\n[b](../b.md#x) [l](/LICENSE) [h](#g) [d](../../src/lib/) [r](../../)\n",
       LICENSE: "",
-      "src/a.ts": "",
+      "src/lib/a.ts": "",
     });
     const hrefs = [
       ...parse(String(out.get("docs/index.html"))).querySelectorAll("main a"),
@@ -372,6 +386,20 @@ describe("SITEDOC-02: every link resolves on the site or leads elsewhere, GitHub
       `${REPO}blob/0123abc/LICENSE`,
       "../staff.html",
       "./javascript:alert(1)",
+    ]);
+    // From a page one folder deeper: the depth, a root path, a fragment, folders without a file of their own
+    expect(
+      [
+        ...parse(String(out.get("docs/guides/g.html"))).querySelectorAll(
+          "main a",
+        ),
+      ].map((a) => a.getAttribute("href")),
+    ).toEqual([
+      "../b.html#x",
+      `${REPO}blob/0123abc/LICENSE`,
+      "#g",
+      `${REPO}tree/0123abc/src/lib`,
+      `${REPO}tree/0123abc/`,
     ]);
   });
 

@@ -2103,7 +2103,9 @@ not.
 
 **SITEDOC-01** Each published document MUST have one page, at its path, titled "<its first heading's text>: SvelteDT
 documentation", with the document's raw HTML shown as text, its HTML comments outside code shown as nothing, its
-relative images beside the pages and its images from elsewhere shown as their alt text.
+relative images beside the pages and its images from elsewhere shown as their alt text; the build MUST fail rather
+than publish a document or image that git tracks as a symbolic link, or an image that is not a PNG, JPEG, GIF, WebP or
+AVIF file.
 - Examples (the test runs every row over the build folder; a fixture row builds the documents of a temporary folder):
 
   | The document | Result |
@@ -2123,7 +2125,7 @@ relative images beside the pages and its images from elsewhere shown as their al
   | fixture: a table column aligned right | its cells carry no `style` attribute |
   | fixture: `![x](../x.png)` naming a file git does not track | the build fails, naming the file |
   | fixture: `SECURITY.md` and `docs/SECURITY.md`; or images `img/a.png` and `docs/img/a.png` | the build fails, naming both |
-  | fixture: an image `x.svg`, or `x.png` that git tracks as a symbolic link | the build fails, naming it |
+  | fixture: an image `x.svg`, or an image `x.png` or a document `SECURITY.md` that git tracks as a symbolic link | the build fails, naming it |
   | fixture: no `README.md` | the build fails |
 
   - Break that turns it red: the published set built from `docs/guides/` only (README's row has no page).
@@ -2147,6 +2149,7 @@ or `tree/`) MUST name the build's commit and a path that is not a published docu
   | `<a href="https://github.com/hniedner/sveltedt/issues/1">` | passes (a page of GitHub, not a file) |
   | `<a href="mailto:a@example.org">` | found: not a web link |
   | fixture: README's links `docs/b.md#x`, `LICENSE`, `src/`, `https://github.com/hniedner/sveltedt/blob/main/LICENSE`, `https://hniedner.github.io/sveltedt/staff.html` and `https://hniedner.github.io/sveltedt/docs/javascript:alert(1)` | `b.html#x`; GitHub `blob/<commit>/LICENSE`, `tree/<commit>/src`, `blob/<commit>/LICENSE`; `../staff.html`; `./javascript:alert(1)` |
+  | fixture: `docs/guides/g.md`'s links `../b.md#x`, `/LICENSE`, `#g`, `../../src/lib/` and `../../` (only `src/lib/a.ts` tracked under `src/`) | `../b.html#x`; GitHub `blob/<commit>/LICENSE`; `#g`; GitHub `tree/<commit>/src/lib` and `tree/<commit>/` |
   | `<a href="styling.md">` | found: a Markdown file, not a page |
   | `<a href="styling.html#no-such-heading">` | found: no such id on the page |
   | `<a href="https://github.com/hniedner/sveltedt/blob/main/src/lib/index.ts">` | found: not the build's commit |

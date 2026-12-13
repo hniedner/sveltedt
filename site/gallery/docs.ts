@@ -221,7 +221,8 @@ ${body}    </main>
 
 /** The files of the documentation pages, by their path in the gallery folder: one page per published document of
  * `root` (its `tracked` files), their stylesheets and script, and the images they show. Fails on two documents with
- * one page, a document without a heading and an image git does not track. */
+ * one page or two images with one file, no README.md, a document without a heading, a document or image that is a
+ * symbolic link, and an image that git does not track or that is not a raster file. */
 export async function renderDocs(
   root: string,
   tracked: readonly string[],
