@@ -17,6 +17,20 @@ export const servedIndex = (
   id: string | undefined,
 ): number => (id === undefined ? -1 : columns.findIndex((c) => c.id === id));
 
+// The id as a refusal names it (CONN-58), the rule of local/query.ts's `named`, which can import nothing (LOCAL-07):
+// past 64 UTF-16 units by its length, else JSON's text with each Cc, Cf, Zl and Zp character escaped unit by unit. An
+// entry with no id in plain JavaScript is named "undefined"
+function quoted(id: string | undefined): string {
+  if (id === undefined) return "undefined";
+  if (id.length > 64) return `an id of ${id.length} characters`;
+  return JSON.stringify(id).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => {
+    let units = "";
+    for (let i = 0; i < char.length; i++)
+      units += "\\u" + char.charCodeAt(i).toString(16).padStart(4, "0");
+    return units;
+  });
+}
+
 // The refusal when an entry of `entries`, or an id of `ids`, names a column that no map entry serves; none otherwise
 // (CONN-16, CONN-29)
 export function refusal(
@@ -27,12 +41,12 @@ export function refusal(
   const entry = entries.find((e) => servedIndex(columns, e.id) < 0);
   if (entry !== undefined)
     return new Error(
-      `No column map entry serves the sort's column id ${JSON.stringify(entry.id)}.`,
+      `No column map entry serves the sort's column id ${quoted(entry.id)}.`,
     );
   const id = ids.find((key) => servedIndex(columns, key) < 0);
   if (id === undefined) return undefined;
   return new Error(
-    `No column map entry serves the filter's column id ${JSON.stringify(id)}.`,
+    `No column map entry serves the filter's column id ${quoted(id)}.`,
   );
 }
 
