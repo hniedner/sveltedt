@@ -2033,4 +2033,3 @@ test.describe("STK-10", () => {
     expect(seen).toEqual([]);
   });
 });
-// PROOF ONLY (#927, reverted before merge): a changed spec for the repeat step
