@@ -708,6 +708,17 @@ describe("CONN-54", () => {
       expect(probe.send).not.toHaveBeenCalled();
     },
   );
+  it("an initial query refused for its offset alone is repaired by a sort, which starts at 0: one request, no new onerror", () => {
+    const probe = mount({
+      query: { offset: -1, limit: 10 } as unknown as DataTableQuery,
+    });
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    probe.connection.table.onsort([{ id: "name", direction: "asc" }]);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(sent(probe)).toEqual([
+      expect.objectContaining({ start: "0", length: "10" }),
+    ]);
+  });
   it("takes a valid query written in the script over a refused initial one", () => {
     const probe = mount(
       { query: { sort: "name", limit: 10 } as unknown as DataTableQuery },

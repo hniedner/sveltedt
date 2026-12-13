@@ -550,6 +550,40 @@ describe("CONN-16", () => {
       ]);
     },
   );
+  it.each([null, undefined])(
+    "table.onsort(%s), as a written sort of that value, clears the sort and calls no onerror",
+    async (sort) => {
+      const probe = mount({ columns: MNoCode });
+      await probe.answer(0, A1());
+      probe.connection.table.onsort(sort as unknown as DataTableSortEntry[]);
+      expect(probe.onerror).not.toHaveBeenCalled();
+      expect(probe.connection.table.sort).toEqual([]);
+      expect(probe.send).toHaveBeenCalledTimes(2);
+    },
+  );
+  it.each([null, undefined])(
+    "table.onfilters(%s), as written filters of that value, clears the filters and calls no onerror",
+    async (filters) => {
+      const probe = mount({ columns: MNoCode });
+      await probe.answer(0, A1());
+      probe.connection.table.onfilters(
+        filters as unknown as Record<string, DataTableFilterState>,
+      );
+      expect(probe.onerror).not.toHaveBeenCalled();
+      expect(probe.connection.table.filters).toEqual({});
+    },
+  );
+  it("table.onfilters with a filter given as null calls onerror once with the message of filters that break their type", async () => {
+    const probe = mount({ columns: MNoCode });
+    await probe.answer(0, A1());
+    probe.connection.table.onfilters({
+      name: null,
+    } as unknown as Record<string, DataTableFilterState>);
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(messages(probe)).toEqual([
+      "The query has a filters its type does not allow.",
+    ]);
+  });
   it("sends nothing, keeps the sort, fails and names code once on a mount with sort [code asc]", () => {
     const probe = mount({
       columns: MNoCode,
