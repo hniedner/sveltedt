@@ -622,20 +622,28 @@ test("browser: a failed or skipped test is a finding that names it, its engine a
     );
   }
 });
-test("browser: a failed test's line names the folder that keeps its trace and error context, when it has one", () => {
+test("browser: a failed test's line names the folder that keeps its last run's trace, when it has one", () => {
   const root = repo(browserSite());
   const report = pwReport("unexpected");
   const kept = join(root, "test-results", "a-opens-webkit");
-  const results: object[] = [
-    {
-      error: { message: BOOM },
-      attachments: [
-        { name: "trace", path: join(kept, "trace.zip") },
-        { name: "error-context", path: join(kept, "error-context.md") },
-      ],
-    },
-  ];
-  Object.assign(report.suites[0].specs[0].tests[2], { results });
+  const [, firefox, webkit] = report.suites[0].specs[0].tests;
+  const stdout = { name: "stdout", body: "x" }; // an attachment without a file
+  Object.assign(webkit, {
+    results: [
+      {
+        attachments: [
+          { name: "trace", path: join(root, "earlier", "trace.zip") },
+        ],
+      },
+      {
+        error: { message: BOOM },
+        attachments: [stdout, { name: "trace", path: join(kept, "trace.zip") }],
+      },
+    ],
+  });
+  Object.assign(firefox, {
+    results: [{ error: { message: BOOM }, attachments: [stdout] }],
+  });
   const out = expect("browser", root, 1, withPw(report));
   assert.ok(
     out.includes(
@@ -643,12 +651,15 @@ test("browser: a failed test's line names the folder that keeps its trace and er
     ),
     out,
   );
-  // Without an attachment the line is as before
-  assert.match(
-    out,
-    /^ {2}a\.spec\.ts > opens \[firefox\]: Error: boom \/ Expected: 1 \/ Received: 2$/m,
-  );
-  assert.match(out, /3 browser test\(s\) failed/);
+  // No attachment with a file: the line is as before
+  for (const engine of ["chromium", "firefox"])
+    assert.match(
+      out,
+      new RegExp(
+        `^ {2}a\\.spec\\.ts > opens \\[${engine}\\]: Error: boom \\/ Expected: 1 \\/ Received: 2$`,
+        "m",
+      ),
+    );
 });
 test("browser: a failed test inside a describe block is found", () => {
   const report = pwReport("unexpected");

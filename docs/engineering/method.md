@@ -200,7 +200,7 @@ practice is found, the proposal says so. A probe's own result is marked measured
 - **CI is the record.** Its `gate` check, which GitHub writes and the main ruleset requires, passes only when every CI
   job passed (G10, G13). `pnpm gate` runs the same checks locally. Before a pull request, and before each later push
   that changes code, tests, configuration or the site, the author runs `pnpm gate:push` (the whole local gate but its
-  Firefox and WebKit runs; a text-only change needs none), and the full `pnpm gate` when a change touches the gate or
+  Firefox and WebKit runs; a text-only change needs `pnpm run static` only), and the full `pnpm gate` when a change touches the gate or
   the build; CI runs everything.
 - **The git hooks are optional** (G9): they scan the staged change for secrets, check its formatting and the commit
   header. CI runs the same checks over every pull request.
