@@ -52,6 +52,7 @@ const EARLIER: readonly { href: string; shows: string }[] = [
   { href: "/full.html", shows: "Full page" },
   { href: "/full.html?orderColumn", shows: "Full page" },
   { href: "/full.html?pageSize=3", shows: "Full page" },
+  { href: "/columns.html?footer", shows: "2 items" },
   { href: "/columns.html", shows: "Item 1" },
   { href: "/columns.html?many=8", shows: "Extra 8" },
 ];
