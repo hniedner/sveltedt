@@ -470,6 +470,11 @@ async function loading(page: Page, query = ""): Promise<void> {
   await expect(
     page.getByRole("button", { name: "Cancel", exact: true }),
   ).toBeVisible();
+  // The header row in view: in the 320 view the toolbar's lines (the page's criteria and actions among them) push it
+  // below the viewport, where the on-top checks of its sticky controls cannot read
+  await page
+    .getByRole("columnheader", { name: /^Name/ })
+    .scrollIntoViewIfNeeded();
 }
 
 // @spec("A11Y-40")

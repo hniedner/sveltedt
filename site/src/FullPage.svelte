@@ -82,9 +82,31 @@
       footer: "April 2026",
     },
   ];
+  // The page's own criterion (FULL-13): a range of dates, applied to the list before the table's sort, filters,
+  // search and pages; the table knows only its own, so its information line counts no filtered total for it
+  const RANGES: Record<
+    "all" | "first" | "second",
+    { label: string; from?: string; to?: string }
+  > = {
+    all: { label: "All of April" },
+    first: { label: "1 to 15 April", from: "2026-04-01", to: "2026-04-15" },
+    second: { label: "16 to 30 April", from: "2026-04-16", to: "2026-04-30" },
+  };
+  let dates = $state<keyof typeof RANGES>("all");
+  const inRange = ({ date }: FullRow): boolean => {
+    const { from, to } = RANGES[dates];
+    return (
+      from === undefined || to === undefined || (from <= date && date <= to)
+    );
+  };
+  // A new criterion starts at the first page, as the table's own sort, filters and search do
+  function choose(next: keyof typeof RANGES): void {
+    source.query = { ...source.query, offset: 0 };
+    dates = next;
+  }
   // The initial query is read once, at creation: the page's props come from the URL and do not change after the mount
   const source = createLocalSource<FullRow>({
-    rows: () => (empty ? [] : fullList),
+    rows: () => (empty ? [] : fullList.filter(inRange)),
     columns: { name: {}, code: {}, date: { type: "date" } },
     locale: "en",
     query: untrack(() => ({ limit: pageSize, offset: (page - 1) * pageSize })),
@@ -167,6 +189,33 @@
     </span>{/each}
 {/snippet}
 
+<!-- The page's criterion (FULL-13) and its action (FULL-14): "Clear selection" clears the set, on every page -->
+{#snippet criteria()}
+  <label class="inline-flex items-center gap-1">
+    Dates
+    <select
+      value={dates}
+      onchange={(event) =>
+        choose(event.currentTarget.value as keyof typeof RANGES)}
+      class="h-7 border px-1"
+    >
+      {#each Object.entries(RANGES) as [value, { label }] (value)}
+        <option {value}>{label}</option>
+      {/each}
+    </select>
+  </label>
+{/snippet}
+
+{#snippet actions()}
+  <button
+    type="button"
+    class="min-h-6 border px-2"
+    onclick={() => selected.clear()}
+  >
+    Clear selection
+  </button>
+{/snippet}
+
 {#snippet detail({ row }: { readonly row: FullRow })}
   <p>{row.name}, {row.code}, {row.date}</p>
 {/snippet}
@@ -182,7 +231,12 @@
       onsort={logged("onsort", source.table.onsort)}
       onfilters={logged("onfilters", source.table.onfilters)}
       onsearch={logged("onsearch", source.table.onsearch)}
-      onreset={logged("onreset", source.table.onreset)}
+      onreset={logged("onreset", () => {
+        dates = "all";
+        source.table.onreset();
+      })}
+      {criteria}
+      {actions}
       {columns}
       {getRowId}
       caption="Trees"
