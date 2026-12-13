@@ -534,8 +534,11 @@ test.describe("THEME-70", () => {
     // The component's own ring is drawn (not the browser's), and the engine has replaced its colour
     expect(ring.style).toBe("solid");
     expect(ring.width).toBeGreaterThanOrEqual(2);
-    // The engine forces the colour to the system's highlight (MEASURED in Chromium's emulation, #922)
+    // Chromium's emulation forces the colour to the system's highlight (MEASURED, #922), which differs from its text
+    // colour there, so the equality tells the two apart
+    const highlight = await computed(page, "Highlight");
+    expect(highlight).not.toBe(await computed(page, "CanvasText"));
     expect(ring.colour).not.toBe(await computed(page, SET_LIGHT));
-    expect(ring.colour).toBe(await computed(page, "Highlight"));
+    expect(ring.colour).toBe(highlight);
   });
 });
