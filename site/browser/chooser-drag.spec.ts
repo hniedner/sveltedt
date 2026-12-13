@@ -580,8 +580,8 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
   });
 
   // The chooser is scrolled by script, not by the wheel: in CI's branded Chrome a wheel during the drag left the chooser
-  // unscrolled for 5 s in 2 of 3 runs (#899), in the browser's input path (the component handles no wheel event and
-  // prevents no wheel default); the component's side is its `scroll` listener, which any scroll reaches
+  // unscrolled for 5 s in 2 of 3 runs (#899), apparently in the browser's input path (the component handles no wheel
+  // event and prevents no wheel default); the component's side is its `scroll` listener, which any scroll reaches
   test("?many=30, Name's grip over Code's entry, the chooser scrolls by 200 px: the mark follows the pointer", async ({
     page,
   }) => {

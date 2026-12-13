@@ -5302,7 +5302,7 @@ actions" (COL-41). Every end of the drag MUST clear both marks.
   | Name's grip over Date's entry, then back over its own | Name's `sdt-dragged`; no landing mark |
   | Name's grip below the chooser | Name's `sdt-dragged`; no landing mark |
   | the full page, Code's grip over Name's entry | Code's `sdt-dragged`; no landing mark |
-  | `?many=30` (the chooser scrolls), Name's grip over Code's entry, then the chooser scrolls by 200 px with the pointer still (by script: the browser's wheel is not the component's) | the landing mark on the entry now under the pointer, not on Code's |
+  | `?many=30` (the chooser scrolls), Name's grip over Code's entry, then the chooser scrolls by 200 px with the pointer still (the test scrolls it by script; the component reacts to any scroll) | the landing mark on the entry now under the pointer, not on Code's |
   | Date's line "More actions" open, then a drag of Name's grip starts | Date's "More actions" has `aria-expanded="false"` and its line is gone |
 
   | The drag ends by | Marks after it |
