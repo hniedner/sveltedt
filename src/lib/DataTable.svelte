@@ -508,6 +508,8 @@ The data table. Its props are {@link DataTableProps}.
   // The scroller is the region, or the document in flow (STK-09), whose scroll the region's onscroll does not see, so
   // the loop follows it itself. `entered` is the frame time the pointer came into the zone (the ramp), `carry` the
   // fraction of a pixel not yet scrolled
+  // Equivalent as true: grip.start sets `armed` before anything reads it
+  // Stryker disable next-line BooleanLiteral: see above
   let armed = false;
   let scrollFrame = 0;
   let entered: number | null = null;
@@ -600,10 +602,15 @@ The data table. Its props are {@link DataTableProps}.
   }
   function beyond(by: number): boolean {
     const box = (table as HTMLTableElement).getBoundingClientRect();
+    // `>=` is equivalent: scrollOn is only called with `whole !== 0`, so `by` is never 0
+    // Stryker disable next-line EqualityOperator: see above
     return by > 0
       ? box.right > document.documentElement.clientWidth
       : box.left < 0;
   }
+  // Equivalent: the loop runs only during a drag, and a table that goes takes the dragged grip with it, whose
+  // pointerDrag cleanup cancels the drag, which stops the loop; this cleanup stays as the loop's own guard
+  // Stryker disable next-line ArrowFunction: see above
   $effect(() => () => cancelAnimationFrame(scrollFrame));
   // The mark of a header cell during a drag (COL-39): the dragged column's, and the landing edge of the column a release
   // would place it at, its end when the column moves later, its start when earlier

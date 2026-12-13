@@ -36,7 +36,7 @@ and response.
 - No inline script or style of its own: the test site serves every page under
   `default-src 'self'; script-src 'self'; style-src 'self'`.
 - One stylesheet, `--sdt-*` tokens and public classes; column, row and cell classes and column alignment.
-- Every fixed word replaceable through `messages`, with an English default.
+- Every fixed word replaceable through `messages`, with an English default ([the default words](docs/api/words.md)).
 
 It needs Svelte 5.57.1 or a later Svelte 5, and supports Chrome and Edge 114 or later, Firefox 128 or later and
 Safari 17 or later. [What SvelteDT does](docs/features.md) lists each feature with what proves it and its limits, and

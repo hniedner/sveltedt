@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { analyse, CANARIES, check } from "./check-classes.ts";
+import { analyse, CANARIES, check, writtenClasses } from "./check-classes.ts";
 import { HERE } from "./gate-step.ts";
 
 const component = (markup: string, script = ""): string =>
@@ -292,4 +292,51 @@ test("an unknown argument is a usage error, exit 2", () => {
     },
   );
   assert.equal(r.status, 2);
+});
+
+// ---- writtenClasses (REF-06): each sdt class the markup writes, with the elements that carry it
+/** The map as sorted [class, elements] pairs. */
+const written = (files: Record<string, string>): [string, string[]][] =>
+  [...writtenClasses(files)]
+    .map(([name, owners]): [string, string[]] => [name, [...owners].sort()])
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+
+// @spec("REF-06")
+test("REF-06: a class is listed with every element that writes it, in each form of the attribute and in every file", () => {
+  assert.deepEqual(
+    written({
+      "A.svelte": component(
+        [
+          '<table class="sdt sdt-table">',
+          '<th class={["sdt-th", end && "sdt-end", column.class]}></th>',
+          '<td class={"sdt-cell"} class:sdt-active={on}></td>',
+          "</table>",
+        ].join("\n"),
+      ),
+      "parts/B.svelte": component(
+        '<td class="sdt-cell sdt-control"></td><th class="sdt-th"></th>',
+      ),
+    }),
+    [
+      ["sdt", ["table"]],
+      ["sdt-active", ["td"]],
+      ["sdt-cell", ["td"]],
+      ["sdt-control", ["td"]],
+      ["sdt-end", ["th"]],
+      ["sdt-table", ["table"]],
+      ["sdt-th", ["th"]],
+    ],
+  );
+});
+
+// @spec("REF-06")
+test("REF-06: a hook value and a class that is not sdt-* are not listed", () => {
+  assert.deepEqual(
+    written({
+      "A.svelte": component(
+        '<tr class={["sdt-row", rowClass?.({ row })]}></tr><td class="app-x {column.class}"></td>',
+      ),
+    }),
+    [["sdt-row", ["tr"]]],
+  );
 });

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -21,7 +22,16 @@ import { PACK_INPUTS } from "./check-package.ts";
 import { childEnv, HERE } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS, USAGE } from "./pinned.ts";
-import { check, compare, PAGES, write } from "./check-reference.ts";
+import {
+  canaryFound,
+  check,
+  compare,
+  cssPage,
+  REPORT,
+  reportPages,
+  wordsPage,
+  write,
+} from "./check-reference.ts";
 
 const ROOT = join(HERE, "..");
 const WRITE_COMMAND = "node scripts/check-reference.ts --write";
@@ -67,20 +77,20 @@ function assertFinding(r: Result): void {
 }
 
 // @spec("REF-01")
-test("REF-01: the repository's docs/api equals what TypeDoc writes from the packed declarations, and the pass names the files compared", () => {
+test("REF-01: the repository's docs/api equals what TypeDoc writes from the packed declarations plus the words and CSS pages, and the pass names the files compared", () => {
   const r = check(ROOT);
   assert.equal(r.code, PASS, `${r.summary}\n${r.details.join("\n")}`);
   assert.deepEqual(
     r.details,
-    PAGES.map((p) => `docs/api/${p}`),
+    [...REPORT].sort().map((p) => `docs/api/${p}`),
   );
 });
 
-// The first row passes only when the real docs/api holds exactly the pages TypeDoc writes; the rows that change docs/api
+// The first row passes only when the real docs/api holds exactly the pages the check writes (TypeDoc's and REF-05's, REF-06's); the rows that change docs/api
 // alone compare a copy of it with those pages, so they need no pack and no TypeDoc run of their own. Read when a row
 // runs, so a page missing from the real docs/api fails the first row by name, not the loading of this file
 const written = (): ReadonlyMap<string, string> =>
-  new Map(PAGES.map((p) => [p, page(ROOT, p)]));
+  new Map(REPORT.map((p) => [p, page(ROOT, p)]));
 /** A folder holding a copy of the real docs/api only, which is all compare reads. */
 function copyOfReference(): string {
   const dir = join(tmp, `copy${String(++copies)}`);
@@ -88,13 +98,13 @@ function copyOfReference(): string {
   return dir;
 }
 
-test("REF-01: a file TypeDoc does not write, added to docs/api, is a finding naming it and no other file", () => {
+test("REF-01: a file the check does not write, added to docs/api, is a finding naming it and no other file", () => {
   const dir = copyOfReference();
   writeFileSync(join(dir, "docs/api/extra.md"), "# Extra\n");
   const r = compare(written(), dir);
   assertFinding(r);
   assert.deepEqual(named(r), [
-    "docs/api/extra.md: extra; typedoc does not write it",
+    "docs/api/extra.md: extra; the check does not write it",
   ]);
 });
 
@@ -107,7 +117,7 @@ test("REF-01: one byte added to docs/api/connection.md is a finding naming it an
   const r = compare(written(), dir);
   assertFinding(r);
   assert.deepEqual(named(r), [
-    "docs/api/connection.md: differs from what typedoc writes",
+    "docs/api/connection.md: differs from what the check writes",
   ]);
 });
 
@@ -117,16 +127,16 @@ test("REF-01: docs/api/connection.md deleted is a finding naming it and no other
   const r = compare(written(), dir);
   assertFinding(r);
   assert.deepEqual(named(r), [
-    "docs/api/connection.md: missing; typedoc writes it",
+    "docs/api/connection.md: missing; the check writes it",
   ]);
 });
 
-test("REF-01: docs/api absent is a finding naming each file TypeDoc writes", () => {
+test("REF-01: docs/api absent is a finding naming each file the check writes", () => {
   const dir = copyOfReference();
   rmSync(join(dir, "docs/api"), { recursive: true, force: true });
   const r = compare(written(), dir);
   assertFinding(r);
-  for (const p of PAGES)
+  for (const p of REPORT)
     assert.ok(
       named(r).some((d) => d.includes(`docs/api/${p}`)),
       `no finding names docs/api/${p}: ${r.details.join("\n")}`,
@@ -142,11 +152,11 @@ test("REF-01: a {@link} that resolves to nothing is a finding with TypeDoc's mes
     r.details.some((d) => d.includes("NoSuchProps")),
     r.details.join("\n"),
   );
-  const before = PAGES.map((p) => page(dir, p));
+  const before = REPORT.map((p) => page(dir, p));
   const w = write(dir);
   assert.equal(w.code, FINDING, `${w.summary}\n${w.details.join("\n")}`);
   assert.deepEqual(
-    PAGES.map((p) => page(dir, p)),
+    REPORT.map((p) => page(dir, p)),
     before,
   );
 });
@@ -413,4 +423,369 @@ test("REF-03: the real docs/api/connection.md entry of ConnectionRequest describ
       new RegExp(`\`${name}\``),
       `the columns member's description does not name \`${name}\`:\n${text}`,
     );
+});
+
+// ---- REF-05: docs/api/words.md, from the packed messages.js's text and its module
+
+/** The pages of a call that must have produced one. */
+function pageOf(r: string | Result): string {
+  assert.equal(typeof r, "string", `not a page: ${JSON.stringify(r)}`);
+  return r as string;
+}
+/** The body of the `## <heading>` section of a generated page. */
+function section(text: string, heading: string): string {
+  const m = new RegExp(
+    `^## ${heading}\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`,
+    "m",
+  ).exec(text);
+  assert.ok(m, `no "## ${heading}" section in:\n${text}`);
+  return m[1] ?? "";
+}
+/** The `key:` of each line that starts one (a word's own lines never start with a bare word and a colon here). */
+const keysOf = (body: string): string[] =>
+  [...body.matchAll(/^(\w+): /gm)].map((m) => m[1] ?? "");
+
+const count = (n: number): string => `${n} ${n === 1 ? "row" : "rows"}`;
+const SOURCE = [
+  'import { x } from "./x.js";',
+  'const number = new Intl.NumberFormat("en-US");',
+  "const unit = (n) => `${number.format(n)} rows`;",
+  "export const defaultMessages = {};",
+  "export function merge() {}",
+  "export { unit as shown };",
+].join("\n");
+const wordsOf = (
+  messages: Record<string, unknown>,
+): Record<string, unknown> => ({
+  defaultMessages: messages,
+  defaultPagerMessages: { next: "Next" },
+  defaultPageSizeMessages: { label: "Rows per page" },
+});
+const DEFAULTS = {
+  search: "Search",
+  quote: 'say "hi"',
+  count,
+  cancel: "Cancel",
+};
+
+// @spec("REF-05")
+test("REF-05: the page shows each map's keys in alphabetical order, a text as a JSON string and a function as its source, and the not-exported declarations", () => {
+  const text = pageOf(wordsPage(SOURCE, wordsOf(DEFAULTS)));
+  assert.match(text, /^# Default words$/m);
+  const headings = [...text.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(headings, ["Shared", "DataTable", "Pagination", "PageSize"]);
+  const table = section(text, "DataTable");
+  assert.deepEqual(keysOf(table), ["cancel", "count", "quote", "search"]);
+  assert.ok(table.includes('cancel: "Cancel"'), table);
+  assert.ok(table.includes('quote: "say \\"hi\\""'), table);
+  assert.ok(table.includes(`count: ${String(count)}`), table);
+  assert.ok(section(text, "Pagination").includes('next: "Next"'));
+  assert.ok(section(text, "PageSize").includes('label: "Rows per page"'));
+  const shared = section(text, "Shared");
+  assert.ok(
+    shared.includes('const number = new Intl.NumberFormat("en-US");'),
+    shared,
+  );
+  assert.ok(shared.includes("const unit = (n) =>"), shared);
+  for (const exported of ["import", "defaultMessages", "merge", "shown"])
+    assert.ok(!shared.includes(exported), `${exported} in:\n${shared}`);
+});
+
+// @spec("REF-05")
+test("REF-05: the locale of a shared declaration changed gives another page, a key moved inside its map the same page", () => {
+  const base = pageOf(wordsPage(SOURCE, wordsOf(DEFAULTS)));
+  const swapped = {
+    cancel: "Cancel",
+    count,
+    quote: 'say "hi"',
+    search: "Search",
+  };
+  assert.equal(pageOf(wordsPage(SOURCE, wordsOf(swapped))), base);
+  const german = pageOf(
+    wordsPage(SOURCE.replace("en-US", "de-DE"), wordsOf(DEFAULTS)),
+  );
+  assert.ok(section(german, "Shared").includes('NumberFormat("de-DE")'));
+  assert.equal(german.replace("de-DE", "en-US"), base);
+});
+
+// ---- REF-06: docs/api/css.md, from the packed stylesheet and markup
+
+const STYLES = [
+  ".sdt-table { border: 1px solid var(--sdt-border, red); }",
+  ".sdt-cell { color: var(--sdt-text, inherit); padding: var(--sdt-border, 0); }",
+  ".sdt-a { color: var(--sdt-accent, blue); }",
+].join("\n");
+const MARKUP = {
+  "DataTable.svelte":
+    '<script lang="ts"></script>\n<table class="sdt sdt-table"><thead><tr><th class={["sdt-th", end && "sdt-end"]}></th></tr></thead><tbody><tr class="sdt-row"><td class="sdt-cell"></td><th class="sdt-cell" scope="row"></th></tr></tbody></table>',
+  "parts/Pager.svelte":
+    '<script lang="ts"></script>\n<nav class="sdt-pager"></nav>',
+};
+/** The elements cell of each row of the public classes table, by class. */
+function classRows(text: string): [string, string][] {
+  const body = section(text, "Public classes");
+  return body
+    .split("\n")
+    .filter(
+      (l) =>
+        l.startsWith("|") && !/^\|[\s-|]+\|$/.test(l) && !/^\| Class /.test(l),
+    )
+    .map((l): [string, string] => {
+      const [cls, elements] = l
+        .split("|")
+        .slice(1, 3)
+        .map((c) => c.trim());
+      return [(cls ?? "").replaceAll("`", ""), elements ?? ""];
+    });
+}
+
+// @spec("REF-06")
+test("REF-06: the page lists the tokens read once each in alphabetical order", () => {
+  const body = section(pageOf(cssPage(STYLES, MARKUP)), "Tokens");
+  assert.deepEqual(
+    [...body.matchAll(/^- `(--sdt-[\w-]+)`$/gm)].map((m) => m[1]),
+    ["--sdt-accent", "--sdt-border", "--sdt-text"],
+  );
+});
+
+// @spec("REF-06")
+test("REF-06: each public class is a row in PRD-K3's order with its elements sorted, none for one no element writes, and an internal class is absent", () => {
+  const text = pageOf(cssPage(STYLES, MARKUP));
+  assert.deepEqual(classRows(text), [
+    ["sdt", "`table`"],
+    ["sdt-table", "`table`"],
+    ["sdt-head-row", "none"],
+    ["sdt-th", "`th`"],
+    ["sdt-row", "`tr`"],
+    ["sdt-cell", "`td`, `th`"],
+    ["sdt-pager", "`nav`"],
+  ]);
+  assert.ok(!text.includes("sdt-end"), "an internal class is on the page");
+});
+
+// @spec("REF-06")
+test("REF-06: an internal class renamed gives the same page, a public class moved to another element another", () => {
+  const base = pageOf(cssPage(STYLES, MARKUP));
+  const renamed = Object.fromEntries(
+    Object.entries(MARKUP).map(([f, t]) => [
+      f,
+      t.replaceAll("sdt-end", "sdt-last"),
+    ]),
+  );
+  assert.equal(pageOf(cssPage(STYLES, renamed)), base);
+  const moved = {
+    ...MARKUP,
+    "parts/Pager.svelte": MARKUP["parts/Pager.svelte"].replaceAll("nav", "div"),
+  };
+  assert.deepEqual(
+    classRows(pageOf(cssPage(STYLES, moved))).find(([c]) => c === "sdt-pager"),
+    ["sdt-pager", "`div`"],
+  );
+});
+
+// @spec("REF-06")
+test("REF-06: the canary finds the public classes renamed in markup that writes them, sdt-th renamed for real included, and not in markup that writes none", () => {
+  const found = (markup: Record<string, string>): boolean =>
+    canaryFound(STYLES, markup, pageOf(cssPage(STYLES, markup)));
+  assert.equal(found(MARKUP), true);
+  const renamedTh = Object.fromEntries(
+    Object.entries(MARKUP).map(([f, t]) => [
+      f,
+      t.replaceAll("sdt-th", "sdt-tx"),
+    ]),
+  );
+  assert.equal(found(renamedTh), true);
+  assert.equal(
+    found({
+      "A.svelte": '<script lang="ts"></script>\n<div class="sdt-end"></div>',
+    }),
+    false,
+  );
+});
+
+// ---- the unpacked package the report pages are read from (no pack: a planted dist/)
+const MESSAGES_JS = [
+  'const number = new Intl.NumberFormat("en-US");',
+  'export const defaultMessages = { cancel: "Cancel" };',
+  'export const defaultPagerMessages = { next: "Next" };',
+  'export const defaultPageSizeMessages = { label: "Rows" };',
+].join("\n");
+let packages = 0;
+/** A planted unpacked package: dist/ holding the given files (path to text, or null for absent). */
+function plantedPackage(files: Record<string, string | null>): string {
+  const pkg = join(tmp, `package${String(++packages)}`);
+  const all: Record<string, string | null> = {
+    "styles.css": STYLES,
+    "messages.js": MESSAGES_JS,
+    ...MARKUP,
+    ...files,
+  };
+  mkdirSync(join(pkg, "dist", "parts"), { recursive: true });
+  writeFileSync(join(pkg, "package.json"), '{ "type": "module" }');
+  for (const [f, text] of Object.entries(all))
+    if (text !== null) writeFileSync(join(pkg, "dist", f), text);
+  return pkg;
+}
+
+// @spec("REF-05")
+test("REF-05: the report pages of an unpacked package hold words.md, with its loaded words", () => {
+  const pages = reportPages(plantedPackage({}));
+  assert.ok(pages instanceof Map, JSON.stringify(pages));
+  assert.deepEqual([...pages.keys()], ["words.md", "css.md"]);
+  assert.ok(pages.get("words.md")?.includes('cancel: "Cancel"'));
+});
+
+// @spec("REF-06")
+test("REF-06: the report pages of an unpacked package hold css.md, read from its stylesheet and markup", () => {
+  const pages = reportPages(plantedPackage({}));
+  assert.ok(pages instanceof Map, JSON.stringify(pages));
+  assert.equal(pages.get("css.md"), cssPage(STYLES, MARKUP));
+});
+
+// ---- the cases that could not be checked (REF-05, REF-06), each with the words its summary names
+const noPublic = Object.fromEntries(
+  Object.keys(MARKUP).map((f) => [
+    f,
+    '<script lang="ts"></script>\n<b class="sdt-end"></b>',
+  ]),
+);
+const COULD_NOT: readonly [
+  string,
+  RegExp,
+  () => string | Result | Map<string, string>,
+][] = [
+  [
+    "REF-05: a map missing",
+    /defaultPageSizeMessages/,
+    () =>
+      wordsPage(SOURCE, {
+        defaultMessages: DEFAULTS,
+        defaultPagerMessages: { next: "Next" },
+      }),
+  ],
+  [
+    "REF-05: a map empty",
+    /defaultMessages has no key/,
+    () => wordsPage(SOURCE, wordsOf({})),
+  ],
+  [
+    "REF-05: a map that is an array",
+    /defaultMessages/,
+    () => wordsPage(SOURCE, { ...wordsOf({}), defaultMessages: ["Cancel"] }),
+  ],
+  [
+    "REF-05: a value neither a text nor a function",
+    /cancel is a number/,
+    () => wordsPage(SOURCE, wordsOf({ cancel: 5 })),
+  ],
+  [
+    "REF-05: no dist/messages.js",
+    /dist\/messages\.js/,
+    () => reportPages(plantedPackage({ "messages.js": null })),
+  ],
+  [
+    "REF-05: a dist/messages.js that does not load",
+    /did not load: boom/,
+    () =>
+      reportPages(
+        plantedPackage({ "messages.js": 'throw new Error("boom");' }),
+      ),
+  ],
+  [
+    "REF-06: no stylesheet in the tarball",
+    /dist\/styles\.css/,
+    () => reportPages(plantedPackage({ "styles.css": null })),
+  ],
+  [
+    "REF-06: no --sdt-* name read",
+    /0 --sdt-\* names/,
+    () =>
+      reportPages(plantedPackage({ "styles.css": ".sdt-a { color: red; }" })),
+  ],
+  [
+    "REF-06: no .svelte file",
+    /0 \.svelte files/,
+    () =>
+      reportPages(
+        plantedPackage(
+          Object.fromEntries(Object.keys(MARKUP).map((f) => [f, null])),
+        ),
+      ),
+  ],
+  [
+    "REF-06: the canary not found (no public class written)",
+    /canary/,
+    () => reportPages(plantedPackage(noPublic)),
+  ],
+];
+/** A could-not-check result whose summary names `says`, and no page written. */
+function assertCouldNot(
+  r: string | Result | Map<string, string>,
+  says: RegExp,
+): void {
+  assert.notEqual(typeof r, "string", "a page was written");
+  assert.ok(!(r instanceof Map), "the pages were written");
+  assert.equal((r as Result).code, CANNOT);
+  assert.match((r as Result).summary, says);
+}
+// @spec("REF-05")
+for (const [name, says, call] of COULD_NOT.filter(([n]) =>
+  n.startsWith("REF-05:"),
+))
+  test(`${name} could not check`, () => assertCouldNot(call(), says));
+// @spec("REF-06")
+for (const [name, says, call] of COULD_NOT.filter(([n]) =>
+  n.startsWith("REF-06:"),
+))
+  test(`${name} could not check`, () => assertCouldNot(call(), says));
+
+// ---- the check on copies (pack)
+
+// @spec("REF-05")
+test("REF-05: a word changed is a finding naming words.md and no other file, and --write then passes with the new word", () => {
+  const dir = copyOfRepo();
+  change(dir, "src/lib/messages.ts", 'cancel: "Cancel"', 'cancel: "Stop"');
+  const r = check(dir);
+  assertFinding(r);
+  const files = named(r).map((d) => /docs\/api\/[\w.-]+/.exec(d)?.[0]);
+  assert.deepEqual([...new Set(files)], ["docs/api/words.md"]);
+  const w = write(dir);
+  assert.equal(w.code, PASS, `${w.summary}\n${w.details.join("\n")}`);
+  assert.ok(page(dir, "words.md").includes('cancel: "Stop"'));
+});
+
+// @spec("REF-06")
+test("REF-06: a token, a public class's element and sdt-th's name changed is a finding naming css.md and no other file, and --write then passes with the new rows", () => {
+  const dir = copyOfRepo();
+  change(
+    dir,
+    "src/lib/styles.css",
+    "var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));",
+    "var(--sdt-border, var(--sdt-fresh, red));",
+  );
+  change(
+    dir,
+    "src/lib/Pagination.svelte",
+    '<nav class="sdt-pager"',
+    '<div class="sdt-pager"',
+  );
+  change(dir, "src/lib/Pagination.svelte", "</nav>", "</div>");
+  // sdt-th renamed for real: the compare's finding, not a canary failure
+  for (let i = 0; i < 2; i++)
+    change(
+      dir,
+      "src/lib/DataTable.svelte",
+      '"sdt-th sdt-control"',
+      '"sdt-header sdt-control"',
+    );
+  change(dir, "src/lib/parts/HeaderCell.svelte", '"sdt-th",', '"sdt-header",');
+  const r = check(dir);
+  assertFinding(r);
+  const files = named(r).map((d) => /docs\/api\/[\w.-]+/.exec(d)?.[0]);
+  assert.deepEqual([...new Set(files)], ["docs/api/css.md"]);
+  const w = write(dir);
+  assert.equal(w.code, PASS, `${w.summary}\n${w.details.join("\n")}`);
+  assert.ok(page(dir, "css.md").includes("--sdt-fresh"));
+  assert.ok(page(dir, "css.md").includes("| `sdt-pager` | `div` |"));
+  assert.ok(page(dir, "css.md").includes("| `sdt-th` | none |"));
 });
