@@ -6,7 +6,7 @@ import type {
   DataTableSortEntry,
   DataTableStatus,
 } from "../types.ts";
-import { hold, misfit, nextQuery, sameQuery } from "../intents.js";
+import { copySort, hold, misfit, nextQuery, sameQuery } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
@@ -48,10 +48,12 @@ export function createConnection<Row = unknown>(
   // A query that is not an object is held as the empty one, whose missing limit refuses every load (CONN-54)
   const first = hold(Object(options.query) as DataTableQuery);
   let query = $state.raw<HeldQuery>(first);
-  // The sort of the query, which a reset restores (CONN-14); none when it breaks its type, so a reset can recover from
-  // an initial query CONN-54 refused
+  // The sort of the query, which a reset restores (CONN-14), a copy of its own so a change to the sort shown does not
+  // reach it (CONN-57); none when it breaks its type, so a reset can recover from an initial query refused by CONN-54
   const initialSort =
-    misfit({ sort: first.sort, limit: 1 }) instanceof Error ? [] : first.sort;
+    misfit({ sort: first.sort, limit: 1 }) instanceof Error
+      ? []
+      : copySort(first.sort);
   // Whether a first page was given and still answers the query: the mount below follows what creation did, unless a
   // different query written before it dropped the page (CONN-52)
   let given = options.answer !== undefined;

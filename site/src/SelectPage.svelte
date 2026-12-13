@@ -11,7 +11,9 @@
   // with `selection`, a `detail` snippet (the paragraph "More about <name>" and the link "Open <name>"), a Name cell
   // holding the link "Go <name>" (CHILD-16) and `oncolumnstate`, so each column has a grip (COL-13). Every callback
   // records a copy of its argument in window.__calls and applies it, as an application does, unless `?still` is given,
-  // where the selection callbacks change nothing (SEL-05). `?nodetail` drops the details column (SEL-09). A test
+  // where the selection callbacks change nothing (SEL-05). `?nodetail` drops the details column (SEL-09).
+  // `?refuse=r1` (ids joined by commas) gives `isSelectable`, which refuses those rows, and "select page" leaves them
+  // out, as an application does (PRD-B34); without it there is no `isSelectable`. A test
   // replaces `rows`, `selected`, `expanded` and `columnState` through window.__table.set.
   interface Item {
     id: string;
@@ -81,6 +83,7 @@
   ];
   const getRowId = ({ row }: { row: Item }): string => row.id;
   const still = query.has("still");
+  const refused = query.get("refuse")?.split(",");
 </script>
 
 {#snippet go({ row }: { readonly row: Item })}
@@ -108,6 +111,9 @@
     selection={{
       isSelected: ({ row }: { row: Item }) => selected.includes(row.id),
       name: ({ row }: { row: Item }) => `Select row ${row.name}`,
+      ...(refused && {
+        isSelectable: ({ row }: { row: Item }) => !refused.includes(row.id),
+      }),
     }}
     onselectrow={(event: DataTableSelectRowEvent) => {
       calls.onselectrow.push(structuredClone(event));
@@ -119,7 +125,10 @@
     }}
     onselectpage={(on: boolean) => {
       calls.onselectpage.push(on);
-      if (!still) selected = on ? rows.map((row) => row.id) : [];
+      if (!still)
+        selected = on
+          ? rows.map((row) => row.id).filter((id) => !refused?.includes(id))
+          : [];
     }}
     detail={query.has("nodetail") ? undefined : detail}
     detailName={({ row }: { row: Item }) => `Details for ${row.name}`}
