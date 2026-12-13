@@ -135,7 +135,9 @@
   };
   // The column whose grip holds a drag, one at a time, and the column of the entry under the pointer (COL-50, COL-52)
   let drag = $state<{ id: string; over: string | null } | null>(null);
-  // The drag's last point, read again when the chooser scrolls under a still pointer (COL-52)
+  // The drag's last point, read again when the chooser scrolls under a still pointer (COL-52). Read only during a drag,
+  // and a drag's start sets it first
+  // Stryker disable next-line ObjectLiteral: equivalent, see above
   let last = { x: 0, y: 0 };
   // The column of the entry at a point of the viewport, null for anything else: outside this chooser, its find field,
   // the line "More actions" opens, and a sticky column's entry, no place to land (COL-50).
@@ -197,6 +199,9 @@
   // The dragged column's index during a drag, -1 otherwise: an entry it would land on is marked at the edge facing it
   // (COL-52)
   const dragFrom = $derived(
+    // Equivalent: with no drag, findIndex finds no column (`drag?.id` is undefined, and `?.` is for the types) and no
+    // mark reads the index (a landing needs a drag); the condition made true is killed by the start mark's row
+    // Stryker disable next-line ConditionalExpression,OptionalChaining,UnaryOperator: see above
     drag === null ? -1 : columns.findIndex((column) => column.id === drag?.id),
   );
   // "Narrower", then "Wider"

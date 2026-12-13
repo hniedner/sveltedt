@@ -18,10 +18,8 @@ export const servedIndex = (
 ): number => (id === undefined ? -1 : columns.findIndex((c) => c.id === id));
 
 // The id as a refusal names it (CONN-58), the rule of local/query.ts's `named`, which can import nothing (LOCAL-07):
-// past 64 UTF-16 units by its length, else JSON's text with each Cc, Cf, Zl and Zp character escaped unit by unit. An
-// entry with no id in plain JavaScript is named "undefined"
-function quoted(id: string | undefined): string {
-  if (id === undefined) return "undefined";
+// past 64 UTF-16 units by its length, else JSON's text with each Cc, Cf, Zl and Zp character escaped unit by unit
+function quoted(id: string): string {
   if (id.length > 64) return `an id of ${id.length} characters`;
   return JSON.stringify(id).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => {
     let units = "";
