@@ -15,25 +15,102 @@
 
 body {
   max-inline-size: 64rem;
-  margin: 2rem auto;
-  padding-inline: 1rem;
+  margin: 0 auto;
+  padding: 0 1rem 2rem;
   font-family: system-ui, sans-serif;
-  line-height: 1.5;
+  line-height: 1.6;
+  color: CanvasText;
+  background: Canvas;
+}
+
+/* The links to the examples and to the documentation's first page, and the footer's link to the source */
+header,
+footer {
+  padding-block: 0.75rem;
+  border-color: color-mix(in srgb, CanvasText 25%, Canvas);
+}
+
+header {
+  border-block-end: 1px solid;
+}
+
+header nav {
+  display: flex;
+  gap: 1.5rem;
+  font-weight: 600;
+}
+
+footer {
+  margin-block-start: 3rem;
+  border-block-start: 1px solid;
+  font-size: 0.875rem;
+}
+
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin-block: 1.75em 0.5em;
+  line-height: 1.25;
+}
+
+h1,
+h2 {
+  padding-block-end: 0.25em;
+  border-block-end: 1px solid color-mix(in srgb, CanvasText 25%, Canvas);
+}
+
+:is(code, pre) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+}
+
+/* Inline code on a tint of the page, a block on its code surface (code.css) */
+:not(pre) > code {
+  padding: 0.1em 0.3em;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, CanvasText 10%, Canvas);
 }
 
 pre {
   overflow-x: auto;
   padding: 1rem;
+  border-radius: 0.375rem;
+  line-height: 1.45;
 }
 
+blockquote {
+  margin-inline: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 0.25rem solid color-mix(in srgb, CanvasText 25%, Canvas);
+}
+
+img {
+  max-inline-size: 100%;
+}
+
+/* A wide table scrolls inside the page's width rather than widening it */
 table {
+  display: block;
+  overflow-x: auto;
   border-collapse: collapse;
 }
 
 th,
 td {
-  border: 1px solid;
+  border: 1px solid color-mix(in srgb, CanvasText 25%, Canvas);
   padding: 0.25rem 0.5rem;
+  vertical-align: top;
+}
+
+th {
+  background: color-mix(in srgb, CanvasText 6%, Canvas);
 }
 
 .align-left {
