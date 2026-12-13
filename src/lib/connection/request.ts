@@ -1,4 +1,4 @@
-import { hold, misfit } from "../intents.js";
+import { hold, misfit, queryRefusal } from "../intents.js";
 import type { DataTableFilterState, DataTableSortEntry } from "../types.ts";
 import type {
   ConnectionColumn,
@@ -38,12 +38,12 @@ export function refusal(
 ): Error | undefined {
   const entry = entries.find((e) => servedIndex(columns, e.id) < 0);
   if (entry !== undefined)
-    return new Error(
+    return queryRefusal(
       `No column map entry serves the sort's column id ${quoted(entry.id)}.`,
     );
   const id = ids.find((key) => servedIndex(columns, key) < 0);
   if (id === undefined) return undefined;
-  return new Error(
+  return queryRefusal(
     `No column map entry serves the filter's column id ${quoted(id)}.`,
   );
 }
@@ -146,10 +146,10 @@ export function toParams(
  * reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
  * bracketed (default) or dotted form, the plain object for `form: "json"` ({@link ConnectionRequestFor}).
  *
- * Throws, with the message `onerror` would receive, when a field of `query` breaks its type (as a written query is
- * refused) or a sort entry or a filter names a column id that no map entry serves. Exported from `./connection`, whose
- * `svelte` condition a SvelteKit server resolves; a server that is not built by a Svelte-aware bundler cannot import
- * it.
+ * Throws a `QueryRefusal`, the error `onerror` would receive, when a field of `query` breaks its type (as a written
+ * query is refused) or a sort entry or a filter names a column id that no map entry serves. Exported from
+ * `./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not built by a Svelte-aware
+ * bundler cannot import it.
  */
 export function createConnectionRequest<
   Options extends ConnectionRequestOptions,

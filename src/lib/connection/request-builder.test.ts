@@ -275,13 +275,10 @@ describe("CONN-58", () => {
 
 // @spec("CONN-59")
 describe("CONN-59", () => {
-  const thrownBy = (query: unknown, form: (typeof FORMS)[number]): Error => {
+  const thrownBy = (query: unknown): Error => {
     let thrown: unknown;
     try {
-      createConnectionRequest(
-        { columns: MNoCode, form },
-        query as ConnectionQuery,
-      );
+      createConnectionRequest({ columns: MNoCode }, query as ConnectionQuery);
     } catch (error) {
       thrown = error;
     }
@@ -307,21 +304,18 @@ describe("CONN-59", () => {
     ["null", null],
   ];
   it.each(refused)(
-    "%s: the refusal has the name QueryRefusal",
+    "%s: the refusal has the name QueryRefusal, which both guards accept",
     (_row, query) => {
-      const error = thrownBy(query, "bracketed");
+      const error = thrownBy(query);
       expect(error.name).toBe("QueryRefusal");
+      expect(String(error).startsWith("QueryRefusal: ")).toBe(true);
+      expect(error.stack?.split("\n")[0]).toMatch(/^QueryRefusal: /);
+      expect(Object.keys(error)).toEqual([]);
+      expect(JSON.stringify(error)).toBe("{}");
       expect(isQueryRefusal(error)).toBe(true);
+      expect(isLocalRefusal(error)).toBe(true);
     },
   );
-
-  it("keeps the shape of the local query function's refusal", () => {
-    const error = thrownBy({ limit: 0 }, "bracketed");
-    expect(String(error).startsWith("QueryRefusal: ")).toBe(true);
-    expect(error.stack?.split("\n")[0]).toMatch(/^QueryRefusal: /);
-    expect(Object.keys(error)).toEqual([]);
-    expect(JSON.stringify(error)).toBe("{}");
-  });
 
   // LOCAL-64's list: both copies of the guard must decide alike
   it.each([
@@ -348,10 +342,6 @@ describe("CONN-59", () => {
   ])("isQueryRefusal(%s), as the query module's", (_label, value, expected) => {
     expect(isQueryRefusal(value)).toBe(expected);
     expect(isLocalRefusal(value)).toBe(expected);
-  });
-
-  it("the query module's isQueryRefusal accepts what createConnectionRequest throws", () => {
-    expect(isLocalRefusal(thrownBy({ limit: 0 }, "bracketed"))).toBe(true);
   });
 
   it("isQueryRefusal accepts what the local query function throws", () => {

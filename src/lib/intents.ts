@@ -102,10 +102,44 @@ const isListOf = (
 const isTexts = (values: unknown): boolean =>
   isListOf(values, (value) => typeof value === "string");
 
+/**
+ * An `Error` for a query the helper cannot answer, decidable from the query and the column map alone (its shape, a
+ * column id no map entry serves); its message may go back to the client. Every other `Error` is a fault (the answer,
+ * `send`, the network) and keeps its own `name`.
+ */
+export interface QueryRefusal extends Error {
+  /** The contract: `"QueryRefusal"`, for logs and grouping too. */
+  readonly name: "QueryRefusal";
+}
+
+// The name of a refusal, the same text as in local/query.ts, which can import nothing (LOCAL-07)
+const REFUSAL = "QueryRefusal";
+
+// A refusal: an Error whose name is REFUSAL, non-enumerable as the prototype's is, so JSON reads it as before (CONN-59)
+export const queryRefusal = (message: string): QueryRefusal =>
+  Object.defineProperty(new Error(message), "name", {
+    value: REFUSAL,
+    writable: true,
+    configurable: true,
+  }) as QueryRefusal;
+
+/**
+ * Whether `error` is a `QueryRefusal`: an object with a text `message` whose `name` is `"QueryRefusal"`, not checked to
+ * be an `Error`, so it also recognises the refusals of `@coding_doc/sveltedt/query` and of another copy of the package.
+ * Answer it with HTTP 400, and let every other error reach the log as a fault; wrap only the request's creation, so no
+ * other code's error is taken for one. An error passed from a worker is not recognised: `structuredClone` keeps only
+ * the platform's own error names.
+ */
+export function isQueryRefusal(error: unknown): error is QueryRefusal {
+  if (typeof error !== "object" || error === null) return false;
+  const { name, message } = error as { name?: unknown; message?: unknown };
+  return name === REFUSAL && typeof message === "string";
+}
+
 // A written query with its defaults filled, read once, or its refusal when it breaks its type, in plain JavaScript or
 // parsed from text (CONN-53): the refusal names the first field, in the query's order, that the type does not allow
 export function misfit(query: unknown): HeldQuery | Error {
-  if (!isObject(query)) return new Error("The query is not an object.");
+  if (!isObject(query)) return queryRefusal("The query is not an object.");
   const held = hold(query as unknown as DataTableQuery);
   const field = firstFault<string>([
     ["sort", () => !isListOf(held.sort, isSortEntry)],
@@ -121,7 +155,7 @@ export function misfit(query: unknown): HeldQuery | Error {
   ]);
   return field === null
     ? held
-    : new Error(`The query has a ${field} its type does not allow.`);
+    : queryRefusal(`The query has a ${field} its type does not allow.`);
 }
 
 /** One change of the query, as the table's and the pager's callbacks ask for it. */
