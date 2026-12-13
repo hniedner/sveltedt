@@ -110,6 +110,14 @@ const reachOf = (control: Locator) =>
         );
   });
 
+// A control a row's least distance is about has an outline that reaches past its box, so the row tests the reach
+async function expectReach(control: Locator): Promise<void> {
+  expect(
+    await reachOf(control),
+    "could not check: the control's outline reaches nothing past its box",
+  ).toBeGreaterThan(0);
+}
+
 // The control's start side less the end side of `edge`, less its outline's reach: the left less the right (in right
 // to left, the edge's left less the control's right), or the top less the bottom
 async function startGap(
@@ -626,6 +634,8 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         const link = page.getByRole("link", { name: "Go Row 020" });
         await halfUnderCode(page, link);
         await keyFocus(page, link);
+        await expectReach(link);
+        await expectReach(link);
         expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
       });
 
@@ -646,6 +656,8 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         const link = page.getByRole("link", { name });
         await startAbove(page, link, header(page));
         await keyFocus(page, link);
+        await expectReach(link);
+        await expectReach(link);
         expect(Math.abs(await startGap(link, header(page), "y"))).toBeLessThan(
           1,
         );
@@ -658,6 +670,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       const link = page.getByRole("link", { name: "Go Row 001" });
       await halfUnderCode(page, link, "region");
       await keyFocus(page, link);
+      await expectReach(link);
       expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
     });
 
@@ -703,6 +716,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       // Linux, sometimes before the component's frame and sometimes after it; Chromium and Firefox leave it to the
       // component. WebKit truncates the component's offset to a whole pixel, under 1 px
       await keyFocus(page, link, true);
+      await expectReach(link);
       expect(Math.abs((await gaps()).end + (await reachOf(link)))).toBeLessThan(
         1,
       );
@@ -723,6 +737,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await page.mouse.click((right + box.x + box.width) / 2, box.y + 5);
       await expect(field).toBeFocused();
       await frames(page);
+      await expectReach(field);
       expect(Math.abs(await startGap(field, code(page), "x"))).toBeLessThan(1);
     });
 
@@ -735,6 +750,8 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         const link = page.getByRole("link", { name: "Go Row 005" });
         await startAbove(page, link, page.locator(".bar"));
         await keyFocus(page, link);
+        await expectReach(link);
+        await expectReach(link);
         expect(
           Math.abs(await startGap(link, page.locator(".bar"), "y")),
         ).toBeLessThan(1);
@@ -782,6 +799,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
           "could not check: its end in view would take its start under the bar",
         ).toBeGreaterThanOrEqual(at.bottom + reach);
         await keyFocus(page, area);
+        await expectReach(area);
         expect(
           Math.abs((await ends()).bottom + (await reachOf(area))),
         ).toBeLessThan(1);

@@ -7257,10 +7257,10 @@ and the surface its cell shows, and between its mark and that surface.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A12.
 
-**THEME-70** Each of the component's focusable elements MUST show, while it matches `:focus-visible`, a solid outline
-of at least 2 CSS px in `--sdt-focus`, else `--sdt-text`, else `CanvasText`, 1 px outside its border box (a separator:
-2 px inside it; the table: none of its own, the region draws its ring, THEME-71), with a contrast of at least 3 against
-the colour beside it.
+**THEME-70** Each of the component's focusable elements MUST show, while it matches `:focus-visible`, a solid outline of
+at least 2 CSS px in `--sdt-focus`, else `--sdt-text`, else `CanvasText`, 1 px outside its border box (a separator: 4 px
+inside it, clear of its mark; the table: none of its own, the region draws its ring, THEME-71), with a contrast of at
+least 3 against the colour beside it.
 - Elements: the buttons (`sdt-button`: the details buttons, the line above the region, "Cancel", "Try again", a filter
   button, the column chooser's button and its steps, the pager's), the fields (`sdt-field`: the search box, the
   page-size select, the find fields), the sort buttons, the header and row boxes, a filter's and the chooser's option
@@ -7269,9 +7269,9 @@ the colour beside it.
 - Examples (the test runs every row in Chromium, Firefox and WebKit; the stops of A11Y-45's Tab walk that are the
   component's, each dialog opened in turn, and the region, the table, the grips (a header cell's and the column
   chooser's), the skip target and the column chooser itself focused by script after a key press; for each it reads the
-  computed `outline-style`, `outline-width`, `outline-offset` and `outline-color`, and "the colour beside it": the
-  computed background of the nearest ancestor that paints an opaque one, else the page's; a colour with alpha below 1
-  fails):
+  computed `outline-style`, `outline-width`, `outline-offset` and `outline-color` (for the table: the region's, and that
+  the table draws none), and "the colour beside it": the computed background of the nearest ancestor that paints an
+  opaque one, else the page's; a colour with alpha below 1 fails):
 
   | View | The ring's colour | Beside it |
   |---|---|---|
@@ -7297,10 +7297,10 @@ the colour beside it.
 **THEME-71** THEME-70's ring MUST be painted whole: neither cut by the region, a dialog or the viewport's scrolling,
 nor covered by a sticky cell or the stuck header, while its element matches `:focus-visible`.
 - Examples (the test runs every row in Chromium, Firefox and WebKit, in the light view; "painted whole": a screenshot of
-  the element focused differs from one of it blurred, by more than 2 levels in a channel, in at least 90 % of the
-  pixels of the line that runs through the middle of the ring on each of the four sides, the corners left out: 2 CSS px
-  outside the border box for a ring drawn outside, 1 CSS px inside it for the region and the table; a side outside the
-  viewport is "could not check"; focus comes by Tab, or by script after a key press where the element is no Tab stop):
+  the element focused differs from one of it blurred, by more than 2 levels in a channel, in at least 90 % of the pixels
+  of one of the two lines of pixels the ring covers on each of the four sides, the corners left out: 1 and 2 CSS px
+  outside the border box for a ring drawn outside, 2 and 3 CSS px inside it for a separator; a side outside the viewport
+  is "could not check"; focus comes by Tab, or by script after a key press where the element is no Tab stop):
 
   | Page and state | Element |
   |---|---|
@@ -8570,7 +8570,7 @@ state in their own statements.
 | PRD-K4 | ID-03, ROWS-04 | in part: the release and site specs prove it on the packed package and in three engines |
 | PRD-T4 | THEME-33, THEME-17, THEME-34, THEME-47, THEME-66 | in full |
 | PRD-D9 | THEME-11, THEME-47 | in part: the overrides (THEME-11) and the place and form of the token table and the token-pair table; the consumer project's hook tests are CON-41, CON-45 and CON-46 of `spec/package.md`; the rest of the guide comes with the docs |
-| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66, THEME-69, THEME-70, THEME-71 | in full: the unit check over the example sets' pairs is THEME-17's (over THEME-33's list, the focus ring's pairs among them); in the browser, THEME-64 and THEME-41 read that each surface and its text compute to the token's value (light and dark views; THEME-41 the light view) and the text's contrast in the no-token view, THEME-69 reads the details button's border and mark against each surface its cell shows, in every view, and THEME-70 the focus ring's colour and its contrast against what lies beside it, in every view; no ring, box or mark of the component's stands on a sorted-column surface (THEME-33); the row box is the browser's, measured by hand (stated limit, THEME-33); THEME-71 reads that the ring is painted whole at the region's and a dialog's edges and beside sticky cells |
+| PRD-A12 | THEME-33, THEME-17, THEME-41, THEME-64, THEME-66, THEME-69, THEME-70, THEME-71 | in part: the unit check over the example sets' pairs is THEME-17's (over THEME-33's list, the focus ring's pairs among them); in the browser, THEME-64 and THEME-41 read that each surface and its text compute to the token's value (light and dark views; THEME-41 the light view) and the text's contrast in the no-token view, THEME-69 reads the details button's border and mark against each surface its cell shows, in every view, and THEME-70 the focus ring's colour and its contrast against what lies beside it, in every view; no ring, box or mark of the component's stands on a sorted-column surface (THEME-33); the row box is the browser's, measured by hand (stated limit, THEME-33); THEME-71 reads that the ring is painted whole at the region's and a dialog's edges and beside sticky cells; what stays out: the row box, measured by hand, and a ring cut by a clipping edge the region is flush with (stated limits of THEME-33 and THEME-71) |
 | PRD-T10 | THEME-22, THEME-42, THEME-43, THEME-44, THEME-45 | in part: the P2 and P3 budgets of the variants are the performance group's |
 | PRD-T13 | THEME-25, THEME-38, THEME-41 | in full |
 | PRD-T1 | THEME-01, THEME-02, THEME-46, THEME-64 | in part: the built-package half of each scan runs once the package is built (PRD-K2) |

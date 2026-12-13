@@ -55,12 +55,14 @@ const settled = (page: Page): Promise<string> =>
       }),
   );
 
-// A side's line of pixels, in viewport CSS px: its fixed coordinate and its span (the corners left out)
-type Line = { side: Side; fixed: number; from: number; to: number };
+// A side's two lines of pixels, the ring's 2 px, in viewport CSS px: their fixed coordinates and their span (the
+// corners left out)
+type Line = { side: Side; fixed: [number, number]; from: number; to: number };
 
-// The four lines through the middle of the ring: 2 CSS px outside the border box for a ring drawn outside (the ring
-// covers 1 to 3 px out, the line is its inner pixel), 1 CSS px inside it for a separator (the ring covers
-// the 2 px inside the box). Edges are rounded to the pixel grid, as the engines draw an outline there
+// The two pixel lines the ring covers on each side: 1 and 2 CSS px outside the border box (offset 1, width 2), or 2 and
+// 3 px inside it for a separator (offset -4: clear of its mark, the 2 px at its end edge). Edges are rounded to the
+// pixel grid, as the engines draw an outline there; a side counts by the better of its two lines, so an engine that
+// snaps the ring a pixel the other way still reads it
 function linesOf(
   box: { left: number; top: number; right: number; bottom: number },
   inside: boolean,
@@ -68,21 +70,20 @@ function linesOf(
   const [l, t, r, b] = [box.left, box.top, box.right, box.bottom].map(
     Math.round,
   ) as [number, number, number, number];
-  // The ring's width is 2 px: the corners are the 2 px at each end of an inside side, nothing of the box for an
-  // outside one (its ring's corners lie beyond the box)
-  const cut = inside ? 2 : 0;
+  // An inside ring's corners are the 4 px at each end of a side; an outside one's lie beyond the box
+  const cut = inside ? 4 : 0;
   return inside
     ? [
-        { side: "top", fixed: t + 1, from: l + cut, to: r - cut },
-        { side: "right", fixed: r - 2, from: t + cut, to: b - cut },
-        { side: "bottom", fixed: b - 2, from: l + cut, to: r - cut },
-        { side: "left", fixed: l + 1, from: t + cut, to: b - cut },
+        { side: "top", fixed: [t + 2, t + 3], from: l + cut, to: r - cut },
+        { side: "right", fixed: [r - 4, r - 3], from: t + cut, to: b - cut },
+        { side: "bottom", fixed: [b - 4, b - 3], from: l + cut, to: r - cut },
+        { side: "left", fixed: [l + 2, l + 3], from: t + cut, to: b - cut },
       ]
     : [
-        { side: "top", fixed: t - 2, from: l, to: r },
-        { side: "right", fixed: r + 1, from: t, to: b },
-        { side: "bottom", fixed: b + 1, from: l, to: r },
-        { side: "left", fixed: l - 2, from: t, to: b },
+        { side: "top", fixed: [t - 3, t - 2], from: l, to: r },
+        { side: "right", fixed: [r + 1, r + 2], from: t, to: b },
+        { side: "bottom", fixed: [b + 1, b + 2], from: l, to: r },
+        { side: "left", fixed: [l - 3, l - 2], from: t, to: b },
       ];
 }
 
@@ -123,6 +124,7 @@ async function measure(
     });
   const { box, view } = await read();
   const lines = linesOf(box, inside).filter(({ side }) => only.includes(side));
+  expect(lines.length, "could not check: no side to read").toBeGreaterThan(0);
   for (const line of lines) {
     const vertical = line.side === "left" || line.side === "right";
     const [across, along] = vertical
@@ -130,8 +132,8 @@ async function measure(
       : [view.height, view.width];
     // A line outside the viewport is not checked: "could not check", the test fails loudly
     expect(
-      line.fixed >= 0 &&
-        line.fixed < across &&
+      Math.min(...line.fixed) >= 0 &&
+        Math.max(...line.fixed) < across &&
         line.from >= 0 &&
         line.to <= along &&
         line.to > line.from,
@@ -162,12 +164,13 @@ async function measure(
     [a.width, a.height],
     "could not check: the two shots differ in size",
   ).toEqual([b.width, b.height]);
-  return lines.map((line) => {
+  // The share of one pixel line's pixels that differ between the shots
+  const shareOf = (line: Line, fixed: number) => {
     const vertical = line.side === "left" || line.side === "right";
     let differing = 0;
     for (let along = line.from; along < line.to; along += 1) {
-      const x = (vertical ? line.fixed : along) - clip.x;
-      const y = (vertical ? along : line.fixed) - clip.y;
+      const x = (vertical ? fixed : along) - clip.x;
+      const y = (vertical ? along : fixed) - clip.y;
       const at = (y * a.width + x) * 4;
       for (let channel = 0; channel < 3; channel += 1)
         if (
@@ -178,8 +181,12 @@ async function measure(
           break;
         }
     }
-    return { side: line.side, share: differing / (line.to - line.from) };
-  });
+    return differing / (line.to - line.from);
+  };
+  return lines.map((line) => ({
+    side: line.side,
+    share: Math.max(...line.fixed.map((fixed) => shareOf(line, fixed))),
+  }));
 }
 
 // Fails, naming each side's share, when a side of the ring is not painted
@@ -347,7 +354,8 @@ test.describe("THEME-71", () => {
   test.describe("a viewport 600 px wide", () => {
     test.use({ viewport: { width: 600, height: 720 } });
     // Taller than the viewport, the region is brought to its top by the browsers' own focus scroll (Chromium and
-    // WebKit), which its scroll margin leaves room for; its other sides run past the viewport's end
+    // WebKit; Firefox leaves it where it is, so there the row reads a side already in view), which its scroll margin
+    // leaves room for; its other sides run past the viewport's end
     test("the table page, 30 columns: the region, reached by Tab, its top side", async ({
       page,
       browserName,
@@ -408,8 +416,25 @@ test.describe("THEME-71", () => {
       page.locator("tbody tr .sdt-box > input").nth(index),
       "row box",
     );
+    // The window scrolled on, so the box starts 1 px below the header: its ring's top side would lie under the header,
+    // unless STK-08's scroll, which counts the ring, brings it clear
+    const gap = await element.evaluate(
+      (box) =>
+        box.getBoundingClientRect().top -
+        (document.querySelector("thead")?.getBoundingClientRect().bottom ?? 0),
+    );
+    await scrollWindow(page, 0, 300 + Math.round(gap) - 1);
+    expect(
+      await element.evaluate(
+        (box) =>
+          box.getBoundingClientRect().top -
+          (document.querySelector("thead")?.getBoundingClientRect().bottom ??
+            0),
+      ),
+      "could not check: the box does not start within the ring's reach of the header",
+    ).toBeLessThan(3);
     await focusAfterKey(page, element);
-    await check(page, "a body row's box below the header", element);
+    await check(page, "a body row's box just below the header", element);
   });
 
   test.describe("the 320 view", () => {
@@ -432,6 +457,11 @@ test.describe("THEME-71", () => {
       );
       await focusAfterKey(page, before);
       await page.keyboard.press(tabKey(browserName));
+      await settled(page);
+      expect(
+        await handle.evaluate((e) => e.scrollLeft),
+        "could not check: Tab did not scroll the region to the sort button",
+      ).toBeGreaterThan(0);
       const sort = await page.evaluateHandle(() => document.activeElement);
       const element = sort.asElement();
       expect(
@@ -477,6 +507,13 @@ test.describe("THEME-71", () => {
       await last.evaluate((e) => document.activeElement === e),
       "could not check: Tab did not reach the last option",
     ).toBe(true);
+    await settled(page);
+    expect(
+      await handle.evaluate(
+        (e) => e.scrollHeight - e.clientHeight - e.scrollTop,
+      ),
+      "could not check: Tab did not scroll the dialog to its end",
+    ).toBeLessThan(1);
     await check(page, "the dialog's last option's box", last);
   });
 });

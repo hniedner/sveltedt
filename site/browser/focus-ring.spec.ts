@@ -100,7 +100,7 @@ async function ringFailures(
   const wrong: string[] = [];
   if (ring.style !== "solid") wrong.push(`outline-style ${ring.style}`);
   if (!(ring.width >= 2)) wrong.push(`outline-width ${ring.width}`);
-  const offset = inside ? -2 : 1;
+  const offset = inside ? -4 : 1;
   if (ring.offset !== offset)
     wrong.push(`outline-offset ${ring.offset}, not ${offset}`);
   if (ring.colour !== want.colour)

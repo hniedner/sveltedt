@@ -531,7 +531,7 @@
 .sdt-skip-end:where(:focus-visible),
 .sdt-dialog:where(:focus-visible),
 .sdt-region:where(:focus-visible),
-.sdt-region:where(:has(> .sdt-table:focus-visible)) {
+.sdt-region:where(.sdt-table-ring) {
   outline-style: solid;
   outline-width: 2px;
   outline-color: var(--sdt-focus, var(--sdt-text, CanvasText));
@@ -553,10 +553,11 @@
 }
 
 /* A separator's ring is drawn inside its own box (THEME-71): the box ends at its header cell's end edge, where the
-   next cell, a sticky one too, would paint over a ring drawn outside */
+   next cell, a sticky one too, would paint over a ring drawn outside; 4 px in, so it stays clear of the mark, the
+   2 px at the box's end edge */
 /* @spec("THEME-71") */
 .sdt-separator:where(:focus-visible) {
-  outline-offset: -2px;
+  outline-offset: -4px;
 }
 
 /* A field's inline padding is a size token (THEME-37), in rem as every padding token is; after the controls' rule,
