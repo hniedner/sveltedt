@@ -825,6 +825,68 @@ test("trace: a malformed marker in a browser spec is still a finding of trace", 
     /^ {2}site\/browser\/a\.spec\.ts:2: malformed @spec marker$/m,
   );
 });
+const WIN = "windows/nvda-tasks.ts";
+test("trace: a marker in windows/nvda-tasks.ts is left to the Windows run, never tested, and its file gets no result file", () => {
+  const root = fixture({ [WIN]: PW() });
+  const out = expectTrace(root, 0);
+  assert.match(
+    out,
+    /1 marker\(s\), 0 test result\(s\) read; 0 of 2 statements tested; 1 marker\(s\) left to the Windows run$/m,
+  );
+  // Named, so only the unmarked statement is untested
+  assert.match(out, /^ {2}not yet tested \(1\):\n {4}TST-02$/m);
+  assert.ok(
+    !existsSync(join(root, "reports/trace/windows__nvda-tasks.ts.json")),
+  );
+});
+test("trace: beside a browser marker the PASS line names the browser clause, then the Windows clause, and counts both markers", () => {
+  assert.match(
+    expectTrace(
+      fixture({
+        "site/browser/a.spec.ts": PW(),
+        [WIN]: PW(mark("TST-02")),
+      }),
+      0,
+    ),
+    /2 marker\(s\), 0 test result\(s\) read; 0 of 2 statements tested; 1 marker\(s\) left to the browser step; 1 marker\(s\) left to the Windows run$/m,
+  );
+});
+for (const [name, files, why] of [
+  [
+    "malformed",
+    { [WIN]: PW("// @spec(TST-01)") },
+    /^ {2}windows\/nvda-tasks\.ts:2: malformed @spec marker$/m,
+  ],
+  [
+    "naming no spec statement",
+    { [WIN]: PW(mark("NOPE-99")) },
+    /windows\/nvda-tasks\.ts:2: NOPE-99: /,
+  ],
+  [
+    "naming a statement held by review",
+    { "spec/a.md": REVIEW_SPEC, [WIN]: PW(mark("TST-02")) },
+    /windows\/nvda-tasks\.ts:2: TST-02: the statement is held by review/,
+  ],
+] as const) {
+  test(`trace: a marker in windows/nvda-tasks.ts, ${name}, is a finding`, () => {
+    assert.match(expectTrace(fixture(files), 1), why);
+  });
+}
+test("trace: a marker in another windows/ file, or in a file of the same name elsewhere, is not read", () => {
+  const out = expectTrace(
+    fixture({
+      "windows/other.ts": PW(),
+      "windows/sub/nvda-tasks.ts": PW(mark("TST-02")),
+    }),
+    0,
+  );
+  assert.match(
+    out,
+    /0 marker\(s\), 0 test result\(s\) read; 0 of 2 statements tested$/m,
+  );
+  assert.match(out, /^ {2}not yet tested \(2\):\n {4}TST-01\n {4}TST-02$/m);
+  assert.doesNotMatch(out, /Windows run/);
+});
 const LOOP = (rows: string): string =>
   vitestFile(
     `${mark("TST-01")}\nfor (const row of ${rows}) {\n  test(row, () => {\n    expect(row).toBe(row);\n  });\n}\ntest("other", () => {\n  expect(1).toBe(1);\n});\n`,

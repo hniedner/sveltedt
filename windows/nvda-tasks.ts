@@ -258,6 +258,7 @@ async function open(
     );
 }
 
+// @spec("A11Y-50")
 test("the table, its rows and a cell with its header", async ({
   page,
   nvda,
@@ -282,6 +283,7 @@ test("the table, its rows and a cell with its header", async ({
   }
 });
 
+// @spec("A11Y-50")
 test("a sort button, the row count after a sort and the button's sort state", async ({
   page,
   nvda,
@@ -338,6 +340,7 @@ test("a sort button, the row count after a sort and the button's sort state", as
   }
 });
 
+// @spec("A11Y-50")
 test("the pager, a blocked step and the current page", async ({
   page,
   nvda,
@@ -366,6 +369,7 @@ test("the pager, a blocked step and the current page", async ({
   }
 });
 
+// @spec("A11Y-50")
 test("a filter: its button, its dialog, an option and its badge", async ({
   page,
   nvda,
@@ -419,6 +423,7 @@ test("a filter: its button, its dialog, an option and its badge", async ({
   }
 });
 
+// @spec("A11Y-50")
 test("a local source: a sort that keeps the line, then a page change", async ({
   page,
   nvda,

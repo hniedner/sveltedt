@@ -133,6 +133,8 @@ only on Linux, in CI.
   job that ran Playwright, with the same marker reading: no test under the marker or a test that did not pass fails
   there, and a marked test missing in an engine is could not check. `trace` checks such a marker's id and position
   and counts it as left to the `browser` step, never as tested.
+- A marker in `windows/nvda-tasks.ts`, run only by the Windows workflow, is checked the same way and counted as left
+  to the Windows run, never as tested; the release run's proof of that run is REL-13 (`spec/release.md`).
 - A statement that a `check-repo` step proves whole (its canary rows and its run over the repository) is named
   once, in `PROVES` (`scripts/trace.ts`): that entry is the step's marker. A statement no test marker names counts
   as *tested by a gate step* when every step that names it passed earlier in the same run; run alone, or after such
