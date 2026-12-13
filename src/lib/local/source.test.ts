@@ -12,7 +12,7 @@ import { useConsoleErrors } from "../../../test/console-spy.ts";
 import { plant, serverBody } from "../../../test/server-html.ts";
 import { flag } from "../../../test/flag.svelte.ts";
 import { unit } from "../../../test/unit-flag.svelte.ts";
-import type { DataTableQuery } from "../types.ts";
+import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
 
 // The examples of spec/local.md, section 7: R, the map and the locale 'en' are the probe's
 const R = (n = 25): Row[] =>
@@ -836,5 +836,96 @@ describe("LOCAL-61", () => {
     unit.value = "in";
     await tick();
     expect(shown()).toEqual([]);
+  });
+});
+
+// @spec("LOCAL-62")
+describe("LOCAL-62", () => {
+  const desc = (): DataTableSortEntry[] => [{ id: "id", direction: "desc" }];
+  // A sort entry or filter state the test edits in place, as an application's own object allows
+  const edit = (target: object, change: object): void => {
+    Object.assign(target, change);
+  };
+  // The source after the change; each row looks at the page `page(2)` shows next
+  const nextPage = async () => {
+    await page(2);
+    await tick();
+  };
+  it("keeps the sort list of the query at creation: a changed entry changes neither the page nor query.sort", async () => {
+    const S = desc();
+    const { probe } = mount({ query: { sort: S, limit: 10 } });
+    edit(S[0], { direction: "asc" });
+    await nextPage();
+    expect(ids()).toEqual(range(14, 5));
+    expect(probe.source().query.sort).toEqual(desc());
+  });
+  it("keeps the filters of a written query: a changed filter state changes not the page", async () => {
+    const F = { id: { kind: "text", text: "r1" } } as const;
+    const { probe } = mount();
+    probe.source().query = { filters: F, limit: 10 };
+    await tick();
+    edit(F.id, { text: "r2" });
+    await nextPage();
+    expect(ids()).toEqual(["r19"]);
+    expect(line()).toBe(
+      "Showing 11 to 11 of 11 rows (filtered from 25 total rows)",
+    );
+  });
+  it("keeps the list table.onsort receives: a changed entry changes not the page", async () => {
+    const L = desc();
+    const { probe } = mount();
+    probe.source().table.onsort(L);
+    await tick();
+    edit(L[0], { direction: "asc" });
+    await nextPage();
+    expect(ids()).toEqual(range(14, 5));
+  });
+  it("keeps the record table.onfilters receives: a changed filter state changes not the page", async () => {
+    const F = { id: { kind: "text", text: "r1" } } as const;
+    const { probe } = mount();
+    probe.source().table.onfilters(F);
+    await tick();
+    edit(F.id, { text: "r2" });
+    await nextPage();
+    expect(ids()).toEqual(["r19"]);
+  });
+  it("restores the creation sort on table.onreset after the given list's entry is changed", async () => {
+    const S = desc();
+    const { probe } = mount({ query: { sort: S, limit: 10 } });
+    probe.source().table.onsort([{ id: "id", direction: "asc" }]);
+    await tick();
+    edit(S[0], { direction: "asc" });
+    probe.source().table.onreset();
+    await tick();
+    expect(ids()).toEqual(range(24, 15));
+  });
+  it("restores the creation sort on table.onreset after the sort a reset showed is changed", async () => {
+    const { probe } = mount({ query: { sort: desc(), limit: 10 } });
+    probe.source().table.onsort([{ id: "id", direction: "asc" }]);
+    await tick();
+    // The reset shows the creation sort again, now the sort the reset rule gave
+    probe.source().table.onreset();
+    await tick();
+    edit(probe.source().table.sort[0], { direction: "asc" });
+    // A page change, so the reset differs from the held query whatever the edit reached
+    await nextPage();
+    probe.source().table.onreset();
+    await tick();
+    expect(ids()).toEqual(range(24, 15));
+  });
+  it("reads the column map once: a changed entry reaches no query function built for new rows", async () => {
+    const C = {
+      id: { searchable: true },
+      obj: { value: () => ({}), searchable: false },
+    };
+    const { probe } = mount({ columns: C });
+    edit(C.id, { searchable: false });
+    probe.setRows(R());
+    await tick();
+    await search("r1");
+    expect(ids()).toEqual(["r1", ...range(10, 18)]);
+    expect(line()).toBe(
+      "Showing 1 to 10 of 11 rows (filtered from 25 total rows)",
+    );
   });
 });

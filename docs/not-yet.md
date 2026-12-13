@@ -36,8 +36,7 @@ Planned, in this order:
 - **The migration guide's answers** (PRD-D8; [#647], [#675]): the
   [migration guide](guides/migrate-from-datatables.md) answers every entry of DataTables' core reference index but
   one, every departure, StateRestore, CardView and Editor once each, by name, and every entry of the fourteen
-  extensions but two of Select's: `select.selectable` and its method, rows that cannot be selected, wait for the
-  owner's decision ([#903]); the core's one, `orderClasses`, waits for `orderColumn` ([#720]).
+  extensions, their API methods included; the core's one, `orderClasses`, waits for `orderColumn` ([#720]).
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
@@ -89,4 +88,3 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#754]: https://github.com/hniedner/sveltedt/issues/754
 [#759]: https://github.com/hniedner/sveltedt/issues/759
 [#760]: https://github.com/hniedner/sveltedt/issues/760
-[#903]: https://github.com/hniedner/sveltedt/issues/903

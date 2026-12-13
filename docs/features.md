@@ -157,7 +157,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   entries narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
   columns match." when none does (in a status region), and is empty again when the chooser reopens; a box or move
   pressed while it narrows acts on all columns, and a move is announced with the column's place among all of them.
-  Each header cell holds a grip that takes mouse, pen and touch drags to reorder. With
+  Each header cell holds a grip that takes mouse, pen and touch drags to reorder, and so does each chooser entry of a
+  column that is not sticky, a hidden column's included, dropped on another such entry; a touch drag does not scroll the
+  chooser, so in a list longer than the chooser a touch user reaches a far place with the move buttons. With
   `widths` the columns are resizable: each header cell ends with a separator, a Tab stop that Left and Right move in
   steps of 10 px, Home and End to the narrowest (50 px) and the widest (1000 px), and that takes a drag; the
   chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way with one press and a way
@@ -178,9 +180,13 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   its cell's width and at least 24 px tall, so a press anywhere on that band is the box's (WCAG 2.5.8); on a line of
   24 px or more the box keeps its place and no row grows, on a shorter line the box sits (24 - line) / 2 px higher.
   In Firefox, Shift-click the box itself: Firefox does not forward a Shift-click on the area around it, so there it
-  gives no range. The application keeps the selected set, across pages, and the range's anchor. The empty and
-  stopped cells span the box column. A `selection` that is not an object with both functions, a missing callback, or
-  a `name` that is empty, not a text or throws (or an `isSelected` that throws) for a row given gets the alert, which
+  gives no range. The application keeps the selected set, across pages, and the range's anchor. An optional
+  `isSelectable({ row })` refuses rows: a refused row's box stays a Tab stop, `aria-disabled` and at half opacity
+  (full while it has keyboard focus), shows what `isSelected` says, and a press on it calls nothing; `name` can say
+  why. The header box then counts only the selectable rows, and is `aria-disabled` and dimmed when there are none; the
+  application adds no refused row to its set. The empty and stopped cells span the box column. A `selection` that is
+  not an object with both functions, an `isSelectable` that is not a function, a missing callback, or a `name` that is
+  empty, not a text or throws (or an `isSelected` or `isSelectable` that throws) for a row given gets the alert, which
   keeps "Reset table". Proved by component tests, and in Chromium, Firefox and WebKit on the test site's selection
   page: a box shows only what `isSelected` says, also after a press the application refuses, Shift+Space, the box
   column staying first when columns move, and the box column 40 px wide, counted in the table's width, while columns

@@ -19,16 +19,20 @@ import {
   BASELINE_YEAR,
   CANARIES,
   check,
+  CONTRAST_CANARIES,
   CANARY_SPECS,
   FLOOR_CANARIES,
   floorFindings,
   GUIDE_CANARIES,
   LAYOUT_CANARIES,
   LAST_RELEASE,
+  PAIR_CANARIES,
   layout,
   TOKEN_CANARIES,
   TOKEN_SET,
   TOKEN_SET_CANARIES,
+  tokenContrast,
+  tokenPairs,
   tokenSet,
 } from "./check-stylesheet.ts";
 
@@ -366,9 +370,16 @@ const SPEC_TEXT = `# Spec
 **THEME-12** A static statement.
 - Reason: r.
 - Layer: static check.
+
+**THEME-33** Pairs.
+- Examples (the list):
+
+  | Foreground | Backgrounds | Ratio |
+  |---|---|---|
+  | a | b; c | 3 |
 `;
 const PAIRS =
-  "## Token pairs\n\n| Foreground role | Foreground token | Background role | Background token | Ratio |\n|---|---|---|---|---|\n| a | `--sdt-border` | b | none | 3 |\n";
+  "## Token pairs\n\n| Foreground role | Foreground token | Background role | Background token | Ratio |\n|---|---|---|---|---|\n| a | `--sdt-border` | b | none | 3 |\n| a (the note) | `--sdt-border` | c | none | 3.5 |\n";
 const GUIDE = `## Tokens\n\n| Token | Paints | Fallback |\n|---|---|---|\n| \`--sdt-border\` | x | \`GrayText\` |\n\n${PAIRS}`;
 const GOOD_SHEET =
   '/* @spec("THEME-10") */\n.sdt-x { border-color: var(--sdt-border, GrayText); padding: 0 }\n';
@@ -386,7 +397,7 @@ function fixture(files: Record<string, string>): string {
   return root;
 }
 const GOOD_SET =
-  '[data-theme="light"] { --sdt-border: #767676 }\n[data-theme="dark"] { --sdt-border: #8a8a8a }\n';
+  '[data-theme="light"] { --sdt-border: #767676; --sdt-surface: #fff }\n[data-theme="dark"] { --sdt-border: #8a8a8a; --sdt-surface: #000 }\n';
 const GOOD = {
   "src/lib/styles.css": GOOD_SHEET,
   [TOKEN_SET]: GOOD_SET,
@@ -407,7 +418,7 @@ test("the step passes on a stylesheet that every statement accepts, exit 0, and 
   assert.equal(r.status, 0, r.out);
   assert.match(
     r.out,
-    /PASS check-stylesheet: 2 declaration\(s\), 1 selector\(s\), 1 rule\(s\), 1 token name\(s\), 1 length or font-size declaration\(s\) read; 1 token table name\(s\) defined in the light and the dark set; canaries found/,
+    /PASS check-stylesheet: 2 declaration\(s\), 1 selector\(s\), 1 rule\(s\), 1 token name\(s\), 1 length or font-size declaration\(s\) read; 1 token table name\(s\) defined in the light and the dark set; 2 token pair\(s\) compared in the light and the dark set, 0 skipped \(the browser's own\); canaries found/,
   );
 });
 test("the step exits 1 with each finding listed when a statement finds one", () => {
@@ -502,6 +513,94 @@ miss("THEME-34", () => {
   );
   missed(TOKEN_SET_CANARIES, { ...set, expect: "cannot" }, "THEME-34");
   missed(TOKEN_SET_CANARIES, { ...cannot, expect: [] }, "THEME-34");
+});
+miss("THEME-33", () => {
+  const rows = PAIR_CANARIES.find((c) => c.expect !== "cannot")!;
+  const cannot = PAIR_CANARIES.find((c) => c.expect === "cannot")!;
+  missed(
+    PAIR_CANARIES,
+    { ...rows, expect: [...rows.expect, "never said"] },
+    "THEME-33",
+  );
+  missed(PAIR_CANARIES, { ...rows, expect: "cannot" }, "THEME-33");
+  missed(PAIR_CANARIES, { ...cannot, expect: [] }, "THEME-33");
+});
+miss("THEME-17", () => {
+  const finds = CONTRAST_CANARIES.find((c) => c.expect !== "cannot")!;
+  const cannot = CONTRAST_CANARIES.find((c) => c.expect === "cannot")!;
+  missed(
+    CONTRAST_CANARIES,
+    { ...finds, expect: [...finds.expect, "never said"] },
+    "THEME-17",
+  );
+  missed(CONTRAST_CANARIES, { ...finds, expect: "cannot" }, "THEME-17");
+  missed(CONTRAST_CANARIES, { ...cannot, expect: [] }, "THEME-17");
+});
+test("THEME-17: a token pair below the ratio its table asks is a finding of the step naming the set and the ratio", () => {
+  const r = check(
+    fixture({
+      ...GOOD,
+      [TOKEN_SET]: GOOD_SET.replace("#767676", "#aaaaaa"),
+    }),
+  );
+  const details = r.details.join("\n");
+  const expected = `THEME-17 ${TOKEN_SET}: light set: "a" on "b" is 2.32, the table asks 3`;
+  assert.ok(details.includes(expected), details);
+});
+test("THEME-17: the repository's own example set meets every ratio its styling guide asks", () => {
+  const read = (f: string): string => readFileSync(join(HERE, "..", f), "utf8");
+  const r = tokenContrast(read("docs/styling.md"), read(TOKEN_SET));
+  if (typeof r === "string") assert.fail(r);
+  assert.deepEqual(r.findings, []);
+  assert.ok(
+    r.skipped > 0,
+    "the guide's browser's-own rows are counted as skipped",
+  );
+});
+test("THEME-17: a token value that is not hex or rgb() cannot be checked, and the step says which", () => {
+  const r = check(
+    fixture({
+      ...GOOD,
+      [TOKEN_SET]: GOOD_SET.replace(
+        "#767676",
+        "color-mix(in srgb, #000, #fff)",
+      ),
+    }),
+  );
+  assert.equal(r.code, 3);
+  assert.match(
+    r.summary,
+    /light set: --sdt-border color-mix\(in srgb, #000, #fff\) is not hex or rgb\(\)/,
+  );
+});
+test("THEME-33: a guide that lacks a listed pair is a finding of the step naming it", () => {
+  const r = check(
+    fixture({
+      ...GOOD,
+      "docs/styling.md": GUIDE.replace(/\| a \(the note\).*\n/, ""),
+    }),
+  );
+  assert.match(
+    r.details.join("\n"),
+    /THEME-33 docs\/styling\.md: no row for "a" on "c"/,
+  );
+});
+test("THEME-33: a spec without the list cannot be checked", () => {
+  const r = check(
+    fixture({
+      ...GOOD,
+      "spec/table.md": SPEC_TEXT.replace(/\*\*THEME-33\*\*[\s\S]*$/, ""),
+    }),
+  );
+  assert.equal(r.code, 3, r.summary);
+  assert.match(r.summary, /THEME-33/);
+});
+test("THEME-33: the repository's own styling guide holds every pair its spec lists", () => {
+  const read = (f: string): string => readFileSync(join(HERE, "..", f), "utf8");
+  assert.deepEqual(
+    tokenPairs(read("spec/table.md"), read("docs/styling.md")),
+    [],
+  );
 });
 test("the step exits 3 when the token table cannot be read", () => {
   const files: Record<string, string> = { ...GOOD };

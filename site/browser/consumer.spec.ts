@@ -1,5 +1,5 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
-// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-53, and the
+// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-53, CON-55, and the
 // last row of ROWS-04 in spec/table.md), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
@@ -563,6 +563,234 @@ test("CON-51: the production first-page page shows the server load's first page,
       start: "5",
       length: "5",
     });
+  });
+});
+
+// CON-55: the column-state page, each test a new browser context and so a new visitor. `openState` reads the header
+// row and the body rows of the server's HTML in a context without JavaScript that carries the visitor's cookies, then
+// opens the page and reads the header row once hydrated. (WebKit serves a reload's entry scripts from its cache, so
+// CON-51's held scripts cannot show the HTML a second time.) The page is opened as http://localhost, the server's
+// ORIGIN, where SvelteKit sets the visitor cookie without `secure`: CI's WebKit sent a secure cookie back with no post
+// to http://127.0.0.1, so each got 401
+const APP = PROD.replace("127.0.0.1", "localhost");
+const STATE = "/column-state/state";
+const headerRow = (page: Page) =>
+  page.getByRole("table", { name: "Orders" }).getByRole("columnheader");
+const texts = async (page: Page) =>
+  (await headerRow(page).allTextContents()).map((text) => text.trim());
+async function openState(page: Page) {
+  // The first visit gets its cookie here, so both contexts are the same visitor
+  await page.request.get(`${APP}/column-state`);
+  const browser = page.context().browser();
+  if (browser === null) throw new Error("could not check: no browser");
+  const html = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+  });
+  const plain = await html.newPage();
+  await plain.goto(`${APP}/column-state`);
+  const server = await texts(plain);
+  const rows = await plain
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody")
+    .getByRole("row")
+    .count();
+  await html.close();
+  await page.goto(`${APP}/column-state`);
+  await hydrated(page);
+  return { server, rows, shown: await texts(page) };
+}
+const view = (header: string[]) => ({
+  server: header,
+  rows: 5,
+  shown: header,
+});
+// The bodies posted to the state route, recorded from when it is called
+function posts(page: Page): unknown[] {
+  const bodies: unknown[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === STATE)
+      bodies.push(request.postDataJSON());
+  });
+  return bodies;
+}
+// The state route's next answer, once the server has stored the state
+const saved = (page: Page) =>
+  page.waitForResponse(
+    (response) => new URL(response.url()).pathname === STATE,
+  );
+const chooserButton = (page: Page, name: string) =>
+  page
+    .getByRole("dialog", { name: "Columns", exact: true })
+    .getByRole(name.startsWith("Move") ? "button" : "checkbox", {
+      name,
+      exact: true,
+    });
+const separator = (page: Page, label: string) =>
+  page.getByRole("separator", { name: `${label} width`, exact: true });
+
+// @spec("CON-55")
+test.describe("CON-55: the column-state page keeps the visitor's column state on its server", () => {
+  test("the server's HTML shows the saved order and hidden columns, and the widths apply once hydrated", async ({
+    page,
+  }) => {
+    const sent = posts(page);
+    expect(await openState(page)).toEqual(view(["Order", "Code"]));
+    const cookies = await page.context().cookies();
+    expect(
+      cookies.find((cookie) => cookie.name === "sdt-visitor"),
+    ).toMatchObject({
+      httpOnly: true,
+      sameSite: "Lax",
+      secure: false,
+    });
+    // Kept for a year, not for the browser session (-1)
+    expect(
+      cookies.find((cookie) => cookie.name === "sdt-visitor")?.expires,
+    ).toBeGreaterThan(Date.now() / 1000 + 300 * 24 * 60 * 60);
+    await expect(separator(page, "Order")).toHaveCount(1);
+    expect(sent).toEqual([]);
+    await page.getByRole("button", { name: "Columns", exact: true }).click();
+    const moved = saved(page);
+    await chooserButton(page, "Move earlier Code").click();
+    expect((await moved).status()).toBe(204);
+    await page.keyboard.press("Escape");
+    const widened = saved(page);
+    await separator(page, "Code").press("ArrowRight");
+    expect((await widened).status()).toBe(204);
+    expect(sent).toEqual([
+      { hidden: [], order: ["code", "name"], widths: {} },
+      { hidden: [], order: ["code", "name"], widths: { code: 160 } },
+    ]);
+    expect(await openState(page)).toEqual(view(["Code", "Order"]));
+    await expect
+      .poll(() =>
+        headerRow(page)
+          .first()
+          .evaluate((cell) => cell.getBoundingClientRect().width),
+      )
+      .toBe(160);
+    // Another visitor still gets the default
+    const other = await page.context().browser()?.newPage();
+    if (other === undefined) throw new Error("could not check: no browser");
+    expect(await openState(other)).toEqual(view(["Order", "Code"]));
+    await other.context().close();
+    await page.getByRole("button", { name: "Columns", exact: true }).click();
+    const hidden = saved(page);
+    await chooserButton(page, "Code").uncheck();
+    expect((await hidden).status()).toBe(204);
+    expect(await openState(page)).toEqual(view(["Order"]));
+  });
+
+  test("a change made while a post is on its way waits, and only the latest is sent", async ({
+    page,
+  }) => {
+    await openState(page);
+    const held: Route[] = [];
+    await page.route(`**${STATE}`, (route) => held.push(route));
+    for (let i = 0; i < 3; i++)
+      await separator(page, "Order").press("ArrowRight");
+    await expect.poll(() => held.length).toBe(1);
+    await held[0]?.continue();
+    await expect.poll(() => held.length).toBe(2);
+    expect(held[1]?.request().postDataJSON()).toMatchObject({
+      widths: { name: 180 },
+    });
+    const done = saved(page);
+    await held[1]?.continue();
+    expect((await done).status()).toBe(204);
+    // A third post would start as the second's answer arrives, and be held; the page reopened shows what was stored
+    await openState(page);
+    expect(held).toHaveLength(2);
+    expect(
+      await headerRow(page)
+        .first()
+        .evaluate((cell) => cell.getBoundingClientRect().width),
+    ).toBe(180);
+  });
+
+  test("a failed post is logged, and the next change is still posted", async ({
+    page,
+  }) => {
+    await openState(page);
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().startsWith("The column state was not saved"))
+        errors.push(message.text());
+    });
+    let fail = true;
+    await page.route(`**${STATE}`, (route) => {
+      if (!fail) return route.continue();
+      fail = false;
+      return route.fulfill({ status: 500 });
+    });
+    await separator(page, "Order").press("ArrowRight");
+    await expect
+      .poll(() => errors)
+      .toEqual(["The column state was not saved: 500."]);
+    const next = saved(page);
+    await separator(page, "Order").press("ArrowRight");
+    const answer = await next;
+    expect(answer.status()).toBe(204);
+    expect(answer.request().postDataJSON()).toMatchObject({
+      widths: { name: 170 },
+    });
+  });
+
+  test("the state route stores what read gives, and refuses a request without its checks", async ({
+    page,
+  }) => {
+    await openState(page);
+    const post = (data: string, headers: Record<string, string> = {}) =>
+      page.request.post(`${APP}${STATE}`, {
+        data,
+        headers: { "content-type": "application/json", ...headers },
+      });
+    expect(
+      (
+        await post(
+          JSON.stringify({ hidden: ["gone"], order: ["gone", "code"] }),
+        )
+      ).status(),
+    ).toBe(204);
+    expect(await openState(page)).toEqual(view(["Code", "Order"]));
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    // A form type from another origin (this request sends none) is SvelteKit's own refusal; any other type but JSON
+    // is the route's
+    expect((await post("x", { "content-type": "text/plain" })).status()).toBe(
+      403,
+    );
+    expect(
+      (await post("<x/>", { "content-type": "application/xml" })).status(),
+    ).toBe(415);
+    expect((await post(" ".repeat(16001))).status()).toBe(413);
+    // No visitor, and one the load never gave out
+    const browser = page.context().browser();
+    if (browser === null) throw new Error("could not check: no browser");
+    for (const cookies of [
+      [],
+      [{ name: "sdt-visitor", value: "made-up", url: APP }],
+    ]) {
+      const stranger = await browser.newContext();
+      await stranger.addCookies(cookies);
+      const answer = await stranger.request.post(`${APP}${STATE}`, {
+        data: "null",
+        headers: { "content-type": "application/json" },
+      });
+      expect(answer.status()).toBe(401);
+      await stranger.close();
+    }
+    // None of the refused requests changed the state
+    expect(await openState(page)).toEqual(view(["Code", "Order"]));
+    // The largest body taken, and bodies of the wrong shape, store the default
+    for (const body of [`${" ".repeat(15996)}null`, "[]"]) {
+      expect((await post(body)).status()).toBe(204);
+      expect(await openState(page)).toEqual(view(["Order", "Code"]));
+      // Back to a state other than the default for the next body
+      expect((await post(JSON.stringify({ order: ["code"] }))).status()).toBe(
+        204,
+      );
+    }
   });
 });
 
@@ -1397,6 +1625,7 @@ const APPS = [
       "/theme?rows=0",
       "/theme?wrap",
       "/url-query",
+      "/column-state",
     ],
   },
   { app: "the plain app", base: PLAIN, other: "/hook", pages: ["/", "/hook"] },
@@ -1711,11 +1940,13 @@ test.describe("STK-10", () => {
       expect(seen).toEqual([WARNING(name)]);
     });
 
+  // html's overflow is the viewport's, so html itself is never named
   for (const css of [
     "#wrap { overflow: clip }",
     "#wrap { overflow-x: clip }",
     "",
     "body { overflow: hidden }",
+    "html { overflow: hidden }",
   ])
     test(`on, ${css || "no styles"}: no warning`, async ({ page }) => {
       const { seen } = await open(page, css);

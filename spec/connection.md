@@ -42,6 +42,10 @@
   (CONN-25); `query` reads the current query. A column id is "served" when a map entry's `id` is that id; the first such
   entry serves it. A sort entry without an `id` is served by no entry. The "decimal text" of a number is its digits
   only, without sign, space, point or exponent (`'57'`, `'057'`).
+- **A column id in a refusal** is named by one rule, the local query function's too (`spec/local.md`, LOCAL-63): an
+  id of more than 64 UTF-16 units by its length alone ("an id of 65 characters"); any other in double quotes as JSON
+  writes it, each control, format, line-separator or paragraph-separator character (Unicode Cc, Cf, Zl, Zp) written as
+  `\u` and four lower-case hex digits, a character past U+FFFF as its two UTF-16 units (CONN-58).
 - **Examples.** The map M is `[{ data: 'name', name: 'n', id: 'name' }, { data: 'code', name: 'c', id: 'code' },
   { data: 'status', name: 's', id: 'status' }]`, its `data` and `name` both names the server knows; the initial query
   Q0 is sort `[name asc]`, no filter, search `""`, offset 0, limit 10. Status has a categorical filter (`spec/table.md`
@@ -359,6 +363,7 @@ id when it has one.
   | Intent or mount | `send` calls after it | `table.sort` | `onerror` |
   |---|---|---|---|
   | `table.onsort([code asc])` | none | `[name asc]` | once, message holds `code` |
+  | `table.onsort([{ direction: 'asc' }])` (no `id`; plain JavaScript) | none | `[name asc]` | once (no id to name) |
   | mount with sort `[code asc]` | none | `[code asc]` | once, message holds `code` |
   | `reload()` after that mount | none | `[code asc]` | once more, message holds `code` |
   | mount with sort `[{ direction: 'asc' }]` (no `id`; plain JavaScript) | none | as given | once (no id to name) |
@@ -906,6 +911,35 @@ id that no map entry serves; the `Error`'s message is the helper's (CONN-16, CON
 - Layer: component.
 - Traces: PRD-B20.
 
+**CONN-58** A refusal that names a column id MUST name it by the rule of the Conventions, as the local query function
+does (`spec/local.md`, LOCAL-63).
+- Examples (the test runs every row; each id as the id of a sort entry that no entry of the map M serves, thrown by
+  `createConnectionRequest` (CONN-45); the message holds what the row names, and no character of the id raw past those
+  shown; the same ids as LOCAL-63's):
+
+  | Id | Named |
+  |---|---|
+  | `'x'.repeat(64)` | the 64 `x` in double quotes |
+  | `'x'.repeat(65)` | "an id of 65 characters" |
+  | `'\u{1F600}'.repeat(33)` | "an id of 66 characters" (UTF-16 units, not characters) |
+  | `'a\u2028b'` | `"a\u2028b"`, the escape as six characters, no U+2028 in the message |
+  | `'a\u2029b'` | `"a\u2029b"` |
+  | `'\u202Eevil'` | `"\u202eevil"` |
+  | `'x\u0085y'` | `"x\u0085y"` |
+  | `'\uFEFFid'` | `"\ufeffid"` |
+  | `'\u{E0001}t'` | `"\udb40\udc01t"` |
+  | `'q"\\'` | `"q\"\\"`, as JSON writes it |
+
+  The rule holds for a filter too: the third id as a filter's column id no entry serves gives `"a\u2028b"` with the
+  escape; and `table.onsort([{ id: '\uFEFFid', direction: 'asc' }])` on a mounted probe calls `onerror` once with a
+  message holding `"\ufeffid"`.
+- Reason: `createConnectionRequest` runs on a server with a query read from the address, and a server may log or
+  return its message; a line separator would split a log line, a bidi control would reorder what a reader sees, and an
+  unbounded id would repeat the client's text at any length. One rule with the local query function, so a server
+  that uses both names an id the same way.
+- Layer: component.
+- Traces: PRD-B20.
+
 ## 5. The query, read and written (CONN)
 
 These statements add `query`, a getter and a setter on the returned object (PRD-B20: "a readable and writable
@@ -1122,6 +1156,34 @@ while `pager` is.
 - Layer: component.
 - Traces: PRD-B20.
 
+**CONN-57** The helper MUST copy the sort list and the filters record of each query it takes (`options.query`, a
+written query, the list `table.onsort` receives, the record `table.onfilters` receives), each sort entry, filter state
+and selected list with them, and MUST keep the sort "Reset table" restores apart from the sort it shows: a later
+in-place change to any of those objects changes neither `query`, the next request nor what "Reset table" restores.
+- Examples (the test runs every row; A1 settled first, then the change; in the first five rows the request is the one
+  `pager.onpage(10)` sends next, in the last two the one `table.onreset()` sends after `table.onsort([code desc])` is
+  answered):
+
+  | Taken | Changed in place | The request |
+  |---|---|---|
+  | `options.query` Q0, S its sort list | `S.push({ id: 'code', direction: 'desc' })` | `order[0][column]=0`, `order[0][dir]=asc`, no `order[1]` key; `query.sort` is `[name asc]` |
+  | `options.query` Q0, S its sort list | `S[0].direction = 'desc'` | `order[0][dir]=asc` |
+  | written `{ filters: F, limit: 10 }`, F `{ status: categorical ['active'] }` | `F.status.selected.push('inactive')`, `F.name = { kind: 'text', text: 'x' }` | Status filtered by `active` alone, no filter on Name, as before the change |
+  | `table.onsort(L)`, L `[code desc]` | `L.push({ id: 'name', direction: 'asc' })` | `order[0][column]=1`, no `order[1]` key |
+  | `table.onfilters(F)`, F `{ name: text 'a' }` | `F.name.text = 'b'` | `columns[0][search][value]=a` |
+  | `options.query` Q0, S its sort list | `S[0].direction = 'desc'` | `order[0][column]=0`, `order[0][dir]=asc` |
+  | `table.onsort([code desc])`, then `table.onreset()`, each answered | `table.sort[0].direction = 'desc'` | `order[0][column]=0`, `order[0][dir]=asc` |
+
+  Each entry and filter state is read by the fields its type names, so a field it inherits counts as the type checks
+  read it: `table.onsort([e])`, `e` a class instance whose `id` (`code`) and `direction` (`desc`) are accessors of its
+  prototype, as Svelte 5 compiles `$state` fields, sends `order[0][column]=1`, `order[0][dir]=desc`; `table.onfilters({
+  name: Object.create(text 'a') })` sends `columns[0][search][value]=a`.
+- Reason: an application keeps its own lists in `$state` and builds the next query from the last one; a list held by
+  reference would turn its later edit into a silent change of the request and of "Reset table", which nothing reports
+  (PRD-B20). A copy per query taken costs one pass over its few entries.
+- Layer: component.
+- Traces: PRD-B20.
+
 ## Trace
 
 ### Statement -> PRD
@@ -1183,12 +1245,14 @@ while `pager` is.
 | CONN-54 | PRD-B20 |
 | CONN-55 | PRD-B20 |
 | CONN-56 | PRD-B20, PRD-B33 |
+| CONN-57 | PRD-B20 |
+| CONN-58 | PRD-B20 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-56 | in part: the export path is PKG-01 of `spec/package.md` |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-58 | in part: the export path is PKG-01 of `spec/package.md` |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |

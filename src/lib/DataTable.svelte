@@ -130,14 +130,23 @@ The data table. Its props are {@link DataTableProps}.
   // back to what `shown` says now: the browser toggled it before this listener, and Svelte writes `checked` only when
   // `shown` changes, so a press the application refuses or answers later would leave the toggle (SEL-05). The click is
   // not cancelled, as a cancelled one is restored after Svelte's update and would undo an answer given at once. The
-  // callback's fallback cannot be reached: a box shows only with a valid selection, which has both callbacks (SEL-10)
-  function selectRow(row: Row, shown: () => boolean, event: MouseEvent): void {
+  // callback's fallback cannot be reached: a box shows only with a valid selection, which has both callbacks (SEL-10).
+  // A refused row's box emits nothing, and its press still takes the Shift held for it, which no later box may read
+  // (SEL-16)
+  function selectRow(
+    row: Row,
+    shown: () => boolean,
+    selectable: boolean,
+    event: MouseEvent,
+  ): void {
     const rowId = getRowId({ row });
     const selected = !shown();
-    // Stryker disable next-line OptionalChaining: unreachable, see above
-    onselectrow?.(
-      shiftOf(event) ? { rowId, selected, range: true } : { rowId, selected },
-    );
+    const range = shiftOf(event);
+    if (selectable)
+      // Stryker disable next-line OptionalChaining: unreachable, see above
+      onselectrow?.(
+        range ? { rowId, selected, range: true } : { rowId, selected },
+      );
     (event.currentTarget as HTMLInputElement).checked = shown();
   }
   // A press on a row's details button emits the whole next `expanded` list and changes nothing itself (CHILD-03,
@@ -229,22 +238,33 @@ The data table. Its props are {@link DataTableProps}.
   // them again after `onselectpage`, which may have made the input invalid, and a throwing `isSelected` must not
   // escape the press (SEL-10)
   const pageRows = $derived(fault === null && status === "ready" ? rows : []);
-  // Read only through the header box and selectPage. Without `selection` it is reached only when `onselectpage` took
-  // the selection away, and then only sets the state of a box the next update removes
+  // Whether the application lets the row be selected: every row without `isSelectable`, else its answer, which each
+  // reader reads by truthiness, undefined refusing (SEL-15). Read only on valid input (`pageRows` and the body are
+  // empty under a fault), where a given `isSelectable` is a function
+  const canSelect = (row: Row): boolean =>
+    selection?.isSelectable ? selection.isSelectable({ row }) : true;
+  // The header box speaks for the selectable rows only (SEL-02). Read only through the header box and selectPage.
+  // Without `selection` it is reached only when `onselectpage` took the selection away, and then only sets the state
+  // of a box the next update removes
+  const selectableOnPage = $derived(pageRows.filter(canSelect));
+  // Stryker disable ArrayDeclaration: equivalent, see above
   const selectedOnPage = $derived(
-    // Stryker disable next-line ArrayDeclaration: equivalent, see above
-    selection ? pageRows.filter((row) => selection.isSelected({ row })) : [],
+    selection
+      ? selectableOnPage.filter((row) => selection.isSelected({ row }))
+      : [],
   );
+  // Stryker restore ArrayDeclaration
   const allSelected = $derived(
-    pageRows.length > 0 && selectedOnPage.length === pageRows.length,
+    selectableOnPage.length > 0 &&
+      selectedOnPage.length === selectableOnPage.length,
   );
   const mixed = $derived(selectedOnPage.length > 0 && !allSelected);
-  // The header box asks to clear the page only while every row on it is selected, and with no rows asks nothing
-  // (SEL-07). Then it is set back to what the selection says now, as a row's box is (SEL-05). The fallback is
+  // The header box asks to clear the page only while every selectable row on it is selected, and with none asks
+  // nothing (SEL-07). Then it is set back to what the selection says now, as a row's box is (SEL-05). The fallback is
   // unreachable, as selectRow's
   function selectPage(event: MouseEvent): void {
     // Stryker disable next-line OptionalChaining: unreachable, see above
-    if (pageRows.length > 0) onselectpage?.(!allSelected);
+    if (selectableOnPage.length > 0) onselectpage?.(!allSelected);
     const box = event.currentTarget as HTMLInputElement;
     box.checked = allSelected;
     box.indeterminate = mixed;
@@ -1243,7 +1263,9 @@ The data table. Its props are {@link DataTableProps}.
                   <input
                     type="checkbox"
                     aria-label={words.selectPage}
-                    aria-disabled={pageRows.length === 0 ? "true" : undefined}
+                    aria-disabled={selectableOnPage.length === 0
+                      ? "true"
+                      : undefined}
                     checked={allSelected}
                     indeterminate={mixed}
                     onclick={selectPage}
@@ -1309,6 +1331,7 @@ The data table. Its props are {@link DataTableProps}.
               {@const rowId = getRowId({ row })}
               {@const isOpen = shownOpen.current.has(rowKey(rowId))}
               {@const shown = selection?.isSelected({ row }) ?? false}
+              {@const selectable = canSelect(row)}
               <tr
                 class={[
                   "sdt-row",
@@ -1329,10 +1352,12 @@ The data table. Its props are {@link DataTableProps}.
                       <input
                         type="checkbox"
                         aria-label={selection.name({ row })}
+                        aria-disabled={selectable ? undefined : "true"}
                         checked={shown}
                         onkeydown={holdBoxShift}
                         onblur={() => (keyShift = null)}
-                        onclick={(event) => selectRow(row, () => shown, event)}
+                        onclick={(event) =>
+                          selectRow(row, () => shown, selectable, event)}
                       />
                     </label>
                   </td>{/if}

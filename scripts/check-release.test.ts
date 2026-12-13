@@ -1,4 +1,4 @@
-// Tests for check-release.ts (REL-01, REL-03, REL-05 to REL-07, REL-12 and REL-09's step of spec/release.md). Every violation
+// Tests for check-release.ts (REL-01, REL-03, REL-05 to REL-07, REL-12, REL-13 and REL-09's step of spec/release.md). Every violation
 // is planted in a copy of the repository's real workflow files (one change, staged in a scratch git repository) and
 // found through the script's command line, the way the gate runs it; a rewording that keeps the checked words passes.
 // Messages are not asserted (wording is the script's); the id, the file and the exit code are.
@@ -23,6 +23,7 @@ const WF = ".github/workflows";
 const CI = `${WF}/ci.yml`;
 const TAG = `${WF}/tag.yml`;
 const RELEASE = `${WF}/release.yml`;
+const WINDOWS = `${WF}/windows.yml`;
 const NODE = ".node-version";
 const ROOT = join(HERE, "..");
 const CLI = join(HERE, "check-release.ts");
@@ -207,6 +208,25 @@ const VIOLATIONS: [name: string, id: string, file: string, edits: Edit[]][] = [
       ],
     ],
   ],
+  // REL-13, once per file through the command line; each clause's rows are the script's canaries
+  [
+    "the publish job without the readers job in its needs",
+    "REL-13",
+    RELEASE,
+    [[RELEASE, "needs: [build, readers]", "needs: [build]"]],
+  ],
+  [
+    "a paths filter on the Windows workflow's push",
+    "REL-13",
+    WINDOWS,
+    [
+      [
+        WINDOWS,
+        "  push:\n    branches: [main]\n",
+        "  push:\n    branches: [main]\n    paths: [src/**]\n",
+      ],
+    ],
+  ],
 ];
 
 test("the repository's own release path passes", () => {
@@ -236,6 +256,16 @@ const PASSES: [name: string, edits: Edit[]][] = [
   [
     "finish's edit line reworded",
     [[RELEASE, "--draft=false --latest", "--latest=true --draft=false"]],
+  ],
+  [
+    "the readers step's browsers in the other order",
+    [
+      [
+        RELEASE,
+        "for browser in chrome msedge; do",
+        "for browser in msedge chrome; do",
+      ],
+    ],
   ],
 ];
 for (const [name, edits] of PASSES)
