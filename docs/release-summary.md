@@ -19,7 +19,9 @@ The API is not breaking. Two things look different: a box with `aria-disabled` i
 
 ## Security
 
-None. The refusal messages above now escape the column ids they name, as hardening: no advisory applies.
+None.
+
+The column-id escaping in refusal messages above is hardening; no advisory applies.
 
 ## Screen readers
 
