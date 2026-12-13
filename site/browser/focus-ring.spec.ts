@@ -135,7 +135,11 @@ const ringEach =
       ];
     seen.push(name);
     for (const kind of its) kinds.add(kind);
-    return ringFailures(page, name, element, want);
+    // A separator draws its ring inside its own box (THEME-71)
+    const inside = await element.evaluate((e: Element) =>
+      e.matches(".sdt-separator"),
+    );
+    return ringFailures(page, name, element, want, inside);
   };
 
 async function start(page: Page, url: string): Promise<void> {
@@ -390,17 +394,26 @@ test.describe("THEME-70", () => {
       await start(page, view.url);
       const colour = await view.prepare(page);
       const failures: string[] = [];
-      // The region and the table: the ring lies inside their border box (2 px)
-      for (const [name, selector] of [
-        ["the region", ".sdt-region"],
-        ["the table", "table.sdt-table"],
-      ] as const) {
-        const element = await handle(page, selector);
-        await focusAfterKey(page, browserName, element);
-        failures.push(
-          ...(await ringFailures(page, name, element, { colour }, true)),
-        );
-      }
+      // The region draws its ring outside; the table's ring is the region's, and the table draws none of its own
+      // (THEME-71: inside the region the cells would cover it)
+      const region = await handle(page, ".sdt-region");
+      await focusAfterKey(page, browserName, region);
+      failures.push(
+        ...(await ringFailures(page, "the region", region, { colour })),
+      );
+      const table = await handle(page, "table.sdt-table");
+      await focusAfterKey(page, browserName, table);
+      if (
+        (await table.evaluate(
+          (e: Element) => getComputedStyle(e).outlineStyle,
+        )) !== "none"
+      )
+        failures.push("the table: an outline of its own");
+      failures.push(
+        ...(await ringFailures(page, "the table, on the region", region, {
+          colour,
+        })),
+      );
       const target = await handle(page, 'div[id$="-end"][tabindex="-1"]');
       await focusAfterKey(page, browserName, target);
       failures.push(

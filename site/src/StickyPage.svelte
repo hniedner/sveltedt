@@ -41,7 +41,7 @@
   //   ?dialog           an application `dialog` in row 1's Date cell, opened with `showModal()` at the viewport's top
   //                     left (sticky.css), holding the button "Dialog action"
   //   ?field            a text field "Note Row 020" after the link in row 20's Date cell
-  //   ?tall             a text area "Tall Row 001" 300 px high (sticky.css) after the link in row 1's Date cell
+  //   ?tall             a text area "Tall Row 001" 290 px high (sticky.css) after the link in row 1's Date cell
   //   ?footLink         Date's `footer` holds the link "Foot link", and a viewport-tall block follows the table (so
   //                     the footer can scroll up to the header)
   //   ?nested           with `?expanded`, row 1's detail holds a nested table ("Inner table", no rows, `status`

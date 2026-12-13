@@ -97,23 +97,39 @@ async function keyFocus(
   await frames(page);
 }
 
-// The control's start side less the end side of `edge`: the left less the right (in right to left, the edge's left
-// less the control's right), or the top less the bottom
+// What the focused control's outline reaches past its box, its width and offset (none: 0): STK-08's scroll leaves it
+// clear too (THEME-71)
+const reachOf = (control: Locator) =>
+  control.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return style.outlineStyle === "none"
+      ? 0
+      : Math.max(
+          0,
+          parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
+        );
+  });
+
+// The control's start side less the end side of `edge`, less its outline's reach: the left less the right (in right
+// to left, the edge's left less the control's right), or the top less the bottom
 async function startGap(
   control: Locator,
   edge: Locator,
   axis: "x" | "y",
 ): Promise<number> {
-  const [one, two, rtl] = await Promise.all([
+  const [one, two, rtl, reach] = await Promise.all([
     control.boundingBox(),
     edge.boundingBox(),
     control.evaluate(
       (element) => getComputedStyle(element).direction === "rtl",
     ),
+    reachOf(control),
   ]);
   if (!one || !two) throw new Error("could not check: no box");
-  if (axis === "y") return one.y - (two.y + two.height);
-  return rtl ? two.x - (one.x + one.width) : one.x - (two.x + two.width);
+  if (axis === "y") return one.y - (two.y + two.height) - reach;
+  return (
+    (rtl ? two.x - (one.x + one.width) : one.x - (two.x + two.width)) - reach
+  );
 }
 
 // Scrolls the window, its row to the viewport's middle, or the region so that `control` lies half under Code's cell
@@ -687,7 +703,9 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       // Linux, sometimes before the component's frame and sometimes after it; Chromium and Firefox leave it to the
       // component. WebKit truncates the component's offset to a whole pixel, under 1 px
       await keyFocus(page, link, true);
-      expect(Math.abs((await gaps()).end)).toBeLessThan(1);
+      expect(Math.abs((await gaps()).end + (await reachOf(link)))).toBeLessThan(
+        1,
+      );
     });
 
     test("a text field half under Code: a mouse click on its visible half focuses it and puts its inline start within 1 px of Code's end", async ({
@@ -722,7 +740,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         ).toBeLessThan(1);
       });
 
-      test("the header is not sticky, a text area 300 px high in row 1 starting below the header in view and ending past the viewport: a key press, then that text area focused, puts its block end within 1 px of the viewport's end", async ({
+      test("the header is not sticky, a text area 290 px high in row 1 starting below the header in view and ending past the viewport: a key press, then that text area focused, puts its block end, past its outline's reach, within 1 px of the viewport's end", async ({
         page,
       }) => {
         await start(
@@ -757,12 +775,16 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
           at.top - at.head,
           "could not check: the text area fits below the header",
         ).toBeLessThan(at.bottom);
+        // Its outline's reach counts on both sides (STK-08): at most 3 px, the engines' own rings (Firefox's, MEASURED)
+        const reach = 3;
         expect(
-          at.top - at.bar,
+          at.top - at.bar - reach,
           "could not check: its end in view would take its start under the bar",
-        ).toBeGreaterThanOrEqual(at.bottom);
+        ).toBeGreaterThanOrEqual(at.bottom + reach);
         await keyFocus(page, area);
-        expect(Math.abs((await ends()).bottom)).toBeLessThan(1);
+        expect(
+          Math.abs((await ends()).bottom + (await reachOf(area))),
+        ).toBeLessThan(1);
       });
     });
   });
