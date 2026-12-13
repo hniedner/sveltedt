@@ -564,13 +564,18 @@ describe("CONN-16", () => {
   it.each([null, undefined])(
     "table.onfilters(%s), as written filters of that value, clears the filters and calls no onerror",
     async (filters) => {
-      const probe = mount({ columns: MNoCode });
+      const probe = mount({
+        columns: MNoCode,
+        query: { ...Q0, filters: { name: { kind: "text", text: "B" } } },
+      });
       await probe.answer(0, A1());
+      expect(probe.connection.table.filters).not.toEqual({});
       probe.connection.table.onfilters(
         filters as unknown as Record<string, DataTableFilterState>,
       );
       expect(probe.onerror).not.toHaveBeenCalled();
       expect(probe.connection.table.filters).toEqual({});
+      expect(probe.send).toHaveBeenCalledTimes(2);
     },
   );
   it("table.onfilters with a filter given as null calls onerror once with the message of filters that break their type", async () => {
