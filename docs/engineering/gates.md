@@ -354,18 +354,12 @@ other one is `none` *(fetched, syntax)*. Jobs add only:
 
 | Job | Permissions |
 |---|---|
-| every `ci.yml` job but `gate` and `release`; `dependency-review` | `contents: read` |
-| `ci.yml` `gate`; `mutation.yml` `shards` | none |
-| `ci.yml` `release`, which calls `tag.yml`, and `tag.yml` `tag` (the tag and the release run's dispatch) | `contents: write`, `actions: write`, `checks: read` |
-| `mutation.yml` `mutation` | `contents: read` |
-| `mutation.yml` `survivors` (the survivors' issue) | `issues: write` |
+| every `ci.yml` job; `dependency-review` | `contents: read` |
 | `windows.yml` jobs `site`, `nvda` and `contrast` | `contents: read` |
-| `scorecard.yml` `analysis` | `contents: read`, `security-events: write`, `id-token: write`, `issues: read`, `pull-requests: read`, `checks: read` *(fetched, scorecard)* |
-| release `build`, `site` | `contents: read` |
-| release `readers` (the NVDA jobs of the release commit, REL-13) | `actions: read` |
-| release `publish` | `id-token: write` |
-| release `finish` (the tarball on the draft release, which it publishes, after `publish`) | `contents: write` |
-| release `deploy` (the gallery to Pages) | `pages: write`, `id-token: write` |
+| `scorecard` | `contents: read`, `security-events: write`, `id-token: write`, `issues: read`, `pull-requests: read`, `checks: read` *(fetched, scorecard)* |
+| release `build` | `contents: read` |
+| release `publish` | `id-token: write`, plus `contents: read` if it checks out |
+| release `github-release` (notes and assets, after `publish`) | `contents: write` |
 
 Pull requests from forks get read-only tokens anyway *(fetched, syntax)*. No `pull_request_target` workflow at all
 *(fetched advice, secure-use)*. CI holds no secrets: publishing uses OIDC.
