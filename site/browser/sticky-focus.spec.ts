@@ -78,10 +78,18 @@ const frames = (page: Page, smooth = false) =>
     }
   }, smooth);
 
-// "A key press, then focused": Shift, the control focused by script (it then matches `:focus-visible`), two frames
-async function keyFocus(page: Page, control: Locator): Promise<void> {
+// "A key press, then focused": Shift, the control focused by script (it then matches `:focus-visible`), two frames.
+// `preventScroll` keeps the browser's own focus scroll out, so only the component's scroll moves the control
+async function keyFocus(
+  page: Page,
+  control: Locator,
+  preventScroll = false,
+): Promise<void> {
   await page.keyboard.press("Shift");
-  await control.focus();
+  await control.evaluate(
+    (el: HTMLElement, preventScroll) => el.focus({ preventScroll }),
+    preventScroll,
+  );
   await expect(control).toBeFocused();
   expect(await control.evaluate((el) => el.matches(":focus-visible"))).toBe(
     true,
@@ -638,7 +646,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
     });
 
     // The band in the region is its inner box, placed past the inline start border: it ends at the inner end
-    test("no stickyHeader, an 8 px border at the region's inline start, the viewport narrowed so that Go Row 001 ends past the region's inner end by less than the room before it: a key press, then that link focused, puts its inline end within 1 px of the inner end", async ({
+    test("no stickyHeader, an 8 px border at the region's inline start, the viewport narrowed so that Go Row 001 ends past the region's inner end by less than the room before it: a key press, then that link focused with preventScroll, puts its inline end within 1 px of the inner end", async ({
       page,
     }) => {
       await start(page, `${BASE}&regionBorder`);
@@ -674,7 +682,11 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         "could not check: the link must lie past the inner end",
       ).toBeGreaterThan(1);
       expect(first.end, "could not check: no room").toBeLessThan(first.start);
-      await keyFocus(page, link);
+      // What is measured is the component's scroll, the browser's own held off: WebKit's own focus scroll brings a
+      // partly clipped link in with its focus ring and whole-pixel offsets, about 1.4 px past the least distance on
+      // Linux, sometimes before the component's frame and sometimes after it; Chromium and Firefox leave it to the
+      // component. WebKit truncates the component's offset to a whole pixel, under 1 px
+      await keyFocus(page, link, true);
       expect(Math.abs((await gaps()).end)).toBeLessThan(1);
     });
 
