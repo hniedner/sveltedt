@@ -363,14 +363,22 @@ export default [
     rules: { ...shared, "no-restricted-syntax": ["error", ...scriptBans] },
   },
   {
-    // The test site's plain scripts, served as they are (Vite's public folder): browser globals, listed by hand
+    // The test site's plain scripts, served as they are (Vite's public folder, the documentation pages' scheme
+    // script): browser globals, listed by hand
     files: [
       "site/public/**/*.js",
+      "site/gallery/docs-scheme.js",
       "consumer/static/**/*.js",
       "consumer/plain/static/**/*.js",
       "consumer/bootstrap/static/**/*.js",
     ],
-    languageOptions: { globals: { window: "writable", document: "readonly" } },
+    languageOptions: {
+      globals: {
+        window: "writable",
+        document: "readonly",
+        sessionStorage: "readonly",
+      },
+    },
   },
   ...ts.configs.recommendedTypeChecked.map((config) => ({
     ...config,

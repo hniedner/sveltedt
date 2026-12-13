@@ -404,6 +404,7 @@ time it has loaded and shows what its row below names.
   | `new.html`, the new page of section 10 (it holds no table) | the heading "New in this release" |
   | `gallery/index.html`, the gallery's index of section 14 (it holds no table) | its navigation "Examples" |
   | `budget-memory.html`, the memory page of `spec/local.md` section 9 (it holds no table) | the heading "Local source memory" |
+  | each `.html` file under `gallery/docs/`, the documentation pages of section 15 (they hold no table) | the level-1 heading its title names (SITEDOC-01) |
   | any other `.html` file of the build except `canary.html`, at its path | at least one region of a table (A11Y-09) or the alert of RND-05 |
 
   Break that turns it red: a `style` attribute on an element inside the `body` of the list page's `index.html`.
@@ -1205,6 +1206,8 @@ that shows the link's `shows` text.
   `:root{--sdt-preview-marker:1}` and whose `dist/messages.js` reads "Try again (preview marker)" for "Try again":
   - the build folder's `sdt/styles.css` and a stylesheet under `assets/` hold `--sdt-preview-marker`;
   - a script under `assets/` holds "Try again (preview marker)".
+  - the build folder's `gallery/docs/index.html` exists, and its link "Source of this page" names GitHub at the
+    commit the checkout's `HEAD` names (the documentation pages are built from the checkout, section 15).
   - Break that turns it red: the build made in the repository's site (the workspace package).
 - Reason: the owner accepts what will be published, not the workspace (PRD-S7).
 - Layer: static check (node:test).
@@ -1741,7 +1744,7 @@ counterpart, and it MUST report could not check for a file set it cannot fully c
 **GAL-01** Each gallery page MUST have, as the first child of its `head`, a `meta` element whose `http-equiv` is
 `Content-Security-Policy` and whose `content` is exactly the strict policy, and MUST hold no `src` or `href` that
 starts with `/` and no relative `href` that ends with `/`; the gallery's pages MUST be exactly the pages its
-configuration builds; no HTML, script or stylesheet of the gallery's folder MAY hold a `data:` URL.
+configuration builds and the documentation pages (section 15); no HTML, script or stylesheet of the gallery's folder MAY hold a `data:` URL.
 - Examples (the test runs every row; it lists the gallery's `.html` files and reports "could not check" when the list
   is empty; each canary is planted in a copy of the built `gallery/index.html` and must be found):
 
@@ -1754,6 +1757,7 @@ configuration builds; no HTML, script or stylesheet of the gallery's folder MAY 
   | `<a href="./">Examples</a>` | found: a link to a folder |
   | `<a href="https://github.com/hniedner/sveltedt/">` | passes (not relative) |
   | a file `canary.html` beside the gallery's pages | found: a page the configuration does not build |
+  | a file `docs/canary.html` beside the documentation pages | found: a page the configuration does not build |
   | a file `canary.js` holding a preview as `data:image/png;base64,...` | found: a data: URL |
 
   Break that turns it red: the index page's listener written `/csp-listener.js`.
@@ -2091,7 +2095,9 @@ not.
   snapshot) and `docs/release-summary.md` (a release's input).
 - "A document's page": `README.md` is `docs/index.html`; another root file `X.md` is `docs/X.html`; `docs/<p>.md` is
   `docs/<p>.html`, except that a folder's `README.md` is that folder's `index.html`.
-- "The build's commit" is `SDT_SITE_COMMIT` when it is set, else the commit the repository's `HEAD` names.
+- "The documents' root" is the folder `SDT_SITE_DOCS` names when it is set (the release preview's build), else the
+  repository that holds the site; the published documents and their images are files git tracks there. "The build's
+  commit" is the commit `HEAD` names in that root.
 - A heading's id on a page is its anchor on GitHub, by the link check's rule (REF-04 of `spec/package.md`).
 - A page path in this section's examples is a path in the gallery folder; a document's path is one in the repository.
 
@@ -2115,6 +2121,8 @@ relative images beside the pages and its images from elsewhere shown as their al
   | fixture: a first heading `A <b> & "c"` | the title's text `A <b> & "c": SvelteDT documentation` |
   | fixture: `![table](images/t.png)` and `[![badge](https://img.shields.io/x.svg)](https://example.org/)` | an `img` naming the copied `images/t.png`; the link's text "badge", no `img` |
   | fixture: a table column aligned right | its cells carry no `style` attribute |
+  | fixture: `![x](../x.png)` naming a file git does not track | the build fails, naming the file |
+  | fixture: `SECURITY.md` and `docs/SECURITY.md` | the build fails, naming both |
 
   - Break that turns it red: the published set built from `docs/guides/` only (README's row has no page).
   - Break that turns it red: markdown-it's `html` option on with only `html_block` escaped (the `img` row).
@@ -2123,15 +2131,17 @@ relative images beside the pages and its images from elsewhere shown as their al
 - Layer: static check (vitest, Node, over the real build folder and a fixture build).
 - Traces: PRD-W10, PRD-S1.
 
-**SITEDOC-02** Every link of a documentation page MUST resolve on the site, name GitHub at the build's commit, or be
-an `https:` link to another host (neither `https://github.com/hniedner/sveltedt/` nor the site's own address); every
-image MUST be a file of the gallery folder.
+**SITEDOC-02** Every link of a documentation page MUST resolve on the site or be an `http:` or `https:` link to a page
+elsewhere, never to the site's own address; a link to a file on GitHub (`https://github.com/hniedner/sveltedt/blob/`
+or `tree/`) MUST name the build's commit and a path that is not a published document, except the page's own link
+"Source of this page" in its footer; every image MUST be a file of the gallery folder.
 - Examples (the test runs every row; the canaries are planted in a copy of the built folder and must be found):
 
   | The link, or the canary | Result |
   |---|---|
   | each `a href` and `img src` of each page as built | passes |
   | `<a href="https://example.org/">` | passes (another site) |
+  | `<a href="https://github.com/hniedner/sveltedt/issues/1">` | passes (a page of GitHub, not a file) |
   | `<a href="styling.md">` | found: a Markdown file, not a page |
   | `<a href="styling.html#no-such-heading">` | found: no such id on the page |
   | `<a href="https://github.com/hniedner/sveltedt/blob/main/src/lib/index.ts">` | found: not the build's commit |

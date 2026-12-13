@@ -67,7 +67,8 @@ export function fingerprint(root: string, files: Iterable<string>): string {
 /**
  * The variables that change a step's context (`inCI()`, `canaries()`, the range, the browser step's specs:
  * SDT_SITE_ONLY in playwright.config.ts, and diff-coverage's own browser run: SDT_SITE_DIR in site/server.ts,
- * SDT_V8_DIR in site/browser/fixture.ts, SDT_CONSUMER_SOURCE in scripts/consumer-serve.ts). `childEnv()` strips
+ * SDT_V8_DIR in site/browser/fixture.ts, SDT_CONSUMER_SOURCE in scripts/consumer-serve.ts, and the documentation
+ * pages' root: SDT_SITE_DOCS in site/gallery/docs.ts, which the release preview sets). `childEnv()` strips
  * them, so a child started with `env: childEnv()` never sees them; a spawn that passes no `env` inherits them.
  * SDT_PW_WORKERS is deliberately not among them: the browser steps' Playwright must see CI's worker count (#861).
  */
@@ -79,6 +80,7 @@ export const GATE_VARS: readonly string[] = [
   "GITHUB_ACTIONS",
   "SDT_CONSUMER_SOURCE",
   "SDT_SITE_DIR",
+  "SDT_SITE_DOCS",
   "SDT_SITE_ONLY",
   "SDT_V8_DIR",
 ];

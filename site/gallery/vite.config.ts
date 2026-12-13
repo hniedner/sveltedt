@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
+import { docs } from "./docs.ts";
 import { highlight } from "./highlight.ts";
 
 // Writes the site's listener (PRD-S1) into the gallery's folder as a plain file: the gallery has no public folder of its
@@ -30,12 +31,14 @@ export default defineConfig({
   publicDir: false,
   // The Svelte options come from the repository's one svelte.config.js, as in the site's build
   // Tailwind compiles only the stylesheets that import it (the Tailwind 4 example's)
-  // The source tabs' highlighting runs here, at build time (highlight.ts)
+  // The source tabs' highlighting runs here, at build time (highlight.ts), and the documentation pages are written
+  // here (docs.ts), so whatever publishes the gallery's folder publishes them
   plugins: [
     highlight(),
     tailwindcss(),
     svelte({ configFile: "../../svelte.config.js" }),
     listener(),
+    docs(),
   ],
   build: {
     // Every asset as a file: the strict policy refuses a data: URL, which Vite writes for a small one by default
