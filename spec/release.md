@@ -642,29 +642,30 @@ with no key but `id`, `name` and `uses`.
 - Layer: static check.
 - Traces: PRD-W10.
 
-**REL-13** A release MUST NOT be published before NVDA read the task script on the release commit: the publish job
-MUST need the readers job, which MUST pass only once the Windows workflow's (`windows.yml`) run on a push to `main` at
-the tag's commit (`github.sha`) has completed with its NVDA jobs for Chrome and Edge concluded `success` (each
-browser's jobs found by the name's start, `nvda (chrome` or `nvda (msedge` before `,` or `)`: at least one, every
-one, their latest attempt), and MUST fail when one did not or none was found. The two jobs and
-the readers job's steps MUST NOT have an `if` or `continue-on-error`. So that every release commit has that run with
-those jobs, the Windows workflow's `push` trigger MUST be `branches: [main]` with no `paths`, its `nvda` job MUST run
-under exactly `if: inputs.jobs != 'contrast'` with a default browser list (the matrix's fallback after `||`) holding
-`chrome` and `msedge`, and that job and its step that runs the task script (`playwright test`) MUST NOT have a
-`continue-on-error`, nor that step an `if` or `shell`.
+**REL-13** A release MUST NOT be published before NVDA read the task script on the release commit: the publish job MUST
+need the readers job, which MUST pass only once the Windows workflow's (`windows.yml`) run on a push to `main` at the
+tag's commit (`github.sha`) has completed with its NVDA jobs for Chrome and Edge concluded `success` (each browser's
+jobs found by the name's start, `nvda (chrome` or `nvda (msedge` before `,` or `)`: at least one, every one, their
+latest attempt), and MUST fail when one did not or none was found. The readers job, its steps and the publish job MUST
+NOT have an `if` or `continue-on-error`. So that every release commit has that run with those jobs, the Windows
+workflow's `push` trigger MUST be `branches: [main]` with no `paths`, its `nvda` job MUST run under exactly `if:
+inputs.jobs != 'contrast'` with a default browser list (the matrix's fallback after `||`) holding `chrome` and `msedge`,
+and that job and its step that runs the task script (`playwright test`) MUST NOT have a `continue-on-error`, nor that
+step an `if` or `shell`.
 - Held by review: the readers step's shell beyond the order of its command words (the wait, the retry of a failed API
-  call, the match of the jobs' names, the message, which names both ways out of a red: re-run, or the steps of a
-  release run that failed for good); the job's permission (`actions: read`, which SUP-03 does not restrict) and that it runs no
-  action and no repository code.
+  call and its stop after five failures in a row, the match of the jobs' names, the message, which names both ways out
+  of a red: re-run, or the steps of a release run that failed for good); the job's permission (`actions: read`, which
+  SUP-03 does not restrict) and that it runs no action and no repository code.
 - Examples: a release commit whose push run passed: the readers job passes within a minute and the owner is asked
   to approve; a run still going: the job waits (up to its timeout); NVDA with Edge failed on the release commit: the
   job fails and names the run, whose failed jobs are re-run, then the readers job; a runner failure that does not
   pass on re-runs while a security fix cannot wait: the owner's break-glass publish (PRD-S7), listed in the release
   record with its reason. Canary rows (one per clause): the publish job without the readers job in its needs; an
-  `if` or `continue-on-error` on either job or on the readers step; the readers step without the push-event filter,
-  without one of the two browsers, or with the SHA of another source; a `paths` filter on the Windows push, or another
-  branch; the `nvda` job's `if` narrowed; Chrome or Edge left out of its default list; the task-script step with
-  `continue-on-error` or an `if`.
+  `if` or `continue-on-error` on the readers job, the publish job or the readers step; the readers step without the
+  push-event or the branch filter, without the jobs query, without Chrome or without Edge, or with the SHA of another
+  source; a `paths` filter on the Windows push, or another branch; the `nvda` job's `if` narrowed; Chrome or Edge left
+  out of its default list; `continue-on-error` on the `nvda` job; the task-script step with `continue-on-error`, an
+  `if` or a `shell`. Not findings: the nvda `if` written in `${{ }}`, Firefox added to either list.
 - Reason: PRD release criterion 5 ("The CI-driven screen-reader runs of PRD-A5 are green on the release commit")
   and PRD-S7 ("a minor or major release only after the PRD-A5 checks for it are green"), checked before the owner's
   approval instead of by his reading; every release, patch and prerelease included, since a patch can change what

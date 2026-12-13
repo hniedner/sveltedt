@@ -210,9 +210,9 @@ pull request that changes how a gallery example or the table looks redoes them: 
    run that failed for good (below).
 3. The owner reviews the preview of a release (the test site built from the release candidate, with its "New in
    this release" page) only when his review could change something: a decision that is not clear-cut, a fact that
-   needs him, or a tiebreak (PRD-S7); then the approval waits for his acceptance. Approve only a run on the tag the draft release names. To start the
-   preview: `git fetch --tags`, a worktree at `v<version>`, `pnpm install --frozen-lockfile`, then
-   `node scripts/preview.ts`. It packs the tag's
+   needs him, or a tiebreak (PRD-S7); then the approval waits for his acceptance. Approve only a run on the tag the
+   draft release names. To start the preview: `git fetch --tags`, a worktree at `v<version>`,
+   `pnpm install --frozen-lockfile`, then `node scripts/preview.ts`. It packs the tag's
    sources (with the repository's version field, not the release run's tarball), builds the site against that
    tarball, prints the version and serves http://127.0.0.1:4173/new.html until stopped (4173 must be free). It refuses
    when the list in `site/src/release.ts`, which the pull requests of each release rewrite, is for another version
@@ -226,8 +226,8 @@ pull request that changes how a gallery example or the table looks redoes them: 
 A declined release is **rejected** in the environment, never left waiting, and its draft is deleted
 (`gh release delete v<version>`, which keeps the tag). Its tag stays (`v*` tags can be neither moved nor deleted),
 and its changes go into the next release's notes under the next free version. A release run that failed for good
-(say, a package check finding, or NVDA failing on the tag's commit) is handled the same way: delete its draft, fix, and the next release takes its
-changes. If a run stops after the tag was
+(say, a package check finding, or NVDA failing on the tag's commit) is handled the same way: delete its draft, fix,
+and the next release takes its changes. If a run stops after the tag was
 created, re-run the Tag job while `main` is still at that commit (it resumes the tag), or start the release by hand:
 `gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on
 npm and the release is still a draft: re-run that job. If the site or deploy job fails, the package and the release are

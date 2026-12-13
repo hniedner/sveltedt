@@ -258,12 +258,12 @@ const PASSES: [name: string, edits: Edit[]][] = [
     [[RELEASE, "--draft=false --latest", "--latest=true --draft=false"]],
   ],
   [
-    "the readers step's echo reworded",
+    "the readers step's browsers in the other order",
     [
       [
         RELEASE,
-        "NVDA passed on $SHA with Chrome and Edge:",
-        "NVDA read $SHA in Chrome and Edge:",
+        "for browser in chrome msedge; do",
+        "for browser in msedge chrome; do",
       ],
     ],
   ],

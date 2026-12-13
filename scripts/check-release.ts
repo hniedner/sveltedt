@@ -1,7 +1,7 @@
-// check-release: the static checks of REL-01, REL-03, REL-05 to REL-07, REL-12, REL-13 and REL-09's pull-request check of
-// spec/release.md over the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml,
-// release.yml, windows.yml's push run that REL-13 waits for, every other workflow and action, the package manifest's scripts and `.node-version` (all but the other
-// workflows and actions needed), read with check-supply's YAML reader. The rules read YAML keys; of the shell in `run:`
+// check-release: the static checks of REL-01, REL-03, REL-05 to REL-07, REL-12, REL-13 and REL-09's pull-request check
+// of spec/release.md over the release path: ci.yml's `release` caller and the `static` job's summary check, tag.yml,
+// release.yml, windows.yml's push run that REL-13 waits for, every other workflow and action, the package manifest's
+// scripts and `.node-version` (all but the other workflows and actions needed), read with check-supply's YAML reader. The rules read YAML keys; of the shell in `run:`
 // blocks they read only the order of a few command words, without comments (from a `#` that starts a word), so
 // rewording a line passes. Three things are read whole: the publish step, line for line and comments included, because
 // it alone holds the OIDC token; every other step's `run:` and text inputs and every manifest script, where a package
@@ -515,12 +515,14 @@ const RULES: Rule[] = [
   [
     "REL-13",
     RELEASE,
-    "the readers job and its steps have no if or continue-on-error",
+    "the readers job, its steps and the publish job have no if or continue-on-error",
     (v) => {
       const j = relJob(v, "readers");
       const no = (x: Map_): boolean =>
         !("if" in x) && !("continue-on-error" in x);
-      return "steps" in j && no(j) && steps(j).every(no);
+      return (
+        "steps" in j && no(j) && steps(j).every(no) && no(relJob(v, "publish"))
+      );
     },
   ],
   [
@@ -1382,6 +1384,24 @@ const REL13: Table = [
     (d) => void (jobIn(d, "readers").if = "${{ always() }}"),
   ],
   [
+    "continue-on-error on the readers job",
+    true,
+    R,
+    (d) => void (jobIn(d, "readers")["continue-on-error"] = true),
+  ],
+  [
+    "an if on the publish job",
+    true,
+    R,
+    (d) => void (jobIn(d, "publish").if = "${{ always() }}"),
+  ],
+  [
+    "continue-on-error on the publish job",
+    true,
+    R,
+    (d) => void (jobIn(d, "publish")["continue-on-error"] = true),
+  ],
+  [
     "continue-on-error on the readers step",
     true,
     R,
@@ -1406,10 +1426,28 @@ const REL13: Table = [
     edit("readers", "&event=push", ""),
   ],
   [
+    "the readers step without the branch filter",
+    true,
+    R,
+    edit("readers", "&branch=main", ""),
+  ],
+  [
+    "the readers step without the jobs query",
+    true,
+    R,
+    edit("readers", "actions/runs/$id/jobs", "actions/runs/$id"),
+  ],
+  [
+    "the readers step without Chrome",
+    true,
+    R,
+    edit("readers", /for browser in [a-z ]+; do/, "for browser in msedge; do"),
+  ],
+  [
     "the readers step without Edge",
     true,
     R,
-    edit("readers", "for browser in chrome msedge", "for browser in chrome"),
+    edit("readers", /for browser in [a-z ]+; do/, "for browser in chrome; do"),
   ],
   [
     "the readers step with Firefox added",
@@ -1417,8 +1455,8 @@ const REL13: Table = [
     R,
     edit(
       "readers",
-      "for browser in chrome msedge",
-      "for browser in firefox chrome msedge",
+      /for browser in [a-z ]+; do/,
+      "for browser in firefox chrome msedge; do",
     ),
   ],
   [
@@ -1456,6 +1494,16 @@ const REL13: Table = [
       )),
   ],
   [
+    "Edge left out of the push run's browsers",
+    true,
+    W,
+    (d) =>
+      void (matrixOf(d).browser = String(matrixOf(d).browser).replace(
+        /\["chrome", "msedge"\]'\) \}\}$/,
+        `["chrome"]') }}`,
+      )),
+  ],
+  [
     "Firefox added to the push run's browsers",
     false,
     W,
@@ -1480,6 +1528,12 @@ const REL13: Table = [
     true,
     W,
     onStep("nvda", runs("playwright test"), "if", "always()"),
+  ],
+  [
+    "a shell on the task-script step",
+    true,
+    W,
+    onStep("nvda", runs("playwright test"), "shell", "cmd"),
   ],
 ];
 const NODE_ROWS: Row<Files>[] = [

@@ -91,10 +91,22 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          # The push run of the commit; one failed API call waits and asks again, within the job's timeout
+          # GitHub's API, asked again a minute after a failed call; a call that fails five times stops the job (its
+          # messages go to stderr, as its answer is read)
+          api() {
+            local out failed=0
+            until out=$(gh api "$@"); do
+              failed=$((failed + 1))
+              [ "$failed" -lt 5 ] || { echo "GitHub's API failed five times in a row: $*" >&2; exit 1; }
+              echo "GitHub's API failed ($failed of 5); asking again in a minute." >&2
+              sleep 60
+            done
+            printf '%s\n' "$out"
+          }
+          # The push run of the commit
           while :; do
-            run=$(gh api "repos/$GH_REPO/actions/workflows/windows.yml/runs?head_sha=$SHA&event=push&branch=main" \
-              --jq '.workflow_runs[0] // {} | {id, status, html_url}') || { sleep 60; continue; }
+            run=$(api "repos/$GH_REPO/actions/workflows/windows.yml/runs?head_sha=$SHA&event=push&branch=main" \
+              --jq '.workflow_runs[0] // {} | {id, status, html_url}')
             [ "$(jq -r .status <<< "$run")" = completed ] && break
             echo "Waiting for the Windows run on $SHA: $(jq -r '.status // "not started"' <<< "$run")."
             sleep 60
@@ -103,11 +115,12 @@ jobs:
           url=$(jq -r .html_url <<< "$run")
           # The latest attempt of each job (the default filter). A browser's NVDA jobs are matched by name, whatever the
           # matrix adds after the browser (`nvda (chrome, 1)`): at least one, and every one passed
-          jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$id/jobs" --jq '.jobs[] | {name, conclusion}' | jq -s .)
+          jobs=$(api --paginate "repos/$GH_REPO/actions/runs/$id/jobs" --jq '.jobs[] | {name, conclusion}' | jq -s .)
           for browser in chrome msedge; do
             seen=$(jq -c --arg b "$browser" '[.[] | select(.name | test("^nvda \\(" + $b + "[,)]"))]' <<< "$jobs")
             if ! jq -e 'length > 0 and all(.conclusion == "success")' <<< "$seen" > /dev/null; then
-              names=$(jq -r 'map("\(.name): \(.conclusion)") | join("; ") | if . == "" then "no such job" end' <<< "$seen")
+              names=$(jq -r 'map("\(.name): \(.conclusion)") | join("; ")
+                | if . == "" then "no such job" end' <<< "$seen")
               {
                 echo "NVDA with $browser on $SHA did not pass ($names): $url."
                 echo "Re-run its failed jobs there, then this job. If no re-run can pass, this release failed for good:"
