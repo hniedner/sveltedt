@@ -42,6 +42,10 @@
 html.smooth {
   scroll-behavior: smooth;
 }
+/* ?regionBorder: the region's inline start border, so its inner box starts past its border box (STK-08) */
+html.region-border .sdt-region {
+  border-inline-start: 8px solid;
+}
 /* STK-08's footer row: room after the table, so its footer can scroll up to the stuck header */
 .page-end {
   block-size: 100vh;
