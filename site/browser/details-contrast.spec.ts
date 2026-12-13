@@ -64,7 +64,7 @@ async function read(
     string,
   ] = await Promise.all([
     cell.evaluate((e) => getComputedStyle(e).backgroundColor),
-    button.evaluate((e) => {
+    button.evaluate((e): [string[], Reading["painted"]] => {
       const s = getComputedStyle(e);
       const sides = ["Top", "Right", "Bottom", "Left"] as const;
       return [
