@@ -622,6 +622,34 @@ test("browser: a failed or skipped test is a finding that names it, its engine a
     );
   }
 });
+test("browser: a failed test's line names the folder that keeps its trace and error context, when it has one", () => {
+  const root = repo(browserSite());
+  const report = pwReport("unexpected");
+  const kept = join(root, "test-results", "a-opens-webkit");
+  const results: object[] = [
+    {
+      error: { message: BOOM },
+      attachments: [
+        { name: "trace", path: join(kept, "trace.zip") },
+        { name: "error-context", path: join(kept, "error-context.md") },
+      ],
+    },
+  ];
+  Object.assign(report.suites[0].specs[0].tests[2], { results });
+  const out = expect("browser", root, 1, withPw(report));
+  assert.ok(
+    out.includes(
+      `  a.spec.ts > opens [webkit]: Error: boom / Expected: 1 / Received: 2 (kept in ${kept}/)\n`,
+    ),
+    out,
+  );
+  // Without an attachment the line is as before
+  assert.match(
+    out,
+    /^ {2}a\.spec\.ts > opens \[firefox\]: Error: boom \/ Expected: 1 \/ Received: 2$/m,
+  );
+  assert.match(out, /3 browser test\(s\) failed/);
+});
 test("browser: a failed test inside a describe block is found", () => {
   const report = pwReport("unexpected");
   const nested = {

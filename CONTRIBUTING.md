@@ -88,8 +88,10 @@ CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commit
 their headers, actionlint and zizmor, and the `budget` job: PRD-P2's time budgets in Chromium
 (`node scripts/check-repo.ts site budget`), which hold only on CI's runner, so a local run of it informs and proves
 nothing; its `gate` check is required on `main`. Mutation testing runs weekly
-and before each release (gates.md G8). Before a pull request, run the checks your change touches; run the whole
-`pnpm gate` when the change touches the gate, the build or many files.
+and before each release (gates.md G8). Before a pull request, and before each later push that changes code, tests,
+configuration or the site, run `pnpm gate:push`: the whole local gate but its Firefox and WebKit runs, so the failures
+CI's browser and coverage jobs would find show up first, each failed browser test naming the folder under
+`test-results/` that keeps its trace. Run the whole `pnpm gate` when the change touches the gate or the build.
 
 ## Git hooks and commit headers
 
