@@ -676,7 +676,7 @@ no longer fits the given columns is normalised as any given column state is.
 #### PRD-B34
 
 The application can mark a row as not selectable (PRD-B13). That row's box stays a Tab stop and shows what the
-application's selection says, but is `aria-disabled` and greyed, and a press on it emits nothing; its name can say why.
+application's selection says, but is `aria-disabled` and dimmed, and a press on it emits nothing; its name can say why.
 The header box speaks for the selectable rows on the page only. "Select page" and a range stay the application's, which
 adds no such row to its set; whether clearing drops one it holds stays its call.
 

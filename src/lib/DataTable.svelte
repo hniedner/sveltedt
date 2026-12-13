@@ -238,20 +238,22 @@ The data table. Its props are {@link DataTableProps}.
   // them again after `onselectpage`, which may have made the input invalid, and a throwing `isSelected` must not
   // escape the press (SEL-10)
   const pageRows = $derived(fault === null && status === "ready" ? rows : []);
-  // Whether the application lets the row be selected: every row without `isSelectable`, else its answer read as true
-  // or false, undefined refusing (SEL-15)
+  // Whether the application lets the row be selected: every row without `isSelectable`, else its answer, which each
+  // reader reads by truthiness, undefined refusing (SEL-15). Read only on valid input (`pageRows` and the body are
+  // empty under a fault), where a given `isSelectable` is a function
   const canSelect = (row: Row): boolean =>
-    selection?.isSelectable ? Boolean(selection.isSelectable({ row })) : true;
+    selection?.isSelectable ? selection.isSelectable({ row }) : true;
   // The header box speaks for the selectable rows only (SEL-02). Read only through the header box and selectPage.
   // Without `selection` it is reached only when `onselectpage` took the selection away, and then only sets the state
   // of a box the next update removes
   const selectableOnPage = $derived(pageRows.filter(canSelect));
+  // Stryker disable ArrayDeclaration: equivalent, see above
   const selectedOnPage = $derived(
-    // Stryker disable next-line ArrayDeclaration: equivalent, see above
     selection
       ? selectableOnPage.filter((row) => selection.isSelected({ row }))
       : [],
   );
+  // Stryker restore ArrayDeclaration
   const allSelected = $derived(
     selectableOnPage.length > 0 &&
       selectedOnPage.length === selectableOnPage.length,

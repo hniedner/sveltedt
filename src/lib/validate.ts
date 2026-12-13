@@ -11,7 +11,7 @@ import {
 import { faultLine, type TableFault } from "./faults.js";
 import { pageInfoValid } from "./pager.js";
 import { filterOf } from "./filters.js";
-import type { DataTableProps } from "./types.ts";
+import type { DataTableProps, DataTableSelection } from "./types.ts";
 
 // undefined never reaches here: DataTable.svelte defaults status to 'ready' first; null does, and is refused (RND-05)
 const STATUSES: readonly unknown[] = ["loading", "ready", "failed", "stopped"];
@@ -164,7 +164,7 @@ function rowSelectionFault<Row>(
 ): TableFault | null {
   const { selection } = input;
   if (!given(selection)) return null;
-  if (!selectionShaped(input)) return "selectionInvalid";
+  if (!selectionShaped(selection, input)) return "selectionInvalid";
   return rowsNamed(input.rows, (row) => {
     selection.isSelected({ row });
     selection.isSelectable?.({ row });
@@ -176,11 +176,10 @@ function rowSelectionFault<Row>(
 
 // The shape SEL-10 asks of a given selection: an object with both functions and an `isSelectable` that is a function
 // or not given, passed with both callbacks
-const selectionShaped = <Row>({
-  selection,
-  onselectrow,
-  onselectpage,
-}: Parameters<typeof validateTable<Row>>[0]): boolean =>
+const selectionShaped = <Row>(
+  selection: unknown,
+  { onselectrow, onselectpage }: Parameters<typeof validateTable<Row>>[0],
+): selection is DataTableSelection<Row> =>
   isObject(selection) &&
   functions(selection.isSelected, selection.name, onselectrow, onselectpage) &&
   (!given(selection.isSelectable) || functions(selection.isSelectable));

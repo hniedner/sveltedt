@@ -1281,11 +1281,13 @@ selected set, across pages, and the anchor of a range; the table only asks it.
 
 > `readonly` `optional` **isSelectable?**: (`context`) => `boolean`
 
-Whether the row can be selected; absent: every row can. Called as `isSelected`, and its value read as true or
-false, `undefined` as false. A refused row's box stays a Tab stop with `aria-disabled`, shows what `isSelected`
-says and emits nothing when pressed; `name` can say why it is refused. The header box speaks for the selectable
-rows on the page only, so the application leaves refused rows out of what `onselectpage` and a range select. A
-value given that is not a function, or a throw, shows the invalid-input alert.
+Whether the row can be selected; absent or null: every row can. Called as `isSelected`, with `{ row }`, and its
+value read by truthiness: `undefined` refuses, a Promise allows. A refused row's box stays a Tab stop with
+`aria-disabled`, shows what `isSelected` says and emits nothing when pressed; `name` can say why it is refused.
+The header box speaks for the selectable rows on the page only, so `onselectpage(false)` never asks to clear a
+refused row, and the application adds no refused row on `onselectpage(true)` or a range. It shapes the boxes,
+not what the application accepts: a server still checks the ids it is sent. A value given that is not a
+function, or a throw, shows the invalid-input alert.
 
 ###### Parameters
 

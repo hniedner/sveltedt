@@ -332,6 +332,11 @@ describe("SEL-15", () => {
   it.each<[string, Props, string[]]>([
     ["isSelectable not given", {}, ["not checked", "not checked"]],
     [
+      "isSelectable null, as not given",
+      refusing(cast(null)),
+      ["not checked", "not checked"],
+    ],
+    [
       "true for r2 only",
       refusing(not("r1")),
       ["not checked, aria-disabled", "not checked"],

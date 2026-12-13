@@ -5461,12 +5461,13 @@ for them below, the computed value that the literal table of its test states.
 ## 13. Row selection (SEL, milestone 6)
 
 These statements add `selection`, an object with `isSelected({ row })` (true or false), `name({ row })` (the accessible
-name of that row's box) and, optionally, `isSelectable({ row })` (true or false; PRD-B34), and the callbacks `onselectrow({ rowId, selected, range })`, with `range` present only on a
-range press, and `onselectpage(selected)` (PRD-B13). The application owns the selected set and the range anchor; the
-table shows what `isSelected` says. A row is "selectable" when `isSelectable` is not given or says true for it, and
-"refused" otherwise. A box is "mixed" when its `indeterminate` property is true and its `checked`
-property false. In the examples the rows are r1 `{ id: 'r1', name: 'Beta' }` and r2
-`{ id: 'r2', name: 'alpha' }`, in that order, with `name: ({ row }) => 'Select row ' + row.name` and both callbacks passed.
+name of that row's box) and, optionally, `isSelectable({ row })` (true or false; PRD-B34), and the callbacks
+`onselectrow({ rowId, selected, range })`, with `range` present only on a range press, and `onselectpage(selected)`
+(PRD-B13). The application owns the selected set and the range anchor; the table shows what `isSelected` says. A row is
+"selectable" when `isSelectable` is not given or says true for it, and "refused" otherwise. A box is "mixed" when its
+`indeterminate` property is true and its `checked` property false. In the examples the rows are r1 `{ id: 'r1', name:
+'Beta' }` and r2 `{ id: 'r2', name: 'alpha' }`, in that order, with `name: ({ row }) => 'Select row ' + row.name` and
+both callbacks passed.
 
 **SEL-01** With `selection`, the table MUST show a first column of boxes whose header box is named "Select all rows on
 this page" and whose header cell is a `th` with `scope="col"` that shows no visible text.
@@ -5603,6 +5604,7 @@ attribute, and MUST show and be named as a selectable row's box (SEL-05, SEL-06)
   | true for r2 only | r1 | checked, `aria-disabled="true"`; r1's row carries `sdt-selected` | not checked |
   | returns 1 for r1 and 0 for r2 | none | no `aria-disabled` | `aria-disabled="true"` |
   | returns `undefined` for r1 and true for r2 | none | `aria-disabled="true"` | no `aria-disabled` |
+  | `null` (as not given) | none | no `aria-disabled` | no `aria-disabled` |
 
   The application's `name` can say why a box is refused: with a `name` giving "Beta cannot be selected: archived",
   the box has that name.
@@ -5625,9 +5627,9 @@ attribute, and MUST show and be named as a selectable row's box (SEL-05, SEL-06)
   | r1 | click | none | checked |
 
   The box's label is its pointer target (A11Y-39): a press on the label emits nothing either. The box is a Tab stop:
-  Shift and Tab from "Details for Beta" lands on it. After Shift and Space on it, a click on "Select row alpha" that moves no focus
-  (`detail` 0, as a screen reader's) emits `{ rowId: 'r2', selected: true }`, with no `range`: the refused press
-  leaves no Shift held for the next box (SEL-04).
+  Shift and Tab from "Details for Beta" lands on it. After Shift and Space on it, a click on "Select row alpha" that
+  moves no focus (`detail` 0, as a screen reader's) emits `{ rowId: 'r2', selected: true }`, with no `range`: the
+  refused press leaves no Shift held for the next box (SEL-04).
 - Reason: the application has refused the row, so a press that asked for it would ask for what it cannot give; the
   box is not toggled by the browser either, as SEL-05 holds for any box (PRD-B34).
 - Layer: real browser (Chromium, Firefox, WebKit), for the browser's own toggle, as SEL-05.
