@@ -637,6 +637,45 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
     });
 
+    // The band in the region is its inner box: it starts past the inline start border and ends at the inner end
+    test("no stickyHeader, an 8 px border at the region's inline start, the viewport narrowed so that Go Row 001 ends 4 px past the region's inner end: a key press, then that link focused, puts its inline end within 1 px of the inner end", async ({
+      page,
+    }) => {
+      await start(page, `${BASE}&regionBorder`);
+      const link = page.getByRole("link", { name: "Go Row 001" });
+      // The link's end less the region's inner end, and its start less Code's end
+      const gaps = () =>
+        link.evaluate((element) => {
+          const room = element.closest<HTMLElement>(".sdt-region")!;
+          const inner =
+            room.getBoundingClientRect().left +
+            room.clientLeft +
+            room.clientWidth;
+          const at = element.getBoundingClientRect();
+          const code = document.querySelectorAll("thead th")[2];
+          return {
+            end: at.right - inner,
+            start: at.left - code.getBoundingClientRect().right,
+            border: room.clientLeft,
+          };
+        });
+      const box = await link.boundingBox();
+      if (!box) throw new Error("could not check: no box");
+      await page.setViewportSize({
+        width: Math.floor(box.x + box.width) - 4,
+        height: VIEW.height,
+      });
+      const first = await gaps();
+      expect(first.border, "could not check: no border").toBe(8);
+      // Past the inner end by less than the room before it, so the least distance brings the end in and not the start
+      expect(first.end, "could not check: the link is in view").toBeGreaterThan(
+        1,
+      );
+      expect(first.end, "could not check: no room").toBeLessThan(first.start);
+      await keyFocus(page, link);
+      expect(Math.abs((await gaps()).end)).toBeLessThan(1);
+    });
+
     test("a text field half under Code: a mouse click on its visible half focuses it and puts its inline start within 1 px of Code's end", async ({
       page,
     }) => {

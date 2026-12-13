@@ -9,6 +9,7 @@ export function offsetsOf(cells: readonly Element[]): number[] {
   let sum = 0;
   return cells.map((cell) => {
     const at = sum;
+    // Stryker disable next-line AssignmentOperator: in the browser only, STK-03's rows (sticky-columns.spec.ts) kill it
     sum += cell.getBoundingClientRect().width;
     return at;
   });
@@ -32,6 +33,8 @@ export function placeSticky(
 function placeRow(row: HTMLTableRowElement, offsets: readonly number[]): void {
   for (const [index, offset] of offsets.entries()) {
     const cell = row.cells.item(index);
+    // Survives Stryker made false: STK-03's rows (sticky-columns.spec.ts) kill it in the browser. Survives with
+    // `cell.matches`, equivalent: a row runs out of cells only after one without `sdt-sticky`, where the loop returned
     if (!cell?.matches(".sdt-sticky")) return;
     cell.style.setProperty(PROPERTY, `${String(offset)}px`);
   }
@@ -84,18 +87,27 @@ interface FocusParts {
 
 // Scrolls a control that received keyboard focus clear of the bar, the stuck header and the sticky cells of its row
 // (STK-08), measured after the browser's own focus scroll. No scroll of 0: it would end a smooth scroll short
+// The focus scroll's mutants survive in Stryker's runner, which runs no browser spec; each directive names the STK-08
+// rows of sticky-focus.spec.ts that kill its mutants in Chromium
+// Stryker disable next-line BlockStatement: the walk
 export function clearFocus(target: Element, parts: FocusParts): void {
+  // Stryker disable next-line ConditionalExpression: the walk; the mouse click half under Code
   if (exempt(target, parts.table)) return;
+  // Stryker disable next-line ConditionalExpression,StringLiteral,EqualityOperator: the walk, and in right to left
   const rtl = getComputedStyle(parts.table).direction === "rtl";
   const { x, y } = clearance(
     target.getBoundingClientRect(),
     bandOf(target, parts, rtl),
     rtl,
   );
+  // Survives Stryker made false: the walk, and the region's sideways walk kill it in the browser
+  // Stryker disable next-line LogicalOperator: the walk
   if (x !== 0 || y !== 0)
+    // Stryker disable next-line ObjectLiteral,CallExpression: the walk
     (parts.flow ? window : parts.region).scrollBy({
       left: x,
       top: y,
+      // Stryker disable next-line StringLiteral: the walk
       behavior: "instant",
     });
 }
@@ -104,8 +116,10 @@ export function clearFocus(target: Element, parts: FocusParts): void {
 // sideways, then below the stuck header and past the sticky cells of the control's row. The row is the table's own:
 // a control of a table nested in a detail row is judged by that detail row
 function bandOf(target: Element, parts: FocusParts, rtl: boolean): Edges {
+  // Stryker disable next-line ArrayDeclaration,ArrowFunction: the walk
   const row = [...parts.table.rows].find((each) => each.contains(target));
   const band = parts.flow ? viewport(parts.top) : sides(parts.region);
+  // Stryker disable next-line MethodExpression: the walk
   band.top = Math.max(band.top, headerEnd(row, parts));
   narrow(band, covering(target, row)?.getBoundingClientRect(), rtl);
   return band;
@@ -114,38 +128,52 @@ function bandOf(target: Element, parts: FocusParts, rtl: boolean): Edges {
 // The `table` element and the region of any SvelteDT table, a nested one's too, as `focusin` bubbles, take focus
 // without a scroll (A11Y-28, A11Y-30, FILT-50); mouse focus on a link or button moves nothing; the top layer (a
 // popover, a modal dialog) lies above the bar and the table, unless it holds the table
+// Stryker disable next-line BlockStatement: the mouse click half under Code
 function exempt(target: Element, table: HTMLTableElement): boolean {
   const layer = target.closest(":modal, [popover]");
   return (
+    // Stryker disable next-line ConditionalExpression,LogicalOperator: the walk; the mouse click half under Code
     target.matches(".sdt-table, .sdt-region") ||
+    // Stryker disable next-line BooleanLiteral: the walk
     !target.matches(":focus-visible") ||
+    // Survives Stryker made false: the application popover and dialog rows kill it in the browser
+    // Stryker disable next-line BooleanLiteral: the application popover and dialog rows
     (layer !== null && !layer.contains(table))
   );
 }
 
 // The viewport below the bar, where the document scrolls the table
+// Stryker disable next-line BlockStatement: the walk
 function viewport(top: number): Edges {
   const view = document.documentElement;
+  // Stryker disable next-line ObjectLiteral: the walk
   return { top, bottom: view.clientHeight, left: 0, right: view.clientWidth };
 }
 
 // The region's inner box sideways; it never scrolls the block axis, so that axis is unbounded
 function sides(region: HTMLElement): Edges {
+  // Stryker disable next-line ArithmeticOperator: the region's border row (the least distance)
   const left = region.getBoundingClientRect().left + region.clientLeft;
+  // Stryker disable next-line ObjectLiteral: the region's sideways walk
   return {
     top: -Infinity,
     bottom: Infinity,
     left,
+    // Stryker disable next-line ArithmeticOperator: the region's border row (the least distance)
     right: left + region.clientWidth,
   };
 }
 
 // The stuck header's block end, for a control in a body or footer row; nothing otherwise
+// Stryker disable BlockStatement: the walk (a body that starts on a signature's last line takes no next-line directive)
 function headerEnd(
   row: HTMLTableRowElement | undefined,
   { table, stuck }: FocusParts,
 ): number {
+  // Stryker restore BlockStatement
   const head = table.tHead;
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator: the walk; the zoom view's walk;
+  // the window scrolled 600 px down; the zoom view's tall text area
   return stuck && head && row && row.parentElement !== head
     ? head.getBoundingClientRect().bottom
     : -Infinity;
@@ -153,24 +181,36 @@ function headerEnd(
 
 // The last sticky cell of the control's row, for a control outside the sticky cells; none for a row without one (a
 // detail row, the message row) or a control in no row of the table
+// Stryker disable BlockStatement: the smooth walk (as headerEnd's)
 function covering(
   target: Element,
   row: HTMLTableRowElement | undefined,
 ): Element | undefined {
+  // Stryker restore BlockStatement
   const sticky = row
-    ? [...row.cells].filter((cell) => cell.matches(".sdt-sticky"))
-    : [];
+    ? // Stryker disable next-line MethodExpression,ArrayDeclaration,ArrowFunction: the smooth walk
+      [...row.cells].filter((cell) => cell.matches(".sdt-sticky"))
+    : // Stryker disable next-line ArrayDeclaration: the walk
+      [];
+  // Stryker disable next-line MethodExpression,ArrowFunction: the window scrolled 600 px down
   return sticky.some((cell) => cell.contains(target))
     ? undefined
-    : sticky.at(-1);
+    : // Stryker disable next-line UnaryOperator: the smooth walk
+      sticky.at(-1);
 }
 
 // The band starts past the covering cell's inline end: its right, or its left in right-to-left
+// Stryker disable next-line BlockStatement: the smooth walk
 function narrow(band: Edges, edge: DOMRect | undefined, rtl: boolean): void {
+  // Survives Stryker made true: the smooth walk kills it in the browser
   if (!edge) return;
+  // Stryker disable next-line ConditionalExpression: the walk, and in right to left
+  // Stryker disable MethodExpression: Go Row 020 half under Code in right to left; the smooth walk (a directive before
+  // `else` is no next-line one)
   if (rtl) band.right = Math.min(band.right, edge.left);
   else band.left = Math.max(band.left, edge.right);
 }
+// Stryker restore MethodExpression
 
 // The nearest ancestor of the table whose overflow keeps the sticky header from sticking (STK-10), by its tag, id and
 // classes, or null
@@ -178,6 +218,8 @@ export function clipper(table: Element): string | null {
   const html = table.ownerDocument.documentElement;
   for (
     let element = table.parentElement;
+    // Survives Stryker with `element !== html` made true: STK-10's html { overflow: hidden } row (consumer.spec.ts)
+    // kills it in the browser
     element && element !== html;
     element = element.parentElement
   )
@@ -188,13 +230,17 @@ export function clipper(table: Element): string | null {
 // `html`'s overflow goes to the viewport, and `body`'s does while `html`'s is `visible` on both axes (`clip` on `html`
 // keeps `body`'s own)
 function clips(element: Element, html: Element): boolean {
+  // Survives Stryker made false: STK-10's body row (consumer.spec.ts) kills it in the browser
+  // Stryker disable next-line StringLiteral,ArrayDeclaration: STK-10's body row (consumer.spec.ts)
   if (element === element.ownerDocument.body && open(html, ["visible"]))
     return false;
+  // Survives Stryker made empty: STK-10's rows (consumer.spec.ts) kill it in the browser
   return !open(element, ["visible", "clip"]);
 }
 
 const open = (element: Element, values: readonly string[]): boolean => {
   const style = getComputedStyle(element);
+  // Stryker disable next-line MethodExpression: STK-10's html { overflow-x: clip } row (consumer.spec.ts)
   return [style.overflowX, style.overflowY].every((value) =>
     values.includes(value),
   );
@@ -202,12 +248,17 @@ const open = (element: Element, values: readonly string[]): boolean => {
 
 // The tag, then `#` and the id if there is one, then `.` and each class
 function nameOf(element: Element): string {
+  // Survives Stryker made empty: STK-10's rows (consumer.spec.ts) kill it in the browser
   const classes = (element.getAttribute("class") ?? "")
+    // Survives Stryker as `/\s/`, equivalent: `filter(Boolean)` drops the empty texts; `/\S+/` is killed by STK-10's
+    // rows (consumer.spec.ts) in the browser
     .split(/\s+/)
     .filter(Boolean);
   return [
     element.localName,
+    // Survives Stryker made a text: STK-10's rows (consumer.spec.ts) kill it in the browser
     element.id ? `#${element.id}` : "",
+    // Stryker disable next-line StringLiteral,ArrowFunction: STK-10's rows (consumer.spec.ts)
     ...classes.map((name) => `.${name}`),
   ].join("");
 }
