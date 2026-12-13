@@ -13,6 +13,8 @@ export interface ProbeRow {
 export interface ProbeOptions {
   query?: DataTableQuery;
   locale?: string;
+  // The column map the source is created with, kept by the test (LOCAL-62); not given: `id` and the unsearchable `obj`
+  columns?: LocalSourceOptions<ProbeRow>["columns"];
   // Not given: the source writes the failure to console.error
   onerror?: LocalSourceOptions<ProbeRow>["onerror"];
   // What `rows` returns of the probe's list; it runs again whenever the list or `touch` changes
