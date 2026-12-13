@@ -637,8 +637,8 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
     });
 
-    // The band in the region is its inner box: it starts past the inline start border and ends at the inner end
-    test("no stickyHeader, an 8 px border at the region's inline start, the viewport narrowed so that Go Row 001 ends 4 px past the region's inner end: a key press, then that link focused, puts its inline end within 1 px of the inner end", async ({
+    // The band in the region is its inner box, placed past the inline start border: it ends at the inner end
+    test("no stickyHeader, an 8 px border at the region's inline start, the viewport narrowed so that Go Row 001 ends past the region's inner end by less than the room before it: a key press, then that link focused, puts its inline end within 1 px of the inner end", async ({
       page,
     }) => {
       await start(page, `${BASE}&regionBorder`);
@@ -661,16 +661,18 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         });
       const box = await link.boundingBox();
       if (!box) throw new Error("could not check: no box");
-      await page.setViewportSize({
-        width: Math.floor(box.x + box.width) - 4,
-        height: VIEW.height,
-      });
+      // Narrowed twice: the second step takes back what the page's own scrollbar or margin leaves after the region
+      let width = Math.floor(box.x + box.width) - 4;
+      await page.setViewportSize({ width, height: VIEW.height });
+      width += Math.round((await gaps()).end - 4);
+      await page.setViewportSize({ width, height: VIEW.height });
       const first = await gaps();
       expect(first.border, "could not check: no border").toBe(8);
       // Past the inner end by less than the room before it, so the least distance brings the end in and not the start
-      expect(first.end, "could not check: the link is in view").toBeGreaterThan(
-        1,
-      );
+      expect(
+        first.end,
+        "could not check: the link must lie past the inner end",
+      ).toBeGreaterThan(1);
       expect(first.end, "could not check: no room").toBeLessThan(first.start);
       await keyFocus(page, link);
       expect(Math.abs((await gaps()).end)).toBeLessThan(1);
