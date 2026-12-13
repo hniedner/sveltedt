@@ -36,10 +36,10 @@ Planned, in this order:
 - **The migration guide's answers** (PRD-D8; [#647], [#675]): the
   [migration guide](guides/migrate-from-datatables.md) answers every entry of DataTables' core reference index but
   one, every departure, StateRestore, CardView and Editor once each, by name (CardView's answer is open), every entry
-  of AutoFill, KeyTable, RowGroup, Scroller and SearchBuilder, and the entries of Buttons, ColReorder, ColumnControl,
-  FixedColumns, Responsive, RowReorder, SearchPanes and Select sorted equivalent or departure. Every other entry of
-  the fourteen extensions, their API methods included, is listed as not answered yet, sorted open; the core's one,
-  `orderClasses`, waits for `orderColumn` ([#720]).
+  of AutoFill, Buttons, ColReorder, ColumnControl, FixedColumns, FixedHeader, KeyTable, RowGroup, Scroller,
+  SearchBuilder and SearchPanes, and the entries of Responsive, RowReorder and Select sorted equivalent or departure.
+  Every other entry of the fourteen extensions, their API methods included, is listed as not answered yet, sorted
+  open; the core's one, `orderClasses`, waits for `orderColumn` ([#720]).
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends

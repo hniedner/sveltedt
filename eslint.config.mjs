@@ -333,9 +333,11 @@ const siteExports = {
 export default [
   // What the builds, the test run and Stryker write; the consumer project's own code, linted in its own install
   // (CON-09); the Windows tests, whose own install exists only on a Windows runner (their types are checked in
-  // the Windows workflow); and the gate's planted canaries, read byte for byte (a built script among them)
+  // the Windows workflow); the gate's planted canaries, read byte for byte (a built script among them); and the
+  // git-ignored tmp/ folder of local scratch, which Prettier skips too (#908)
   {
     ignores: [
+      "tmp/**",
       "scripts/canaries/**",
       "site/dist/**",
       "dist/**",

@@ -28,6 +28,15 @@ export const DOC_01: Rows = [
     "docs/guides/connect-a-server.md",
     "consumer/src/routes/url-query/+page.svelte",
   ],
+  ["docs/guides/connect-a-server.md", "consumer/src/lib/column-state.ts"],
+  [
+    "docs/guides/connect-a-server.md",
+    "consumer/src/routes/column-state/+page.server.ts",
+  ],
+  [
+    "docs/guides/connect-a-server.md",
+    "consumer/src/routes/column-state/state/+server.ts",
+  ],
   [
     "docs/guides/cells-and-filters.md",
     "consumer/src/routes/cells/+page.svelte",
