@@ -512,6 +512,39 @@
   appearance: auto;
 }
 
+/* The focus ring of the component's own focusable elements (THEME-70): solid, in `--sdt-focus`, else the body text's
+   colour, which the example sets and an application's dark tokens pair with their surfaces, else `CanvasText`, 1 px
+   outside the element, so the colour beside it is the surface, the page or the dialog's background. The browsers' own
+   rings fall short of 3:1 (WebKit's is about 2:1 on every surface, #922). One class's weight: a framework's reset of
+   the same weight (Bootstrap's on a search field's offset) loses by the load order, an application's rule of a class
+   and an element wins. Under forced colours the colour is forced, as for every outline. Longhands, so a token that is
+   no colour leaves the ring drawn in the initial colour instead of making the whole outline invalid */
+/* @spec("THEME-70") */
+.sdt-button:where(:focus-visible),
+.sdt-field:where(:focus-visible),
+.sdt-sort:where(:focus-visible),
+.sdt-box > :where(input:focus-visible),
+.sdt-option :where(input:focus-visible),
+.sdt-separator:where(:focus-visible),
+.sdt-grip:where(:focus-visible),
+.sdt-skip:where(:focus-visible),
+.sdt-skip-end:where(:focus-visible),
+.sdt-dialog:where(:focus-visible),
+.sdt-region:where(:focus-visible),
+.sdt-table:where(:focus-visible) {
+  outline-style: solid;
+  outline-width: 2px;
+  outline-color: var(--sdt-focus, var(--sdt-text, CanvasText));
+  outline-offset: 1px;
+}
+
+/* The region and the table clip what lies outside them, so their ring is drawn inside (THEME-70) */
+/* @spec("THEME-70") */
+.sdt-region:where(:focus-visible),
+.sdt-table:where(:focus-visible) {
+  outline-offset: -2px;
+}
+
 /* A field's inline padding is a size token (THEME-37), in rem as every padding token is; after the controls' rule,
    which it ties with */
 /* @spec("THEME-37") */
