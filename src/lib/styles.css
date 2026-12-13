@@ -839,6 +839,14 @@
   min-block-size: 24px;
 }
 
+/* A box that does nothing, a refused row's (SEL-15) or the header box with no row to select (SEL-02), at half opacity,
+   the dimming of the chooser's buttons that cannot act (COL-43); with keyboard focus at full, so its focus outline
+   stays whole */
+/* @spec("SEL-17") */
+.sdt-box > :where(input[aria-disabled="true"]:not(:focus-visible)) {
+  opacity: 0.5;
+}
+
 /* The box's label takes no part in text selection, so a Shift press on it highlights no rows (A11Y-39). In an
    @supports block: user-select is newer than the stylesheet's baseline (THEME-57), and where it is missing a press
    there selects text as a press beside the box always did */
@@ -1054,6 +1062,12 @@
 /* @spec("COL-49") */
 :where(.sdt-option) > .sdt-grip {
   flex: none;
+}
+
+/* A sticky column's entry, which has no grip, starts its box where the others' start, after a grip and the gap (COL-49) */
+/* @spec("COL-49") */
+.sdt-option:where(.sdt-pinned) {
+  padding-inline-start: calc(24px + 0.5rem);
 }
 
 /* The landing mark of a drag in the chooser (COL-52): a line at the entry's edge where the column would land, across

@@ -5228,7 +5228,7 @@ background, except while the pointer is over its entry (on a device that can hov
   | each of Name, Code and Date | its entry holds one grip, before its box; the grip's box is at least 24 by 24 CSS px; it has `aria-hidden="true"` |
   | `?longlabel` | Code's grip is at least 24 by 24 CSS px |
   | Code and Date hidden, so Name is the last shown column (COL-03) | Name's entry holds a grip |
-  | the full page | Name's entry holds no grip; Code's holds one |
+  | the full page | Name's entry holds no grip; Code's holds one; Name's box starts within 1 px of where Code's does |
   | Tab from the first control of the chooser through its last | never lands on a grip |
   | the pointer outside the chooser, in the light and the dark `color-scheme` | Name's grip is muted; its contrast against the chooser's background (the first opaque `background-color` from the grip up) is at least 3 |
   | the pointer over Name's label | Name's grip is full, Code's muted |
@@ -5238,8 +5238,8 @@ background, except while the pointer is over its entry (on a device that can hov
 - Reason: the header's grip (COL-13) cannot reach a column that is hidden, and in a long list a move of a few places
   takes one drag instead of several presses; AG Grid's columns tool panel and Material React Table's column menu
   reorder by a drag in the list (FETCHED 2026-12-12, #460). The buttons stay the keyboard and single-pointer way
-  (COL-08), so the grip adds no stop and no name. A sticky column does not move (STK-07). A long label cannot squeeze
-  the grip, as it cannot squeeze the buttons (COL-42).
+  (COL-08), so the grip adds no stop and no name. A sticky column does not move (STK-07); its box keeps the others'
+  line. A long label cannot squeeze the grip, as it cannot squeeze the buttons (COL-42).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B32, PRD-B11, PRD-A1.
 
@@ -5256,6 +5256,7 @@ place counted among all the columns.
   | Name's grip, released over its own entry | no call |
   | Name's grip, released below the chooser, over the page | no call; the chooser stays open |
   | `?many=10`, Name's grip, released over the find field (COL-44) | no call |
+  | `?many=10`, "Extra 1" typed in the find field (Extra 1 and Extra 10 shown, COL-45); Extra 1's grip held over Extra 10's entry, which carries `sdt-drop-end`, and released there | `{ hidden: [], order: ['name', 'code', 'date', 'extra-2', …, 'extra-10', 'extra-1'] }`, once |
   | Date's grip, released in the chooser below its last entry | no call |
   | the full page, Code's grip released over Name's entry | no call |
 
@@ -5288,8 +5289,9 @@ the next drag MUST work.
 
 **COL-52** During a drag of an entry's grip, the dragged entry MUST carry the source mark, and the entry of the column
 a release would place it at (COL-50) MUST carry the landing mark and draw a line at the edge where it would land: its
-block-end edge when the column moves later, its block-start edge when it moves earlier. Every end of the drag MUST
-clear both marks.
+block-end edge when the column moves later, its block-start edge when it moves earlier. A scroll of the chooser under a
+still pointer MUST move the landing mark to the entry now under it. A drag's start MUST close an open line "More
+actions" (COL-41). Every end of the drag MUST clear both marks.
 - Examples (the test runs every row; the marks are COL-39's internal classes `sdt-dragged`, `sdt-drop-end` and
   `sdt-drop-start`, on the entry):
 
@@ -5300,6 +5302,8 @@ clear both marks.
   | Name's grip over Date's entry, then back over its own | Name's `sdt-dragged`; no landing mark |
   | Name's grip below the chooser | Name's `sdt-dragged`; no landing mark |
   | the full page, Code's grip over Name's entry | Code's `sdt-dragged`; no landing mark |
+  | `?many=30` (the chooser scrolls), Name's grip over Code's entry, then the chooser scrolls by 200 px with the pointer still (the test scrolls it by script; the component reacts to any scroll) | the landing mark on the entry now under the pointer, not on Code's |
+  | Date's line "More actions" open, then a drag of Name's grip starts | Date's "More actions" has `aria-expanded="false"` and its line is gone |
 
   | The drag ends by | Marks after it |
   |---|---|
@@ -5316,6 +5320,7 @@ clear both marks.
   | `--sdt-dialog-text` set on the root element | the line's colour is its value |
   | Name's entry | its frame, the `::after` of `sdt-dragged`, is COL-39's: a 2 CSS px dashed border in the controls' muted colour |
   | every entry | its box equals its box before the drag, within 0.5 px |
+  | the bundled Chromium's forced-colours emulation (`forcedColors: 'active'`) | a screenshot of the 3 px band at Date's block-end edge differs between `sdt-drop-end` on Date's entry and the class removed by script (A11Y-11's "drawn" for a mark of the entry itself, which hiding the entry would not isolate) |
 
 - Reason: the user sees where the column would land before letting go, as with the header's drop line (COL-39); the
   line is a border, so forced colours keep it (A11Y-11), and it takes no room, so the list does not shift.
@@ -5323,7 +5328,7 @@ clear both marks.
 - Traces: PRD-B32, PRD-B11, PRD-A8.
 
 **COL-53** A drop of an entry's grip MUST be announced as a move of the chooser is (COL-12), and after it focus MUST be
-on the dragged entry's grip.
+on the dragged entry's grip. The grip MUST take touch drags for itself, and the rest of the chooser MUST scroll by touch.
 - Examples (the test runs every row; `columnState` becomes the emitted state):
 
   | Drag | Status region holds, added once | Focus after |
@@ -5331,8 +5336,16 @@ on the dragged entry's grip.
   | Name's grip to Date's entry | "Name moved to position 3 of 3" | Name's grip, in the last entry |
   | Date's grip to Name's entry | "Date moved to position 1 of 3" | Date's grip, in the first entry |
 
+  | Touch | Check |
+  |---|---|
+  | every engine | each grip's computed `touch-action` is `none`; Name's label, its entry and the dialog have `auto` (`touch-action` is not inherited, so each box on the way is read) |
+  | the bundled Chromium, a trusted touch drag of Name's grip to Date's entry | `{ hidden: [], order: ['code', 'date', 'name'] }`, once |
+  | the bundled Chromium, `?many=30`, a trusted touch swipe up from Code's label | the chooser scrolls |
+
   The press gives the grip focus, as the header's (COL-16); the list moves the entry by taking it out of the document,
-  and focus returns to the grip as it returns to a pressed button (COL-11).
+  and focus returns to the grip as it returns to a pressed button (COL-11). Stated limits: a trusted touch runs in the
+  bundled Chromium only, as COL-19's; a touch drag does not scroll the chooser, so in a list taller than the chooser
+  a touch user reaches a far place with the buttons "Move earlier", "Move later", "Move to start" and "Move to end".
 - Reason: the drop is announced like a button move (PRD-A4), and focus stays where the user acted.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B32, PRD-B11, PRD-A4.
@@ -5587,12 +5600,14 @@ for them below, the computed value that the literal table of its test states.
 
 ## 13. Row selection (SEL, milestone 6)
 
-These statements add `selection`, an object with `isSelected({ row })` (true or false) and `name({ row })` (the accessible
-name of that row's box), and the callbacks `onselectrow({ rowId, selected, range })`, with `range` present only on a
-range press, and `onselectpage(selected)` (PRD-B13). The application owns the selected set and the range anchor; the
-table shows what `isSelected` says. A box is "mixed" when its `indeterminate` property is true and its `checked`
-property false. In the examples the rows are r1 `{ id: 'r1', name: 'Beta' }` and r2
-`{ id: 'r2', name: 'alpha' }`, in that order, with `name: ({ row }) => 'Select row ' + row.name` and both callbacks passed.
+These statements add `selection`, an object with `isSelected({ row })` (true or false), `name({ row })` (the accessible
+name of that row's box) and, optionally, `isSelectable({ row })` (true or false; PRD-B34), and the callbacks
+`onselectrow({ rowId, selected, range })`, with `range` present only on a range press, and `onselectpage(selected)`
+(PRD-B13). The application owns the selected set and the range anchor; the table shows what `isSelected` says. A row is
+"selectable" when `isSelectable` is not given or says true for it, and "refused" otherwise. A box is "mixed" when its
+`indeterminate` property is true and its `checked` property false. In the examples the rows are r1 `{ id: 'r1', name:
+'Beta' }` and r2 `{ id: 'r2', name: 'alpha' }`, in that order, with `name: ({ row }) => 'Select row ' + row.name` and
+both callbacks passed.
 
 **SEL-01** With `selection`, the table MUST show a first column of boxes whose header box is named "Select all rows on
 this page" and whose header cell is a `th` with `scope="col"` that shows no visible text.
@@ -5625,7 +5640,7 @@ MUST span the box column too.
 - Layer: component.
 - Traces: PRD-B13, PRD-A1.
 
-**SEL-02** The header box MUST show the state of the shown rows only, by this table.
+**SEL-02** The header box MUST show the state of the shown selectable rows only, by this table.
 - Examples (the test runs every row):
 
   | Rows on the page | `isSelected` true for | Header box |
@@ -5635,10 +5650,16 @@ MUST span the box column too.
   | r1, r2 | r1, r2 | checked |
   | r1, r2 | only r9, which is not on the page | not checked, not mixed |
   | none | none | not checked, not mixed, `aria-disabled="true"` |
+  | r1, r2; r1 refused | none | not checked, not mixed |
+  | r1, r2; r1 refused | r2 | checked |
+  | r1, r2; r1 refused | r1 | not checked, not mixed |
+  | r1, r2; both refused | r1, r2 | not checked, not mixed, `aria-disabled="true"` |
 
-- Reason: the header box speaks for this page, so rows selected elsewhere must not make it look full (PRD-B13).
+- Reason: the header box speaks for this page, so rows selected elsewhere must not make it look full (PRD-B13); and
+  for what a press on it can change, so a refused row, which the application leaves out of "select page", counts in
+  neither state, and a page of refused rows is a page with nothing to select (PRD-B34).
 - Layer: component.
-- Traces: PRD-B13.
+- Traces: PRD-B13, PRD-B34.
 
 **SEL-03** A press on a row's box MUST emit `onselectrow` once with the row's id and the box's next state.
 - Examples (the test runs every row; one press, as "emits once" defines it):
@@ -5653,7 +5674,8 @@ MUST span the box column too.
 - Layer: component.
 - Traces: PRD-B13, PRD-B2.
 
-**SEL-07** A press on the header box MUST emit `onselectpage` once, with false only when every shown row is selected.
+**SEL-07** A press on the header box MUST emit `onselectpage` once, with false only when every shown selectable row is
+selected.
 - Examples (the test runs every row):
 
   | Shown rows selected | `onselectpage` receives |
@@ -5662,10 +5684,15 @@ MUST span the box column too.
   | r1 | true |
   | r1, r2 | false |
   | no rows on the page | no call: the header box is `aria-disabled` (SEL-02) |
+  | r2, with r1 refused | false |
+  | none, with r1 refused | true |
+  | r1 and r2, both refused | no call: the header box is `aria-disabled` (SEL-02) |
 
-- Reason: a mixed page is filled first, which is what a "select all" box is expected to do (PRD-B13).
+- Reason: a mixed page is filled first, which is what a "select all" box is expected to do (PRD-B13); the event
+  carries no rows, so the application, which owns the set, adds no refused row to it; whether a clear drops a refused
+  row it holds stays its call (PRD-B34).
 - Layer: component.
-- Traces: PRD-B13, PRD-B2.
+- Traces: PRD-B13, PRD-B34, PRD-B2.
 
 **SEL-08** A press on a row outside its box MUST emit nothing.
 - Example: a press on the text "Beta" in r1 calls no callback.
@@ -5705,6 +5732,69 @@ MUST span the box column too.
 - Layer: real browser (Chromium, Firefox, WebKit): how a native box's own toggle and the component's update meet
   depends on the engine's event and task order, which the simulated DOM does not reproduce.
 - Traces: PRD-B13, PRD-B2.
+
+**SEL-15** A refused row's box MUST carry `aria-disabled="true"`, MUST NOT carry the `disabled` or a `tabindex`
+attribute, and MUST show and be named as a selectable row's box (SEL-05, SEL-06).
+- Examples (the test runs every row):
+
+  | `isSelectable` | `isSelected` true for | "Select row Beta" | "Select row alpha" |
+  |---|---|---|---|
+  | not given | none | no `aria-disabled` | no `aria-disabled` |
+  | true for r2 only | none | not checked, `aria-disabled="true"`, no `disabled`, no `tabindex` | no `aria-disabled` |
+  | true for r2 only | r1 | checked, `aria-disabled="true"`; r1's row carries `sdt-selected` | not checked |
+  | returns 1 for r1 and 0 for r2 | none | no `aria-disabled` | `aria-disabled="true"` |
+  | returns `undefined` for r1 and true for r2 | none | `aria-disabled="true"` | no `aria-disabled` |
+  | `null` (as not given) | none | no `aria-disabled` | no `aria-disabled` |
+
+  The application's `name` can say why a box is refused: with a `name` giving "Beta cannot be selected: archived",
+  the box has that name.
+- Reason: a refused box that leaves the Tab order or is `disabled` cannot be found, and its name, which says why, is
+  never read; a selected row the application keeps shows as selected (PRD-B34). Given, its value is read as true or
+  false, `undefined` as false, as `isSelected`'s is, so a function with a path that returns nothing refuses there;
+  not given, every row is selectable. That the box is a Tab stop is SEL-16's browser check.
+- Layer: component.
+- Traces: PRD-B34, PRD-A1.
+
+**SEL-16** A press on a refused row's box MUST emit nothing, and the box MUST still show only what `isSelected` says.
+- Examples (the test runs every row; r1 refused, callbacks applied as an application does):
+
+  | `isSelected` true for | Input on "Select row Beta" | Calls | Box after it |
+  |---|---|---|---|
+  | none | click | none | not checked |
+  | none | Space, with focus on the box | none | not checked |
+  | none | Shift and click | none | not checked |
+  | none | Shift and Space, with focus on the box | none | not checked |
+  | r1 | click | none | checked |
+
+  The box's label is its pointer target (A11Y-39): a press on the label emits nothing either. The box is a Tab stop:
+  Shift and Tab from "Details for Beta" lands on it. After Shift and Space on it, a click on "Select row alpha" that
+  moves no focus (`detail` 0, as a screen reader's) emits `{ rowId: 'r2', selected: true }`, with no `range`: the
+  refused press leaves no Shift held for the next box (SEL-04).
+- Reason: the application has refused the row, so a press that asked for it would ask for what it cannot give; the
+  box is not toggled by the browser either, as SEL-05 holds for any box (PRD-B34).
+- Layer: real browser (Chromium, Firefox, WebKit), for the browser's own toggle, as SEL-05.
+- Traces: PRD-B34, PRD-B2.
+
+**SEL-17** With the package's stylesheet, a box with `aria-disabled="true"` MUST be drawn at half opacity while it does
+not match `:focus-visible`, and at full opacity while it does.
+- Examples (the test runs every row):
+
+  | State | Opacity |
+  |---|---|
+  | r1 refused: "Select row Beta" at rest; "Select row alpha" | 0.5; 1 |
+  | r1 refused: "Select row Beta" reached by Shift and Tab | 1 |
+  | r1 refused: the cell and the label of r1's box | 1 |
+  | no rows on the page: the header box at rest | 0.5 |
+  | r1 and r2 refused: the header box at rest | 0.5 |
+
+- Reason: a sighted user must see that a box cannot be pressed before pressing it, and a native box with
+  `aria-disabled` looks like an enabled one; half opacity is the dimming the column chooser gives what cannot act
+  (COL-43), and as there the focus outline stays whole: with keyboard focus the box is drawn at full, and its name says
+  why it is refused (PRD-B34). The header box with nothing to select is dimmed by the same rule, so a page of refused
+  rows does not show an enabled-looking header over dimmed boxes; this dims the no-rows header box, which was drawn at
+  full before.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B34.
 
 **SEL-09** The box column MUST stay first: it is not in the column chooser, has no grip, and no move or drop places a
 column before it.
@@ -5753,16 +5843,17 @@ for the code below.
   |---|---|---|
   | `selection` is given and is not an object | `selectionInvalid` | "The row selection is not valid." |
   | `selection.isSelected` or `selection.name` is not a function | `selectionInvalid` | "The row selection is not valid." |
+  | `selection.isSelectable` is given and is not a function | `selectionInvalid` | "The row selection is not valid." |
   | `selection` is given and `onselectrow` or `onselectpage` is not | `selectionInvalid` | "The row selection is not valid." |
   | `selection.name` returns an empty text, a value that is not a text, or throws, for r1 | `selectionInvalid` | "The row selection is not valid." |
-  | `selection.isSelected` throws for r1 | `selectionInvalid` | "The row selection is not valid." |
+  | `selection.isSelected` or `selection.isSelectable` throws for r1 | `selectionInvalid` | "The row selection is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32 and COL-25 first, in that
   order. The alert and the console line hold no value taken from the rows or a thrown error (as RND-09): with a
   `selection.name` that throws an error saying "token-9", "token-9" is in neither.
 - Reason: a box with no name or no state misleads, and a box that does nothing is a dead control (PRD-B16, PRD-B3).
 - Layer: component.
-- Traces: PRD-B16, PRD-B13.
+- Traces: PRD-B16, PRD-B13, PRD-B34.
 
 **SEL-11** Every fixed word of the selection MUST come from a prop with an English default.
 - Examples (as RND-06, for the selection words):
@@ -5997,6 +6088,7 @@ a modal dialog that does not hold the table, or for focus that does not match `:
   | 1280 by 800, the window scrolled so that "Go Row 020" starts 10 px above the stuck header row's block-end side; the same for a link "Foot link" in Date's footer cell | a key press, then that link focused: its block-start side lies within 1 px of the header row's block-end side |
   | the zoom view, `stickyTop` 100, the window scrolled so that "Go Row 005" starts 10 px above the bar's block-end side | a key press, then that link focused: its block-start side lies within 1 px of the bar's block-end side |
   | no `stickyHeader`, no bar, the table inside an application `dialog` opened with `showModal()`, the region scrolled so that "Go Row 001" lies half under Code | a key press, then that link focused: its inline-start side lies within 1 px of Code's inline-end side |
+  | no `stickyHeader`, no bar, an 8 px border at the region's inline start, the viewport narrowed so that "Go Row 001" ends past the region's inner end (`clientLeft + clientWidth` from its left) by less than the room before it | a key press, then that link focused with `preventScroll`, so only the component's scroll moves it (WebKit's own focus scroll brings its focus ring in too, about 1.4 px past the least distance): its inline-end side lies within 1 px of the inner end |
   | 1280 by 800, a text field "Note Row 020" after the link in row 20's Date cell, the window scrolled so that it lies half under Code | a mouse click on its visible half: it is the focused element, and its inline-start side lies within 1 px of Code's inline-end side |
   | 1280 by 800, the window scrolled 600 px down and 100 px sideways | a key press, then Name's sort button focused, then the box of the row whose top is nearest the viewport's middle: the window's scroll position is unchanged after each |
   | 1280 by 800, `detail` with row 1 expanded, its detail holding the link "Open Row 001" after a text; the window scrolled sideways 100 px | Tab from the control before "Open Row 001" onto it: the window's scroll position is unchanged |
@@ -7135,18 +7227,27 @@ surface, the hover surface, the sorted-column surface of its rank, the stripe an
 
 **THEME-17** For each row of the token-pair table, the example token set's colours MUST have at least the row's
 contrast, in the light and in the dark set.
-- Examples (the check reads the example token set and the token-pair table and compares the ratio unrounded; the
-  test runs every row against a canary set holding it):
+- Examples (the check reads the example token set and the token-pair table and compares the ratio unrounded, for each
+  row in each set; it reads a value written as hex (3, 4, 6 or 8 digits) or `rgb()`/`rgba()`, and any other value of a
+  token a row names is "could not check". A Background token `none` is the page, which in the example set is
+  `--sdt-surface`: the example page paints its body with it (site/src/example.css). A Foreground token `none` is the
+  browser's own colour (the focus ring, a row box): the check skips the row and names how many rows it skipped (stated
+  limit: measured by hand, THEME-33). A Ratio that is not a number of at least 1, no token-pair table, no set, or 0
+  rows compared is "could not check"; a row that cannot be checked never hides another row's finding. The canaries
+  hold every row of this table, and further rows for each colour syntax and each case named here):
 
   | Foreground value | Background value | Ratio asked | Result |
   |---|---|---|---|
   | `#333333` | `#ffffff` | 4.5 | passes (12.63) |
+  | `#000000` | `#ffffff` | 21 | passes (21, the ratio exactly) |
   | `#999999` | `#ffffff` | 4.5 | finding (2.85) |
   | `#777777` | `#ffffff` | 4.5 | finding (4.48) |
+  | `#807474` | `#ffffff` | 4.5 | finding (4.4985, unrounded) |
   | `#767676` | `#ffffff` | 3 | passes (4.54) |
   | `#aaaaaa` | `#ffffff` | 3 | finding (2.32) |
   | `rgb(0 0 0 / 0.5)` | `#ffffff` | 3 | finding: a colour with alpha below 1 cannot be decided here |
   | a token the set does not define | `#ffffff` | 4.5 | could not check |
+  | `color-mix(in srgb, #000 50%, #fff)` | `#ffffff` | 3 | could not check |
 
 - Reason: A1 is claimed with the example tokens (PRD-T4); a unit check over every pair catches a bad value before any
   page renders it (PRD-A12).
@@ -8159,17 +8260,20 @@ records'.
 | THEME-16 | PRD-T11 |
 | SEL-01 | PRD-B13, PRD-A1, PRD-A2 |
 | SEL-06 | PRD-B13, PRD-A1 |
-| SEL-02 | PRD-B13 |
+| SEL-02 | PRD-B13, PRD-B34 |
 | SEL-03 | PRD-B13, PRD-B2 |
-| SEL-07 | PRD-B13, PRD-B2 |
+| SEL-07 | PRD-B13, PRD-B34, PRD-B2 |
 | SEL-08 | PRD-B13 |
 | SEL-04 | PRD-B13 |
+| SEL-15 | PRD-B34, PRD-A1 |
+| SEL-16 | PRD-B34, PRD-B2 |
+| SEL-17 | PRD-B34 |
 | SEL-05 | PRD-B13, PRD-B2 |
 | SEL-09 | PRD-B11, PRD-B13 |
 | SEL-12 | PRD-B13, PRD-B12 |
 | SEL-14 | PRD-B13 |
 | SEL-13 | PRD-B13, PRD-B15 |
-| SEL-10 | PRD-B16, PRD-B13 |
+| SEL-10 | PRD-B16, PRD-B13, PRD-B34 |
 | SEL-11 | PRD-I1 |
 | STK-01 | PRD-B14 |
 | STK-04 | PRD-B14, PRD-A11 |
@@ -8335,7 +8439,8 @@ state in their own statements.
 | PRD-B16 | RND-05, RND-09, RND-10, RND-13, RND-14, RND-17, STATE-08, EXP-02, EXP-04, SORT-15, SORT-16, STATE-22, STATE-24, FILT-32, FILT-39, COL-25, SEL-10, CHILD-09, THEME-31, THEME-55, THEME-56, THEME-38, THEME-61, STK-11, FTR-06 | in full for the props so far; later groups state the faults of their own props in their own statements |
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
-| PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40, COL-39, COL-47, COL-49, COL-50, COL-51, COL-52, COL-53 | in part: a move to the start or the end in one press (#798), the drop line while dragging (COL-39, #799) and scrolling during a drag (COL-47, #800), a grip and drag inside the chooser's list (COL-49 to COL-53, #895); the list's drag in a narrowed list, by touch and with a line open is #895's second part |
+| PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40, COL-39, COL-47, COL-49, COL-50, COL-51, COL-52, COL-53 | in full: a move to the start or the end in one press (#798), the drop line while dragging (COL-39, #799) and scrolling during a drag (COL-47, #800), a grip and drag inside the chooser's list (COL-49 to COL-53, #895) |
+| PRD-B34 | SEL-02, SEL-07, SEL-10, SEL-15, SEL-16, SEL-17 | in full |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
 | PRD-B19 | FOOT-01, FOOT-02, FOOT-03, FOOT-04, SORT-24, PAGE-31, PAGE-32, PAGE-33, FOOT-05, FILT-19, FILT-36, COL-28, COL-16, COL-31, COL-51 | in part: the filter dialog adds no listener on `document` or `window` (FILT-19 by the browser's light dismiss) and states the Escape rule (FILT-36); B19's oracle allows "at most one passive outside-press listener" for the open dialog, and the filter dialog adds none; the column chooser states its own |
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |

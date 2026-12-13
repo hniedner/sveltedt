@@ -111,6 +111,7 @@ export type PagerFault =
   | "sizeHandlerMissing"
   | "unfilteredTotalInvalid";
 
+// A whole number, 0 or more; its twin is local/query.ts's isCount, which cannot import it (LOCAL-07)
 export const isCount = (value: unknown): boolean =>
   Number.isSafeInteger(value) && (value as number) >= 0;
 const isSize = (value: unknown): boolean => isCount(value) && value !== 0;

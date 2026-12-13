@@ -14,8 +14,9 @@ interface Item {
 // No marker: the chooser grip's statements (COL-49 to COL-53) are real-browser ones (site/browser/chooser-drag.spec.ts);
 // these rows pin the chooser's side of a drag in the simulated DOM, where unit tests, the coverage gate and the mutation
 // run can see it, and what one mouse in a page in light DOM cannot: a table in a shadow root, a second pointer, a
-// cancelled pointer. The simulated DOM has no pointer capture, no elementsFromPoint and never shows a popover, so a row
-// stubs them and sends the events a browser would, as column-grip.test.ts and column-chooser.test.ts do.
+// cancelled pointer, a line opened before the drag. The simulated DOM has no pointer capture, no elementsFromPoint and
+// never shows a popover, so a row stubs them and sends the events a browser would, as column-grip.test.ts and
+// column-chooser.test.ts do.
 const columns: DataTableColumn<Item>[] = (
   [
     ["name", "Name"],
@@ -147,5 +148,36 @@ describe("the chooser's grip in the simulated DOM (COL-50, COL-52)", () => {
     expect(table.oncolumnstate.mock.calls).toEqual([
       [{ hidden: [], order: ["code", "date", "name"] }],
     ]);
+  });
+
+  it("a drag's start closes Date's open line \"More actions\"", async () => {
+    const table = await mount();
+    const more = table
+      .entry("date")
+      .querySelector<HTMLButtonElement>('button[aria-expanded="false"]')!;
+    more.click();
+    await tick();
+    expect(
+      more.getAttribute("aria-expanded"),
+      "could not check: not open",
+    ).toBe("true");
+    grip(table.entry("name")).element.dispatchEvent(pointer("pointerdown"));
+    await tick();
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("a scroll right after a new press reads the new press's point, not the last drag's", async () => {
+    const table = await mount();
+    const name = grip(table.entry("name"));
+    table.over("date", 50, 50);
+    name.element.dispatchEvent(pointer("pointerdown"));
+    name.element.dispatchEvent(pointer("pointermove", 1, 50, 50));
+    name.element.dispatchEvent(pointer("pointerup", 1, 50, 50));
+    // The application keeps its state; Code is pressed where it is, and the chooser scrolls before any move
+    table.over("code");
+    grip(table.entry("code")).element.dispatchEvent(pointer("pointerdown"));
+    table.dialog.dispatchEvent(new Event("scroll"));
+    await tick();
+    expect(table.entry("date").className).not.toMatch(/sdt-drop/);
   });
 });
