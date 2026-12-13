@@ -33,7 +33,7 @@ const shown = (page: Page) =>
     return { width: body.maxInlineSize, background: body.backgroundColor };
   });
 
-// The documentation page at `path` loaded with no failed request, styled by docs.css, in `scheme`
+// The page loaded with none of the requests `failed` lists, styled by docs.css, in `scheme`
 async function expectLoaded(page: Page, failed: string[], scheme: string) {
   await expect.poll(async () => (await shown(page)).width).toBe("1024px");
   const value = luminance((await shown(page)).background);
@@ -73,12 +73,13 @@ test.describe("SITEDOC-03: the entry page and the documentation pages link to ea
   }) => {
     await page.emulateMedia({ colorScheme: "light" });
     await choose(page, "Dark");
+    const failed = failures(page);
     await page
       .getByRole("link", { name: "Documentation", exact: true })
       .click();
     await expect(page).toHaveURL(/\/gallery\/docs\/index\.html$/);
     await expect(page.locator("html")).toHaveAttribute("data-scheme", "dark");
-    await expectLoaded(page, [], "dark");
+    await expectLoaded(page, failed, "dark");
   });
 });
 

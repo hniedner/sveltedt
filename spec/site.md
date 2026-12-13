@@ -2215,7 +2215,8 @@ show the scheme chosen in the gallery.
 - Traces: PRD-W10.
 
 **SITEDOC-04** A documentation page MUST hold no serious or critical axe violation, in either scheme.
-- Example (the test runs every row, light and dark): `docs/index.html`, `docs/api/sveltedt.html` and
+- Example (the test runs every row in a light and a dark browser, and with "Dark" chosen in the gallery under a light
+  browser and "Light" under a dark one): `docs/index.html`, `docs/api/sveltedt.html` and
   `docs/guides/connect-a-server.html`.
   - Break that turns it red: the code colours of the light scheme under dark (low contrast).
 - Reason: the documentation is read by everyone the table serves (PRD-A1).
