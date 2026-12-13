@@ -5600,12 +5600,14 @@ for them below, the computed value that the literal table of its test states.
 
 ## 13. Row selection (SEL, milestone 6)
 
-These statements add `selection`, an object with `isSelected({ row })` (true or false) and `name({ row })` (the accessible
-name of that row's box), and the callbacks `onselectrow({ rowId, selected, range })`, with `range` present only on a
-range press, and `onselectpage(selected)` (PRD-B13). The application owns the selected set and the range anchor; the
-table shows what `isSelected` says. A box is "mixed" when its `indeterminate` property is true and its `checked`
-property false. In the examples the rows are r1 `{ id: 'r1', name: 'Beta' }` and r2
-`{ id: 'r2', name: 'alpha' }`, in that order, with `name: ({ row }) => 'Select row ' + row.name` and both callbacks passed.
+These statements add `selection`, an object with `isSelected({ row })` (true or false), `name({ row })` (the accessible
+name of that row's box) and, optionally, `isSelectable({ row })` (true or false; PRD-B34), and the callbacks
+`onselectrow({ rowId, selected, range })`, with `range` present only on a range press, and `onselectpage(selected)`
+(PRD-B13). The application owns the selected set and the range anchor; the table shows what `isSelected` says. A row is
+"selectable" when `isSelectable` is not given or says true for it, and "refused" otherwise. A box is "mixed" when its
+`indeterminate` property is true and its `checked` property false. In the examples the rows are r1 `{ id: 'r1', name:
+'Beta' }` and r2 `{ id: 'r2', name: 'alpha' }`, in that order, with `name: ({ row }) => 'Select row ' + row.name` and
+both callbacks passed.
 
 **SEL-01** With `selection`, the table MUST show a first column of boxes whose header box is named "Select all rows on
 this page" and whose header cell is a `th` with `scope="col"` that shows no visible text.
@@ -5638,7 +5640,7 @@ MUST span the box column too.
 - Layer: component.
 - Traces: PRD-B13, PRD-A1.
 
-**SEL-02** The header box MUST show the state of the shown rows only, by this table.
+**SEL-02** The header box MUST show the state of the shown selectable rows only, by this table.
 - Examples (the test runs every row):
 
   | Rows on the page | `isSelected` true for | Header box |
@@ -5648,10 +5650,16 @@ MUST span the box column too.
   | r1, r2 | r1, r2 | checked |
   | r1, r2 | only r9, which is not on the page | not checked, not mixed |
   | none | none | not checked, not mixed, `aria-disabled="true"` |
+  | r1, r2; r1 refused | none | not checked, not mixed |
+  | r1, r2; r1 refused | r2 | checked |
+  | r1, r2; r1 refused | r1 | not checked, not mixed |
+  | r1, r2; both refused | r1, r2 | not checked, not mixed, `aria-disabled="true"` |
 
-- Reason: the header box speaks for this page, so rows selected elsewhere must not make it look full (PRD-B13).
+- Reason: the header box speaks for this page, so rows selected elsewhere must not make it look full (PRD-B13); and
+  for what a press on it can change, so a refused row, which the application leaves out of "select page", counts in
+  neither state, and a page of refused rows is a page with nothing to select (PRD-B34).
 - Layer: component.
-- Traces: PRD-B13.
+- Traces: PRD-B13, PRD-B34.
 
 **SEL-03** A press on a row's box MUST emit `onselectrow` once with the row's id and the box's next state.
 - Examples (the test runs every row; one press, as "emits once" defines it):
@@ -5666,7 +5674,8 @@ MUST span the box column too.
 - Layer: component.
 - Traces: PRD-B13, PRD-B2.
 
-**SEL-07** A press on the header box MUST emit `onselectpage` once, with false only when every shown row is selected.
+**SEL-07** A press on the header box MUST emit `onselectpage` once, with false only when every shown selectable row is
+selected.
 - Examples (the test runs every row):
 
   | Shown rows selected | `onselectpage` receives |
@@ -5675,10 +5684,15 @@ MUST span the box column too.
   | r1 | true |
   | r1, r2 | false |
   | no rows on the page | no call: the header box is `aria-disabled` (SEL-02) |
+  | r2, with r1 refused | false |
+  | none, with r1 refused | true |
+  | r1 and r2, both refused | no call: the header box is `aria-disabled` (SEL-02) |
 
-- Reason: a mixed page is filled first, which is what a "select all" box is expected to do (PRD-B13).
+- Reason: a mixed page is filled first, which is what a "select all" box is expected to do (PRD-B13); the event
+  carries no rows, so the application, which owns the set, adds no refused row to it; whether a clear drops a refused
+  row it holds stays its call (PRD-B34).
 - Layer: component.
-- Traces: PRD-B13, PRD-B2.
+- Traces: PRD-B13, PRD-B34, PRD-B2.
 
 **SEL-08** A press on a row outside its box MUST emit nothing.
 - Example: a press on the text "Beta" in r1 calls no callback.
@@ -5718,6 +5732,69 @@ MUST span the box column too.
 - Layer: real browser (Chromium, Firefox, WebKit): how a native box's own toggle and the component's update meet
   depends on the engine's event and task order, which the simulated DOM does not reproduce.
 - Traces: PRD-B13, PRD-B2.
+
+**SEL-15** A refused row's box MUST carry `aria-disabled="true"`, MUST NOT carry the `disabled` or a `tabindex`
+attribute, and MUST show and be named as a selectable row's box (SEL-05, SEL-06).
+- Examples (the test runs every row):
+
+  | `isSelectable` | `isSelected` true for | "Select row Beta" | "Select row alpha" |
+  |---|---|---|---|
+  | not given | none | no `aria-disabled` | no `aria-disabled` |
+  | true for r2 only | none | not checked, `aria-disabled="true"`, no `disabled`, no `tabindex` | no `aria-disabled` |
+  | true for r2 only | r1 | checked, `aria-disabled="true"`; r1's row carries `sdt-selected` | not checked |
+  | returns 1 for r1 and 0 for r2 | none | no `aria-disabled` | `aria-disabled="true"` |
+  | returns `undefined` for r1 and true for r2 | none | `aria-disabled="true"` | no `aria-disabled` |
+  | `null` (as not given) | none | no `aria-disabled` | no `aria-disabled` |
+
+  The application's `name` can say why a box is refused: with a `name` giving "Beta cannot be selected: archived",
+  the box has that name.
+- Reason: a refused box that leaves the Tab order or is `disabled` cannot be found, and its name, which says why, is
+  never read; a selected row the application keeps shows as selected (PRD-B34). Given, its value is read as true or
+  false, `undefined` as false, as `isSelected`'s is, so a function with a path that returns nothing refuses there;
+  not given, every row is selectable. That the box is a Tab stop is SEL-16's browser check.
+- Layer: component.
+- Traces: PRD-B34, PRD-A1.
+
+**SEL-16** A press on a refused row's box MUST emit nothing, and the box MUST still show only what `isSelected` says.
+- Examples (the test runs every row; r1 refused, callbacks applied as an application does):
+
+  | `isSelected` true for | Input on "Select row Beta" | Calls | Box after it |
+  |---|---|---|---|
+  | none | click | none | not checked |
+  | none | Space, with focus on the box | none | not checked |
+  | none | Shift and click | none | not checked |
+  | none | Shift and Space, with focus on the box | none | not checked |
+  | r1 | click | none | checked |
+
+  The box's label is its pointer target (A11Y-39): a press on the label emits nothing either. The box is a Tab stop:
+  Shift and Tab from "Details for Beta" lands on it. After Shift and Space on it, a click on "Select row alpha" that
+  moves no focus (`detail` 0, as a screen reader's) emits `{ rowId: 'r2', selected: true }`, with no `range`: the
+  refused press leaves no Shift held for the next box (SEL-04).
+- Reason: the application has refused the row, so a press that asked for it would ask for what it cannot give; the
+  box is not toggled by the browser either, as SEL-05 holds for any box (PRD-B34).
+- Layer: real browser (Chromium, Firefox, WebKit), for the browser's own toggle, as SEL-05.
+- Traces: PRD-B34, PRD-B2.
+
+**SEL-17** With the package's stylesheet, a box with `aria-disabled="true"` MUST be drawn at half opacity while it does
+not match `:focus-visible`, and at full opacity while it does.
+- Examples (the test runs every row):
+
+  | State | Opacity |
+  |---|---|
+  | r1 refused: "Select row Beta" at rest; "Select row alpha" | 0.5; 1 |
+  | r1 refused: "Select row Beta" reached by Shift and Tab | 1 |
+  | r1 refused: the cell and the label of r1's box | 1 |
+  | no rows on the page: the header box at rest | 0.5 |
+  | r1 and r2 refused: the header box at rest | 0.5 |
+
+- Reason: a sighted user must see that a box cannot be pressed before pressing it, and a native box with
+  `aria-disabled` looks like an enabled one; half opacity is the dimming the column chooser gives what cannot act
+  (COL-43), and as there the focus outline stays whole: with keyboard focus the box is drawn at full, and its name says
+  why it is refused (PRD-B34). The header box with nothing to select is dimmed by the same rule, so a page of refused
+  rows does not show an enabled-looking header over dimmed boxes; this dims the no-rows header box, which was drawn at
+  full before.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-B34.
 
 **SEL-09** The box column MUST stay first: it is not in the column chooser, has no grip, and no move or drop places a
 column before it.
@@ -5766,16 +5843,17 @@ for the code below.
   |---|---|---|
   | `selection` is given and is not an object | `selectionInvalid` | "The row selection is not valid." |
   | `selection.isSelected` or `selection.name` is not a function | `selectionInvalid` | "The row selection is not valid." |
+  | `selection.isSelectable` is given and is not a function | `selectionInvalid` | "The row selection is not valid." |
   | `selection` is given and `onselectrow` or `onselectpage` is not | `selectionInvalid` | "The row selection is not valid." |
   | `selection.name` returns an empty text, a value that is not a text, or throws, for r1 | `selectionInvalid` | "The row selection is not valid." |
-  | `selection.isSelected` throws for r1 | `selectionInvalid` | "The row selection is not valid." |
+  | `selection.isSelected` or `selection.isSelectable` throws for r1 | `selectionInvalid` | "The row selection is not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32 and COL-25 first, in that
   order. The alert and the console line hold no value taken from the rows or a thrown error (as RND-09): with a
   `selection.name` that throws an error saying "token-9", "token-9" is in neither.
 - Reason: a box with no name or no state misleads, and a box that does nothing is a dead control (PRD-B16, PRD-B3).
 - Layer: component.
-- Traces: PRD-B16, PRD-B13.
+- Traces: PRD-B16, PRD-B13, PRD-B34.
 
 **SEL-11** Every fixed word of the selection MUST come from a prop with an English default.
 - Examples (as RND-06, for the selection words):
@@ -8173,17 +8251,20 @@ records'.
 | THEME-16 | PRD-T11 |
 | SEL-01 | PRD-B13, PRD-A1, PRD-A2 |
 | SEL-06 | PRD-B13, PRD-A1 |
-| SEL-02 | PRD-B13 |
+| SEL-02 | PRD-B13, PRD-B34 |
 | SEL-03 | PRD-B13, PRD-B2 |
-| SEL-07 | PRD-B13, PRD-B2 |
+| SEL-07 | PRD-B13, PRD-B34, PRD-B2 |
 | SEL-08 | PRD-B13 |
 | SEL-04 | PRD-B13 |
+| SEL-15 | PRD-B34, PRD-A1 |
+| SEL-16 | PRD-B34, PRD-B2 |
+| SEL-17 | PRD-B34 |
 | SEL-05 | PRD-B13, PRD-B2 |
 | SEL-09 | PRD-B11, PRD-B13 |
 | SEL-12 | PRD-B13, PRD-B12 |
 | SEL-14 | PRD-B13 |
 | SEL-13 | PRD-B13, PRD-B15 |
-| SEL-10 | PRD-B16, PRD-B13 |
+| SEL-10 | PRD-B16, PRD-B13, PRD-B34 |
 | SEL-11 | PRD-I1 |
 | STK-01 | PRD-B14 |
 | STK-04 | PRD-B14, PRD-A11 |
@@ -8350,6 +8431,7 @@ state in their own statements.
 | PRD-B17 | EXP-02, EXP-01, EXP-07 | in full |
 | PRD-B31 | EXP-04, EXP-06, EXP-05 | in full |
 | PRD-B32 | COL-08, COL-10, COL-11, COL-12, COL-30, COL-40, COL-39, COL-47, COL-49, COL-50, COL-51, COL-52, COL-53 | in full: a move to the start or the end in one press (#798), the drop line while dragging (COL-39, #799) and scrolling during a drag (COL-47, #800), a grip and drag inside the chooser's list (COL-49 to COL-53, #895) |
+| PRD-B34 | SEL-02, SEL-07, SEL-10, SEL-15, SEL-16, SEL-17 | in full |
 | PRD-B18 | ID-01, ID-02, ID-03, CHILD-11 | in part: each later group that adds an id reference states its instances in its own statement |
 | PRD-B19 | FOOT-01, FOOT-02, FOOT-03, FOOT-04, SORT-24, PAGE-31, PAGE-32, PAGE-33, FOOT-05, FILT-19, FILT-36, COL-28, COL-16, COL-31, COL-51 | in part: the filter dialog adds no listener on `document` or `window` (FILT-19 by the browser's light dismiss) and states the Escape rule (FILT-36); B19's oracle allows "at most one passive outside-press listener" for the open dialog, and the filter dialog adds none; the column chooser states its own |
 | PRD-B22 | STATE-09, STATE-10, STATE-11, STATE-12, STATE-13, STATE-14, STATE-15, STATE-29, STATE-16, STATE-26, FOOT-05, A11Y-25, A11Y-20, A11Y-32 | in part: never under the sticky header holds by the layout, the status line sitting above the table (section 14's set-up); colours from tokens: THEME-01, which reaches every colour of the stylesheet; hydration of a server-rendered loading or busy table: CON-17 of `spec/package.md` |
