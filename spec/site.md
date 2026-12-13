@@ -2,7 +2,7 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 13 of the site spec. Later parts add their statements to this file; the trace at the end says
+- **Status:** parts 1 to 15 of the site spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
@@ -15,9 +15,10 @@
   query function behind the route (section 7) and the local page (section 11). Part 10: the example page (section 12),
   the table the README shows. Part 11: the list page's long list and its page of 1000 rows (LIST-05). Part 12: PRD-W3's
   dataset (section 13), the people route over it (section 7) and the gallery's build and its index page (section 14).
-  Part 13: the full page's `dir=rtl` view (FULL-08). Part 14: the full page's spacing view (FULL-09). Other request
-  methods (beyond the header SRV-02 puts on every response), the rest of the JSON endpoint (its column filters and
-  test-mode switches) and the other views of PRD-W7 come with later parts.
+  Part 13: the full page's `dir=rtl` view (FULL-08). Part 14: the full page's spacing view (FULL-09). Part 15: the full
+  page's Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12). Other request methods
+  (beyond the header SRV-02 puts on every response), the rest of the JSON endpoint (its column filters and test-mode
+  switches) and the other views of PRD-W7 come with later parts.
 
 ## Conventions
 
@@ -538,10 +539,11 @@ given, an empty value or `1` is `true`, `0` is `false`, and any other value is p
 
 The full page is page "full" of PRD-W6, the build's `full.html`, served at `/full.html`. This part gives it the table
 that `spec/table.md` section 16 (milestone 7: FULL-01, FULL-02; milestone 9: FULL-08, FULL-09) and section 18 (milestone
-8: FULL-03 to FULL-06) run on; the rest of PRD-W6 comes later. "The second fixed list" is the site's list of 30 rows r1
-to r30 (rk is its k-th row) with the columns Name, Code and Date, sorted by no column; Name holds 10 values three times
-each; each row has details (CHILD-01), r1 and r2 hold the smallest Name (so a sort by Name keeps them first, THEME-41),
-and r2's Code cell holds five lines of text.
+8: FULL-03 to FULL-06) run on, with the page's own Shift range, row and cell class rules and footer row (FULL-10 to
+FULL-12); the rest of PRD-W6 comes later. "The second fixed list" is the site's list of 30 rows r1 to r30 (rk is its
+k-th row) with the columns Name, Code and Date, sorted by no column; Name holds 10 values three times each; each row has
+details (CHILD-01), r1 and r2 hold the smallest Name (so a sort by Name keeps them first, THEME-41), and r2's Code cell
+holds five lines of text.
 
 **FULL-01** The full page MUST show one table holding the second fixed list, with every feature of `spec/table.md`
 section 16's list on.
@@ -690,6 +692,60 @@ or none.
   passes `style-src 'self'`, so the policy listener stays on (PRD section 4.3).
 - Layer: real browser.
 - Traces: PRD-W7, PRD-W6.
+
+**FULL-10** On a press of a row's box with Shift held, the full page MUST give every row shown from its anchor to the
+pressed row, both included and in the order shown, the state the pressed box takes; the anchor is the row whose box
+was pressed last, with or without Shift. With no anchor, or an anchor not among the rows shown, the press changes the
+pressed row only.
+- Examples (the test runs every row from a freshly loaded page with no row selected; "r3" is a press on r3's box
+  itself, "Shift r6" the same press with Shift held; it reads the selected rows from the checked row boxes):
+
+  | URL, then | The rows selected |
+  |---|---|
+  | `/full.html`, r3, Shift r6 | r3, r4, r5, r6 |
+  | `/full.html`, r6, Shift r3 | r3, r4, r5, r6 |
+  | `/full.html`, r3, Shift r6, Shift r4 | r3 (r4 was selected: r4 to r6 are cleared) |
+  | `/full.html`, r3, r6, r3, Shift r5 | r3, r4, r5, r6 (the anchor is r3, though its press cleared it) |
+  | `/full.html`, Shift r4 | r4 |
+  | `/full.html`, "Name" (ascending), r1, Shift r13 | r1, r2, r13 (shown together; r3 to r12 not) |
+  | `/full.html?pageSize=3`, r2, the next page, Shift r5 | r2, r5 |
+
+- Reason: the table only reports `range: true`; the application keeps the anchor and works out the range (PRD-W6,
+  `spec/table.md` section 13, SEL-04). The anchor rule is the one of a mail client's list of boxes; a range runs over
+  the rows the user sees, so a sort or another page decides what it holds.
+- Layer: real browser.
+- Traces: PRD-W6.
+
+**FULL-11** The full page MUST mark the rows whose Name is "Oak" in italics through `rowClass`, and underline the Date
+cells of 1 to 7 April 2026 through `cellClass`.
+- Examples (the test runs every row on `/full.html`, reading computed styles; "every cell" is each data cell of the
+  row):
+
+  | Row | It shows |
+  |---|---|
+  | r3, r14, r23 (Oak) | every cell's `font-style` `italic` |
+  | r1 (Ash) | no cell's `font-style` `italic` |
+  | r30, r13, r26, r9, r22, r5, r18 (1 to 7 April) | the Date cell's `text-decoration-line` `underline`; its Name and Code cells' not |
+  | r1 (8 April) | the Date cell's `text-decoration-line` not `underline` |
+
+- Reason: PRD-W6 asks for a `rowClass` and a `cellClass` rule on the full page; italics and an underline change no
+  colour and no line height, so the contrast and forced-colours views that `spec/table.md` sections 16 and 18 read on
+  the page stay as they are, and its clipping check passes with them on.
+- Layer: real browser.
+- Traces: PRD-W6.
+
+**FULL-12** The full page MUST end its table with a footer row holding "April 2026" under Date.
+- Examples (the test runs every row):
+
+  | URL | The table shows |
+  |---|---|
+  | `/full.html` | one footer row: "April 2026" in the cell under Date, every other cell of the row empty |
+  | `/full.html?pageSize=3&page=2` | the same footer row |
+
+- Reason: PRD-W6 asks for a footer row; every date of the second fixed list is in April 2026, so the footer stays true
+  on every page, sort and filter, and the page computes nothing for it (as `footer` states).
+- Layer: real browser.
+- Traces: PRD-W6.
 
 ## 7. The protocol route (API, milestone 3)
 
@@ -2060,6 +2116,9 @@ not.
 | FULL-07 | PRD-W6, PRD-S1 |
 | FULL-08 | PRD-W7, PRD-W6 |
 | FULL-09 | PRD-W7, PRD-W6 |
+| FULL-10 | PRD-W6 |
+| FULL-11 | PRD-W6 |
+| FULL-12 | PRD-W6 |
 | API-01 | PRD-W2 |
 | API-02 | PRD-W2 |
 | API-03 | PRD-W2 |
@@ -2138,7 +2197,7 @@ not.
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
-| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the rest of PRD-W6 comes later |
+| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09, FULL-10, FULL-11, FULL-12 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07), its Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the `criteria` and actions snippets and the link and menu in a cell snippet come later |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, VIEW-06, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01, EXPAGE-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10 | in part: the orders route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; the people route adds multi-column sort and the global search over PRD-W3's rows (#596); column filters and the test-mode switches come with later parts; both order and page with PRD-B21's query function, as PRD 5.3 asks |
