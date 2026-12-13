@@ -944,7 +944,8 @@ const info = (
   unfilteredTotal?: number,
 ) => ({ offset, limit, total, unfilteredTotal });
 
-// Every prop the table's check reads is a required key, so a prop left out of DataTable.svelte's call does not compile
+// Every prop the table's check reads is a required key, so a prop left out of DataTable.svelte's call does not compile.
+// A type row: svelte-check fails it, a Vitest run alone does not
 type Checked = Parameters<typeof validateTable<Item>>[0];
 type OptionalKey<T> = {
   [Key in keyof T]-?: object extends Pick<T, Key> ? Key : never;

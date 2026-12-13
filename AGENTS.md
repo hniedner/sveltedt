@@ -2,7 +2,7 @@
 
 SvelteDT is a data table component for Svelte 5, built statement by statement: the component in `src/lib/`, a test
 site that uses it in `site/`. Its styling is one stylesheet with prefixed tokens (docs/PRD.md): every class in
-`src/lib` is an `sdt-*` class.
+`src/lib` is `sdt` or an `sdt-*` class.
 
 - **The rules:** [the engineering method](docs/engineering/method.md) binds every change; [the companion](docs/engineering/gates.md)
   says how each check works. Read them before planning a change.
