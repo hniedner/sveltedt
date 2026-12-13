@@ -628,12 +628,17 @@ function plantedPackage(files: Record<string, string | null>): string {
 }
 
 // @spec("REF-05")
-// @spec("REF-06")
-test("REF-05 and REF-06: the report pages of an unpacked package are words.md, with its loaded words, and css.md", () => {
+test("REF-05: the report pages of an unpacked package hold words.md, with its loaded words", () => {
   const pages = reportPages(plantedPackage({}));
   assert.ok(pages instanceof Map, JSON.stringify(pages));
   assert.deepEqual([...pages.keys()], ["words.md", "css.md"]);
   assert.ok(pages.get("words.md")?.includes('cancel: "Cancel"'));
+});
+
+// @spec("REF-06")
+test("REF-06: the report pages of an unpacked package hold css.md, read from its stylesheet and markup", () => {
+  const pages = reportPages(plantedPackage({}));
+  assert.ok(pages instanceof Map, JSON.stringify(pages));
   assert.equal(pages.get("css.md"), cssPage(STYLES, MARKUP));
 });
 
@@ -713,24 +718,45 @@ const COULD_NOT: readonly [
     () => reportPages(plantedPackage(noPublic)),
   ],
 ];
+/** A could-not-check result whose summary names `says`, and no page written. */
+function assertCouldNot(
+  r: string | Result | Map<string, string>,
+  says: RegExp,
+): void {
+  assert.notEqual(typeof r, "string", "a page was written");
+  assert.ok(!(r instanceof Map), "the pages were written");
+  assert.equal((r as Result).code, CANNOT);
+  assert.match((r as Result).summary, says);
+}
 // @spec("REF-05")
+for (const [name, says, call] of COULD_NOT.filter(([n]) =>
+  n.startsWith("REF-05:"),
+))
+  test(`${name} could not check`, () => assertCouldNot(call(), says));
 // @spec("REF-06")
-for (const [name, says, call] of COULD_NOT)
-  test(`${name} could not check`, () => {
-    const r = call();
-    assert.notEqual(typeof r, "string", "a page was written");
-    assert.ok(!(r instanceof Map), "the pages were written");
-    assert.equal((r as Result).code, CANNOT);
-    assert.match((r as Result).summary, says);
-  });
+for (const [name, says, call] of COULD_NOT.filter(([n]) =>
+  n.startsWith("REF-06:"),
+))
+  test(`${name} could not check`, () => assertCouldNot(call(), says));
 
 // ---- the check on copies (pack)
 
 // @spec("REF-05")
-// @spec("REF-06")
-test("REF-05 and REF-06: a word, a token, a public class's element and sdt-th's name changed is a finding naming words.md and css.md and no other file, and --write then passes with the new word", () => {
+test("REF-05: a word changed is a finding naming words.md and no other file, and --write then passes with the new word", () => {
   const dir = copyOfRepo();
   change(dir, "src/lib/messages.ts", 'cancel: "Cancel"', 'cancel: "Stop"');
+  const r = check(dir);
+  assertFinding(r);
+  const files = named(r).map((d) => /docs\/api\/[\w.-]+/.exec(d)?.[0]);
+  assert.deepEqual([...new Set(files)], ["docs/api/words.md"]);
+  const w = write(dir);
+  assert.equal(w.code, PASS, `${w.summary}\n${w.details.join("\n")}`);
+  assert.ok(page(dir, "words.md").includes('cancel: "Stop"'));
+});
+
+// @spec("REF-06")
+test("REF-06: a token, a public class's element and sdt-th's name changed is a finding naming css.md and no other file, and --write then passes with the new rows", () => {
+  const dir = copyOfRepo();
   change(
     dir,
     "src/lib/styles.css",
@@ -756,13 +782,9 @@ test("REF-05 and REF-06: a word, a token, a public class's element and sdt-th's 
   const r = check(dir);
   assertFinding(r);
   const files = named(r).map((d) => /docs\/api\/[\w.-]+/.exec(d)?.[0]);
-  assert.deepEqual([...new Set(files)].sort(), [
-    "docs/api/css.md",
-    "docs/api/words.md",
-  ]);
+  assert.deepEqual([...new Set(files)], ["docs/api/css.md"]);
   const w = write(dir);
   assert.equal(w.code, PASS, `${w.summary}\n${w.details.join("\n")}`);
-  assert.ok(page(dir, "words.md").includes('cancel: "Stop"'));
   assert.ok(page(dir, "css.md").includes("--sdt-fresh"));
   assert.ok(page(dir, "css.md").includes("| `sdt-pager` | `div` |"));
   assert.ok(page(dir, "css.md").includes("| `sdt-th` | none |"));
