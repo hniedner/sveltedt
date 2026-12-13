@@ -173,3 +173,8 @@ test.describe("A11Y-43, a printable key other than Space acts only in a focused 
     expect((await read(button)).calls.slice(before)).toEqual(["onsort"]);
   });
 });
+
+// PROOF ONLY (#927, reverted before merge): passes on the first run, fails on every repeat
+test("repeat-step proof: fails when repeated", () => {
+  expect(test.info().repeatEachIndex).toBe(0);
+});
