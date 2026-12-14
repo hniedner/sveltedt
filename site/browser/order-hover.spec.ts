@@ -234,6 +234,11 @@ test.describe("A11Y-55, hovering or focusing a control of the later groups makes
             "aria-expanded",
             "true",
           );
+          // The keyboard pass starts after the pressed button, which keeps focus (COL-41)
+          await expect(
+            button(page, more),
+            "could not check: the pressed button has no focus",
+          ).toBeFocused();
         }
       }
       const root = part(page);

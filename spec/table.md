@@ -6593,7 +6593,9 @@ element's own focus indicator and the skip link (A11Y-46).
   | the column chooser | a press on "Columns" |
   | the column chooser, Code's line of more actions open | a press on "Columns", then on "More actions Code" |
 
-  Stated limit: the chooser's glyph buttons carry a `title` (COL-43), so the browser draws its own tooltip over a
+  The read follows each step after two frames; an appearance delayed past them (a transition delay, a timer) is
+  outside it, as in A11Y-16, and the component's stylesheet has no transition. Stated limit: the chooser's glyph
+  buttons carry a `title` (COL-43), so the browser draws its own tooltip over a
   button the pointer rests on. That tooltip is the user agent's, not content the component adds, and is outside the
   test's reach (it is not in the document). WCAG 2.2's 1.4.13 excepts it: "The visual presentation of the additional
   content is controlled by the user agent and is not modified by the author", with the note "Examples of additional
