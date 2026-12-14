@@ -110,13 +110,28 @@ async function show(
   expect(at, "could not check: not at scroll 0").toEqual([0, 0, 0]);
 }
 
+// Each state in the default view with each example token set and with none (PRD section 4.3), the contrast rule
+// required to pass; the precondition is the set on the page's root
 // @spec("A11Y-06")
 test.describe("A11Y-06, axe finds no serious or critical violation in any state", () => {
-  for (const state of states)
-    test(state.name, async ({ page, browserName }, testInfo) => {
-      await show(page, browserName, "/table.html", state);
-      await axeClean(page, testInfo);
-    });
+  for (const tokens of SETS)
+    for (const state of states)
+      test(`the ${tokens} set: ${state.name}`, async ({
+        page,
+        browserName,
+      }, testInfo) => {
+        await show(page, browserName, "/table.html", state, `tokens=${tokens}`);
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                () => document.documentElement.dataset.theme ?? "none",
+              ),
+            { message: "could not check: not the set's tokens" },
+          )
+          .toBe(tokens);
+        await axeClean(page, testInfo, "color-contrast");
+      });
 });
 
 // The compact view of each set on A11Y-06's page (VIEW-06), the contrast rule required to pass. The alert state draws

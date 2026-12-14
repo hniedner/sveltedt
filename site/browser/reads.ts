@@ -41,10 +41,11 @@ export const visibleNow = (page: Page) =>
   });
 
 // Runs axe on the page. Pass: no serious or critical violation, and a rule passed on a node inside the component, an
-// element matching `within` (a mustPass rule too, when named). Finding: the violations, printed with their rule ids.
-// Could not check: no such pass. Incomplete items are attached for manual review and never count as a pass. The guard
-// is weak by design: the node inside `within` may be a heading or the status node, not the table itself; a test that
-// needs a rule to have passed on a given control reads `results.passes` itself
+// element matching `within` (a mustPass rule too, when named). Finding: the violations, printed with their rule ids,
+// checked first, so a rule that fails on every node inside reads as its violation. Could not check: no such pass.
+// Incomplete items are attached for manual review and never count as a pass. The guard is weak by design: the node
+// inside `within` may be a heading or the status node, not the table itself; a test that needs a rule to have passed
+// on a given control reads `results.passes` itself
 export async function axeClean(
   page: Page,
   testInfo: TestInfo,
@@ -69,6 +70,11 @@ export async function axeClean(
       ] as const,
     );
   expect(
+    results.violations
+      .filter((v) => v.impact === "serious" || v.impact === "critical")
+      .map((v) => `${v.id} (${v.impact})`),
+  ).toEqual([]);
+  expect(
     await passedInside(),
     `could not check: axe passed nothing inside ${within}`,
   ).toBe(true);
@@ -77,11 +83,6 @@ export async function axeClean(
       await passedInside(mustPass),
       `could not check: ${mustPass} passed nothing inside ${within}`,
     ).toBe(true);
-  expect(
-    results.violations
-      .filter((v) => v.impact === "serious" || v.impact === "critical")
-      .map((v) => `${v.id} (${v.impact})`),
-  ).toEqual([]);
   return results;
 }
 
