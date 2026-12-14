@@ -4,6 +4,7 @@
 // and site/full.html (Name sticky, FULL-05). "Held" is a still pointer 25 px inside a zone's outer line, at the header
 // row's middle, after a move through the middle of the scroller, so the zones are armed. Every wait is on the scroll
 // position, never on time; "stays" is an equal position over 10 frames.
+import { writeFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixture.ts";
 import {
   beginDrag,
@@ -105,14 +106,94 @@ async function holdIn(
 }
 
 // The scroller reaches `want` (its end, or 0) while the pointer is held, within 1 px: Chromium's RTL region stops at
-// -563 where scrollWidth - clientWidth is 564 (MEASURED 2026-12-11, ?many=20), a fractional range read in whole pixels
+// -563 where scrollWidth - clientWidth is 564 (MEASURED 2026-12-11, ?many=20), a fractional range read in whole pixels.
+// A miss writes the page's state to col47-state.json in the test's output folder, which CI uploads (#967, below)
 async function expectReaches(page: Page, scroller: Scroller, want: number) {
-  await expect
-    .poll(async () => Math.abs((await position(page, scroller)) - want), {
-      message: `the ${scroller} did not scroll to ${want}`,
-      timeout: 15_000,
-    })
-    .toBeLessThanOrEqual(1);
+  try {
+    await expect
+      .poll(async () => Math.abs((await position(page, scroller)) - want), {
+        message: `the ${scroller} did not scroll to ${want}`,
+        timeout: 15_000,
+      })
+      .toBeLessThanOrEqual(1);
+  } catch (error) {
+    const path = test.info().outputPath("col47-state.json");
+    writeFileSync(path, JSON.stringify(await stateOf(page, scroller), null, 1));
+    await test.info().attach("col47-state", { path });
+    throw error;
+  }
+}
+
+// #967: the edge scroll stopped short of 0 once under load and did not stop in 15 instrumented full runs. Every row's
+// page keeps its last pointer event and its last 40 scroll and pointer events (passive listeners, read only by
+// `stateOf`), and a missed `expectReaches` writes the state, so the next failure names its cause (the key is on #967):
+// no "sdt-dragged" mark, the drag ended; the last pointer point outside the band the rects give, the zone let go of
+// it; the mark held and the pointer in a zone, a scroll step that moved nothing stopped the loop
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const events: unknown[] = [];
+    const store = { events, pointer: null as unknown[] | null };
+    const keep = (entry: unknown[]) => {
+      events.push([Math.round(performance.now()), ...entry]);
+      if (events.length > 40) events.shift();
+      if (entry[0] !== "scroll") store.pointer = events.at(-1) as unknown[];
+    };
+    Object.assign(window, { __col47: store });
+    addEventListener(
+      "scroll",
+      (event) => {
+        const el = event.target;
+        keep(
+          el instanceof HTMLElement
+            ? ["scroll", el.getAttribute("role") ?? el.tagName, el.scrollLeft]
+            : ["scroll", "document", scrollX],
+        );
+      },
+      { capture: true, passive: true },
+    );
+    for (const type of [
+      "pointerdown",
+      "pointermove",
+      "pointerup",
+      "pointercancel",
+      "lostpointercapture",
+    ])
+      addEventListener(
+        type,
+        (event) => {
+          const { clientX, clientY } = event as PointerEvent;
+          keep([type, clientX, clientY]);
+        },
+        { capture: true, passive: true },
+      );
+  });
+});
+// The state `expectReaches` attaches on a miss: the scroller's position and end, the header marks, the boxes the band
+// is made of (the region, the table, the sticky header cells, in viewport pixels), the focused element and the events
+async function stateOf(page: Page, scroller: Scroller) {
+  return {
+    scroller,
+    position: await position(page, scroller),
+    furthest: await furthest(page, scroller),
+    marks: await marks(page),
+    viewport: page.viewportSize(),
+    ...(await page.evaluate(() => {
+      const rect = (el: Element | null) => {
+        if (el === null) return null;
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return { left, right, top, bottom };
+      };
+      return {
+        region: rect(document.querySelector('[role="region"]')),
+        table: rect(document.querySelector("table")),
+        sticky: [...document.querySelectorAll("thead .sdt-sticky")].map(
+          (cell) => [cell.getAttribute("aria-label"), rect(cell)],
+        ),
+        active: document.activeElement?.outerHTML.slice(0, 160),
+        ...(window as unknown as { __col47?: object }).__col47,
+      };
+    })),
+  };
 }
 // The scroller has moved off `from` and is not at `end` yet: the guard of a "stays" row, so a row that then reads
 // "stays" is not a row whose scroll never ran or had already stopped at the end
