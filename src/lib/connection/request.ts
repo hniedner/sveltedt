@@ -14,8 +14,8 @@ const nameOf = (column: ConnectionColumn): string => column.name ?? "";
 // The index of the first map entry serving `id`, -1 when none does; an entry without an `id` is served by none
 export const servedIndex = (
   columns: readonly ConnectionColumn[],
-  id: string | undefined,
-): number => (id === undefined ? -1 : columns.findIndex((c) => c.id === id));
+  id: string,
+): number => columns.findIndex((c) => c.id === id);
 
 // The id as a refusal names it (CONN-58), the rule of local/query.ts's `named`, which can import nothing (LOCAL-07):
 // past 64 UTF-16 units by its length, else JSON's text with each Cc, Cf, Zl and Zp character escaped unit by unit

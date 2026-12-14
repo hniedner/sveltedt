@@ -93,7 +93,9 @@ const isFilterState = (state: unknown): boolean =>
   isObject(state) &&
   (state["kind"] === "text"
     ? typeof state["text"] === "string"
-    : state["kind"] === "categorical" && isTexts(state["selected"]));
+    : // Survives Stryker with the kind's check made true, equivalent: hold's copyState gives a state of any other kind
+      // no `selected`, which isTexts refuses
+      state["kind"] === "categorical" && isTexts(state["selected"]));
 // A list each of whose places holds a value `test` accepts: a hole is a place too, so a sparse list fails
 const isListOf = (
   values: unknown,
