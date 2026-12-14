@@ -886,7 +886,16 @@ The data table. Its props are {@link DataTableProps}.
   let table = $state<HTMLTableElement | null>(null);
   // The table holds keyboard focus (A11Y-28, A11Y-30): the region draws its ring, as the cells would cover one drawn
   // inside the table and the region would cut one drawn outside (THEME-71)
+  // Stryker disable next-line BooleanLiteral: held in the browser by THEME-71's rows of the region focused while the
+  // table never was (focus-ring-clip.spec.ts: the region scrolled sideways by 200 px; the 600 px view's 30 columns)
   let tableRing = $state(false);
+  // Held in the browser by the rows that hold `sdt-table-ring` (the region's class in the markup below)
+  // Stryker disable next-line BlockStatement: see above
+  function ringOnFocus(event: FocusEvent): void {
+    tableRing = (event.currentTarget as HTMLTableElement).matches(
+      ":focus-visible",
+    );
+  }
   // The box and details columns' header cells, pinned at their width while the columns are resizable (SEL-12,
   // CHILD-12)
   let boxHead = $state<HTMLTableCellElement | null>(null);
@@ -1228,6 +1237,9 @@ The data table. Its props are {@link DataTableProps}.
         "sdt-region",
         // Stryker disable next-line StringLiteral: held in the browser by STK-09's rows (sticky.spec.ts)
         flow && "sdt-flow",
+        // Held in the browser by THEME-71's "the table" row (focus-ring-clip.spec.ts) and THEME-70's rows of the
+        // region, the table and the skip link's target (focus-ring.spec.ts)
+        // Stryker disable next-line StringLiteral: see above
         tableRing && "sdt-table-ring",
       ]}
       onscroll={follow}
@@ -1251,10 +1263,11 @@ The data table. Its props are {@link DataTableProps}.
           density === "compact" && "sdt-compact",
         ]}
         aria-busy={busy || status === "loading"}
-        onfocus={(event) =>
-          (tableRing = event.currentTarget.matches(":focus-visible"))}
+        onfocus={ringOnFocus}
         onblur={(event) => {
           event.currentTarget.removeAttribute("tabindex");
+          // Held in the browser by THEME-71's "the table" row (focus-ring-clip.spec.ts)
+          // Stryker disable next-line BooleanLiteral: see above
           tableRing = false;
         }}
       >

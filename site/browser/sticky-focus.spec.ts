@@ -328,6 +328,23 @@ async function walk(
   });
 }
 
+// The page of `query` with "Note Row 020" half under Code, then a mouse click on its visible half: the field, focused
+async function clickField(page: Page, query: string): Promise<Locator> {
+  await start(page, query);
+  const field = page.getByRole("textbox", { name: "Note Row 020" });
+  await halfUnderCode(page, field);
+  const [box, end] = await Promise.all([
+    field.boundingBox(),
+    code(page).boundingBox(),
+  ]);
+  if (!box || !end) throw new Error("could not check: no box");
+  const right = end.x + end.width;
+  await page.mouse.click((right + box.x + box.width) / 2, box.y + 5);
+  await expect(field).toBeFocused();
+  await frames(page);
+  return field;
+}
+
 // @spec("STK-08")
 test.describe("STK-08, a control that receives keyboard focus is not left hidden by the bar, the stuck header or a sticky column", () => {
   test.describe.configure({ timeout: 120_000 });
@@ -813,19 +830,60 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
     test("a text field half under Code: a mouse click on its visible half focuses it and puts its inline start within 1 px of Code's end", async ({
       page,
     }) => {
-      await start(page, `${BAR}&field`);
-      const field = page.getByRole("textbox", { name: "Note Row 020" });
-      await halfUnderCode(page, field);
-      const [box, end] = await Promise.all([
-        field.boundingBox(),
-        code(page).boundingBox(),
-      ]);
-      if (!box || !end) throw new Error("could not check: no box");
-      const right = end.x + end.width;
-      await page.mouse.click((right + box.x + box.width) / 2, box.y + 5);
-      await expect(field).toBeFocused();
-      await frames(page);
+      const field = await clickField(page, `${BAR}&field`);
       await expectReach(field);
+      await expect
+        .poll(async () => Math.abs(await startGap(field, code(page), "x")))
+        .toBeLessThan(1);
+    });
+
+    // A control 0 by 0 px has a box all the same, and its ring is drawn around it (THEME-71)
+    test("a button 0 by 0 px with a ring, at Code's end: a key press, then that button focused, puts its inline start its outline's reach, within 1 px, past Code's end", async ({
+      page,
+    }) => {
+      await start(page, `${BAR}&zeroSize`);
+      const button = page.getByRole("button", { name: "Mark Row 020" });
+      expect(
+        await button.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return [box.width, box.height];
+        }),
+        "could not check: the button is not 0 by 0",
+      ).toEqual([0, 0]);
+      // At least 1 px under Code (whole px: WebKit drops a fraction of scrollBy): the button's ring, not yet drawn,
+      // would lie under Code too
+      await button.evaluate((element) => {
+        const at = element.getBoundingClientRect();
+        const end = document
+          .querySelectorAll("thead th")[2]
+          .getBoundingClientRect();
+        window.scrollBy({
+          left: Math.ceil(at.left - (end.right - 1)),
+          top: at.top - innerHeight / 2,
+        });
+      });
+      await expect
+        .poll(async () => startGap(button, code(page), "x"))
+        .toBeLessThan(-0.5);
+      await keyFocus(page, button);
+      await expectReach(button);
+      await expect
+        .poll(async () => Math.abs(await startGap(button, code(page), "x")))
+        .toBeLessThan(1);
+    });
+
+    // An outline the application turns off reaches nothing, though the browsers still report its width
+    test("the same text field with the application's outline: none: a mouse click puts its inline start, with no reach, within 1 px of Code's end", async ({
+      page,
+    }) => {
+      const field = await clickField(page, `${BAR}&field&bareField`);
+      expect(
+        await field.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return [style.outlineStyle, parseFloat(style.outlineWidth) > 0];
+        }),
+        "could not check: no outline width to leave out",
+      ).toEqual(["none", true]);
       await expect
         .poll(async () => Math.abs(await startGap(field, code(page), "x")))
         .toBeLessThan(1);
