@@ -132,8 +132,8 @@ export const queryRefusal = (message: string): QueryRefusal =>
  */
 export function isQueryRefusal(error: unknown): error is QueryRefusal {
   if (typeof error !== "object" || error === null) return false;
-  const { name, message } = error as { name?: unknown; message?: unknown };
-  return name === REFUSAL && typeof message === "string";
+  if ((error as { name?: unknown }).name !== REFUSAL) return false;
+  return typeof (error as { message?: unknown }).message === "string";
 }
 
 // A written query with its defaults filled, read once, or its refusal when it breaks its type, in plain JavaScript or

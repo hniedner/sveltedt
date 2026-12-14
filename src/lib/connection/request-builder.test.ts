@@ -339,6 +339,26 @@ describe("CONN-59", () => {
       { name: "QueryRefusal", message: "m" },
       true,
     ],
+    [
+      "{ name: 'QueryRefusal', message: 5 }",
+      { name: "QueryRefusal", message: 5 },
+      false,
+    ],
+    [
+      "an object inheriting both",
+      Object.create({ name: "QueryRefusal", message: "m" }),
+      true,
+    ],
+    [
+      "another name, with a message that throws when read",
+      {
+        name: "x",
+        get message(): string {
+          throw new Error("read");
+        },
+      },
+      false,
+    ],
   ])("isQueryRefusal(%s), as the query module's", (_label, value, expected) => {
     expect(isQueryRefusal(value)).toBe(expected);
     expect(isLocalRefusal(value)).toBe(expected);
