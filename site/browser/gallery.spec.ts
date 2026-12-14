@@ -199,43 +199,76 @@ test("GAL-06: the gallery's index lists the SvelteDT stylesheet and raises no ax
   await axeClean(page, testInfo, undefined, "main");
 });
 
+// The staff page's states in the order the statement walks them, each reached from the one before: one row per state,
+// so a row runs one axe pass (#975: each pass took about 4.5 s on the macOS WebKit runner, where the walk of all seven
+// in one row reached the 30 s limit)
+const STATES: readonly (readonly [string, (page: Page) => Promise<void>])[] = [
+  [
+    "opened",
+    async (page) => {
+      await expect(firstCells(page)).toHaveText(Array(10).fill("Aiko Ashford"));
+    },
+  ],
+  [
+    "sorted by name, descending",
+    async (page) => {
+      await table(page).getByRole("button", { name: /^Name/ }).click();
+      await expect(
+        table(page).getByRole("columnheader", { name: /Name/ }),
+      ).toHaveAttribute("aria-sort", "descending");
+      // Settled: a page of rows is drawn (loading leaves the body empty, where a negated text check passes at once),
+      // and they are the descending ones, not the first page by name
+      await expect(table(page).locator("tbody tr")).toHaveCount(10);
+      await expect(firstCells(page).first()).not.toHaveText("Aiko Ashford");
+    },
+  ],
+  [
+    "searched for Tokyo",
+    async (page) => {
+      await page
+        .getByRole("searchbox", { name: "Search", exact: true })
+        .fill("Tokyo");
+      await expect(
+        table(page).locator("tbody tr").filter({ hasNotText: "Tokyo" }),
+      ).toHaveCount(0);
+      // Settled: a full page of found rows, counted out of fewer than all 50,000
+      await expect(table(page).locator("tbody tr")).toHaveCount(10);
+      await expect(pager(page)).not.toContainText("of 50,000 rows");
+    },
+  ],
+  [
+    "on the next page",
+    async (page) => {
+      await pager(page).getByRole("button", { name: "Next page" }).click();
+      await expect(pager(page)).toContainText("Showing 11 to 20 of");
+    },
+  ],
+  ...TABS.map(
+    (name) =>
+      [
+        `with the ${name} tab`,
+        async (page: Page) => {
+          await tab(page, name).click();
+          await expect(tab(page, name)).toHaveAttribute(
+            "aria-selected",
+            "true",
+          );
+        },
+      ] as const,
+  ),
+];
+
 // @spec("GAL-06")
-test("GAL-06: the staff page raises no axe violation, opened, sorted, searched, paged and with each tab", async ({
-  page,
-}, testInfo) => {
-  await open(page, STAFF);
-  await expect(firstCells(page)).toHaveText(Array(10).fill("Aiko Ashford"));
-  await axeClean(page, testInfo);
-  await table(page).getByRole("button", { name: /^Name/ }).click();
-  await expect(
-    table(page).getByRole("columnheader", { name: /Name/ }),
-  ).toHaveAttribute("aria-sort", "descending");
-  // Settled: a page of rows is drawn (loading leaves the body empty, where a negated text check passes at once), and
-  // they are the descending ones, not the first page by name
-  await expect(table(page).locator("tbody tr")).toHaveCount(10);
-  await expect(firstCells(page).first()).not.toHaveText("Aiko Ashford");
-  await axeClean(page, testInfo);
-  await page
-    .getByRole("searchbox", { name: "Search", exact: true })
-    .fill("Tokyo");
-  await expect(
-    table(page).locator("tbody tr").filter({ hasNotText: "Tokyo" }),
-  ).toHaveCount(0);
-  // Settled: a full page of found rows, counted out of fewer than all 50,000
-  await expect(table(page).locator("tbody tr")).toHaveCount(10);
-  await expect(pager(page)).not.toContainText("of 50,000 rows");
-  await axeClean(page, testInfo);
-  await pager(page).getByRole("button", { name: "Next page" }).click();
-  await expect(pager(page)).toContainText("Showing 11 to 20 of");
-  await axeClean(page, testInfo);
-  for (const name of TABS) {
-    await tab(page, name).click();
-    await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
+for (const [index, [state]] of STATES.entries())
+  test(`GAL-06: the staff page raises no axe violation, ${state}`, async ({
+    page,
+  }, testInfo) => {
+    await open(page, STAFF);
+    for (const [, reach] of STATES.slice(0, index + 1)) await reach(page);
     await axeClean(page, testInfo);
-  }
-  // Nor did any of it break the strict policy (POL-04 checks the page as loaded only)
-  expect(await listOf(page)).toEqual([]);
-});
+    // Nor did reaching it break the strict policy (POL-04 checks the page as loaded only)
+    expect(await listOf(page)).toEqual([]);
+  });
 
 // @spec("GAL-27")
 test("GAL-27: each example page shows the way back before its heading", async ({
