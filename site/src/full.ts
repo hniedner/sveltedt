@@ -7,7 +7,8 @@ import { directionOf, tokensOf, variant } from "./views.ts";
 
 // The full page's views by URL (spec/site.md FULL-03, FULL-04, FULL-08): the token set, the variants and the density
 // as the list page reads them; `dir` and `rows` take only `rtl` and `none` (the table is given no rows), any other
-// value is shown instead of the table; `pageSize` and `page`, numbers, reach the source and the pager unchecked
+// value is shown instead of the table; `pageSize` and `page`, numbers, reach the source and the pager unchecked;
+// `stickyHeader`, with any value or none, turns the table's sticky header on (FULL-16)
 const params = new URLSearchParams(location.search);
 // The spacing view (FULL-09): the spacing stylesheet, a file of the build that the import links from the page's origin,
 // before the table is mounted
@@ -41,5 +42,6 @@ mount(FullPage, {
                 empty: rows === "none",
                 pageSize: number("pageSize"),
                 page: number("page"),
+                stickyHeader: params.has("stickyHeader"),
               },
 });
