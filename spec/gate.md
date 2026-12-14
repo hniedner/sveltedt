@@ -171,8 +171,8 @@ mutation rule and synthetic data only, citing only files in the repository.
 **GATE-14** A browser spec under `site/browser/` MUST read the browser's state only through a web-first assertion or
 `expect.poll`, never by `expect(await read())`; ESLint refuses an `await` inside the arguments of `expect(...)` or
 `expect.soft(...)` or of the matcher call after it (`.toBe(await read())`, after `.not`, `.resolves` or `.rejects` too),
-other than inside a function there, except in the files `UNMIGRATED` of `eslint.config.mjs` lists: at most the 67 it
-began with, each once and each still holding such a read.
+other than inside a function there, except in the files `UNMIGRATED` of `eslint.config.mjs` maps to their count of
+such reads: at most the 67 files it began with, each once, each count equal to the reads the file holds.
 Playwright's own lint rules (eslint-plugin-playwright, the list of `scripts/lint-bans.test.ts`) MUST be errors in
 every browser file, and no other of its rules on; `site/browser/exempt.ts` alone turns off the forced action and the
 fixed wait, makes each once, and is used only by the files and as often as that test lists.
@@ -180,8 +180,9 @@ fixed wait, makes each once, and is used only by the files and as often as that 
   form, `expect((await box()).y)`, `expect(Math.abs((await gaps()).end))`, `.not`, `expect.soft(await ...)` and
   `expect(wide).toBe(await width())` are findings; `await
   expect.poll(() => scrolls(page))`, `await expect(locator).toBeVisible()`, `await expect(promise).resolves` and an
-  `await` in `expect(async () => ...).toPass()` stay clean; a listed file that holds no read, a file listed twice and a
-  68th file fail the list.
+  `await` in `expect(async () => ...).toPass()` stay clean; a listed file holding one read more
+  or one fewer than its count, a listed file that holds none and a 68th file fail the map, and ESLint's `no-dupe-keys`
+  refuses a file listed twice.
 - Reason: a one-shot read runs right after an input and fails when an engine settles late, as the skip link's scroll
   did in Linux WebKit (#951); Playwright's guidance is the retrying assertion. A read assigned first and asserted
   later, an alias of `expect`, and an `await` in a function inside an `expect` with no `.toPass()` are held by review.
