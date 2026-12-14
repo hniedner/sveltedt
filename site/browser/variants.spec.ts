@@ -173,7 +173,13 @@ test.describe("THEME-63", () => {
       await hoverRow(page, over);
       const expected = pattern(FIRST_PAGE, s);
       expected[over] = [s[shows]];
-      await expect.poll(() => backgrounds(page)).toEqual(expected);
+      // Without hover the rows stay as they were: one read, after the pointer is over the row
+      if (shows === "hover")
+        await expect.poll(() => backgrounds(page)).toEqual(expected);
+      else
+        await expect(readOnce(() => backgrounds(page))).resolves.toEqual(
+          expected,
+        );
     });
   test("/table.html (three columns, no token), the pointer over r2's last cell: each cell of r2 shows the hover surface; over a header cell: no body row does, the header keeps its background", async ({
     page,

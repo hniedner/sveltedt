@@ -6,6 +6,7 @@ import { pressMore } from "./columns-page.ts";
 import { contrast as ratio } from "../../scripts/contrast.ts";
 import { channels, computed, STRIPE } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
+import { readOnce } from "./exempt.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
 const PACKAGE_SHEET = "/sdt/styles.css";
@@ -127,11 +128,11 @@ test.describe("THEME-11", () => {
     await expect
       .poll(() => cells.nth(0).evaluate((td) => td.matches(":hover")))
       .toBe(true);
-    await expect
-      .poll(async () =>
+    await expect(
+      readOnce(async () =>
         (await cellBackgrounds(page, "Orders table")).slice(0, 2),
-      )
-      .toEqual([MARK, MARK]);
+      ),
+    ).resolves.toEqual([MARK, MARK]);
     await cells.nth(3).hover();
     const hover = await computed(
       page,
