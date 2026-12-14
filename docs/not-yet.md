@@ -8,10 +8,6 @@ list (a feature tested in part is listed by hand).
 
 Planned, in this order:
 
-- **Non-text contrast on the selected and sorted-column surfaces in the browser** (PRD-A12, [#922]): the unit check
-  over the example tokens' pairs is done; the browser check of computed colours is traced for the surface, the stripe
-  and the hover surface only. SvelteDT claims that axe finds no serious or critical violation in Chromium,
-  Firefox and WebKit, not that every WCAG 2.2 AA criterion is proved.
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#749], [#750], [#751], [#752], [#753], [#754]):
   NVDA runs the first part of the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in the Windows
   workflow (Firefox, until the last milestone before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is
@@ -33,9 +29,9 @@ Not yet scheduled:
 - **The full page's last duty** (PRD-W6, [#933]): the full page has selection with a Shift range worked out by the
   page, the column chooser, reordering, resizing, a sticky leading column, child rows, a `rowClass` and a `cellClass`
   rule, a footer row and the `criteria` and actions snippets; a link and a menu in a cell snippet are not on it yet.
-- **An accessibility statement** (PRD-D3, [#935]): no document states the claim, the criteria proved so far, what
-  the application must supply, the policy allowance for SvelteKit's route announcer and the known limits in one
-  place; they are spread over the [product requirements](PRD.md), the README and the [styling guide](styling.md).
+- **Two manual reviews in the release record** (PRD section 4.3, [#961]): the review of the default words for WCAG
+  1.3.3 and the review of axe's undecidable (incomplete) items are not recorded in a release yet; the
+  [accessibility statement](accessibility.md) lists each criterion's proof and what is missing.
 
 After the 1.0 release (placed there in [#611]):
 
@@ -68,6 +64,5 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#753]: https://github.com/hniedner/sveltedt/issues/753
 [#754]: https://github.com/hniedner/sveltedt/issues/754
 [#760]: https://github.com/hniedner/sveltedt/issues/760
-[#922]: https://github.com/hniedner/sveltedt/issues/922
 [#933]: https://github.com/hniedner/sveltedt/issues/933
-[#935]: https://github.com/hniedner/sveltedt/issues/935
+[#961]: https://github.com/hniedner/sveltedt/issues/961

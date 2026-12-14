@@ -1,0 +1,163 @@
+# Accessibility statement
+
+What SvelteDT claims for accessibility, the conditions the claim holds under, how far each WCAG 2.2 AA criterion is
+proved today, what your application must supply, the one policy allowance SvelteKit needs, and the known limits. The
+ids name requirements of the [product requirements](PRD.md) and statements of the specs:
+[the component spec](../spec/table.md), [the test site spec](../spec/site.md),
+[the package spec](../spec/package.md) and [the release spec](../spec/release.md). Each statement is proved by the test
+that names it.
+
+## The claim
+
+SvelteDT aims to meet every applicable WCAG 2.2 A and AA criterion (PRD-A1). What is proved today: axe finds no serious
+or critical violation in Chromium, Firefox and WebKit in every state the tests open, and the criteria below are proved
+by the statements named for them. That is not yet proof of every criterion: the rows marked "in part" or "not yet"
+say what is missing. AAA criteria are not claimed.
+
+The claim holds for the component with its shipped stylesheet, with each of its variants (`striped`, `hover`,
+`cellBorders`, `orderColumn`) and `density="compact"`, with the example token set in light and dark, and with no tokens at all. It
+does not cover token values, classes or styles your application supplies: a colour you set is yours to check, and the
+[styling guide](styling.md) lists each token's contrast pairs to check it against.
+
+## WCAG 2.2 AA, criterion by criterion
+
+The proof path of each criterion is PRD section 4.3. "Proved" means every part of the criterion that section names
+has a statement and its passing test; "in part" names what is missing and the issue that holds it.
+
+| Criterion                                          | State today | Proved by                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1.1 Non-text content                             | Proved      | Marks hidden from assistive technology (SORT-05, SORT-13, PAGE-11, COL-13, STATE-11); icon-only buttons named (COL-43); axe (A11Y-06)                                                                                                                                      |
+| 1.3.1 Info and relationships                       | In part     | Native table, caption, header scope, row headers and region (A11Y-01, A11Y-02, A11Y-09, A11Y-13, THEME-67); axe (A11Y-06). Screen readers: see the last section; `aria-sort` heard through table navigation is not in the task script yet ([#752])                         |
+| 1.3.2 Meaningful sequence                          | Proved      | DOM order is reading order, right-to-left included (A11Y-10, I18N-02)                                                                                                                                                                                                      |
+| 1.3.3 Sensory characteristics                      | Not yet     | The manual review of the default words is not recorded in a release yet ([#961])                                                                                                                                                                                           |
+| 1.4.1 Use of colour                                | Proved      | The current page, sort, selection and errors carry text or attributes (PAGE-04, A11Y-03, SORT-05, FILT-15, FILT-48)                                                                                                                                                        |
+| 1.4.3 Contrast (minimum)                           | Proved      | The example tokens' pairs (THEME-17 over THEME-33's list); axe in both variant views with the light, dark and no-token sets (A11Y-06, THEME-44); the search placeholder (THEME-66). axe's undecidable (incomplete) items are not reviewed in a release record yet ([#961]) |
+| 1.4.4 Resize text                                  | Proved      | 200 % zoom view, each dialog open in turn (A11Y-40, A11Y-49)                                                                                                                                                                                                               |
+| 1.4.10 Reflow                                      | Proved      | 320 CSS px view, each dialog open in turn; the page is not widened (A11Y-41, A11Y-49, A11Y-52)                                                                                                                                                                             |
+| 1.4.11 Non-text contrast                           | In part     | Token pairs (THEME-17); computed colours of surfaces, marks, the details button and the focus ring in every view (THEME-41, THEME-64, THEME-69, THEME-70, THEME-71). Two limits remain, under [Known limits](#known-limits); cell borders are not claimed                  |
+| 1.4.12 Text spacing                                | Proved      | The WCAG spacing values, asserted on a cell before the check (A11Y-42, A11Y-49)                                                                                                                                                                                            |
+| 1.4.13 Content on hover or focus                   | Proved      | Nothing appears on hover or focus but the focus indicator and the skip link (A11Y-16, SORT-18, PAGE-28, A11Y-46)                                                                                                                                                           |
+| 2.1.1 Keyboard, 2.1.2 No keyboard trap             | Proved      | Every function by keyboard (PRD-A3's statements, among them A11Y-08 and COL-22); Tab leaves an open dialog (FILT-20)                                                                                                                                                       |
+| 2.1.4 Character key shortcuts                      | Proved      | A printable key acts only in a focused text field (A11Y-43)                                                                                                                                                                                                                |
+| 2.2.2 Pause, stop, hide                            | Proved      | The progress indicator stops after 5 seconds, and does not move under reduced motion (STATE-13, STATE-14)                                                                                                                                                                  |
+| 2.4.3 Focus order, 2.4.6 Headings and labels       | Proved      | Tab follows reading order (A11Y-10, A11Y-36); names unique within the component (A11Y-44); "Cancel" and "Try again" take no focus (A11Y-27, A11Y-29)                                                                                                                       |
+| 2.4.7 Focus visible                                | Proved      | Every control and the region, also under the pointer and in the compact view (A11Y-07, A11Y-45, THEME-43, THEME-70)                                                                                                                                                        |
+| 2.4.11 Focus not obscured (minimum)                | Proved      | A focused control is scrolled clear of your bar, the stuck header and sticky columns (STK-08)                                                                                                                                                                              |
+| 2.5.1 Pointer gestures, 2.5.7 Dragging movements   | Proved      | Every drag has buttons and keys (COL-08, COL-32, COL-22)                                                                                                                                                                                                                   |
+| 2.5.2 Pointer cancellation                         | Proved      | Buttons act on release; Escape or a cancelled pointer ends a drag with nothing emitted (A11Y-18, COL-16, COL-31, COL-51)                                                                                                                                                   |
+| 2.5.3 Label in name                                | Proved      | Visible words inside the names (SORT-09, PAGE-24, FILT-08)                                                                                                                                                                                                                 |
+| 2.5.8 Target size (minimum)                        | Proved      | 24 by 24 CSS px at both densities, spacing not relied on (A11Y-39, THEME-22)                                                                                                                                                                                               |
+| 3.2.1 On focus, 3.2.2 On input                     | Proved      | Focus and typing change no context (A11Y-27, A11Y-29, FILT-67)                                                                                                                                                                                                             |
+| 3.3.1 Error identification, 3.3.3 Error suggestion | In part     | `aria-invalid` and an error text that says what to change (FILT-15, FILT-48). Screen readers: a filter's alert is not in the task script yet ([#754])                                                                                                                      |
+| 3.3.2 Labels or instructions                       | Proved      | Fields named; a refused text described (FILT-15, FILT-71, PAGE-24)                                                                                                                                                                                                         |
+| 4.1.2 Name, role, value                            | In part     | The table pattern, not a grid (A11Y-04); axe (A11Y-06). Screen readers: see the last section                                                                                                                                                                               |
+| 4.1.3 Status messages                              | In part     | Every message of PRD-A4 (A11Y-05, A11Y-14, A11Y-20, A11Y-22, COL-12, COL-46, FILT-64). Screen readers: loading, selection and a column move are not in the task script yet ([#749], [#750], [#751])                                                                        |
+| Forced colours (PRD-A8, not a WCAG criterion)      | In part     | Chromium's emulation (A11Y-11); Firefox, Chrome and Edge under a real Windows contrast theme in CI. WebKit: see [Known limits](#known-limits)                                                                                                                              |
+
+Not applicable at component level (PRD section 4.3): 1.2 (no media), 1.3.4 (a component cannot lock orientation),
+1.3.5 (filter fields collect no personal data), 1.4.2, 1.4.5, 2.2.1 and 2.3 (no audio, images of text, time limits or
+flashes), 2.5.4 (no motion actuation), 2.4.4 (links are your snippets), 3.3.4, 3.3.7 and 3.3.8 (no submissions or
+authentication). 2.4.1, 2.4.2, 2.4.5, 3.1, 3.2.3, 3.2.4 and 3.2.6 belong to the page, so they are yours.
+
+## What your application supplies
+
+- **A caption and names.** `caption` names the table; an empty one shows the alert for invalid input instead of the
+  table. `regionLabel` names the scrolling region: give it the caption's text unless the page has a reason to differ
+  (the [README](../README.md#quick-start) says why). Column labels must be unique. Every name you give is yours to make
+  unique and meaningful: `selection.name`, `detailName`, `Pagination`'s `label` and the controls in your snippets. The
+  component checks the uniqueness only of the names it gives itself (A11Y-44).
+- **`stickyTop` equal to your app bar.** With `stickyHeader`, pass the height of your fixed top bar in CSS px, so the
+  header sticks below it and a focused control is scrolled clear of it (STK-08).
+- **The layout duty of the sticky header** (design D of PRD section 5.1). With `stickyHeader`, no ancestor of the table
+  may set `overflow` other than `visible` or `clip`, or the header cannot stick; a development build warns in the
+  console naming that ancestor (STK-10). No fixed bar may sit at the inline start (the left in a left-to-right page):
+  sticky columns stick to the viewport's inline start, and the focus scroll counts only your top bar. A wide table
+  scrolls the page sideways, so give it a container that can grow.
+- **No inline `style` in your page shell.** Under the strict policy a `style` attribute raises a report. SvelteKit's
+  default `src/app.html` wraps the body in `<div style="display: contents">`; the
+  [consumer project](../consumer/src/app.html) has no wrapper and puts `%sveltekit.body%` directly in `body`. If you
+  want a wrapper, give it a class and set `display: contents` in your stylesheet. CON-03 holds the consumer's server
+  HTML free of `style` attributes, and turns red when the default wrapper is kept.
+- **The page's own criteria**: the page title, its language, headings, a skip link to the main content, consistent
+  navigation, and the contrast of everything outside the table.
+
+## The route announcer's policy allowance
+
+The component itself needs no allowance: it runs under `default-src 'self'; script-src 'self'; style-src 'self'`
+(PRD section 4.4). SvelteKit does not: after hydration its route announcer, `#svelte-announcer`, carries a `style`
+attribute, which raises one `style-src-attr` violation on each first load of a page, and none on a client-side
+navigation (PRD-W8, measured in Chromium, Firefox and WebKit on SvelteKit 2.21.1 and 3.2.0). The allowance is your
+application's, for that upstream defect ([sveltejs/kit#11747]). The consumer project's
+[`vite.config.js`](../consumer/plain/vite.config.js) adds it to SvelteKit's `csp` option:
+
+```js
+"style-src-attr": [
+  "unsafe-hashes",
+  "sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=",
+  "report-sample",
+],
+```
+
+- `'unsafe-hashes'` lets a hash allow a `style` attribute, which a hash alone does not.
+- The hash allows only the announcer's exact style, so any other `style` attribute is still blocked (CON-04, CON-07).
+- `'report-sample'` makes a blocked style's report carry its first characters, which helps find it. It is a help,
+  not a proof: measured on 2026-12-14 with a `style="color: red; margin: 0"` blocked under this allowance, the
+  violation event's `sample` held `color: red; margin: 0` in Playwright's Chromium 159 and Firefox 159 and was empty
+  in its WebKit 27.2 on macOS; without `'report-sample'` it was empty in all three.
+
+**Computing the hash.** It is the base64 SHA-256 of the announcer's `style` value, without the quotes. In SvelteKit
+3.4.1, the version the consumer project pins, the announcer is in `src/runtime/components/root.svelte` of the
+`@sveltejs/kit` package; from your app's folder:
+
+```sh
+grep -o 'style="[^"]*"' node_modules/@sveltejs/kit/src/runtime/components/root.svelte \
+  | sed 's/^style="//; s/"$//' | tr -d '\n' | openssl dgst -sha256 -binary | base64
+```
+
+In SvelteKit 3.4.1 this prints `S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=` (measured 2026-12-14). Another version
+may keep the announcer in another file: search the package for `svelte-announcer`.
+
+**When it is re-checked.** The consumer project's browser tests run in CI on every pull request, Dependabot's weekly
+update of the consumer's SvelteKit included (Svelte stays at the package's peer floor). If SvelteKit changes the
+announcer's style, the hash no longer matches and CON-07 turns red on a first load with a `style-src-attr` entry;
+recompute the hash as above. That message does not name this document.
+
+**When it is removed.** A control run builds the plain app without the allowance and expects exactly one
+`style-src-attr` violation on a first load and none after a client-side navigation (CON-30). When SvelteKit's announcer
+no longer needs an inline style, the first load raises none and the run fails with "the allowance is no longer needed:
+remove it (PRD-D3, sveltejs/kit#11747)"; then remove the entry from your policy.
+
+## Known limits
+
+- **The browser floor.** SvelteDT supports Chrome and Edge 114 or later, Firefox 128 or later and Safari 17 or later,
+  but the browser tests run only in Playwright's Chromium, Firefox and WebKit at the lockfile's versions, in the
+  stable Google Chrome and in WebKit on macOS. The floor versions are covered by static checks of the JavaScript APIs
+  and the stylesheet only, and WebKit stands for Safari, which Playwright cannot drive
+  ([What SvelteDT does](features.md) gives the details).
+- **Forced colours in WebKit.** Nothing proves forced colours in WebKit: macOS has no forced-colours setting
+  (inferred), so there is nothing to render them with.
+- **Non-text contrast.** The row selection box is the browser's own checkbox; its contrast was measured by hand, not by
+  a test (THEME-33). A region flush with the edge of the viewport, or of an ancestor that clips its overflow, has that
+  side of its focus ring cut there (THEME-71); keep some space around the table. Cell borders are not claimed under
+  1.4.11: they carry no information, and the default draws none.
+- **Your tokens and classes.** The claim does not cover colours, classes or styles your application supplies.
+
+## Screen readers: the latest record
+
+NVDA reads the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in CI, and a release is
+published only after those runs passed on its commit (PRD-A5). Each release's notes end with a "Screen readers"
+section naming the reader runs, their versions and the rows not run (REL-09); the latest is in the
+[newest release's notes](https://github.com/hniedner/sveltedt/releases/latest). Not done yet: NVDA with Firefox runs
+only on a workflow dispatch until the last milestone before 1.0.0 ([#789]); several tasks are not in the script yet
+([#749] to [#752], [#754]); one filter row is not run while Firefox says "expanded" ([#753]); VoiceOver is not driven in CI;
+no screen reader is run by hand before the 1.0 release.
+
+[#749]: https://github.com/hniedner/sveltedt/issues/749
+[#750]: https://github.com/hniedner/sveltedt/issues/750
+[#751]: https://github.com/hniedner/sveltedt/issues/751
+[#752]: https://github.com/hniedner/sveltedt/issues/752
+[#753]: https://github.com/hniedner/sveltedt/issues/753
+[#754]: https://github.com/hniedner/sveltedt/issues/754
+[#789]: https://github.com/hniedner/sveltedt/issues/789
+[#961]: https://github.com/hniedner/sveltedt/issues/961
+[sveltejs/kit#11747]: https://github.com/sveltejs/kit/issues/11747

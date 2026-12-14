@@ -255,6 +255,8 @@ names the region by its caption, and its update of 5 October 2026 says a focusab
 - [The styling guide](docs/styling.md): import and theme it, with the tokens, their contrast pairs and the public
   classes.
 - [What SvelteDT does](docs/features.md) and [what it does not do yet](docs/not-yet.md).
+- [The accessibility statement](docs/accessibility.md): the claim and its conditions, each WCAG 2.2 AA criterion's
+  proof, what your application supplies, the policy allowance for SvelteKit's route announcer and the known limits.
 - [The product requirements](docs/PRD.md), and [where SvelteDT departs from DataTables](docs/departures.md).
 - [The component spec](spec/table.md): what each part does, sentence by sentence.
 - [The engineering method](docs/engineering/method.md) and [how each check works](docs/engineering/gates.md).
