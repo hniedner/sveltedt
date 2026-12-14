@@ -235,7 +235,7 @@ picomatch entry below.
   aria-disabled control, a wait for an effect that must not come); the files that use them, and how often, are a
   fixed list in `scripts/lint-bans.test.ts`. Left out: `no-conditional-in-test` (an engine limit returns early, data
   rows branch) and `expect-expect` (rows assert through helpers). MIT, one maintainer, published from GitHub Actions
-  with provenance, no install script; it adds globals 17.15.0 (MIT, no install script) beside the existing copy.
+  with provenance, no install script; it adds globals 17.15.0 (MIT, no install script) beside the two existing copies.
   Exit cost: one config block and its tests. Dependabot moves it in the default groups.
 
 ## Component toolchain (build 1a)
