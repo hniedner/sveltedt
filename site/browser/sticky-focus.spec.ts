@@ -7,6 +7,7 @@
 // control after each key.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
+import { readOnce } from "./exempt.ts";
 import { shiftTabKey, tabKey, type TableWindow } from "./reads.ts";
 
 const VIEW = { width: 1280, height: 800 };
@@ -91,9 +92,9 @@ async function keyFocus(
     preventScroll,
   );
   await expect(control).toBeFocused();
-  expect(await control.evaluate((el) => el.matches(":focus-visible"))).toBe(
-    true,
-  );
+  await expect
+    .poll(() => control.evaluate((el) => el.matches(":focus-visible")))
+    .toBe(true);
   await frames(page);
 }
 
@@ -112,10 +113,12 @@ const reachOf = (control: Locator) =>
 
 // A control a row's least distance is about has an outline that reaches past its box, so the row tests the reach
 async function expectReach(control: Locator): Promise<void> {
-  expect(
-    await reachOf(control),
-    "could not check: the control's outline reaches nothing past its box",
-  ).toBeGreaterThan(0);
+  await expect
+    .poll(() => reachOf(control), {
+      message:
+        "could not check: the control's outline reaches nothing past its box",
+    })
+    .toBeGreaterThan(0);
 }
 
 // The control's start side less the end side of `edge`, less its outline's reach: the left less the right (in right
@@ -170,7 +173,9 @@ async function startAbove(
   const by = await startGap(control, edge, "y");
   const { x, y } = await scrolls(page);
   await scrollWindow(page, x, Math.round(y + by + 10));
-  expect(Math.abs((await startGap(control, edge, "y")) + 10)).toBeLessThan(1);
+  await expect
+    .poll(async () => Math.abs((await startGap(control, edge, "y")) + 10))
+    .toBeLessThan(1);
 }
 
 // The window scrolled down 600 px, where the table's own header would be out of view and body rows are in view
@@ -430,7 +435,10 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await page.keyboard.press(tabKey(browserName));
       await expect(link).toBeFocused();
       await frames(page);
-      expect(await scrolls(page)).toEqual({ x: 100, y: 0 });
+      await expect(readOnce(() => scrolls(page))).resolves.toEqual({
+        x: 100,
+        y: 0,
+      });
     });
 
     test("the window scrolled down and sideways so that a Go link lies half under Code: a mouse click on it leaves the scroll position as it is", async ({
@@ -477,7 +485,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       // Chromium and Firefox focus a link on a click; WebKit does not
       if (browserName !== "webkit") await expect(link).toBeFocused();
       await frames(page);
-      expect(await scrolls(page)).toEqual(scrolled);
+      await expect(readOnce(() => scrolls(page))).resolves.toEqual(scrolled);
     });
 
     for (const [kind, query, control, shown] of [
@@ -502,7 +510,10 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         await button.evaluate((element) => (element as HTMLElement).blur());
         await expect(button).not.toBeFocused();
         await keyFocus(page, button);
-        expect(await scrolls(page)).toEqual({ x: 100, y: 300 });
+        await expect(readOnce(() => scrolls(page))).resolves.toEqual({
+          x: 100,
+          y: 300,
+        });
       });
 
     test("the window scrolled 600 px down and 100 px sideways: a key press, then Name's sort button focused, then the box of the row nearest the viewport's middle, leaves the scroll position as it is after each", async ({
@@ -511,7 +522,10 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await start(page, BAR);
       await scrollWindow(page, 100, AWAY);
       await keyFocus(page, page.locator("thead th").nth(1).getByRole("button"));
-      expect(await scrolls(page)).toEqual({ x: 100, y: AWAY });
+      await expect(readOnce(() => scrolls(page))).resolves.toEqual({
+        x: 100,
+        y: AWAY,
+      });
       const name = await page.evaluate(() => {
         const boxes = [...document.querySelectorAll("tbody input")];
         const off = (box: Element) =>
@@ -525,7 +539,10 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         page,
         page.getByRole("checkbox", { name: name ?? "", exact: true }),
       );
-      expect(await scrolls(page)).toEqual({ x: 100, y: AWAY });
+      await expect(readOnce(() => scrolls(page))).resolves.toEqual({
+        x: 100,
+        y: AWAY,
+      });
     });
 
     test("a nested table in row 1's detail, starting 10 px above the stuck header row's end: a key press, its Try again focused, then Enter (focus moves to the nested table) leaves the scroll position as it is", async ({
@@ -538,21 +555,25 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         .locator("table");
       await startAbove(page, inner, header(page));
       // The outer header is stuck at the bar's end
-      expect(
-        await header(page).evaluate((cell) => cell.getBoundingClientRect().top),
-      ).toBeCloseTo(48, 0);
+      await expect
+        .poll(() =>
+          header(page).evaluate((cell) => cell.getBoundingClientRect().top),
+        )
+        .toBeCloseTo(48, 0);
       const retry = page.getByRole("button", { name: "Try again" });
       await keyFocus(page, retry);
       // Still under the header: the focus of Try again moved nothing
-      expect(await startGap(inner, header(page), "y")).toBeLessThan(0);
+      await expect
+        .poll(() => startGap(inner, header(page), "y"))
+        .toBeLessThan(0);
       const before = await scrolls(page);
       await page.keyboard.press("Enter");
       await expect(inner).toBeFocused();
-      expect(await inner.evaluate((el) => el.matches(":focus-visible"))).toBe(
-        true,
-      );
+      await expect
+        .poll(() => inner.evaluate((el) => el.matches(":focus-visible")))
+        .toBe(true);
       await frames(page);
-      expect(await scrolls(page)).toEqual(before);
+      await expect(readOnce(() => scrolls(page))).resolves.toEqual(before);
     });
 
     test("FILT-50's page with stickyHeader and 60 rows, Name hidden with its text filter applied: Enter on its badge (focus moves to the region) leaves the scroll position as it is", async ({
@@ -587,11 +608,11 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await scrollWindow(page, before.x, before.y);
       await page.keyboard.press("Enter");
       await expect(items).toBeFocused();
-      expect(await items.evaluate((el) => el.matches(":focus-visible"))).toBe(
-        true,
-      );
+      await expect
+        .poll(() => items.evaluate((el) => el.matches(":focus-visible")))
+        .toBe(true);
       await frames(page);
-      expect(await scrolls(page)).toEqual(before);
+      await expect(readOnce(() => scrolls(page))).resolves.toEqual(before);
     });
     // A control in no row of the table: the skip link before the region, its target after it. Each, with its outline's
     // reach, starts before the region's inner start, where a band of the region's box would scroll the region back. In
@@ -629,26 +650,30 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         exact: true,
       });
       await expect(skip).toBeFocused();
-      expect(
-        await outOfBand(),
-        "could not check: the skip link lies in the region's band",
-      ).toBe(true);
+      await expect
+        .poll(outOfBand, {
+          message: "could not check: the skip link lies in the region's band",
+        })
+        .toBe(true);
       await frames(page);
-      expect(await sideways()).toBe(100);
+      await expect(readOnce(sideways)).resolves.toBe(100);
       await page.keyboard.press("Enter");
       await expect(skip).not.toBeFocused();
       // Focus the component would act on: keyboard focus, not exempt
-      expect(
-        await page.evaluate(() =>
-          document.activeElement!.matches(":focus-visible"),
-        ),
-      ).toBe(true);
-      expect(
-        await outOfBand(),
-        "could not check: the target lies in the region's band",
-      ).toBe(true);
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            document.activeElement!.matches(":focus-visible"),
+          ),
+        )
+        .toBe(true);
+      await expect
+        .poll(outOfBand, {
+          message: "could not check: the target lies in the region's band",
+        })
+        .toBe(true);
       await frames(page);
-      expect(await sideways()).toBe(100);
+      await expect(readOnce(sideways)).resolves.toBe(100);
     });
     // With nothing sticky the component leaves every focus to the browser, also one that asks for no scroll
     test("nothing sticky, the region at its start: a key press, then Far Row 001 focused with preventScroll, leaves the region's scroll position at 0", async ({
@@ -661,22 +686,26 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
           const room = link.closest(".sdt-region")!.getBoundingClientRect();
           return link.getBoundingClientRect().left - room.right;
         });
-      expect(
-        await out(),
-        "could not check: Far Row 001 is in view",
-      ).toBeGreaterThan(0);
+      await expect
+        .poll(out, { message: "could not check: Far Row 001 is in view" })
+        .toBeGreaterThan(0);
       await page.keyboard.press("Shift");
       await far.evaluate((link: HTMLElement) =>
         link.focus({ preventScroll: true }),
       );
       await expect(far).toBeFocused();
       // Focus the component would act on: keyboard focus, not exempt
-      expect(await far.evaluate((el) => el.matches(":focus-visible"))).toBe(
-        true,
-      );
+      await expect
+        .poll(() => far.evaluate((el) => el.matches(":focus-visible")))
+        .toBe(true);
       await frames(page);
-      expect(await region(page).evaluate((box) => box.scrollLeft)).toBe(0);
-      expect(await scrolls(page)).toEqual({ x: 0, y: 0 });
+      await expect(
+        readOnce(() => region(page).evaluate((box) => box.scrollLeft)),
+      ).resolves.toBe(0);
+      await expect(readOnce(() => scrolls(page))).resolves.toEqual({
+        x: 0,
+        y: 0,
+      });
     });
   });
 
@@ -692,7 +721,9 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         await halfUnderCode(page, link);
         await keyFocus(page, link);
         await expectReach(link);
-        expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
+        await expect
+          .poll(async () => Math.abs(await startGap(link, code(page), "x")))
+          .toBeLessThan(1);
       });
 
     for (const [name, row, query] of [
@@ -713,9 +744,9 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         await startAbove(page, link, header(page));
         await keyFocus(page, link);
         await expectReach(link);
-        expect(Math.abs(await startGap(link, header(page), "y"))).toBeLessThan(
-          1,
-        );
+        await expect
+          .poll(async () => Math.abs(await startGap(link, header(page), "y")))
+          .toBeLessThan(1);
       });
 
     test("no stickyHeader, the table inside an application modal dialog, the region scrolled so that Go Row 001 lies half under Code: a key press, then that link focused, puts its inline start within 1 px of Code's end", async ({
@@ -726,7 +757,9 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await halfUnderCode(page, link, "region");
       await keyFocus(page, link);
       await expectReach(link);
-      expect(Math.abs(await startGap(link, code(page), "x"))).toBeLessThan(1);
+      await expect
+        .poll(async () => Math.abs(await startGap(link, code(page), "x")))
+        .toBeLessThan(1);
     });
 
     // The band in the region is its inner box, placed past the inline start border: it ends at the inner end
@@ -772,9 +805,9 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       // component. WebKit truncates the component's offset to a whole pixel, under 1 px
       await keyFocus(page, link, true);
       await expectReach(link);
-      expect(Math.abs((await gaps()).end + (await reachOf(link)))).toBeLessThan(
-        1,
-      );
+      await expect
+        .poll(async () => Math.abs((await gaps()).end + (await reachOf(link))))
+        .toBeLessThan(1);
     });
 
     test("a text field half under Code: a mouse click on its visible half focuses it and puts its inline start within 1 px of Code's end", async ({
@@ -793,7 +826,9 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await expect(field).toBeFocused();
       await frames(page);
       await expectReach(field);
-      expect(Math.abs(await startGap(field, code(page), "x"))).toBeLessThan(1);
+      await expect
+        .poll(async () => Math.abs(await startGap(field, code(page), "x")))
+        .toBeLessThan(1);
     });
 
     test.describe("the zoom view", () => {
@@ -806,9 +841,11 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         await startAbove(page, link, page.locator(".bar"));
         await keyFocus(page, link);
         await expectReach(link);
-        expect(
-          Math.abs(await startGap(link, page.locator(".bar"), "y")),
-        ).toBeLessThan(1);
+        await expect
+          .poll(async () =>
+            Math.abs(await startGap(link, page.locator(".bar"), "y")),
+          )
+          .toBeLessThan(1);
       });
 
       test("the header is not sticky, a text area 290 px high in row 1 starting below the header in view and ending past the viewport: a key press, then that text area focused, puts its block end, past its outline's reach, within 1 px of the viewport's end", async ({
@@ -854,9 +891,11 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         ).toBeGreaterThanOrEqual(at.bottom + reach);
         await keyFocus(page, area);
         await expectReach(area);
-        expect(
-          Math.abs((await ends()).bottom + (await reachOf(area))),
-        ).toBeLessThan(1);
+        await expect
+          .poll(async () =>
+            Math.abs((await ends()).bottom + (await reachOf(area))),
+          )
+          .toBeLessThan(1);
       });
     });
   });

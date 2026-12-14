@@ -676,7 +676,7 @@ failed notice is the exception, which adds a line of its own.
   | Steps | Read at |
   |---|---|
   | mounted with `status 'loading'` | 500 ms, 1000 ms, 6000 ms |
-  | mounted with `status 'ready'` and 25 rows; at 100 ms `busy true`; at 7100 ms `busy false` | 100 ms, 1100 ms, 6100 ms, 7100 ms |
+  | mounted with `status 'ready'` and 25 rows; at 100 ms `busy true`; at 7100 ms `busy false` | 100 ms, 1100 ms, 6100 ms, 7150 ms (the frames after `busy false`) |
 
 - Example, the exception: mounted with `status 'loading'`, at 6000 ms `status 'failed'`; the indicator and "Cancel" are
   gone and the region's y is greater than at 6000 ms by the height of the element with role `alert`.
