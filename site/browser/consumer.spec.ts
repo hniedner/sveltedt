@@ -14,6 +14,7 @@ import {
   type Page,
   type Route,
 } from "./fixture.ts";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
@@ -1654,6 +1655,20 @@ async function shown(page: Page, path: string): Promise<void> {
   );
 }
 
+// CON-07's message for a first load that raised an entry: when the base64 SHA-256 of the route announcer's `style`
+// attribute is not among the hashes of the policy the page was served with, SvelteKit changed the announcer's style and
+// the allowance's hash is stale (PRD-D3); any other entry reads as a first-load failure
+const STALE_HASH =
+  "the route announcer's style no longer matches the allowance's hash: recompute it (docs/accessibility.md, " +
+  '"The route announcer\'s policy allowance", PRD-D3)';
+async function firstLoad(page: Page, policy: string): Promise<string> {
+  // The attribute's own text, which the policy's hash is taken over, not the computed style
+  const style = await page.locator("#svelte-announcer").getAttribute("style");
+  if (style === null) return "on a first load";
+  const hash = createHash("sha256").update(style).digest("base64");
+  return policy.includes(`'sha256-${hash}'`) ? "on a first load" : STALE_HASH;
+}
+
 // @spec("CON-07")
 test.describe("CON-07", () => {
   for (const { app, base, other, pages } of APPS)
@@ -1662,10 +1677,13 @@ test.describe("CON-07", () => {
       test(`${app}'s ${path}: no violation on a first load, a client-side navigation to ${away} and one back`, async ({
         page,
       }) => {
-        await page.goto(`${base}${path}`);
+        const response = await page.goto(`${base}${path}`);
         await hydrated(page);
         await shown(page, path);
-        expect(await entries(page, "load"), "on a first load").toEqual([]);
+        expect(
+          await entries(page, "load"),
+          await firstLoad(page, response!.headers()["content-security-policy"]),
+        ).toEqual([]);
         await navigate(page, base, away);
         await shown(page, away);
         expect(
@@ -1684,7 +1702,7 @@ test.describe("CON-07", () => {
     page,
   }) => {
     const inline = { directive: "style-src-attr", blocked: "inline" };
-    await page.goto(`${CONTROL}/`);
+    const response = await page.goto(`${CONTROL}/`);
     await hydrated(page);
     await shown(page, "/");
     const first = await entries(page, "load");
@@ -1692,6 +1710,10 @@ test.describe("CON-07", () => {
       first,
       "the control's first load: the route announcer's style",
     ).toEqual([inline]);
+    // The control's policy lacks the announcer's hash, as a policy whose hash SvelteKit's update made stale does
+    expect(
+      await firstLoad(page, response!.headers()["content-security-policy"]),
+    ).toBe(STALE_HASH);
     await navigate(page, CONTROL, "/canary");
     await expect(page.getByRole("heading", { name: "Canary" })).toBeVisible();
     expect(
