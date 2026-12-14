@@ -6065,8 +6065,9 @@ is stuck, below the header row, and its inline-start side past the last sticky c
 the viewport; where the control is larger than the room left, or no whole number of px brings it in, its start
 sides win. It MUST NOT scroll for the `table` element or the region of any SvelteDT table (a table nested in a detail
 row too), for a control inside a sticky cell on the inline axis, for a control in a row without a sticky cell on the
-inline axis, for a control inside a popover or a modal dialog that does not hold the table, or for focus that does
-not match `:focus-visible`.
+inline axis, for a control in no row of the table (the skip link and its target) without `stickyHeader`, where only
+the region would scroll, for a control inside a popover or a modal dialog that does not hold the table, or for focus
+that does not match `:focus-visible`.
 - Examples (the test runs every row; `stickyHeader`, `stickyTop` 48 with the bar, Name and Code `sticky`, 30 columns,
   selection on, 50 rows (12 for a walk; the test first asserts that a walk's page scrolls more than 300 px) and
   Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk": Tab forward from
@@ -6093,6 +6094,7 @@ not match `:focus-visible`.
   | no `stickyHeader`, no bar, an 8 px border at the region's inline start, the viewport narrowed so that "Go Row 001" ends past the region's inner end (`clientLeft + clientWidth` from its left) by less than the room before it | a key press, then that link focused with `preventScroll`, so only the component's scroll moves it (WebKit's own focus scroll brings its focus ring in too, about 1.4 px past the least distance): its inline-end side lies its outline's reach, within 1 px, before the inner end |
   | 1280 by 800, a text field "Note Row 020" after the link in row 20's Date cell, the window scrolled so that it lies half under Code | a mouse click on its visible half: it is the focused element, and its inline-start side lies its outline's reach, within 1 px, past Code's inline-end side |
   | 1280 by 800, the window scrolled 600 px down and 100 px sideways | a key press, then Name's sort button focused, then the box of the row whose top is nearest the viewport's middle: the window's scroll position is unchanged after each |
+  | no `stickyHeader`, no bar, the region scrolled 100 px sideways | Tab from "Before the table" onto the skip link, then Enter (focus moves to its target after the region): the region's scroll position is unchanged after each |
   | 1280 by 800, `detail` with row 1 expanded, its detail holding the link "Open Row 001" after a text; the window scrolled sideways 100 px | Tab from the control before "Open Row 001" onto it: the window's scroll position is unchanged |
   | 1280 by 800, `detail` with row 1 expanded, its detail holding a nested SvelteDT table (`status 'stopped'`, `onretry` passed, which passes `status 'loading'`); the window scrolled so that the nested table starts 10 px above the stuck header row's block-end side | a key press, then its "Try again" focused, then Enter (focus moves to the nested `table` element, A11Y-30): the window's scroll position is unchanged |
   | 1280 by 800, the window scrolled down and sideways so that a "Go <row>" link lies half under Code | a mouse click on it: the window's scroll position is unchanged (and in Chromium and Firefox, where a click focuses a link, it is the focused element) |
