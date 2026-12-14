@@ -51,6 +51,24 @@ html.region-border .sdt-region {
   block-size: 100vh;
 }
 
+/* ?bareField: the field's `outline: none`, as an application's own focus style may set it (STK-08, THEME-71) */
+.bare-field:focus {
+  outline: none;
+}
+
+/* ?zeroSize: a button 0 by 0 px that still draws a ring 2 px wide, 1 px out (STK-08, THEME-71) */
+.zero-size {
+  inline-size: 0;
+  block-size: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+.zero-size:focus-visible {
+  outline: 2px solid;
+  outline-offset: 1px;
+}
+
 /* ?tall: a control taller than the room below the header in the zoom view (STK-08) */
 .tall {
   display: block;

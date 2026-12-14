@@ -41,6 +41,9 @@
   //   ?dialog           an application `dialog` in row 1's Date cell, opened with `showModal()` at the viewport's top
   //                     left (sticky.css), holding the button "Dialog action"
   //   ?field            a text field "Note Row 020" after the link in row 20's Date cell
+  //   ?bareField        with `?field`, the field's class "bare-field" (`outline: none`, sticky.css)
+  //   ?zeroSize         a button "Mark Row 020", 0 by 0 px with a ring (the class "zero-size", sticky.css), after the
+  //                     link in row 20's Date cell
   //   ?tall             a text area "Tall Row 001" 290 px high (sticky.css) after the link in row 1's Date cell
   //   ?footLink         Date's `footer` holds the link "Foot link", and a viewport-tall block follows the table (so
   //                     the footer can scroll up to the header)
@@ -239,7 +242,12 @@
       bind:this={dialog}
     >
       <button type="button">Dialog action</button>
-    </dialog>{/if}{#if row.id === "r020" && params.has("field")}<input
+    </dialog>{/if}{#if row.id === "r020" && params.has("zeroSize")}<button
+      type="button"
+      class="zero-size"
+      aria-label="Mark {row.name}"
+    ></button>{/if}{#if row.id === "r020" && params.has("field")}<input
+      class={[params.has("bareField") && "bare-field"]}
       aria-label="Note {row.name}"
     />{/if}{#if row.id === "r001" && params.has("tall")}<textarea
       class="tall"
