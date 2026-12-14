@@ -28,7 +28,7 @@ const shownIds = (page: Page) =>
     .then((dates) =>
       dates.map((text) => {
         const date = text.trim().split(/\s/)[0];
-        return fullList.find((row) => row.date === date)?.id ?? text;
+        return fullList.find((row) => row.date === date)?.id ?? date;
       }),
     );
 const unknownText = (page: Page) => page.getByText(/^\s*Unknown \w+ value:/);

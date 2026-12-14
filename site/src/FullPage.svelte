@@ -164,7 +164,8 @@
     column: DataTableColumn<FullRow>;
   }): string | undefined =>
     column.id === "date" && row.date <= "2026-04-07" ? "underline" : undefined;
-  // The cell menu's items (FULL-15) change the page's own state, as the details button and the row's box would
+  // The cell menu's items (FULL-15) change the page's own state, as the details button and the row's box would; the
+  // table calls no callback for them, and a Shift range keeps its anchor
   function toggleDetails(id: string): void {
     expanded = expanded.includes(id)
       ? expanded.filter((open) => open !== id)

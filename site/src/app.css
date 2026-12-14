@@ -33,8 +33,10 @@
 }
 
 /* The full page's cell menu (FULL-15): a popover, so the region's scroll does not clip it; under its button where the
-   browser anchors a popover to the button that opens it, else where the browser places a popover, centred */
+   browser anchors a popover to the button that opens it, else centred in the viewport, as the browser places a popover
+   (the margin restores the browser's own, which Tailwind's reset zeroes) */
 .cell-menu {
+  margin: auto;
   padding: 0.25rem 0;
   color: CanvasText;
   background: Canvas;

@@ -1,7 +1,8 @@
 // The full page's cell actions (spec/site.md FULL-15), on site/full.html: each Date cell holds, after the date, the link
-// "Open rk" and the button "Actions for rk", which opens the page's own menu, a popover of two buttons. Each test ends
-// with the policy listener's list read empty (the statement's last row).
-import { expect, test, type Page } from "./fixture.ts";
+// "Open rk" and the button "Actions for rk", which opens the page's own menu, a popover of two buttons. The menu is
+// read through its items: an open popover's buttons are visible, a closed one's are not. Each test ends with the policy
+// listener's list read empty (the statement's last row).
+import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { listOf, open } from "./csp.ts";
 import { tabKey } from "./reads.ts";
 import { fullList } from "../src/full-list.ts";
@@ -11,9 +12,10 @@ const button = (page: Page, name: string) =>
 const link = (page: Page) =>
   page.getByRole("link", { name: "Open r1", exact: true });
 const actions = (page: Page) => button(page, "Actions for r1");
-const menu = (page: Page) => page.locator("#menu-r1");
-const isOpen = (page: Page) =>
-  menu(page).evaluate((element) => element.matches(":popover-open"));
+const showDetails = (page: Page) => button(page, "Show details of r1");
+const addToSelection = (page: Page) => button(page, "Add r1 to selection");
+const rowBox = (page: Page, id: string) =>
+  page.getByRole("checkbox", { name: `Select ${id}`, exact: true });
 
 async function start(page: Page, path = "/full.html"): Promise<void> {
   await open(page, path);
@@ -22,8 +24,21 @@ async function start(page: Page, path = "/full.html"): Promise<void> {
 async function openMenu(page: Page): Promise<void> {
   await actions(page).focus();
   await page.keyboard.press("Enter");
-  await expect.poll(() => isOpen(page)).toBe(true);
+  await expect(
+    page.getByRole("button", { name: /^(Show|Hide) details of r1$/ }),
+  ).toBeVisible();
 }
+// The topmost element at the centre of `item` is the item: nothing, the region's clip included, covers it
+const onTop = (item: Locator) =>
+  item.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return (
+      document.elementFromPoint(
+        box.x + box.width / 2,
+        box.y + box.height / 2,
+      ) === element
+    );
+  });
 
 // @spec("FULL-15")
 test.describe("FULL-15, the full page's Date cells hold a link and the page's own menu", () => {
@@ -43,31 +58,34 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
     await page.keyboard.press(tabKey(browserName));
     await expect(actions(page)).toBeFocused();
     await page.keyboard.press(tabKey(browserName));
-    await expect(
-      page.getByRole("checkbox", { name: "Select r2", exact: true }),
-    ).toBeFocused();
+    await expect(rowBox(page, "r2")).toBeFocused();
   });
 
-  test('Enter on "Actions for r1": the menu open inside the viewport, then Tab through its two items', async ({
+  test('Enter on "Actions for r1": the menu open, wholly inside the viewport and on top, then Tab through its two items', async ({
     page,
     browserName,
   }) => {
     await start(page);
+    await expect(showDetails(page)).toBeHidden();
     await openMenu(page);
-    const box = await menu(page).boundingBox();
     const viewport = page.viewportSize();
-    expect(box).not.toBeNull();
     expect(viewport).not.toBeNull();
-    if (box && viewport) {
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    for (const item of [showDetails(page), addToSelection(page)]) {
+      await expect(item).toBeVisible();
+      const box = await item.boundingBox();
+      expect(box).not.toBeNull();
+      if (box && viewport) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+      }
+      expect(await onTop(item)).toBe(true);
     }
     await page.keyboard.press(tabKey(browserName));
-    await expect(button(page, "Show details of r1")).toBeFocused();
+    await expect(showDetails(page)).toBeFocused();
     await page.keyboard.press(tabKey(browserName));
-    await expect(button(page, "Add r1 to selection")).toBeFocused();
+    await expect(addToSelection(page)).toBeFocused();
   });
 
   test('Escape in the open menu: the menu closed, focus on "Actions for r1"', async ({
@@ -76,7 +94,7 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
     await start(page);
     await openMenu(page);
     await page.keyboard.press("Escape");
-    await expect.poll(() => isOpen(page)).toBe(false);
+    await expect(showDetails(page)).toBeHidden();
     await expect(actions(page)).toBeFocused();
   });
 
@@ -87,8 +105,9 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
     await start(page);
     await openMenu(page);
     await page.keyboard.press(tabKey(browserName));
+    await expect(showDetails(page)).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect.poll(() => isOpen(page)).toBe(false);
+    await expect(showDetails(page)).toBeHidden();
     await expect(actions(page)).toBeFocused();
     await expect(button(page, "Details for r1")).toHaveAttribute(
       "aria-expanded",
@@ -103,7 +122,7 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
     await expect(button(page, "Hide details of r1")).toBeFocused();
   });
 
-  test('Space on "Add r1 to selection": "Select r1" checked, the menu closed, focus back', async ({
+  test('Space on "Add r1 to selection": "Select r1" checked, the menu closed, focus back; then Space on "Remove r1 from selection" clears it', async ({
     page,
     browserName,
   }) => {
@@ -111,12 +130,20 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
     await openMenu(page);
     await page.keyboard.press(tabKey(browserName));
     await page.keyboard.press(tabKey(browserName));
+    await expect(addToSelection(page)).toBeFocused();
     await page.keyboard.press("Space");
-    await expect.poll(() => isOpen(page)).toBe(false);
+    await expect(addToSelection(page)).toBeHidden();
     await expect(actions(page)).toBeFocused();
-    await expect(
-      page.getByRole("checkbox", { name: "Select r1", exact: true }),
-    ).toBeChecked();
+    await expect(rowBox(page, "r1")).toBeChecked();
+    await openMenu(page);
+    await page.keyboard.press(tabKey(browserName));
+    await page.keyboard.press(tabKey(browserName));
+    const remove = button(page, "Remove r1 from selection");
+    await expect(remove).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(remove).toBeHidden();
+    await expect(actions(page)).toBeFocused();
+    await expect(rowBox(page, "r1")).not.toBeChecked();
   });
 
   test('"a" on "Open r1", on "Actions for r1" and on the open menu\'s first item: nothing changes, the menu stays open', async ({
@@ -138,11 +165,12 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
     }
     await openMenu(page);
     await page.keyboard.press(tabKey(browserName));
-    const open = await text();
+    await expect(showDetails(page)).toBeFocused();
+    const whileOpen = await text();
     await page.keyboard.press("a");
-    await expect(button(page, "Show details of r1")).toBeFocused();
-    expect(await isOpen(page)).toBe(true);
-    expect(await text()).toBe(open);
+    await expect(showDetails(page)).toBeFocused();
+    await expect(showDetails(page)).toBeVisible();
+    expect(await text()).toBe(whileOpen);
     expect(await calls()).toEqual([]);
   });
 
@@ -153,50 +181,40 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
       browserName,
     }) => {
       await start(page);
+      // r1's Name cell, the third of its row after the box and details cells (FULL-01)
       const name = page
         .locator("table tbody tr")
         .first()
-        .locator(".sdt-sticky")
-        .last();
-      const region = page.getByRole("region", { name: "Trees table" });
+        .locator(":scope > td, :scope > th")
+        .nth(2);
+      await expect(name).toHaveText(fullList[0]?.name ?? "");
+      const right = (target: Locator) =>
+        target.evaluate((element) => element.getBoundingClientRect().right);
+      const left = (target: Locator) =>
+        target.evaluate((element) => element.getBoundingClientRect().left);
+      const width = (target: Locator) =>
+        target.evaluate((element) => element.getBoundingClientRect().width);
       // Scroll the region so that the link's centre lies on Name's inline-end side
-      await region.evaluate(
-        (element, [nameRight, linkLeft, linkWidth]) => {
-          element.scrollLeft += linkLeft + linkWidth / 2 - nameRight;
-        },
-        await Promise.all([
-          name.evaluate((element) => element.getBoundingClientRect().right),
-          link(page).evaluate(
-            (element) => element.getBoundingClientRect().left,
-          ),
-          link(page).evaluate(
-            (element) => element.getBoundingClientRect().width,
-          ),
-        ]),
-      );
-      const [nameRight, linkLeft] = await Promise.all([
-        name.evaluate((element) => element.getBoundingClientRect().right),
-        link(page).evaluate((element) => element.getBoundingClientRect().left),
-      ]);
+      const shift =
+        (await left(link(page))) +
+        (await width(link(page))) / 2 -
+        (await right(name));
+      await page
+        .getByRole("region", { name: "Trees table" })
+        .evaluate((element, by) => {
+          element.scrollLeft += by;
+        }, shift);
       expect(
-        linkLeft,
+        await left(link(page)),
         "could not check: the link is not under Name",
-      ).toBeLessThan(nameRight - 2);
+      ).toBeLessThan((await right(name)) - 2);
       await button(page, "Details for r1").evaluate((element: HTMLElement) =>
         element.focus({ preventScroll: true }),
       );
       await page.keyboard.press(tabKey(browserName));
       await expect(link(page)).toBeFocused();
       await expect
-        .poll(async () => {
-          const [right, left] = await Promise.all([
-            name.evaluate((element) => element.getBoundingClientRect().right),
-            link(page).evaluate(
-              (element) => element.getBoundingClientRect().left,
-            ),
-          ]);
-          return left - right;
-        })
+        .poll(async () => (await left(link(page))) - (await right(name)))
         .toBeGreaterThanOrEqual(-1);
     });
   });
