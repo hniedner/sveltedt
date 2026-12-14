@@ -1133,7 +1133,7 @@ test("browser specs: the block for them keeps IMP-01's exports ban and record 00
 // GATE-14 (spec/gate.md): a browser spec reads the browser's state only through a web-first assertion or expect.poll, which retry
 // until the browser settles; `expect(await read())` reads once, right after an input, and fails when an engine settles
 // late (run 49180725498: the skip link's scroll in Linux WebKit). The harness lints with no-restricted-syntax as the
-// real config computes it for a migrated spec; the files not yet migrated are listed in eslint.config.mjs (UNMIGRATED).
+// real config computes it for a migrated spec; the files not yet migrated are UNMIGRATED's keys (eslint.config.mjs).
 const READ = "a one-shot read of the browser's state (GATE-14";
 const MIGRATED = "site/browser/sweep.spec.ts";
 assert.ok(existsSync(`${ROOT}${MIGRATED}`), `${MIGRATED} is gone`);
