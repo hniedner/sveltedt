@@ -499,10 +499,10 @@ and no `private` field.
 
 **REL-09** When there is a release, its notes MUST open with the text of `docs/release-summary.md` (the summary),
 followed by `## All changes` and the list of REL-02 one heading level down; the summary MUST hold exactly the sections
-`## What changed for adopters`, `## Upgrade impact`, `## Security`, `## Screen readers` and `## Accessibility
-reviews`, in that order, each with
-text; the Security section MUST name a `GHSA-` or `CVE-` id or say `None`; the Screen readers section MUST open with a
-sentence (by convention, which run its versions come from), then hold one list line for each reader and browser pair of
+`## What changed for adopters`, `## Upgrade impact`, `## Security`, `## Screen readers` and `## Accessibility reviews`,
+in that order, each with text; the Security section MUST name a `GHSA-` or `CVE-` id or say `None`; the Screen readers
+section MUST open with a sentence (by convention, which run its versions come from), then hold one list line for each
+reader and browser pair of
 PRD-A5, in the order NVDA with Firefox, NVDA with Chrome, NVDA with Edge, VoiceOver with Safari, and nothing else (an
 indented line continues the item above it); a line MUST say either `not run, <reason>`, or, for an NVDA pair, `run, NVDA
 <version>, <browser> <version>, Windows <version>, image <name> <version>, <run link>` with the pair's own browser and a
@@ -527,7 +527,7 @@ would release (REL-02), from the range's base.
   |---|---|---|
   | no base, `feat` | shaped | `0.1.0`; the notes are the summary, `## All changes`, `### Added` |
   | no base, `feat` | missing | finding (exit 1), no notes, no version |
-  | no base, `feat` | sections out of order, one empty, or a fourth section | finding |
+  | no base, `feat` | sections out of order, one empty, or an extra section | finding |
   | no base, `feat` | Security says neither an id nor `None` | finding |
   | base `v0.1.0`, `fix!` | Upgrade impact "None." or "Not breaking." | finding |
   | no base, `refactor!` | Upgrade impact "Not breaking." | `0.1.0` (nothing released to break) |

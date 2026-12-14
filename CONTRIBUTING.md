@@ -179,19 +179,20 @@ holds exactly five sections:
   check holds the shape, not the review. For WCAG 1.3.3, read the default-word maps of `src/lib/messages.ts` (or their
   change since the last release) for a word that relies on shape, size, position, orientation or sound. For the axe
   items, which the browser specs write to `axe-incomplete-<n>.json` in each test's output folder, list each distinct
-  rule, element and reason of the pull request's finished CI run (latest attempt `<a>`; `repeat/` holds copies), and
-  judge each in the page:
+  rule, element and reason of the pull request's finished CI run (latest attempt `<a>`; `repeat/` holds copies), judge
+  each in the page, and record how many lines the list has as `<n> elements`:
 
   ```sh
-  gh run download <id> -p '*-results-<a>' -D tmp/axe
-  find tmp/axe -name 'axe-incomplete-*.json' -not -path '*/repeat/*' -exec jq -r '.[] | .id as $rule | .nodes[] |
+  d=$(mktemp -d)
+  gh run download <id> -p 'browser-results-*-<a>' -p 'branded-results-<a>' -p 'webkit-macos-results-<a>' -D "$d"
+  find "$d" -name 'axe-incomplete-*.json' -not -path '*/repeat/*' -exec jq -r '.[] | .id as $rule | .nodes[] |
     [$rule, (.target | tostring), ([(.any, .all, .none)[]? | .data.messageKey? // empty] | join(","))] | @tsv' {} + |
     sort | uniq -c
   ```
 
   ```markdown
   - Default words (WCAG 1.3.3): reviewed, pass, no word changed since v0.16.0, and none names a shape or position.
-  - axe incomplete items: reviewed, 40 elements, https://github.com/hniedner/sveltedt/actions/runs/<id>, pass, each covered element's text meets 4.5:1 and each name contains its visible text.
+  - axe incomplete items: reviewed, 40 elements, https://github.com/hniedner/sveltedt/actions/runs/<id>, pass, each partly covered element's text meets 4.5:1 against what is behind it.
   ```
 
 **The mutation run.** Before the release pull request merges, and after `main` was last merged into it, start the

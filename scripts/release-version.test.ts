@@ -85,7 +85,7 @@ const VARIANTS: Record<string, string | null> = {
   swapped: `## Upgrade impact\n\nNone.\n\n## What changed for adopters\n\n${GOOD_WHAT}\n\n## Security\n\nNone.\n\n## Screen readers\n\n${readers()}\n\n## Accessibility reviews\n\n${reviews()}\n`,
   emptyUpgrade: section(GOOD_WHAT, "  ", "None."),
   emptySecurity: `## What changed for adopters\n\n${GOOD_WHAT}\n\n## Upgrade impact\n\nNone.\n\n## Security\n\n## Screen readers\n\n${readers()}\n\n## Accessibility reviews\n\n${reviews()}\n`,
-  fourth: `${section(GOOD_WHAT, "None.", "None.")}\n## Extra\n\nMore words.\n`,
+  extra: `${section(GOOD_WHAT, "None.", "None.")}\n## Extra\n\nMore words.\n`,
   // The Screen readers section's variants (REL-09)
   rdThree: three(GOOD_WHAT, "None.", "None."),
   rdWrapped: section(
@@ -719,7 +719,7 @@ const TAG_FINDINGS: [string, string, Finding][] = [
     "chore: start; feat: a; summary emptySecurity",
     /Security/,
   ],
-  ["a fourth section", "chore: start; feat: a; summary fourth", /Extra/],
+  ["an extra section", "chore: start; feat: a; summary extra", /Extra/],
   [
     "text before the first section",
     "chore: start; feat: a; summary preamble",
@@ -795,7 +795,7 @@ const TAG_FINDINGS: [string, string, Finding][] = [
   [
     "Accessibility reviews without its opening sentence",
     "chore: start; feat: a; summary arNoOpen",
-    /Accessibility reviews: it must open with a sentence/,
+    /Accessibility reviews: it must open with a sentence that says where the axe items come from$/,
   ],
   [
     "Accessibility reviews with its lines swapped",
