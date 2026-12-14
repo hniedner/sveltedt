@@ -287,9 +287,10 @@ The column map: an entry for each column id, read by `createLocalQuery` and `cre
 > `const` **isQueryRefusal**: (`error`) => `error is QueryRefusal`
 
 Whether `error` is a `QueryRefusal`: an object with a text `message` whose `name` is `"QueryRefusal"`, not checked to
-be an `Error`, so it also recognises one from another copy of the package. Answer it with HTTP 400, and let every
-other error reach the log as a fault; wrap only the query call, so no other code's error is taken for one. An error
-passed from a worker is not recognised: `structuredClone` keeps only the platform's own error names.
+be an `Error`, so it also recognises the refusals of `@coding_doc/sveltedt/connection` and of another copy of the
+package. Answer it with HTTP 400, and let every other error reach the log as a fault; wrap only the query call, so no
+other code's error is taken for one. An error passed from a worker is not recognised: `structuredClone` keeps only
+the platform's own error names.
 
 #### Parameters
 

@@ -200,9 +200,10 @@ The JSON form.
 Called once for each failure: an answer's failure (an answer that cannot be mapped, its message naming the check
 that failed, or a truthy `error`), a `send` failure passed as it is (a rejection or a thrown value; a missing
 promise is a `TypeError` the helper provokes), and a refused sort or filter (a sort entry or a filter names a
-column id that no map entry serves). For a failure of a sent request, `table.busy` is false and `table.status` is
-`'failed'` before the call; the same status holds for a refusal on the load path (which leaves `busy` as it was);
-a refused `onsort` or `onfilters` leaves both as they were.
+column id that no map entry serves, or a query breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
+reads "QueryRefusal: ..." (`isQueryRefusal`). For a failure of a sent request, `table.busy` is false and
+`table.status` is `'failed'` before the call; the same status holds for a refusal on the load path (which leaves
+`busy` as it was); a refused `onsort` or `onfilters` leaves both as they were.
 
 An answer's failure carries `code`, a string or `null`; a rejection is your `send`'s own error: if your
 transport's errors carry a string `code` (axios does), tell them apart in `send`.
@@ -324,9 +325,10 @@ object keys with a dot.
 Called once for each failure: an answer's failure (an answer that cannot be mapped, its message naming the check
 that failed, or a truthy `error`), a `send` failure passed as it is (a rejection or a thrown value; a missing
 promise is a `TypeError` the helper provokes), and a refused sort or filter (a sort entry or a filter names a
-column id that no map entry serves). For a failure of a sent request, `table.busy` is false and `table.status` is
-`'failed'` before the call; the same status holds for a refusal on the load path (which leaves `busy` as it was);
-a refused `onsort` or `onfilters` leaves both as they were.
+column id that no map entry serves, or a query breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
+reads "QueryRefusal: ..." (`isQueryRefusal`). For a failure of a sent request, `table.busy` is false and
+`table.status` is `'failed'` before the call; the same status holds for a refusal on the load path (which leaves
+`busy` as it was); a refused `onsort` or `onfilters` leaves both as they were.
 
 An answer's failure carries `code`, a string or `null`; a rejection is your `send`'s own error: if your
 transport's errors carry a string `code` (axios does), tell them apart in `send`.
@@ -475,6 +477,54 @@ The column map: entry `i` describes the backend's column `i`.
 
 The form of the request: the bracketed one when not given.
 
+***
+
+### QueryRefusal
+
+An `Error` for a query the helper cannot answer, decidable from the query and the column map alone (its shape, a
+column id no map entry serves); its message may go back to the client. Every other `Error` is a fault (the answer,
+`send`, the network) and keeps its own `name`.
+
+#### Extends
+
+- `Error`
+
+#### Properties
+
+##### cause?
+
+> `optional` **cause?**: `unknown`
+
+###### Inherited from
+
+`Error.cause`
+
+##### message
+
+> **message**: `string`
+
+###### Inherited from
+
+`Error.message`
+
+##### name
+
+> `readonly` **name**: `"QueryRefusal"`
+
+The contract: `"QueryRefusal"`, for logs and grouping too.
+
+###### Overrides
+
+`Error.name`
+
+##### stack?
+
+> `optional` **stack?**: `string`
+
+###### Inherited from
+
+`Error.stack`
+
 ## Type Aliases
 
 ### ConnectionOptions
@@ -557,10 +607,10 @@ request a server sends its DataTables backend for the first page it passes to `c
 reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
 bracketed (default) or dotted form, the plain object for `form: "json"` ([ConnectionRequestFor](#connectionrequestfor)).
 
-Throws, with the message `onerror` would receive, when a field of `query` breaks its type (as a written query is
-refused) or a sort entry or a filter names a column id that no map entry serves. Exported from `./connection`, whose
-`svelte` condition a SvelteKit server resolves; a server that is not built by a Svelte-aware bundler cannot import
-it.
+Throws a `QueryRefusal`, the error `onerror` would receive, when a field of `query` breaks its type (as a written
+query is refused) or a sort entry or a filter names a column id that no map entry serves. Exported from
+`./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not built by a Svelte-aware
+bundler cannot import it.
 
 #### Type Parameters
 
@@ -581,3 +631,25 @@ it.
 #### Returns
 
 [`ConnectionRequestFor`](#connectionrequestfor)\<`Options`\>
+
+***
+
+### isQueryRefusal()
+
+> **isQueryRefusal**(`error`): `error is QueryRefusal`
+
+Whether `error` is a `QueryRefusal`: an object with a text `message` whose `name` is `"QueryRefusal"`, not checked to
+be an `Error`, so it also recognises the refusals of `@coding_doc/sveltedt/query` and of another copy of the package.
+Answer it with HTTP 400, and let every other error reach the log as a fault; wrap only the request's creation, so no
+other code's error is taken for one. An error passed from a worker is not recognised: `structuredClone` keeps only
+the platform's own error names.
+
+#### Parameters
+
+##### error
+
+`unknown`
+
+#### Returns
+
+`error is QueryRefusal`

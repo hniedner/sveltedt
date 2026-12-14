@@ -6,6 +6,8 @@
  */
 export { createConnection } from "./connection.svelte.js";
 export { createConnectionRequest } from "./request.js";
+export { isQueryRefusal } from "../intents.js";
+export type { QueryRefusal } from "../intents.ts";
 export type {
   Connection,
   ConnectionColumn,

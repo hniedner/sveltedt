@@ -261,13 +261,17 @@ to the page, which starts failed with "Try again", and the log gets one line say
 error answer's text, or a fetch error's message, which can repeat the whole address, a token included.
 
 `createConnectionRequest` takes the column map and `form` (the helper's whole options object will do) and returns the
-request in that form, as `draw=1`; it throws, with the message `onerror` would get, when a field of the query breaks
-its type or the query sorts or filters by a column id that no map entry serves, which SvelteKit answers as an error 500
-unless your load catches it. When the query comes from the page's address, anyone with a link can cause that throw:
-catch it and load the page without a first page, and the helper reports the same refusal in the browser. The request
-is as untrusted as one from the browser: your backend checks it as the section above says. When your server reads its
-own data store instead of a DataTables backend, give the page the same three fields, `data`, `recordsTotal` and
-`recordsFiltered`.
+request in that form, as `draw=1`; it throws, with the message `onerror` would get, when a field of the query breaks its
+type or the query sorts or filters by a column id that no map entry serves, which SvelteKit answers as an error 500
+unless your load catches it. That error is named `QueryRefusal`. When the query comes from the page's address, anyone
+with a link can cause that throw: wrap only the `createConnectionRequest` call, catch an error that `isQueryRefusal`
+(from `@coding_doc/sveltedt/connection`) recognises and load the page without a first page, and the helper reports the
+same refusal in the browser; rethrow anything else, a fault of your own server, so that it is logged. When the query is
+your server's own, a refusal is your mistake too (a map that lacks a column of its default sort): write the refusal's
+message, which names only the field or the column id, to the log in one line. A route that answers a client's query
+itself answers a refusal with HTTP 400 instead. The request is as untrusted as one from the browser: your backend checks
+it as the section above says. When your server reads its own data store instead of a DataTables backend, give the page
+the same three fields, `data`, `recordsTotal` and `recordsFiltered`.
 
 Everything a load returns is written into the page's HTML, where anyone can read it: return only those fields and
 whether the answer reports an `error`, never the backend's error text, and rows holding only what the page may show.
