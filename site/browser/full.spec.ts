@@ -360,8 +360,8 @@ test.describe("FULL-07, the full page shows the table's loading and stopped stat
 test.describe("FULL-16, the full page's header is sticky while its URL has stickyHeader", () => {
   test.use({ viewport: { width: 1280, height: 600 } });
   // The window scrolled so that the table's top lies 200 px above the viewport top, once the document is shown to
-  // scroll that far; the header cells' top edges after it
-  async function scrolledPast(page: Page, url: string): Promise<number[]> {
+  // scroll that far; the scroll position polled until it is there
+  async function scrollPast(page: Page, url: string): Promise<void> {
     await page.goto(url);
     await drawn(page, "table");
     // Whole px, so that an engine's rounding of the scroll position cannot miss the target
@@ -379,65 +379,85 @@ test.describe("FULL-16, the full page's header is sticky while its URL has stick
     await expect
       .poll(() => page.evaluate(() => scrollY))
       .toBeCloseTo(tableTop + 200, 0);
-    const tops = await page
+  }
+  // The header cells' top edges from the viewport top: the one furthest from it, the lowest and the highest; with no
+  // header cell each is NaN, which no bound below passes
+  const headerTops = (page: Page) =>
+    page
       .locator("table thead tr")
       .first()
       .locator("th")
       .evaluateAll((cells) =>
         cells.map((cell) => cell.getBoundingClientRect().top),
+      )
+      .then((tops) =>
+        tops.length === 0
+          ? { furthest: NaN, highest: NaN }
+          : {
+              furthest: Math.max(...tops.map(Math.abs)),
+              highest: Math.max(...tops),
+            },
       );
-    expect(tops.length, "could not check: no header cells").toBeGreaterThan(0);
-    return tops;
-  }
+  const expectStuck = (page: Page) =>
+    expect
+      .poll(() => headerTops(page).then(({ furthest }) => furthest))
+      .toBeLessThanOrEqual(1);
 
   test("/full.html?stickyHeader: the header stuck at the viewport top over the rows under it, the region no scroller", async ({
     page,
   }) => {
-    const tops = await scrolledPast(page, STICKY);
-    for (const top of tops) expect(Math.abs(top)).toBeLessThanOrEqual(1);
-    // The first body row whose top lies at or below the header's bottom, by its Date
-    const first = await page.evaluate(() => {
-      const bottom = document
-        .querySelector("thead th")!
-        .getBoundingClientRect().bottom;
-      const row = [...document.querySelectorAll("tbody > tr")].find(
-        (tr) => tr.getBoundingClientRect().top >= bottom - 1,
-      );
-      return row?.lastElementChild?.textContent?.trim().split(/\s/)[0] ?? null;
-    });
-    // Its Date, each day being one row's (the cell actions follow it, FULL-15)
-    expect(fullList.map((row) => row.date)).toContain(first);
-    expect(first).not.toBe(fullList[0]?.date);
-    // The topmost element at the centre of Name's header cell lies in the header
-    expect(
-      await page
-        .locator("table thead tr")
-        .first()
-        .locator("th")
-        .nth(2)
-        .evaluate((cell) => {
-          const box = cell.getBoundingClientRect();
-          const top = document.elementFromPoint(
-            box.left + box.width / 2,
-            box.top + box.height / 2,
+    await scrollPast(page, STICKY);
+    await expectStuck(page);
+    // The first body row whose top lies at or below the header's bottom, by its Date, each day being one row's (the
+    // cell actions follow it, FULL-15)
+    await expect
+      .poll(async () => {
+        const date = await page.evaluate(() => {
+          const bottom = document
+            .querySelector("thead th")!
+            .getBoundingClientRect().bottom;
+          const row = [...document.querySelectorAll("tbody > tr")].find(
+            (tr) => tr.getBoundingClientRect().top >= bottom - 1,
           );
-          return Boolean(top?.closest("thead"));
-        }),
-    ).toBe(true);
+          return row?.lastElementChild?.textContent?.trim().split(/\s/)[0];
+        });
+        return fullList.find((row) => row.date === date)?.id ?? "none";
+      })
+      .toMatch(/^r(?!1$)\d+$/);
+    // The topmost element at the centre of Name's header cell lies in the header
+    await expect
+      .poll(() =>
+        page
+          .locator("table thead tr")
+          .first()
+          .locator("th")
+          .nth(2)
+          .evaluate((cell) => {
+            const box = cell.getBoundingClientRect();
+            const top = document.elementFromPoint(
+              box.left + box.width / 2,
+              box.top + box.height / 2,
+            );
+            return Boolean(top?.closest("thead"));
+          }),
+      )
+      .toBe(true);
     await expect(region(page)).toHaveCSS("overflow-x", "visible");
   });
 
   test("/full.html?stickyHeader=0: any value turns the sticky header on", async ({
     page,
   }) => {
-    const tops = await scrolledPast(page, "/full.html?stickyHeader=0");
-    for (const top of tops) expect(Math.abs(top)).toBeLessThanOrEqual(1);
+    await scrollPast(page, "/full.html?stickyHeader=0");
+    await expectStuck(page);
   });
 
   test("/full.html: the header scrolled out of view with the table", async ({
     page,
   }) => {
-    const tops = await scrolledPast(page, "/full.html");
-    for (const top of tops) expect(top).toBeLessThan(-1);
+    await scrollPast(page, "/full.html");
+    await expect
+      .poll(() => headerTops(page).then(({ highest }) => highest))
+      .toBeLessThan(-1);
   });
 });
