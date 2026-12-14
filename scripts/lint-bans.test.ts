@@ -1222,3 +1222,66 @@ test("GATE-14: the unmigrated list does not grow, and each file on it exists and
     );
   }
 });
+
+// GATE-14 (spec/gate.md): Playwright's own rules, from eslint-plugin-playwright, each an error in every browser file
+const PLAYWRIGHT_RULES = [
+  "missing-playwright-await",
+  "no-element-handle",
+  "no-eval",
+  "no-focused-test",
+  "no-force-option",
+  "no-networkidle",
+  "no-page-pause",
+  "no-skipped-test",
+  "no-unnecessary-assertions",
+  "no-unsafe-references",
+  "no-unused-locators",
+  "no-useless-await",
+  "no-useless-not",
+  "no-wait-for-navigation",
+  "no-wait-for-selector",
+  "no-wait-for-timeout",
+  "prefer-to-have-count",
+  "prefer-web-first-assertions",
+  "valid-describe-callback",
+  "valid-expect",
+  "valid-expect-in-promise",
+  "valid-test-tags",
+  "valid-title",
+].map((rule) => `playwright/${rule}`);
+// The two calls Playwright's rules refuse but a few rows need, each behind a helper of site/browser/exempt.ts
+const EXEMPT = "site/browser/exempt.ts";
+// @spec("GATE-14")
+test("GATE-14: every browser file has each Playwright rule as an error, exempt.ts aside for its two", async () => {
+  for (const file of browserFiles) {
+    const { rules } = await configOf(file);
+    for (const rule of PLAYWRIGHT_RULES) {
+      const entry = rules[rule];
+      const severity = Array.isArray(entry) ? entry[0] : entry;
+      const off =
+        file === EXEMPT && /no-force-option|no-wait-for-timeout/.test(rule);
+      assert.equal(
+        severity === 2 || severity === "error",
+        !off,
+        `${file}: ${rule}`,
+      );
+    }
+  }
+});
+// Only the rows that need them use the helpers: a new use is a new exception, made here
+test("GATE-14: pressDisabled and waitForLateEffect are used only by the listed files", () => {
+  const users = execFileSync(
+    "git",
+    ["grep", "-lwE", "pressDisabled|waitForLateEffect", "--", "site/browser"],
+    { cwd: ROOT, encoding: "utf8" },
+  )
+    .split("\n")
+    .filter((f) => f && f !== EXEMPT);
+  assert.deepEqual(users.sort(), [
+    "site/browser/columns-order.spec.ts",
+    "site/browser/columns-widths.spec.ts",
+    "site/browser/columns.spec.ts",
+    "site/browser/keys.spec.ts",
+    "site/browser/select.spec.ts",
+  ]);
+});

@@ -168,10 +168,13 @@ test("GAL-05: the source tabs follow the tabs pattern", async ({
     panel(page, "Component").getByRole("button", { name: "Copy", exact: true }),
   ).toBeFocused();
   for (const name of TABS) {
+    await expect(tab(page, name), `${name}: aria-controls`).toHaveAttribute(
+      "aria-controls",
+      /./,
+    );
+    await expect(tab(page, name), `${name}: id`).toHaveAttribute("id", /./);
     const controls = await tab(page, name).getAttribute("aria-controls");
     const id = await tab(page, name).getAttribute("id");
-    expect(controls, `${name}: aria-controls`).toBeTruthy();
-    expect(id, `${name}: id`).toBeTruthy();
     await expect(page.locator(`[id="${controls}"]`)).toHaveAttribute(
       "aria-labelledby",
       id ?? "",

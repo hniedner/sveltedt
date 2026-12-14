@@ -158,8 +158,9 @@ const placementRows = (widths: boolean) => {
 };
 
 for (const widths of [false, true])
-  test.describe(`COL-40, the open chooser lies under Columns, its end at the button's end${widths ? ", widths given" : ""}`, () =>
-    placementRows(widths));
+  test.describe(`COL-40, the open chooser lies under Columns, its end at the button's end${widths ? ", widths given" : ""}`, () => {
+    placementRows(widths);
+  });
 
 // @spec("COL-40")
 test.describe("COL-40, 320 by 700, widths given, 1000 columns", () => {

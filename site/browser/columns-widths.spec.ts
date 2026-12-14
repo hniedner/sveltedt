@@ -6,6 +6,7 @@
 // COL-34, COL-35's press, COL-36's words) follow COL-36's separator row; COL-21's "no Narrower or Wider in the chooser"
 // row is a component row (src/lib/column-chooser.test.ts). The drag of a separator (COL-31, COL-37) is at the end.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { pressDisabled } from "./exempt.ts";
 import {
   beginDrag,
   calls,
@@ -381,7 +382,7 @@ test.describe("COL-32, a press on Narrower or Wider emits once with the next wid
       const target = await sizeButton(page, name);
       await expect(target).toHaveAttribute("aria-disabled", "true");
       // Playwright treats aria-disabled as not enabled and would wait for ever, but a user's press lands (as COL-10)
-      await target.click({ force: true });
+      await pressDisabled(target);
       expect(await settled(page)).toEqual([]);
       await expect(target).toBeFocused();
       await expect(chooser(page)).toBeVisible();

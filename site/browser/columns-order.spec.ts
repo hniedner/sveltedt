@@ -4,6 +4,7 @@
 // page applies every `oncolumnstate` as an application does, unless `?still` is given, and records each call; `?reset`
 // passes an `onreset`, `?words` gives the words in German and `?many` makes 1000 columns.
 import { expect, test, type Page } from "./fixture.ts";
+import { pressDisabled } from "./exempt.ts";
 import {
   box,
   calls,
@@ -265,7 +266,7 @@ test.describe("COL-10, the first column's Move to start and Move earlier and the
         await expect(button).toBeFocused();
       }
       // Playwright treats aria-disabled as not enabled and would wait for ever, but a user's press lands: force it
-      await button.click({ force: true });
+      await pressDisabled(button);
       await expect(button).toBeFocused();
     }
     await frames(page);
