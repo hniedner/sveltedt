@@ -83,7 +83,8 @@ test.describe("A11Y-48, the skip link moves focus to a target at the end of the 
     await page.keyboard.press(tabKey(browserName));
     await expect(skip(page)).toBeFocused();
     await page.keyboard.press("Enter");
-    expect(await inView(page)).toBe(true);
+    // WebKit on Linux can finish scrolling the focused target into view after the press returns (run 49180725498)
+    await expect.poll(() => inView(page)).toBe(true);
     const target = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement;
       const root = document.querySelector(".sdt");
