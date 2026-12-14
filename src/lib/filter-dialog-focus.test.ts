@@ -189,13 +189,17 @@ describe("FILT-07 and FILT-36, Escape on an open filter dialog in the simulated 
       const table = mount();
       const hide = stubHide(table, 0);
       await beforeToggle(table, 0, "open");
+      const button = within(table.container).getByRole("button", {
+        name: "Filter Name",
+      });
+      // Without scrolling the window (A11Y-38)
+      const focus = vi.spyOn(button, "focus");
       const { event, reached } = press(row.target(table), "Escape");
       expect(hide).toHaveBeenCalledOnce();
       expect(event.defaultPrevented).toBe(true);
       expect(reached).toBe(false);
-      expect(document.activeElement).toBe(
-        within(table.container).getByRole("button", { name: "Filter Name" }),
-      );
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+      expect(document.activeElement).toBe(button);
     },
   );
 

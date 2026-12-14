@@ -31,14 +31,14 @@ export class Popover {
   // key goes no further, so an application's Escape listener on `document` or `window` never acts on a press that only
   // closed the dialog (FILT-36, COL-28). While the dialog is closed the key is left to the page, and so is an Escape
   // that cancels text an input method is composing (WebKit sends that keydown after the composition ended, with
-  // keyCode 229 its only mark)
+  // keyCode 229 its only mark). The window stays where it is, also where the button lies outside it (A11Y-38)
   closeOnEscape = (event: KeyboardEvent): void => {
     if (!this.open || event.key !== "Escape") return;
     if (event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     event.stopPropagation();
     this.dialog.hidePopover();
-    this.button.focus();
+    this.button.focus({ preventScroll: true });
   };
 
   // Enter on a field of the dialog (a find field, a checkbox) does not submit a form the table sits in, as Enter in a

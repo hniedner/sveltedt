@@ -66,6 +66,8 @@ interface Intent {
   follows: (page: Page) => Promise<unknown>;
   // The intent draws new rows: other rows, as many (A11Y-38's set-up), so a scroll to a row would show
   draws?: true;
+  // Where the intent moves focus: A11Y-38 puts it outside the window, so a focus that scrolls would show
+  lands?: (page: Page) => Locator;
 }
 const key =
   (name: string) =>
@@ -204,6 +206,53 @@ const LATER: Intent[] = [
     follows: (page) =>
       expect(widthOf(page)).not.toHaveAttribute("aria-valuenow", "150"),
   },
+  // The dialogs' own intents: opening moves focus to the dialog's first field (FILT-12, COL-26), Escape back to its
+  // button (FILT-07, COL-27). An opened dialog is placed in the window (FILT-69, COL-40), so its field cannot be put
+  // outside it: the opening rows hold only that the window does not scroll
+  {
+    name: "a filter button",
+    control: (page) => button(page, "Filter Name"),
+    act: key("Enter"),
+    follows: (page) =>
+      expect(page.getByLabel("Filter Name text")).toBeFocused(),
+  },
+  {
+    name: "Escape in an open filter dialog",
+    ready: (page) => opened(page, "Filter Name"),
+    control: (page) => page.getByLabel("Filter Name text"),
+    act: key("Escape"),
+    lands: (page) => button(page, "Filter Name"),
+    follows: (page) => expect(button(page, "Filter Name")).toBeFocused(),
+  },
+  {
+    name: '"Columns"',
+    control: (page) => button(page, "Columns"),
+    act: key("Enter"),
+    follows: (page) =>
+      expect(page.locator(":popover-open input:focus")).toHaveCount(1),
+  },
+  {
+    name: '"More actions Code"',
+    ready: chooserOpen,
+    control: (page) => button(page, "More actions Code"),
+    act: key("Enter"),
+    follows: (page) =>
+      expect(button(page, "More actions Code")).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      ),
+  },
+  {
+    name: "Escape in the open chooser",
+    ready: chooserOpen,
+    control: (page) =>
+      page
+        .getByRole("dialog", { name: "Columns" })
+        .getByRole("checkbox", { name: "Date", exact: true }),
+    act: key("Escape"),
+    lands: (page) => button(page, "Columns"),
+    follows: (page) => expect(button(page, "Columns")).toBeFocused(),
+  },
   {
     name: "a row box",
     control: (page) => page.getByRole("checkbox", { name: "Select r1" }),
@@ -322,6 +371,30 @@ test.describe("A11Y-38, the intents after A11Y-37's first row do not scroll the 
         control,
         "could not check: control not in view",
       ).toBeInViewport();
+      if (intent.lands) {
+        // Just past the window's edge on its side of the control, the control still in view
+        const lands = intent.lands(page);
+        const target = await lands.elementHandle();
+        await control.evaluate((element, other) => {
+          const box = element.getBoundingClientRect();
+          const away = (other as Element).getBoundingClientRect();
+          scrollBy(
+            0,
+            away.top >= box.bottom
+              ? away.top - innerHeight - 1
+              : away.bottom + 1,
+          );
+        }, target);
+        await (intent.paused ? page.clock.runFor(50) : settled(page));
+        await expect(
+          lands,
+          "could not check: focus lands in view",
+        ).not.toBeInViewport();
+        await expect(
+          control,
+          "could not check: control not in view",
+        ).toBeInViewport();
+      }
       const room = await page.evaluate(() => [
         scrollY,
         document.documentElement.scrollHeight - innerHeight - scrollY,
