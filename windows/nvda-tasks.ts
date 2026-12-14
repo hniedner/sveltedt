@@ -464,3 +464,86 @@ test("a local source: a sort that keeps the line, then a page change", async ({
     await keepLog(nvda, browser, testInfo, rows);
   }
 });
+
+// MEASURE (temporary, #749): where focus is after each step, for agreeing the phrases
+const where = (page: Page, step: string) =>
+  page
+    .evaluate(() => {
+      const el = document.activeElement;
+      return `${el?.tagName} ${el?.getAttribute("aria-label") ?? el?.textContent?.trim().slice(0, 40)}`;
+    })
+    .then((at) => console.log(`MEASURE ${step}: ${at}`));
+
+// @spec("A11Y-50")
+test("a slow load: loading, Cancel, the stopped state and Try again", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  // The consumer's next props and its callback calls, as the slow page takes and records them
+  const set = (next: object) =>
+    page.evaluate(
+      (props) =>
+        (
+          window as unknown as { __table: { set(next: object): void } }
+        ).__table.set(props),
+      next,
+    );
+  const calls = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __calls: { cancel: number; retry: number } })
+          .__calls,
+    );
+  try {
+    // Mounted ready with no rows, so each load the consumer starts changes the status region (A11Y-14)
+    await open(page, nvda, "/slow-plain.html?status=ready", rows, testInfo);
+    // Speech outside an action is never logged, so the consumer's change comes inside a capture (as N6)
+    const started = await nvda.capture(async () => {
+      await set({ status: "loading" });
+      await page.waitForTimeout(2000);
+    });
+    check(rows, "N22", started.spokenPhrase);
+    // The still-loading text comes after 6 s of loading, a browser timer; Cancel shows with it (STATE-17)
+    const still = await nvda.capture(async () => {
+      await expect(
+        page.getByRole("button", { name: "Cancel", exact: true }),
+      ).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(2000);
+    });
+    check(rows, "N23", still.spokenPhrase);
+    // The skip link, All orders, Export, then Cancel (A11Y-31)
+    for (let i = 0; i < 4; i++) await nvda.press("Tab");
+    await where(page, "N24");
+    check(rows, "N24", await nvda.lastSpokenPhrase());
+    // No row reads the press's speech: the consumer's answer is what the row hears
+    await nvda.press("Enter", { capture: false });
+    await expect
+      .poll(async () => (await calls()).cancel, { timeout: 15_000 })
+      .toBe(1);
+    const stopped = await nvda.capture(async () => {
+      await set({ status: "stopped" });
+      await page.waitForTimeout(2000);
+    });
+    await where(page, "N25");
+    check(rows, "N25", stopped.spokenPhrase);
+    await nvda.press("Tab");
+    await where(page, "N26");
+    check(rows, "N26", await nvda.lastSpokenPhrase());
+    await nvda.press("Enter", { capture: false });
+    await expect
+      .poll(async () => (await calls()).retry, { timeout: 15_000 })
+      .toBe(1);
+    const again = await nvda.capture(async () => {
+      await set({ status: "loading" });
+      await page.waitForTimeout(2000);
+    });
+    await where(page, "N27");
+    check(rows, "N27", again.spokenPhrase);
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.slow);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
