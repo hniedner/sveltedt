@@ -399,6 +399,7 @@ test.describe("STATE-15", () => {
     await expect(indicator(page)).toHaveCount(0);
     await expect(page.getByRole("status")).not.toContainText("Still loading");
     await expect(named(page, "Cancel")).toHaveCount(0);
+    // Read at 7150 ms: the frames after `busy false` have run, so a late move would show
     await afterFrames(page);
     await expect(readOnce(() => boxes(page))).resolves.toEqual(first);
   });
