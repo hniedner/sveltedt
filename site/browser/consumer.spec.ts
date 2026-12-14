@@ -16,7 +16,7 @@ import {
   type Route,
 } from "./fixture.ts";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
@@ -805,9 +805,38 @@ const FAULTS = [
   { fault: "text", says: "the orders route's answer is not JSON" },
   { fault: "null", says: "the orders route's answer is not an object" },
 ] as const;
+// One development server and one log serve every worker, and two workers can run the same row at once (CI's repeat
+// step runs a changed file's rows in two): a row holds this lock from before its load until its log is read. Its name
+// carries the runner's process, the workers' parent, so a lock a killed run left never blocks a later run
+const LOG_LOCK = `${SERVE_LOG}.lock-${process.ppid}`;
+let holding = false;
+const takeLog = () =>
+  expect
+    .poll(
+      () => {
+        try {
+          mkdirSync(LOG_LOCK);
+          return (holding = true);
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+          throw e;
+        }
+      },
+      {
+        message: "could not check: CON-53's log lock held by another worker",
+        // Below the test's 30 s, with room for the row itself after the other worker's row
+        timeout: 10_000,
+        intervals: [100],
+      },
+    )
+    .toBe(true);
 
 // @spec("CON-53")
 test.describe("CON-53: when the orders route fails, the first-page and address loads log it without the body and the page shows the table's failed state", () => {
+  test.afterEach(() => {
+    if (holding) rmdirSync(LOG_LOCK);
+    holding = false;
+  });
   for (const path of ["/first-page", "/url-query"])
     for (const { fault, says } of FAULTS)
       test(`${path}, route fault ${fault}`, async ({ page, context }) => {
@@ -827,6 +856,7 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
           "**/.svelte-kit/generated/dev/client/app.js",
           (route) => (hold ? held.push(route) : route.continue()),
         );
+        await takeLog();
         const before = serveLog().length;
         await test.step("the server's HTML is the table without rows, not an error page", async () => {
           const response = await page.goto(`${DEV}${path}`, {
