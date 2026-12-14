@@ -556,10 +556,9 @@ test.describe("FILT-15, refused filter text is marked invalid with one alert per
         field,
         "could not check: the text did not arrive",
       ).toHaveValue(value);
-      const invalid = expect(field);
       if (row.alerts.length)
-        await invalid.toHaveAttribute("aria-invalid", "true");
-      else await invalid.not.toHaveAttribute("aria-invalid", "true");
+        await expect(field).toHaveAttribute("aria-invalid", "true");
+      else await expect(field).not.toHaveAttribute("aria-invalid", "true");
       const dialog = page.getByRole("dialog", {
         name: "Name filter",
         exact: true,

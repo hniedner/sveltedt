@@ -6,6 +6,7 @@ import compat from "eslint-plugin-compat";
 import svelte from "eslint-plugin-svelte";
 import ts from "typescript-eslint";
 import vitest from "@vitest/eslint-plugin";
+import playwright from "eslint-plugin-playwright";
 
 // The Node globals the .mjs scripts use, listed by hand instead of a package: a missing name fails loudly.
 const node = {
@@ -689,6 +690,50 @@ export default [
     files: ["site/browser/**/*.ts"],
     ignores: UNMIGRATED,
     rules: { "no-restricted-syntax": ["error", ...scriptBans, readBan] },
+  },
+  // GATE-14 (spec/gate.md): Playwright's own rules (eslint-plugin-playwright) for every browser file, budget/ included.
+  // Only site/browser/: the plugin knows test and expect by name, so it would read Vitest files too. Not enabled:
+  // no-conditional-in-test (an engine limit returns early, as a test.skip would be a finding of CI's trace step, and
+  // data rows branch) and expect-expect (rows assert through helpers; review holds it).
+  {
+    files: ["site/browser/**/*.ts"],
+    plugins: { playwright },
+    rules: Object.fromEntries(
+      [
+        "missing-playwright-await",
+        "no-element-handle",
+        "no-eval",
+        "no-focused-test",
+        "no-force-option",
+        "no-networkidle",
+        "no-page-pause",
+        "no-skipped-test",
+        "no-unnecessary-assertions",
+        "no-unsafe-references",
+        "no-unused-locators",
+        "no-useless-await",
+        "no-useless-not",
+        "no-wait-for-navigation",
+        "no-wait-for-selector",
+        "no-wait-for-timeout",
+        "prefer-to-have-count",
+        "prefer-web-first-assertions",
+        "valid-describe-callback",
+        "valid-expect",
+        "valid-expect-in-promise",
+        "valid-test-tags",
+        "valid-title",
+      ].map((rule) => [`playwright/${rule}`, "error"]),
+    ),
+  },
+  {
+    // The two calls a few rows need, each behind one helper whose comment says why; its users are a frozen list in
+    // scripts/lint-bans.test.ts
+    files: ["site/browser/exempt.ts"],
+    rules: {
+      "playwright/no-force-option": "off",
+      "playwright/no-wait-for-timeout": "off",
+    },
   },
   {
     files: [

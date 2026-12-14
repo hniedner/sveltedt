@@ -20,11 +20,11 @@ const boxAt = (page: Page, index: number) =>
   chooser(page).getByRole("checkbox").nth(index);
 // The element that `aria-controls` of an entry's "More actions" names, found in the page by its id
 const lineOf = async (page: Page, label: string) => {
-  const id = await more(page, label).getAttribute("aria-controls");
-  expect(
-    id,
+  await expect(
+    more(page, label),
     `could not check: "More actions ${label}" controls nothing`,
-  ).toBeTruthy();
+  ).toHaveAttribute("aria-controls", /./);
+  const id = await more(page, label).getAttribute("aria-controls");
   return page.locator(`[id="${id ?? ""}"]`);
 };
 // The buttons of the lines "More actions" opens, found by their words
