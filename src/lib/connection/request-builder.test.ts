@@ -106,6 +106,30 @@ describe("CONN-44", () => {
     expect(onerror).not.toHaveBeenCalled();
   });
 
+  // The query is read once: what was checked is what is sent, also from a getter whose answer changes
+  it("a sort entry whose id reads code once, then nothing, gives the request of a sort by code", () => {
+    let reads = 0;
+    const entry = {
+      direction: "asc",
+      get id() {
+        reads += 1;
+        return reads === 1 ? "code" : undefined;
+      },
+    };
+    const options = { columns: M, form: "json" } as const;
+    expect(
+      createConnectionRequest(options, {
+        limit: 10,
+        sort: [entry as unknown as { id: string; direction: "asc" }],
+      }),
+    ).toEqual(
+      createConnectionRequest(options, {
+        limit: 10,
+        sort: [{ id: "code", direction: "asc" }],
+      }),
+    );
+  });
+
   it("each call returns a new object", () => {
     const options = { columns: M, form: "json" } as const;
     expect(createConnectionRequest(options, { limit: 10 })).not.toBe(

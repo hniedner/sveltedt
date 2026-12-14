@@ -100,6 +100,7 @@ describe("the chooser's grip in the simulated DOM (COL-50, COL-52)", () => {
     // While held: Name's entry is the dragged one, Date's is marked at its end, the side Name comes from
     expect(table.entry("name").classList).toContain("sdt-dragged");
     expect(table.entry("date").classList).toContain("sdt-drop-end");
+    expect(table.entry("date").classList).not.toContain("sdt-drop-start");
     expect(table.entry("code").className).not.toMatch(/sdt-drop|sdt-dragged/);
     name.element.dispatchEvent(pointer("pointerup"));
     expect(table.oncolumnstate.mock.calls).toEqual([
@@ -194,6 +195,19 @@ describe("the chooser's grip in the simulated DOM (COL-50, COL-52)", () => {
     place(table);
     name.element.dispatchEvent(pointer("pointerup"));
     expect(table.oncolumnstate).not.toHaveBeenCalled();
+  });
+
+  it("a sticky column's entry, which has no grip, is the one marked pinned (COL-49)", async () => {
+    const table = await mount(["name"]);
+    expect(
+      ["name", "code"].map((id) => [
+        table.entry(id).classList.contains("sdt-pinned"),
+        table.entry(id).querySelector("[data-sdt-grip]") !== null,
+      ]),
+    ).toEqual([
+      [true, false],
+      [false, true],
+    ]);
   });
 
   it("a sticky column's entry is no place to land: no mark, and a release there moves nothing", async () => {
