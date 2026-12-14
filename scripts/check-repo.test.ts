@@ -335,6 +335,7 @@ interface CiJob {
   needs?: string[];
   strategy?: { matrix?: Record<string, string[]> };
   steps?: {
+    uses?: string;
     run?: string;
     env?: Record<string, string>;
     with?: Record<string, unknown>;
@@ -401,7 +402,34 @@ test("ci.yml: the browser job runs each engine on Linux, each uploading its resu
       ? [s.with.name]
       : [],
   );
-  assert.deepEqual(names, ["browser-results-${{ matrix.engine }}"]);
+  assert.deepEqual(names, [
+    "browser-results-${{ matrix.engine }}-${{ github.run_attempt }}",
+  ]);
+});
+// A re-run is a new attempt of the same workflow run: an upload kept for a person to read (results, traces, reports)
+// carries the attempt in its name, so the re-run's upload neither fails on the name nor replaces the failed attempt's
+// evidence (#954). No job downloads these by name; the uploads another job downloads (windows.yml's site-dist,
+// release.yml's tarball, mutation.yml's shard reports) keep theirs.
+test("ci.yml and windows.yml: every upload keeps each attempt's results under a name of its own", () => {
+  const uploads = ["ci.yml", "windows.yml"].flatMap((file) =>
+    Object.values(
+      (
+        parse(
+          readFileSync(join(here, "..", ".github/workflows", file), "utf8"),
+        ) as { jobs: Record<string, CiJob> }
+      ).jobs,
+    ).flatMap((job) =>
+      (job.steps ?? []).filter((s) =>
+        s.uses?.startsWith("actions/upload-artifact@"),
+      ),
+    ),
+  );
+  const kept = uploads.filter((s) => s.with?.name !== "site-dist");
+  assert.equal(kept.length, 8, "could not check: not the eight uploads");
+  for (const { with: w } of kept) {
+    assert.match(String(w?.name), /-\$\{\{ github\.run_attempt \}\}$/);
+    assert.equal(w?.overwrite, undefined, `${String(w?.name)} overwrites`);
+  }
 });
 // Two statements the fixture's passing steps prove (SUP-04: dependencies, REL-01: supply), one the package step proves
 // (PKG-01: the step is not applicable here, nothing being under src/lib) and one no step proves
