@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
 import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
 import { channels, computed, contrast, STRIPE } from "./colours.ts";
+import { readOnce } from "./exempt.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const sets = exampleSets(readFileSync(join(ROOT, TOKEN_SET), "utf8"));
@@ -61,9 +62,9 @@ async function open(page: Page, url: string): Promise<void> {
 async function hoverRow(page: Page, index: number): Promise<void> {
   const cell = bodyRows(page).nth(index).locator("td").first();
   await cell.hover();
-  expect(await cell.evaluate((td) => td.parentElement?.matches(":hover"))).toBe(
-    true,
-  );
+  await expect
+    .poll(() => cell.evaluate((td) => td.parentElement?.matches(":hover")))
+    .toBe(true);
 }
 
 type Surfaces = {
@@ -111,13 +112,15 @@ test.describe("THEME-62", () => {
       page,
     }) => {
       await open(page, url);
-      expect(await backgrounds(page)).toEqual(
-        pattern(FIRST_PAGE, await light(page), on),
-      );
+      const s = await light(page);
+      await expect
+        .poll(() => backgrounds(page))
+        .toEqual(pattern(FIRST_PAGE, s, on));
       // The rows' text is the set's, not the page's
       const text = await computed(page, value("--sdt-text"));
-      expect(text).not.toBe(await computed(page, "CanvasText"));
-      expect(await texts(page)).toEqual([text]);
+      const canvasText = await computed(page, "CanvasText");
+      expect(text).not.toBe(canvasText);
+      await expect.poll(() => texts(page)).toEqual([text]);
     });
   test("page 2 of 5 rows: the count starts on the page", async ({ page }) => {
     await open(page, "/");
@@ -130,7 +133,8 @@ test.describe("THEME-62", () => {
     // Page 2 shows a pattern like page 1's: the read waits for its first row
     await expect(bodyRows(page).first()).not.toHaveText(first ?? "");
     await page.mouse.move(0, 0);
-    expect(await backgrounds(page)).toEqual(pattern(5, await light(page)));
+    const s = await light(page);
+    await expect.poll(() => backgrounds(page)).toEqual(pattern(5, s));
   });
   for (const url of ["/table.html?rows=0", "/table.html?status=stopped"])
     test(`${url}: the message row's cell shows the surface and the text colour, also under the pointer`, async ({
@@ -140,11 +144,15 @@ test.describe("THEME-62", () => {
       // The page's own text colour differs, so the cell's cannot be inherited from it
       await page.evaluate(() => (document.body.style.color = "rgb(200, 0, 0)"));
       const surface = await computed(page, "Canvas");
-      expect(await computed(page, STRIPE)).not.toBe(surface);
-      expect(await backgrounds(page)).toEqual([[surface]]);
-      expect(await texts(page)).toEqual([await computed(page, "CanvasText")]);
+      const stripe = await computed(page, STRIPE);
+      const text = await computed(page, "CanvasText");
+      expect(stripe).not.toBe(surface);
+      await expect.poll(() => backgrounds(page)).toEqual([[surface]]);
+      await expect.poll(() => texts(page)).toEqual([text]);
       await hoverRow(page, 0);
-      expect(await backgrounds(page)).toEqual([[surface]]);
+      await expect(readOnce(() => backgrounds(page))).resolves.toEqual([
+        [surface],
+      ]);
     });
 });
 
@@ -165,7 +173,13 @@ test.describe("THEME-63", () => {
       await hoverRow(page, over);
       const expected = pattern(FIRST_PAGE, s);
       expected[over] = [s[shows]];
-      expect(await backgrounds(page)).toEqual(expected);
+      // Without hover the rows stay as they were: one read, after the pointer is over the row
+      if (shows === "hover")
+        await expect.poll(() => backgrounds(page)).toEqual(expected);
+      else
+        await expect(readOnce(() => backgrounds(page))).resolves.toEqual(
+          expected,
+        );
     });
   test("/table.html (three columns, no token), the pointer over r2's last cell: each cell of r2 shows the hover surface; over a header cell: no body row does, the header keeps its background", async ({
     page,
@@ -182,31 +196,41 @@ test.describe("THEME-63", () => {
       );
     const before = await headerBackground();
     await header.hover();
-    expect(await header.evaluate((th) => th.matches(":hover"))).toBe(true);
-    expect(await headerBackground()).toEqual(before);
-    expect((await backgrounds(page)).slice(0, 2)).toEqual([
+    await expect
+      .poll(() => header.evaluate((th) => th.matches(":hover")))
+      .toBe(true);
+    await expect(readOnce(headerBackground)).resolves.toEqual(before);
+    await expect(
+      readOnce(async () => (await backgrounds(page)).slice(0, 2)),
+    ).resolves.toEqual([
       [s.stripe, s.stripe, s.stripe],
       [s.surface, s.surface, s.surface],
     ]);
     const last = bodyRows(page).nth(1).locator("td").last();
     await last.hover();
-    expect(await last.evaluate((td) => td.matches(":hover"))).toBe(true);
-    expect((await backgrounds(page)).slice(0, 2)).toEqual([
-      [s.stripe, s.stripe, s.stripe],
-      [s.hover, s.hover, s.hover],
-    ]);
+    await expect
+      .poll(() => last.evaluate((td) => td.matches(":hover")))
+      .toBe(true);
+    await expect
+      .poll(async () => (await backgrounds(page)).slice(0, 2))
+      .toEqual([
+        [s.stripe, s.stripe, s.stripe],
+        [s.hover, s.hover, s.hover],
+      ]);
   });
   // A touch context matches (hover: none) in each engine
   test.describe("on a device that cannot hover", () => {
     test.use({ hasTouch: true });
     test("the pointer over r2: r2 keeps the surface", async ({ page }) => {
       await open(page, "/");
-      expect(
-        await page.evaluate(() => matchMedia("(hover: none)").matches),
-      ).toBe(true);
+      await expect
+        .poll(() => page.evaluate(() => matchMedia("(hover: none)").matches))
+        .toBe(true);
       const s = await resolve(page, tokens("light"));
       await hoverRow(page, 1);
-      expect(await backgrounds(page)).toEqual(pattern(FIRST_PAGE, s));
+      await expect(readOnce(() => backgrounds(page))).resolves.toEqual(
+        pattern(FIRST_PAGE, s),
+      );
     });
   });
 });
@@ -304,23 +328,37 @@ test.describe("THEME-64", () => {
     });
 });
 
-// The first row striped, and the second row's cells under the pointer showing the hover surface; or the alert
-async function variantsOf(page: Page, url: string) {
+// The alert, or the first row striped or not, and the second row's cells under the pointer showing the hover surface
+// or not
+async function expectVariants(
+  page: Page,
+  url: string,
+  shows: { stripe: boolean; hover: boolean } | "alert",
+): Promise<void> {
   await page.goto(url);
-  const alert = page.getByRole("alert");
-  await expect(alert.or(bodyRows(page).first())).toBeVisible();
-  if (await alert.isVisible()) return "alert";
+  if (shows === "alert") {
+    await expect(page.getByRole("alert")).toBeVisible();
+    return;
+  }
+  await expect(bodyRows(page).first()).toBeVisible();
   await page.mouse.move(0, 0);
   const s = await resolve(page, tokens("light"));
-  const stripe = (await backgrounds(page))[0][0] === s.stripe;
+  const firstCell = async (row: number) => (await backgrounds(page))[row][0];
+  await expect
+    .poll(() => firstCell(0))
+    .toBe(shows.stripe ? s.stripe : s.surface);
   await hoverRow(page, 1);
-  const hover = (await backgrounds(page))[1][0] === s.hover;
-  return { stripe, hover };
+  // Without hover the row stays as it was: one read, after the pointer is over it
+  if (shows.hover) await expect.poll(() => firstCell(1)).toBe(s.hover);
+  else await expect(readOnce(() => firstCell(1))).resolves.toBe(s.surface);
 }
 
 // @spec("VIEW-05")
 test.describe("VIEW-05, the list page passes striped and hover from its URL", () => {
-  const ROWS = [
+  const ROWS: {
+    url: string;
+    shows: Parameters<typeof expectVariants>[2];
+  }[] = [
     { url: "/", shows: { stripe: true, hover: true } },
     { url: "/?striped=0", shows: { stripe: false, hover: true } },
     { url: "/?striped", shows: { stripe: true, hover: true } },
@@ -332,7 +370,7 @@ test.describe("VIEW-05, the list page passes striped and hover from its URL", ()
   ];
   for (const { url, shows } of ROWS)
     test(url, async ({ page }) => {
-      expect(await variantsOf(page, url)).toEqual(shows);
+      await expectVariants(page, url, shows);
     });
 });
 
@@ -438,11 +476,7 @@ test.describe("THEME-36", () => {
     }) => {
       await open(page, "/table.html?cellBorders");
       await page.evaluate((d) => (document.documentElement.dir = d), dir);
-      expect(
-        await page
-          .getByRole("table")
-          .evaluate((table) => getComputedStyle(table).direction),
-      ).toBe(dir);
+      await expect(page.getByRole("table")).toHaveCSS("direction", dir);
       const { names, edges } = await sharedEdges(page);
       expect(names).toEqual(["Name", "Beta", "Gamma", "Item 03"]);
       // Three columns over the header and r1 to r3: 4 rows of 2 edges between columns, 3 rows of 3 between rows
