@@ -342,7 +342,11 @@
             "sdt-option",
             !movable && "sdt-pinned",
             dragged && "sdt-dragged",
+            // Equivalent with `<=` and `>=`: an entry it lands on is not the dragged one, so its index is never
+            // dragFrom; the other comparison is killed by the mark rows (chooser-grip.test.ts)
+            // Stryker disable next-line EqualityOperator: see above
             lands && index < dragFrom && "sdt-drop-start",
+            // Stryker disable next-line EqualityOperator: see above
             lands && index > dragFrom && "sdt-drop-end",
           ]}
           data-sdt-entry={column.id}

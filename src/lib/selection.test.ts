@@ -388,6 +388,27 @@ describe("SEL-15", () => {
   });
 });
 
+// The component row of SEL-16; its keyboard, Shift and label rows run in a real browser (site/browser/select.spec.ts)
+// @spec("SEL-16")
+describe("SEL-16", () => {
+  it.each<[string, string[]]>([
+    ["not selected", []],
+    ["selected", ["r1"]],
+  ])(
+    "r1 refused and %s: a press on its box emits nothing and leaves the box as isSelected says",
+    async (_, selected) => {
+      const { onselectrow, onselectpage } = mount(
+        [],
+        refusing(not("r1"), selected),
+      );
+      await fireEvent.click(box("Select row Beta"));
+      expect(onselectrow).not.toHaveBeenCalled();
+      expect(onselectpage).not.toHaveBeenCalled();
+      expect(box("Select row Beta").checked).toBe(selected.length > 0);
+    },
+  );
+});
+
 // The component rows of SEL-04; its Shift and Space row runs in a real browser (#98)
 // @spec("SEL-04")
 describe("SEL-04", () => {

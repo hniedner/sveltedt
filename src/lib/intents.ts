@@ -91,9 +91,9 @@ export const sameQuery = (a: HeldQuery, b: HeldQuery): boolean =>
 // A filter state as its type says: a text filter's text, or a categorical filter's selected values, each a string
 const isFilterState = (state: unknown): boolean =>
   isObject(state) &&
-  (state["kind"] === "text"
-    ? typeof state["text"] === "string"
-    : state["kind"] === "categorical" && isTexts(state["selected"]));
+  (state["kind"] === "categorical"
+    ? isTexts(state["selected"])
+    : state["kind"] === "text" && typeof state["text"] === "string");
 // A list each of whose places holds a value `test` accepts: a hole is a place too, so a sparse list fails
 const isListOf = (
   values: unknown,

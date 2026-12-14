@@ -578,17 +578,24 @@ describe("CONN-16", () => {
       expect(probe.send).toHaveBeenCalledTimes(2);
     },
   );
-  it("table.onfilters with a filter given as null calls onerror once with the message of filters that break their type", async () => {
-    const probe = mount({ columns: MNoCode });
-    await probe.answer(0, A1());
-    probe.connection.table.onfilters({
-      name: null,
-    } as unknown as Record<string, DataTableFilterState>);
-    expect(probe.send).toHaveBeenCalledTimes(1);
-    expect(messages(probe)).toEqual([
-      "The query has a filters its type does not allow.",
-    ]);
-  });
+  it.each([
+    ["given as null", null],
+    // A text, but no kind the type has
+    ["of kind range with a text", { kind: "range", text: "B" }],
+  ])(
+    "table.onfilters with a filter %s calls onerror once with the message of filters that break their type",
+    async (_, filter) => {
+      const probe = mount({ columns: MNoCode });
+      await probe.answer(0, A1());
+      probe.connection.table.onfilters({
+        name: filter,
+      } as unknown as Record<string, DataTableFilterState>);
+      expect(probe.send).toHaveBeenCalledTimes(1);
+      expect(messages(probe)).toEqual([
+        "The query has a filters its type does not allow.",
+      ]);
+    },
+  );
   it("sends nothing, keeps the sort, fails and names code once on a mount with sort [code asc]", () => {
     const probe = mount({
       columns: MNoCode,
