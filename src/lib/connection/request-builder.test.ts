@@ -5,7 +5,11 @@ import {
   mountJson,
   recorded,
 } from "../../../test/connection-harness.ts";
-import { createConnectionRequest } from "./index.ts";
+import { createConnectionRequest, isQueryRefusal } from "./index.ts";
+import {
+  createLocalQuery,
+  isQueryRefusal as isLocalRefusal,
+} from "../local/query.ts";
 import type {
   ConnectionColumn,
   ConnectionJsonOptions,
@@ -266,5 +270,121 @@ describe("CONN-58", () => {
     const message = (error as Error).message;
     expect(message).toContain('"\\ufeffid"');
     expect(message).not.toContain("\uFEFF");
+  });
+});
+
+// @spec("CONN-59")
+describe("CONN-59", () => {
+  const thrownBy = (query: unknown): Error => {
+    let thrown: unknown;
+    try {
+      createConnectionRequest({ columns: MNoCode }, query as ConnectionQuery);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    return thrown as Error;
+  };
+  // CONN-45's table (against the map without code) and CONN-54's misfits
+  const refused: [string, unknown][] = [
+    [
+      "sort [code asc]",
+      { limit: 10, sort: [{ id: "code", direction: "asc" }] },
+    ],
+    [
+      "filters { code: text B }",
+      { limit: 10, filters: { code: { kind: "text", text: "B" } } },
+    ],
+    ["a sort entry without an id", { limit: 10, sort: noId }],
+    [
+      "a direction other than asc and desc",
+      { limit: 10, sort: [{ id: "name", direction: "asc,(select 1)" }] },
+    ],
+    ["a search that is an object", { limit: 10, search: { $ne: "" } }],
+    ["null", null],
+  ];
+  it.each(refused)(
+    "%s: the refusal has the name QueryRefusal, which both guards accept",
+    (_row, query) => {
+      const error = thrownBy(query);
+      expect(error.name).toBe("QueryRefusal");
+      expect(String(error).startsWith("QueryRefusal: ")).toBe(true);
+      expect(error.stack?.split("\n")[0]).toMatch(/^QueryRefusal: /);
+      expect(Object.keys(error)).toEqual([]);
+      expect(JSON.stringify(error)).toBe("{}");
+      expect(isQueryRefusal(error)).toBe(true);
+      expect(isLocalRefusal(error)).toBe(true);
+    },
+  );
+
+  // LOCAL-64's list: both copies of the guard must decide alike
+  it.each([
+    ["null", null, false],
+    ["undefined", undefined, false],
+    ["the text 'QueryRefusal'", "QueryRefusal", false],
+    ["new Error('x')", new Error("x"), false],
+    ["{}", {}, false],
+    [
+      "{ name: 'QueryRefusal' }, with no message",
+      { name: "QueryRefusal" },
+      false,
+    ],
+    [
+      "a function named QueryRefusal, with a message",
+      Object.assign(function QueryRefusal() {}, { message: "m" }),
+      false,
+    ],
+    [
+      "{ name: 'QueryRefusal', message: 'm' }",
+      { name: "QueryRefusal", message: "m" },
+      true,
+    ],
+    [
+      "{ name: 'QueryRefusal', message: 5 }",
+      { name: "QueryRefusal", message: 5 },
+      false,
+    ],
+    [
+      "an object inheriting both",
+      Object.create({ name: "QueryRefusal", message: "m" }),
+      true,
+    ],
+    [
+      "another name, with a message that throws when read",
+      {
+        name: "x",
+        get message(): string {
+          throw new Error("read");
+        },
+      },
+      false,
+    ],
+  ])("isQueryRefusal(%s), as the query module's", (_label, value, expected) => {
+    expect(isQueryRefusal(value)).toBe(expected);
+    expect(isLocalRefusal(value)).toBe(expected);
+  });
+
+  it("isQueryRefusal accepts what the local query function throws", () => {
+    const run = createLocalQuery<{ id: string }>({
+      rows: [],
+      columns: { id: {} },
+      locale: "en",
+    });
+    let thrown: unknown;
+    try {
+      run({ limit: 0 });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(isQueryRefusal(thrown)).toBe(true);
+  });
+
+  it("onsort with an id the map lacks gives onerror a QueryRefusal", () => {
+    const probe = mount({ columns: MNoCode });
+    probe.connection.table.onsort([{ id: "code", direction: "asc" }]);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    const [error] = probe.onerror.mock.calls[0] ?? [];
+    probe.unmount();
+    expect((error as Error).name).toBe("QueryRefusal");
   });
 });

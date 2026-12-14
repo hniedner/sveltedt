@@ -947,6 +947,30 @@ does (`spec/local.md`, LOCAL-63).
 - Layer: component.
 - Traces: PRD-B20.
 
+**CONN-59** An `Error` that `createConnectionRequest` throws, or that `onerror` receives, for what the query says
+(CONN-16, CONN-29, CONN-45, CONN-53, CONN-54) MUST have the `name` `"QueryRefusal"`, as the local query function's
+refusals do (`spec/local.md`, LOCAL-64); every other `Error` the helper throws or reports keeps its own `name`.
+`isQueryRefusal(e)`, exported from `@coding_doc/sveltedt/connection`, MUST decide as the query module's does.
+- Examples (the test runs every row; the map M without entry 1's `id` where a row names `code`):
+
+  | Thrown or reported | `name` |
+  |---|---|
+  | each row of CONN-45's table, thrown by `createConnectionRequest` | `"QueryRefusal"` |
+  | `table.onsort([code asc])` on a mounted probe, received by `onerror` | `"QueryRefusal"` |
+  | a written query whose sort is `'id'` (CONN-53), received by `onerror` | `"QueryRefusal"` |
+  | A1 with `error: 'x'` (CONN-21), received by `onerror` | `"Error"` |
+  | a `send` that rejects with a `TypeError` (CONN-20), received by `onerror` | `"TypeError"` |
+
+  `isQueryRefusal` gives the answers of LOCAL-64's list for the same values, as the query module's does, and so for
+  `{ name: 'QueryRefusal', message: 5 }` (false), an object that inherits both from its prototype (true) and one of
+  another name whose `message` throws when read (false, without reading it); it is true for a refusal the local query
+  function throws; the query module's `isQueryRefusal` is true for a refusal `createConnectionRequest` throws.
+- Reason: `createConnectionRequest` runs on a server with a query read from the address; the route answers a refusal
+  with HTTP 400 and must answer its own faults with 500, logged, without reading message text (LOCAL-64's reason). In
+  the browser `onerror` receives the same error, and `String(error)` reads "QueryRefusal: ...".
+- Layer: component.
+- Traces: PRD-B20.
+
 ## 5. The query, read and written (CONN)
 
 These statements add `query`, a getter and a setter on the returned object (PRD-B20: "a readable and writable
@@ -1254,12 +1278,13 @@ in-place change to any of those objects changes neither `query`, the next reques
 | CONN-56 | PRD-B20, PRD-B33 |
 | CONN-57 | PRD-B20 |
 | CONN-58 | PRD-B20 |
+| CONN-59 | PRD-B20 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-58 | in part: the export path is PKG-01 of `spec/package.md` |
+| PRD-B20 | CONN-01 to CONN-10, CONN-12 to CONN-59 | in part: the export path is PKG-01 of `spec/package.md` |
 | PRD-B4 | CONN-08, CONN-13 | in part: the rest is `spec/table.md`'s |
 | PRD-B6 | CONN-09 | in part: the rest is `spec/table.md`'s |
 | PRD-B7 | CONN-10 | in part: the rest is `spec/table.md`'s |
