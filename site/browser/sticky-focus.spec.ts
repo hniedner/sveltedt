@@ -56,6 +56,8 @@ async function scrollWindow(page: Page, x: number, y: number): Promise<void> {
   );
   await expect.poll(() => scrolls(page)).toEqual({ x, y });
 }
+// A check that the scroll position stays as it is reads it once, through `resolves`: a poll would pass a move that
+// a later frame takes back
 const scrolls = (page: Page) =>
   page.evaluate(() => ({ x: scrollX, y: scrollY }));
 
@@ -434,7 +436,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await page.keyboard.press(tabKey(browserName));
       await expect(link).toBeFocused();
       await frames(page);
-      await expect.poll(() => scrolls(page)).toEqual({ x: 100, y: 0 });
+      await expect(scrolls(page)).resolves.toEqual({ x: 100, y: 0 });
     });
 
     test("the window scrolled down and sideways so that a Go link lies half under Code: a mouse click on it leaves the scroll position as it is", async ({
@@ -481,7 +483,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       // Chromium and Firefox focus a link on a click; WebKit does not
       if (browserName !== "webkit") await expect(link).toBeFocused();
       await frames(page);
-      await expect.poll(() => scrolls(page)).toEqual(scrolled);
+      await expect(scrolls(page)).resolves.toEqual(scrolled);
     });
 
     for (const [kind, query, control, shown] of [
@@ -506,7 +508,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         await button.evaluate((element) => (element as HTMLElement).blur());
         await expect(button).not.toBeFocused();
         await keyFocus(page, button);
-        await expect.poll(() => scrolls(page)).toEqual({ x: 100, y: 300 });
+        await expect(scrolls(page)).resolves.toEqual({ x: 100, y: 300 });
       });
 
     test("the window scrolled 600 px down and 100 px sideways: a key press, then Name's sort button focused, then the box of the row nearest the viewport's middle, leaves the scroll position as it is after each", async ({
@@ -515,7 +517,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await start(page, BAR);
       await scrollWindow(page, 100, AWAY);
       await keyFocus(page, page.locator("thead th").nth(1).getByRole("button"));
-      await expect.poll(() => scrolls(page)).toEqual({ x: 100, y: AWAY });
+      await expect(scrolls(page)).resolves.toEqual({ x: 100, y: AWAY });
       const name = await page.evaluate(() => {
         const boxes = [...document.querySelectorAll("tbody input")];
         const off = (box: Element) =>
@@ -529,7 +531,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         page,
         page.getByRole("checkbox", { name: name ?? "", exact: true }),
       );
-      await expect.poll(() => scrolls(page)).toEqual({ x: 100, y: AWAY });
+      await expect(scrolls(page)).resolves.toEqual({ x: 100, y: AWAY });
     });
 
     test("a nested table in row 1's detail, starting 10 px above the stuck header row's end: a key press, its Try again focused, then Enter (focus moves to the nested table) leaves the scroll position as it is", async ({
@@ -560,7 +562,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         .poll(() => inner.evaluate((el) => el.matches(":focus-visible")))
         .toBe(true);
       await frames(page);
-      await expect.poll(() => scrolls(page)).toEqual(before);
+      await expect(scrolls(page)).resolves.toEqual(before);
     });
 
     test("FILT-50's page with stickyHeader and 60 rows, Name hidden with its text filter applied: Enter on its badge (focus moves to the region) leaves the scroll position as it is", async ({
@@ -599,7 +601,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         .poll(() => items.evaluate((el) => el.matches(":focus-visible")))
         .toBe(true);
       await frames(page);
-      await expect.poll(() => scrolls(page)).toEqual(before);
+      await expect(scrolls(page)).resolves.toEqual(before);
     });
     // A control in no row of the table: the skip link before the region, its target after it. Each, with its outline's
     // reach, starts before the region's inner start, where a band of the region's box would scroll the region back. In
@@ -643,7 +645,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         })
         .toBe(true);
       await frames(page);
-      await expect.poll(sideways).toBe(100);
+      await expect(sideways()).resolves.toBe(100);
       await page.keyboard.press("Enter");
       await expect(skip).not.toBeFocused();
       // Focus the component would act on: keyboard focus, not exempt
@@ -660,7 +662,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         })
         .toBe(true);
       await frames(page);
-      await expect.poll(sideways).toBe(100);
+      await expect(sideways()).resolves.toBe(100);
     });
     // With nothing sticky the component leaves every focus to the browser, also one that asks for no scroll
     test("nothing sticky, the region at its start: a key press, then Far Row 001 focused with preventScroll, leaves the region's scroll position at 0", async ({
@@ -686,8 +688,10 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         .poll(() => far.evaluate((el) => el.matches(":focus-visible")))
         .toBe(true);
       await frames(page);
-      await expect(region(page)).toHaveJSProperty("scrollLeft", 0);
-      await expect.poll(() => scrolls(page)).toEqual({ x: 0, y: 0 });
+      await expect(
+        region(page).evaluate((box) => box.scrollLeft),
+      ).resolves.toBe(0);
+      await expect(scrolls(page)).resolves.toEqual({ x: 0, y: 0 });
     });
   });
 
