@@ -38,6 +38,7 @@ const SECTIONS = [
   "Upgrade impact",
   "Security",
   "Screen readers",
+  "Accessibility reviews",
 ];
 // The screen-reader task script (PRD-A5): its rows marked not run are named on each NVDA line of Screen readers
 const TASKS = "docs/screen-reader-tasks.md";
@@ -54,6 +55,20 @@ const PAIRS = [
 // (group 3)
 const RUN_LINE =
   /^- NVDA with (\w+): run, NVDA \d{4}\.\d+(?:\.\d+)*, (\w+) \d+(?:\.\d+)*, Windows \d+(?:\.\d+)*, image \S+ \S+, https:\/\/github\.com\/hniedner\/sveltedt\/actions\/runs\/\d{6,}(?:; rows not run: (.+))?\.$/;
+// The two manual reviews of PRD 4.3, in the order Accessibility reviews lists them, each line's shape (group 1: pass
+// or fail) and the shape its finding names. A recorded fail blocks like a missing review (PRD 4.0)
+const REVIEWS: [string, RegExp, string][] = [
+  [
+    "Default words (WCAG 1.3.3)",
+    /^- Default words \(WCAG 1\.3\.3\): reviewed, (pass|fail), \S.*\.$/,
+    "reviewed, pass, <text>",
+  ],
+  [
+    "axe incomplete items",
+    /^- axe incomplete items: reviewed, [1-9]\d* elements?, https:\/\/github\.com\/hniedner\/sveltedt\/actions\/runs\/\d{6,}, (pass|fail), \S.*\.$/,
+    "reviewed, <n> elements, <run link>, pass, <text>",
+  ],
+];
 const RUN_SHAPE =
   "run, NVDA <version>, <browser> <version>, Windows <version>, image <name> <version>, <run link>";
 const GROUPS = [
@@ -266,10 +281,10 @@ function next(base: Version | null, r: Released, o: Options): string {
 
 /**
  * What is wrong with the summary at HEAD for a release of `r` since `from` (null: no base), or null when nothing is:
- * missing, not the four sections in order each with text, a Security section with neither an id nor `None`, a
- * Screen readers section not shaped (readersFinding), a breaking release whose Upgrade impact does not say so (only
- * once a stable version is `released`: before the first release there is nothing to break), or the file the same at
- * `from` and HEAD.
+ * missing, not the sections of SECTIONS in order each with text, a Security section with neither an id nor `None`, a
+ * Screen readers or Accessibility reviews section not shaped (readersFinding, reviewsFinding), a breaking release
+ * whose Upgrade impact does not say so (only once a stable version is `released`: before the first release there is
+ * nothing to break), or the file the same at `from` and HEAD.
  */
 function summaryFinding(
   r: Released,
@@ -295,6 +310,8 @@ function summaryFinding(
     return `${SUMMARY}: the Security section names no GHSA- or CVE- id and does not say None`;
   const readers = readersFinding(body(3));
   if (readers) return `${SUMMARY}: Screen readers: ${readers}`;
+  const reviews = reviewsFinding(body(4));
+  if (reviews) return `${SUMMARY}: Accessibility reviews: ${reviews}`;
   if (released && r.breaking && !saysBreaking(body(1)))
     return `${SUMMARY}: a released commit is breaking, and no sentence of the Upgrade impact section says "breaking" without denying it (as "not breaking" or "non-breaking" do)`;
   if (from !== null) {
@@ -329,7 +346,7 @@ const saysBreaking = (text: string): boolean =>
  * not check): a release waits for it.
  */
 function readersFinding(section: string): string | null {
-  const parsed = readersItems(section);
+  const parsed = listItems(section);
   if (typeof parsed === "string") return parsed;
   const items = parsed;
   const named = items.map((item) => item.slice(2).split(":")[0]);
@@ -352,8 +369,32 @@ function readersFinding(section: string): string | null {
   return null;
 }
 
+/**
+ * What is wrong with the Accessibility reviews section (REL-09), or null: an opening sentence, then one line per
+ * review of REVIEWS, in that order, each in its shape and saying pass. The check holds the shape only: not that the
+ * review was done, nor that the run is the release's.
+ */
+function reviewsFinding(section: string): string | null {
+  const items = listItems(section, "says where the axe items come from");
+  if (typeof items === "string") return items;
+  const named = items.map((item) => item.slice(2).split(":")[0]);
+  if (named.join("|") !== REVIEWS.map(([name]) => name).join("|"))
+    return `it must list exactly ${REVIEWS.map(([name]) => name).join(", ")}, one line each, in that order, not ${named.join(", ")}`;
+  for (const [i, [name, shape, says]] of REVIEWS.entries()) {
+    const m = shape.exec(items[i]);
+    if (!m)
+      return `${name}: the line must say "${says}", not "${items[i].slice(2)}"`;
+    if (m[1] === "fail")
+      return `${name}: a review that failed blocks the release (PRD 4.0)`;
+  }
+  return null;
+}
+
 /** The section's list items, each with its indented continuation lines joined, or what is wrong with its lines. */
-function readersItems(section: string): string[] | string {
+function listItems(
+  section: string,
+  opening = "says which run the versions come from",
+): string[] | string {
   const items: string[] = [];
   let open = "";
   for (const line of section.split("\n")) {
@@ -364,9 +405,7 @@ function readersItems(section: string): string[] | string {
     else if (line.trim() !== "")
       return `only its list lines may follow the opening sentence, not "${line.trim()}"`;
   }
-  return open === ""
-    ? "it must open with a sentence that says which run the versions come from"
-    : items;
+  return open === "" ? `it must open with a sentence that ${opening}` : items;
 }
 
 /** The rows the task script at HEAD marks not run, as a run line names them: "N15 (#753), ..." in the table's order. */
