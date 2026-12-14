@@ -186,7 +186,7 @@ test.describe("A11Y-17, a sort press or a pager intent does not scroll the windo
     test(row.name, async ({ page }) => {
       await open(page, row, "long");
       if (row.page === "sort")
-        expect(await page.getByRole("row").count()).toBe(newRows.length + 1);
+        await expect(page.getByRole("row")).toHaveCount(newRows.length + 1);
       // The control in view, so the press itself scrolls nothing
       const target =
         row.page === "sort"

@@ -27,10 +27,7 @@ const CONTROL = "http://127.0.0.1:4178";
 const BOOTSTRAP = "http://127.0.0.1:4179";
 // SvelteKit's route announcer is rendered by the client only: its element is the sign that the page is hydrated
 const hydrated = (page: Page) =>
-  page.waitForSelector("#svelte-announcer", {
-    state: "attached",
-    timeout: 20_000,
-  });
+  expect(page.locator("#svelte-announcer")).toBeAttached({ timeout: 20_000 });
 
 // True when the list page at `base`, once hydrated, still holds the table the parser built from the server's HTML: the
 // first table was seen while the document was still loading (so the server sent it, not a client render) and is the one
@@ -396,7 +393,7 @@ test.describe("CON-17", () => {
         ].every((link) => link.sheet !== null),
       );
       await expect.poll(() => held.length).toBeGreaterThan(0);
-      expect(await page.locator("#svelte-announcer").count()).toBe(0);
+      await expect(page.locator("#svelte-announcer")).toHaveCount(0);
       const before = await statusLayout(page);
       expect(before.lineClass).toBe("sdt-status");
       hold = false;
@@ -440,7 +437,7 @@ test("CON-48: the production local page shows the server's first page of the pac
         ].every((link) => link.sheet !== null),
       );
       await expect.poll(() => held.length).toBeGreaterThan(0);
-      expect(await page.locator("#svelte-announcer").count()).toBe(0);
+      await expect(page.locator("#svelte-announcer")).toHaveCount(0);
       await expect(rows).toHaveText(first);
       await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
       const found = await rows.elementHandles();
@@ -517,7 +514,7 @@ test("CON-51: the production first-page page shows the server load's first page,
         ].every((link) => link.sheet !== null),
       );
       await expect.poll(() => held.length).toBeGreaterThan(0);
-      expect(await page.locator("#svelte-announcer").count()).toBe(0);
+      await expect(page.locator("#svelte-announcer")).toHaveCount(0);
       await expect(rows).toHaveText(first);
       await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
       expect(sent).toEqual([]);
@@ -837,7 +834,7 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
           await expect.poll(() => held.length).toBeGreaterThan(0);
           // What a load returns is written into the HTML: the faulty body never is
           expect(await page.content()).not.toContain("sdt-secret-body");
-          expect(await page.locator("#svelte-announcer").count()).toBe(0);
+          await expect(page.locator("#svelte-announcer")).toHaveCount(0);
           await expect(table).toBeVisible();
           await expect(table.locator("tbody").getByRole("row")).toHaveCount(0);
           await expect(
@@ -962,7 +959,7 @@ test("CON-52: the production address page keeps the helper's query in its addres
         ].every((link) => link.sheet !== null),
       );
       await expect.poll(() => held.length).toBeGreaterThan(0);
-      expect(await page.locator("#svelte-announcer").count()).toBe(0);
+      await expect(page.locator("#svelte-announcer")).toHaveCount(0);
       await expect(rows).toHaveText(DESC);
       expect(sent).toEqual([]);
       const found = await rows.elementHandles();

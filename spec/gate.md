@@ -173,6 +173,9 @@ mutation rule and synthetic data only, citing only files in the repository.
 `expect.soft(...)` or of the matcher call after it (`.toBe(await read())`, after `.not`, `.resolves` or `.rejects` too),
 other than inside a function there, except in the files `UNMIGRATED` of `eslint.config.mjs` lists: at most the 67 it
 began with, each once and each still holding such a read.
+Playwright's own lint rules (eslint-plugin-playwright, the list of `scripts/lint-bans.test.ts`) MUST be errors in
+every browser file, and no other of its rules on; `site/browser/exempt.ts` alone turns off the forced action and the
+fixed wait, makes each once, and is used only by the files and as often as that test lists.
 - Examples (the rows of `scripts/lint-bans.test.ts`): a planted `expect(await scrolls(page))`, its Prettier-wrapped
   form, `expect((await box()).y)`, `expect(Math.abs((await gaps()).end))`, `.not`, `expect.soft(await ...)` and
   `expect(wide).toBe(await width())` are findings; `await

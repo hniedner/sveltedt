@@ -2,6 +2,7 @@
 // dialog, and the words of the columns. The dialog is counted by its role and name, never by whether it is visible. The
 // page applies every `oncolumnstate` as an application does, unless `?still` is given, and records each call.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { pressDisabled } from "./exempt.ts";
 import {
   box,
   calls,
@@ -360,7 +361,7 @@ test("COL-03, the chooser does not let the last shown column be hidden", async (
   await page.keyboard.press("Space");
   await expect(name).toBeFocused();
   // Playwright treats aria-disabled as not enabled and would wait for ever, but a user's press lands: force it
-  await name.click({ force: true });
+  await pressDisabled(name);
   await expect(name).toBeChecked();
   // The control: a press on a box of a hidden column does emit, and the list holds that call alone
   await box(page, "Code").click();

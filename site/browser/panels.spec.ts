@@ -7,8 +7,11 @@ const toggle = (page: Page) =>
   page.getByRole("button", { name: "Advanced search" });
 // The element the toggle's aria-controls names, read from the attribute so the test follows what the button says
 async function panel(page: Page) {
+  await expect(
+    toggle(page),
+    "could not check: the toggle has no aria-controls",
+  ).toHaveAttribute("aria-controls", /./);
   const id = await toggle(page).getAttribute("aria-controls");
-  expect(id, "could not check: the toggle has no aria-controls").toBeTruthy();
   return page.locator(`[id="${id}"]`);
 }
 // The panel hidden: in the document, so aria-controls names an element, and not shown

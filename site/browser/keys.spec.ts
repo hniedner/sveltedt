@@ -2,6 +2,7 @@
 // second fixed list with every feature on, whose page logs each callback it passes in window.__calls. A text filter
 // on Name is applied first, so a badge shows.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { waitForLateEffect } from "./exempt.ts";
 import { settled } from "./reads.ts";
 
 const KEYS = ["s", "1", "?"] as const;
@@ -123,7 +124,7 @@ test.describe("A11Y-43, a printable key other than Space acts only in a focused 
         expect(await read(target), `after "${key}"`).toEqual(before);
       }
       // A late effect (a timer, a smooth scroll) of the last key
-      await page.waitForTimeout(500);
+      await waitForLateEffect(page, 500);
       expect(await read(target), "500 ms after the keys").toEqual(before);
     });
 
@@ -169,7 +170,7 @@ test.describe("A11Y-43, a printable key other than Space acts only in a focused 
       page.getByRole("columnheader", { name: "Date" }),
     ).toHaveAttribute("aria-sort", "ascending");
     await settled(page);
-    await page.waitForTimeout(500);
+    await waitForLateEffect(page, 500);
     expect((await read(button)).calls.slice(before)).toEqual(["onsort"]);
   });
 });

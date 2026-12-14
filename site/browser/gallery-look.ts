@@ -205,5 +205,5 @@ export async function expectStylesheetTab(
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
   const panel = page.getByRole("tabpanel", { name: "Stylesheet", exact: true });
-  expect(await panel.locator("pre").textContent()).toBe(text);
+  await expect.poll(() => panel.locator("pre").textContent()).toBe(text);
 }

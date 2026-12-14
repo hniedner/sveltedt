@@ -294,9 +294,10 @@ async function startVisible(page: Page) {
 test.describe("A11Y-16, hovering or focusing makes nothing appear", () => {
   async function hoverAll(page: Page, cells: Locator): Promise<void> {
     const before = await startVisible(page);
-    const count = await cells.count();
-    expect(count, "could not check: 30 cells are not there").toBe(30);
-    for (let index = 0; index < count; index++) {
+    await expect(cells, "could not check: 30 cells are not there").toHaveCount(
+      30,
+    );
+    for (let index = 0; index < 30; index++) {
       await cells.nth(index).hover();
       expect(
         await cells.nth(index).evaluate((cell) => cell.matches(":hover")),

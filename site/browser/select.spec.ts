@@ -9,6 +9,7 @@ import {
   type Locator,
   type Page,
 } from "./fixture.ts";
+import { pressDisabled } from "./exempt.ts";
 import {
   beginDrag,
   centreOf,
@@ -137,7 +138,7 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
       "could not check: the rows are still there",
     ).toHaveCount(0);
     // aria-disabled: Playwright takes the box for not enabled, so the press is forced
-    await pageBox(page).click({ force: true });
+    await pressDisabled(pageBox(page));
     expect((await calls(page)).onselectpage).toEqual([]);
     expect(await shown(pageBox(page))).toEqual(NOT);
     // Focus by script, not by the click: WebKit does not focus a clicked control
@@ -175,8 +176,7 @@ test.describe("SEL-16, a press on a refused box emits nothing and leaves what is
           input.startsWith("Shift") ? "Shift+Space" : "Space",
         );
       } else
-        await beta.click({
-          force: true,
+        await pressDisabled(beta, {
           modifiers: input.startsWith("Shift") ? ["Shift"] : [],
         });
       const { onselectrow, onselectpage } = await calls(page);
