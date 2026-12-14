@@ -140,7 +140,8 @@ async function expectReaches(page: Page, scroller: Scroller, want: number) {
 // pointer move apart (passive listeners, read only by `stateOf`); a missed `expectReaches` writes the state, so the
 // next failure tells the candidate causes apart (the key is on #967): no "sdt-dragged" mark, the drag ended; the last
 // move outside the band the boxes give, the zone let go of the pointer; the mark held and the move in a zone, the loop
-// stopped with the pointer still in it (a step that moved nothing, or a frame whose band left it out)
+// stopped with the pointer still in it (a step that moved nothing, or a frame whose band left it out). Temporary: the
+// dump, this hook and `stateOf` go in the pull request that fixes the cause, or after 0.18 if CI never hits it again
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const scrolls: unknown[] = [];
@@ -206,12 +207,16 @@ async function stateOf(page: Page, scroller: Scroller) {
       const region = document.querySelector<HTMLElement>('[role="region"]');
       const table = document.querySelector("table");
       const now = performance.now();
-      await new Promise((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(done)),
-      );
+      // Two frames, or null when none come within a second (a stalled page must not hang the dump)
+      const ran = await Promise.race([
+        new Promise<boolean>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done(true))),
+        ),
+        new Promise<boolean>((done) => setTimeout(() => done(false), 1000)),
+      ]);
       return {
         now: Math.round(now),
-        twoFrames: Math.round(performance.now() - now),
+        twoFrames: ran ? Math.round(performance.now() - now) : null,
         visibility: document.visibilityState,
         focus: document.hasFocus(),
         view: { width: document.documentElement.clientWidth, innerHeight },
