@@ -171,12 +171,12 @@ function viewport(top: number): Edges {
 
 // The region's inner box sideways; it never scrolls the block axis, so that axis is unbounded. A control in no row (the
 // skip link before the region, its target after it) has no band: a scroll of the region would not move it, and in
-// WebKit a scroll by script, even of 0 px, ends the browser's own focus scroll when that comes later (#951)
+// WebKit a scroll by script ends the browser's own focus scroll when that comes later (#951)
 function sides(
   region: HTMLElement,
   row: HTMLTableRowElement | undefined,
 ): Edges {
-  // Stryker disable ConditionalExpression,BooleanLiteral,ObjectLiteral,UnaryOperator: the skip link with the region
+  // Stryker disable ConditionalExpression,ObjectLiteral,UnaryOperator: the skip link with the region
   // scrolled sideways; the region's sideways walk
   if (!row)
     return {
@@ -185,7 +185,7 @@ function sides(
       left: -Infinity,
       right: Infinity,
     };
-  // Stryker restore ConditionalExpression,BooleanLiteral,ObjectLiteral,UnaryOperator
+  // Stryker restore ConditionalExpression,ObjectLiteral,UnaryOperator
   // Stryker disable next-line ArithmeticOperator: the region's border row (the least distance)
   const left = region.getBoundingClientRect().left + region.clientLeft;
   // Stryker disable next-line ObjectLiteral: the region's sideways walk
