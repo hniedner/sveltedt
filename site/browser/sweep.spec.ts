@@ -73,12 +73,19 @@ for (const view of [
 
 // The views whose statements ask no axe violation at all (CPAGE-06 and #208's note on the connection page)
 const AXE_NONE = new Set(["/connection.html", "/connection.html?fail"]);
+// The two views of 200 rows by 30 columns hold about 11,900 elements, 11 times the other sticky view: axe's run on them
+// took 4.2 to 6.4 s locally in each engine (color-contrast and region about half each), and up to 26 s of the default
+// 30 s on the macOS WebKit runner (#956). Their limit is 60 s, over twice that
+const LARGE = new Set([
+  "/sticky.html?stickyHeader&stickyTop=48&bar&cols=30&stickyCols=name,code",
+  "/sticky.html?stickyHeader&stickyTop=48&bar&cols=30&stickyCols=name,code&far",
+]);
 // The one console error a view logs on purpose: the connection page's onerror logging the planned rejection (CPAGE-06)
 const PLANNED: Readonly<Record<string, RegExp>> = {
   "/connection.html?fail": /^The first request fails on purpose/,
 };
 // A view these name that the sweep no longer opens would leave its stricter check unrun
-for (const href of [...AXE_NONE, ...Object.keys(PLANNED)])
+for (const href of [...AXE_NONE, ...Object.keys(PLANNED), ...LARGE])
   if (!views.has(href))
     throw new Error(`could not check: the sweep opens no ${href}`);
 
@@ -88,6 +95,7 @@ test.describe("SWEEP-01", () => {
     test(`${href} raises no policy violation, console error, failed request or axe violation`, async ({
       page,
     }, testInfo) => {
+      if (LARGE.has(href)) test.setTimeout(60_000);
       // An Error logged to the console reads "Error" in Firefox's message text, so its own message is read from it.
       // Firefox and WebKit log no console error for a failed request, so failed requests are counted apart
       const errors: Promise<string>[] = [];
