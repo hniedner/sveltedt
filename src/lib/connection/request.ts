@@ -1,4 +1,4 @@
-import { hold, misfit, queryRefusal } from "../intents.js";
+import { misfit, queryRefusal } from "../intents.js";
 import type { DataTableFilterState, DataTableSortEntry } from "../types.ts";
 import type {
   ConnectionColumn,
@@ -154,9 +154,16 @@ export function toParams(
 export function createConnectionRequest<
   Options extends ConnectionRequestOptions,
 >(options: Options, query: ConnectionQuery): ConnectionRequestFor<Options> {
-  const refused = refusalOf(options.columns, query);
+  // Read once: the request is built from the copy that was checked
+  const held = misfit(query);
+  if (held instanceof Error) throw held;
+  const refused = refusal(
+    options.columns,
+    held.sort,
+    Object.keys(held.filters),
+  );
   if (refused !== undefined) throw refused;
-  const request = buildRequest(options.columns, hold(query), 1);
+  const request = buildRequest(options.columns, held, 1);
   return (
     options.form === "json"
       ? request
