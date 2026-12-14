@@ -1265,7 +1265,8 @@ own focus indicator.
 
   Later groups state their own states in their own statements.
 - Reason: an automated check catches regressions in names, roles and contrast that the statements above do not name;
-  the example sets' surfaces are drawn in every state, so WCAG 1.4.3 is checked on each (PRD section 4.3).
+  with each set, WCAG 1.4.3 is checked on the table's surfaces in the states that draw them and on the page's colours
+  around the status line and the alerts (PRD section 4.3).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A1.
 
