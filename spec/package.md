@@ -467,12 +467,12 @@ back to it.
   allowance) with a second planted route `/canary` whose page holds a `style` attribute, its first load of `/` gives one
   `style-src-attr` entry (the route announcer's style), and a client-side navigation to `/canary` adds one more (its
   planted style); both found.
-  A first load that raises an entry while the base64 SHA-256 of SvelteKit's route announcer's `style` attribute is
-  not among the hashes of the policy the page was served with fails with "the route announcer's style no longer
-  matches the allowance's hash: recompute it (docs/accessibility.md, "The route announcer's policy allowance",
-  PRD-D3)": SvelteKit changed the announcer's style, so the allowance's hash is stale (PRD-D3). Any other entry fails
-  as a first-load failure. Each row shows that its page's policy holds the hash (its message is a first-load
-  failure's), and the canary's control, whose policy lacks the hash, is shown to get that message.
+  Before a first load's entries are read, each row checks that the base64 SHA-256 of SvelteKit's route announcer's
+  `style` attribute is among the hashes of the policy the page was served with; if not, it fails with "the route
+  announcer's style no longer matches the allowance's hash: recompute it (docs/accessibility.md, "The route
+  announcer's policy allowance", PRD-D3)": SvelteKit changed the announcer's style, so the allowance's hash is stale.
+  A page served without a policy header fails as "could not check". The canary's control, whose policy lacks the
+  hash, is shown to fail that check.
 - Reason: PRD-S1 asks for no violation on every page of the server-rendered consumer project under PRD-W8's policy,
   after a first load and after a client-side navigation. A first load parses the server's HTML and hydrates it; a
   client-side navigation renders the next page in the browser, where the component creates its markup itself. A
