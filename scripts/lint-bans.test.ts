@@ -1301,10 +1301,16 @@ test("GATE-14: exempt.ts makes one forced click and one fixed wait", async () =>
 });
 // Only the rows that need them use the helpers, as often as they do now: a new use is a new exception, made here
 // @spec("GATE-14")
-test("GATE-14: pressDisabled and waitForLateEffect are used only by the listed files, as often as listed", () => {
+test("GATE-14: pressDisabled, waitForLateEffect and readOnce are used only by the listed files, as often as listed", () => {
   const uses = execFileSync(
     "git",
-    ["grep", "-cwE", "pressDisabled|waitForLateEffect", "--", "site/browser"],
+    [
+      "grep",
+      "-cwE",
+      "pressDisabled|waitForLateEffect|readOnce",
+      "--",
+      "site/browser",
+    ],
     { cwd: ROOT, encoding: "utf8" },
   )
     .split("\n")
@@ -1316,5 +1322,7 @@ test("GATE-14: pressDisabled and waitForLateEffect are used only by the listed f
     "site/browser/columns.spec.ts:2",
     "site/browser/keys.spec.ts:3",
     "site/browser/select.spec.ts:3",
+    "site/browser/slow-load.spec.ts:11",
+    "site/browser/sticky-focus.spec.ts:12",
   ]);
 });

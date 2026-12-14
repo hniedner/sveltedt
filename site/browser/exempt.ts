@@ -1,6 +1,6 @@
-// The two calls Playwright's lint rules refuse (GATE-14) but a few rows need, each behind one helper whose comment says
-// why. The files that may use them are a frozen list in scripts/lint-bans.test.ts: read it, and the reason here, before
-// adding a use; a new use is a new exception, made there.
+// The calls GATE-14 refuses (two by Playwright's lint rules, one by the read ban's intent) but a few rows need, each
+// behind one helper whose comment says why. The files that may use them are a frozen list in scripts/lint-bans.test.ts:
+// read it, and the reason here, before adding a use; a new use is a new exception, made there.
 import type { Locator, Page } from "@playwright/test";
 
 // A press on an aria-disabled control: Playwright counts aria-disabled as not enabled and would wait for ever for it
@@ -14,3 +14,9 @@ export const pressDisabled = (
 // so the row waits out the time a late effect would take, then reads once
 export const waitForLateEffect = (page: Page, ms: number): Promise<void> =>
   page.waitForTimeout(ms);
+
+// One read of the browser's state, for a value that must stay as it was (a scroll position, a box, focus), taken after
+// the row has let the late effect it rules out happen (frames, or the paused clock's runFor). A poll cannot prove an
+// absence: it passes at the first read that matches, so it would pass a move that a later frame takes back. The row
+// asserts it with `await expect(readOnce(read)).resolves`
+export const readOnce = <T>(read: () => Promise<T>): Promise<T> => read();

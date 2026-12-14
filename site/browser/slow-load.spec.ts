@@ -2,6 +2,7 @@
 // and site/slow-plain.html, which defines no token. The clock is Playwright's, paused before the page loads: page time
 // moves only by runFor, so "6000 ms" is exact.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { readOnce } from "./exempt.ts";
 import { axeClean, expectNoToken, tabKey } from "./reads.ts";
 import {
   CANCEL_GOES,
@@ -21,8 +22,7 @@ import {
 const calls = (page: Page) =>
   page.evaluate(() => (window as unknown as SlowWindow).__calls);
 
-// The x, y, width and height of the region and of the paragraph after the table. A check that something stays where it
-// was (boxes, scroll, focus) reads it once, through `resolves`: a poll would pass a move that is later taken back
+// The x, y, width and height of the region and of the paragraph after the table
 const boxes = async (page: Page) => {
   const read = (locator: Locator) =>
     locator.evaluate((el) => {
@@ -42,7 +42,7 @@ async function stillLoadingHolds(
   await page.clock.runFor(5000);
   await expect(page.getByRole("status")).toContainText("Still loading");
   await expect(named(page, "Cancel")).toBeVisible();
-  await expect(boxes(page)).resolves.toEqual(first);
+  await expect(readOnce(() => boxes(page))).resolves.toEqual(first);
 }
 const indicator = (page: Page) => page.locator("[data-sdt-progress]");
 
@@ -141,7 +141,7 @@ test.describe("A11Y-30", () => {
       await drawn(page, state);
       await expect(retry).toHaveCount(0);
       await expect(table(page)).toBeFocused();
-      await expect(scrolls(page)).resolves.toEqual(scrolled);
+      await expect(readOnce(() => scrolls(page))).resolves.toEqual(scrolled);
     });
 });
 
@@ -255,7 +255,7 @@ test.describe("A11Y-27", () => {
     await page.clock.runFor(1000);
     await expect(named(page, "Cancel")).toBeVisible();
     await afterFrames(page);
-    await expect(focused(page)).resolves.toBe("body");
+    await expect(readOnce(() => focused(page))).resolves.toBe("body");
   });
 });
 
@@ -377,7 +377,7 @@ test.describe("STATE-15", () => {
     const first = await boxes(page);
     await page.clock.runFor(500);
     await expect(indicator(page)).toHaveCount(1);
-    await expect(boxes(page)).resolves.toEqual(first);
+    await expect(readOnce(() => boxes(page))).resolves.toEqual(first);
     await stillLoadingHolds(page, first);
   });
 
@@ -391,14 +391,14 @@ test.describe("STATE-15", () => {
     const first = await boxes(page);
     await page.clock.runFor(1000);
     await expect(indicator(page)).toHaveCount(1);
-    await expect(boxes(page)).resolves.toEqual(first);
+    await expect(readOnce(() => boxes(page))).resolves.toEqual(first);
     await stillLoadingHolds(page, first);
     await page.clock.runFor(1000);
     await setBusy(page, false);
     await expect(indicator(page)).toHaveCount(0);
     await expect(page.getByRole("status")).not.toContainText("Still loading");
     await expect(named(page, "Cancel")).toHaveCount(0);
-    await expect(boxes(page)).resolves.toEqual(first);
+    await expect(readOnce(() => boxes(page))).resolves.toEqual(first);
   });
 
   test("moves the region down by the failed notice's height: mounted with status 'loading', status 'failed' from 6000 ms", async ({
@@ -590,7 +590,7 @@ test.describe("FOOT-03", () => {
     for (const [step, took] of steps) {
       await took();
       await afterFrames(page);
-      await expect(where(), `after ${step}`).resolves.toEqual(first);
+      await expect(readOnce(where), `after ${step}`).resolves.toEqual(first);
       await expect
         .poll(above, { message: `could not check: ${step} is in view` })
         .toBeLessThan(0);
@@ -641,12 +641,21 @@ test.describe("STATE-29", () => {
     await page.clock.runFor(6000);
     await expect(indicator(page)).toHaveCount(1);
     await expect(page.getByRole("status")).toContainText("Still loading");
-    await expect(line()).resolves.toHaveProperty("top", first.top);
+    await expect(readOnce(() => line())).resolves.toHaveProperty(
+      "top",
+      first.top,
+    );
     await setBusy(page, false);
     await expect(indicator(page)).toHaveCount(0);
-    await expect(line()).resolves.toHaveProperty("top", first.top);
+    await expect(readOnce(() => line())).resolves.toHaveProperty(
+      "top",
+      first.top,
+    );
     await setBusy(page, true);
-    await expect(line()).resolves.toHaveProperty("top", first.top);
+    await expect(readOnce(() => line())).resolves.toHaveProperty(
+      "top",
+      first.top,
+    );
   });
 });
 
