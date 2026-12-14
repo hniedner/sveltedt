@@ -35,8 +35,8 @@ Not yet scheduled:
   [accessibility statement](accessibility.md).
 - **axe with the example tokens in the default view** (PRD-A1, [#965]): axe runs in every state of A11Y-06 in the
   default view with no tokens and in the compact view with the light, dark and no-token sets; in the default view with
-  the example tokens it runs on a ready table only (the example page and the gallery's staff page), not yet in the
-  loading, failed, empty and other states.
+  the example tokens it runs on a ready table only (such as the example page and the gallery's staff page), not yet
+  in the loading, failed, empty and other states.
 - **Two manual reviews in the release record** (PRD section 4.3, [#961]): the review of the default words for WCAG
   1.3.3 and the review of axe's undecidable (incomplete) items are not recorded in a release yet; the
   [accessibility statement](accessibility.md) lists each criterion's proof and what is missing.
