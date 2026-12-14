@@ -4,7 +4,7 @@
 import { expect, test, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
 import { alike } from "./forced-checks.ts";
-import { tabKey } from "./reads.ts";
+import { settled, tabKey } from "./reads.ts";
 
 const skip = (page: Page) =>
   page.getByRole("link", { name: "Skip past table", exact: true });
@@ -38,10 +38,11 @@ test.describe("A11Y-36, the skip link is the component's first focusable element
   }) => {
     await open(page, "/table.html?cols=2&rows=2&heading");
     await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
-    expect(
-      await focused(page),
-      "could not check: focus is not on the body",
-    ).toBe("the body");
+    await expect
+      .poll(() => focused(page), {
+        message: "could not check: focus is not on the body",
+      })
+      .toBe("the body");
     const reached: string[] = [];
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press(tabKey(browserName));
@@ -72,14 +73,20 @@ test.describe("A11Y-48, the skip link moves focus to a target at the end of the 
       hash: location.hash,
       length: history.length,
     }));
-    expect(
-      await page.evaluate(
+    await expect
+      .poll(
         () =>
-          document.querySelector(".sdt")!.getBoundingClientRect().bottom >
-          innerHeight,
-      ),
-      "could not check: the table's end is in view before the press",
-    ).toBe(true);
+          page.evaluate(
+            () =>
+              document.querySelector(".sdt")!.getBoundingClientRect().bottom >
+              innerHeight,
+          ),
+        {
+          message:
+            "could not check: the table's end is in view before the press",
+        },
+      )
+      .toBe(true);
     await page.keyboard.press(tabKey(browserName));
     await expect(skip(page)).toBeFocused();
     await page.keyboard.press("Enter");
@@ -108,12 +115,16 @@ test.describe("A11Y-48, the skip link moves focus to a target at the end of the 
       afterRegion: true,
       holds: 0,
     });
-    expect(
-      await page.evaluate(() => ({
-        hash: location.hash,
-        length: history.length,
-      })),
-    ).toEqual(before);
+    // Two frames for a late hash or history change, then the URL and history
+    await settled(page);
+    await expect
+      .poll(() =>
+        page.evaluate(() => ({
+          hash: location.hash,
+          length: history.length,
+        })),
+      )
+      .toEqual(before);
     // The first focusable element after the component: the pager's first control
     const first = page
       .getByRole("navigation", { name: "Trees pages" })
@@ -192,7 +203,7 @@ test.describe("A11Y-46, the skip link is visible exactly while it has focus", ()
       );
       const gone = await page.screenshot({ animations: "disabled" });
       expect(alike(shown, gone)).toBe(true);
-      expect(wide).toBe(await width());
+      await expect.poll(width).toBe(wide);
     });
 
     test(`${address}, focused: inside the viewport, at least 24 by 24 CSS px, its text drawn and on top, nothing else moved`, async ({
@@ -213,18 +224,22 @@ test.describe("A11Y-46, the skip link is visible exactly while it has focus", ()
       const before = await boxes();
       await page.keyboard.press(tabKey(browserName));
       await expect(skip(page)).toBeFocused();
-      expect(await boxes()).toEqual(before);
-      expect(
-        await skip(page).evaluate((el) => {
-          const box = el.getBoundingClientRect();
-          return (
-            document.elementFromPoint(
-              box.left + box.width / 2,
-              box.top + box.height / 2,
-            ) === el
-          );
-        }),
-      ).toBe(true);
+      // Two frames for a late layout change, then the boxes
+      await settled(page);
+      await expect.poll(boxes).toEqual(before);
+      await expect
+        .poll(() =>
+          skip(page).evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            return (
+              document.elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2,
+              ) === el
+            );
+          }),
+        )
+        .toBe(true);
       const seen = await look(page);
       expect(seen, JSON.stringify(seen)).toMatchObject({
         inside: true,

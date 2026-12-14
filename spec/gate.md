@@ -168,6 +168,23 @@ mutation rule and synthetic data only, citing only files in the repository.
 - Layer: review.
 - Traces: PRD-D7.
 
+**GATE-14** A browser spec under `site/browser/` MUST read the browser's state only through a web-first assertion or
+`expect.poll`, never by `expect(await read())`; ESLint refuses an `await` inside the arguments of `expect(...)` or
+`expect.soft(...)` or of the matcher call after it (`.toBe(await read())`, after `.not`, `.resolves` or `.rejects` too),
+other than inside a function there, except in the files `UNMIGRATED` of `eslint.config.mjs` lists: at most the 67 it
+began with, each once and each still holding such a read.
+- Examples (the rows of `scripts/lint-bans.test.ts`): a planted `expect(await scrolls(page))`, its Prettier-wrapped
+  form, `expect((await box()).y)`, `expect(Math.abs((await gaps()).end))`, `.not`, `expect.soft(await ...)` and
+  `expect(wide).toBe(await width())` are findings; `await
+  expect.poll(() => scrolls(page))`, `await expect(locator).toBeVisible()`, `await expect(promise).resolves` and an
+  `await` in `expect(async () => ...).toPass()` stay clean; a listed file that holds no read, a file listed twice and a
+  68th file fail the list.
+- Reason: a one-shot read runs right after an input and fails when an engine settles late, as the skip link's scroll
+  did in Linux WebKit (#951); Playwright's guidance is the retrying assertion. A read assigned first and asserted
+  later, an alias of `expect`, and an `await` in a function inside an `expect` with no `.toPass()` are held by review.
+- Layer: static check.
+- Traces: PRD-G3.
+
 ## Trace
 
 ### Statement -> PRD
@@ -187,6 +204,7 @@ mutation rule and synthetic data only, citing only files in the repository.
 | GATE-11 | PRD-G3 |
 | GATE-12 | PRD-D7 |
 | GATE-13 | PRD-D7 |
+| GATE-14 | PRD-G3 |
 
 ### PRD must -> statements
 
@@ -194,5 +212,5 @@ mutation rule and synthetic data only, citing only files in the repository.
 |---|---|---|
 | PRD-G1 | GATE-01, GATE-02 | in full: the branch-coverage figure has no threshold by the PRD's own words |
 | PRD-G2 | GATE-03 to GATE-08, THEME-07 of `spec/table.md` | in full: GATE-04, GATE-05, GATE-07 and GATE-08 held by review; the pinned StrykerJS version is the `dependencies` step's exact-version rule |
-| PRD-G3 | GATE-09, GATE-10, GATE-11 | in full: GATE-11 held by review |
+| PRD-G3 | GATE-09, GATE-10, GATE-11, GATE-14 | in full: GATE-11 held by review |
 | PRD-D7 | GATE-12, GATE-13 | in full: GATE-13 held by review |
