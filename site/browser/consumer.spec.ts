@@ -12,6 +12,7 @@ import {
   test,
   type APIRequestContext,
   type Page,
+  type Response,
   type Route,
 } from "./fixture.ts";
 import { createHash } from "node:crypto";
@@ -1655,18 +1656,28 @@ async function shown(page: Page, path: string): Promise<void> {
   );
 }
 
-// CON-07's message for a first load that raised an entry: when the base64 SHA-256 of the route announcer's `style`
-// attribute is not among the hashes of the policy the page was served with, SvelteKit changed the announcer's style and
-// the allowance's hash is stale (PRD-D3); any other entry reads as a first-load failure
+// CON-07's message when the policy a page was served with does not allow the route announcer's style: SvelteKit
+// changed that style, so the allowance's hash is stale (PRD-D3)
 const STALE_HASH =
   "the route announcer's style no longer matches the allowance's hash: recompute it (docs/accessibility.md, " +
   '"The route announcer\'s policy allowance", PRD-D3)';
-async function firstLoad(page: Page, policy: string): Promise<string> {
-  // The attribute's own text, which the policy's hash is taken over, not the computed style
+// The content-security-policy header the page was served with
+function policyOf(response: Response | null): string {
+  const policy = response?.headers()["content-security-policy"];
+  expect(
+    policy,
+    "could not check: no content-security-policy header",
+  ).toBeDefined();
+  return policy!;
+}
+// True when the base64 SHA-256 of the announcer's `style` attribute (its own text, which the policy's hash is taken
+// over, not the computed style) is among the policy's hashes, or the announcer has no style to allow
+async function announcerHashed(page: Page, policy: string): Promise<boolean> {
   const style = await page.locator("#svelte-announcer").getAttribute("style");
-  if (style === null) return "on a first load";
-  const hash = createHash("sha256").update(style).digest("base64");
-  return policy.includes(`'sha256-${hash}'`) ? "on a first load" : STALE_HASH;
+  if (style === null) return true;
+  return policy.includes(
+    `'sha256-${createHash("sha256").update(style).digest("base64")}'`,
+  );
 }
 
 // @spec("CON-07")
@@ -1680,15 +1691,11 @@ test.describe("CON-07", () => {
         const response = await page.goto(`${base}${path}`);
         await hydrated(page);
         await shown(page, path);
-        const message = await firstLoad(
-          page,
-          response!.headers()["content-security-policy"],
-        );
-        expect(await entries(page, "load"), message).toEqual([]);
-        // The policy the page was served with holds the announcer's hash, so a failure reads as a first-load one
-        expect(message, "the announcer's hash in the served policy").toBe(
-          "on a first load",
-        );
+        const policy = policyOf(response);
+        await expect
+          .poll(() => announcerHashed(page, policy), STALE_HASH)
+          .toBe(true);
+        expect(await entries(page, "load"), "on a first load").toEqual([]);
         await navigate(page, base, away);
         await shown(page, away);
         expect(
@@ -1716,9 +1723,13 @@ test.describe("CON-07", () => {
       "the control's first load: the route announcer's style",
     ).toEqual([inline]);
     // The control's policy lacks the announcer's hash, as a policy whose hash SvelteKit's update made stale does
-    expect(
-      await firstLoad(page, response!.headers()["content-security-policy"]),
-    ).toBe(STALE_HASH);
+    const policy = policyOf(response);
+    await expect
+      .poll(
+        () => announcerHashed(page, policy),
+        "the control's policy lacks the announcer's hash",
+      )
+      .toBe(false);
     await navigate(page, CONTROL, "/canary");
     await expect(page.getByRole("heading", { name: "Canary" })).toBeVisible();
     expect(
