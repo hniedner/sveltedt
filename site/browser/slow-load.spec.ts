@@ -2,6 +2,7 @@
 // and site/slow-plain.html, which defines no token. The clock is Playwright's, paused before the page loads: page time
 // moves only by runFor, so "6000 ms" is exact.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { readOnce } from "./exempt.ts";
 import { axeClean, expectNoToken, tabKey } from "./reads.ts";
 import {
   CANCEL_GOES,
@@ -41,7 +42,7 @@ async function stillLoadingHolds(
   await page.clock.runFor(5000);
   await expect(page.getByRole("status")).toContainText("Still loading");
   await expect(named(page, "Cancel")).toBeVisible();
-  expect(await boxes(page)).toEqual(first);
+  await expect(readOnce(() => boxes(page))).resolves.toEqual(first);
 }
 const indicator = (page: Page) => page.locator("[data-sdt-progress]");
 
@@ -134,13 +135,14 @@ test.describe("A11Y-30", () => {
       await focusIt(retry);
       await scrollPast(page);
       await page.keyboard.press("Enter");
-      expect((await calls(page)).retry).toBe(1);
+      await expect.poll(async () => (await calls(page)).retry).toBe(1);
       const scrolled = await scrolls(page);
       await set(page, props);
       await drawn(page, state);
       await expect(retry).toHaveCount(0);
       await expect(table(page)).toBeFocused();
-      expect(await scrolls(page)).toEqual(scrolled);
+      await afterFrames(page);
+      await expect(readOnce(() => scrolls(page))).resolves.toEqual(scrolled);
     });
 });
 
@@ -157,13 +159,16 @@ const exportButton = (page: Page) => named(page, "Export");
 // deferred by more than 50 ms is not seen (a stated limit)
 const afterFrames = (page: Page) => page.clock.runFor(50);
 
-// From the start of the page (nothing focused), in a table that fits its viewport, the text of the element each of `count` Tab presses reaches
+// From the start of the page (nothing focused), in a table that fits its viewport, each Tab press reaches the element
+// whose text is the next of `names`
 async function tabFromStart(
   page: Page,
   browserName: string,
-  count: number,
-): Promise<string[]> {
-  expect(await focused(page), "could not check: not at the start").toBe("body");
+  names: string[],
+): Promise<void> {
+  await expect
+    .poll(() => focused(page), { message: "could not check: not at the start" })
+    .toBe("body");
   const fits = await page
     .getByRole("region", { name: "Orders table" })
     .evaluate(
@@ -171,12 +176,12 @@ async function tabFromStart(
         el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
     );
   expect(fits, "could not check: the region scrolls").toBe(true);
-  const reached: string[] = [];
-  for (let press = 0; press < count; press += 1) {
+  for (const [press, name] of names.entries()) {
     await page.keyboard.press(tabKey(browserName));
-    reached.push(await focused(page));
+    await expect
+      .poll(() => focused(page), { message: `Tab press ${press + 1}` })
+      .toBe(name);
   }
-  return reached;
 }
 
 // @spec("A11Y-24")
@@ -189,7 +194,7 @@ test.describe("A11Y-24", () => {
       await open(page, `/slow.html?status=${status}`);
       await drawn(page, status);
       await expect(named(page, "Try again")).toBeVisible();
-      expect(await tabFromStart(page, browserName, 4)).toEqual([
+      await tabFromStart(page, browserName, [
         "Skip past table",
         "All orders",
         "Export",
@@ -215,7 +220,7 @@ test.describe("A11Y-31", () => {
     await setBusy(page, true);
     await page.clock.runFor(6000);
     await expect(named(page, "Cancel")).toBeVisible();
-    expect(await tabFromStart(page, browserName, 6)).toEqual([
+    await tabFromStart(page, browserName, [
       "Skip past table",
       "All orders",
       "Export",
@@ -251,7 +256,7 @@ test.describe("A11Y-27", () => {
     await page.clock.runFor(1000);
     await expect(named(page, "Cancel")).toBeVisible();
     await afterFrames(page);
-    expect(await focused(page)).toBe("body");
+    await expect(readOnce(() => focused(page))).resolves.toBe("body");
   });
 });
 
@@ -324,12 +329,9 @@ const slowStates: SlowState[] = [
 // these states changes after 6000 ms (the last of the slow-load times), so the running clock leaves them as drawn
 const readyForAxe = async (page: Page) => {
   await page.clock.resume();
-  expect(await scrolls(page), "could not check: not at scroll 0").toEqual({
-    x: 0,
-    y: 0,
-    left: 0,
-    top: 0,
-  });
+  await expect
+    .poll(() => scrolls(page), { message: "could not check: not at scroll 0" })
+    .toEqual({ x: 0, y: 0, left: 0, top: 0 });
 };
 
 // @spec("A11Y-25")
@@ -376,7 +378,7 @@ test.describe("STATE-15", () => {
     const first = await boxes(page);
     await page.clock.runFor(500);
     await expect(indicator(page)).toHaveCount(1);
-    expect(await boxes(page)).toEqual(first);
+    await expect(readOnce(() => boxes(page))).resolves.toEqual(first);
     await stillLoadingHolds(page, first);
   });
 
@@ -390,14 +392,16 @@ test.describe("STATE-15", () => {
     const first = await boxes(page);
     await page.clock.runFor(1000);
     await expect(indicator(page)).toHaveCount(1);
-    expect(await boxes(page)).toEqual(first);
+    await expect(readOnce(() => boxes(page))).resolves.toEqual(first);
     await stillLoadingHolds(page, first);
     await page.clock.runFor(1000);
     await setBusy(page, false);
     await expect(indicator(page)).toHaveCount(0);
     await expect(page.getByRole("status")).not.toContainText("Still loading");
     await expect(named(page, "Cancel")).toHaveCount(0);
-    expect(await boxes(page)).toEqual(first);
+    // Read at 7150 ms: the frames after `busy false` have run, so a late move would show
+    await afterFrames(page);
+    await expect(readOnce(() => boxes(page))).resolves.toEqual(first);
   });
 
   test("moves the region down by the failed notice's height: mounted with status 'loading', status 'failed' from 6000 ms", async ({
@@ -589,10 +593,10 @@ test.describe("FOOT-03", () => {
     for (const [step, took] of steps) {
       await took();
       await afterFrames(page);
-      expect(await where(), `after ${step}`).toEqual(first);
-      expect(await above(), `could not check: ${step} is in view`).toBeLessThan(
-        0,
-      );
+      await expect(readOnce(where), `after ${step}`).resolves.toEqual(first);
+      await expect
+        .poll(above, { message: `could not check: ${step} is in view` })
+        .toBeLessThan(0);
     }
   });
 });
@@ -613,7 +617,7 @@ test.describe("STATE-29", () => {
           status.getBoundingClientRect().bottom
         );
       });
-    expect(await gap()).toBe(0);
+    await expect.poll(gap).toBe(0);
     // The wrapper of the status region is the status line; its box and the region's top are read together
     const line = () =>
       page.getByRole("status").evaluate((status) => {
@@ -630,7 +634,7 @@ test.describe("STATE-29", () => {
     expect(before.height).toBe(0);
     // The control: the same measure sees the reserved line once a load starts
     await setBusy(page, true);
-    expect(await gap()).toBeGreaterThan(0);
+    await expect.poll(gap).toBeGreaterThan(0);
     // The one move: by the height of the line (its 2.75em minimum), and no more
     const first = await line();
     expect(first.height).toBeCloseTo(2.75 * first.font, 1);
@@ -640,12 +644,23 @@ test.describe("STATE-29", () => {
     await page.clock.runFor(6000);
     await expect(indicator(page)).toHaveCount(1);
     await expect(page.getByRole("status")).toContainText("Still loading");
-    expect((await line()).top).toBe(first.top);
+    await expect(readOnce(() => line())).resolves.toHaveProperty(
+      "top",
+      first.top,
+    );
     await setBusy(page, false);
     await expect(indicator(page)).toHaveCount(0);
-    expect((await line()).top).toBe(first.top);
+    await afterFrames(page);
+    await expect(readOnce(() => line())).resolves.toHaveProperty(
+      "top",
+      first.top,
+    );
     await setBusy(page, true);
-    expect((await line()).top).toBe(first.top);
+    await afterFrames(page);
+    await expect(readOnce(() => line())).resolves.toHaveProperty(
+      "top",
+      first.top,
+    );
   });
 });
 
@@ -657,7 +672,9 @@ test.describe("A11Y-32", () => {
     await open(page);
     await page.clock.runFor(6000);
     await expect(page.locator("body")).toContainText("Still loading");
-    expect(await visibleCopies(page, "Still loading")).toHaveLength(1);
+    await expect
+      .poll(() => visibleCopies(page, "Still loading"))
+      .toHaveLength(1);
   });
 
   test("shows the still-loading text once: status 'ready' with two rows, busy true at 6000 ms", async ({
@@ -668,7 +685,9 @@ test.describe("A11Y-32", () => {
     await expect(table(page)).toHaveAttribute("aria-busy", "true");
     await page.clock.runFor(6000);
     await expect(page.locator("body")).toContainText("Still loading");
-    expect(await visibleCopies(page, "Still loading")).toHaveLength(1);
+    await expect
+      .poll(() => visibleCopies(page, "Still loading"))
+      .toHaveLength(1);
   });
 
   test("shows the stopped message once, in the table: status 'stopped'", async ({
@@ -678,7 +697,9 @@ test.describe("A11Y-32", () => {
     await set(page, { status: "stopped" });
     await drawn(page, "stopped");
     await expect(page.locator("body")).toContainText("Loading stopped");
-    expect(await visibleCopies(page, "Loading stopped")).toEqual([true]);
+    await expect
+      .poll(() => visibleCopies(page, "Loading stopped"))
+      .toEqual([true]);
   });
 });
 
@@ -721,14 +742,16 @@ test.describe("STATE-13", () => {
     page,
   }) => {
     await open(page);
-    expect(await reduced(page)).toBe(false);
+    await expect.poll(() => reduced(page)).toBe(false);
     await page.clock.runFor(1000);
     await expect(indicator(page)).toHaveCount(1);
     const start = await seek(page, 0);
     expect(start.stored).toBeGreaterThan(0);
     expect(start.running.every(Boolean)).toBe(true);
     expect(start.active.every(Boolean)).toBe(true);
-    expect((await seek(page, 500)).transform).not.toBe(start.transform);
+    await expect
+      .poll(async () => (await seek(page, 500)).transform)
+      .not.toBe(start.transform);
     await page.clock.runFor(4999);
     const last = await seek(page, 4999);
     expect(last.running.every(Boolean)).toBe(true);
@@ -749,7 +772,7 @@ test.describe("STATE-14", () => {
     page,
   }) => {
     await open(page);
-    expect(await reduced(page)).toBe(true);
+    await expect.poll(() => reduced(page)).toBe(true);
     await page.clock.runFor(1000);
     await expect(indicator(page)).toHaveCount(1);
     // Still, not missing: the bar has a box, between "Export" and the region
@@ -778,10 +801,10 @@ test.describe("STATE-14", () => {
     expect(place.height).toBeGreaterThan(1);
     expect(place.top).toBeGreaterThanOrEqual(place.exportBottom);
     expect(place.bottom).toBeLessThanOrEqual(place.regionTop);
-    expect((await seek(page, 0)).fresh).toBe(0);
+    await expect.poll(async () => (await seek(page, 0)).fresh).toBe(0);
     await page.clock.runFor(5000);
     await expect(page.getByRole("status")).toContainText("Still loading");
     await expect(indicator(page)).toHaveCount(1);
-    expect((await seek(page, 5999)).fresh).toBe(0);
+    await expect.poll(async () => (await seek(page, 5999)).fresh).toBe(0);
   });
 });

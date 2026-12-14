@@ -1201,10 +1201,10 @@ test("GATE-14: every browser file but the unmigrated ones has the read ban, and 
     );
   }
 });
-// The map only shrinks: it holds no more files than when the ban came, each a tracked browser file (ESLint's
-// no-dupe-keys refuses a file listed twice), and each file's count is the reads it holds now, so a new read fails here
-// and a migrated one lowers its figure (a file with none leaves the map)
-const UNMIGRATED_MOST = 67;
+// The map only shrinks: it holds no more files than UNMIGRATED_MOST (lowered with each migrated file), each a tracked
+// browser file (ESLint's no-dupe-keys refuses a file listed twice), and each file's count is the reads it holds now, so
+// a new read fails here and a migrated one lowers its figure (a file with none leaves the map)
+const UNMIGRATED_MOST = 65;
 test("GATE-14: the unmigrated map does not grow, and each file on it holds as many one-shot reads as it lists", async () => {
   assert.ok(
     unmigrated.length <= UNMIGRATED_MOST,
@@ -1301,10 +1301,16 @@ test("GATE-14: exempt.ts makes one forced click and one fixed wait", async () =>
 });
 // Only the rows that need them use the helpers, as often as they do now: a new use is a new exception, made here
 // @spec("GATE-14")
-test("GATE-14: pressDisabled and waitForLateEffect are used only by the listed files, as often as listed", () => {
+test("GATE-14: pressDisabled, waitForLateEffect and readOnce are used only by the listed files, as often as listed", () => {
   const uses = execFileSync(
     "git",
-    ["grep", "-cwE", "pressDisabled|waitForLateEffect", "--", "site/browser"],
+    [
+      "grep",
+      "-cwE",
+      "pressDisabled|waitForLateEffect|readOnce",
+      "--",
+      "site/browser",
+    ],
     { cwd: ROOT, encoding: "utf8" },
   )
     .split("\n")
@@ -1316,5 +1322,7 @@ test("GATE-14: pressDisabled and waitForLateEffect are used only by the listed f
     "site/browser/columns.spec.ts:2",
     "site/browser/keys.spec.ts:3",
     "site/browser/select.spec.ts:3",
+    "site/browser/slow-load.spec.ts:11",
+    "site/browser/sticky-focus.spec.ts:12",
   ]);
 });
