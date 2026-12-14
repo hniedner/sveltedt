@@ -204,6 +204,50 @@ const LATER: Intent[] = [
     follows: (page) =>
       expect(widthOf(page)).not.toHaveAttribute("aria-valuenow", "150"),
   },
+  // The dialogs' own intents: opening moves focus to the dialog's first field (FILT-12, COL-26), Escape back to its
+  // button (FILT-07, COL-27)
+  {
+    name: "a filter button",
+    control: (page) => button(page, "Filter Name"),
+    act: key("Enter"),
+    follows: (page) =>
+      expect(page.getByLabel("Filter Name text")).toBeFocused(),
+  },
+  {
+    name: "Escape in an open filter dialog",
+    ready: (page) => opened(page, "Filter Name"),
+    control: (page) => page.getByLabel("Filter Name text"),
+    act: key("Escape"),
+    follows: (page) => expect(button(page, "Filter Name")).toBeFocused(),
+  },
+  {
+    name: '"Columns"',
+    control: (page) => button(page, "Columns"),
+    act: key("Enter"),
+    follows: (page) =>
+      expect(page.locator(":popover-open input:focus")).toHaveCount(1),
+  },
+  {
+    name: '"More actions Code"',
+    ready: chooserOpen,
+    control: (page) => button(page, "More actions Code"),
+    act: key("Enter"),
+    follows: (page) =>
+      expect(button(page, "More actions Code")).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      ),
+  },
+  {
+    name: "Escape in the open chooser",
+    ready: chooserOpen,
+    control: (page) =>
+      page
+        .getByRole("dialog", { name: "Columns" })
+        .getByRole("checkbox", { name: "Date", exact: true }),
+    act: key("Escape"),
+    follows: (page) => expect(button(page, "Columns")).toBeFocused(),
+  },
   {
     name: "a row box",
     control: (page) => page.getByRole("checkbox", { name: "Select r1" }),
