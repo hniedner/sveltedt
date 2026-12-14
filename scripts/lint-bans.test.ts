@@ -1201,9 +1201,9 @@ test("GATE-14: every browser file but the unmigrated ones has the read ban, and 
     );
   }
 });
-// The map only shrinks: it holds no more files than UNMIGRATED_MOST (lowered with each migrated file), each a tracked browser file (ESLint's
-// no-dupe-keys refuses a file listed twice), and each file's count is the reads it holds now, so a new read fails here
-// and a migrated one lowers its figure (a file with none leaves the map)
+// The map only shrinks: it holds no more files than UNMIGRATED_MOST (lowered with each migrated file), each a tracked
+// browser file (ESLint's no-dupe-keys refuses a file listed twice), and each file's count is the reads it holds now, so
+// a new read fails here and a migrated one lowers its figure (a file with none leaves the map)
 const UNMIGRATED_MOST = 65;
 test("GATE-14: the unmigrated map does not grow, and each file on it holds as many one-shot reads as it lists", async () => {
   assert.ok(
