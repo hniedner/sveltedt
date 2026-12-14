@@ -228,6 +228,15 @@ picomatch entry below.
   block, but a `../` import of a part from there (`../Search.svelte`) holds no `parts/` and is not caught; the package
   entries are listed by hand in the files of the second import block; a file under `src/` outside `src/lib` that
   imports `../lib/parts/X` is covered by neither the library blocks nor the first block.
+- **eslint-plugin-playwright 2.12.2:** Playwright's lint rules for the browser specs (GATE-14, #951); 23 are errors
+  in every file under `site/browser/`: the ones that catch a missed await, a fixed wait, a forced action, a focused or
+  skipped test, a one-shot read where a web-first assertion retries, and the plugin's recommended errors that had no
+  finding. Two are off in `site/browser/exempt.ts` alone, which holds the two calls a few rows need (a press on an
+  aria-disabled control, a wait for an effect that must not come); the files that use them, and how often, are a
+  fixed list in `scripts/lint-bans.test.ts`. Left out: `no-conditional-in-test` (an engine limit returns early, data
+  rows branch) and `expect-expect` (rows assert through helpers). MIT, one maintainer, published from GitHub Actions
+  with provenance, no install script; it adds globals 17.15.0 (MIT, no install script) beside the existing copy.
+  Exit cost: one config block and its tests. Dependabot moves it in the default groups.
 
 ## Component toolchain (build 1a)
 

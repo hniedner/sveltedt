@@ -1251,37 +1251,63 @@ const PLAYWRIGHT_RULES = [
 ].map((rule) => `playwright/${rule}`);
 // The two calls Playwright's rules refuse but a few rows need, each behind a helper of site/browser/exempt.ts
 const EXEMPT = "site/browser/exempt.ts";
+const EXEMPTED = [
+  "playwright/no-force-option",
+  "playwright/no-wait-for-timeout",
+];
 // @spec("GATE-14")
-test("GATE-14: every browser file has each Playwright rule as an error, exempt.ts aside for its two", async () => {
+test("GATE-14: every browser file has exactly the listed Playwright rules, each an error, exempt.ts aside for its two", async () => {
   for (const file of browserFiles) {
     const { rules } = await configOf(file);
+    assert.deepEqual(
+      Object.keys(rules)
+        .filter((r) => r.startsWith("playwright/"))
+        .sort(),
+      PLAYWRIGHT_RULES,
+      `${file}: the Playwright rules`,
+    );
     for (const rule of PLAYWRIGHT_RULES) {
       const entry = rules[rule];
       const severity = Array.isArray(entry) ? entry[0] : entry;
-      const off =
-        file === EXEMPT && /no-force-option|no-wait-for-timeout/.test(rule);
       assert.equal(
         severity === 2 || severity === "error",
-        !off,
+        !(file === EXEMPT && EXEMPTED.includes(rule)),
         `${file}: ${rule}`,
       );
     }
   }
 });
-// Only the rows that need them use the helpers: a new use is a new exception, made here
-test("GATE-14: pressDisabled and waitForLateEffect are used only by the listed files", () => {
-  const users = execFileSync(
+// exempt.ts holds the two refused calls and no third: with its two rules back on, it has one finding of each
+// @spec("GATE-14")
+test("GATE-14: exempt.ts makes one forced click and one fixed wait", async () => {
+  const strict = new ESLint({
+    cwd: ROOT,
+    overrideConfig: [
+      {
+        files: [EXEMPT],
+        rules: Object.fromEntries(EXEMPTED.map((r) => [r, "error"])),
+      },
+    ],
+  });
+  const [r] = await strict.lintFiles([`${ROOT}${EXEMPT}`]);
+  assert.deepEqual(r?.messages.map((m) => m.ruleId).sort(), EXEMPTED);
+});
+// Only the rows that need them use the helpers, as often as they do now: a new use is a new exception, made here
+// @spec("GATE-14")
+test("GATE-14: pressDisabled and waitForLateEffect are used only by the listed files, as often as listed", () => {
+  const uses = execFileSync(
     "git",
-    ["grep", "-lwE", "pressDisabled|waitForLateEffect", "--", "site/browser"],
+    ["grep", "-cwE", "pressDisabled|waitForLateEffect", "--", "site/browser"],
     { cwd: ROOT, encoding: "utf8" },
   )
     .split("\n")
-    .filter((f) => f && f !== EXEMPT);
-  assert.deepEqual(users.sort(), [
-    "site/browser/columns-order.spec.ts",
-    "site/browser/columns-widths.spec.ts",
-    "site/browser/columns.spec.ts",
-    "site/browser/keys.spec.ts",
-    "site/browser/select.spec.ts",
+    .filter((line) => line && !line.startsWith(`${EXEMPT}:`));
+  // Each count is the lines naming a helper: the import and each call
+  assert.deepEqual(uses.sort(), [
+    "site/browser/columns-order.spec.ts:2",
+    "site/browser/columns-widths.spec.ts:2",
+    "site/browser/columns.spec.ts:2",
+    "site/browser/keys.spec.ts:3",
+    "site/browser/select.spec.ts:3",
   ]);
 });
