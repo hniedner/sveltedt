@@ -593,6 +593,38 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await frames(page);
       expect(await scrolls(page)).toEqual(before);
     });
+    // A control in no row of the table: the skip link before the region, its target after it. A sideways scroll of the
+    // region for either, even one that moves nothing, also ends WebKit's own focus scroll when it comes first (#951)
+    test("no stickyHeader, no bar, the region scrolled 100 px sideways: Tab from Before the table onto the skip link, then Enter (focus moves to its target after the region), leaves the region's scroll position as it is after each", async ({
+      page,
+      browserName,
+    }) => {
+      await start(page, BASE);
+      const sideways = () => region(page).evaluate((box) => box.scrollLeft);
+      await region(page).evaluate((box) => {
+        box.scrollLeft = 100;
+      });
+      await expect.poll(sideways).toBe(100);
+      await before(page).focus();
+      await page.keyboard.press(tabKey(browserName));
+      const skip = page.getByRole("link", {
+        name: "Skip past table",
+        exact: true,
+      });
+      await expect(skip).toBeFocused();
+      await frames(page);
+      expect(await sideways()).toBe(100);
+      await page.keyboard.press("Enter");
+      await expect(skip).not.toBeFocused();
+      // Focus the component would act on: keyboard focus, not exempt
+      expect(
+        await page.evaluate(() =>
+          document.activeElement!.matches(":focus-visible"),
+        ),
+      ).toBe(true);
+      await frames(page);
+      expect(await sideways()).toBe(100);
+    });
     // With nothing sticky the component leaves every focus to the browser, also one that asks for no scroll
     test("nothing sticky, the region at its start: a key press, then Far Row 001 focused with preventScroll, leaves the region's scroll position at 0", async ({
       page,
