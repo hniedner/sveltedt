@@ -1626,13 +1626,14 @@ in the API report lacks a description, or if a relative link in the docs does no
 Accessibility statement: the claim, section 4.3, what the consumer must supply (caption, names, `stickyTop` equal to its
 app bar, the layout duty of design D (no ancestor of the table clips overflow; no fixed bar at the inline start), no
 inline `style` in its own page shell: SvelteKit's default `app.html` wrapper `<div style="display: contents">` raises a
-report under the strict policy, so README and the consumer project use a class), the policy allowance for SvelteKit's
-route announcer (`'unsafe-hashes'`, the hash of the announcer's style and `'report-sample'` in `style-src-attr`, the
-last so that a blocked style shows its first characters in the report, a help and not a proof: Chromium and Firefox fill
-it, WebKit leaves it empty, MEASURED; how to compute the hash; re-checked on every Svelte or SvelteKit update, when the
-consumer project's test turns red with a message pointing here; the allowance is for an upstream defect and is removed
-when SvelteKit's route announcer no longer needs an inline style (tracked in sveltejs/kit#11747; FETCHED 2026-11-18),
-which W8's control run detects), known limits (the browser floor, forced colours in WebKit), the latest protocol record.
+report under the strict policy, so the consumer project uses no wrapper, and one that is wanted gets a class), the
+policy allowance for SvelteKit's route announcer (`'unsafe-hashes'`, the hash of the announcer's style and
+`'report-sample'` in `style-src-attr`, the last so that a blocked style shows its first characters in the report, a help
+and not a proof: Chromium and Firefox fill it, WebKit leaves it empty, MEASURED; how to compute the hash; re-checked on
+every Svelte or SvelteKit update, when the consumer project's test turns red with a message pointing here; the
+allowance is for an upstream defect and is removed when SvelteKit's route announcer no longer needs an inline style
+(tracked in sveltejs/kit#11747; FETCHED 2026-11-18), which W8's control run detects), known limits (the browser floor,
+forced colours in WebKit), the latest protocol record.
 The claim holds with the shipped stylesheet, its variants, the example token set and none; it does not cover token
 values, classes or styles an application supplies.
 

@@ -12,9 +12,11 @@ import {
   test,
   type APIRequestContext,
   type Page,
+  type Response,
   type Route,
 } from "./fixture.ts";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
@@ -803,9 +805,38 @@ const FAULTS = [
   { fault: "text", says: "the orders route's answer is not JSON" },
   { fault: "null", says: "the orders route's answer is not an object" },
 ] as const;
+// One development server and one log serve every worker, and two workers can run the same row at once (CI's repeat
+// step runs a changed file's rows in two): a row holds this lock from before its load until its log is read. Its name
+// carries the runner's process, the workers' parent, so a lock a killed run left never blocks a later run
+const LOG_LOCK = `${SERVE_LOG}.lock-${process.ppid}`;
+let holding = false;
+const takeLog = () =>
+  expect
+    .poll(
+      () => {
+        try {
+          mkdirSync(LOG_LOCK);
+          return (holding = true);
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+          throw e;
+        }
+      },
+      {
+        message: "could not check: CON-53's log lock held by another worker",
+        // Below the test's 30 s, with room for the row itself after the other worker's row
+        timeout: 10_000,
+        intervals: [100],
+      },
+    )
+    .toBe(true);
 
 // @spec("CON-53")
 test.describe("CON-53: when the orders route fails, the first-page and address loads log it without the body and the page shows the table's failed state", () => {
+  test.afterEach(() => {
+    if (holding) rmdirSync(LOG_LOCK);
+    holding = false;
+  });
   for (const path of ["/first-page", "/url-query"])
     for (const { fault, says } of FAULTS)
       test(`${path}, route fault ${fault}`, async ({ page, context }) => {
@@ -825,6 +856,7 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
           "**/.svelte-kit/generated/dev/client/app.js",
           (route) => (hold ? held.push(route) : route.continue()),
         );
+        await takeLog();
         const before = serveLog().length;
         await test.step("the server's HTML is the table without rows, not an error page", async () => {
           const response = await page.goto(`${DEV}${path}`, {
@@ -1654,6 +1686,30 @@ async function shown(page: Page, path: string): Promise<void> {
   );
 }
 
+// CON-07's message when the policy a page was served with does not allow the route announcer's style: SvelteKit
+// changed that style, so the allowance's hash is stale (PRD-D3)
+const STALE_HASH =
+  "the route announcer's style no longer matches the allowance's hash: recompute it (docs/accessibility.md, " +
+  '"The route announcer\'s policy allowance", PRD-D3)';
+// The content-security-policy header the page was served with
+function policyOf(response: Response | null): string {
+  const policy = response?.headers()["content-security-policy"];
+  expect(
+    policy,
+    "could not check: no content-security-policy header",
+  ).toBeDefined();
+  return policy!;
+}
+// True when the base64 SHA-256 of the announcer's `style` attribute (its own text, which the policy's hash is taken
+// over, not the computed style) is among the policy's hashes, or the announcer has no style to allow
+async function announcerHashed(page: Page, policy: string): Promise<boolean> {
+  const style = await page.locator("#svelte-announcer").getAttribute("style");
+  if (style === null) return true;
+  return policy.includes(
+    `'sha256-${createHash("sha256").update(style).digest("base64")}'`,
+  );
+}
+
 // @spec("CON-07")
 test.describe("CON-07", () => {
   for (const { app, base, other, pages } of APPS)
@@ -1662,9 +1718,13 @@ test.describe("CON-07", () => {
       test(`${app}'s ${path}: no violation on a first load, a client-side navigation to ${away} and one back`, async ({
         page,
       }) => {
-        await page.goto(`${base}${path}`);
+        const response = await page.goto(`${base}${path}`);
         await hydrated(page);
         await shown(page, path);
+        const policy = policyOf(response);
+        await expect
+          .poll(() => announcerHashed(page, policy), STALE_HASH)
+          .toBe(true);
         expect(await entries(page, "load"), "on a first load").toEqual([]);
         await navigate(page, base, away);
         await shown(page, away);
@@ -1684,7 +1744,7 @@ test.describe("CON-07", () => {
     page,
   }) => {
     const inline = { directive: "style-src-attr", blocked: "inline" };
-    await page.goto(`${CONTROL}/`);
+    const response = await page.goto(`${CONTROL}/`);
     await hydrated(page);
     await shown(page, "/");
     const first = await entries(page, "load");
@@ -1692,6 +1752,14 @@ test.describe("CON-07", () => {
       first,
       "the control's first load: the route announcer's style",
     ).toEqual([inline]);
+    // The control's policy lacks the announcer's hash, as a policy whose hash SvelteKit's update made stale does
+    const policy = policyOf(response);
+    await expect
+      .poll(
+        () => announcerHashed(page, policy),
+        "the control's policy lacks the announcer's hash",
+      )
+      .toBe(false);
     await navigate(page, CONTROL, "/canary");
     await expect(page.getByRole("heading", { name: "Canary" })).toBeVisible();
     expect(

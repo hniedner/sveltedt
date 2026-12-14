@@ -124,8 +124,8 @@ line; if not, hash the announcer's value by hand.
 
 **When it is re-checked.** The consumer project's browser tests run in CI on every pull request, Dependabot's weekly
 update of the consumer's SvelteKit included (Svelte stays at the package's peer floor). If SvelteKit changes the
-announcer's style, the hash no longer matches and CON-07 turns red on a first load with a `style-src-attr` entry;
-recompute the hash as above. That message does not name this document yet ([#963]).
+announcer's style, the hash no longer matches and CON-07 turns red on a first load with "the route announcer's style
+no longer matches the allowance's hash: recompute it", naming this section; recompute the hash as above.
 
 **When it is removed.** A control run builds the plain app without the allowance and expects exactly one
 `style-src-attr` violation on a first load and none after a client-side navigation (CON-30). When SvelteKit's announcer
@@ -167,7 +167,6 @@ driven in CI; no screen reader is run by hand before the 1.0 release.
 [#754]: https://github.com/hniedner/sveltedt/issues/754
 [#789]: https://github.com/hniedner/sveltedt/issues/789
 [#961]: https://github.com/hniedner/sveltedt/issues/961
-[#963]: https://github.com/hniedner/sveltedt/issues/963
 [#964]: https://github.com/hniedner/sveltedt/issues/964
 [#965]: https://github.com/hniedner/sveltedt/issues/965
 [sveltejs/kit#11747]: https://github.com/sveltejs/kit/issues/11747
