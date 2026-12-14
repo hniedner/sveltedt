@@ -843,13 +843,13 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
     }) => {
       await start(page, `${BAR}&zeroSize`);
       const button = page.getByRole("button", { name: "Mark Row 020" });
-      expect(
-        await button.evaluate((element) => {
+      await expect(
+        button.evaluate((element) => {
           const box = element.getBoundingClientRect();
           return [box.width, box.height];
         }),
         "could not check: the button is not 0 by 0",
-      ).toEqual([0, 0]);
+      ).resolves.toEqual([0, 0]);
       // At least 1 px under Code (whole px: WebKit drops a fraction of scrollBy): the button's ring, not yet drawn,
       // would lie under Code too
       await button.evaluate((element) => {
@@ -877,13 +877,16 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       page,
     }) => {
       const field = await clickField(page, `${BAR}&field&bareField`);
-      expect(
-        await field.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return [style.outlineStyle, parseFloat(style.outlineWidth) > 0];
-        }),
-        "could not check: no outline width to leave out",
-      ).toEqual(["none", true]);
+      await expect
+        .poll(
+          () =>
+            field.evaluate((element) => {
+              const style = getComputedStyle(element);
+              return [style.outlineStyle, parseFloat(style.outlineWidth) > 0];
+            }),
+          { message: "could not check: no outline width to leave out" },
+        )
+        .toEqual(["none", true]);
       await expect
         .poll(async () => Math.abs(await startGap(field, code(page), "x")))
         .toBeLessThan(1);
