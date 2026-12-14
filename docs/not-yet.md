@@ -33,10 +33,6 @@ Not yet scheduled:
   scroll after the later groups' intents, and what their controls show on hover or focus, are not yet traced to
   these two requirements, so WCAG 2.1.1, 2.4.3 and 1.4.13 are proved in part in the
   [accessibility statement](accessibility.md).
-- **axe with the example tokens in the default view** (PRD-A1, [#965]): axe runs in every state of A11Y-06 in the
-  default view with no tokens and in the compact view with the light, dark and no-token sets; in the default view with
-  the example tokens it runs on a ready table only (such as the example page and the gallery's staff page), not yet
-  in the loading, failed, empty and other states.
 - **Two manual reviews in the release record** (PRD section 4.3, [#961]): the review of the default words for WCAG
   1.3.3 and the review of axe's undecidable (incomplete) items are not recorded in a release yet; the
   [accessibility statement](accessibility.md) lists each criterion's proof and what is missing.
@@ -75,4 +71,3 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#933]: https://github.com/hniedner/sveltedt/issues/933
 [#961]: https://github.com/hniedner/sveltedt/issues/961
 [#964]: https://github.com/hniedner/sveltedt/issues/964
-[#965]: https://github.com/hniedner/sveltedt/issues/965
