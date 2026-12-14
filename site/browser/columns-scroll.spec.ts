@@ -4,6 +4,7 @@
 // and site/full.html (Name sticky, FULL-05). "Held" is a still pointer 25 px inside a zone's outer line, at the header
 // row's middle, after a move through the middle of the scroller, so the zones are armed. Every wait is on the scroll
 // position, never on time; "stays" is an equal position over 10 frames.
+import { writeFileSync } from "node:fs";
 import { expect, test, type Page } from "./fixture.ts";
 import {
   beginDrag,
@@ -105,14 +106,139 @@ async function holdIn(
 }
 
 // The scroller reaches `want` (its end, or 0) while the pointer is held, within 1 px: Chromium's RTL region stops at
-// -563 where scrollWidth - clientWidth is 564 (MEASURED 2026-12-11, ?many=20), a fractional range read in whole pixels
+// -563 where scrollWidth - clientWidth is 564 (MEASURED 2026-12-11, ?many=20), a fractional range read in whole pixels.
+// A miss writes the page's state to col47-state.json in the test's output folder, which CI uploads (#967, below); the
+// dump is best effort, so the poll's own error is the one the test reports
 async function expectReaches(page: Page, scroller: Scroller, want: number) {
-  await expect
-    .poll(async () => Math.abs((await position(page, scroller)) - want), {
-      message: `the ${scroller} did not scroll to ${want}`,
-      timeout: 15_000,
-    })
-    .toBeLessThanOrEqual(1);
+  try {
+    await expect
+      .poll(async () => Math.abs((await position(page, scroller)) - want), {
+        message: `the ${scroller} did not scroll to ${want}`,
+        timeout: 15_000,
+      })
+      .toBeLessThanOrEqual(1);
+  } catch (error) {
+    try {
+      const path = test.info().outputPath("col47-state.json");
+      writeFileSync(
+        path,
+        JSON.stringify(await stateOf(page, scroller), null, 1),
+      );
+      await test.info().attach("col47-state", { path });
+    } catch (dump) {
+      test.info().annotations.push({
+        type: "col47-state",
+        description: `not written: ${String(dump)}`,
+      });
+    }
+    throw error;
+  }
+}
+
+// #967: the edge scroll stopped short of 0 once under load and did not stop in 15 instrumented full runs. Each page a
+// row opens through its `page` keeps its last 20 scroll events and its last 20 pointer and key events, and its last
+// pointer move apart (passive listeners, read only by `stateOf`); a missed `expectReaches` writes the state, so the
+// next failure tells the candidate causes apart (the key is on #967): no "sdt-dragged" mark, the drag ended; the last
+// move outside the band the boxes give, the zone let go of the pointer; the mark held and the move in a zone, the loop
+// stopped with the pointer still in it (a step that moved nothing, or a frame whose band left it out). Temporary: the
+// dump, this hook and `stateOf` go in the pull request that fixes the cause, or after 0.18 if CI never hits it again
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const scrolls: unknown[] = [];
+    const inputs: unknown[] = [];
+    const store = { scrolls, inputs, move: null as unknown[] | null };
+    const keep = (ring: unknown[], entry: unknown[]) => {
+      ring.push([Math.round(performance.now()), ...entry]);
+      if (ring.length > 20) ring.shift();
+    };
+    Object.assign(window, { __col47: store });
+    addEventListener(
+      "scroll",
+      (event) => {
+        const el = event.target;
+        keep(
+          scrolls,
+          el instanceof HTMLElement
+            ? [el.getAttribute("role") ?? el.tagName, el.scrollLeft]
+            : ["document", scrollX],
+        );
+      },
+      { capture: true, passive: true },
+    );
+    for (const type of [
+      "pointerdown",
+      "pointermove",
+      "pointerup",
+      "pointercancel",
+      "lostpointercapture",
+    ])
+      addEventListener(
+        type,
+        (event) => {
+          const { clientX, clientY } = event as PointerEvent;
+          keep(inputs, [type, clientX, clientY]);
+          if (type === "pointerdown" || type === "pointermove")
+            store.move = inputs.at(-1) as unknown[];
+        },
+        { capture: true, passive: true },
+      );
+    addEventListener(
+      "keydown",
+      (event) => keep(inputs, ["keydown", event.key]),
+      { capture: true, passive: true },
+    );
+  });
+});
+// The state `expectReaches` writes on a miss: the scroller's position and end, the header marks, what the band is
+// made of (the region's box and inner box, the table's box and direction, the sticky header cells, the viewport, in
+// viewport pixels), the focused element, whether frames still run (the time two frames take now), and the events
+async function stateOf(page: Page, scroller: Scroller) {
+  return {
+    scroller,
+    position: await position(page, scroller),
+    furthest: await furthest(page, scroller),
+    marks: await marks(page),
+    ...(await page.evaluate(async () => {
+      const rect = (el: Element | null) => {
+        if (el === null) return null;
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return { left, right, top, bottom };
+      };
+      const region = document.querySelector<HTMLElement>('[role="region"]');
+      const table = document.querySelector("table");
+      const now = performance.now();
+      // Two frames, or null when none come within a second (a stalled page must not hang the dump)
+      const ran = await Promise.race([
+        new Promise<boolean>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done(true))),
+        ),
+        new Promise<boolean>((done) => setTimeout(() => done(false), 1000)),
+      ]);
+      return {
+        now: Math.round(now),
+        twoFrames: ran ? Math.round(performance.now() - now) : null,
+        visibility: document.visibilityState,
+        focus: document.hasFocus(),
+        view: { width: document.documentElement.clientWidth, innerHeight },
+        region: region && {
+          ...rect(region),
+          clientLeft: region.clientLeft,
+          clientWidth: region.clientWidth,
+          scrollWidth: region.scrollWidth,
+        },
+        table: table && {
+          ...rect(table),
+          direction: getComputedStyle(table).direction,
+        },
+        sticky: [...document.querySelectorAll("thead .sdt-sticky")].map(
+          (cell) => [cell.getAttribute("aria-label"), rect(cell)],
+        ),
+        active: document.activeElement?.outerHTML.slice(0, 160),
+        recorded:
+          (window as unknown as { __col47?: object }).__col47 ?? "nothing",
+      };
+    })),
+  };
 }
 // The scroller has moved off `from` and is not at `end` yet: the guard of a "stays" row, so a row that then reads
 // "stays" is not a row whose scroll never ran or had already stopped at the end
