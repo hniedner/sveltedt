@@ -1129,3 +1129,79 @@ test("browser specs: the block for them keeps IMP-01's exports ban and record 00
     );
   }
 });
+
+// GATE-14 (spec/gate.md): a browser spec reads the browser's state only through a web-first assertion or expect.poll, which retry
+// until the browser settles; `expect(await read())` reads once, right after an input, and fails when an engine settles
+// late (run 49180725498: the skip link's scroll in Linux WebKit). The harness lints with no-restricted-syntax as the
+// real config computes it for a migrated spec; the files not yet migrated are listed in eslint.config.mjs (UNMIGRATED).
+const READ = "a one-shot read of the browser's state (GATE-14";
+const MIGRATED = "site/browser/sweep.spec.ts";
+assert.ok(existsSync(`${ROOT}${MIGRATED}`), `${MIGRATED} is gone`);
+const browserLint = new ESLint({
+  cwd: ROOT,
+  overrideConfigFile: true,
+  overrideConfig: [await only(MIGRATED, ["**/*.ts"])],
+});
+async function reads(text: string) {
+  const [r] = await browserLint.lintText(text, {
+    filePath: `${ROOT}site/browser/canary.spec.ts`,
+  });
+  assert.ok(r, "ESLint returned no result");
+  assert.deepEqual(
+    r.messages.filter((m) => m.fatal),
+    [],
+    "did not lint",
+  );
+  return r.messages.filter((m) => m.message.startsWith(READ));
+}
+// @spec("GATE-14")
+for (const text of [
+  "expect(await page.title()).toBe('x');",
+  "expect(\n  await scrolls(page),\n  'the window stays',\n).toEqual({ x: 0, y: 0 });",
+  "expect((await box()).y).toBe(0);",
+  "expect(Math.abs((await gaps()).end)).toBeLessThan(1);",
+])
+  test(`GATE-14 row: ${JSON.stringify(text)} in a browser spec is a finding`, async () => {
+    assert.equal((await reads(`async () => { ${text} };`)).length, 1);
+  });
+for (const text of [
+  "await expect.poll(() => scrolls(page)).toEqual({ x: 0, y: 0 });",
+  "await expect(page.getByRole('table')).toBeVisible();",
+  "await expect(async () => { expect(await scrolls(page)).toEqual({ x: 0, y: 0 }); }).toPass();",
+  "await expect(page.evaluate(() => 1)).resolves.toBe(1);",
+])
+  test(`GATE-14: ${text} stays clean`, async () => {
+    assert.deepEqual(await reads(`async () => { ${text} };`), []);
+  });
+
+const browserFiles = tracked("site/browser").filter((f) => f.endsWith(".ts"));
+const { UNMIGRATED } = (await import(
+  new URL("../eslint.config.mjs", import.meta.url).href
+)) as { UNMIGRATED: string[] };
+// @spec("GATE-14")
+test("GATE-14: every browser file but the unmigrated ones has the read ban, and each keeps every script ban", async () => {
+  const scripts = await bansOf("site/src/main.ts");
+  assert.ok(scripts.length > 0, "site/src/main.ts has no ban");
+  assert.ok(browserFiles.length > UNMIGRATED.length, "no migrated file");
+  for (const file of browserFiles) {
+    const bans = await bansOf(file);
+    for (const ban of scripts)
+      assert.ok(bans.includes(ban), `${file} lacks "${ban.slice(0, 50)}"`);
+    assert.equal(
+      bans.some((b) => b.startsWith(READ)),
+      !UNMIGRATED.includes(file),
+      `${file}: the read ban`,
+    );
+  }
+});
+// The list only shrinks: a listed file is a tracked browser file that still holds a read, so a migrated file leaves it
+test("GATE-14: each unmigrated file exists and still holds a one-shot read", async () => {
+  for (const file of UNMIGRATED) {
+    assert.ok(browserFiles.includes(file), `${file} is not a browser file`);
+    const [r] = await browserLint.lintFiles([`${ROOT}${file}`]);
+    assert.ok(
+      r?.messages.some((m) => m.message.startsWith(READ)),
+      `${file} holds no read: take it off UNMIGRATED`,
+    );
+  }
+});
