@@ -1680,10 +1680,15 @@ test.describe("CON-07", () => {
         const response = await page.goto(`${base}${path}`);
         await hydrated(page);
         await shown(page, path);
-        expect(
-          await entries(page, "load"),
-          await firstLoad(page, response!.headers()["content-security-policy"]),
-        ).toEqual([]);
+        const message = await firstLoad(
+          page,
+          response!.headers()["content-security-policy"],
+        );
+        expect(await entries(page, "load"), message).toEqual([]);
+        // The policy the page was served with holds the announcer's hash, so a failure reads as a first-load one
+        expect(message, "the announcer's hash in the served policy").toBe(
+          "on a first load",
+        );
         await navigate(page, base, away);
         await shown(page, away);
         expect(
