@@ -1,5 +1,5 @@
 // The full page's views by URL parameter, its rows, its sticky Name column, its states, its direction, its spacing
-// view and its policy (spec/site.md section 6: FULL-03 to FULL-09), on site/full.html: the second fixed list
+// view, its policy and its sticky header (spec/site.md section 6: FULL-03 to FULL-09, FULL-16), on site/full.html: the second fixed list
 // (site/src/full-list.ts) with every feature on, a box and a details column before Name.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { computed } from "./colours.ts";
@@ -57,6 +57,7 @@ const TOKEN_ROWS = [
 ];
 const ORDER_COLUMN = "/full.html?orderColumn";
 const VARIANTS = "/full.html?density=compact&striped&cellBorders";
+const STICKY = "/full.html?stickyHeader";
 
 // @spec("FULL-03")
 test.describe("FULL-03, the full page takes the tokens, the density and the variants from its URL", () => {
@@ -285,6 +286,7 @@ test.describe("FULL-06, no policy violation on the full page's URLs", () => {
     ["/full.html?dir=rtl", "table"],
     ["/full.html?dir=rlt", "text"],
     ["/full.html?spacing", "table"],
+    [STICKY, "table"],
   ];
   for (const [url, what] of ROWS)
     test(url, async ({ page }) => {
@@ -351,5 +353,79 @@ test.describe("FULL-07, the full page shows the table's loading and stopped stat
     await expect(unknownText(page)).toHaveText("Unknown status value: ready");
     await expect(page.locator("table")).toHaveCount(0);
     await expectNoViolation(page);
+  });
+});
+
+// @spec("FULL-16")
+test.describe("FULL-16, the full page's header is sticky while its URL has stickyHeader", () => {
+  test.use({ viewport: { width: 1280, height: 600 } });
+  // The window scrolled so that the table's top lies 200 px above the viewport top, once the document is shown to
+  // scroll that far; the header cells' top edges after it
+  async function scrolledPast(page: Page, url: string): Promise<number[]> {
+    await page.goto(url);
+    await drawn(page, "table");
+    const [tableTop, room] = await page.evaluate(() => [
+      document.querySelector("table")!.getBoundingClientRect().top + scrollY,
+      document.documentElement.scrollHeight - innerHeight,
+    ]);
+    expect(
+      room,
+      "could not check: the document does not scroll past the table's top",
+    ).toBeGreaterThan(tableTop + 200);
+    await page.evaluate((to) => scrollTo(0, to), tableTop + 200);
+    await expect
+      .poll(() => page.evaluate(() => scrollY))
+      .toBeCloseTo(tableTop + 200, 0);
+    return page
+      .locator("table thead tr")
+      .first()
+      .locator("th")
+      .evaluateAll((cells) =>
+        cells.map((cell) => cell.getBoundingClientRect().top),
+      );
+  }
+
+  test("/full.html?stickyHeader: the header stuck at the viewport top over the rows under it, the region no scroller", async ({
+    page,
+  }) => {
+    const tops = await scrolledPast(page, STICKY);
+    for (const top of tops) expect(Math.abs(top)).toBeLessThanOrEqual(1);
+    // The first body row whose top lies at or below the header's bottom, by its Date
+    const first = await page.evaluate(() => {
+      const bottom = document
+        .querySelector("thead th")!
+        .getBoundingClientRect().bottom;
+      const row = [...document.querySelectorAll("tbody > tr")].find(
+        (tr) => tr.getBoundingClientRect().top >= bottom - 1,
+      );
+      return row?.lastElementChild?.textContent?.trim().split(/\s/)[0] ?? null;
+    });
+    // Its Date, each day being one row's (the cell actions follow it, FULL-15)
+    expect(fullList.map((row) => row.date)).toContain(first);
+    expect(first).not.toBe(fullList[0]?.date);
+    // The topmost element at the centre of Name's header cell lies in the header
+    expect(
+      await page
+        .locator("table thead tr")
+        .first()
+        .locator("th")
+        .nth(2)
+        .evaluate((cell) => {
+          const box = cell.getBoundingClientRect();
+          const top = document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          );
+          return top?.closest("thead") !== null && top !== null;
+        }),
+    ).toBe(true);
+    await expect(region(page)).toHaveCSS("overflow-x", "visible");
+  });
+
+  test("/full.html: the header scrolled out of view with the table", async ({
+    page,
+  }) => {
+    const tops = await scrolledPast(page, "/full.html");
+    for (const top of tops) expect(top).toBeLessThan(-1);
   });
 });

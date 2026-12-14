@@ -18,7 +18,7 @@
   Part 13: the full page's `dir=rtl` view (FULL-08). Part 14: the full page's spacing view (FULL-09). Part 15: the full
   page's Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12). Part 16: the documentation
   pages (section 15). Part 17: the full page's `criteria` and actions snippets (FULL-13, FULL-14). Part 18: the full
-  page's cell link and menu (FULL-15). Other request methods (beyond the header SRV-02 puts on every response), the
+  page's cell link and menu (FULL-15). Part 19: the full page's sticky header (FULL-16). Other request methods (beyond the header SRV-02 puts on every response), the
   rest of the JSON endpoint (its column filters and test-mode switches) and the other views of PRD-W7 come with later
   parts.
 
@@ -539,13 +539,13 @@ given, an empty value or `1` is `true`, `0` is `false`, and any other value is p
 - Layer: real browser.
 - Traces: PRD-W7.
 
-## 6. The full page, in part (FULL, milestones 7 to 9)
+## 6. The full page (FULL, milestones 7 to 9)
 
 The full page is page "full" of PRD-W6, the build's `full.html`, served at `/full.html`. This part gives it the table
 that `spec/table.md` section 16 (milestone 7: FULL-01, FULL-02; milestone 9: FULL-08, FULL-09) and section 18 (milestone
 8: FULL-03 to FULL-06) run on, with the page's own Shift range, row and cell class rules and footer row (FULL-10 to
-FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14) and its cell actions (FULL-15); the rest of PRD-W6, a
-sticky header, comes later. "The second fixed list" is the site's list of 30 rows r1 to r30 (rk is its k-th row) with
+FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14), its cell actions (FULL-15) and its sticky header by URL
+(FULL-16). "The second fixed list" is the site's list of 30 rows r1 to r30 (rk is its k-th row) with
 the columns Name, Code and Date, sorted by no column; Name holds 10 values three times each; each row has details
 (CHILD-01), r1 and r2 hold the smallest Name (so a sort by Name keeps them first, THEME-41), and r2's Code cell holds
 five lines of text.
@@ -624,15 +624,15 @@ URL as VIEW-01 to VIEW-03 state them for the list page.
 - Traces: PRD-W6.
 
 **FULL-05** The full page MUST give its Name column `sticky`.
-- Example: the 320 view of PRD section 4.3, the full page leaving `stickyHeader` at its default `false` (section 14's
-  intro); the test first asserts that the region's `scrollWidth` exceeds its `clientWidth`, then scrolls it sideways to
+- Example: the 320 view of PRD section 4.3, `/full.html` (no `stickyHeader`, FULL-16; the region scrolls sideways,
+  section 14's intro); the test first asserts that the region's `scrollWidth` exceeds its `clientWidth`, then scrolls it sideways to
   its end: Name's header and body cells keep their inline-start offset, within 1 px of the width of the box and details
   columns before them (STK-13, section 14's intro), while Date's cells have moved.
 - Reason: THEME-43 checks focus under the pointer on a sticky cell; PRD-W6 asks for sticky leading columns.
 - Layer: real browser.
 - Traces: PRD-W6.
 
-**FULL-06** Each URL in the examples of FULL-03, FULL-04, FULL-08 and FULL-09 MUST raise no policy violation.
+**FULL-06** Each URL in the examples of FULL-03, FULL-04, FULL-08, FULL-09 and FULL-16 MUST raise no policy violation.
 - Example: as VIEW-04, for each such URL, read after the row's last step. The list is empty for each.
 - Reason: the full page switches tokens, props, rows, direction and stylesheets without inline styles or scripts
   (PRD-W4, PRD-S1).
@@ -817,6 +817,24 @@ close the menu.
   duty: on all 30, the page's walks of every control (A11Y-45, A11Y-11, THEME-43) outgrow their time limits.
 - Layer: real browser.
 - Traces: PRD-W6, PRD-S1.
+
+**FULL-16** The full page MUST give its table `stickyHeader` while its URL has the parameter `stickyHeader`, with any
+value or none, and only then.
+- Examples (the test runs every row in Chromium, Firefox and WebKit, in a 1280 by 600 CSS px viewport; it first
+  asserts that the document can scroll down further than the table's top lies below the viewport top, then scrolls
+  the window so that the table's top lies 200 px above the viewport top):
+
+  | URL | The page shows |
+  |---|---|
+  | `/full.html?stickyHeader` | the header cells' top edge within 1 px of the viewport top; the first body row below the header is not r1; at the centre of Name's header cell the topmost element is in the header (STK-16); the region's computed `overflow-x` "visible" (STK-09) |
+  | `/full.html` | the header cells scrolled out of view with the table |
+
+- Reason: PRD-W6 asks the page for a sticky header. A URL reaches it in one step, as the page's other views; off by
+  default, the page's other statements and the views of `spec/table.md` sections 16 and 18 keep the region that
+  scrolls sideways (section 14's intro). In design D a wide table scrolls the page sideways (PRD-A11), so the 320
+  view's page-width check (A11Y-52) runs without `stickyHeader`.
+- Layer: real browser.
+- Traces: PRD-W6.
 
 ## 7. The protocol route (API, milestone 3)
 
@@ -2365,6 +2383,7 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | FULL-13 | PRD-W6 |
 | FULL-14 | PRD-W6 |
 | FULL-15 | PRD-W6, PRD-S1 |
+| FULL-16 | PRD-W6 |
 | API-01 | PRD-W2 |
 | API-02 | PRD-W2 |
 | API-03 | PRD-W2 |
@@ -2450,7 +2469,7 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
 | PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, FULL-15, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, SITEDOC-01, SITEDOC-02, SITEDOC-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
-| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09, FULL-10, FULL-11, FULL-12, FULL-13, FULL-14, FULL-15 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07), its Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14) and its cell link and menu (FULL-15); its sticky header comes later (FULL-05 leaves `stickyHeader` at `false`) |
+| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09, FULL-10, FULL-11, FULL-12, FULL-13, FULL-14, FULL-15, FULL-16 | in full: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07), its Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14), its cell link and menu (FULL-15) and its sticky header by URL (FULL-16) |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, VIEW-06, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01, EXPAGE-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10 | in part: the orders route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; the people route adds multi-column sort and the global search over PRD-W3's rows (#596); column filters and the test-mode switches come with later parts; both order and page with PRD-B21's query function, as PRD 5.3 asks |
@@ -2466,6 +2485,6 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | PRD-K3 | GAL-10 | in part: the plain CSS example names only the public classes; the public surface itself is `spec/table.md`'s and `spec/package.md`'s |
 | PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07, API-06, GAL-02 | in part: the generator, its rows and the synthetic-shape check; the people route builds the rows at the server's start and pages past page 50 at 1000 rows (API-06); the gallery builds them in the browser (GAL-02) |
 
-PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3 (in part, see above), PRD-W6 and PRD-W7 (in
-part, see above), PRD-W8, PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10 (in part, see
+PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3 (in part, see above), PRD-W7 (in part, see
+above), PRD-W8, PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10 (in part, see
 above).
