@@ -2,7 +2,7 @@
 // (A11Y-55), on site/full.html at three rows a page (spec/site.md FULL-01, FULL-04, FULL-07).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
-import { tabKey, visibleNow } from "./reads.ts";
+import { settled, tabKey, visibleNow } from "./reads.ts";
 
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
@@ -48,15 +48,14 @@ const bar = (page: Page, filtered: boolean): Locator[] => [
   button(page, "Reset table"),
   button(page, "Columns"),
 ];
-const header = (page: Page): Locator[] => [
+// The header's stops in the shown order of its columns; Date has no filter
+const header = (page: Page, order = ["Name", "Code", "Date"]): Locator[] => [
   checkbox(page, "Select all rows on this page"),
-  ...["Name", "Code"].flatMap((label) => [
+  ...order.flatMap((label) => [
     button(page, label),
-    button(page, `Filter ${label}`),
+    ...(label === "Date" ? [] : [button(page, `Filter ${label}`)]),
     separator(page, `${label} width`),
   ]),
-  button(page, "Date"),
-  separator(page, "Date width"),
 ];
 const row = (page: Page, id: string, cells: boolean): Locator[] => [
   checkbox(page, `Select ${id}`),
@@ -93,6 +92,32 @@ test.describe("A11Y-54, on the full page the Tab order reaches the component's s
       stops: (page) => [
         ...bar(page, false),
         ...header(page),
+        ...["r1", "r2", "r3"].flatMap((id) => row(page, id, true)),
+      ],
+    },
+    {
+      name: "three rows a page, Code moved later, r1's details open",
+      address: "/full.html?pageSize=3",
+      ready: async (page) => {
+        await button(page, "Columns").click();
+        await button(page, "Move later Code").click();
+        await page.keyboard.press("Escape");
+        await expect(page.locator(":popover-open")).toHaveCount(0);
+        // The box and details columns lead (as A11Y-37's test reads them): Name, then Date, then Code
+        await expect(page.getByRole("columnheader").nth(3)).toContainText(
+          "Date",
+        );
+        await button(page, "Details for r1").click();
+        await expect(button(page, "Details for r1")).toHaveAttribute(
+          "aria-expanded",
+          "true",
+        );
+        await page.locator("h1").click();
+        await page.mouse.move(0, 0);
+      },
+      stops: (page) => [
+        ...bar(page, false),
+        ...header(page, ["Name", "Date", "Code"]),
         ...["r1", "r2", "r3"].flatMap((id) => row(page, id, true)),
       ],
     },
@@ -140,48 +165,86 @@ const HOVERED =
 
 // @spec("A11Y-55")
 test.describe("A11Y-55, hovering or focusing a control of the later groups makes nothing appear", () => {
+  const chooser = (page: Page) => page.getByRole("dialog", { name: "Columns" });
   const parts: {
     name: string;
-    // The part's root, and what opens it
+    // The part's root, what opens it, and kinds of control the part must hold, so a hover pass that lost one of them
+    // (a renamed class, a changed role) cannot pass
     part: (page: Page) => Locator;
-    opens?: string;
+    opens?: string[];
+    kinds: (root: Locator) => Locator[];
   }[] = [
     {
       name: "the component, no dialog open",
       part: (page) => page.locator(".sdt"),
+      kinds: (root) => [
+        root.locator(".sdt-grip"),
+        root.getByRole("separator"),
+        root.getByRole("searchbox"),
+        root.getByRole("button", { name: /^Clear filter / }),
+        root.getByRole("checkbox", { name: /^Select / }),
+        root.getByRole("button", { name: /^Details for / }),
+      ],
     },
     {
       name: "Name's filter dialog",
       part: (page) => page.getByRole("dialog", { name: "Name filter" }),
-      opens: "Filter Name",
+      opens: ["Filter Name"],
+      kinds: (root) => [root.getByLabel("Filter Name text")],
     },
     {
       name: "Code's filter dialog",
       part: (page) => page.getByRole("dialog", { name: "Code filter" }),
-      opens: "Filter Code",
+      opens: ["Filter Code"],
+      kinds: (root) => [root.getByRole("checkbox")],
     },
     {
       name: "the column chooser",
-      part: (page) => page.getByRole("dialog", { name: "Columns" }),
-      opens: "Columns",
+      part: chooser,
+      opens: ["Columns"],
+      kinds: (root) => [
+        root.locator(".sdt-grip"),
+        root.getByRole("checkbox"),
+        root.getByRole("button", { name: /^Move later / }),
+        root.getByRole("button", { name: /^More actions / }),
+      ],
+    },
+    {
+      name: "the column chooser, Code's line of more actions open",
+      part: chooser,
+      opens: ["Columns", "More actions Code"],
+      kinds: (root) => [
+        root.getByRole("button", { name: "Move to end Code", exact: true }),
+      ],
     },
   ];
-  for (const { name, part, opens } of parts)
+  for (const { name, part, opens, kinds } of parts)
     test(name, async ({ page, browserName }) => {
       await start(page, "/full.html?pageSize=3");
       await nameFiltered(page);
       if (opens !== undefined) {
-        await button(page, opens).click();
+        await button(page, opens[0]).click();
         await expect(
           page.locator(":popover-open input:focus"),
           "could not check: the dialog did not open",
         ).toHaveCount(1);
+        for (const more of opens.slice(1)) {
+          await button(page, more).click();
+          await expect(button(page, more)).toHaveAttribute(
+            "aria-expanded",
+            "true",
+          );
+        }
       }
       const root = part(page);
+      for (const kind of kinds(root))
+        await expect(
+          kind.filter({ visible: true }).first(),
+          "could not check: a kind of control is missing",
+        ).toBeVisible();
       // A closed dialog's controls are not visible, so the component's part holds none of them
       const targets = root.locator(HOVERED);
       const count = await targets.count();
-      expect(count, "could not check: nothing to hover").toBeGreaterThan(0);
       const before = await visibleNow(page);
       for (let index = 0; index < count; index++) {
         const target = targets.nth(index);
@@ -191,6 +254,9 @@ test.describe("A11Y-55, hovering or focusing a control of the later groups makes
             message: `could not check: control ${index + 1} is not hovered`,
           })
           .toBe(true);
+        // Two frames, so a change the hover starts is drawn; an appearance delayed past them (a transition delay, a
+        // timer) is outside this read, as in A11Y-16, and the stylesheet has no transition
+        await settled(page);
         await expect
           .poll(() => visibleNow(page), {
             message: `after hovering control ${index + 1}`,
@@ -198,31 +264,38 @@ test.describe("A11Y-55, hovering or focusing a control of the later groups makes
           .toEqual(before);
       }
       await page.mouse.move(0, 0);
-      // Focus by keyboard: from the heading through the component, or from the dialog's first field through its stops
-      // (the next Tab out would close it, FILT-20)
+      // Focus by keyboard, each stop of the part in document order (A11Y-54): from the heading through the component,
+      // or in a dialog from the stop that has focus to its last (the next Tab out would close it, FILT-20)
       if (opens === undefined) await page.locator("h1").click();
-      const stops = await root.evaluate(
-        (element) =>
-          [
-            ...element.querySelectorAll<HTMLElement>(
-              "a[href], button, input, select, [tabindex]",
-            ),
-          ].filter(
-            (stop) =>
-              stop.tabIndex >= 0 &&
-              !(stop as HTMLButtonElement).disabled &&
-              stop.checkVisibility(),
-          ).length,
-      );
-      for (let step = opens === undefined ? 0 : 1; step < stops; step++) {
+      const [first, stops] = await root.evaluate((element) => {
+        const all = [
+          ...element.querySelectorAll<HTMLElement>(
+            "a[href], button, input, select, [tabindex]",
+          ),
+        ].filter(
+          (stop) =>
+            stop.tabIndex >= 0 &&
+            !(stop as HTMLButtonElement).disabled &&
+            stop.checkVisibility(),
+        );
+        (window as unknown as { __stops: HTMLElement[] }).__stops = all;
+        return [
+          all.indexOf(document.activeElement as HTMLElement) + 1,
+          all.length,
+        ];
+      });
+      for (let step = first; step < stops; step++) {
         await page.keyboard.press(tabKey(browserName));
         await expect
           .poll(
             () =>
-              root.evaluate((element) =>
-                element.contains(document.activeElement),
+              page.evaluate(
+                (at) =>
+                  document.activeElement ===
+                  (window as unknown as { __stops: HTMLElement[] }).__stops[at],
+                step,
               ),
-            { message: `could not check: stop ${step + 1} is not in the part` },
+            { message: `could not check: focus is not on stop ${step + 1}` },
           )
           .toBe(true);
         // The component's first stop is the skip link, which shows while focused (A11Y-46)
@@ -232,6 +305,7 @@ test.describe("A11Y-55, hovering or focusing a control of the later groups makes
           ).toBeFocused();
           continue;
         }
+        await settled(page);
         await expect
           .poll(() => visibleNow(page), {
             message: `after focusing stop ${step + 1}`,
