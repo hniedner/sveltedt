@@ -146,7 +146,7 @@ the next major."
 commits. The release pull request rewrites that file, or CI's `static` job fails. A pull request with a breaking change
 or a vulnerability fix writes its sentence into Upgrade impact or Security itself (the review checks it); before the
 release pull request, a breaking commit that leaves Upgrade impact unchanged also fails the `static` job. The file
-holds exactly four sections:
+holds exactly five sections:
 
 - `## What changed for adopters`: the props, snippets, events, messages, stylesheet tokens and connection-helper
   changes an adopter sees, in words, not commit headers.
@@ -173,6 +173,27 @@ holds exactly four sections:
   out when none is. A pair whose job failed is `not run, the job failed in <run link>`. Until the last milestone before
   1.0.0, NVDA with Firefox is `not run, deferred to the last milestone before 1.0.0 (PRD-A5)` unless a workflow dispatch
   with `firefox` ran it.
+
+- `## Accessibility reviews`: a sentence that says where the axe items come from, then the two manual reviews of PRD
+  section 4.3, done by the release pull request's author and read by the owner there; a `fail` stops the release. The
+  check holds the shape, not the review. For WCAG 1.3.3, read the default-word maps of `src/lib/messages.ts` (or their
+  change since the last release) for a word that relies on shape, size, position, orientation or sound. For the axe
+  items, which the browser specs write to `axe-incomplete-<n>.json` in each test's output folder, list each distinct
+  rule, element and reason of the pull request's finished CI run (latest attempt `<a>`; `repeat/` holds copies), judge
+  each in the page, and record how many lines the list has as `<n> elements`:
+
+  ```sh
+  d=$(mktemp -d)
+  gh run download <id> -p 'browser-results-*-<a>' -p 'branded-results-<a>' -p 'webkit-macos-results-<a>' -D "$d"
+  find "$d" -name 'axe-incomplete-*.json' -not -path '*/repeat/*' -exec jq -r '.[] | .id as $rule | .nodes[] |
+    [$rule, (.target | tostring), ([(.any, .all, .none)[]? | .data.messageKey? // empty] | join(","))] | @tsv' {} + |
+    sort | uniq -c
+  ```
+
+  ```markdown
+  - Default words (WCAG 1.3.3): reviewed, pass, no word changed since v0.16.0, and none names a shape or position.
+  - axe incomplete items: reviewed, 40 elements, https://github.com/hniedner/sveltedt/actions/runs/<id>, pass, each partly covered element's text meets 4.5:1 against what is behind it.
+  ```
 
 **The mutation run.** Before the release pull request merges, and after `main` was last merged into it, start the
 mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, then read the
