@@ -330,6 +330,98 @@ const siteExports = {
     "SvelteDT from outside its exports (IMP-01, PRD-W1): the site imports it as a consumer does, from @coding_doc/sveltedt or a subpath its exports field names",
 };
 
+// GATE-14 (spec/gate.md): a browser spec reads the browser's state only through a web-first assertion or expect.poll,
+// which retry until the browser settles. An await anywhere inside expect(...) or expect.soft(...), or inside the
+// matcher call after it (.toBe(await read()), also after .not, .resolves or .rejects), reads once right after an input
+// and fails when an engine settles late (run 49180725498). An await inside a function there is left alone:
+// expect(async () => ...).toPass() retries it (one without toPass is review's).
+const expectCalls = [
+  "[callee.name='expect']",
+  "[callee.object.name='expect'][callee.property.name='soft']",
+  "[callee.object.callee.name='expect']",
+  "[callee.object.object.callee.name='expect']",
+  "[callee.object.callee.object.name='expect'][callee.object.callee.property.name='soft']",
+  "[callee.object.object.callee.object.name='expect'][callee.object.object.callee.property.name='soft']",
+]
+  .map((test) => `CallExpression${test}`)
+  .join(", ");
+const readBan = {
+  selector: `:matches(${expectCalls}) AwaitExpression:not(:matches(${expectCalls}) :function AwaitExpression)`,
+  message:
+    "a one-shot read of the browser's state (GATE-14): use a web-first assertion (await expect(locator).toBeFocused(), toHaveCSS, toHaveJSProperty, toHaveCount) or await expect.poll(() => read(page)).toEqual(...); for a value that does not change, await expect(promise).resolves",
+};
+// The browser files that still read once (#951): each leaves the list when its reads are migrated, and the list only
+// shrinks (scripts/lint-bans.test.ts fails on a listed file that holds no read)
+export const UNMIGRATED = [
+  "site/browser/budget/local.spec.ts",
+  "site/browser/chooser-drag.spec.ts",
+  "site/browser/chooser-find.spec.ts",
+  "site/browser/chooser-icons.spec.ts",
+  "site/browser/chooser-look.spec.ts",
+  "site/browser/columns-grip.spec.ts",
+  "site/browser/columns-marks.spec.ts",
+  "site/browser/columns-order.spec.ts",
+  "site/browser/columns-scroll.spec.ts",
+  "site/browser/columns-separator-mark.spec.ts",
+  "site/browser/columns-widths.spec.ts",
+  "site/browser/columns.spec.ts",
+  "site/browser/compact-forced.spec.ts",
+  "site/browser/consumer.spec.ts",
+  "site/browser/csp.ts",
+  "site/browser/density.spec.ts",
+  "site/browser/details-contrast.spec.ts",
+  "site/browser/filter-dialog-focus.spec.ts",
+  "site/browser/filter-dialog.spec.ts",
+  "site/browser/first-answer.spec.ts",
+  "site/browser/focus-ring-clip.spec.ts",
+  "site/browser/focus-ring.spec.ts",
+  "site/browser/focus-scroll.spec.ts",
+  "site/browser/forced-checks.ts",
+  "site/browser/forced.ts",
+  "site/browser/full-cell.spec.ts",
+  "site/browser/full-forced.spec.ts",
+  "site/browser/full.spec.ts",
+  "site/browser/gallery-code.spec.ts",
+  "site/browser/gallery-entry.spec.ts",
+  "site/browser/gallery-look.ts",
+  "site/browser/gallery-scheme.spec.ts",
+  "site/browser/gallery.spec.ts",
+  "site/browser/header-gap.spec.ts",
+  "site/browser/host.spec.ts",
+  "site/browser/keys.spec.ts",
+  "site/browser/list.spec.ts",
+  "site/browser/local.spec.ts",
+  "site/browser/look.spec.ts",
+  "site/browser/new.spec.ts",
+  "site/browser/order-column.spec.ts",
+  "site/browser/page-width.spec.ts",
+  "site/browser/pager.spec.ts",
+  "site/browser/panels.spec.ts",
+  "site/browser/placeholder.spec.ts",
+  "site/browser/placement.spec.ts",
+  "site/browser/policy.spec.ts",
+  "site/browser/press.spec.ts",
+  "site/browser/reads.ts",
+  "site/browser/rtl.spec.ts",
+  "site/browser/search.spec.ts",
+  "site/browser/select.spec.ts",
+  "site/browser/site-docs.spec.ts",
+  "site/browser/slow-load.spec.ts",
+  "site/browser/slow-page.ts",
+  "site/browser/sort-mark.spec.ts",
+  "site/browser/sort.spec.ts",
+  "site/browser/states.spec.ts",
+  "site/browser/sticky-columns.spec.ts",
+  "site/browser/sticky-focus.spec.ts",
+  "site/browser/sticky.spec.ts",
+  "site/browser/tab-walk.ts",
+  "site/browser/table.spec.ts",
+  "site/browser/variants.spec.ts",
+  "site/browser/view-checks.ts",
+  "site/browser/views-a11y.spec.ts",
+  "site/browser/views.spec.ts",
+];
+
 export default [
   // What the builds, the test run and Stryker write; the consumer project's own code, linted in its own install
   // (CON-09); the Windows tests, whose own install exists only on a Windows runner (their types are checked in
@@ -591,6 +683,12 @@ export default [
         },
       ],
     },
+  },
+  // GATE-14 (spec/gate.md): the read ban above for every browser file, budget/ included, but the unmigrated ones
+  {
+    files: ["site/browser/**/*.ts"],
+    ignores: UNMIGRATED,
+    rules: { "no-restricted-syntax": ["error", ...scriptBans, readBan] },
   },
   {
     files: [
