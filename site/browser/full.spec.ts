@@ -19,15 +19,17 @@ const cellOf = (page: Page, row: number, column: "name" | "code" | "date") =>
     .nth(row)
     .locator(":scope > td, :scope > th")
     .nth({ name: 2, code: 3, date: 4 }[column]);
-// The ids of the body rows shown, top to bottom, read from their Date (each day is one row's)
+// The ids of the body rows shown, top to bottom, read from their Date (each day is one row's), the date being the
+// cell's first word: the cell actions follow it (FULL-15)
 const shownIds = (page: Page) =>
   bodyRows(page)
     .locator(":scope > :last-child")
     .allTextContents()
     .then((dates) =>
-      dates.map(
-        (date) => fullList.find((row) => row.date === date.trim())?.id ?? date,
-      ),
+      dates.map((text) => {
+        const date = text.trim().split(/\s/)[0];
+        return fullList.find((row) => row.date === date)?.id ?? date;
+      }),
     );
 const unknownText = (page: Page) => page.getByText(/^\s*Unknown \w+ value:/);
 // What each URL of FULL-03 and FULL-04 shows once it is drawn: the table, the table's alert, the pager's alert, the

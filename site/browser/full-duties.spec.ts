@@ -183,11 +183,12 @@ const ALL_IDS = fullList.map((row) => row.id);
 const FIRST_HALF =
   "r1 r2 r5 r6 r9 r10 r13 r14 r18 r19 r22 r23 r26 r27 r30".split(" ");
 const SECOND_HALF = ALL_IDS.filter((id) => !FIRST_HALF.includes(id));
-// The rows shown, by id: each body row's Date cell is one row's (each day is used once)
+// The rows shown, by id: each body row's Date cell is one row's (each day is used once), its date the cell's first
+// word, before the cell actions (FULL-15)
 async function expectRows(page: Page, ids: string[]): Promise<void> {
   const dayOf = (id: string) => fullList.find((row) => row.id === id)?.date;
   await expect(bodyRows(page).locator(":scope > :last-child")).toHaveText(
-    ids.map((id) => dayOf(id) ?? id),
+    ids.map((id) => new RegExp(`^\\s*${dayOf(id) ?? id}\\s`)),
   );
 }
 

@@ -5,7 +5,7 @@ import FullPage from "./FullPage.svelte";
 import { fullList, type FullRow } from "./full-list.ts";
 
 // The full page's body rows, top to bottom, as the cells of their three data columns (after the box and details
-// columns): Name, Code (its lines) and Date
+// columns): Name, Code (its lines) and Date (the cell's first word, before the cell actions of FULL-15)
 function bodyRows(): { name: string; code: string[]; date: string }[] {
   const table = screen.getByRole("table");
   return [...table.querySelectorAll("tbody > tr")].map((tr) => {
@@ -16,7 +16,7 @@ function bodyRows(): { name: string; code: string[]; date: string }[] {
       code: [...(code?.querySelectorAll(".line") ?? [])].map(
         (line) => line.textContent?.trim() ?? "",
       ),
-      date: date?.textContent?.trim() ?? "",
+      date: date?.textContent?.trim().split(/\s/)[0] ?? "",
     };
   });
 }

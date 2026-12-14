@@ -265,6 +265,8 @@ export async function pressLabel(
 ): Promise<void> {
   const label = box.locator("xpath=ancestor::label[1]");
   await expect(label, "the box has no label").toHaveCount(1);
+  // The corner is read in the viewport: a row below the fold is scrolled to first
+  await label.scrollIntoViewIfNeeded();
   const rect = await label.boundingBox();
   const point = {
     x: (rect?.x ?? 0) + (rect?.width ?? 0) - 2,
