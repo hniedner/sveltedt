@@ -13,6 +13,7 @@ import { plant, serverBody } from "../../../test/server-html.ts";
 import { flag } from "../../../test/flag.svelte.ts";
 import { unit } from "../../../test/unit-flag.svelte.ts";
 import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
+import { isQueryRefusal } from "./query.ts";
 
 // The examples of spec/local.md, section 7: R, the map and the locale 'en' are the probe's
 const R = (n = 25): Row[] =>
@@ -927,5 +928,18 @@ describe("LOCAL-62", () => {
     expect(line()).toBe(
       "Showing 1 to 10 of 11 rows (filtered from 25 total rows)",
     );
+  });
+});
+
+// @spec("LOCAL-64")
+describe("LOCAL-64", () => {
+  it("calls onerror once with a refusal isQueryRefusal accepts, on a sort by a column the map lacks", async () => {
+    const { probe, onerror } = mount();
+    probe.source().table.onsort([{ id: "city", direction: "asc" }]);
+    await tick();
+    expect(onerror).toHaveBeenCalledTimes(1);
+    const error = onerror.mock.calls[0]?.[0] as Error;
+    expect(error.name).toBe("QueryRefusal");
+    expect(isQueryRefusal(error)).toBe(true);
   });
 });

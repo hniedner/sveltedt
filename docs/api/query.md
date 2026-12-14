@@ -218,6 +218,54 @@ only a browser has throws there. It is called once per row by each new search or
 
 `string`
 
+***
+
+### QueryRefusal
+
+An `Error` for a query that cannot be answered, decidable from the query and the map's keys alone (save a word too
+long for the host to match, about 32,000 characters in V8); its message may go back to the client. Every other
+`Error` is a fault (rows, map, options, host, network) and keeps its own `name`.
+
+#### Extends
+
+- `Error`
+
+#### Properties
+
+##### cause?
+
+> `optional` **cause?**: `unknown`
+
+###### Inherited from
+
+`Error.cause`
+
+##### message
+
+> **message**: `string`
+
+###### Inherited from
+
+`Error.message`
+
+##### name
+
+> `readonly` **name**: `"QueryRefusal"`
+
+The contract: `"QueryRefusal"`, for logs and grouping too.
+
+###### Overrides
+
+`Error.name`
+
+##### stack?
+
+> `optional` **stack?**: `string`
+
+###### Inherited from
+
+`Error.stack`
+
 ## Type Aliases
 
 ### LocalColumns
@@ -232,17 +280,38 @@ The column map: an entry for each column id, read by `createLocalQuery` and `cre
 
 `Row`
 
+## Variables
+
+### isQueryRefusal
+
+> `const` **isQueryRefusal**: (`error`) => `error is QueryRefusal`
+
+Whether `error` is a `QueryRefusal`: an object with a text `message` whose `name` is `"QueryRefusal"`, not checked to
+be an `Error`, so it also recognises one from another copy of the package. Answer it with HTTP 400, and let every
+other error reach the log as a fault; wrap only the query call, so no other code's error is taken for one. An error
+passed from a worker is not recognised: `structuredClone` keeps only the platform's own error names.
+
+#### Parameters
+
+##### error
+
+`unknown`
+
+#### Returns
+
+`error is QueryRefusal`
+
 ## Functions
 
 ### createLocalQuery()
 
 > **createLocalQuery**\<`Row`\>(`options`): (`query`) => [`LocalPage`](#localpage)\<`Row`\>
 
-Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one
-page, the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a
-sort or filter on a column id the map lacks, throws an `Error` that names it: an id of more than 64 characters by
-its length alone, any other with its control, format and separator characters escaped (`\u2028`). The message is
-plain text, to escape as any text where a page shows it.
+Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one page,
+the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a sort or
+filter on a column id the map lacks, throws an `Error` that names it (a [QueryRefusal](#queryrefusal) when the query is at
+fault): an id of more than 64 characters by its length alone, any other with its control, format and separator
+characters escaped (`\u2028`). The message is plain text, to escape as any text where a page shows it.
 
 Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
 into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a

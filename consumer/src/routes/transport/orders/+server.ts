@@ -4,7 +4,7 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import type { DataTableQuery } from "@coding_doc/sveltedt";
-import { createLocalQuery } from "@coding_doc/sveltedt/query";
+import { createLocalQuery, isQueryRefusal } from "@coding_doc/sveltedt/query";
 import { orders } from "../../../lib/orders.ts";
 
 const answer = createLocalQuery({
@@ -37,12 +37,13 @@ export const POST: RequestHandler = async ({ request }) => {
     limit > 100
   )
     error(400, "Invalid query.");
-  // The query function checks the rest of the query (its shape, the directions, the column ids) and throws on what
-  // it cannot answer; over these fixed rows and this map nothing else makes it throw. A route over a database checks
-  // the query itself and answers its own faults with HTTP 500.
+  // The query function checks the rest of the query (its shape, the directions, the column ids) and throws a
+  // QueryRefusal on what it cannot answer: HTTP 400. Anything else it throws is a fault of the server's own rows, map
+  // or host: rethrown, so SvelteKit logs it and answers HTTP 500. A route over a database checks the query itself.
   try {
     return json(answer(query as DataTableQuery));
-  } catch {
-    error(400, "Invalid query.");
+  } catch (thrown) {
+    if (isQueryRefusal(thrown)) error(400, "Invalid query.");
+    throw thrown;
   }
 };

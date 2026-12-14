@@ -192,6 +192,42 @@ from the query or from the map.
 - Layer: public interface.
 - Traces: PRD-B21.
 
+**LOCAL-64** An `Error` the query function throws for what the query says, decidable from the query and the map's
+keys alone (LOCAL-04, LOCAL-05, LOCAL-27, LOCAL-46), MUST have the `name` `"QueryRefusal"`; every other `Error` the
+query module throws keeps the `name` `"Error"`. `isQueryRefusal(e)`, exported from `@coding_doc/sveltedt/query`, MUST
+return true for a non-null object whose `name` is `"QueryRefusal"` and whose `message` is a text, and false for
+anything else.
+- Examples (the test runs every row):
+
+  | Thrown by | `name` |
+  |---|---|
+  | each query of LOCAL-04's table | `"QueryRefusal"` |
+  | each query of LOCAL-05's table | `"QueryRefusal"` |
+  | the filter state `{ kind: 'x' }` (LOCAL-27) | `"QueryRefusal"` |
+  | the search word too long to match (LOCAL-46) | `"QueryRefusal"` |
+  | `createLocalQuery` with each option LOCAL-06 refuses, and a map entry of an unknown type | `"Error"` |
+  | `createLocalQuery` with `tableColumns` of `5`, of `[5]`, or naming an id twice (LOCAL-60) | `"Error"` |
+  | `createLocalQuery` with the locale `'xx'`, which the host does not support (LOCAL-12) | `"Error"` |
+  | a sort by a column whose `value` gives `{}` (LOCAL-10) | `"Error"` |
+  | a search for `r` over a column whose `value` gives `{}`, and over one whose `filterValue` gives `5` | `"Error"` |
+  | a sort by a column whose `value` throws (LOCAL-28), with its `cause` | `"Error"` |
+
+  A refusal stays an `Error` with the message it had: `String(e)` and the first line of `e.stack` begin
+  "QueryRefusal: ", `Object.keys(e)` is empty and `JSON.stringify(e)` is `{}`. `isQueryRefusal` is false for `null`,
+  `undefined`, the text `'QueryRefusal'`, `new Error('x')`, `{}`, `{ name: 'QueryRefusal' }` and a function named
+  `QueryRefusal` with a text `message`, and true for `{ name: 'QueryRefusal', message: 'm' }`.
+  `createLocalSource` with the sort `[{ id: 'city', direction: 'asc' }]` calls `onerror` once with an error that
+  `isQueryRefusal` accepts.
+- Reason: a server answers a query it cannot answer with HTTP 400, and its own faults (its rows, map, options or host)
+  with 500, logged. Told apart only by message text, which changed in 0.16.0, a route answered every throw 400 and
+  never logged a server bug. A `name`, as the platform's `AbortError` is told apart, needs no class to share between
+  module copies, and the string is the contract for logs and grouping. A refusal's message holds fixed words, a field
+  name, and a column id named by the Conventions' rule or its length, so it may go back to the client; a fault's names
+  the server's map and kinds and may not. `structuredClone` and `postMessage` keep only the platform's own names, so
+  the guard is false for an error passed from a worker.
+- Layer: public interface.
+- Traces: PRD-B21.
+
 ## 3. Where it runs (LOCAL)
 
 **LOCAL-07** The query module MUST load and answer in a plain Node process on its own, with no bundler, no Svelte and
@@ -1412,12 +1448,13 @@ of those that pass.
 | LOCAL-61 | PRD-B21 |
 | LOCAL-62 | PRD-B21 |
 | LOCAL-63 | PRD-B21 |
+| LOCAL-64 | PRD-B21 |
 
 ### PRD must -> statements
 
 | PRD id | Statements | Coverage |
 |---|---|---|
-| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-63 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
+| PRD-B21 | LOCAL-01 to LOCAL-46, LOCAL-52 to LOCAL-64 | in part: the export paths are PKG-01, PKG-11 and CON-48 of `spec/package.md`; the site's page is LPAGE-01 to LPAGE-05 of `spec/site.md`; the guide `docs/guides/local-rows.md` shows the consumer's local page (DOC-01) |
 | PRD-S4 | LOCAL-10, LOCAL-15, LOCAL-16, LOCAL-24, LOCAL-28, LOCAL-60 | in part: the table's refusals are `spec/table.md`'s |
 | PRD-B26 | LOCAL-01, LOCAL-23, LOCAL-33 | in part: the rest is `spec/table.md`'s |
 | PRD-B25 | LOCAL-23, LOCAL-58, LOCAL-59 | in part: the search field is `spec/table.md`'s |
