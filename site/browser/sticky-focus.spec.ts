@@ -843,13 +843,16 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
     }) => {
       await start(page, `${BAR}&zeroSize`);
       const button = page.getByRole("button", { name: "Mark Row 020" });
-      await expect(
-        button.evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          return [box.width, box.height];
-        }),
-        "could not check: the button is not 0 by 0",
-      ).resolves.toEqual([0, 0]);
+      await expect
+        .poll(
+          () =>
+            button.evaluate((element) => {
+              const box = element.getBoundingClientRect();
+              return [box.width, box.height];
+            }),
+          { message: "could not check: the button is not 0 by 0" },
+        )
+        .toEqual([0, 0]);
       // At least 1 px under Code (whole px: WebKit drops a fraction of scrollBy): the button's ring, not yet drawn,
       // would lie under Code too
       await button.evaluate((element) => {
