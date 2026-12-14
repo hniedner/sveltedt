@@ -142,7 +142,8 @@ a bad query or locale), new rows that fail, a `rows` function that throws. Not g
 creation is reported before `createLocalSource` returns. Stated limit: it must not throw. Optional, unlike the
 connection helper's: a failure here comes from the page's own rows, column map or query, which the console shows
 during development, while the helper's come at run time from a network and a server. A refused change shows
-nothing on the table: give `onerror` when the page must tell the user.
+nothing on the table: give `onerror` when the page must tell the user. A query refused for what it says (its
+shape, an unknown column id) is a `QueryRefusal` (`isQueryRefusal` of `@coding_doc/sveltedt/query`).
 
 ###### Parameters
 
