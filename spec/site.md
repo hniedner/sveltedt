@@ -1917,7 +1917,7 @@ and `site/src/people.ts`.
 - Example: open `/gallery/index.html`: its navigation "Examples" holds the tile "SvelteDT stylesheet" linking to
   `staff.html`, and axe reports no violation. Open `/gallery/staff.html`: none; again after a press on "Name"
   (descending), a search for "Tokyo", a press on the pager's next page, and with each tab selected.
-  - Break that turns it red: a panel without its `tabindex` (its text scrolls where no key reaches it).
+  - Break that turns it red: the tab list without its `tablist` role (each tab then lacks its required parent).
 - Reason: the gallery is a page set a visitor uses, held to PRD-A1 as the test site's pages are.
 - Layer: real browser, in Chromium, Firefox and WebKit.
 - Traces: PRD-W10, PRD-A1.

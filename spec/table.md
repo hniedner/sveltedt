@@ -6534,6 +6534,7 @@ page body.
   | Enter in a text filter; a categorical option's toggle; a badge press; "Clear column filters"; "Reset table" |
   | Enter in the search field |
   | a chooser checkbox; "Move later Code" (Name is sticky, STK-07); "Wider Name"; Right on a separator |
+  | a filter button (its dialog opens); Escape in an open filter dialog; "Columns"; "More actions Code"; Escape in the open chooser |
   | a row box; the header box; a details button |
   | "Cancel" while loading; "Try again" after a failure |
 
