@@ -227,19 +227,25 @@
 {/snippet}
 
 <!-- The cell actions (FULL-15): the date, then on a line of its own a link and the page's own menu, a popover its button
-     opens without a script; each item acts on the row and closes the menu, which returns focus to its button -->
+     opens without a script; each item acts on the row and closes the menu, which returns focus to its button. The
+     row's id is in the two names, not in visually hidden text: positioned out of the cell, that would spill it -->
 {#snippet date({ row }: { readonly row: FullRow })}
   <span class="block">{row.date}</span>
   <span class="flex flex-wrap items-center gap-2">
-    <a href="#{row.id}" class="inline-flex min-h-6 items-center">
-      Open<span class="sr-only"> {row.id}</span>
+    <a
+      href="#{row.id}"
+      aria-label="Open {row.id}"
+      class="inline-flex min-h-6 items-center"
+    >
+      Open
     </a>
     <button
       type="button"
       popovertarget="menu-{row.id}"
+      aria-label="Actions for {row.id}"
       class="min-h-6 border px-2"
     >
-      Actions<span class="sr-only"> for {row.id}</span>
+      Actions
     </button>
     <span id="menu-{row.id}" popover class="cell-menu">
       <button
