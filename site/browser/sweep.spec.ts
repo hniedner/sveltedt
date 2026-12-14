@@ -74,8 +74,8 @@ for (const view of [
 // The views whose statements ask no axe violation at all (CPAGE-06 and #208's note on the connection page)
 const AXE_NONE = new Set(["/connection.html", "/connection.html?fail"]);
 // The two views of 200 rows by 30 columns hold about 11,900 elements, 11 times the other sticky view: axe's run on them
-// took 4.2 to 6.4 s locally in each engine (color-contrast and region about half each), and up to 26 s of the default
-// 30 s on the macOS WebKit runner (#956). Their limit is 60 s, over twice that
+// took 4.2 to 6.4 s locally in each engine (color-contrast and region about half each), and up to 22 s on the macOS
+// WebKit runner, where the test reached the default 30 s limit (#956). Their limit is 60 s, twice that
 const LARGE = new Set([
   "/sticky.html?stickyHeader&stickyTop=48&bar&cols=30&stickyCols=name,code",
   "/sticky.html?stickyHeader&stickyTop=48&bar&cols=30&stickyCols=name,code&far",
