@@ -68,7 +68,9 @@ const sortByNameCodeDate = async (page: Page): Promise<void> => {
 };
 async function overRow(row: Locator): Promise<void> {
   await cell(row, "code").hover();
-  expect(await row.evaluate((tr) => tr.matches(":hover"))).toBe(true);
+  await expect
+    .poll(() => row.evaluate((tr) => tr.matches(":hover")))
+    .toBe(true);
 }
 const opaque = (colour: string): void =>
   expect(channels(colour)[3], `${colour} is opaque`).toBe(1);
@@ -215,15 +217,14 @@ test.describe("THEME-41", () => {
       if (pointer) await overRow(row);
       else await page.mouse.move(0, 0);
       const target = cell(row, column);
-      const background = await backgroundOf(target);
+      const background = await computed(page, value(surfaces[shows]));
       opaque(background);
-      expect(background).toBe(await computed(page, value(surfaces[shows])));
-      expect(await colourOf(target)).toBe(
-        await computed(
-          page,
-          value(shows === "selected" ? "--sdt-selected-text" : "--sdt-text"),
-        ),
+      await expect(target).toHaveCSS("background-color", background);
+      const text = await computed(
+        page,
+        value(shows === "selected" ? "--sdt-selected-text" : "--sdt-text"),
       );
+      await expect(target).toHaveCSS("color", text);
     });
 
   // The no-token view: each fallback under the page's colour scheme
@@ -275,9 +276,9 @@ test.describe("THEME-41", () => {
         ),
       ];
       for (const [target, background, colour, label] of expectations) {
-        expect(await backgroundOf(target), label).toBe(background);
+        await expect(target, label).toHaveCSS("background-color", background);
         opaque(background);
-        expect(await colourOf(target), `${label} text`).toBe(colour);
+        await expect(target, `${label} text`).toHaveCSS("color", colour);
         expect(
           contrast(colour, background),
           `${label}: text on ${background}`,
@@ -296,10 +297,13 @@ test.describe("THEME-41", () => {
   // run proves that)
   const forcedOn = async (page: Page) => {
     await page.emulateMedia({ forcedColors: "active" });
-    expect(
-      await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
-      "could not check: forced colours is not on",
-    ).toBe(true);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+        { message: "could not check: forced colours is not on" },
+      )
+      .toBe(true);
   };
   // Sorted by Name, the second row selected, the pointer over the fourth: the Code cells of the first (striped), the
   // second (selected) and the fourth (hovered) rows, and the third row's Name cell (rank 1 over its stripe)
@@ -383,16 +387,15 @@ test.describe("THEME-41", () => {
       document.documentElement.style.setProperty("forced-color-adjust", "none"),
     );
     await forcedOn(page);
-    expect(
-      await cell(bodyRows(page).nth(0), "code").evaluate(
-        (el) => getComputedStyle(el).forcedColorAdjust,
-      ),
+    await expect(
+      cell(bodyRows(page).nth(0), "code"),
       "could not check: the table is not opted out of forced colours",
-    ).toBe("none");
+    ).toHaveCSS("forced-color-adjust", "none");
+    const canvasText = await computed(page, "CanvasText");
     expect(
       new Set(Object.values(tokenText)),
       "could not check: a token text is CanvasText already",
-    ).not.toContain(await computed(page, "CanvasText"));
+    ).not.toContain(canvasText);
     await expectCanvas(page, read);
   });
 });
