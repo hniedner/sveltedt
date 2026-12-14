@@ -51,8 +51,25 @@ const pairs = (i: number, line: string | null): string[] =>
   PAIRS.flatMap((l, j) => (j !== i ? [l] : line === null ? [] : [line]));
 const three = (w: string, u: string, s: string): string =>
   `## What changed for adopters\n\n${w}\n\n## Upgrade impact\n\n${u}\n\n## Security\n\n${s}\n`;
-const section = (w: string, u: string, s: string, r = readers()): string =>
-  `${three(w, u, s)}\n## Screen readers\n\n${r}\n`;
+// The Accessibility reviews section (REL-09): the default-word review (WCAG 1.3.3) and the axe incomplete review
+const WORDS =
+  "- Default words (WCAG 1.3.3): reviewed, pass, no word relies on shape or position.";
+const AXE = `- axe incomplete items: reviewed, 40 elements, ${LINK}, pass, each judged in the page.`;
+const reviews = (
+  lines = [WORDS, AXE],
+  open = "The axe items come from the run linked.",
+): string => `${open}\n\n${lines.join("\n")}`;
+const section = (
+  w: string,
+  u: string,
+  s: string,
+  r = readers(),
+  a = reviews(),
+): string =>
+  `${three(w, u, s)}\n## Screen readers\n\n${r}\n\n## Accessibility reviews\n\n${a}\n`;
+/** A summary shaped but for its Accessibility reviews section, which is `a`. */
+const ar = (a: string): string =>
+  section(GOOD_WHAT, "None.", "None.", readers(), a);
 const TAIL = "; rows not run: N15 (#753)";
 /** The summary every commit writes unless its step says otherwise: shaped, and different in every commit. */
 const fresh = (i: number): string =>
@@ -65,10 +82,10 @@ const fresh = (i: number): string =>
 const GOOD_WHAT = "The sort is faster.";
 const VARIANTS: Record<string, string | null> = {
   missing: null,
-  swapped: `## Upgrade impact\n\nNone.\n\n## What changed for adopters\n\n${GOOD_WHAT}\n\n## Security\n\nNone.\n\n## Screen readers\n\n${readers()}\n`,
+  swapped: `## Upgrade impact\n\nNone.\n\n## What changed for adopters\n\n${GOOD_WHAT}\n\n## Security\n\nNone.\n\n## Screen readers\n\n${readers()}\n\n## Accessibility reviews\n\n${reviews()}\n`,
   emptyUpgrade: section(GOOD_WHAT, "  ", "None."),
-  emptySecurity: `## What changed for adopters\n\n${GOOD_WHAT}\n\n## Upgrade impact\n\nNone.\n\n## Security\n\n## Screen readers\n\n${readers()}\n`,
-  fourth: `${section(GOOD_WHAT, "None.", "None.")}\n## Extra\n\nMore words.\n`,
+  emptySecurity: `## What changed for adopters\n\n${GOOD_WHAT}\n\n## Upgrade impact\n\nNone.\n\n## Security\n\n## Screen readers\n\n${readers()}\n\n## Accessibility reviews\n\n${reviews()}\n`,
+  extra: `${section(GOOD_WHAT, "None.", "None.")}\n## Extra\n\nMore words.\n`,
   // The Screen readers section's variants (REL-09)
   rdThree: three(GOOD_WHAT, "None.", "None."),
   rdWrapped: section(
@@ -224,7 +241,23 @@ const VARIANTS: Record<string, string | null> = {
       VOICEOVER,
     ]),
   ),
-  rdEmpty: `${three(GOOD_WHAT, "None.", "None.")}\n## Screen readers\n`,
+  rdEmpty: `${three(GOOD_WHAT, "None.", "None.")}\n## Screen readers\n\n## Accessibility reviews\n\n${reviews()}\n`,
+  // The Accessibility reviews section's variants (REL-09)
+  arNone: `${three(GOOD_WHAT, "None.", "None.")}\n## Screen readers\n\n${readers()}\n`,
+  arEmpty: `${three(GOOD_WHAT, "None.", "None.")}\n## Screen readers\n\n${readers()}\n\n## Accessibility reviews\n`,
+  arNoOpen: ar(reviews(undefined, "")),
+  arSwapped: ar(reviews([AXE, WORDS])),
+  arThird: ar(reviews([WORDS, AXE, "- Colour: reviewed, pass, fine."])),
+  arWordsNotReviewed: ar(
+    reviews(["- Default words (WCAG 1.3.3): not reviewed.", AXE]),
+  ),
+  arWordsFail: ar(reviews([WORDS.replace("pass", "fail"), AXE])),
+  arAxeFail: ar(reviews([WORDS, AXE.replace("pass", "fail")])),
+  arAxeNone: ar(reviews([WORDS, `- axe incomplete items: none, ${LINK}.`])),
+  arAxeZero: ar(reviews([WORDS, AXE.replace("40 elements", "0 elements")])),
+  arAxeNoCount: ar(reviews([WORDS, AXE.replace("40 elements, ", "")])),
+  arAxeJobLink: ar(reviews([WORDS, AXE.replace(LINK, `${LINK}/job/1`)])),
+  arAxeOne: ar(reviews([WORDS, AXE.replace("40 elements", "1 element")])),
   preamble: `Intro line.\n\n${section(GOOD_WHAT, "None.", "None.")}`,
   secNothing: section(GOOD_WHAT, "None.", "Nothing to report."),
   secLowercase: section(GOOD_WHAT, "None.", "none."),
@@ -686,7 +719,7 @@ const TAG_FINDINGS: [string, string, Finding][] = [
     "chore: start; feat: a; summary emptySecurity",
     /Security/,
   ],
-  ["a fourth section", "chore: start; feat: a; summary fourth", /Extra/],
+  ["an extra section", "chore: start; feat: a; summary extra", /Extra/],
   [
     "text before the first section",
     "chore: start; feat: a; summary preamble",
@@ -748,6 +781,52 @@ const TAG_FINDINGS: [string, string, Finding][] = [
     "chore: start; feat: a; summary rdEmpty",
     /the section "Screen readers" has no text/,
   ],
+  // The Accessibility reviews section
+  [
+    "no Accessibility reviews section",
+    "chore: start; feat: a; summary arNone",
+    /not "## What changed for adopters", "## Upgrade impact", "## Security", "## Screen readers"$/,
+  ],
+  [
+    "an empty Accessibility reviews section",
+    "chore: start; feat: a; summary arEmpty",
+    /the section "Accessibility reviews" has no text/,
+  ],
+  [
+    "Accessibility reviews without its opening sentence",
+    "chore: start; feat: a; summary arNoOpen",
+    /Accessibility reviews: it must open with a sentence that says where the axe items come from$/,
+  ],
+  [
+    "Accessibility reviews with its lines swapped",
+    "chore: start; feat: a; summary arSwapped",
+    /must list exactly Default words \(WCAG 1\.3\.3\), axe incomplete items, .*not axe incomplete items, Default words/,
+  ],
+  [
+    "a third line in Accessibility reviews",
+    "chore: start; feat: a; summary arThird",
+    /not Default words \(WCAG 1\.3\.3\), axe incomplete items, Colour$/,
+  ],
+  [
+    "the default words not reviewed",
+    "chore: start; feat: a; summary arWordsNotReviewed",
+    /Default words \(WCAG 1\.3\.3\): the line must say "reviewed, pass, <text>"/,
+  ],
+  ...[
+    ["arWordsFail", "Default words \\(WCAG 1\\.3\\.3\\)"],
+    ["arAxeFail", "axe incomplete items"],
+  ].map(([v, name]): [string, string, RegExp] => [
+    `a review that failed (${v})`,
+    `chore: start; feat: a; summary ${v}`,
+    new RegExp(`${name}: a review that failed blocks the release`),
+  ]),
+  ...["arAxeNone", "arAxeZero", "arAxeNoCount", "arAxeJobLink"].map(
+    (v): [string, string, RegExp] => [
+      `an axe incomplete line out of shape (${v})`,
+      `chore: start; feat: a; summary ${v}`,
+      /axe incomplete items: the line must say "reviewed, <n> elements, <run link>, pass, <text>"/,
+    ],
+  ),
   [
     "Screen readers without its opening sentence",
     "chore: start; feat: a; summary rdNoOpen",
@@ -969,6 +1048,12 @@ const TAG_PASSES: [string, string, string, string][] = [
   [
     "every pair not run: the task script is not read, so one that is gone stops nothing",
     "chore: start; tasks gone; feat: a; summary rdAllNotRun",
+    "",
+    "0.1.0",
+  ],
+  [
+    "the axe incomplete review of one element",
+    "chore: start; feat: a; summary arAxeOne",
     "",
     "0.1.0",
   ],

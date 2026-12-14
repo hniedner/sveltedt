@@ -1,6 +1,7 @@
 // What the real-browser specs share: the key that moves focus on, A11Y-16's read, the axe run, the focus ring's read,
 // the check that no token is defined, the wait for two frames, a paste, the dialog edge check and a press on a box's
 // label.
+import { writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
@@ -40,12 +41,15 @@ export const visibleNow = (page: Page) =>
     return { text: document.body.innerText, elements: shown.map(place) };
   });
 
+// The axe runs of each test so far, which number its incomplete files
+const axeRuns = new WeakMap<TestInfo, number>();
 // Runs axe on the page. Pass: no serious or critical violation, and a rule passed on a node inside the component, an
 // element matching `within` (a mustPass rule too, when named). Finding: the violations, printed with their rule ids,
 // checked first, so a rule that fails on every node inside reads as its violation. Could not check: no such pass.
-// Incomplete items are attached for manual review and never count as a pass. The guard is weak by design: the node
-// inside `within` may be a heading or the status node, not the table itself; a test that needs a rule to have passed
-// on a given control reads `results.passes` itself
+// Incomplete items never count as a pass: they go to the test's output folder as axe-incomplete-<n>.json, which CI
+// uploads, for the release's manual review (REL-09). The guard is weak by design: the node inside `within` may be a
+// heading or the status node, not the table itself; a test that needs a rule to have passed on a given control reads
+// `results.passes` itself
 export async function axeClean(
   page: Page,
   testInfo: TestInfo,
@@ -53,10 +57,13 @@ export async function axeClean(
   within = ".sdt",
 ) {
   const results = await new AxeBuilder({ page }).analyze();
-  await testInfo.attach("axe-incomplete", {
-    body: JSON.stringify(results.incomplete, null, 2),
-    contentType: "application/json",
-  });
+  const run = (axeRuns.get(testInfo) ?? 0) + 1;
+  axeRuns.set(testInfo, run);
+  if (results.incomplete.length > 0)
+    await writeFile(
+      testInfo.outputPath(`axe-incomplete-${run}.json`),
+      JSON.stringify(results.incomplete, null, 2),
+    );
   // The passes of the rules asked for (all rules when none is named) that touch a node inside `within`
   const passedInside = (id?: string) =>
     page.evaluate(

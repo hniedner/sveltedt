@@ -499,16 +499,21 @@ and no `private` field.
 
 **REL-09** When there is a release, its notes MUST open with the text of `docs/release-summary.md` (the summary),
 followed by `## All changes` and the list of REL-02 one heading level down; the summary MUST hold exactly the sections
-`## What changed for adopters`, `## Upgrade impact`, `## Security` and `## Screen readers`, in that order, each with
-text; the Security section MUST name a `GHSA-` or `CVE-` id or say `None`; the Screen readers section MUST open with a
-sentence (by convention, which run its versions come from), then hold one list line for each reader and browser pair of
+`## What changed for adopters`, `## Upgrade impact`, `## Security`, `## Screen readers` and `## Accessibility reviews`,
+in that order, each with text; the Security section MUST name a `GHSA-` or `CVE-` id or say `None`; the Screen readers
+section MUST open with a sentence (by convention, which run its versions come from), then hold one list line for each
+reader and browser pair of
 PRD-A5, in the order NVDA with Firefox, NVDA with Chrome, NVDA with Edge, VoiceOver with Safari, and nothing else (an
 indented line continues the item above it); a line MUST say either `not run, <reason>`, or, for an NVDA pair, `run, NVDA
 <version>, <browser> <version>, Windows <version>, image <name> <version>, <run link>` with the pair's own browser and a
 link `https://github.com/hniedner/sveltedt/actions/runs/<id>`, followed by `; rows not run: <id> (#N), ...` naming
 exactly the rows that `docs/screen-reader-tasks.md` at the commit marks `not run: #N`, in the table's order, or by
 nothing when it marks none (a task script that is missing or cannot be read when a run line is checked is "could not
-check", exit 3); VoiceOver's line MUST say `not run` (decision 011); when a released commit is breaking and a stable
+check", exit 3); VoiceOver's line MUST say `not run` (decision 011); the Accessibility reviews section MUST open with a
+sentence (by convention, where the axe items come from), then hold exactly two list lines, the two manual steps of PRD
+section 4.3: `Default words (WCAG 1.3.3): reviewed, pass, <text>.` and `axe incomplete items: reviewed, <n> elements,
+<run link>, pass, <text>.`, with `n` at least 1 and the run link in the shape above; a line that says `fail` in
+place of `pass` is a finding (PRD 4.0: a fail blocks), as is any other line; when a released commit is breaking and a stable
 version exists (the tag job: a base; the pull-request check: a stable `v*` tag on the history), the Upgrade impact
 section MUST have a sentence that says "breaking" without denying it ("not breaking", "non-breaking", "no breaking
 changes" deny it); and when there is a base, the file MUST differ between the base's tag and the commit. Otherwise the
@@ -522,7 +527,7 @@ would release (REL-02), from the range's base.
   |---|---|---|
   | no base, `feat` | shaped | `0.1.0`; the notes are the summary, `## All changes`, `### Added` |
   | no base, `feat` | missing | finding (exit 1), no notes, no version |
-  | no base, `feat` | sections out of order, one empty, or a fourth section | finding |
+  | no base, `feat` | sections out of order, one empty, or an extra section | finding |
   | no base, `feat` | Security says neither an id nor `None` | finding |
   | base `v0.1.0`, `fix!` | Upgrade impact "None." or "Not breaking." | finding |
   | no base, `refactor!` | Upgrade impact "Not breaking." | `0.1.0` (nothing released to break) |
@@ -544,6 +549,11 @@ would release (REL-02), from the range's base.
   | no base, `feat` | the task script removed, or unreadable | could not check (exit 3), naming the file |
   | no base, `feat`, the task script removed | every pair `not run, <reason>` | `0.1.0` (no run line reads it) |
   | no base, `feat` | an NVDA line wrapped onto an indented second line | `0.1.0` |
+  | no base, `feat` | no `## Accessibility reviews` section; or it empty, without its opening sentence, with its lines swapped or a third line | finding |
+  | no base, `feat` | `Default words (WCAG 1.3.3): not reviewed.` | finding |
+  | no base, `feat` | either review says `fail` | finding: "a review that failed blocks the release" |
+  | no base, `feat` | the axe line `none, <run link>.`, with `0 elements`, with no count, or with a job link | finding |
+  | no base, `feat` | the axe line `reviewed, 1 element, <run link>, pass, <text>.` | `0.1.0` |
 - Reason: PRD-S7 and PRD-K3: a release's notes say in words what changed, what an upgrade costs and which
   vulnerabilities it fixes (OpenSSF `release_notes`, `release_notes_vulns`); a generated list alone does not. Checking
   each pull request's own commits forces the change that ships to bring its words, and blames no pull request for the
@@ -554,7 +564,13 @@ would release (REL-02), from the range's base.
   and the task script's marks, not that the versions and the link are those of the run the sentence names, that the run
   tested the released code, or that it passed; the NVDA version is that of the build Guidepup installs (decision 010),
   not one read from the running reader. The pull request's review reads them (#760 fills them from the run when a hand
-  copy goes wrong).
+  copy goes wrong). PRD section 4.3 assigns WCAG 1.3.3 (no default word relies on shape or position) and every axe
+  *incomplete* item to a manual review in the release record, and rule 4.0 makes a review not recorded "could not
+  check": the summary's Accessibility reviews section is that record, so a release cannot go out without both lines,
+  nor with one that failed. The review reads the default-word maps of `src/lib/messages.ts` (or their change since the
+  base) and the `axe-incomplete-<n>.json` files the browser specs write to each test's output folder (`axeClean` in
+  `site/browser/reads.ts`), which CI uploads with the engine jobs' results; it judges each distinct rule and element,
+  not each node, as the same few elements recur in many tests. Here too the check holds the shape, not the review.
 - Layer: behaviour test of `scripts/release-version.ts`; static check that the `static` job runs it on its range.
 - Traces: PRD-S7, PRD-K3, PRD-D5, PRD-A5.
 
