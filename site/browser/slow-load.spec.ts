@@ -141,6 +141,7 @@ test.describe("A11Y-30", () => {
       await drawn(page, state);
       await expect(retry).toHaveCount(0);
       await expect(table(page)).toBeFocused();
+      await afterFrames(page);
       await expect(readOnce(() => scrolls(page))).resolves.toEqual(scrolled);
     });
 });
@@ -398,6 +399,7 @@ test.describe("STATE-15", () => {
     await expect(indicator(page)).toHaveCount(0);
     await expect(page.getByRole("status")).not.toContainText("Still loading");
     await expect(named(page, "Cancel")).toHaveCount(0);
+    await afterFrames(page);
     await expect(readOnce(() => boxes(page))).resolves.toEqual(first);
   });
 
@@ -647,11 +649,13 @@ test.describe("STATE-29", () => {
     );
     await setBusy(page, false);
     await expect(indicator(page)).toHaveCount(0);
+    await afterFrames(page);
     await expect(readOnce(() => line())).resolves.toHaveProperty(
       "top",
       first.top,
     );
     await setBusy(page, true);
+    await afterFrames(page);
     await expect(readOnce(() => line())).resolves.toHaveProperty(
       "top",
       first.top,

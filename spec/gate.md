@@ -172,8 +172,8 @@ mutation rule and synthetic data only, citing only files in the repository.
 `expect.poll`, never by `expect(await read())`; ESLint refuses an `await` inside the arguments of `expect(...)` or
 `expect.soft(...)` or of the matcher call after it (`.toBe(await read())`, after `.not`, `.resolves` or `.rejects` too),
 other than inside a function there, except in the files `UNMIGRATED` of `eslint.config.mjs` maps to their count of
-such reads: at most as many files as it holds now (67 when it began, lowered with each migrated file), each once,
-each count equal to the reads the file holds.
+such reads: at most `UNMIGRATED_MOST` of `scripts/lint-bans.test.ts` (67 when it began, lowered with each migrated
+file), each once, each count equal to the reads the file holds.
 Playwright's own lint rules (eslint-plugin-playwright, the list of `scripts/lint-bans.test.ts`) MUST be errors in
 every browser file, and no other of its rules on; `site/browser/exempt.ts` alone turns off the forced action and the
 fixed wait, makes each once, holds `readOnce`, the one read of a value that must stay as it was (a poll cannot prove
