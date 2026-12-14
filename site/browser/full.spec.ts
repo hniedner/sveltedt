@@ -380,8 +380,8 @@ test.describe("FULL-16, the full page's header is sticky while its URL has stick
       .poll(() => page.evaluate(() => scrollY))
       .toBeCloseTo(tableTop + 200, 0);
   }
-  // The header cells' top edges from the viewport top: the one furthest from it, the lowest and the highest; with no
-  // header cell each is NaN, which no bound below passes
+  // The header cells' top edges from the viewport top: the largest distance from it and the largest top (the cell
+  // lowest on screen); with no header cell both are NaN, which no bound below passes
   const headerTops = (page: Page) =>
     page
       .locator("table thead tr")
@@ -414,8 +414,9 @@ test.describe("FULL-16, the full page's header is sticky while its URL has stick
       .poll(async () => {
         const date = await page.evaluate(() => {
           const bottom = document
-            .querySelector("thead th")!
-            .getBoundingClientRect().bottom;
+            .querySelector("thead th")
+            ?.getBoundingClientRect().bottom;
+          if (bottom === undefined) return undefined;
           const row = [...document.querySelectorAll("tbody > tr")].find(
             (tr) => tr.getBoundingClientRect().top >= bottom - 1,
           );
