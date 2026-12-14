@@ -1160,6 +1160,13 @@ for (const text of [
   "expect(\n  await scrolls(page),\n  'the window stays',\n).toEqual({ x: 0, y: 0 });",
   "expect((await box()).y).toBe(0);",
   "expect(Math.abs((await gaps()).end)).toBeLessThan(1);",
+  "expect(await scrolls(page)).not.toEqual({ x: 0, y: 0 });",
+  "expect.soft(await page.title()).toBe('x');",
+  "expect(wide).toBe(await width());",
+  "expect(wide).not.toBe((await box()).width);",
+  "expect.soft(wide).toBe(await width());",
+  // the outer read only: the await inside the evaluated function runs in the browser, inside the one read
+  "expect(await page.evaluate(async () => { await x; return 1; })).toBe(1);",
 ])
   test(`GATE-14 row: ${JSON.stringify(text)} in a browser spec is a finding`, async () => {
     assert.equal((await reads(`async () => { ${text} };`)).length, 1);
@@ -1182,7 +1189,6 @@ const { UNMIGRATED } = (await import(
 test("GATE-14: every browser file but the unmigrated ones has the read ban, and each keeps every script ban", async () => {
   const scripts = await bansOf("site/src/main.ts");
   assert.ok(scripts.length > 0, "site/src/main.ts has no ban");
-  assert.ok(browserFiles.length > UNMIGRATED.length, "no migrated file");
   for (const file of browserFiles) {
     const bans = await bansOf(file);
     for (const ban of scripts)
@@ -1194,8 +1200,19 @@ test("GATE-14: every browser file but the unmigrated ones has the read ban, and 
     );
   }
 });
-// The list only shrinks: a listed file is a tracked browser file that still holds a read, so a migrated file leaves it
-test("GATE-14: each unmigrated file exists and still holds a one-shot read", async () => {
+// The list only shrinks: it holds no more files than when the ban came (each migration lowers the figure), each once,
+// and each a tracked browser file that still holds a read, so a migrated file leaves it
+const UNMIGRATED_MOST = 67;
+test("GATE-14: the unmigrated list does not grow, and each file on it exists and still holds a one-shot read", async () => {
+  assert.ok(
+    UNMIGRATED.length <= UNMIGRATED_MOST,
+    `UNMIGRATED holds ${UNMIGRATED.length} files, more than ${UNMIGRATED_MOST}: migrate a file's reads instead of listing it`,
+  );
+  assert.equal(
+    new Set(UNMIGRATED).size,
+    UNMIGRATED.length,
+    "a file is listed twice",
+  );
   for (const file of UNMIGRATED) {
     assert.ok(browserFiles.includes(file), `${file} is not a browser file`);
     const [r] = await browserLint.lintFiles([`${ROOT}${file}`]);

@@ -331,12 +331,22 @@ const siteExports = {
 };
 
 // GATE-14 (spec/gate.md): a browser spec reads the browser's state only through a web-first assertion or expect.poll,
-// which retry until the browser settles. `expect(await read())`, the await anywhere inside expect's arguments, reads
-// once right after an input and fails when an engine settles late (run 49180725498); an await inside a function
-// there (expect(async () => ...).toPass(), which retries it) is left alone.
+// which retry until the browser settles. An await anywhere inside expect(...) or expect.soft(...), or inside the
+// matcher call after it (.toBe(await read()), also after .not, .resolves or .rejects), reads once right after an input
+// and fails when an engine settles late (run 49180725498). An await inside a function there is left alone:
+// expect(async () => ...).toPass() retries it (one without toPass is review's).
+const expectCalls = [
+  "[callee.name='expect']",
+  "[callee.object.name='expect'][callee.property.name='soft']",
+  "[callee.object.callee.name='expect']",
+  "[callee.object.object.callee.name='expect']",
+  "[callee.object.callee.object.name='expect'][callee.object.callee.property.name='soft']",
+  "[callee.object.object.callee.object.name='expect'][callee.object.object.callee.property.name='soft']",
+]
+  .map((test) => `CallExpression${test}`)
+  .join(", ");
 const readBan = {
-  selector:
-    "CallExpression[callee.name='expect'] AwaitExpression:not(CallExpression[callee.name='expect'] :function AwaitExpression)",
+  selector: `:matches(${expectCalls}) AwaitExpression:not(:matches(${expectCalls}) :function AwaitExpression)`,
   message:
     "a one-shot read of the browser's state (GATE-14): use a web-first assertion (await expect(locator).toBeFocused(), toHaveCSS, toHaveJSProperty, toHaveCount) or await expect.poll(() => read(page)).toEqual(...); for a value that does not change, await expect(promise).resolves",
 };

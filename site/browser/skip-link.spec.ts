@@ -115,6 +115,8 @@ test.describe("A11Y-48, the skip link moves focus to a target at the end of the 
       afterRegion: true,
       holds: 0,
     });
+    // Two frames for a late hash or history change, then the URL and history
+    await settled(page);
     await expect
       .poll(() =>
         page.evaluate(() => ({
@@ -201,7 +203,7 @@ test.describe("A11Y-46, the skip link is visible exactly while it has focus", ()
       );
       const gone = await page.screenshot({ animations: "disabled" });
       expect(alike(shown, gone)).toBe(true);
-      expect(wide).toBe(await width());
+      await expect.poll(width).toBe(wide);
     });
 
     test(`${address}, focused: inside the viewport, at least 24 by 24 CSS px, its text drawn and on top, nothing else moved`, async ({

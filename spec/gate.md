@@ -169,15 +169,19 @@ mutation rule and synthetic data only, citing only files in the repository.
 - Traces: PRD-D7.
 
 **GATE-14** A browser spec under `site/browser/` MUST read the browser's state only through a web-first assertion or
-`expect.poll`, never by `expect(await read())`; ESLint refuses an `await` inside `expect(...)`'s arguments there,
-except in the files `UNMIGRATED` of `eslint.config.mjs` lists, each of which still holds such a read.
+`expect.poll`, never by `expect(await read())`; ESLint refuses an `await` inside the arguments of `expect(...)` or
+`expect.soft(...)` or of the matcher call after it (`.toBe(await read())`, after `.not`, `.resolves` or `.rejects` too),
+other than inside a function there, except in the files `UNMIGRATED` of `eslint.config.mjs` lists: at most the 67 it
+began with, each once and each still holding such a read.
 - Examples (the rows of `scripts/lint-bans.test.ts`): a planted `expect(await scrolls(page))`, its Prettier-wrapped
-  form, `expect((await box()).y)` and `expect(Math.abs((await gaps()).end))` are findings; `await
+  form, `expect((await box()).y)`, `expect(Math.abs((await gaps()).end))`, `.not`, `expect.soft(await ...)` and
+  `expect(wide).toBe(await width())` are findings; `await
   expect.poll(() => scrolls(page))`, `await expect(locator).toBeVisible()`, `await expect(promise).resolves` and an
-  `await` in `expect(async () => ...).toPass()` stay clean; a listed file that holds no read fails the list.
+  `await` in `expect(async () => ...).toPass()` stay clean; a listed file that holds no read, a file listed twice and a
+  68th file fail the list.
 - Reason: a one-shot read runs right after an input and fails when an engine settles late, as the skip link's scroll
-  did in Linux WebKit (#951); Playwright's guidance is the retrying assertion. A read assigned first and asserted later
-  is held by review.
+  did in Linux WebKit (#951); Playwright's guidance is the retrying assertion. A read assigned first and asserted later, an alias
+  of `expect`, and an `await` in a function inside an `expect` with no `.toPass()` are held by review.
 - Layer: static check.
 - Traces: PRD-G3.
 
