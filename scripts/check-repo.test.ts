@@ -335,6 +335,7 @@ interface CiJob {
   needs?: string[];
   strategy?: { matrix?: Record<string, string[]> };
   steps?: {
+    uses?: string;
     run?: string;
     env?: Record<string, string>;
     with?: Record<string, unknown>;
@@ -415,7 +416,7 @@ test("ci.yml and windows.yml: every upload keeps each attempt's results under a 
       (
         parse(
           readFileSync(join(here, "..", ".github/workflows", file), "utf8"),
-        ) as { jobs: Record<string, CiJob & { steps?: { uses?: string }[] }> }
+        ) as { jobs: Record<string, CiJob> }
       ).jobs,
     ).flatMap((job) =>
       (job.steps ?? []).filter((s) =>
