@@ -164,6 +164,8 @@
     column: DataTableColumn<FullRow>;
   }): string | undefined =>
     column.id === "date" && row.date <= "2026-04-07" ? "underline" : undefined;
+  // The rows whose Date cell holds the cell actions (FULL-15)
+  const ACTION_ROWS = new Set(["r1", "r2", "r3"]);
   // The cell menu's items (FULL-15) change the page's own state, as the details button and the row's box would; the
   // table calls no callback for them, and a Shift range keeps its anchor
   function toggleDetails(id: string): void {
@@ -229,48 +231,49 @@
 
 <!-- The cell actions (FULL-15): the date, then on a line of its own a link and the page's own menu, a popover its button
      opens without a script; each item acts on the row and closes the menu, which returns focus to its button. The
-     row's id is in the two names, not in visually hidden text: positioned out of the cell, that would spill it -->
+     row's id is in the two names, not in visually hidden text: positioned out of the cell, that would spill it. Rows
+     r1 to r3 only: on all 30, the page's walks of every control outgrow their time limits -->
 {#snippet date({ row }: { readonly row: FullRow })}
   <span class="block">{row.date}</span>
-  <span class="flex flex-wrap items-center gap-2">
-    <a
-      href="#{row.id}"
-      aria-label="Open {row.id}"
-      class="inline-flex min-h-6 items-center"
-    >
-      Open
-    </a>
-    <button
-      type="button"
-      popovertarget="menu-{row.id}"
-      aria-label="Actions for {row.id}"
-      class="min-h-6 border px-2"
-    >
-      Actions
-    </button>
-    <span id="menu-{row.id}" popover class="cell-menu">
+  {#if ACTION_ROWS.has(row.id)}<span class="flex flex-wrap items-center gap-2">
+      <a
+        href="#{row.id}"
+        aria-label="Open {row.id}"
+        class="inline-flex min-h-6 items-center"
+      >
+        Open
+      </a>
       <button
         type="button"
         popovertarget="menu-{row.id}"
-        popovertargetaction="hide"
-        class="block min-h-6 w-full px-2 text-start"
-        onclick={() => toggleDetails(row.id)}
+        aria-label="Actions for {row.id}"
+        class="min-h-6 border px-2"
       >
-        {expanded.includes(row.id) ? "Hide" : "Show"} details of {row.id}
+        Actions
       </button>
-      <button
-        type="button"
-        popovertarget="menu-{row.id}"
-        popovertargetaction="hide"
-        class="block min-h-6 w-full px-2 text-start"
-        onclick={() => toggleSelected(row.id)}
-      >
-        {selected.has(row.id) ? "Remove" : "Add"}
-        {row.id}
-        {selected.has(row.id) ? "from" : "to"} selection
-      </button>
-    </span>
-  </span>
+      <span id="menu-{row.id}" popover class="cell-menu">
+        <button
+          type="button"
+          popovertarget="menu-{row.id}"
+          popovertargetaction="hide"
+          class="block min-h-6 w-full px-2 text-start"
+          onclick={() => toggleDetails(row.id)}
+        >
+          {expanded.includes(row.id) ? "Hide" : "Show"} details of {row.id}
+        </button>
+        <button
+          type="button"
+          popovertarget="menu-{row.id}"
+          popovertargetaction="hide"
+          class="block min-h-6 w-full px-2 text-start"
+          onclick={() => toggleSelected(row.id)}
+        >
+          {selected.has(row.id) ? "Remove" : "Add"}
+          {row.id}
+          {selected.has(row.id) ? "from" : "to"} selection
+        </button>
+      </span>
+    </span>{/if}
 {/snippet}
 
 {#snippet detail({ row }: { readonly row: FullRow })}

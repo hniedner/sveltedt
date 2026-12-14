@@ -166,7 +166,10 @@ async function expectFocusShown(page: Page, name: string): Promise<void> {
 // Tabs from the start of the page through every stop until focus leaves the page or comes back to the first, checking
 // each. On a filter button it presses Enter, so its dialog's controls are reached in turn (A11Y-45): opening moves
 // focus to the dialog's first field (FILT-12) in the dialog's toggle event, which comes before the next Tab in one
-// engine and after it in another, so the loop waits for it and takes that field as the next stop. Returns the stops.
+// engine and after it in another, so the loop waits for it and takes that field as the next stop. On a disclosure (a
+// popover that is no dialog, the full page's cell menu, FULL-15) Enter opens it and leaves focus on its button, as the
+// disclosure pattern does; the next Tabs reach its items, and once focus has left it the loop closes it before checking
+// the next stop, so the open menu covers no later control. Returns the stops.
 async function tabThrough(page: Page): Promise<string[]> {
   const seen: string[] = [];
   let opened = false;
@@ -175,10 +178,35 @@ async function tabThrough(page: Page): Promise<string[]> {
     const name = await describe(page);
     if (name === null || name === seen[0]) return seen;
     seen.push(name);
+    await page.evaluate(() => {
+      for (const open of document.querySelectorAll(":popover-open"))
+        if (
+          open.getAttribute("role") !== "dialog" &&
+          !open.contains(document.activeElement)
+        )
+          (open as HTMLElement).hidePopover();
+    });
     await expectFocusShown(page, name);
-    opened = await page
-      .locator(":focus")
-      .evaluate((el) => el.hasAttribute("popovertarget"));
+    const kind = await page.locator(":focus").evaluate((el) => {
+      const id = el.getAttribute("popovertarget");
+      if (id === null || el.hasAttribute("popovertargetaction")) return "none";
+      return document.getElementById(id)?.getAttribute("role") === "dialog"
+        ? "dialog"
+        : "disclosure";
+    });
+    if (kind === "disclosure") {
+      await page.keyboard.press("Enter");
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () => document.querySelectorAll(":popover-open").length,
+            ),
+          `could not check: Enter on ${name} did not open its menu`,
+        )
+        .toBe(1);
+    }
+    opened = kind === "dialog";
     if (opened) {
       await page.keyboard.press("Enter");
       await expect
@@ -339,9 +367,11 @@ const PAGES: {
       ...["r1", "r2", "r3"].flatMap((id) => [
         `input Select ${id}`,
         `button Details for ${id}`,
-        // The cell actions (FULL-15); the closed menu's items are no stops
+        // The cell actions (FULL-15): the walk opens each menu and Tabs through its items
         `a Open ${id}`,
         `button Actions for ${id}`,
+        `button Show details of ${id}`,
+        `button Add ${id} to selection`,
       ]),
       "select rows per page",
       "button First page",

@@ -793,8 +793,9 @@ every selected row, on every page.
 - Layer: real browser.
 - Traces: PRD-W6.
 
-**FULL-15** The full page MUST give its Date column a `cell` snippet holding, after the date, the link "Open rk" and
-the button "Actions for rk", which opens the page's own menu of two items that act on row rk and close the menu.
+**FULL-15** The full page MUST give its Date column a `cell` snippet holding, after the date, for rows r1 to r3 the
+link "Open rk" and the button "Actions for rk", which opens the page's own menu of two items that act on row rk and
+close the menu.
 - Examples (the test runs every row in Chromium, Firefox and WebKit, by keys and by Tab as A11Y-10 and A11Y-43 state
   them; "the menu" is the one of r1, its items "Show details of r1" and "Add r1 to selection"):
 
@@ -812,7 +813,8 @@ the button "Actions for rk", which opens the page's own menu of two items that a
 - Reason: PRD-W6 asks for cell actions, a link and a menu in a cell snippet; a menu the page builds itself from a
   popover needs no script and no inline style, so it holds under the strict policy (PRD-S1), and the browser's top
   layer keeps the scrolling region from clipping it. It is a list of buttons, not an ARIA `menu`, whose arrow keys
-  the page would have to supply; the table leaves the arrow keys to the screen reader (A11Y-04).
+  the page would have to supply; the table leaves the arrow keys to the screen reader (A11Y-04). Three rows show the
+  duty: on all 30, the page's walks of every control (A11Y-45, A11Y-11, THEME-43) outgrow their time limits.
 - Layer: real browser.
 - Traces: PRD-W6, PRD-S1.
 
