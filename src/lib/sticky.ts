@@ -65,12 +65,13 @@ export function clearance(
   };
 }
 
-// The shift that brings [start, end] inside [from, to], the start first
+// The shift that brings [start, end] inside [from, to], the start first, in whole px that keep the start inside:
+// WebKit scrolls by whole px and drops a fraction, which would leave the control's ring that fraction short
 function into(start: number, end: number, from: number, to: number): number {
   // Stryker disable next-line EqualityOperator: equivalent, at equality both branches give 0
-  if (start < from) return start - from;
-  // Stryker disable next-line EqualityOperator: equivalent, at equality min(0, start - from) is 0 (start >= from here)
-  if (end > to) return Math.min(end - to, start - from);
+  if (start < from) return Math.floor(start - from);
+  // Stryker disable next-line EqualityOperator: equivalent, at equality min(0, floor(start - from)) is 0 (start >= from)
+  if (end > to) return Math.min(Math.ceil(end - to), Math.floor(start - from));
   return 0;
 }
 
@@ -95,11 +96,7 @@ export function clearFocus(target: Element, parts: FocusParts): void {
   if (exempt(target, parts.table)) return;
   // Stryker disable next-line ConditionalExpression,StringLiteral,EqualityOperator: the walk, and in right to left
   const rtl = getComputedStyle(parts.table).direction === "rtl";
-  const { x, y } = clearance(
-    target.getBoundingClientRect(),
-    bandOf(target, parts, rtl),
-    rtl,
-  );
+  const { x, y } = clearance(withRing(target), bandOf(target, parts, rtl), rtl);
   // Survives Stryker made false: the walk, and the region's sideways walk kill it in the browser
   // Stryker disable next-line LogicalOperator: the walk
   if (x !== 0 || y !== 0)
@@ -112,13 +109,35 @@ export function clearFocus(target: Element, parts: FocusParts): void {
     });
 }
 
+// The control's box grown by what its outline reaches past it (its width and offset), so the scroll leaves its focus
+// ring clear too (THEME-71); a control with no outline, or one drawn inside, keeps its box
+function withRing(target: Element): Edges {
+  const box = target.getBoundingClientRect();
+  // No layout (a simulated DOM, where every box is 0 by 0): no ring is drawn, and nothing must scroll
+  if (box.width === 0 && box.height === 0) return box;
+  const style = getComputedStyle(target);
+  const reach =
+    style.outlineStyle === "none"
+      ? 0
+      : Math.max(
+          0,
+          parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
+        );
+  return {
+    top: box.top - reach,
+    bottom: box.bottom + reach,
+    left: box.left - reach,
+    right: box.right + reach,
+  };
+}
+
 // The room the control must lie in: the viewport below the bar (the document scrolls) or the region's inner box
 // sideways, then below the stuck header and past the sticky cells of the control's row. The row is the table's own:
 // a control of a table nested in a detail row is judged by that detail row
 function bandOf(target: Element, parts: FocusParts, rtl: boolean): Edges {
   // Stryker disable next-line ArrayDeclaration,ArrowFunction: the walk
   const row = [...parts.table.rows].find((each) => each.contains(target));
-  const band = parts.flow ? viewport(parts.top) : sides(parts.region);
+  const band = parts.flow ? viewport(parts.top) : sides(parts.region, row);
   // Stryker disable next-line MethodExpression: the walk
   band.top = Math.max(band.top, headerEnd(row, parts));
   narrow(band, covering(target, row)?.getBoundingClientRect(), rtl);
@@ -150,8 +169,23 @@ function viewport(top: number): Edges {
   return { top, bottom: view.clientHeight, left: 0, right: view.clientWidth };
 }
 
-// The region's inner box sideways; it never scrolls the block axis, so that axis is unbounded
-function sides(region: HTMLElement): Edges {
+// The region's inner box sideways; it never scrolls the block axis, so that axis is unbounded. A control in no row (the
+// skip link before the region, its target after it) has no band: a scroll of the region would not move it, and in
+// WebKit a scroll by script ends the browser's own focus scroll when that comes later (#951)
+function sides(
+  region: HTMLElement,
+  row: HTMLTableRowElement | undefined,
+): Edges {
+  // Stryker disable ConditionalExpression,ObjectLiteral,UnaryOperator: the skip link with the region
+  // scrolled sideways; the region's sideways walk
+  if (!row)
+    return {
+      top: -Infinity,
+      bottom: Infinity,
+      left: -Infinity,
+      right: Infinity,
+    };
+  // Stryker restore ConditionalExpression,ObjectLiteral,UnaryOperator
   // Stryker disable next-line ArithmeticOperator: the region's border row (the least distance)
   const left = region.getBoundingClientRect().left + region.clientLeft;
   // Stryker disable next-line ObjectLiteral: the region's sideways walk

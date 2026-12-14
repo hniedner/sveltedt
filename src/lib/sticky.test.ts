@@ -219,6 +219,31 @@ describe("clearance", () => {
     expect(clearance(at, band, true)).toEqual({ x, y: 0 });
   });
 
+  // WebKit scrolls by whole px and drops a fraction: a distance rounded toward zero leaves the control (and its ring)
+  // short of the band by that fraction
+  it.each([
+    ["past the right edge", box(100, 140, 1200, 1280.69), false, 1, 0],
+    ["before the left edge", box(100, 140, 299.7, 400), false, -1, 0],
+    [
+      "past the right edge, right to left",
+      box(100, 140, 1200, 1280.25),
+      true,
+      1,
+      0,
+    ],
+    ["under the top", box(47.5, 90, 400, 500), false, 0, -1],
+    ["past the bottom", box(700, 800.3, 400, 500), false, 0, 1],
+    [
+      "wider than the band with its left inside: the left stays inside",
+      box(100, 140, 302.5, 1500),
+      false,
+      2,
+      0,
+    ],
+  ])("rounds a fraction of a px outward, for a box %s", (_, at, rtl, x, y) => {
+    expect(clearance(at, band, rtl)).toEqual({ x, y });
+  });
+
   it("works out the two axes apart", () => {
     expect(clearance(box(20, 60, 250, 350), band, false)).toEqual({
       x: -50,

@@ -19,4 +19,4 @@ OpenSSF Scorecard API.
 - **Themes:** GitHub's "light default" and "dark default", least token contrast 4.55 and 6.15 on their own surface
   (MEASURED, the gallery's eight sources); "github-dark" (3.05), "min", "one", "vitesse" (2.3 to 3.7) fail. The
   high-contrast pair (5.04, 9.23) is the fallback.
-- **Exit cost:** `highlight.ts`, its declaration, the code rules of `gallery.css`, and `?raw` again in the pages.
+- **Exit cost:** `highlight.ts`, its declaration, the code rules of `code-colours.css`, and `?raw` again in the pages.

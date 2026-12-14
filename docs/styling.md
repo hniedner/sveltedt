@@ -113,13 +113,15 @@ The size tokens take any length; their fallbacks are in `rem`, so the table foll
 font sizes inherit, so the table takes its container's. `density 'compact'` swaps the cell padding pair for the compact
 pair and changes nothing else.
 
-The component draws its own focus ring on its controls, the region and the table: a solid 2 px outline in
-`--sdt-focus`, 1 px outside the control (inside the region and the table, which would clip it). Without the token the
-ring takes `--sdt-text`, else `CanvasText`. Set `--sdt-focus` with your other colour tokens: a page that is dark by its
-own colours, without `color-scheme: dark` and without `--sdt-focus`, gets the body text's light colour as the ring, and
-on a light page under the header and the toolbar that is about 1.1:1. Your own controls in the table's cells, actions
-and panels keep the browser's ring; to give them the table's, reuse the token with its fallback (without it, an unset
-token removes their ring):
+The component draws its own focus ring on its controls, the region and the table: a solid 2 px outline in `--sdt-focus`,
+1 px outside the control (a column separator's inside its own box; the table's ring is drawn around the region, whose
+cells would cover one inside the table; keep a few pixels between the region and the edge of the viewport, or of a
+container that clips its overflow, or that side of the ring is cut). Without the token the ring takes `--sdt-text`, else
+`CanvasText`. Set `--sdt-focus` with your other colour tokens: a page that is dark by its own colours, without
+`color-scheme: dark` and without `--sdt-focus`, gets the body text's light colour as the ring, and on a light page under
+the header and the toolbar that is about 1.1:1. Your own controls in the table's cells, actions and panels keep the
+browser's ring; to give them the table's, reuse the token with its fallback (without it, an unset token removes their
+ring):
 
 ```css
 .my-cell-action:focus-visible {
