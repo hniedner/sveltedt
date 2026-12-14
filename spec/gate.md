@@ -180,8 +180,8 @@ began with, each once and each still holding such a read.
   `await` in `expect(async () => ...).toPass()` stay clean; a listed file that holds no read, a file listed twice and a
   68th file fail the list.
 - Reason: a one-shot read runs right after an input and fails when an engine settles late, as the skip link's scroll
-  did in Linux WebKit (#951); Playwright's guidance is the retrying assertion. A read assigned first and asserted later, an alias
-  of `expect`, and an `await` in a function inside an `expect` with no `.toPass()` are held by review.
+  did in Linux WebKit (#951); Playwright's guidance is the retrying assertion. A read assigned first and asserted
+  later, an alias of `expect`, and an `await` in a function inside an `expect` with no `.toPass()` are held by review.
 - Layer: static check.
 - Traces: PRD-G3.
 
