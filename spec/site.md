@@ -18,9 +18,9 @@
   Part 13: the full page's `dir=rtl` view (FULL-08). Part 14: the full page's spacing view (FULL-09). Part 15: the full
   page's Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12). Part 16: the documentation
   pages (section 15). Part 17: the full page's `criteria` and actions snippets (FULL-13, FULL-14). Part 18: the full
-  page's cell link and menu (FULL-15). Part 19: the full page's sticky header (FULL-16). Other request methods (beyond the header SRV-02 puts on every response), the
-  rest of the JSON endpoint (its column filters and test-mode switches) and the other views of PRD-W7 come with later
-  parts.
+  page's cell link and menu (FULL-15). Part 19: the full page's sticky header (FULL-16). Other request methods (beyond
+  the header SRV-02 puts on every response), the rest of the JSON endpoint (its column filters and test-mode switches)
+  and the other views of PRD-W7 come with later parts.
 
 ## Conventions
 
@@ -821,12 +821,13 @@ close the menu.
 **FULL-16** The full page MUST give its table `stickyHeader` while its URL has the parameter `stickyHeader`, with any
 value or none, and only then.
 - Examples (the test runs every row in Chromium, Firefox and WebKit, in a 1280 by 600 CSS px viewport; it first
-  asserts that the document can scroll down further than the table's top lies below the viewport top, then scrolls
-  the window so that the table's top lies 200 px above the viewport top):
+  asserts that the document can scroll at least 200 px past the table's top, then scrolls the window so that the
+  table's top lies 200 px above the viewport top):
 
   | URL | The page shows |
   |---|---|
   | `/full.html?stickyHeader` | the header cells' top edge within 1 px of the viewport top; the first body row below the header is not r1; at the centre of Name's header cell the topmost element is in the header (STK-16); the region's computed `overflow-x` "visible" (STK-09) |
+  | `/full.html?stickyHeader=0` | the header cells' top edge within 1 px of the viewport top (any value turns it on) |
   | `/full.html` | the header cells scrolled out of view with the table |
 
 - Reason: PRD-W6 asks the page for a sticky header. A URL reaches it in one step, as the page's other views; off by

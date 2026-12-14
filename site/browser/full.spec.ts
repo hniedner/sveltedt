@@ -1,6 +1,6 @@
 // The full page's views by URL parameter, its rows, its sticky Name column, its states, its direction, its spacing
-// view, its policy and its sticky header (spec/site.md section 6: FULL-03 to FULL-09, FULL-16), on site/full.html: the second fixed list
-// (site/src/full-list.ts) with every feature on, a box and a details column before Name.
+// view, its policy and its sticky header (spec/site.md section 6: FULL-03 to FULL-09, FULL-16), on site/full.html:
+// the second fixed list (site/src/full-list.ts) with every feature on, a box and a details column before Name.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { computed } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
@@ -364,8 +364,11 @@ test.describe("FULL-16, the full page's header is sticky while its URL has stick
   async function scrolledPast(page: Page, url: string): Promise<number[]> {
     await page.goto(url);
     await drawn(page, "table");
+    // Whole px, so that an engine's rounding of the scroll position cannot miss the target
     const [tableTop, room] = await page.evaluate(() => [
-      document.querySelector("table")!.getBoundingClientRect().top + scrollY,
+      Math.round(
+        document.querySelector("table")!.getBoundingClientRect().top + scrollY,
+      ),
       document.documentElement.scrollHeight - innerHeight,
     ]);
     expect(
@@ -376,13 +379,15 @@ test.describe("FULL-16, the full page's header is sticky while its URL has stick
     await expect
       .poll(() => page.evaluate(() => scrollY))
       .toBeCloseTo(tableTop + 200, 0);
-    return page
+    const tops = await page
       .locator("table thead tr")
       .first()
       .locator("th")
       .evaluateAll((cells) =>
         cells.map((cell) => cell.getBoundingClientRect().top),
       );
+    expect(tops.length, "could not check: no header cells").toBeGreaterThan(0);
+    return tops;
   }
 
   test("/full.html?stickyHeader: the header stuck at the viewport top over the rows under it, the region no scroller", async ({
@@ -416,10 +421,17 @@ test.describe("FULL-16, the full page's header is sticky while its URL has stick
             box.left + box.width / 2,
             box.top + box.height / 2,
           );
-          return top?.closest("thead") !== null && top !== null;
+          return Boolean(top?.closest("thead"));
         }),
     ).toBe(true);
     await expect(region(page)).toHaveCSS("overflow-x", "visible");
+  });
+
+  test("/full.html?stickyHeader=0: any value turns the sticky header on", async ({
+    page,
+  }) => {
+    const tops = await scrolledPast(page, "/full.html?stickyHeader=0");
+    for (const top of tops) expect(Math.abs(top)).toBeLessThanOrEqual(1);
   });
 
   test("/full.html: the header scrolled out of view with the table", async ({
