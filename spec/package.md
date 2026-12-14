@@ -467,6 +467,12 @@ back to it.
   allowance) with a second planted route `/canary` whose page holds a `style` attribute, its first load of `/` gives one
   `style-src-attr` entry (the route announcer's style), and a client-side navigation to `/canary` adds one more (its
   planted style); both found.
+  Before a first load's entries are read, each row checks that the base64 SHA-256 of SvelteKit's route announcer's
+  `style` attribute is among the hashes of the policy the page was served with; if not, it fails with "the route
+  announcer's style no longer matches the allowance's hash: recompute it (docs/accessibility.md, "The route
+  announcer's policy allowance", PRD-D3)": SvelteKit changed the announcer's style, so the allowance's hash is stale.
+  A page served without a policy header fails as "could not check". The canary's control, whose policy lacks the
+  hash, is shown to fail that check.
 - Reason: PRD-S1 asks for no violation on every page of the server-rendered consumer project under PRD-W8's policy,
   after a first load and after a client-side navigation. A first load parses the server's HTML and hydrates it; a
   client-side navigation renders the next page in the browser, where the component creates its markup itself. A
@@ -474,7 +480,7 @@ back to it.
   loses it, and the browser raises a violation, which a reader's report endpoint would receive. The server HTML
   holding no `style` attribute (CON-03) does not show what the browser renders.
 - Layer: consumer browser.
-- Traces: PRD-S1, PRD-W8.
+- Traces: PRD-S1, PRD-W8, PRD-D3.
 
 **CON-08** Opening the consumer's list page on its development server MUST raise no hydration warning.
 - Examples (the test runs every row in each engine, records the console from the start, and reads it once the page is
@@ -1988,7 +1994,7 @@ package.
 | CON-04 | PRD-W8, PRD-S1 |
 | CON-05 | PRD-W8, PRD-S1 |
 | CON-06 | PRD-K4 |
-| CON-07 | PRD-S1, PRD-W8 |
+| CON-07 | PRD-S1, PRD-W8, PRD-D3 |
 | CON-08 | PRD-K4 |
 | CON-09 | PRD-K2, PRD-W8 |
 | CON-10 | PRD-T3, PRD-W8 |
@@ -2067,7 +2073,7 @@ package.
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01, REF-05, REF-06 | in part: the report of the exported types, held to the packed declarations (REF-01), its default words (REF-05) and its CSS section with the canary (REF-06); runes, generics and no `any` in exported types are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`) and listed in the API report's CSS section (REF-06) |
-| PRD-D3 | CON-14, CON-30 | in part: the development warning is absent from a production build, and the control run names an allowance that is no longer needed (CON-30); the warning itself is STK-10 of `spec/table.md` |
+| PRD-D3 | CON-07, CON-14, CON-30 | in part: the development warning is absent from a production build, a first load names the accessibility statement when the allowance's hash is stale (CON-07), and the control run names an allowance that is no longer needed (CON-30); the warning itself is STK-10 of `spec/table.md` |
 | PRD-B14 | CON-14 | in part: the rest is section 14 of `spec/table.md` |
 | PRD-B20 | PKG-01, CON-15, CON-19, CON-51, CON-52, CON-53 | in part: the rest is `spec/connection.md` |
 | PRD-B21 | PKG-01, PKG-11, CON-48 | in part: the export paths, a plain Node import and the wrapper in a consumer's production build; the rest is `spec/local.md` |
