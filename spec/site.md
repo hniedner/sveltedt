@@ -2,7 +2,7 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 17 of the site spec. Later parts add their statements to this file; the trace at the end says
+- **Status:** parts 1 to 18 of the site spec. Later parts add their statements to this file; the trace at the end says
   which requirements the statements so far cover.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
@@ -17,9 +17,10 @@
   dataset (section 13), the people route over it (section 7) and the gallery's build and its index page (section 14).
   Part 13: the full page's `dir=rtl` view (FULL-08). Part 14: the full page's spacing view (FULL-09). Part 15: the full
   page's Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12). Part 16: the documentation
-  pages (section 15). Part 17: the full page's `criteria` and actions snippets (FULL-13, FULL-14). Other request methods
-  (beyond the header SRV-02 puts on every response), the rest of the JSON endpoint (its column filters and test-mode
-  switches) and the other views of PRD-W7 come with later parts.
+  pages (section 15). Part 17: the full page's `criteria` and actions snippets (FULL-13, FULL-14). Part 18: the full
+  page's cell link and menu (FULL-15). Other request methods (beyond the header SRV-02 puts on every response), the
+  rest of the JSON endpoint (its column filters and test-mode switches) and the other views of PRD-W7 come with later
+  parts.
 
 ## Conventions
 
@@ -543,10 +544,11 @@ given, an empty value or `1` is `true`, `0` is `false`, and any other value is p
 The full page is page "full" of PRD-W6, the build's `full.html`, served at `/full.html`. This part gives it the table
 that `spec/table.md` section 16 (milestone 7: FULL-01, FULL-02; milestone 9: FULL-08, FULL-09) and section 18 (milestone
 8: FULL-03 to FULL-06) run on, with the page's own Shift range, row and cell class rules and footer row (FULL-10 to
-FULL-12) and its `criteria` and actions snippets (FULL-13, FULL-14); the rest of PRD-W6 comes later. "The second fixed
-list" is the site's list of 30 rows r1 to r30 (rk is its k-th row) with the columns Name, Code and Date, sorted by no
-column; Name holds 10 values three times each; each row has details (CHILD-01), r1 and r2 hold the smallest Name (so a
-sort by Name keeps them first, THEME-41), and r2's Code cell holds five lines of text.
+FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14) and its cell actions (FULL-15); the rest of PRD-W6, a
+sticky header, comes later. "The second fixed list" is the site's list of 30 rows r1 to r30 (rk is its k-th row) with
+the columns Name, Code and Date, sorted by no column; Name holds 10 values three times each; each row has details
+(CHILD-01), r1 and r2 hold the smallest Name (so a sort by Name keeps them first, THEME-41), and r2's Code cell holds
+five lines of text.
 
 **FULL-01** The full page MUST show one table holding the second fixed list, with every feature of `spec/table.md`
 section 16's list on.
@@ -790,6 +792,31 @@ every selected row, on every page.
   clear the set, rows on other pages included.
 - Layer: real browser.
 - Traces: PRD-W6.
+
+**FULL-15** The full page MUST give its Date column a `cell` snippet holding, after the date, for rows r1 to r3 the
+link "Open rk" and the button "Actions for rk", which opens the page's own menu of two items that act on row rk and
+close the menu.
+- Examples (the test runs every row in Chromium, Firefox and WebKit, by keys and by Tab as A11Y-10 and A11Y-43 state
+  them; "the menu" is the one of r1, its items "Show details of r1" and "Add r1 to selection"):
+
+  | URL, then | The page shows |
+  |---|---|
+  | `/full.html?pageSize=3`, Tab from "Details for r1" | "Open r1", then "Actions for r1", then "Select r2" (A11Y-10's reading order) |
+  | `/full.html`, Enter on "Actions for r1" | the menu open, each item wholly inside the viewport and the topmost element at its centre; the next Tab on "Show details of r1", the one after on "Add r1 to selection" |
+  | `/full.html`, Enter on "Actions for r1", then Escape | the menu closed, focus on "Actions for r1" |
+  | `/full.html`, Enter on "Actions for r1", Tab, Enter | r1's details open, the menu closed, focus on "Actions for r1"; opened again, its first item is "Hide details of r1" |
+  | `/full.html`, Enter on "Actions for r1", Tab, Tab, Space | "Select r1" checked, the menu closed, focus on "Actions for r1"; the same steps again, on "Remove r1 from selection": "Select r1" not checked |
+  | `/full.html`, "a" pressed on "Open r1", on "Actions for r1" and on the open menu's first item | the page's text unchanged, the menu still open after the last, and no callback of the table called (A11Y-43) |
+  | the 320 view, `/full.html`, the region scrolled so that "Open r1" lies half under Name, then Tab from "Details for r1" | "Open r1" focused, its inline-start side within 1 px of Name's inline-end side or after it (STK-08) |
+  | `/full.html`, each row above | no policy violation (as VIEW-04, read after the row's last step) |
+
+- Reason: PRD-W6 asks for cell actions, a link and a menu in a cell snippet; a menu the page builds itself from a
+  popover needs no script and no inline style, so it holds under the strict policy (PRD-S1), and the browser's top
+  layer keeps the scrolling region from clipping it. It is a list of buttons, not an ARIA `menu`, whose arrow keys
+  the page would have to supply; the table leaves the arrow keys to the screen reader (A11Y-04). Three rows show the
+  duty: on all 30, the page's walks of every control (A11Y-45, A11Y-11, THEME-43) outgrow their time limits.
+- Layer: real browser.
+- Traces: PRD-W6, PRD-S1.
 
 ## 7. The protocol route (API, milestone 3)
 
@@ -2337,6 +2364,7 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | FULL-12 | PRD-W6 |
 | FULL-13 | PRD-W6 |
 | FULL-14 | PRD-W6 |
+| FULL-15 | PRD-W6, PRD-S1 |
 | API-01 | PRD-W2 |
 | API-02 | PRD-W2 |
 | API-03 | PRD-W2 |
@@ -2420,9 +2448,9 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
 | PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25, GAL-26, GAL-27, GAL-28, SITEDOC-01, SITEDOC-02, SITEDOC-03, SITEDOC-04, SITEDOC-05 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its four tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews, the highlighted source and exchange, "Copy", the way back and the documentation pages; the deploy is `spec/release.md`'s REL-12 |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, SITEDOC-01, SITEDOC-02, SITEDOC-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, FULL-15, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, SITEDOC-01, SITEDOC-02, SITEDOC-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
-| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09, FULL-10, FULL-11, FULL-12, FULL-13, FULL-14 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07), its Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14); the page's answers to intents other than the sort come with the part that brings the JSON endpoint and the dataset; the link and menu in a cell snippet come later |
+| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09, FULL-10, FULL-11, FULL-12, FULL-13, FULL-14, FULL-15 | in part: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07), its Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14) and its cell link and menu (FULL-15); its sticky header comes later (FULL-05 leaves `stickyHeader` at `false`) |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, VIEW-06, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
 | PRD-T4 | VIEW-01, EXPAGE-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
 | PRD-W2 | API-01, API-02, API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10 | in part: the orders route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; the people route adds multi-column sort and the global search over PRD-W3's rows (#596); column filters and the test-mode switches come with later parts; both order and page with PRD-B21's query function, as PRD 5.3 asks |
