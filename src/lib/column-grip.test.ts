@@ -900,9 +900,13 @@ describe("the edge scroll of a drag (COL-47)", () => {
       press: (x: number, y?: number) => at("pointerdown", x, y),
       move: (x: number, y?: number) => at("pointermove", x, y),
       drop: (x: number) => at("pointerup", x),
-      // The scrolls asked of the region and of the document, by their left
+      // The scrolls asked of the region and of the document, by their left; the document's without the one that
+      // brings the focused grip clear (STK-08), which names a top too: the table has a box here, the grip none
       scrolls: () => regionScroll.mock.calls.map(([step]) => step),
-      pageScrolls: () => pageScroll.mock.calls.map(([step]) => step),
+      pageScrolls: () =>
+        pageScroll.mock.calls
+          .map(([step]) => step)
+          .filter((step) => !("top" in step)),
     };
   }
   const steps = (...lefts: number[]) =>

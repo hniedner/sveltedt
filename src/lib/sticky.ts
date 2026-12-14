@@ -96,7 +96,11 @@ export function clearFocus(target: Element, parts: FocusParts): void {
   if (exempt(target, parts.table)) return;
   // Stryker disable next-line ConditionalExpression,StringLiteral,EqualityOperator: the walk, and in right to left
   const rtl = getComputedStyle(parts.table).direction === "rtl";
-  const { x, y } = clearance(withRing(target), bandOf(target, parts, rtl), rtl);
+  const { x, y } = clearance(
+    withRing(target, parts.table),
+    bandOf(target, parts, rtl),
+    rtl,
+  );
   // Survives Stryker made false: the walk, and the region's sideways walk kill it in the browser
   // Stryker disable next-line LogicalOperator: the walk
   if (x !== 0 || y !== 0)
@@ -111,13 +115,15 @@ export function clearFocus(target: Element, parts: FocusParts): void {
 
 // The control's box grown by what its outline reaches past it (its width and offset), so the scroll leaves its focus
 // ring clear too (THEME-71); a control with no outline, or one drawn inside, keeps its box
-function withRing(target: Element): Edges {
+function withRing(target: Element, table: HTMLTableElement): Edges {
   const box = target.getBoundingClientRect();
-  // No layout (a simulated DOM, where an element has no client rects): no ring is drawn, and nothing must scroll. In a
-  // browser a focused control has a rect even when 0 wide or 0 high (an empty link, MEASURED 2026-12-14 in all three
-  // engines), and its outline is drawn around it, so its reach counts. Survives Stryker made true: THEME-71's rows
-  // (focus-ring-clip.spec.ts) and STK-08's least distance rows (sticky-focus.spec.ts) kill it in the browser
-  if (target.getClientRects().length === 0) return box;
+  // No layout (a simulated DOM): no ring is drawn, and nothing must scroll. The table's box tells, the control's
+  // cannot (MEASURED 2026-12-14): jsdom gives every box 0 by 0 and no client rects; happy-dom 21.0.4 gives every box
+  // 0 by 0 but one client rect, and with the stylesheet an outline of 2 px; in Chromium, Firefox and WebKit a focused
+  // button 0 by 0 px has a client rect and its ring drawn around it, so its reach counts. Survives Stryker made true:
+  // THEME-71's rows (focus-ring-clip.spec.ts) and STK-08's least distance rows (sticky-focus.spec.ts) kill it in the
+  // browser
+  if (table.getBoundingClientRect().width === 0) return box;
   // Each mutant below is uncovered in Stryker's run, which has no layout, and killed in the browser (MEASURED by a
   // plant each, 2026-12-14): the reach made 0, any other or `{}` by THEME-71's rows (focus-ring-clip.spec.ts) and
   // STK-08's least distance rows; `outlineStyle` not read as "none" by STK-08's row of the field with the
