@@ -1249,8 +1249,9 @@ own focus indicator.
 - Traces: PRD-A1.
 
 **A11Y-06** axe MUST find no serious or critical violation in any state of the table.
-- Examples (the test runs every row, at scroll 0; an axe *incomplete* item is listed for the maintainer's manual
-  "contrast review of the listed nodes" and never counts as a pass):
+- Examples (the test runs every row, at scroll 0, with the light, the dark and the no-token sets, the contrast rule
+  passing (the compact view: THEME-44); an axe *incomplete* item is listed for the maintainer's manual "contrast review
+  of the listed nodes" and never counts as a pass):
 
   | State |
   |---|
@@ -1263,7 +1264,8 @@ own focus indicator.
   | the alert of RND-05, with a `heading` and an `actions` snippet |
 
   Later groups state their own states in their own statements.
-- Reason: an automated check catches regressions in names, roles and contrast that the statements above do not name.
+- Reason: an automated check catches regressions in names, roles and contrast that the statements above do not name;
+  the example sets' surfaces are drawn in every state, so WCAG 1.4.3 is checked on each (PRD section 4.3).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A1.
 
