@@ -54,7 +54,9 @@ async function read(
   const row = rowOf(page, id);
   if (pointer) {
     await detailsCell(row).hover();
-    expect(await row.evaluate((tr) => tr.matches(":hover"))).toBe(true);
+    await expect
+      .poll(() => row.evaluate((tr) => tr.matches(":hover")))
+      .toBe(true);
   } else await page.mouse.move(0, 0);
   const cell = detailsCell(row);
   const button = cell.getByRole("button", { name: /^Details for / });
@@ -108,11 +110,7 @@ test.describe("THEME-69", () => {
           (s) => (document.documentElement.style.colorScheme = s),
           scheme,
         );
-        expect(
-          await page.evaluate(
-            () => getComputedStyle(document.documentElement).colorScheme,
-          ),
-        ).toBe(scheme);
+        await expect(page.locator("html")).toHaveCSS("color-scheme", scheme);
       }
       const readings: { shows: string; reading: Reading }[] = [];
       for (const { id, selected, pointer, shows } of CASES) {

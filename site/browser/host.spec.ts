@@ -6,6 +6,7 @@ import { pressMore } from "./columns-page.ts";
 import { contrast as ratio } from "../../scripts/contrast.ts";
 import { channels, computed, STRIPE } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
+import { readOnce } from "./exempt.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
 const PACKAGE_SHEET = "/sdt/styles.css";
@@ -37,7 +38,9 @@ test.describe("THEME-10", () => {
         await expect(
           page.getByRole("table", { name: "Orders" }),
         ).toBeAttached();
-        expect(await sheetsOf(page)).toEqual([...host.before, PACKAGE_SHEET]);
+        await expect
+          .poll(() => sheetsOf(page))
+          .toEqual([...host.before, PACKAGE_SHEET]);
         await expectTheme10(page, rows);
       });
     }
@@ -49,14 +52,16 @@ test.describe("THEME-10", () => {
       // stylesheet's one class in any load order, so this page's order stands for a reset loaded first too
       await page.goto(`/host-${host.page}-app.html?app`);
       await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
-      expect(
-        await page
-          .getByRole("table", { name: "Orders" })
-          .getByRole("columnheader")
-          .evaluateAll((cells) =>
-            cells.map((cell) => getComputedStyle(cell).fontWeight),
-          ),
-      ).toEqual(["700", "700"]);
+      await expect
+        .poll(() =>
+          page
+            .getByRole("table", { name: "Orders" })
+            .getByRole("columnheader")
+            .evaluateAll((cells) =>
+              cells.map((cell) => getComputedStyle(cell).fontWeight),
+            ),
+        )
+        .toEqual(["700", "700"]);
     });
 });
 
@@ -79,30 +84,29 @@ test.describe("THEME-11", () => {
     }) => {
       await page.goto(`/host-${host}-app.html?app`);
       await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
-      expect(await sheetsOf(page)).toEqual([
-        ...(host === "none" ? [] : ["/vendor/bootstrap.min.css"]),
-        PACKAGE_SHEET,
-        APP_SHEET,
-      ]);
+      await expect
+        .poll(() => sheetsOf(page))
+        .toEqual([
+          ...(host === "none" ? [] : ["/vendor/bootstrap.min.css"]),
+          PACKAGE_SHEET,
+          APP_SHEET,
+        ]);
       // Four body cells each: two rows of two columns
-      expect(await cellPadding(page, "Orders table")).toEqual(
-        Array(4).fill(["4px", "4px", "4px", "4px"]),
-      );
-      expect(await cellPadding(page, "Other table")).toEqual(
-        Array(4).fill(["8px", "10px", "8px", "10px"]),
-      );
+      await expect
+        .poll(() => cellPadding(page, "Orders table"))
+        .toEqual(Array(4).fill(["4px", "4px", "4px", "4px"]));
+      await expect
+        .poll(() => cellPadding(page, "Other table"))
+        .toEqual(Array(4).fill(["8px", "10px", "8px", "10px"]));
       // The same file's background: over the stripe (r1) and the surface (r2) in the first table only (THEME-62)
       const stripe = await computed(page, STRIPE);
       const surface = await computed(page, "Canvas");
-      expect(await cellBackgrounds(page, "Orders table")).toEqual(
-        Array(4).fill(APP_BACKGROUND),
-      );
-      expect(await cellBackgrounds(page, "Other table")).toEqual([
-        stripe,
-        stripe,
-        surface,
-        surface,
-      ]);
+      await expect
+        .poll(() => cellBackgrounds(page, "Orders table"))
+        .toEqual(Array(4).fill(APP_BACKGROUND));
+      await expect
+        .poll(() => cellBackgrounds(page, "Other table"))
+        .toEqual([stripe, stripe, surface, surface]);
     });
   }
   test("an application rule of one class from rowClass and cellClass, loaded before the stylesheet, overrides the stripe and the surface", async ({
@@ -110,31 +114,33 @@ test.describe("THEME-11", () => {
   }) => {
     await page.goto("/host-none-app-first.html?mark");
     await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
-    expect(await sheetsOf(page)).toEqual([APP_SHEET, PACKAGE_SHEET]);
+    await expect.poll(() => sheetsOf(page)).toEqual([APP_SHEET, PACKAGE_SHEET]);
     // r1 (striped) marked by its row, r2's Name cell by its cell; r2's Id cell keeps the surface
-    expect(await cellBackgrounds(page, "Orders table")).toEqual([
-      MARK,
-      MARK,
-      await computed(page, "Canvas"),
-      MARK,
-    ]);
+    const surface = await computed(page, "Canvas");
+    await expect
+      .poll(() => cellBackgrounds(page, "Orders table"))
+      .toEqual([MARK, MARK, surface, MARK]);
     // Under the pointer the marks stay; r2's unmarked Id cell shows the hover surface (THEME-63)
     const cells = page
       .getByRole("region", { name: "Orders table" })
       .getByRole("cell");
     await cells.nth(0).hover();
-    expect(await cells.nth(0).evaluate((td) => td.matches(":hover"))).toBe(
-      true,
-    );
-    expect((await cellBackgrounds(page, "Orders table")).slice(0, 2)).toEqual([
-      MARK,
-      MARK,
-    ]);
+    await expect
+      .poll(() => cells.nth(0).evaluate((td) => td.matches(":hover")))
+      .toBe(true);
+    await expect(
+      readOnce(async () =>
+        (await cellBackgrounds(page, "Orders table")).slice(0, 2),
+      ),
+    ).resolves.toEqual([MARK, MARK]);
     await cells.nth(3).hover();
-    expect((await cellBackgrounds(page, "Orders table")).slice(2)).toEqual([
-      await computed(page, "color-mix(in srgb, CanvasText 8%, Canvas)"),
-      MARK,
-    ]);
+    const hover = await computed(
+      page,
+      "color-mix(in srgb, CanvasText 8%, Canvas)",
+    );
+    await expect
+      .poll(async () => (await cellBackgrounds(page, "Orders table")).slice(2))
+      .toEqual([hover, MARK]);
   });
 });
 
@@ -167,8 +173,12 @@ test.describe("THEME-26", () => {
       await page.goto(`/host-none.html?align=${align}`);
       await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
       // The header cell and the two data cells
-      expect(await alignOf(page, "Code")).toEqual(Array(3).fill(expected));
-      expect(await alignOf(page, "Name")).toEqual(Array(3).fill("start"));
+      await expect
+        .poll(() => alignOf(page, "Code"))
+        .toEqual(Array(3).fill(expected));
+      await expect
+        .poll(() => alignOf(page, "Name"))
+        .toEqual(Array(3).fill("start"));
     });
   for (const align of ["center", "end"])
     test(`Code's align ${align}: its open filter dialog aligns start`, async ({
@@ -180,9 +190,7 @@ test.describe("THEME-26", () => {
         .click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
-      expect(
-        await dialog.evaluate((element) => getComputedStyle(element).textAlign),
-      ).toBe("start");
+      await expect(dialog).toHaveCSS("text-align", "start");
     });
 });
 
@@ -272,9 +280,7 @@ test("the list page's cells have the stylesheet's padding", async ({
   await page.goto("/");
   const cell = page.getByRole("cell").first();
   await expect(cell).toBeAttached();
-  expect(
-    await cell.evaluate((element) => getComputedStyle(element).padding),
-  ).toBe("8px 10px");
+  await expect(cell).toHaveCSS("padding", "8px 10px");
 });
 
 // THEME-16, THEME-51, SORT-25 and PAGE-36: the controls' literal tables (spec/table.md sections 6, 7, 8 and 12),
@@ -381,8 +387,8 @@ const states = (locator: Locator) =>
     hover: element.matches(":hover"),
     focus: element === document.activeElement,
   }));
-const sheetsIn = async (page: Page, host: (typeof HOSTS)[number]) =>
-  expect(await sheetsOf(page)).toEqual([...host.before, PACKAGE_SHEET]);
+const sheetsIn = (page: Page, host: (typeof HOSTS)[number]) =>
+  expect.poll(() => sheetsOf(page)).toEqual([...host.before, PACKAGE_SHEET]);
 
 // @spec("THEME-51")
 test.describe("THEME-51", () => {
@@ -429,19 +435,21 @@ test.describe("THEME-51", () => {
       );
       // Its border shows under the pointer and while it has focus; the pointer moves last, so a scroll the focus might
       // cause cannot take the button from under it, and each state is checked to be the only one of its button
-      expect(
-        await canHover(page),
-        "could not check: the device cannot hover",
-      ).toBe(true);
+      await expect
+        .poll(() => canHover(page), {
+          message: "could not check: the device cannot hover",
+        })
+        .toBe(true);
       await focused.focus();
       await hovered.hover();
-      expect(
-        [await states(hovered), await states(focused)],
-        "could not check: the two states are not apart",
-      ).toEqual([
-        { hover: true, focus: false },
-        { hover: false, focus: true },
-      ]);
+      await expect
+        .poll(async () => [await states(hovered), await states(focused)], {
+          message: "could not check: the two states are not apart",
+        })
+        .toEqual([
+          { hover: true, focus: false },
+          { hover: false, focus: true },
+        ]);
       await expectEach(hovered, sides("border-*-color", [edge]), 1);
       await expectEach(focused, sides("border-*-color", [edge]), 1);
       await expectEach(
@@ -477,10 +485,11 @@ test.describe("THEME-51", () => {
       ).toBeFocused();
       await page.mouse.move(0, 0);
       await expect(button).toHaveAttribute("aria-expanded", "true");
-      expect(
-        await states(button),
-        "could not check: the button is pointed at or focused",
-      ).toEqual({ hover: false, focus: false });
+      await expect
+        .poll(() => states(button), {
+          message: "could not check: the button is pointed at or focused",
+        })
+        .toEqual({ hover: false, focus: false });
       await expectEach(
         button,
         sides("border-*-color", [await systemColour(page, EDGE)]),
@@ -535,10 +544,11 @@ test.describe("THEME-51, a device that cannot hover", () => {
     }) => {
       await page.goto(`/host-${host.page}.html?controls`);
       await sheetsIn(page, host);
-      expect(
-        await canHover(page),
-        "could not check: the device can hover",
-      ).toBe(false);
+      await expect
+        .poll(() => canHover(page), {
+          message: "could not check: the device can hover",
+        })
+        .toBe(false);
       const button = page.getByRole("button", { name: /^Filter / }).first();
       await button.hover();
       await expectEach(button, sides("border-*-color", [TRANSPARENT]), 1);
@@ -681,9 +691,9 @@ test.describe("THEME-52", () => {
           kind.startsWith("text") ? 0 : 1,
           FILLED_FONT,
         );
-        expect(await textAfterBox(dialog)).toEqual(
-          kind.startsWith("text") ? [] : ["8.0"],
-        );
+        await expect
+          .poll(() => textAfterBox(dialog))
+          .toEqual(kind.startsWith("text") ? [] : ["8.0"]);
         await expectEach(
           dialog.getByRole("searchbox"),
           control("inline-block", "auto", await systemColour(page, EDGE)),
@@ -932,7 +942,9 @@ test.describe("THEME-16", () => {
         FILLED_FONT,
       );
       // Each label's text 0.5rem after its box, as in the filter dialog (THEME-52)
-      expect(await textAfterBox(dialog)).toEqual(["8.0", "8.0", "8.0"]);
+      await expect
+        .poll(() => textAfterBox(dialog))
+        .toEqual(["8.0", "8.0", "8.0"]);
       // Move earlier, Move later and More actions of each of the three entries, and with Name's line open (COL-41)
       // Move to start, Move to end, Narrower and Wider of Name's
       await pressMore(page, "Name");
