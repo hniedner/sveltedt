@@ -84,15 +84,23 @@ test.describe("POL-04", () => {
       expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
     });
   }
+});
 
-  // The steps' rows: a step draws what loading did not (the sort mark, the dialog)
+// @spec("POL-05")
+test.describe("POL-05", () => {
+  // Each row: the page, what it shows once loaded (its POL-04 row), the step's button and what the page then shows
   const STEPS: {
     path: string;
+    loaded: (page: Page) => Promise<void>;
     step: string;
-    shown(page: Page): Promise<void>;
+    shown: (page: Page) => Promise<void>;
   }[] = [
     {
       path: "/",
+      loaded: (page) =>
+        expect(
+          page.getByRole("table").locator("tbody").getByRole("row"),
+        ).toHaveCount(25),
       step: "Order",
       shown: async (page) => {
         await expect(
@@ -105,18 +113,23 @@ test.describe("POL-04", () => {
     },
     {
       path: "/filter-dialog.html",
+      loaded: (page) => expect(page.getByRole("region")).toBeVisible(),
       step: "Filter Name",
+      // The field is drawn only while the dialog is open, so the read follows what opening drew
       shown: (page) =>
         expect(
-          page.getByRole("dialog", { name: "Name filter", exact: true }),
+          page
+            .getByRole("dialog", { name: "Name filter", exact: true })
+            .getByLabel("Filter Name text"),
         ).toBeVisible(),
     },
   ];
-  for (const { path, step, shown } of STEPS)
+  for (const { path, loaded, step, shown } of STEPS)
     test(`${path}: no violation after a click on "${step}"`, async ({
       page,
     }) => {
       await open(page, path);
+      await loaded(page);
       await page.getByRole("button", { name: step, exact: true }).click();
       await shown(page);
       await settled(page);
