@@ -4,7 +4,9 @@
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { computed } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
+import { readOnce } from "./exempt.ts";
 import { openPaused } from "./forced.ts";
+import { settled } from "./reads.ts";
 import { tokensOn, values } from "./tokens.ts";
 import { expectCompactStripeBorders, token } from "./view-checks.ts";
 import { fullList } from "../src/full-list.ts";
@@ -65,7 +67,7 @@ test.describe("FULL-03, the full page takes the tokens, the density and the vari
     test(`${row.url}: the token set's values (VIEW-01)`, async ({ page }) => {
       await page.goto(row.url);
       await drawn(page, "table");
-      expect(await tokensOn(page)).toEqual(row.expected);
+      await expect.poll(() => tokensOn(page)).toEqual(row.expected);
     });
 
   test(`${VARIANTS}: the compact padding, the stripe and the borders (VIEW-02)`, async ({
@@ -92,15 +94,23 @@ test.describe("FULL-03, the full page takes the tokens, the density and the vari
     // The pointer rests outside the table: hover is on by default, and the rank outranks the stripe
     await page.mouse.move(0, 0);
     const rank1 = await computed(page, token("--sdt-sorted-1"));
-    expect(rank1).not.toBe(await computed(page, token("--sdt-surface")));
-    const names = bodyRows(page).evaluateAll((trs) =>
-      trs.map(
-        (tr) =>
-          getComputedStyle(tr.querySelectorAll(":scope > td, :scope > th")[2])
-            .backgroundColor,
-      ),
-    );
-    expect(new Set(await names)).toEqual(new Set([rank1]));
+    await expect
+      .poll(() => computed(page, token("--sdt-surface")))
+      .not.toBe(rank1);
+    await expect
+      .poll(async () => [
+        ...new Set(
+          await bodyRows(page).evaluateAll((trs) =>
+            trs.map(
+              (tr) =>
+                getComputedStyle(
+                  tr.querySelectorAll(":scope > td, :scope > th")[2],
+                ).backgroundColor,
+            ),
+          ),
+        ),
+      ])
+      .toEqual([rank1]);
   });
 
   test("/full.html?hover=yes: the alert of THEME-61 (VIEW-05)", async ({
@@ -135,7 +145,7 @@ test.describe("FULL-04, the full page shows the rows its rows, pageSize and page
     test(`${url}: ${ids.join(", ")}`, async ({ page }) => {
       await page.goto(url);
       await drawn(page, "table");
-      expect(await shownIds(page)).toEqual(ids);
+      await expect.poll(() => shownIds(page)).toEqual(ids);
     });
 
   test('/full.html?rows=some: "Unknown rows value: some", and no table', async ({
@@ -155,7 +165,7 @@ test.describe("FULL-04, the full page shows the rows its rows, pageSize and page
     });
     await page.goto("/full.html?pageSize=4");
     await drawn(page, "pager alert");
-    expect(await shownIds(page)).toEqual(["r1", "r2", "r3", "r4"]);
+    await expect.poll(() => shownIds(page)).toEqual(["r1", "r2", "r3", "r4"]);
     await expect(page.getByRole("navigation")).toHaveCount(0);
     expect(errors).toEqual(["SvelteDT: limitNotInSizes"]);
   });
@@ -176,7 +186,7 @@ test.describe("FULL-08, the full page takes its direction from its URL", () => {
     }) => {
       await page.goto(url);
       await drawn(page, "table");
-      expect(await dirOf(page)).toBe(dir);
+      await expect.poll(() => dirOf(page)).toBe(dir);
     });
 
   test('/full.html?dir=rlt: "Unknown dir value: rlt", no table and no dir', async ({
@@ -185,7 +195,8 @@ test.describe("FULL-08, the full page takes its direction from its URL", () => {
     await page.goto("/full.html?dir=rlt");
     await expect(unknownText(page)).toHaveText("Unknown dir value: rlt");
     await expect(page.locator("table")).toHaveCount(0);
-    expect(await dirOf(page)).toBeNull();
+    await settled(page);
+    await expect(readOnce(() => dirOf(page))).resolves.toBeNull();
   });
 });
 

@@ -166,7 +166,12 @@ export async function tabTo(
   limit = 60,
 ): Promise<ElementHandle> {
   for (let step = 0; step < limit; step += 1) {
+    const was = await page.evaluateHandle(() => document.activeElement);
     await page.keyboard.press(key);
+    // Focus has moved before the new stop is read (no frames: the page clock is paused in some rows)
+    await expect
+      .poll(() => page.evaluate((from) => document.activeElement !== from, was))
+      .toBe(true);
     const handle = (
       await page.evaluateHandle(() => document.activeElement)
     ).asElement();
@@ -183,10 +188,12 @@ export async function tabTo(
         named,
       ))
     ) {
-      expect(
-        await handle.evaluate((el) => el.matches(":focus-visible")),
-        `could not check: ${named} does not match :focus-visible`,
-      ).toBe(true);
+      await expect
+        .poll(
+          () => handle.evaluate((el) => el.matches(":focus-visible")),
+          `could not check: ${named} does not match :focus-visible`,
+        )
+        .toBe(true);
       return handle;
     }
   }

@@ -7,6 +7,7 @@
 //   a focus row's box: the control's box grown by 8 CSS px on each side
 import type { ElementHandle, Expect, Locator, Page } from "@playwright/test";
 import { inflateSync } from "node:zlib";
+import { readOnce } from "./exempt.ts";
 
 export type Clip = { x: number; y: number; width: number; height: number };
 
@@ -238,9 +239,10 @@ export function forcedChecks({
     const focused = await shot(page, clip);
     await element.evaluate((el) => (el as HTMLElement).blur());
     const unfocused = await shot(page, clip);
-    expect(await scrolls(page), `${name}: a shot scrolled the page`).toEqual(
-      before,
-    );
+    await expect(
+      readOnce(() => scrolls(page)),
+      `${name}: a shot scrolled the page`,
+    ).resolves.toEqual(before);
     await element.evaluate((el) =>
       (el as HTMLElement).focus({ preventScroll: true }),
     );
@@ -360,10 +362,12 @@ export function forcedChecks({
       : {};
     await style(element, { ...SHADOW_ONLY, ...kept });
     if (clip)
-      expect(
-        await clipOf(page, element),
-        `could not check: ${name}'s planted break moved its box`,
-      ).toEqual(clip);
+      await expect
+        .poll(
+          () => clipOf(page, element),
+          `could not check: ${name}'s planted break moved its box`,
+        )
+        .toEqual(clip);
     await shots(
       true,
       await drawn(page, element),
@@ -411,10 +415,12 @@ export function forcedChecks({
       await enter();
       await element.evaluate((el) => (el as HTMLElement).blur());
       await page.mouse.move(0, 0);
-      expect(
-        await clipOf(page, element),
-        `could not check: ${name} moved when ${state}`,
-      ).toEqual(clip);
+      await expect
+        .poll(
+          () => clipOf(page, element),
+          `could not check: ${name} moved when ${state}`,
+        )
+        .toEqual(clip);
       const real: [string, Buffer] = [state, await shot(page, clip)];
       if (!planted) {
         all.push({ real });

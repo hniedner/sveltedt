@@ -4,7 +4,8 @@
 // listener's list read empty (the statement's last row).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { listOf, open } from "./csp.ts";
-import { tabKey } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { settled, tabKey } from "./reads.ts";
 import { fullList } from "../src/full-list.ts";
 
 const button = (page: Page, name: string) =>
@@ -80,7 +81,7 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
         expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
         expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
       }
-      expect(await onTop(item)).toBe(true);
+      await expect.poll(() => onTop(item)).toBe(true);
     }
     await page.keyboard.press(tabKey(browserName));
     await expect(showDetails(page)).toBeFocused();
@@ -161,7 +162,8 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
       await target.focus();
       await page.keyboard.press("a");
       await expect(target).toBeFocused();
-      expect(await text()).toBe(before);
+      await settled(page);
+      await expect(readOnce(text)).resolves.toBe(before);
     }
     await openMenu(page);
     await page.keyboard.press(tabKey(browserName));
@@ -170,8 +172,9 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
     await page.keyboard.press("a");
     await expect(showDetails(page)).toBeFocused();
     await expect(showDetails(page)).toBeVisible();
-    expect(await text()).toBe(whileOpen);
-    expect(await calls()).toEqual([]);
+    await settled(page);
+    await expect(readOnce(text)).resolves.toBe(whileOpen);
+    await expect(readOnce(calls)).resolves.toEqual([]);
   });
 
   test.describe("the 320 view", () => {
@@ -204,10 +207,12 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
         .evaluate((element, by) => {
           element.scrollLeft += by;
         }, shift);
-      expect(
-        await left(link(page)),
-        "could not check: the link is not under Name",
-      ).toBeLessThan((await right(name)) - 2);
+      await expect
+        .poll(
+          async () => (await right(name)) - 2 - (await left(link(page))),
+          "could not check: the link is not under Name",
+        )
+        .toBeGreaterThan(0);
       await button(page, "Details for r1").evaluate((element: HTMLElement) =>
         element.focus({ preventScroll: true }),
       );

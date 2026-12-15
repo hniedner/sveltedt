@@ -7,7 +7,7 @@ import {
   type Locator,
   type Page,
 } from "./fixture.ts";
-import { alphaOf } from "./reads.ts";
+import { alphaOf, settled } from "./reads.ts";
 
 // A further check of the focused control: its failures, by name. It gives focus back to the control before it returns
 export type Each = (name: string, element: ElementHandle) => Promise<string[]>;
@@ -159,7 +159,11 @@ export async function walk(
         if (each) failures.push(...(await each(stop.name, stop.element)));
       }
     } else left = entered;
-    if (!left) await page.keyboard.press(tab);
+    if (!left) {
+      await page.keyboard.press(tab);
+      // The next stop is read after the focus change and its style have settled
+      await settled(page);
+    }
   }
   expect(entered, "could not check: focus never entered the scope").toBe(true);
   expect(left, "could not check: more than 200 Tab stops").toBe(true);

@@ -50,12 +50,17 @@ test.describe("THEME-45: in the compact view under forced colours the marks insi
     if (!(await start(page, testInfo))) return;
     await page.locator("h1").click();
     await page.mouse.move(0, 0);
-    expect(
-      await walk(page, page.getByRole("table"), tabKey(browserName), {
+    // The walk's result, taken once by the walk; each step settles before it is read (tab-walk.ts)
+    const walked = await walk(
+      page,
+      page.getByRole("table"),
+      tabKey(browserName),
+      {
         indicator: false,
         each: focusShown.bind(null, page),
-      }),
-    ).toEqual({ failures: [], missed: [] });
+      },
+    );
+    expect(walked).toEqual({ failures: [], missed: [] });
   });
 
   test("the header box and the striped first row's box, sorted by Name: their states differ pairwise", async ({
@@ -184,16 +189,20 @@ test.describe("THEME-45: in the compact view under forced colours the marks insi
       const brokenAsc = await broken(clip, "-3px");
       await press("desc");
       // A box that moved would make ascending and descending differ without the mark
+      await expect
+        .poll(
+          () => clipOf(page, mark, 8),
+          "could not check: the mark moved between ascending and descending",
+        )
+        .toEqual(clip);
+      // Shots are taken once, after the direction is awaited: a buffer is a made artefact, not a state to poll
+      const desc = await shot(page, clip);
+      expect(asc.equals(desc), "ascending and descending look the same").toBe(
+        false,
+      );
+      const brokenDesc = await broken(clip, "3px");
       expect(
-        await clipOf(page, mark, 8),
-        "could not check: the mark moved between ascending and descending",
-      ).toEqual(clip);
-      expect(
-        asc.equals(await shot(page, clip)),
-        "ascending and descending look the same",
-      ).toBe(false);
-      expect(
-        brokenAsc.equals(await broken(clip, "3px")),
+        brokenAsc.equals(brokenDesc),
         "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
       ).toBe(true);
     });
