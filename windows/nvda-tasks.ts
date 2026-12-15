@@ -513,8 +513,8 @@ test("a slow load: loading, Cancel, the stopped state and Try again", async ({
       await page.waitForTimeout(2000);
     });
     check(rows, "N23", still.spokenPhrase);
-    // The skip link, All orders, Export, then Cancel (A11Y-31)
-    for (let i = 0; i < 4; i++) await nvda.press("Tab");
+    // The focus step left NVDA on the skip link, the page's first item, so All orders, Export, then Cancel (A11Y-31)
+    for (let i = 0; i < 3; i++) await nvda.press("Tab");
     await where(page, "N24");
     check(rows, "N24", await nvda.lastSpokenPhrase());
     // No row reads the press's speech: the consumer's answer is what the row hears
