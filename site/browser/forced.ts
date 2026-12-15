@@ -8,6 +8,7 @@
 //   "differ": two shots of the same box are not `alike` (forced-checks.ts)
 import { expect, type ElementHandle, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
+import { pressTab } from "./tab-walk.ts";
 import {
   alike,
   clipOf,
@@ -166,18 +167,7 @@ export async function tabTo(
   limit = 60,
 ): Promise<ElementHandle> {
   for (let step = 0; step < limit; step += 1) {
-    const was = await page.evaluateHandle(() => document.activeElement);
-    await page.keyboard.press(key);
-    // Focus has moved before the new stop is read (no frames: the page clock is paused in some rows)
-    await expect
-      .poll(
-        () => page.evaluate((from) => document.activeElement !== from, was),
-        {
-          message: `could not check: Tab did not move focus on the way to ${named}`,
-        },
-      )
-      .toBe(true);
-    await was.dispose();
+    await pressTab(page, key, named);
     const handle = (
       await page.evaluateHandle(() => document.activeElement)
     ).asElement();
