@@ -165,3 +165,43 @@ Pass its result as the Category column's entry of `filters`, and leave the entry
 **`heading` and `actions`.** `heading` renders first, above the search field and the toolbar: the page's heading for
 the table. `actions` renders after it: here the rows-per-page select, which writes the new page size into
 `source.query`. Every prop and snippet is in [the API reference](../api/sveltedt.md).
+
+**A value that throws.** The table catches nothing a column's `value`, a `cell` or a `detail` throws while a row is
+drawn: the error reaches your application, as it does in jQuery DataTables. To show a fallback in its place, wrap the
+table in your own `<svelte:boundary>` with a `failed` snippet. This component of the consumer project,
+`src/lib/GuardedTable.svelte`, takes the table's props and shows a message and "Try again" while a draw has failed:
+
+<!-- quick start: consumer/src/lib/GuardedTable.svelte -->
+
+```svelte
+<script lang="ts" generics="Row">
+  import { DataTable } from "@coding_doc/sveltedt";
+  import type { DataTableProps } from "@coding_doc/sveltedt";
+
+  // The table, with the application's fallback in its place when a column's `value`, a `cell` or a `detail` throws
+  // while a row is drawn: the table catches nothing they throw.
+  const props: DataTableProps<Row> = $props();
+</script>
+
+<svelte:boundary>
+  <DataTable {...props} />
+  <!-- `reset` draws the table again: useful once the rows that threw are replaced -->
+  {#snippet failed(_error, reset)}
+    <p role="alert">The orders cannot be shown.</p>
+    <button type="button" onclick={reset}>Try again</button>
+  {/snippet}
+</svelte:boundary>
+```
+
+The error goes first to the `transformError` option of Svelte's `mount`, `hydrate` or `render` (without one, the
+`failed` snippet receives the error as thrown); in SvelteKit, to the `handleError` hook, where you report it, and the
+`failed` snippet receives the error object SvelteKit builds from what that hook returns (laid over
+`{ status: 500, message: "Internal Error" }`), not the thrown error. SvelteKit also sets `page.error` and
+`page.status` from it, so a layout that reads them reacts to the caught error too. "Try again" draws the table again,
+so offer it once the rows that threw are replaced.
+
+A server render is caught too when it is given a `transformError`, and SvelteKit gives one whenever a page renders on
+the server: the `failed` snippet goes into the server's HTML, the page answers with the error's status (500 by default),
+and what `handleError` returns is written into that HTML as well, for the browser to read back. Return from
+`handleError` only what the user may see. Without a `transformError`, as with Svelte's own `render` by default, a throw
+in a server render fails the render.
