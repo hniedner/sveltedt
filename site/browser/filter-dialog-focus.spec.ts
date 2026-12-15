@@ -2,7 +2,7 @@
 // site/filter-dialog.html. A dialog is counted by its role and name, never by whether it is visible: an empty popover
 // has no box.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { edgesShown, shiftTabKey, tabKey } from "./reads.ts";
+import { edgesShown, openBy, shiftTabKey, tabKey } from "./reads.ts";
 
 type DialogWindow = Window & {
   __calls: {
@@ -175,7 +175,7 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
       title:
         'after a mouse press on the checkbox "Inactive" in "Status filter"',
       before: async (page) => {
-        await statusButton(page).click();
+        await openBy(statusButton(page));
         await page
           .getByRole("checkbox", { name: "Inactive", exact: true })
           .click();
@@ -203,7 +203,7 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
     page,
   }) => {
     await page.goto("/filter-dialog.html");
-    await statusButton(page).click();
+    await openBy(statusButton(page));
     await page
       .getByRole("dialog", { name: "Status filter", exact: true })
       .click({ position: { x: 1, y: 1 } });
@@ -231,7 +231,7 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
 
 // Opens "Name filter" and waits for its field to take focus, so a key goes where the row says
 async function openName(page: Page) {
-  await nameButton(page).click();
+  await openBy(nameButton(page));
   await expect(
     page.getByLabel("Filter Name text"),
     "could not check: the field has no focus",
