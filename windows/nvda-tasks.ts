@@ -464,3 +464,94 @@ test("a local source: a sort that keeps the line, then a page change", async ({
     await keepLog(nvda, browser, testInfo, rows);
   }
 });
+
+// @spec("A11Y-50")
+test("a slow load: loading, Cancel, the stopped state and Try again", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  // The consumer's next props and its callback calls, as the slow page takes and records them
+  const set = (next: object) =>
+    page.evaluate(
+      (props) =>
+        (
+          window as unknown as { __table: { set(next: object): void } }
+        ).__table.set(props),
+      next,
+    );
+  const calls = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __calls: { cancel: number; retry: number } })
+          .__calls,
+    );
+  try {
+    // Mounted ready with no rows, so each load the consumer starts changes the status region (A11Y-14)
+    await open(page, nvda, "/slow-plain.html?status=ready", rows, testInfo);
+    // Speech outside an action is never logged, so the consumer's change comes inside a capture (as N6)
+    const loading = Date.now();
+    const started = await nvda.capture(async () => {
+      await set({ status: "loading" });
+      await page.waitForTimeout(2000);
+    });
+    check(rows, "N22", started.spokenPhrase);
+    // The still-loading text comes after 6 s of loading, a browser timer; Cancel shows with it (STATE-17). This capture
+    // must listen before then: how far into the load it began is in the report, so an N23 that heard nothing because it
+    // began late is told apart from a reader that said nothing
+    const late = `N23's capture began ${Date.now() - loading} ms after the load started (the text comes at 6000 ms)`;
+    testInfo.annotations.push({ type: "timing", description: late });
+    console.log(`${testInfo.title}: ${late}`);
+    const still = await nvda.capture(async () => {
+      await expect(
+        page.getByRole("button", { name: "Cancel", exact: true }),
+      ).toBeVisible({ timeout: 10_000 });
+      await page.waitForTimeout(2000);
+    });
+    check(rows, "N23", still.spokenPhrase);
+    // The focus step's Ctrl+Home leaves NVDA on this page's first item, the skip link (on sort-plain a heading comes
+    // before it, so N5's first Tab reaches it): Tab goes on to All orders, Export, then Cancel (A11Y-31, measured)
+    for (let i = 0; i < 3; i++) await nvda.press("Tab");
+    check(rows, "N24", await nvda.lastSpokenPhrase());
+    // No row reads the press's speech: the consumer's answer is what the row hears
+    await nvda.press("Enter", { capture: false });
+    await expect
+      .poll(async () => (await calls()).cancel, { timeout: 15_000 })
+      .toBe(1);
+    const stopped = await nvda.capture(async () => {
+      await set({ status: "stopped" });
+      await page.waitForTimeout(2000);
+    });
+    check(rows, "N25", stopped.spokenPhrase);
+    // Cancel went while it had focus: focus is on the table (A11Y-28), which the heard "Orders, table" reads
+    await expect
+      .soft(
+        page.getByRole("table", { name: "Orders" }),
+        "N25: the table is focused",
+      )
+      .toBeFocused();
+    await nvda.press("Tab");
+    check(rows, "N26", await nvda.lastSpokenPhrase());
+    await nvda.press("Enter", { capture: false });
+    await expect
+      .poll(async () => (await calls()).retry, { timeout: 15_000 })
+      .toBe(1);
+    const again = await nvda.capture(async () => {
+      await set({ status: "loading" });
+      await page.waitForTimeout(2000);
+    });
+    check(rows, "N27", again.spokenPhrase);
+    // Try again went while it had focus: focus is on the table (A11Y-30), still loading, so "busy" (STATE-04)
+    await expect
+      .soft(
+        page.getByRole("table", { name: "Orders" }),
+        "N27: the table is focused",
+      )
+      .toBeFocused();
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.slow);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
