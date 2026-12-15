@@ -2,6 +2,8 @@
 // measured on both host pages of THEME-10 (spec/table.md sections 6 and 8).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { channels, computed, contrast } from "./colours.ts";
+import { readOnce } from "./exempt.ts";
+import { settled } from "./reads.ts";
 
 const HOSTS = ["none", "bootstrap"];
 const HEADER_RULE = "color-mix(in srgb, CanvasText 30%, Canvas)";
@@ -53,10 +55,9 @@ test.describe("THEME-59", () => {
         const rows = table.locator("tbody tr");
         const first = await borderBelow(rows.nth(0).locator("td"));
         expect(first).toEqual([divider, divider]);
-        expect(await borderBelow(rows.nth(1).locator("td"))).toEqual([
-          rule,
-          rule,
-        ]);
+        await expect
+          .poll(() => borderBelow(rows.nth(1).locator("td")))
+          .toEqual([rule, rule]);
         // The table's own rules, as measured
         expect(contrast(header[0], canvas)).toBeGreaterThan(
           contrast(first[0], canvas),
@@ -67,16 +68,17 @@ test.describe("THEME-59", () => {
           root.setProperty("--sdt-header-border", "rgb(1, 2, 3)");
           root.setProperty("--sdt-border", "rgb(4, 5, 6)");
         });
-        expect(await borderBelow(table.locator("th"))).toEqual([
-          "rgb(1, 2, 3)",
-          "rgb(1, 2, 3)",
-        ]);
-        expect(await borderBelow(table.locator("td"))).toEqual([
-          "rgb(4, 5, 6)",
-          "rgb(4, 5, 6)",
-          "rgb(1, 2, 3)",
-          "rgb(1, 2, 3)",
-        ]);
+        await expect
+          .poll(() => borderBelow(table.locator("th")))
+          .toEqual(["rgb(1, 2, 3)", "rgb(1, 2, 3)"]);
+        await expect
+          .poll(() => borderBelow(table.locator("td")))
+          .toEqual([
+            "rgb(4, 5, 6)",
+            "rgb(4, 5, 6)",
+            "rgb(1, 2, 3)",
+            "rgb(1, 2, 3)",
+          ]);
       });
     }
   test("the sticky page with selection and child rows: every header cell, the box and details columns' included, has the header's rule below it", async ({
@@ -86,7 +88,7 @@ test.describe("THEME-59", () => {
     const heads = page.getByRole("table").locator("thead th");
     await expect(heads).toHaveCount(5);
     const rule = await computed(page, HEADER_RULE);
-    expect(await borderBelow(heads)).toEqual(Array(5).fill(rule));
+    await expect.poll(() => borderBelow(heads)).toEqual(Array(5).fill(rule));
   });
   for (const host of HOSTS) {
     test(`on the ${host} host: the empty message's cell has the header's rule below it`, async ({
@@ -95,9 +97,8 @@ test.describe("THEME-59", () => {
       await page.goto(`/host-${host}.html?rows=0`);
       const cell = page.getByRole("table", { name: "Orders" }).locator("td");
       await expect(cell).toHaveCount(1);
-      expect(await borderBelow(cell)).toEqual([
-        await computed(page, HEADER_RULE),
-      ]);
+      const rule = await computed(page, HEADER_RULE);
+      await expect.poll(() => borderBelow(cell)).toEqual([rule]);
     });
     test(`on the ${host} host: the one row of a one-row table has the header's rule below it`, async ({
       page,
@@ -106,7 +107,7 @@ test.describe("THEME-59", () => {
       const cells = page.getByRole("table", { name: "Orders" }).locator("td");
       await expect(cells).toHaveCount(2);
       const rule = await computed(page, HEADER_RULE);
-      expect(await borderBelow(cells)).toEqual([rule, rule]);
+      await expect.poll(() => borderBelow(cells)).toEqual([rule, rule]);
     });
     test(`on the ${host} host: a table wider than its region still scrolls it`, async ({
       page,
@@ -346,37 +347,39 @@ test.describe("PAGE-42", () => {
       for (const button of buttons)
         expect(button.right - button.left).toBeGreaterThanOrEqual(40 - 0.5);
       const all = pager.getByRole("button");
-      expect(await visible(all)).toEqual([
-        false,
-        false,
-        true,
-        false,
-        false,
-        false,
-        false,
-      ]);
+      await expect
+        .poll(() => visible(all))
+        .toEqual([false, false, true, false, false, false, false]);
       const current = pager.getByRole("button", { name: "Page 1" });
-      expect(
-        await current.evaluate((element) => {
-          const style = getComputedStyle(element);
-          return [style.borderTopColor, style.backgroundColor, style.color];
-        }),
-      ).toEqual([
+      const colours = [
         await computed(page, EDGE),
         await computed(page, FILL),
         await computed(page, "CanvasText"),
-      ]);
+      ];
+      await expect
+        .poll(() =>
+          current.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return [style.borderTopColor, style.backgroundColor, style.color];
+          }),
+        )
+        .toEqual(colours);
       const second = pager.getByRole("button", { name: "Page 2" });
       await second.hover();
-      expect(
-        await second.evaluate(
-          (element) => getComputedStyle(element).borderTopColor,
-        ),
-      ).toBe(await computed(page, EDGE));
+      await expect
+        .poll(() =>
+          second.evaluate(
+            (element) => getComputedStyle(element).borderTopColor,
+          ),
+        )
+        .toBe(colours[0]);
       // A button that cannot act gains no border under the pointer
       const firstPage = pager.getByRole("button", { name: "First page" });
       await firstPage.hover();
-      expect(await visible(firstPage)).toEqual([false]);
+      await settled(page);
+      await expect(readOnce(() => visible(firstPage))).resolves.toEqual([
+        false,
+      ]);
     });
     test(`on the ${host} host at 320 px: the pager's line wraps and does not overflow`, async ({
       page,
@@ -401,17 +404,19 @@ test.describe("PAGE-42", () => {
         page,
       }) => {
         await page.goto(`/host-${host}.html?pager`);
-        expect(
-          await page.evaluate(() => matchMedia("(hover: none)").matches),
-        ).toBe(true);
+        // An environment read: the context's touch device has no hover for the test's whole run
+        await expect(
+          page.evaluate(() => matchMedia("(hover: none)").matches),
+        ).resolves.toBe(true);
         const second = page
           .getByRole("navigation", { name: "Pages" })
           .getByRole("button", { name: "Page 2" });
         await second.hover();
-        expect(
-          await second.evaluate((element) => element.matches(":hover")),
-        ).toBe(true);
-        expect(await visible(second)).toEqual([false]);
+        await expect
+          .poll(() => second.evaluate((element) => element.matches(":hover")))
+          .toBe(true);
+        await settled(page);
+        await expect(readOnce(() => visible(second))).resolves.toEqual([false]);
       });
     }
   });

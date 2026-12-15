@@ -12,6 +12,7 @@ import {
 } from "./fixture.ts";
 import { pixels, shot } from "./forced-checks.ts";
 import { tabTo } from "./forced.ts";
+import { readOnce } from "./exempt.ts";
 import { tabKey } from "./reads.ts";
 
 // The most two pixels of one state may differ by in a channel and still count as alike (forced-checks.ts)
@@ -101,17 +102,21 @@ async function measure(
   // The sides the row is about: a region taller than the viewport ends below it
   only: readonly Side[] = ["top", "right", "bottom", "left"],
 ): Promise<Measured[]> {
-  expect(
-    await page.evaluate(() => window.devicePixelRatio),
+  // An environment read: the device scale factor is fixed for the test's whole run
+  await expect(
+    page.evaluate(() => window.devicePixelRatio),
     "could not check: the device scale factor is not 1",
-  ).toBe(1);
-  expect(
-    await element.evaluate(
-      (e: Element) =>
-        document.activeElement === e && e.matches(":focus-visible"),
-    ),
-    `could not check: ${name} is not focused with :focus-visible`,
-  ).toBe(true);
+  ).resolves.toBe(1);
+  await expect
+    .poll(
+      () =>
+        element.evaluate(
+          (e: Element) =>
+            document.activeElement === e && e.matches(":focus-visible"),
+        ),
+      `could not check: ${name} is not focused with :focus-visible`,
+    )
+    .toBe(true);
   const scrolled = await settled(page);
   const read = () =>
     drawn.evaluate((e: Element) => {
@@ -150,14 +155,15 @@ async function measure(
   clip.height = Math.min(view.height, Math.ceil(box.bottom) + GROW) - clip.y;
   const focused = await shot(page, clip);
   await element.evaluate((e) => (e as HTMLElement).blur());
-  expect(
-    await settled(page),
+  // settled() waits until no scroll moves, so a scroll or move the blur sets off is there to read
+  await expect(
+    readOnce(() => settled(page)),
     `could not check: blurring ${name} scrolled`,
-  ).toBe(scrolled);
-  expect(
-    (await read()).box,
+  ).resolves.toBe(scrolled);
+  await expect(
+    readOnce(async () => (await read()).box),
     `could not check: blurring ${name} moved it`,
-  ).toEqual(box);
+  ).resolves.toEqual(box);
   const blurred = await shot(page, clip);
   const [a, b] = [pixels(focused), pixels(blurred)];
   expect(
@@ -341,10 +347,12 @@ test.describe("THEME-71", () => {
     await roomAround(page);
     await expectStickyCells(page);
     const element = await handleOf(region(page), "region");
-    expect(
-      await element.evaluate((e) => e.scrollWidth - e.clientWidth),
-      "could not check: the region does not overflow by 200 px",
-    ).toBeGreaterThan(200);
+    await expect
+      .poll(
+        () => element.evaluate((e) => e.scrollWidth - e.clientWidth),
+        "could not check: the region does not overflow by 200 px",
+      )
+      .toBeGreaterThan(200);
     await element.evaluate((e) => (e.scrollLeft = 200));
     await expect.poll(() => element.evaluate((e) => e.scrollLeft)).toBe(200);
     await focusAfterKey(page, element);
@@ -365,12 +373,15 @@ test.describe("THEME-71", () => {
       const area = page.getByRole("region", { name: "Orders table" });
       // The observer makes the region a Tab stop once its content overflows
       await expect(area).toHaveAttribute("tabindex", "0");
-      expect(
-        await area.evaluate(
-          (e) => e.getBoundingClientRect().height > innerHeight,
-        ),
-        "could not check: the region is not taller than the viewport",
-      ).toBe(true);
+      await expect
+        .poll(
+          () =>
+            area.evaluate(
+              (e) => e.getBoundingClientRect().height > innerHeight,
+            ),
+          "could not check: the region is not taller than the viewport",
+        )
+        .toBe(true);
       const element = await tabTo(page, tabKey(browserName), "Orders table");
       await check(page, "the region reached by Tab", element, false, element, [
         "top",
@@ -424,15 +435,18 @@ test.describe("THEME-71", () => {
         (document.querySelector("thead")?.getBoundingClientRect().bottom ?? 0),
     );
     await scrollWindow(page, 0, 300 + Math.round(gap) - 1);
-    expect(
-      await element.evaluate(
-        (box) =>
-          box.getBoundingClientRect().top -
-          (document.querySelector("thead")?.getBoundingClientRect().bottom ??
-            0),
-      ),
-      "could not check: the box does not start within the ring's reach of the header",
-    ).toBeLessThan(3);
+    await expect
+      .poll(
+        () =>
+          element.evaluate(
+            (box) =>
+              box.getBoundingClientRect().top -
+              (document.querySelector("thead")?.getBoundingClientRect()
+                .bottom ?? 0),
+          ),
+        "could not check: the box does not start within the ring's reach of the header",
+      )
+      .toBeLessThan(3);
     await focusAfterKey(page, element);
     await check(page, "a body row's box just below the header", element);
   });
@@ -447,10 +461,12 @@ test.describe("THEME-71", () => {
       const area = page.locator(".sdt-region");
       await expect(area).toBeVisible();
       const handle = await handleOf(area, "region");
-      expect(
-        await handle.evaluate((e) => e.scrollWidth > e.clientWidth),
-        "could not check: the region is not narrower than the table",
-      ).toBe(true);
+      await expect
+        .poll(
+          () => handle.evaluate((e) => e.scrollWidth > e.clientWidth),
+          "could not check: the region is not narrower than the table",
+        )
+        .toBe(true);
       const before = await handleOf(
         page.getByRole("separator", { name: "Code width" }),
         "Code's separator",
@@ -458,18 +474,18 @@ test.describe("THEME-71", () => {
       await focusAfterKey(page, before);
       await page.keyboard.press(tabKey(browserName));
       await settled(page);
-      expect(
-        await handle.evaluate((e) => e.scrollLeft),
-        "could not check: Tab did not scroll the region to the sort button",
-      ).toBeGreaterThan(0);
+      await expect
+        .poll(
+          () => handle.evaluate((e) => e.scrollLeft),
+          "could not check: Tab did not scroll the region to the sort button",
+        )
+        .toBeGreaterThan(0);
+      await expect(
+        page.locator("th .sdt-sort", { hasText: /^Date/ }),
+        "could not check: Tab did not reach the last column's sort button",
+      ).toBeFocused();
       const sort = await page.evaluateHandle(() => document.activeElement);
       const element = sort.asElement();
-      expect(
-        await element?.evaluate(
-          (e) => e.matches("th .sdt-sort") && /^Date/.test(e.textContent ?? ""),
-        ),
-        "could not check: Tab did not reach the last column's sort button",
-      ).toBe(true);
       if (element === null) throw new Error("could not check: no focus");
       await check(page, "the last column's sort button", element);
     });
@@ -487,21 +503,26 @@ test.describe("THEME-71", () => {
         page.locator("th .sdt-sort", { hasText: /^Date/ }),
         "Date's sort button",
       );
-      expect(
-        await sort.evaluate(
-          (e, region) =>
-            e.getBoundingClientRect().right >
-            region.getBoundingClientRect().right,
-          handle,
-        ),
-        "could not check: the sort button already lies in the region",
-      ).toBe(true);
+      await expect
+        .poll(
+          () =>
+            sort.evaluate(
+              (e, region) =>
+                e.getBoundingClientRect().right >
+                region.getBoundingClientRect().right,
+              handle,
+            ),
+          "could not check: the sort button already lies in the region",
+        )
+        .toBe(true);
       await focusAfterKey(page, sort);
       await settled(page);
-      expect(
-        await handle.evaluate((e) => e.scrollLeft),
-        "could not check: STK-08 did not scroll the region to the sort button",
-      ).toBeGreaterThan(0);
+      await expect
+        .poll(
+          () => handle.evaluate((e) => e.scrollLeft),
+          "could not check: STK-08 did not scroll the region to the sort button",
+        )
+        .toBeGreaterThan(0);
       await check(
         page,
         "the last column's sort button, focused by script",
@@ -523,32 +544,38 @@ test.describe("THEME-71", () => {
     const handle = await handleOf(dialog, "dialog");
     const options = dialog.locator(".sdt-option input");
     await expect(options).toHaveCount(40);
-    expect(
-      await handle.evaluate((e) => e.scrollHeight > e.clientHeight),
-      "could not check: the dialog's options do not scroll",
-    ).toBe(true);
+    await expect
+      .poll(
+        () => handle.evaluate((e) => e.scrollHeight > e.clientHeight),
+        "could not check: the dialog's options do not scroll",
+      )
+      .toBe(true);
     await handle.evaluate((e) => (e.scrollTop = 0));
     await settled(page);
     const last = await handleOf(options.last(), "last option");
     await focusAfterKey(page, await handleOf(options.nth(38), "option 39"));
-    expect(
-      await handle.evaluate((e) => e.scrollTop),
-      "could not check: the dialog already lies at its end",
-    ).toBeLessThan(
-      await handle.evaluate((e) => e.scrollHeight - e.clientHeight),
-    );
+    const end = await handle.evaluate((e) => e.scrollHeight - e.clientHeight);
+    await expect
+      .poll(
+        () => handle.evaluate((e) => e.scrollTop),
+        "could not check: the dialog already lies at its end",
+      )
+      .toBeLessThan(end);
     await page.keyboard.press(tabKey(browserName));
-    expect(
-      await last.evaluate((e) => document.activeElement === e),
-      "could not check: Tab did not reach the last option",
-    ).toBe(true);
+    await expect
+      .poll(
+        () => last.evaluate((e) => document.activeElement === e),
+        "could not check: Tab did not reach the last option",
+      )
+      .toBe(true);
     await settled(page);
-    expect(
-      await handle.evaluate(
-        (e) => e.scrollHeight - e.clientHeight - e.scrollTop,
-      ),
-      "could not check: Tab did not scroll the dialog to its end",
-    ).toBeLessThan(1);
+    await expect
+      .poll(
+        () =>
+          handle.evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop),
+        "could not check: Tab did not scroll the dialog to its end",
+      )
+      .toBeLessThan(1);
     await check(page, "the dialog's last option's box", last);
   });
 });
