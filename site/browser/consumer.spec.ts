@@ -1,6 +1,6 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
 // CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-53, CON-55,
-// CON-56, and the last row of ROWS-04 in spec/table.md), in each
+// CON-56, CON-57, and the last row of ROWS-04 in spec/table.md), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
 // import of the package's stylesheet (CON-10's second row); the plain app's production server on 4176 and its
@@ -18,6 +18,7 @@ import {
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { TRUSTED_DIRECTIVES, trusted } from "./csp.ts";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
@@ -1717,7 +1718,7 @@ test.describe("CON-56: the guide's GuardedTable shows its fallback when a column
   });
 });
 
-// CON-07: each app's production server, its pages, and the other route its list page navigates to
+// CON-07 and CON-57: each app's production server, its pages, and the other route its list page navigates to
 const APPS = [
   {
     app: "the Tailwind 4 app",
@@ -1738,6 +1739,8 @@ const APPS = [
       "/url-query",
       "/column-state",
       "/guarded",
+      "/sticky",
+      "/transport",
     ],
   },
   { app: "the plain app", base: PLAIN, other: "/hook", pages: ["/", "/hook"] },
@@ -1749,12 +1752,15 @@ const APPS = [
   },
 ];
 
-// CON-07's pages whose table has no body row: loading (it never settles) or empty
+// CON-07's and CON-57's pages whose table has no body row: loading (it never settles) or empty
 const ROWLESS = ["/slow", "/status", "/theme?rows=0"];
 
 // The page at `path` shows what it renders: its table, with its first body row unless the page is rowless, and on
 // /connection the route's first page of rows; then two frames, so the effects of that render have run
 async function shown(page: Page, path: string): Promise<void> {
+  // The page draws its table when its "Mount" button is pressed
+  if (path === "/sticky")
+    await page.getByRole("button", { name: "Mount", exact: true }).click();
   const table = page.locator("table").first();
   await expect(table).toBeVisible();
   if (!ROWLESS.includes(path))
@@ -1769,8 +1775,8 @@ async function shown(page: Page, path: string): Promise<void> {
   );
 }
 
-// CON-07's message when the policy a page was served with does not allow the route announcer's style: SvelteKit
-// changed that style, so the allowance's hash is stale (PRD-D3)
+// CON-07's and CON-57's message when the policy a page was served with does not allow the route announcer's style:
+// SvelteKit changed that style, so the allowance's hash is stale (PRD-D3)
 const STALE_HASH =
   "the route announcer's style no longer matches the allowance's hash: recompute it (docs/accessibility.md, " +
   '"The route announcer\'s policy allowance", PRD-D3)';
@@ -1793,6 +1799,35 @@ async function announcerHashed(page: Page, policy: string): Promise<boolean> {
   );
 }
 
+// One page's reads (CON-07, CON-57): its first load, a client-side navigation to `away` and one back, each with no
+// entry in the listener's list
+async function noEntries(
+  page: Page,
+  base: string,
+  path: string,
+  away: string,
+): Promise<string> {
+  const response = await page.goto(`${base}${path}`);
+  await hydrated(page);
+  await shown(page, path);
+  const policy = policyOf(response);
+  await expect.poll(() => announcerHashed(page, policy), STALE_HASH).toBe(true);
+  expect(await entries(page, "load"), "on a first load").toEqual([]);
+  await navigate(page, base, away);
+  await shown(page, away);
+  expect(
+    await entries(page, "away"),
+    `on a client-side navigation to ${away}`,
+  ).toEqual([]);
+  await navigate(page, base, path);
+  await shown(page, path);
+  expect(
+    await entries(page, "back"),
+    `on a client-side navigation back to ${path}`,
+  ).toEqual([]);
+  return policy;
+}
+
 // @spec("CON-07")
 test.describe("CON-07", () => {
   for (const { app, base, other, pages } of APPS)
@@ -1801,26 +1836,7 @@ test.describe("CON-07", () => {
       test(`${app}'s ${path}: no violation on a first load, a client-side navigation to ${away} and one back`, async ({
         page,
       }) => {
-        const response = await page.goto(`${base}${path}`);
-        await hydrated(page);
-        await shown(page, path);
-        const policy = policyOf(response);
-        await expect
-          .poll(() => announcerHashed(page, policy), STALE_HASH)
-          .toBe(true);
-        expect(await entries(page, "load"), "on a first load").toEqual([]);
-        await navigate(page, base, away);
-        await shown(page, away);
-        expect(
-          await entries(page, "away"),
-          `on a client-side navigation to ${away}`,
-        ).toEqual([]);
-        await navigate(page, base, path);
-        await shown(page, path);
-        expect(
-          await entries(page, "back"),
-          `on a client-side navigation back to ${path}`,
-        ).toEqual([]);
+        await noEntries(page, base, path, away);
       });
     }
   test("canary: the control's first load and a client-side navigation to its planted /canary each add their entry", async ({
@@ -1850,6 +1866,47 @@ test.describe("CON-07", () => {
       "the navigation to /canary: its planted style attribute",
     ).toEqual([inline]);
   });
+});
+
+// @spec("CON-57")
+test.describe("CON-57", () => {
+  for (const { app, base, other, pages } of APPS)
+    for (const path of pages) {
+      const away = path === "/" ? other : "/";
+      test(`${app}'s ${path}: no violation under Trusted Types on a first load, a client-side navigation to ${away} and one back`, async ({
+        page,
+      }) => {
+        await trusted(page);
+        const policy = await noEntries(page, base, path, away);
+        expect(
+          policy.endsWith(`; ${TRUSTED_DIRECTIVES}`),
+          "the page was served with the Trusted Types directives",
+        ).toBe(true);
+        // A directive of the app's own would come first and win over the added one
+        expect(
+          policy.slice(0, -TRUSTED_DIRECTIVES.length),
+          "the app sends no Trusted Types directive of its own",
+        ).not.toMatch(/trusted-types/);
+      });
+    }
+  for (const { app, base } of APPS)
+    test(`canary: with trusted-types 'none', ${app}'s first load gives a trusted-types entry`, async ({
+      page,
+    }) => {
+      await trusted(
+        page,
+        "require-trusted-types-for 'script'; trusted-types 'none'",
+      );
+      await page.goto(`${base}/`);
+      await expect
+        .poll(() => entries(page, "none"))
+        .toContainEqual(
+          expect.objectContaining({
+            directive: "trusted-types",
+            blocked: "trusted-types-policy",
+          }),
+        );
+    });
 });
 
 // Bootstrap 5.3's compiled CSS is in force on the page: its root variable, which no other stylesheet sets. THEME-10's
