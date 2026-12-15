@@ -84,6 +84,45 @@ test("DOC-05: every block of the real docs/styling.md, the document that shows t
   assert.deepEqual(realFindings(DOC_05, DOC_05), []);
 });
 
+test("DOC-01: the scan reaches a page that no row names, and a changed block after a marker no row lists is a finding there", () => {
+  const unnamed = scanned().filter(
+    (d) => !QUICK_START.some(([named]) => named === d),
+  );
+  assert.ok(unnamed.length > 0, "every scanned page is named by a row");
+  const doc = "docs/guides/connect-a-server.md";
+  const marker = "<!-- quick start: consumer/src/lib/first-page.ts -->";
+  const lines = readRepo(doc).split("\n");
+  const at = lines.indexOf(marker);
+  assert.ok(at >= 0, `${doc} has no marker for first-page.ts`);
+  assert.ok(!QUICK_START.some(([, file]) => marker.includes(file)));
+  const open = lines.findIndex((l, i) => i > at && l.startsWith("```"));
+  const changed = lines.map((l, i) => (i === open + 1 ? `X${l.slice(1)}` : l));
+  assert.deepEqual(
+    quickStart(
+      {
+        ...Object.fromEntries(scanned().map((d) => [d, readRepo(d)])),
+        [doc]: changed.join("\n"),
+      },
+      readIfAny,
+    ),
+    [
+      `${doc}:${at + 1}: the block after the marker differs from consumer/src/lib/first-page.ts`,
+    ],
+  );
+});
+
+test("DOC-01: a guide page without the marker of its required block is a finding", () => {
+  const doc = "docs/guides/connect-a-server.md";
+  const file = "consumer/src/routes/connection/+page.svelte";
+  const without = readRepo(doc)
+    .split("\n")
+    .filter((l) => l !== `<!-- quick start: ${file} -->`)
+    .join("\n");
+  assert.deepEqual(quickStart({ [doc]: without }, readIfAny, ONLY(doc)), [
+    `${doc} has no block marked ${file}`,
+  ]);
+});
+
 // DOC-03: the plain app's root layout, which holds the import line for an application without Tailwind
 const PLAIN_LAYOUT = "consumer/plain/src/routes/+layout.svelte";
 
@@ -202,7 +241,7 @@ const ROWS: {
   row: string;
   doc: string;
   expect: string[];
-  list?: typeof LIST | readonly [];
+  list?: readonly (readonly [string, string])[];
   name?: string;
 }[] = [
   { row: "the block equals the file", doc: GOOD, expect: [] },
@@ -257,6 +296,16 @@ const ROWS: {
     row: "a required document that was not scanned",
     doc: GOOD,
     name: "E.md",
+    expect: ["D.md is missing"],
+  },
+  {
+    row: "two required blocks of a document that was not scanned: one finding",
+    doc: GOOD,
+    name: "E.md",
+    list: [
+      ["D.md", "a.css"],
+      ["D.md", "b.css"],
+    ],
     expect: ["D.md is missing"],
   },
   {

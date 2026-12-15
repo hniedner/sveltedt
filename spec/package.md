@@ -1488,9 +1488,9 @@ line after the marker; and each block the table names MUST be present in its doc
   the README's page block.
 - Reason: setup is where adoption fails (PRD-D1); a quick start copied by hand drifts from the project the consumer
   tests run, and a reader then copies code nobody ran. The styling guide's Tailwind block is held too, so the two
-  copies of the import lines cannot part; so are the page and route of the guide "Connect a server", which CON-19
+  copies of the import lines cannot part; so are the page of the guide "Connect a server", which CON-19
   runs, the page of the guide "Rows the application holds", the page of the guide "Cells and filters", which CON-54
-  runs, and the page and route of the server implementer guide, which CON-50 runs. The markers are the rows: a new
+  runs, and the page of the server implementer guide, which CON-50 runs. The markers are the rows: a new
   block in any page is held without a table edit, and a page that no row names is still read. Stated limit: only
   the table's blocks are held to be present, so a guide that drops a block, or its marker, outside the table leaves the
   copy unchecked.
