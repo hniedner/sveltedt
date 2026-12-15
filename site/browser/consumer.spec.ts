@@ -1,6 +1,6 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
-// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-53, CON-55, and the
-// last row of ROWS-04 in spec/table.md), in each
+// CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-53, CON-55,
+// CON-56, and the last row of ROWS-04 in spec/table.md), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
 // import of the package's stylesheet (CON-10's second row); the plain app's production server on 4176 and its
@@ -1635,6 +1635,88 @@ test("CON-54: the production cells page renders its cell, heading and actions sn
   });
 });
 
+// @spec("CON-56")
+test.describe("CON-56: the guide's GuardedTable shows its fallback when a column throws while the rows are drawn", () => {
+  // Every error the page leaves uncaught
+  const uncaught = (page: Page): string[] => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    return errors;
+  };
+  const alert = (page: Page) =>
+    page.getByRole("alert").filter({ hasText: "The orders cannot be shown." });
+  const bodyRows = (page: Page) =>
+    page.getByRole("table", { name: "Orders" }).locator("tbody tr");
+  // Two frames, so a throw from a later part (ROWS-02) has reached the page before its errors are read
+  const settled = (page: Page) =>
+    page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    );
+
+  test("without a throw: the table, 1000 rows", async ({ page }) => {
+    const errors = uncaught(page);
+    await page.goto(`${PROD}/guarded`);
+    await expect(bodyRows(page)).toHaveCount(1000);
+    await expect(alert(page)).toHaveCount(0);
+    await settled(page);
+    expect(errors).toEqual([]);
+  });
+
+  // Order 1 is in the first part; orders 300 and 900 come in later parts (ROWS-02)
+  for (const at of [1, 300, 900])
+    test(`a value that throws for order ${at}: the fallback, no table`, async ({
+      page,
+    }) => {
+      const errors = uncaught(page);
+      await page.goto(`${PROD}/guarded?throwAt=${at}`);
+      await expect(alert(page)).toBeVisible();
+      // The page holds no other table
+      await expect(page.getByRole("table")).toHaveCount(0);
+      await settled(page);
+      expect(errors).toEqual([]);
+    });
+
+  test("Try again while the rows still throw: the fallback again", async ({
+    page,
+  }) => {
+    const errors = uncaught(page);
+    // The page's count of throws, which only a draw that threw again raises
+    const throws = () =>
+      page.evaluate(() => Number(document.body.dataset.throws ?? 0));
+    await page.goto(`${PROD}/guarded?throwAt=300`);
+    await expect(alert(page)).toBeVisible();
+    const before = await throws();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(throws).toBeGreaterThan(before);
+    await expect(alert(page)).toBeVisible();
+    await expect(page.getByRole("table")).toHaveCount(0);
+    await settled(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("Try again after the rows are fixed: the table, 1000 rows", async ({
+    page,
+  }) => {
+    const errors = uncaught(page);
+    await page.goto(`${PROD}/guarded?fixAt=900`);
+    await expect(alert(page)).toBeVisible();
+    const fix = page.getByRole("button", { name: "Fix the orders" });
+    await fix.click();
+    // The click has run once its button is gone; the new rows alone do not draw the table again
+    await expect(fix).toHaveCount(0);
+    await settled(page);
+    await expect(alert(page)).toBeVisible();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(bodyRows(page)).toHaveCount(1000);
+    await expect(alert(page)).toHaveCount(0);
+    await settled(page);
+    expect(errors).toEqual([]);
+  });
+});
+
 // CON-07: each app's production server, its pages, and the other route its list page navigates to
 const APPS = [
   {
@@ -1655,6 +1737,7 @@ const APPS = [
       "/theme?wrap",
       "/url-query",
       "/column-state",
+      "/guarded",
     ],
   },
   { app: "the plain app", base: PLAIN, other: "/hook", pages: ["/", "/hook"] },

@@ -5,8 +5,11 @@ import type { Snippet } from "svelte";
  * returns for the row; a column has at least one of the two (the table refuses a column with neither, for callers the
  * type does not reach).
  *
- * - `value({ row })`: the cell's text for the row.
+ * - `value({ row })`: the cell's text for the row. It must only read its row.
  * - `cell`: a snippet that renders the cell; its argument holds the `row` and this `column`.
+ *
+ * The table does not catch what `value` or `cell` throws: the error reaches the application. To show a fallback in
+ * the table's place, wrap the table in a `<svelte:boundary>` of your own with a `failed` snippet.
  */
 export type DataTableColumn<Row> = {
   /** The column's id, unique among the columns; sort entries and filters name the column by it. */
@@ -613,7 +616,7 @@ export interface DataTableProps<Row> {
    * rows. While it is given the table shows a leading column, after the box column, with one disclosure button per row,
    * named by `detailName`; `detailName` and `onexpand` are required with it, and a `detail` that is not a snippet shows
    * the invalid-input alert. The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
-   * holds its id.
+   * holds its id. The table does not catch what `detail` throws: wrap the table in a `<svelte:boundary>` of your own.
    */
   detail?: Snippet<
     [
