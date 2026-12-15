@@ -20,16 +20,16 @@ Svelte published two advisories on 2026-11-25 for Svelte 5.59.1 and earlier, bot
 
 ## Screen readers
 
-The versions come from Windows run https://github.com/hniedner/sveltedt/actions/runs/49101705499, a run of the 0.16.0 release's pull request, whose `nvda` jobs passed; this pull request's own run replaces them.
+The versions come from Windows run https://github.com/hniedner/sveltedt/actions/runs/49615478144, a run of the release's pull request (on 66f9e927), whose `nvda` jobs passed.
 
 - NVDA with Firefox: not run, deferred to the last milestone before 1.0.0 (PRD-A5).
-- NVDA with Chrome: run, NVDA 2026.3, Chrome 158.0.8127.108, Windows 10.0.26100, image win25-vs2026 20261207.335.1, https://github.com/hniedner/sveltedt/actions/runs/49101705499; rows not run: N15 (#753).
-- NVDA with Edge: run, NVDA 2026.3, Edge 158.0.4370.61, Windows 10.0.26100, image win25-vs2026 20261207.335.1, https://github.com/hniedner/sveltedt/actions/runs/49101705499; rows not run: N15 (#753).
+- NVDA with Chrome: run, NVDA 2026.3, Chrome 158.0.8127.108, Windows 10.0.26100, image win25-vs2026 20261207.335.1, https://github.com/hniedner/sveltedt/actions/runs/49615478144; rows not run: N15 (#753).
+- NVDA with Edge: run, NVDA 2026.3, Edge 158.0.4370.61, Windows 10.0.26100, image win25-vs2026 20261207.335.1, https://github.com/hniedner/sveltedt/actions/runs/49615478144; rows not run: N15 (#753).
 - VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).
 
 ## Accessibility reviews
 
-The axe items come from the browser steps of CI run https://github.com/hniedner/sveltedt/actions/runs/49571461570 on `main` (eee570e8); this pull request's own run replaces them.
+The axe items come from the browser steps of CI run https://github.com/hniedner/sveltedt/actions/runs/49615478140, a run of the release's pull request (on 66f9e927).
 
 - Default words (WCAG 1.3.3): reviewed, pass, no word of `src/lib/messages.ts` relies on shape, size, position, orientation or sound, and none changed since v0.16.0.
-- axe incomplete items: reviewed, 39 elements, https://github.com/hniedner/sveltedt/actions/runs/49571461570, pass, the pager's four buttons show only hidden glyphs, so their names have no visible text to contain; the table with no rows has header cells and no data cells by its state; the column chooser's find field and status sit on the dialog's opaque background in `--sdt-dialog-text`, a 4.5:1 pair; the 31 partly covered elements are header cells scrolled under sticky columns and the site's code tokens and links under a scroll edge, each in a colour pair axe decided where it is not covered; the last is the site's own hidden link glyph, outside the component.
+- axe incomplete items: reviewed, 39 elements, https://github.com/hniedner/sveltedt/actions/runs/49615478140, pass, the pager's four buttons show only hidden glyphs, so their names have no visible text to contain; the table with no rows has header cells and no data cells by its state; 25 header cells, partly under the opaque sticky columns, draw `--sdt-text` on the header row's `--sdt-surface` (STK-17), and the column chooser's find field and status draw `--sdt-dialog-text` on `--sdt-dialog-background`, both 4.5:1 pairs of the token table that THEME-17 checks; the other 7 are the test site's own code tokens, links and a hidden link glyph, outside the component.
