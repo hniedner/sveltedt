@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
-import { listOf, open } from "./csp.ts";
+import { open } from "./csp.ts";
+import { expectNoPolicyBreak } from "./gallery-look.ts";
 import { axeClean, tabKey } from "./reads.ts";
 
 const STAFF = "/gallery/staff.html";
@@ -267,7 +268,7 @@ for (const [index, [state]] of STATES.entries())
     for (const [, reach] of STATES.slice(0, index + 1)) await reach(page);
     await axeClean(page, testInfo);
     // Nor did reaching it break the strict policy (POL-04 checks the page as loaded only)
-    expect(await listOf(page)).toEqual([]);
+    await expectNoPolicyBreak(page);
   });
 
 // @spec("GAL-27")
@@ -290,9 +291,12 @@ test("GAL-27: each example page shows the way back before its heading", async ({
       (link?.y ?? Infinity) + (link?.height ?? 0),
       `${name}: the link above the heading`,
     ).toBeLessThanOrEqual(heading?.y ?? -Infinity);
-    expect(
-      Number(await back.evaluate((a) => getComputedStyle(a).fontWeight)),
-      `${name}: bold`,
-    ).toBeGreaterThanOrEqual(600);
+    await expect
+      .poll(
+        async () =>
+          Number(await back.evaluate((a) => getComputedStyle(a).fontWeight)),
+        `${name}: bold`,
+      )
+      .toBeGreaterThanOrEqual(600);
   }
 });

@@ -1,8 +1,8 @@
 // The gallery's entry page and the frame's centring (spec/site.md, section 14, GAL-20 to GAL-22), in each engine of
 // playwright.config.ts.
 import { expect, test, type Page } from "./fixture.ts";
-import { listOf, open } from "./csp.ts";
-import { luminance } from "./gallery-look.ts";
+import { open } from "./csp.ts";
+import { expectNoPolicyBreak, luminance } from "./gallery-look.ts";
 import { axeClean } from "./reads.ts";
 
 const ENTRY = "/gallery/index.html";
@@ -85,9 +85,9 @@ test("GAL-20: the entry page shows one tile per example, named after its stack, 
       outer.y + outer.height + 0.5,
     );
   }
-  expect(await shownPreviews(page)).toEqual(
-    EXAMPLES.map(([, , stem]) => `${stem}-light`),
-  );
+  await expect
+    .poll(() => shownPreviews(page))
+    .toEqual(EXAMPLES.map(([, , stem]) => `${stem}-light`));
   await tiles(page)
     .nth(EXAMPLES.length - 1)
     .getByRole("img")
@@ -113,7 +113,7 @@ test.describe("GAL-21: the entry page follows the scheme switch, its previews to
       .toEqual(EXAMPLES.map(([, , stem]) => `${stem}-dark`));
     await expect.poll(() => bodyLightness(page)).toBe("dark");
     await axeClean(page, testInfo, undefined, "main");
-    expect(await listOf(page)).toEqual([]);
+    await expectNoPolicyBreak(page);
   });
 
   test("dark browser, System (the default)", async ({ page }) => {
@@ -123,7 +123,7 @@ test.describe("GAL-21: the entry page follows the scheme switch, its previews to
       .poll(() => shownPreviews(page))
       .toEqual(EXAMPLES.map(([, , stem]) => `${stem}-dark`));
     await expect.poll(() => bodyLightness(page)).toBe("dark");
-    expect(await listOf(page)).toEqual([]);
+    await expectNoPolicyBreak(page);
   });
 });
 
