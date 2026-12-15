@@ -2,8 +2,9 @@
 // it, in each engine of playwright.config.ts.
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { expect, test } from "./fixture.ts";
+import { expect, test, type Page } from "./fixture.ts";
 import { listOf, open } from "./csp.ts";
+import { settled } from "./reads.ts";
 
 const DIST = join(import.meta.dirname, "..", "dist");
 
@@ -83,4 +84,56 @@ test.describe("POL-04", () => {
       expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
     });
   }
+});
+
+// @spec("POL-05")
+test.describe("POL-05", () => {
+  // Each row: the page, what it shows once loaded (its POL-04 row), the step's button and what the page then shows
+  const STEPS: {
+    path: string;
+    loaded: (page: Page) => Promise<void>;
+    step: string;
+    shown: (page: Page) => Promise<void>;
+  }[] = [
+    {
+      path: "/",
+      loaded: (page) =>
+        expect(
+          page.getByRole("table").locator("tbody").getByRole("row"),
+        ).toHaveCount(25),
+      step: "Order",
+      shown: async (page) => {
+        await expect(
+          page.getByRole("columnheader", { name: "Order" }),
+        ).toHaveAttribute("aria-sort", "ascending");
+        await expect(
+          page.locator("tbody tr").first().getByRole("cell").first(),
+        ).toHaveText("Order 01");
+      },
+    },
+    {
+      path: "/filter-dialog.html",
+      loaded: (page) => expect(page.getByRole("region").first()).toBeVisible(),
+      step: "Filter Name",
+      // The field is drawn only while the dialog is open, so the read follows what opening drew
+      shown: (page) =>
+        expect(
+          page
+            .getByRole("dialog", { name: "Name filter", exact: true })
+            .getByLabel("Filter Name text"),
+        ).toBeVisible(),
+    },
+  ];
+  for (const { path, loaded, step, shown } of STEPS)
+    test(`${path}: no violation after a click on "${step}"`, async ({
+      page,
+    }) => {
+      await open(page, path);
+      await loaded(page);
+      await page.getByRole("button", { name: step, exact: true }).click();
+      await shown(page);
+      await settled(page);
+      const list = await listOf(page);
+      expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+    });
 });

@@ -414,6 +414,27 @@ time it has loaded and shows what its row below names.
 - Layer: real browser.
 - Traces: PRD-S1, PRD-W4.
 
+**POL-05** As POL-04, for a step a user takes: the page of each row below MUST raise no policy violation after the
+row's step, once the page shows what that row names in its last column.
+- Examples (the test runs every row in each engine, in this order: POL-04's reads up to the page showing what its
+  POL-04 row names; the step; the page shows what the row below names; two animation frames pass; then the list
+  holds 0 entries):
+
+  | Page | Step | The page then shows |
+  |---|---|---|
+  | `index.html` (`GET /`) | a click on the sort button "Order" | the header "Order" sorted ascending and "Order 01" in the first body row |
+  | `filter-dialog.html` | a click on "Filter Name" | the dialog "Name filter" with its field "Filter Name text" |
+
+  The loading, stopped and alert states need no step: FULL-06, FULL-07 and SWEEP-01 read the list in them.
+
+  Break that turns it red: a `style` attribute that the component sets with `setAttribute` in the sort button's
+  press handler, or one on an element the filter dialog draws only while it is open. A dynamic `style={...}`
+  binding on the header cell raised no violation when measured in Chromium, so it is no break for this statement.
+- Reason: a step runs code that loading does not (the press handler, the sort mark, the dialog's content), so a
+  style the component sets only then escapes POL-04 (PRD-S1).
+- Layer: real browser.
+- Traces: PRD-S1, PRD-W4.
+
 ## 5. Views by URL parameter (VIEW, milestone 8)
 
 These statements add the views of PRD-W7 that the theming statements of `spec/table.md` (section 18) name: the token
@@ -2363,6 +2384,7 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | POL-02 | PRD-W4, PRD-S1 |
 | POL-03 | PRD-W4 |
 | POL-04 | PRD-S1, PRD-W4 |
+| POL-05 | PRD-S1, PRD-W4 |
 | VIEW-01 | PRD-W7, PRD-T4 |
 | VIEW-02 | PRD-W7 |
 | VIEW-03 | PRD-W7 |
@@ -2465,10 +2487,10 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | PRD id | Statements | Coverage |
 |---|---|---|
 | PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
-| PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
+| PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, POL-05, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
 | PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25, GAL-26, GAL-27, GAL-28, SITEDOC-01, SITEDOC-02, SITEDOC-03, SITEDOC-04, SITEDOC-05 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its four tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews, the highlighted source and exchange, "Copy", the way back and the documentation pages; the deploy is `spec/release.md`'s REL-12 |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, VIEW-04, FULL-06, FULL-07, FULL-15, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, SITEDOC-01, SITEDOC-02, SITEDOC-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, POL-05, VIEW-04, FULL-06, FULL-07, FULL-15, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, SITEDOC-01, SITEDOC-02, SITEDOC-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09, FULL-10, FULL-11, FULL-12, FULL-13, FULL-14, FULL-15, FULL-16 | in full: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07), its Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14), its cell link and menu (FULL-15) and its sticky header by URL (FULL-16) |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, VIEW-06, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
