@@ -21,6 +21,7 @@ import {
 } from "./columns-page.ts";
 import { channels, computed, STRIPE } from "./colours.ts";
 import { open } from "./csp.ts";
+import { openBy } from "./reads.ts";
 
 const VIEW = { width: 1280, height: 800 };
 const STICKY = "?stickyHeader&cols=30&stickyCols=name,code";
@@ -788,8 +789,7 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
     page,
   }) => {
     await start(page, MOVING);
-    await columnsButton(page).click();
-    await expect(chooser(page)).toHaveCount(1);
+    await openBy(columnsButton(page));
     await expect(
       more(page, "Date"),
       "could not check: Date has no More actions",
@@ -877,8 +877,7 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
     page,
   }) => {
     await start(page, "?stickyCols=name,code&order=date,code,name&cols=30");
-    await columnsButton(page).click();
-    await expect(chooser(page)).toHaveCount(1);
+    await openBy(columnsButton(page));
     await move(page, "Move later Date").click();
     await expect.poll(() => emitted(page)).toHaveLength(1);
     const calls = await settled(page);
@@ -909,8 +908,7 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
       page,
     }) => {
       await start(page, `${MOVING}&cols=30`);
-      await columnsButton(page).click();
-      await expect(chooser(page)).toHaveCount(1);
+      await openBy(columnsButton(page));
       await (await lineButton(page, press)).click();
       await expect.poll(() => emitted(page)).toHaveLength(1);
       const calls = await settled(page);
