@@ -6708,16 +6708,16 @@ hidden elements wherever they are, reaches past the viewport's right edge in a l
 (`docs/screen-reader-tasks.md`) in Chrome and Edge, and in Firefox when run (until the last milestone before 1.0.0 only
 on a workflow dispatch with `firefox`, PRD-A5), in the one announcement that row's last key produced.
 - Examples: the task table's rows N1 to N27 on the test site's `table-plain`, `sort-plain`, `pager-plain`,
-  `filter-dialog`, `local` and `slow-plain` pages, for instance N10: from "Previous page", Down Arrow in browse mode says `Page 1` and `current page`. The test reads
-  every expected phrase from the table, so the two cannot differ; a phrase matches on word boundaries only. A row
-  whose reader fault has an issue is marked `not run: #N` and skipped, its phrase kept; each test ends by proving it
-  handled exactly its rows, so a dropped check cannot pass unseen. Keys that reach another window check nothing: before
-  the focus step each test lets go of any modifier key left down and puts its page in front, and it fails as "could
-  not check" when its page is not the window in front, or a modifier key is held, before or after that step or after
-  its last key (beside the rows it heard wrong, if the page was lost after the focus step). A table the reader of the
-  task script cannot read (a row without a phrase, text outside the backticks, another cell count, a second row of an
-  id, ids other than the driven ones, every row marked) fails before NVDA starts; those rules are tested on every
-  machine (`scripts/screen-reader-tasks.test.ts`).
+  `filter-dialog`, `local` and `slow-plain` pages, for instance N10: from "Previous page", Down Arrow in browse mode
+  says `Page 1` and `current page`. The test reads every expected phrase from the table, so the two cannot differ; a
+  phrase matches on word boundaries only. A row whose reader fault has an issue is marked `not run: #N` and skipped, its
+  phrase kept; each test ends by proving it handled exactly its rows, so a dropped check cannot pass unseen. Keys that
+  reach another window check nothing: before the focus step each test lets go of any modifier key left down and puts its
+  page in front, and it fails as "could not check" when its page is not the window in front, or a modifier key is held,
+  before or after that step or after its last key (beside the rows it heard wrong, if the page was lost after the focus
+  step). A table the reader of the task script cannot read (a row without a phrase, text outside the backticks, another
+  cell count, a second row of an id, ids other than the driven ones, every row marked) fails before NVDA starts; those
+  rules are tested on every machine (`scripts/screen-reader-tasks.test.ts`).
 - Reason: automated accessibility checks cannot hear what is announced; a reader driven in CI can (PRD-A5). No retry:
   a phrase that does not repeat is a finding, not noise to hide.
 - Layer: Windows runner (`windows/nvda-tasks.ts`, the Windows workflow's `nvda` job, one per browser; Firefox's only on

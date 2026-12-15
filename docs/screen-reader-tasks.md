@@ -14,13 +14,13 @@ person follows the same rows by hand after the 1.0 release (PRD-A5).
 - **Phrases**: every phrase in backticks must be in the one announcement that row's last key produced, on word
   boundaries ("row 1" does not match "row 10"). The test reads its expected phrases from this table, so the two cannot
   differ.
-- **Source** says why a phrase is right. Two kinds: the component's own text, from a statement of the
-  [table specification](../spec/table.md) (a name, a message), and NVDA's own word for a role, state or position the
-  statement requires ("button", "row 1", "current page"). NVDA's words in N1 to N3 were heard in the spike runs of
-  decisions 009 and 010; those of N4 to N11 are first heard by the Windows workflow's first run, those of N12 to N19
-  in its runs 48436858650 and 48437625328 in all three browsers, and those of N22 to N27 in its runs 49425491844 and
-  49428999422 in Chrome and Edge; a first hearing fixes a word NVDA says differently for the same role or state. A newer NVDA that rewords one of its own words changes that phrase here; that is not a
-  defect.
+- **Source** says why a phrase is right. Two kinds: the component's own text, from a statement of the [table
+  specification](../spec/table.md) (a name, a message), and NVDA's own word for a role, state or position the statement
+  requires ("button", "row 1", "current page"). NVDA's words in N1 to N3 were heard in the spike runs of decisions 009
+  and 010; those of N4 to N11 are first heard by the Windows workflow's first run, those of N12 to N19 in its runs
+  48436858650 and 48437625328 in all three browsers, and those of N22 to N27 in its runs 49425491844 and 49428999422 in
+  Chrome and Edge; a first hearing fixes a word NVDA says differently for the same role or state. A newer NVDA that
+  rewords one of its own words changes that phrase here; that is not a defect.
 - **Mark** is empty, or `not run: #N` when the reader says the phrase wrongly or not at all. Such a row keeps its
   expected phrase, the test skips its check, and issue #N holds the fault. A phrase is never changed to match what a
   reader said wrongly.
@@ -52,7 +52,7 @@ person follows the same rows by hand after the 1.0 release (PRD-A5).
 | N21 | local                | Go to page 2 and hear where it stands   | Tab, eight times: past the Name and Region filters, Region and Amount, to Page 2 in the pager; Enter      | `Showing 11 to 20 of 25 rows`                                       | A11Y-53; A11Y-05: a page change (`pageInfo.offset`) changes the query. The pager's own line is never announced (PAGE-39)                                                                   |               |
 | N22 | slow-plain           | Hear that a load starts                 | None: the page, mounted with `?status=ready` and no rows, starts a load as a consumer does                | `Loading data`                                                      | A11Y-14 (the loading message in a polite live region that was there before)                                                                                                                |               |
 | N23 | slow-plain           | Hear that it is still loading           | None: 6 s of loading                                                                                      | `Still loading`                                                     | A11Y-20 (the still-loading text, added once). NVDA in Chrome and Edge also reads the earlier "Loading data…", though only the new text is added                                            |               |
-| N24 | slow-plain           | Find Cancel                             | Tab, three times from the skip link: All orders, Export, then Cancel                                      | `Cancel` `button`                                                   | STATE-17 (the button while the still-loading text shows), A11Y-31 (the order); NVDA's word for a button                                                                                    |               |
+| N24 | slow-plain           | Find Cancel                             | Tab, three times: All orders, Export, Cancel; the reader starts on the skip link, the page's first item   | `Cancel` `button`                                                   | STATE-17 (the button while the still-loading text shows), A11Y-31 (the order); NVDA's word for a button                                                                                    |               |
 | N25 | slow-plain           | Cancel the load                         | Enter; the page answers as a consumer that stops the load                                                 | `Loading stopped` `Orders, table`                                   | STATE-18 (`oncancel`), A11Y-26 (the stopped message, polite), A11Y-28 (focus on the table, which NVDA reads); the test also checks the table is focused                                    |               |
 | N26 | slow-plain           | Find Try again                          | Tab, from the table, where Cancel's going left the focus (A11Y-28)                                        | `Try again` `button`                                                | STATE-23 (the button while stopped), STATE-25 (after the region); NVDA's word for a button                                                                                                 |               |
 | N27 | slow-plain           | Try again                               | Enter; the page answers as a consumer that loads again                                                    | `Loading data` `Orders, table` `busy`                               | STATE-18 (`onretry`), A11Y-14 (the loading message again), A11Y-30 (focus on the table), STATE-04 (`aria-busy`, NVDA's word); the test also checks the focus                               |               |
