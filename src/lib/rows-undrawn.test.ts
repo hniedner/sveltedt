@@ -58,8 +58,6 @@ const throwing = (() => {
 }) as unknown as never;
 
 // @spec("RND-05")
-// @spec("RND-09")
-// @spec("RND-17")
 describe("RND-05: rows that cannot be drawn", () => {
   it.each<[string, Partial<DataTableProps<Item>>]>([
     ["a column's value throws for the second row", {}],
@@ -77,14 +75,12 @@ describe("RND-05: rows that cannot be drawn", () => {
       },
     ],
   ])(
-    "shows only the one fixed alert, no table, and logs the line, then in development the error as it is, when %s",
+    "shows only the one fixed alert, no table, and logs rowsUndrawn, when %s",
     async (_case, props) => {
       const { container } = await show(props);
-      // RND-09: the alert and the line are fixed texts, so "token-9" is in neither
       expect(alerts()).toEqual([FIXED]);
       expect(container.querySelector("table")).toBeNull();
-      expect(errors()).toEqual([LINE, thrown]);
-      expect(errors()[1]).toBe(thrown);
+      expect(errors()[0]).toBe(LINE);
     },
   );
 
@@ -124,17 +120,49 @@ describe("RND-05: rows that cannot be drawn", () => {
     expect(errors()[0]).toBe(LINE);
   });
 
-  it("draws the table again for new rows, and keeps the alert for the same rows and columns", async () => {
-    const { container, rerender } = await show();
+  it.each<[string, Partial<DataTableProps<Item>>]>([
+    ["new rows holding r1 only", { rows: [r1] }],
+    ["new columns without the one that throws", { columns: [name] }],
+  ])(
+    "keeps the alert for the same arrays without calling the value again, and draws the table for %s",
+    async (_case, next) => {
+      const value = vi.fn(bad.value);
+      const props = { ...base, columns: [name, { ...bad, value }] };
+      const { container, rerender } = await show(props);
+      expect(alerts()).toEqual([FIXED]);
+      const calls = value.mock.calls.length;
+      await rerender({ ...props, caption: "Orders again" });
+      await tick();
+      expect(alerts()).toEqual([FIXED]);
+      expect(value).toHaveBeenCalledTimes(calls);
+      await rerender({ ...props, ...next });
+      await tick();
+      expect(screen.queryAllByRole("alert")).toEqual([]);
+      expect(container.querySelectorAll("tbody tr").length).toBeGreaterThan(0);
+    },
+  );
+
+  it("draws rows given again after other rows, once their value no longer throws", async () => {
+    let failing = true;
+    const columns = [
+      name,
+      {
+        ...bad,
+        value: (context: { row: Item }) =>
+          failing ? (bad.value?.(context) ?? "") : "ok",
+      },
+    ];
+    const rows = [r1, r2];
+    const { container, rerender } = await show({ rows, columns });
     expect(alerts()).toEqual([FIXED]);
-    // The same arrays: the fault holds
-    await rerender({ ...base, caption: "Orders again" });
+    await rerender({ ...base, rows: [r1], columns });
     await tick();
-    expect(container.querySelector("table")).toBeNull();
-    await rerender({ ...base, rows: [r1] });
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
+    failing = false;
+    await rerender({ ...base, rows, columns });
     await tick();
     expect(screen.queryAllByRole("alert")).toEqual([]);
-    expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(2);
   });
 
   it("draws the table, with no line, while the column whose value throws is hidden", async () => {
@@ -161,8 +189,26 @@ describe("RND-05: rows that cannot be drawn", () => {
   });
 });
 
+// @spec("RND-09")
+describe("RND-09: rows that cannot be drawn", () => {
+  it("keeps the thrown text out of the alert and the line; in development the error itself follows the line", async () => {
+    await show();
+    // The alert and the line are fixed texts, so "token-9" is in neither
+    expect(alerts()).toEqual([FIXED]);
+    expect(errors()).toEqual([LINE, thrown]);
+    expect(errors()[1]).toBe(thrown);
+  });
+});
+
 // @spec("RND-17")
-describe("RND-17: rows that cannot be drawn, in production", () => {
+describe("RND-17: rows that cannot be drawn", () => {
+  it("writes a second line when new rows throw again", async () => {
+    const { rerender } = await show();
+    await rerender({ ...base, rows: [r2, r1] });
+    await tick();
+    expect(errors()).toEqual([LINE, thrown, LINE, thrown]);
+  });
+
   it("writes only the code in production, and nothing of the error", async () => {
     await inProduction(async () => {
       const { render: renderAgain, cleanup } =
@@ -181,6 +227,7 @@ describe("RND-17: rows that cannot be drawn, in production", () => {
 describe("RND-05: a hydrated table", () => {
   let app: ReturnType<typeof hydrate> | undefined;
   afterEach(() => {
+    vi.restoreAllMocks();
     if (app) void unmount(app);
     app = undefined;
     document.body.replaceChildren();
@@ -204,6 +251,5 @@ describe("RND-05: a hydrated table", () => {
     expect(screen.getByRole("alert").textContent).toBe(FIXED);
     expect(errors()).toEqual([LINE, thrown]);
     expect(warn).not.toHaveBeenCalled();
-    warn.mockRestore();
   });
 });

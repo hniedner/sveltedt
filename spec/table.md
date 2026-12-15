@@ -272,8 +272,10 @@ cannot be shown.") instead of the table.
   are drawn in the browser gives the alert too, with the code `rowsUndrawn` and the console text "The rows could not
   be drawn." with no place (the throw does not say where). It is found by drawing, not before it, so it comes after
   every other fault, and "Reset table" stays beside it (FILT-30). Only what is drawn counts: a hidden column's value
-  is not read. Rows drawn in an earlier part (ROWS-02) show until the part that throws. The alert stays until `rows`
-  or `columns` is a new array; a change inside the same array does not draw again.
+  is not read. The alert replaces the whole table, rows drawn in an earlier part (ROWS-02) included. It stays until
+  `rows` or `columns` is a new array; a change inside the same array does not draw again, and an array given again
+  after another one is drawn again. Svelte reports the throw to the table after the app's `transformError` option
+  of `mount` or `hydrate` has run, so an app whose `transformError` waits shows the header and no rows until then.
   - Examples (the test runs every row):
 
     | Input | Shown |
@@ -283,8 +285,11 @@ cannot be shown.") instead of the table.
     | a valid table of r1, then new rows r1 and r2 | the alert, `rowsUndrawn` |
     | a valid table, then new columns, one whose value throws for r2 | the alert, `rowsUndrawn` |
     | a `detail` snippet that throws, then r1 expanded | the alert, `rowsUndrawn` |
-    | the column whose value throws for r2 hidden (`columnState`) | the table, no line |
-    | the alert, then the same arrays with another caption, then new rows holding r1 only | the alert, then the table |
+    | mounted with the column whose value throws for r2 hidden (`columnState`) | the table, no line |
+    | the alert, then the same arrays with another caption | the alert, the value not called again |
+    | the alert, then new rows holding r1 only; or new columns without the one that throws | the table |
+    | rows A throw, then rows B, then A again with the value no longer throwing | the alert, the table, the table |
+    | the alert, then new rows whose value throws again | a second line |
     | a server render that draws, hydrated in a browser where the value throws | the alert, no row of the server's left, no hydration report |
     | 1000 rows, a value that throws for row 1, 300 or 900, in Chromium, Firefox and WebKit | the alert, no uncaught error |
 
@@ -319,8 +324,9 @@ a thrown error.
   thrown to the application's code, which decides where the text goes, while the table writes this line itself, and
   the index finds the column as surely.
 
-  For `rowsUndrawn` in development, a second `console.error` call follows the line and holds the thrown error as it
-  is (RND-17). It is not the line, and a production build writes nothing of the error.
+  For `rowsUndrawn` in development, a second `console.error` call follows the line and holds the thrown error as
+  Svelte hands it to the table, after an app's `transformError` (RND-17). It is not the line, and a production build
+  writes nothing of the error.
 
 - Reason: alerts and console lines are often logged, screenshotted or sent to an error tracker, and row values may be
   confidential (PRD-S4).
@@ -370,7 +376,7 @@ the line, in the browser only.
   | two mounted tables with a fault each | one each |
   | several faults at once | one, naming the first row that applies (RND-05's table, then SORT-15's) |
   | the table rendered on the server | none |
-  | `rowsUndrawn` (RND-05), in development | two: the line, then the thrown error as it is |
+  | `rowsUndrawn` (RND-05), in development | two: the line, then the thrown error (after an app's `transformError`) |
   | `rowsUndrawn`, in production | one: `SvelteDT: rowsUndrawn` |
 
   Each mounted table logs once for each change of its line, so a remount logs again, and in development a fault that
@@ -3968,9 +3974,9 @@ filters" gives `{}`. The `filters` object given is not changed.
 
 - Reason: the reset is the application's intent and does nothing without its handler; a table built before this
   group, with sort and no `onreset`, keeps its look (PRD-B8; RND-12 is the negative half). It stays while the alert
-  shows a fault of `sort` or `filters` (SORT-15, FILT-32) or rows that cannot be drawn (RND-05), the application's way
-  back from a server answer the table cannot show (RND-10); the columns have passed RND-05's checks there, so the rule reads them (their own sort or
-  filter settings may be the fault).
+  shows a fault of `sort` or `filters` (SORT-15, FILT-32) or rows that cannot be drawn (RND-05), the application's
+  way back from a server answer the table cannot show (RND-10); the columns have passed RND-05's checks there, so the
+  rule reads them (their own sort or filter settings may be the fault).
 - Layer: component.
 - Traces: PRD-B8, PRD-B3.
 

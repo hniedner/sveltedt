@@ -15,8 +15,9 @@
   // ?long puts 2000 px above and below a box of fixed height and leaves the table unmounted until a test sets mounted;
   // ?panels fills the panels snippet with a block holding the button "Apply search" (EXP-05); ?dir=rtl sets the page
   // right to left (I18N-03); ?throwAt=<n> makes the second column's value throw for row n (its number as the row id
-  // writes it, `01` or `300`: RND-05's rows that cannot be drawn). The views of VIEW-06: `tokens` (no token set by default), `density`, `striped`, `hover`,
-  // `cellBorders` (THEME-36) and `orderColumn`, any other value passed as given, as on the list page
+  // writes it, `01` or `300`: RND-05's rows that cannot be drawn). The views of VIEW-06: `tokens` (no token set by
+  // default), `density`, `striped`, `hover`, `cellBorders` (THEME-36) and `orderColumn`, any other value passed as
+  // given, as on the list page
   interface Item {
     id: string;
     name: string;
@@ -56,7 +57,8 @@
       const n = index + 1;
       const label = n === 1 ? "Name" : `Column ${String(n).padStart(2, "0")}`;
       const value = ({ row }: { row: Item }): string => {
-        if (n === 2 && row.id.endsWith(`-r${params.get("throwAt")}`))
+        const at = params.get("throwAt");
+        if (n === 2 && at !== null && row.id.endsWith(`-r${at}`))
           throw new Error("token-9");
         return n === 1 ? row.name : `${row.name} ${n}`;
       };

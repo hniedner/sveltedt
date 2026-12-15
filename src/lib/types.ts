@@ -8,8 +8,9 @@ import type { Snippet } from "svelte";
  * - `value({ row })`: the cell's text for the row. It must only read its row.
  * - `cell`: a snippet that renders the cell; its argument holds the `row` and this `column`.
  *
- * A `value` or `cell` that throws while the table draws a row shows the invalid-input alert (`rowsUndrawn`) until
- * `rows` or `columns` is a new array; in development the error follows the console line. A hidden column is not
+ * A `value` or `cell` that throws while the table draws a row shows the table's alert (`rowsUndrawn`, as for invalid
+ * input) until `rows` or `columns` is a new array; in development the error follows the console line, and in
+ * production it reaches only the `transformError` option of Svelte's `mount` or `hydrate`. A hidden column is not
  * drawn, so it is not read. In a server render the throw is not caught.
  */
 export type DataTableColumn<Row> = {

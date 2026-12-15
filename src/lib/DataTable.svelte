@@ -232,8 +232,10 @@ The data table. Its props are {@link DataTableProps}.
     pageInfo,
     emptyOption: words.emptyOption,
   });
-  // RND-05's rows that cannot be drawn: what the boundary around the body rows caught, for the rows and columns it was
-  // drawing. Known only after a draw, so it comes after every fault of the check; new rows or columns draw again
+  // RND-05's rows that cannot be drawn: what the boundary around the body rows caught, for the rows and columns given
+  // when Svelte reports it (a microtask after the throw). Known only after a draw, so it comes after every fault of the
+  // check; new rows or columns draw again, and the record is dropped then, so it holds no old page and a list given
+  // again is drawn again
   let undrawn = $state.raw<{
     rows: unknown;
     columns: unknown;
@@ -241,10 +243,16 @@ The data table. Its props are {@link DataTableProps}.
   } | null>(null);
   const fault = $derived(
     validateTable(checked) ??
-      (undrawn !== null && undrawn.rows === rows && undrawn.columns === columns
-        ? ("rowsUndrawn" as const)
-        : null),
+      (undrawn === null ? null : ("rowsUndrawn" as const)),
   );
+  // Runs before the markup reads the fault, so new rows or columns are drawn in the same update
+  $effect.pre(() => {
+    if (
+      undrawn !== null &&
+      (undrawn.rows !== rows || undrawn.columns !== columns)
+    )
+      undrawn = null;
+  });
   // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
   // (STATE-08), and the header box speaks for these rows only (SEL-02). None while there is a fault: selectPage reads
   // them again after `onselectpage`, which may have made the input invalid, and a throwing `isSelected` must not
@@ -671,7 +679,8 @@ The data table. Its props are {@link DataTableProps}.
   $effect(() => {
     if (faultText === null) return;
     console.error(faultText);
-    // In development the error the rows threw follows as it is, so a stack stays readable; never in production (RND-09)
+    // In development the error follows, as Svelte hands it to the boundary (after an app's transformError), so a stack
+    // stays readable; never in production (RND-09)
     if (DEV && fault === "rowsUndrawn") console.error(undrawn?.error);
   });
   // More than AT_ONCE new rows (rows whose ids no drawn row has; PRD-P6's threshold) come in parts: FIRST, then PART
