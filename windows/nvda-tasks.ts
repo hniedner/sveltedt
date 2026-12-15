@@ -753,18 +753,6 @@ test("a second sorted column: its rank, and the lead header's sort state in the 
   }
 });
 
-/** MEASURE (#754, temporary): the focused element at `point`, logged for the measure run. */
-const where = async (page: Page, point: string) =>
-  console.log(
-    `MEASURE focus ${point}:`,
-    await page.evaluate(() => {
-      const el = document.activeElement;
-      return el
-        ? `${el.tagName} role=${String(el.getAttribute("role"))} label=${String(el.getAttribute("aria-label"))} text=${(el.textContent ?? "").trim().slice(0, 40)}`
-        : "none";
-    }),
-  );
-
 /** The onfilters calls the filter dialog page recorded (window.__calls.onfilters). */
 const filterCalls = (page: Page) =>
   page.evaluate(
@@ -788,13 +776,13 @@ test("a find field with no match, a text filter's description and alert, the row
     for (let i = 0; i < 4; i++) await nvda.press("Tab");
     await nvda.press("Enter");
     check(rows, "N44", await nvda.lastSpokenPhrase());
-    await where(page, "after N44");
     // No option's label holds "q": the first key empties the list; later keys keep the message, so say nothing new
     await nvda.type("q");
     check(rows, "N45", await nvda.lastSpokenPhrase());
+    // As in N14: the first Escape only leaves the focus mode the field turned on, and says nothing (measured)
     await nvda.press("Escape", { capture: false });
     await nvda.press("Escape");
-    await where(page, "after closing Kind");
+    // Filter Status, then Filter Name
     await nvda.press("Shift+Tab");
     await nvda.press("Shift+Tab");
     await nvda.press("Enter");
@@ -804,17 +792,15 @@ test("a find field with no match, a text filter's description and alert, the row
     await nvda.type("x");
     check(rows, "N47", await nvda.lastSpokenPhrase());
     await expect
-      .soft(
-        page.getByRole("textbox", { name: "Filter Name text" }),
-        "N47: the field is invalid",
-      )
+      .soft(page.getByLabel("Filter Name text"), "N47: the field is invalid")
       .toHaveAttribute("aria-invalid", "true");
+    // The text is valid again; Enter applies it (FILT-28) and leaves the dialog open (measured). Uncaptured, as N6's
+    // press, so the page is polled
     await nvda.press("Backspace", { capture: false });
     await nvda.press("Enter", { capture: false });
     await expect
       .poll(() => filterCalls(page), { timeout: 15_000 })
       .toEqual([applied]);
-    await where(page, "after Enter");
     // The consumer's answer, as N6's: busy first, then the filter and the one row it leaves
     const { spokenPhrase } = await nvda.capture(async () => {
       await setTable(page, { busy: true });
@@ -825,15 +811,20 @@ test("a find field with no match, a text filter's description and alert, the row
     check(rows, "N48", spokenPhrase);
     await nvda.press("Escape", { capture: false });
     await nvda.press("Escape");
-    await where(page, "after closing Name");
+    // From Filter Name to the control before the region, after the badge (FILT-31)
     await nvda.press("Shift+Tab");
     check(rows, "N49", await nvda.lastSpokenPhrase());
     await nvda.press("Enter");
     check(rows, "N50", await nvda.lastSpokenPhrase());
-    await where(page, "after Clear column filters");
+    // The button hands focus to the table as it goes (A11Y-37), which NVDA read
+    await expect
+      .soft(page.getByRole("table"), "N50: the table is focused")
+      .toBeFocused();
     await expect
       .poll(() => filterCalls(page), { message: "N50: onfilters({}) once" })
       .toEqual([applied, {}]);
+    // The consumer's answer: no filter, both rows. Its row count is no row's; inside a capture, as speech outside an
+    // action is never logged
     await nvda.capture(async () => {
       await setTable(page, { filters: {}, count: 2 });
       await page.waitForTimeout(2000);
@@ -864,7 +855,6 @@ test("the column chooser's find field with no match", async ({
     await nvda.press("Tab");
     await nvda.press("Tab");
     await nvda.press("Enter");
-    await where(page, "after opening Columns");
     // No column's label holds "q"
     await nvda.type("q");
     check(rows, "N51", await nvda.lastSpokenPhrase());
