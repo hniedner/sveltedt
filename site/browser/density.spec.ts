@@ -131,10 +131,14 @@ test.describe("THEME-19", () => {
     expect(cBlock, "the compact block padding is less").toBeLessThan(block);
     expect(cInline, "the compact inline padding is less").toBeLessThan(inline);
     for (const cell of [header(page), body(page)])
-      expect(await padding(cell)).toEqual([block, inline, block, inline]);
+      await expect
+        .poll(() => padding(cell))
+        .toEqual([block, inline, block, inline]);
     await open(page, view("compact"));
     for (const cell of [header(page), body(page)])
-      expect(await padding(cell)).toEqual([cBlock, cInline, cBlock, cInline]);
+      await expect
+        .poll(() => padding(cell))
+        .toEqual([cBlock, cInline, cBlock, cInline]);
   });
   test("'compact' changes no other property of THEME-10's named set, on any element", async ({
     page,
@@ -145,7 +149,7 @@ test.describe("THEME-19", () => {
     for (const [index, group] of normal.entries())
       expect(group.length, NAMED[index][0]).toBeGreaterThan(0);
     await open(page, view("compact"));
-    expect(await namedSet(page)).toEqual(normal);
+    await expect.poll(() => namedSet(page)).toEqual(normal);
   });
   for (const density of ["normal", "compact"])
     test(`${density}: no height is fixed, a cell of five lines makes its row taller than a row of one`, async ({
@@ -205,18 +209,22 @@ test.describe("THEME-19, the footer cells and the column separator", () => {
         density === "compact" ? /sdt-compact/ : /^(?!.*sdt-compact)/,
       );
       const footer = page.locator("tfoot td").first();
-      expect(
-        await footer.evaluate((td) => {
-          const style = getComputedStyle(td);
-          return [
-            style.paddingTop,
-            style.paddingRight,
-            style.paddingBottom,
-            style.paddingLeft,
-          ];
-        }),
-      ).toEqual([block, inline, block, inline]);
-      expect(await read(separator, "margin-inline-end")).toBe(`-${inline}`);
+      await expect
+        .poll(() =>
+          footer.evaluate((td) => {
+            const style = getComputedStyle(td);
+            return [
+              style.paddingTop,
+              style.paddingRight,
+              style.paddingBottom,
+              style.paddingLeft,
+            ];
+          }),
+        )
+        .toEqual([block, inline, block, inline]);
+      await expect
+        .poll(() => read(separator, "margin-inline-end"))
+        .toBe(`-${inline}`);
       // The separator's end edge is its header cell's border edge, within 0.5 px
       const edges = await separator.evaluate((element) => [
         element.getBoundingClientRect().right,
@@ -362,23 +370,25 @@ test.describe("THEME-37", () => {
       element.style.fontSize = "20px";
     });
     for (const cell of [body(page), header(page)])
-      expect(await read(cell, "font-size")).toBe("20px");
+      await expect.poll(() => read(cell, "font-size")).toBe("20px");
   });
   test("no token, the header row's vertical-align top: a header cell is top, as without the stylesheet", async ({
     page,
   }) => {
     await open(page, LIST);
-    expect(
-      await read(header(page), "vertical-align"),
-      "the default differs from top",
-    ).toBe("middle");
+    await expect
+      .poll(
+        () => read(header(page), "vertical-align"),
+        "the default differs from top",
+      )
+      .toBe("middle");
     await page
       .locator("thead tr")
       .first()
       .evaluate((element: HTMLElement) => {
         element.style.verticalAlign = "top";
       });
-    expect(await read(header(page), "vertical-align")).toBe("top");
+    await expect.poll(() => read(header(page), "vertical-align")).toBe("top");
   });
   for (const row of ROWS)
     test(`${row.token} ${row.value}: ${row.property} ${row.expected}`, async ({
@@ -389,12 +399,14 @@ test.describe("THEME-37", () => {
       const measure = (target: Locator) =>
         row.measure ? row.measure(target) : read(target, row.property);
       for (const target of targets)
-        expect(
-          await measure(target),
-          "without the token the value differs, so the row cannot pass on the fallback",
-        ).not.toBe(row.expected);
+        await expect
+          .poll(
+            () => measure(target),
+            "without the token the value differs, so the row cannot pass on the fallback",
+          )
+          .not.toBe(row.expected);
       await define(page, row.token, row.value);
       for (const target of targets)
-        expect(await measure(target)).toBe(row.expected);
+        await expect.poll(() => measure(target)).toBe(row.expected);
     });
 });

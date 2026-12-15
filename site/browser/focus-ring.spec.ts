@@ -204,13 +204,17 @@ async function focusAfterKey(
     if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
     (target as HTMLElement).focus({ preventScroll: true });
   });
-  expect(
-    await element.evaluate(
-      (target: Element) =>
-        document.activeElement === target && target.matches(":focus-visible"),
-    ),
-    "could not check: the element is not focused with :focus-visible",
-  ).toBe(true);
+  await expect
+    .poll(
+      () =>
+        element.evaluate(
+          (target: Element) =>
+            document.activeElement === target &&
+            target.matches(":focus-visible"),
+        ),
+      "could not check: the element is not focused with :focus-visible",
+    )
+    .toBe(true);
 }
 
 // Name's sort button, focused by script after a key press
@@ -261,12 +265,15 @@ const scheme = (value: string) => async (page: Page) => {
   await page.evaluate((name) => {
     document.documentElement.style.colorScheme = name;
   }, value);
-  expect(
-    await page.evaluate(
-      () => getComputedStyle(document.documentElement).colorScheme,
-    ),
-    "could not check: the colour scheme did not apply",
-  ).toBe(value);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => getComputedStyle(document.documentElement).colorScheme,
+        ),
+      "could not check: the colour scheme did not apply",
+    )
+    .toBe(value);
   return computed(page, "CanvasText");
 };
 const VIEWS: View[] = [
@@ -296,18 +303,21 @@ const VIEWS: View[] = [
         document.documentElement.dataset.theme = "dark";
         document.documentElement.style.setProperty("--sdt-focus", "initial");
       });
-      expect(
-        await page.evaluate(() => ({
-          focus: getComputedStyle(document.documentElement)
-            .getPropertyValue("--sdt-focus")
-            .trim(),
-          text: getComputedStyle(document.documentElement)
-            .getPropertyValue("--sdt-text")
-            .trim(),
-          scheme: getComputedStyle(document.documentElement).colorScheme,
-        })),
-        "could not check: the view is not the dark set without --sdt-focus",
-      ).toEqual({ focus: "", text: TEXT_DARK, scheme: "normal" });
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => ({
+              focus: getComputedStyle(document.documentElement)
+                .getPropertyValue("--sdt-focus")
+                .trim(),
+              text: getComputedStyle(document.documentElement)
+                .getPropertyValue("--sdt-text")
+                .trim(),
+              scheme: getComputedStyle(document.documentElement).colorScheme,
+            })),
+          "could not check: the view is not the dark set without --sdt-focus",
+        )
+        .toEqual({ focus: "", text: TEXT_DARK, scheme: "normal" });
       return computed(page, TEXT_DARK);
     },
     dialogs: false,
@@ -442,9 +452,9 @@ test.describe("THEME-70", () => {
         .elementHandle();
       if (grip === null) throw new Error("could not check: no grip");
       await focusAfterKey(page, browserName, grip);
-      expect(await ringFailures(page, "the grip", grip, { colour })).toEqual(
-        [],
-      );
+      await expect
+        .poll(() => ringFailures(page, "the grip", grip, { colour }))
+        .toEqual([]);
     });
 
   // The column chooser in the light view: an entry's grip and the dialog itself, each focused by script after a key
@@ -488,21 +498,24 @@ test.describe("THEME-70", () => {
       const element = await search.elementHandle();
       if (element === null) throw new Error("could not check: no search box");
       // The host's own reset is in force on a search field outside the component (Bootstrap's -2 px)
-      expect(
-        await page.evaluate(() => {
-          const probe = document.createElement("input");
-          probe.type = "search";
-          document.body.append(probe);
-          const offset = getComputedStyle(probe).outlineOffset;
-          probe.remove();
-          return offset;
-        }),
-        "could not check: the host's reset is not the one this row is about",
-      ).toBe(host === "bootstrap" ? "-2px" : "0px");
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const probe = document.createElement("input");
+              probe.type = "search";
+              document.body.append(probe);
+              const offset = getComputedStyle(probe).outlineOffset;
+              probe.remove();
+              return offset;
+            }),
+          "could not check: the host's reset is not the one this row is about",
+        )
+        .toBe(host === "bootstrap" ? "-2px" : "0px");
       await focusAfterKey(page, browserName, element);
-      expect(
-        await element.evaluate((e) => getComputedStyle(e).outlineOffset),
-      ).toBe("1px");
+      await expect
+        .poll(() => element.evaluate((e) => getComputedStyle(e).outlineOffset))
+        .toBe("1px");
     });
 
   // The rule is appended to the site's own stylesheet, which the page loads before the package's (as SEL-14's note
@@ -549,8 +562,12 @@ test.describe("THEME-70", () => {
     // Chromium's emulation forces the colour to the system's highlight (MEASURED, #922), which differs from its text
     // colour there, so the equality tells the two apart
     const highlight = await computed(page, "Highlight");
-    expect(highlight).not.toBe(await computed(page, "CanvasText"));
-    expect(ring.colour).not.toBe(await computed(page, SET_LIGHT));
+    const [text, light] = [
+      await computed(page, "CanvasText"),
+      await computed(page, SET_LIGHT),
+    ];
+    expect(highlight).not.toBe(text);
+    expect(ring.colour).not.toBe(light);
     expect(ring.colour).toBe(highlight);
   });
 });
