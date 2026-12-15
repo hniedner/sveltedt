@@ -1,7 +1,7 @@
 // FILT-69: the open filter dialog lies next to its button where the viewport has room, and centred where it has not or
 // where the browser lacks anchor positioning (spec/table.md section 11), against site/filter-dialog.html under Tailwind 4.
 import { expect, test, type Page } from "./fixture.ts";
-import { edgesShown } from "./reads.ts";
+import { edgesShown, settled } from "./reads.ts";
 
 const VIEWPORTS = [
   { width: 320, height: 700 },
@@ -145,32 +145,50 @@ test.describe("FILT-69", () => {
         ).toBeGreaterThan(0);
       });
 
-      // A re-layout while the centred dialog is open, on a page scrolled down: the dialog stays where it was (Firefox 159
-      // laid it out again shifted by the page's scroll, off the viewport, #1001)
+      // A re-layout while the centred dialog is open, on a page scrolled down and sideways: the dialog stays where it was
+      // (Firefox 159 laid it out again shifted by the scroll of the button's scroll containers, off the viewport, #1001)
       test('?many, the page scrolled, press "Filter Kind", then the page lays out again: centred, whole', async ({
         page,
       }) => {
         await page.goto("/filter-dialog.html?many");
-        // The page's main element grows through the CSSOM, by 300 px at its top and a viewport's height at its bottom,
-        // and the page scrolls down 300 px: the button stays where it was in the viewport while the page is scrolled
-        const scrolled = await page.evaluate(() => {
+        // Through the CSSOM: the page's main element grows by 300 px at its top and 40 px at its start, and by the
+        // viewport's height at its bottom; an empty block twice the viewport's width follows it; the page scrolls by the
+        // growth at the top and start, so the button stays where it was in the viewport while the page is scrolled both
+        // ways
+        await page.evaluate(() => {
           const main = document.querySelector("main");
           if (main === null) throw new Error("could not check: no main");
           main.style.paddingBlock = "300px 100vh";
-          window.scrollTo(0, 300);
-          return window.scrollY;
+          main.style.paddingInlineStart = "40px";
+          const wide = document.createElement("div");
+          wide.style.inlineSize = "200vw";
+          wide.style.blockSize = "1px";
+          document.body.append(wide);
+          window.scrollTo(40, 300);
         });
-        expect(scrolled, "could not check: the page did not scroll").toBe(300);
+        const scroll = () =>
+          page.evaluate(() => [window.scrollX, window.scrollY]);
+        expect(
+          await scroll(),
+          "could not check: the page did not scroll",
+        ).toEqual([40, 300]);
         const before = await openAndMeasure(page, "Kind");
+        expect(
+          await scroll(),
+          "could not check: opening the dialog scrolled the page",
+        ).toEqual([40, 300]);
         expectCentred(before);
         // A text added to the page's heading: the page lays out again; two frames let it paint
-        await page.evaluate(async () => {
+        await page.evaluate(() => {
           const heading = document.querySelector("h1");
           if (heading === null) throw new Error("could not check: no heading");
           heading.append(" (laid out again)");
-          for (let frame = 0; frame < 2; frame++)
-            await new Promise((done) => requestAnimationFrame(done));
         });
+        await settled(page);
+        expect(
+          await scroll(),
+          "could not check: the page's scroll changed",
+        ).toEqual([40, 300]);
         const after = await measure(page, "Kind");
         expectCentred(after);
         expectWhole(after);
