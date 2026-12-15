@@ -260,6 +260,20 @@ async function open(
     );
 }
 
+/** Passes the consumer's next props to the page (window.__table, as the sort and slow pages take them). */
+const setTable = (page: Page, next: object) =>
+  page.evaluate(
+    (props) =>
+      (
+        window as unknown as { __table: { set(next: object): void } }
+      ).__table.set(props),
+    next,
+  );
+
+/** The onsort calls the sort page recorded (window.__sorts). */
+const sorts = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sorts: unknown[] }).__sorts);
+
 // @spec("A11Y-50")
 test("the table, its rows and a cell with its header", async ({
   page,
@@ -303,33 +317,19 @@ test("a sort button, the row count after a sort and the button's sort state", as
     // The press reached the button: the page records the consumer's onsort call (SORT-01). Uncaptured, the press
     // returns once the key is sent, before NVDA has handled it, so the page is polled, as long as a capture waits
     await expect
-      .poll(
-        () =>
-          page.evaluate(
-            () => (window as unknown as { __sorts: unknown[] }).__sorts,
-          ),
-        { timeout: 15_000 },
-      )
+      .poll(() => sorts(page), { timeout: 15_000 })
       .toEqual([[{ id: "code", direction: "asc" }]]);
     // The consumer's answer, as one that sets busy while it fetches: busy first, then the new order and rows. Two
     // calls with a render between them, or the count never leaves the live region. Speech outside an action is never
     // logged, so the answer comes inside one, which waits past Guidepup's 1 s silence cut-off (the answer is spoken
     // during the action, so the 15 s wait for a first phrase does not apply).
     const { spokenPhrase } = await nvda.capture(async () => {
-      await page.evaluate(() =>
-        (
-          window as unknown as { __table: { set(next: object): void } }
-        ).__table.set({ busy: true }),
-      );
+      await setTable(page, { busy: true });
       await expect(page.getByText("25 rows displayed")).toHaveCount(0);
-      await page.evaluate(() =>
-        (
-          window as unknown as { __table: { set(next: object): void } }
-        ).__table.set({
-          sort: [{ id: "code", direction: "asc" }],
-          busy: false,
-        }),
-      );
+      await setTable(page, {
+        sort: [{ id: "code", direction: "asc" }],
+        busy: false,
+      });
       await page.waitForTimeout(2000);
     });
     check(rows, "N6", spokenPhrase);
@@ -475,14 +475,7 @@ test("a slow load: loading, Cancel, the stopped state, Try again and a failed lo
 }, testInfo) => {
   const rows: Rows = { handled: [], skipped: [], front: {} };
   // The consumer's next props and its callback calls, as the slow page takes and records them
-  const set = (next: object) =>
-    page.evaluate(
-      (props) =>
-        (
-          window as unknown as { __table: { set(next: object): void } }
-        ).__table.set(props),
-      next,
-    );
+  const set = (next: object) => setTable(page, next);
   const calls = () =>
     page.evaluate(
       () =>
@@ -693,6 +686,68 @@ test("moving a column: the chooser, a blocked move and two moves later", async (
       .toHaveAttribute("aria-disabled", "true");
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.columns);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
+
+// @spec("A11Y-50")
+test("a second sorted column: its rank, and the lead header's sort state in the table", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  const both = [
+    { id: "code", direction: "asc" },
+    { id: "name", direction: "asc" },
+  ];
+  try {
+    await open(page, nvda, "/sort-plain.html", rows, testInfo);
+    // The consumer's earlier order, sorted by Code; inside a capture, as speech outside an action is never logged, so
+    // its row count cannot reach a later row's capture. No row reads it
+    await nvda.capture(async () => {
+      await setTable(page, { sort: [{ id: "code", direction: "asc" }] });
+      await page.waitForTimeout(2000);
+    });
+    // The skip link, Code, then Name; Shift+Enter in browse mode reaches the page with Shift held (measured in Chrome
+    // and Edge), so it adds Name to the order (SORT-02). Uncaptured, as N6's press, so the page is polled
+    for (let i = 0; i < 3; i++) await nvda.press("Tab");
+    await nvda.press("Shift+Enter", { capture: false });
+    await expect.poll(() => sorts(page), { timeout: 15_000 }).toEqual([both]);
+    // The consumer's answer: the new order. Its speech (the new description, the row count) is no row's
+    await nvda.capture(async () => {
+      await setTable(page, { sort: both });
+      await page.waitForTimeout(2000);
+    });
+    await nvda.perform(NVDAKeyCodeCommands.reportCurrentFocus);
+    check(rows, "N41", await nvda.lastSpokenPhrase());
+    // Only the lead header carries aria-sort (A11Y-03), so the two table rows below hear the page's real state
+    await expect
+      .soft(
+        page.getByRole("columnheader", { name: "Code" }),
+        "N42: Code's header is sorted ascending",
+      )
+      .toHaveAttribute("aria-sort", "ascending");
+    await expect
+      .soft(
+        page.getByRole("columnheader", { name: "Name" }),
+        "N43: Name's header has no aria-sort",
+      )
+      .not.toHaveAttribute("aria-sort");
+    await nvda.perform(NVDAKeyCodeCommands.moveToPreviousColumn);
+    const lead = await nvda.lastSpokenPhrase();
+    // Table navigation reads no description (measured), so "sorted ascending" is aria-sort's, not the description's
+    // "sorted ascending, priority 1"
+    if (check(rows, "N42", lead))
+      expect.soft(lead, 'N42: not "priority"').not.toMatch(words("priority"));
+    await nvda.perform(NVDAKeyCodeCommands.moveToNextColumn);
+    const second = await nvda.lastSpokenPhrase();
+    // N42 heard that table navigation reads aria-sort: a sort word here would be aria-sort on a second header
+    if (check(rows, "N43", second))
+      expect.soft(second, 'N43: not "sorted"').not.toMatch(words("sorted"));
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.rank);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
   }

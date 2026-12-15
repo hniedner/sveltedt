@@ -8,14 +8,14 @@ list (a feature tested in part is listed by hand).
 
 Planned, in this order:
 
-- **Screen-reader runs beyond the first task script** (PRD-A5, [#752], [#753], [#754]): NVDA runs the
-  first part of the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in the Windows workflow
-  (Firefox, until the last milestone before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is not a
-  required check; a filter's alert, status, description and row count, "Clear column filters", a sort's
-  rank and `aria-sort` heard through table navigation are not in the script yet, one filter row (a closed
-  dialog's button heard as collapsed) is not run in any browser while Firefox says "expanded", VoiceOver is not
-  driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
-  and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
+- **Screen-reader runs beyond the first task script** (PRD-A5, [#753], [#754]): NVDA runs the first part of the
+  [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in the Windows workflow (Firefox, until the
+  last milestone before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is not a required check; a
+  filter's alert, status, description and row count, and "Clear column filters" are not in the script yet, one filter
+  row (a closed dialog's button heard as collapsed) is not run in any browser while Firefox says "expanded", VoiceOver
+  is not driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the
+  reader runs and their versions; they are copied by hand, and the check holds their shape, not that they are the run's
+  ([#760]).
 - **Recorded exchanges with four DataTables backends** (PRD-W11; [#248] to [#250], [#252]): the connection helper's
   tests use the answers of one backend, datatables-backend, not recordings of four.
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
@@ -56,7 +56,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#252]: https://github.com/hniedner/sveltedt/issues/252
 [#611]: https://github.com/hniedner/sveltedt/issues/611
 [#645]: https://github.com/hniedner/sveltedt/issues/645
-[#752]: https://github.com/hniedner/sveltedt/issues/752
 [#753]: https://github.com/hniedner/sveltedt/issues/753
 [#754]: https://github.com/hniedner/sveltedt/issues/754
 [#760]: https://github.com/hniedner/sveltedt/issues/760
