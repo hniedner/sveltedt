@@ -4,13 +4,70 @@ import { expect, type Page } from "@playwright/test";
 
 export const POLICY = "default-src 'self'; script-src 'self'; style-src 'self'";
 
+// The strict policy under Trusted Types enforcement (POL-06): only the policy Svelte's client runtime creates
+export const TRUSTED = `${POLICY}; require-trusted-types-for 'script'; trusted-types svelte-trusted-html`;
+
+// Sets TRUSTED on each document response of the page from now on, in place of the server's policy
+export const trusted = (page: Page) =>
+  page.route("**/*", async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "content-security-policy": TRUSTED },
+    });
+  });
+
 // The listener's list (spec conventions), or undefined when the page has none
 export const listOf = (page: Page) =>
   page.evaluate(() => (window as Window & { __csp?: unknown[] }).__csp);
 
-// Opens a page and checks, in order, that its answer carries the strict policy and that the listener's list exists
-export async function open(page: Page, path: string): Promise<void> {
+// Opens a page and checks, in order, that its answer carries the policy (the strict one unless named) and that the
+// listener's list exists
+export async function open(
+  page: Page,
+  path: string,
+  policy = POLICY,
+): Promise<void> {
   const answer = await page.goto(path);
-  expect(answer?.headers()["content-security-policy"]).toBe(POLICY);
+  expect(answer?.headers()["content-security-policy"]).toBe(policy);
   expect(await listOf(page)).toEqual(expect.any(Array));
 }
+
+// POL-05's rows, which POL-06 takes too: the page, what it shows once loaded (its POL-04 row), the step's button and
+// what the page then shows
+export const STEPS: {
+  path: string;
+  loaded: (page: Page) => Promise<void>;
+  step: string;
+  shown: (page: Page) => Promise<void>;
+}[] = [
+  {
+    path: "/",
+    loaded: (page) =>
+      expect(
+        page.getByRole("table").locator("tbody").getByRole("row"),
+      ).toHaveCount(25),
+    step: "Order",
+    shown: async (page) => {
+      await expect(
+        page.getByRole("columnheader", { name: "Order" }),
+      ).toHaveAttribute("aria-sort", "ascending");
+      await expect(
+        page.locator("tbody tr").first().getByRole("cell").first(),
+      ).toHaveText("Order 01");
+    },
+  },
+  {
+    path: "/filter-dialog.html",
+    loaded: (page) => expect(page.getByRole("region").first()).toBeVisible(),
+    step: "Filter Name",
+    // The field is drawn only while the dialog is open, so the read follows what opening drew
+    shown: (page) =>
+      expect(
+        page
+          .getByRole("dialog", { name: "Name filter", exact: true })
+          .getByLabel("Filter Name text"),
+      ).toBeVisible(),
+  },
+];
