@@ -1,9 +1,12 @@
 // DOC-01, DOC-03 and DOC-05 of spec/package.md: each code block that a document marks with
-// `<!-- quick start: <file> -->` equals that file of the consumer project, so the quick start and the guides
+// `<!-- quick start: <file> -->` equals that file of the consumer project (any marker in README.md or a page under docs/
+// counts; the tables name only the blocks that must be present), so the quick start and the guides
 // cannot drift from the project the consumer test runs. DOC-04 and DOC-06: the plain and Bootstrap apps' list page and
 // list equal the quick start's.
 type Rows = readonly (readonly [doc: string, file: string])[];
 
+// The blocks whose removal would gut a page: the README's quick start, the page of each guide that a consumer test runs,
+// and the styling guide's Tailwind block. Every other marker in README.md and docs/ is read from the markers themselves.
 export const DOC_01: Rows = [
   ["README.md", "consumer/src/app.css"],
   ["README.md", "consumer/src/routes/+layout.svelte"],
@@ -14,44 +17,11 @@ export const DOC_01: Rows = [
     "consumer/src/routes/connection/+page.svelte",
   ],
   [
-    "docs/guides/connect-a-server.md",
-    "consumer/src/routes/connection/orders/+server.ts",
-  ],
-  ["docs/guides/connect-a-server.md", "consumer/src/lib/first-page.ts"],
-  [
-    "docs/guides/connect-a-server.md",
-    "consumer/src/routes/first-page/+page.server.ts",
-  ],
-  ["docs/guides/connect-a-server.md", "consumer/src/lib/first-answer.ts"],
-  ["docs/guides/connect-a-server.md", "consumer/src/lib/url-query.ts"],
-  [
-    "docs/guides/connect-a-server.md",
-    "consumer/src/routes/url-query/+page.svelte",
-  ],
-  ["docs/guides/connect-a-server.md", "consumer/src/lib/column-state.ts"],
-  [
-    "docs/guides/connect-a-server.md",
-    "consumer/src/routes/column-state/+page.server.ts",
-  ],
-  [
-    "docs/guides/connect-a-server.md",
-    "consumer/src/routes/column-state/state/+server.ts",
-  ],
-  [
     "docs/guides/cells-and-filters.md",
     "consumer/src/routes/cells/+page.svelte",
   ],
-  [
-    "docs/guides/cells-and-filters.md",
-    "consumer/src/lib/restored-selection.ts",
-  ],
-  ["docs/guides/cells-and-filters.md", "consumer/src/lib/GuardedTable.svelte"],
   ["docs/guides/local-rows.md", "consumer/src/routes/local/+page.svelte"],
   ["docs/guides/own-server.md", "consumer/src/routes/transport/+page.svelte"],
-  [
-    "docs/guides/own-server.md",
-    "consumer/src/routes/transport/orders/+server.ts",
-  ],
   ["docs/styling.md", "consumer/src/app.css"],
 ];
 
@@ -66,7 +36,7 @@ export const DOC_05: Rows = [
   ["docs/styling.md", "consumer/bootstrap/src/routes/+layout.svelte"],
 ];
 
-// One table for the checker: a marker that no row lists for its document is a finding, so the three are read together
+// One table for the checker: the blocks that must be present, the three read together
 export const QUICK_START: Rows = [...DOC_01, ...DOC_03, ...DOC_05];
 
 type Pairs = readonly (readonly [app: string, shown: string])[];
@@ -119,15 +89,24 @@ function blockAt(lines: readonly string[], from: number): string | undefined {
   return lines.slice(open + 1, close).join("\n") + "\n";
 }
 
-/** DOC-01's findings for the given documents' texts, reading each listed file through `read`. */
+/**
+ * DOC-01's findings for the given documents' texts: each marker's file (read through `read`, undefined when it does not
+ * exist) must equal the block after it, and each `required` row must have its marker in its document, which must be
+ * among `docs`.
+ */
 export function quickStart(
   docs: Readonly<Record<string, string>>,
-  read: (file: string) => string,
-  list = QUICK_START,
+  read: (file: string) => string | undefined,
+  required = QUICK_START,
 ): string[] {
-  const findings: string[] = [];
+  const findings = required
+    .map(([doc]) => doc)
+    .filter((doc, i, all) => all.indexOf(doc) === i && !(doc in docs))
+    .map((doc) => `${doc} is missing`);
   for (const [doc, text] of Object.entries(docs)) {
-    const listed = new Set(list.filter(([d]) => d === doc).map(([, f]) => f));
+    const listed = new Set(
+      required.filter(([d]) => d === doc).map(([, f]) => f),
+    );
     const seen = new Set<string>();
     const lines = text.split("\n");
     lines.forEach((line, index) => {
@@ -138,10 +117,9 @@ export function quickStart(
           findings.push(`${at}: the line is not a well-formed marker`);
         return;
       }
-      if (!listed.has(file)) {
-        findings.push(
-          `${at}: the marker names ${file}, which DOC-01, DOC-03 and DOC-05 do not list for ${doc}`,
-        );
+      const expected = read(file);
+      if (expected === undefined) {
+        findings.push(`${at}: the marker names ${file}, which does not exist`);
         return;
       }
       seen.add(file);
@@ -150,7 +128,7 @@ export function quickStart(
         findings.push(
           `${at}: the marker for ${file} is not followed by a code block`,
         );
-      else if (block !== read(file))
+      else if (block !== expected)
         findings.push(`${at}: the block after the marker differs from ${file}`);
     });
     for (const file of listed)
