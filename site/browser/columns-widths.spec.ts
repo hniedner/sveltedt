@@ -6,19 +6,18 @@
 // COL-34, COL-35's press, COL-36's words) follow COL-36's separator row; COL-21's "no Narrower or Wider in the chooser"
 // row is a component row (src/lib/column-chooser.test.ts). The drag of a separator (COL-31, COL-37) is at the end.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { pressDisabled } from "./exempt.ts";
+import { pressDisabled, readOnce } from "./exempt.ts";
 import {
   beginDrag,
   calls,
   centreOf,
   chooser,
-  emitted,
+  expectEmitted,
   gripOf,
   headerOf,
   lineButton,
   openChooser,
   set,
-  settled,
   type Point,
 } from "./columns-page.ts";
 import { settled as frames, openBy, tabKey } from "./reads.ts";
@@ -136,10 +135,14 @@ test.describe("COL-21, each column's separator: its value, its place in the Tab 
               message: `${label}'s separator`,
             })
             .toEqual([]);
-        const dateEnd = endOf(await boxOf(separator(page, "Date")), dir);
-        expect(
-          Math.abs(dateEnd - endOf(await boxOf(table(page)), dir)),
-        ).toBeLessThanOrEqual(1);
+        await expect
+          .poll(async () =>
+            Math.abs(
+              endOf(await boxOf(separator(page, "Date")), dir) -
+                endOf(await boxOf(table(page)), dir),
+            ),
+          )
+          .toBeLessThanOrEqual(1);
       });
 
   // Chrome and Edge 114 to 117, inside the floor, have no `float: inline-end` (PRD-E1) and skip the stylesheet's
@@ -193,7 +196,7 @@ test.describe("COL-22, a key on a separator of a right-to-left table", () => {
       });
       const target = await focusSeparator(page, "Name");
       await target.press(key);
-      expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: next })]);
+      await expectEmitted(page, [stateOf({ ...WIDTHS, name: next })]);
     });
 });
 
@@ -272,7 +275,7 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
     await expect
       .poll(async () => Math.abs((await boxOf(table(page))).width - 440))
       .toBeLessThanOrEqual(1);
-    expect(await region(page).evaluate((el) => el.clientWidth)).toBe(600);
+    await expect(region(page)).toHaveJSProperty("clientWidth", 600);
   });
 
   test("{ name: 50 }: Name 50, Code and Date 150; the long word wraps inside the cell; Name's controls keep 24 by 24 px, apart, in the cell", async ({
@@ -286,7 +289,7 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
       "could not check: the word did not wrap",
     ).toBeGreaterThan(1);
     expect(wrap.within).toBe(true);
-    expect(await cutCells(page)).toBe(0);
+    await expect.poll(() => cutCells(page)).toBe(0);
     await expect.poll(() => nameControlFaults(page)).toEqual([]);
   });
 
@@ -307,10 +310,12 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
       .poll(async () => Math.abs((await boxOf(table(page))).width - 600))
       .toBeLessThanOrEqual(1);
     await frames(page);
-    expect(
-      await region(page).evaluate((el) => el.scrollWidth <= el.clientWidth),
-      "could not check: the region overflows",
-    ).toBe(true);
+    await expect
+      .poll(
+        () => region(page).evaluate((el) => el.scrollWidth <= el.clientWidth),
+        "could not check: the region overflows",
+      )
+      .toBe(true);
     const columns = page.getByRole("button", { name: "Columns", exact: true });
     await columns.focus();
     await expect(
@@ -331,7 +336,7 @@ test.describe("COL-35, a key changes nothing on screen until columnState changes
     await start(page, WIDTHS, "&still");
     const target = await focusSeparator(page, "Name");
     await target.press("ArrowRight");
-    expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: 210 })]);
+    await expectEmitted(page, [stateOf({ ...WIDTHS, name: 210 })]);
     const { onsort, onfilters } = await calls(page);
     expect([onsort, onfilters]).toEqual([[], []]);
     await expect(target).toHaveAttribute("aria-valuenow", "200");
@@ -368,7 +373,7 @@ test.describe("COL-32, a press on Narrower or Wider emits once with the next wid
       await start(page, { ...WIDTHS, name: from });
       await openChooser(page);
       await (await sizeButton(page, name)).click();
-      expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: next })]);
+      await expectEmitted(page, [stateOf({ ...WIDTHS, name: next })]);
     });
   for (const [name, from] of [
     ["Narrower Name", 50],
@@ -383,7 +388,7 @@ test.describe("COL-32, a press on Narrower or Wider emits once with the next wid
       await expect(target).toHaveAttribute("aria-disabled", "true");
       // Playwright treats aria-disabled as not enabled and would wait for ever, but a user's press lands (as COL-10)
       await pressDisabled(target);
-      expect(await settled(page)).toEqual([]);
+      await expectEmitted(page, []);
       await expect(target).toBeFocused();
       await expect(chooser(page)).toBeVisible();
     });
@@ -401,7 +406,7 @@ test.describe("COL-34, a hidden column's width is passed on and used again when 
     await expect(headerOf(page, "Code")).toHaveCount(0);
     await openChooser(page);
     await (await sizeButton(page, "Wider Name")).click();
-    expect(await settled(page)).toEqual([
+    await expectEmitted(page, [
       { hidden: ["code"], widths: { ...WIDTHS, name: 210, code: 300 } },
     ]);
     await set(page, {
@@ -419,7 +424,7 @@ test.describe("COL-35, a press on Wider changes nothing on screen until columnSt
     await start(page, WIDTHS, "&still");
     await openChooser(page);
     await (await sizeButton(page, "Wider Name")).click();
-    expect(await settled(page)).toEqual([stateOf({ ...WIDTHS, name: 210 })]);
+    await expectEmitted(page, [stateOf({ ...WIDTHS, name: 210 })]);
     await expect(separator(page, "Name")).toHaveAttribute(
       "aria-valuenow",
       "200",
@@ -607,8 +612,12 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     test(`${row.title}`, async ({ page }) => {
       await driveRow(page, row);
       const next = row.emits === null ? [] : [nameState(row.emits, row.hidden)];
-      expect(await settled(page)).toEqual(next);
-      if (row.mid === "Escape") expect((await calls(page)).escapes).toBe(0);
+      await expectEmitted(page, next);
+      if (row.mid === "Escape")
+        await expect(readOnce(() => calls(page))).resolves.toHaveProperty(
+          "escapes",
+          0,
+        );
     });
 
   test("a release with no move, focus on Name width: no call", async ({
@@ -621,7 +630,7 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     await page.mouse.down();
     await page.mouse.up();
     await expect(target).toBeFocused();
-    expect(await settled(page)).toEqual([]);
+    await expectEmitted(page, []);
   });
 
   test("Name hidden during its drag, released; then a drag of Code width 60 px towards the end: one call, widths.code 180, on the second release", async ({
@@ -639,13 +648,13 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     await set(page, { columnState: { hidden: ["name"], widths: WIDTHS } });
     await expect(page.getByRole("columnheader")).toHaveCount(2);
     await drag.release();
-    expect(await settled(page), "the first release").toEqual([]);
+    await expectEmitted(page, [], "the first release");
     const code = separator(page, "Code");
     const at = await centreOf(code);
     const next = await beginDrag(page, code);
     await next.moveTo({ x: at.x + 60, y: at.y });
     await next.release();
-    expect(await settled(page)).toEqual([
+    await expectEmitted(page, [
       { hidden: ["name"], widths: { ...WIDTHS, code: 180 } },
     ]);
   });
@@ -682,7 +691,7 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
   }) => {
     const order = ["name", "date", "code"];
     await reorderDuring(page, order, ["Name", "Date", "Code"]);
-    expect(await settled(page)).toEqual([
+    await expectEmitted(page, [
       { hidden: [], order, widths: { ...WIDTHS, name: 260 } },
     ]);
   });
@@ -695,14 +704,14 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
   }) => {
     const order = ["code", "date", "name"];
     const name = await reorderDuring(page, order, ["Code", "Date", "Name"]);
-    expect(await settled(page), "the first release").toEqual([]);
+    await expectEmitted(page, [], "the first release");
     await expect(name).toHaveAttribute("aria-valuenow", "200");
     const code = separator(page, "Code");
     const at = await centreOf(code);
     const next = await beginDrag(page, code);
     await next.moveTo({ x: at.x + 60, y: at.y });
     await next.release();
-    expect(await settled(page)).toEqual([
+    await expectEmitted(page, [
       { hidden: [], order, widths: { ...WIDTHS, code: 180 } },
     ]);
   });
@@ -713,8 +722,11 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     await start(page, WIDTHS, STILL);
     const target = await focusSeparator(page, "Name");
     await target.press("Escape");
-    expect(await settled(page)).toEqual([]);
-    expect((await calls(page)).escapes).toBe(1);
+    await expectEmitted(page, []);
+    await expect(readOnce(() => calls(page))).resolves.toHaveProperty(
+      "escapes",
+      1,
+    );
   });
 
   // Every engine: each separator's touch-action and cursor. The trusted touch drag goes through the Chrome DevTools
@@ -751,8 +763,7 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
       type: "touchEnd",
       touchPoints: [],
     });
-    await expect.poll(() => emitted(page)).toEqual([nameState(260)]);
-    expect(await settled(page)).toEqual([nameState(260)]);
+    await expectEmitted(page, [nameState(260)]);
   });
 });
 
