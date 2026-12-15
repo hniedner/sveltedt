@@ -1451,10 +1451,11 @@ uncaught error, and its "Try again" MUST draw the table again.
 
 ## 3. The README's and the guides' checked parts (DOC)
 
-**DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
-text and whose opening fence is the first non-blank line after the line `<!-- quick start: <file> -->`.
-- Examples (the first table is the real one; the test reads the real documents and files, then runs the canary rows
-  on a planted document `D.md` that lists the file `a.css`):
+**DOC-01** Each marker `<!-- quick start: <file> -->` in `README.md` or in a Markdown page under `docs/` MUST name an
+existing file and be followed by a fenced code block whose text equals the file's text and which is the first non-blank
+line after the marker; and each block the table names MUST be present in its document.
+- Examples (the first table is the real one: the blocks that must be present. The test reads the tracked `README.md` and
+  `docs/` pages and the files, then runs the canary rows on a planted document `D.md` whose required block is `a.css`):
 
   | Document | File |
   |---|---|
@@ -1463,18 +1464,9 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | `README.md` | `consumer/src/routes/+page.svelte` |
   | `README.md` | `consumer/src/lib/orders.ts` |
   | `docs/guides/connect-a-server.md` | `consumer/src/routes/connection/+page.svelte` |
-  | `docs/guides/connect-a-server.md` | `consumer/src/routes/connection/orders/+server.ts` |
-  | `docs/guides/connect-a-server.md` | `consumer/src/lib/first-page.ts` |
-  | `docs/guides/connect-a-server.md` | `consumer/src/routes/first-page/+page.server.ts` |
-| `docs/guides/connect-a-server.md` | `consumer/src/lib/column-state.ts` |
-| `docs/guides/connect-a-server.md` | `consumer/src/routes/column-state/+page.server.ts` |
-| `docs/guides/connect-a-server.md` | `consumer/src/routes/column-state/state/+server.ts` |
   | `docs/guides/cells-and-filters.md` | `consumer/src/routes/cells/+page.svelte` |
-  | `docs/guides/cells-and-filters.md` | `consumer/src/lib/restored-selection.ts` |
-  | `docs/guides/cells-and-filters.md` | `consumer/src/lib/GuardedTable.svelte` |
   | `docs/guides/local-rows.md` | `consumer/src/routes/local/+page.svelte` |
   | `docs/guides/own-server.md` | `consumer/src/routes/transport/+page.svelte` |
-  | `docs/guides/own-server.md` | `consumer/src/routes/transport/orders/+server.ts` |
   | `docs/styling.md` | `consumer/src/app.css` |
 
   | `D.md` | Result |
@@ -1487,18 +1479,23 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
   | a line of prose between the marker and the block | finding: no code block after the marker |
   | the marker, then a fence that is never closed | finding: no code block after the marker |
   | a second marker for `a.css` whose block differs | finding at that marker's line |
-  | a marker for `a.csss`, which the table does not list | finding: the file is not listed for `D.md` |
+  | a marker for `a.csss`, which does not exist | finding: the marker names a file that does not exist |
+  | a document no row names, with a marker whose block differs | finding: the block differs |
+  | a required document that is not among the scanned ones | finding: the document is missing |
   | a second block after `<!-- quick start: a.css  -->` (two spaces before `-->`) | finding: not a well-formed marker |
 
   The marker is an HTML comment, so neither GitHub nor npm shows it. Break that turns it red: one character changed in
   the README's page block.
 - Reason: setup is where adoption fails (PRD-D1); a quick start copied by hand drifts from the project the consumer
   tests run, and a reader then copies code nobody ran. The styling guide's Tailwind block is held too, so the two
-  copies of the import lines cannot part; so are the page and route of the guide "Connect a server", which CON-19
+  copies of the import lines cannot part; so are the page of the guide "Connect a server", which CON-19
   runs, the page of the guide "Rows the application holds", the page of the guide "Cells and filters", which CON-54
-  runs, and the page and route of the server implementer guide, which CON-50 runs.
-- Layer: static check (as `spec/release.md` defines it; the canary rows are its planted canaries, and a missing
-  document or file stops the test with an error).
+  runs, and the page of the server implementer guide, which CON-50 runs. The markers are the rows: a new
+  block in any page is held without a table edit, and a page that no row names is still read. Stated limit: only
+  the table's blocks are held to be present, so a guide that drops a block, or its marker, outside the table leaves the
+  copy unchecked.
+- Layer: static check (as `spec/release.md` defines it; the canary rows are its planted canaries, a required document
+  that is not among the scanned ones is a finding, and so is a marker's missing file).
 - Traces: PRD-D1, PRD-W8, PRD-D6, PRD-D4.
 
 **DOC-02** Every PRD requirement whose priority is must and none of whose statements is named by a test MUST have its
@@ -1551,7 +1548,7 @@ a `- **Priority:**` line of must, should or later.
   | `README.md` | `consumer/plain/src/routes/+layout.svelte` |
   | `docs/styling.md` | `consumer/plain/src/routes/+layout.svelte` |
 
-  DOC-01's and DOC-03's tables are read in one pass: a marker that neither lists for its document is a finding. Break
+  DOC-01's and DOC-03's tables are read in one pass: a block either lists for its document must be present. Break
   that turns it red: one character changed in the README's block of that file.
 - Reason: PRD-D1 holds the import line for an application without Tailwind to the plain app's files, so the line the
   README gives is the one CON-29 runs.
