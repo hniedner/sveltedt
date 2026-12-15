@@ -698,16 +698,6 @@ test("moving a column: the chooser, a blocked move and two moves later", async (
   }
 });
 
-// MEASURE (temporary, #752): where focus is after a step, and the onsort calls, for agreeing the phrases
-const at = (page: Page, step: string) =>
-  page
-    .evaluate(() => {
-      const el = document.activeElement;
-      const sorts = (window as unknown as { __sorts: unknown[] }).__sorts;
-      return `${el?.tagName} ${el?.textContent?.trim().slice(0, 40)} sorts=${JSON.stringify(sorts)}`;
-    })
-    .then((seen) => console.log(`MEASURE ${step}: ${seen}`));
-
 // @spec("A11Y-50")
 test("a second sorted column: its rank, and the lead header's sort state in the table", async ({
   page,
@@ -723,50 +713,62 @@ test("a second sorted column: its rank, and the lead header's sort state in the 
         ).__table.set(props),
       next,
     );
+  const both = [
+    { id: "code", direction: "asc" },
+    { id: "name", direction: "asc" },
+  ];
   try {
     await open(page, nvda, "/sort-plain.html", rows, testInfo);
-    // The consumer's earlier order; no row reads what it says
+    // The consumer's earlier order, sorted by Code; inside a capture, as speech outside an action is never logged, so
+    // its row count cannot reach a later row's capture. No row reads it
     await nvda.capture(async () => {
       await set({ sort: [{ id: "code", direction: "asc" }] });
       await page.waitForTimeout(2000);
     });
+    // The skip link, Code, then Name; Shift+Enter in browse mode reaches the page with Shift held (measured in Chrome
+    // and Edge), so it adds Name to the order (SORT-02). Uncaptured, as N6's press, so the page is polled
     for (let i = 0; i < 3; i++) await nvda.press("Tab");
-    await at(page, "after Tab x3");
     await nvda.press("Shift+Enter", { capture: false });
-    await page.waitForTimeout(3000);
-    await at(page, "after Shift+Enter");
-    // MEASURE: soft, so the rows are heard even if the Shift was dropped
-    expect
-      .soft(
-        await page.evaluate(
-          () => (window as unknown as { __sorts: unknown[] }).__sorts,
-        ),
-        "Shift+Enter added Name",
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => (window as unknown as { __sorts: unknown[] }).__sorts,
+          ),
+        { timeout: 15_000 },
       )
-      .toEqual([
-        [
-          { id: "code", direction: "asc" },
-          { id: "name", direction: "asc" },
-        ],
-      ]);
+      .toEqual([both]);
+    // The consumer's answer: the new order. Its speech (the new description, the row count) is no row's
     await nvda.capture(async () => {
-      await set({
-        sort: [
-          { id: "code", direction: "asc" },
-          { id: "name", direction: "asc" },
-        ],
-      });
+      await set({ sort: both });
       await page.waitForTimeout(2000);
     });
     await nvda.perform(NVDAKeyCodeCommands.reportCurrentFocus);
-    await at(page, "N41");
     check(rows, "N41", await nvda.lastSpokenPhrase());
+    // Only the lead header carries aria-sort (A11Y-03), so the two table rows below hear the page's real state
+    await expect
+      .soft(
+        page.getByRole("columnheader", { name: "Code" }),
+        "N42: Code's header is sorted ascending",
+      )
+      .toHaveAttribute("aria-sort", "ascending");
+    await expect
+      .soft(
+        page.getByRole("columnheader", { name: "Name" }),
+        "N43: Name's header has no aria-sort",
+      )
+      .not.toHaveAttribute("aria-sort");
     await nvda.perform(NVDAKeyCodeCommands.moveToPreviousColumn);
-    await at(page, "N42");
-    check(rows, "N42", await nvda.lastSpokenPhrase());
+    const lead = await nvda.lastSpokenPhrase();
+    // Table navigation reads no description (measured), so "sorted ascending" is aria-sort's, not the description's
+    // "sorted ascending, priority 1"
+    if (check(rows, "N42", lead))
+      expect.soft(lead, 'N42: not "priority"').not.toMatch(words("priority"));
     await nvda.perform(NVDAKeyCodeCommands.moveToNextColumn);
-    await at(page, "N43");
-    check(rows, "N43", await nvda.lastSpokenPhrase());
+    const second = await nvda.lastSpokenPhrase();
+    // N42 heard that table navigation reads aria-sort: a sort word here would be aria-sort on a second header
+    if (check(rows, "N43", second))
+      expect.soft(second, 'N43: not "sorted"').not.toMatch(words("sorted"));
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.rank);
   } finally {
