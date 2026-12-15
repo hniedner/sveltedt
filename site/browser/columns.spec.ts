@@ -2,18 +2,18 @@
 // dialog, and the words of the columns. The dialog is counted by its role and name, never by whether it is visible. The
 // page applies every `oncolumnstate` as an application does, unless `?still` is given, and records each call.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { pressDisabled } from "./exempt.ts";
+import { pressDisabled, readOnce } from "./exempt.ts";
 import {
   box,
   calls,
   chooser,
   columnsButton,
   emitted,
+  expectEmitted,
   openChooser,
   set,
-  settled,
 } from "./columns-page.ts";
-import { openBy, shiftTabKey, tabKey } from "./reads.ts";
+import { settled as frames, openBy, shiftTabKey, tabKey } from "./reads.ts";
 
 const sortButton = (page: Page, label: string) =>
   page.getByRole("button", { name: label, exact: true });
@@ -112,25 +112,23 @@ test.describe("COL-27, the column chooser closes as a filter dialog closes", () 
       then: "press on the text of a body cell",
       steps: (page) =>
         pressOutside(page, page.getByRole("cell", { name: "Item 2" })),
-      // After the engine has moved focus for the press: not in the dialog and not on "Columns"
-      focused: async (page) =>
-        expect(
-          await page.evaluate(
-            () =>
-              new Promise<string>((resolve) =>
-                requestAnimationFrame(() => {
-                  const active = document.activeElement;
-                  resolve(
-                    active?.closest('[role="dialog"]')
-                      ? "in a dialog"
-                      : active?.textContent?.trim() === "Columns"
-                        ? "on Columns"
-                        : "elsewhere",
-                  );
-                }),
-              ),
+      // Two frames after the chooser closed, so a focus the table moved late would be there: not in the dialog and not
+      // on "Columns". Read once: a poll would pass on a focus that passes through the page on its way to "Columns"
+      focused: async (page) => {
+        await frames(page);
+        await expect(
+          readOnce(() =>
+            page.evaluate(() => {
+              const active = document.activeElement;
+              return active?.closest('[role="dialog"]')
+                ? "in a dialog"
+                : active?.textContent?.trim() === "Columns"
+                  ? "on Columns"
+                  : "elsewhere";
+            }),
           ),
-        ).toBe("elsewhere"),
+        ).resolves.toBe("elsewhere");
+      },
     },
     {
       // The last focusable control of the dialog, found as a Tab stop: with every line closed it is "More actions Date"
@@ -264,7 +262,8 @@ test.describe("COL-28, an Escape that closes the column chooser does not reach t
       ).toHaveCount(row.open ? 1 : 0);
       await page.keyboard.press("Escape");
       await expect(chooser(page)).toHaveCount(0);
-      expect(await escapes(page)).toBe(row.counted);
+      await frames(page);
+      await expect(readOnce(() => escapes(page))).resolves.toBe(row.counted);
     });
 });
 
@@ -326,8 +325,7 @@ test.describe("COL-05, a press on a checkbox of the chooser emits oncolumnstate 
       await set(page, { columnState: row.from });
       await openBy(columnsButton(page));
       await box(page, row.press).click();
-      await expect.poll(() => emitted(page)).toEqual([row.next]);
-      expect(await settled(page)).toEqual([row.next]);
+      await expectEmitted(page, [row.next]);
     });
 });
 
@@ -342,7 +340,7 @@ test("COL-06, a press on a checkbox changes nothing on screen until columnState 
   await expect.poll(() => emitted(page)).toHaveLength(1);
   await expect(box(page, "Code")).toBeChecked();
   await expect(page.getByRole("columnheader", { name: /Code/ })).toHaveCount(1);
-  expect(await emitted(page)).toHaveLength(1);
+  await expectEmitted(page, [{ hidden: ["code"] }]);
 });
 
 // @spec("COL-03")
@@ -365,8 +363,7 @@ test("COL-03, the chooser does not let the last shown column be hidden", async (
   await expect(name).toBeChecked();
   // The control: a press on a box of a hidden column does emit, and the list holds that call alone
   await box(page, "Code").click();
-  await expect.poll(() => emitted(page)).toEqual([{ hidden: ["date"] }]);
-  expect(await settled(page)).toEqual([{ hidden: ["date"] }]);
+  await expectEmitted(page, [{ hidden: ["date"] }]);
 });
 
 // @spec("COL-23")
