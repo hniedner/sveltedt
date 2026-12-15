@@ -161,7 +161,8 @@ export async function walk(
     } else left = entered;
     if (!left) {
       await page.keyboard.press(tab);
-      // The next stop is read after the focus change and its style have settled
+      // The next stop is read after the focus change and its style have settled (two frames: not for a page whose
+      // clock is paused, where none comes; forced.ts's tabTo polls for the focus change instead)
       await settled(page);
     }
   }

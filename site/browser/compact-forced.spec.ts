@@ -13,7 +13,8 @@ import {
   style,
   type Clip,
 } from "./forced.ts";
-import { tabKey } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { settled, tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
 import { compact, compactOn } from "./view-checks.ts";
 
@@ -189,12 +190,11 @@ test.describe("THEME-45: in the compact view under forced colours the marks insi
       const brokenAsc = await broken(clip, "-3px");
       await press("desc");
       // A box that moved would make ascending and descending differ without the mark
-      await expect
-        .poll(
-          () => clipOf(page, mark, 8),
-          "could not check: the mark moved between ascending and descending",
-        )
-        .toEqual(clip);
+      await settled(page);
+      await expect(
+        readOnce(() => clipOf(page, mark, 8)),
+        "could not check: the mark moved between ascending and descending",
+      ).resolves.toEqual(clip);
       // Shots are taken once, after the direction is awaited: a buffer is a made artefact, not a state to poll
       const desc = await shot(page, clip);
       expect(asc.equals(desc), "ascending and descending look the same").toBe(

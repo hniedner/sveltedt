@@ -170,8 +170,14 @@ export async function tabTo(
     await page.keyboard.press(key);
     // Focus has moved before the new stop is read (no frames: the page clock is paused in some rows)
     await expect
-      .poll(() => page.evaluate((from) => document.activeElement !== from, was))
+      .poll(
+        () => page.evaluate((from) => document.activeElement !== from, was),
+        {
+          message: `could not check: Tab did not move focus on the way to ${named}`,
+        },
+      )
       .toBe(true);
+    await was.dispose();
     const handle = (
       await page.evaluateHandle(() => document.activeElement)
     ).asElement();

@@ -362,12 +362,10 @@ export function forcedChecks({
       : {};
     await style(element, { ...SHADOW_ONLY, ...kept });
     if (clip)
-      await expect
-        .poll(
-          () => clipOf(page, element),
-          `could not check: ${name}'s planted break moved its box`,
-        )
-        .toEqual(clip);
+      await expect(
+        readOnce(() => clipOf(page, element)),
+        `could not check: ${name}'s planted break moved its box`,
+      ).resolves.toEqual(clip);
     await shots(
       true,
       await drawn(page, element),
@@ -415,12 +413,10 @@ export function forcedChecks({
       await enter();
       await element.evaluate((el) => (el as HTMLElement).blur());
       await page.mouse.move(0, 0);
-      await expect
-        .poll(
-          () => clipOf(page, element),
-          `could not check: ${name} moved when ${state}`,
-        )
-        .toEqual(clip);
+      await expect(
+        readOnce(() => clipOf(page, element)),
+        `could not check: ${name} moved when ${state}`,
+      ).resolves.toEqual(clip);
       const real: [string, Buffer] = [state, await shot(page, clip)];
       if (!planted) {
         all.push({ real });
