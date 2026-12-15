@@ -19,8 +19,9 @@ person follows the same rows by hand after the 1.0 release (PRD-A5).
   requires ("button", "row 1", "current page"). NVDA's words in N1 to N3 were heard in the spike runs of decisions 009
   and 010; those of N4 to N11 are first heard by the Windows workflow's first run, those of N12 to N19 in its runs
   48436858650 and 48437625328 in all three browsers, and those of N22 to N27 in its runs 49425491844 and 49428999422, of
-  N28 and N29 in its run 49442413966 and of N30 to N34 in its run 49450861721 in Chrome and Edge; a first hearing fixes a
-  word NVDA says differently for the same role or state. A newer NVDA that rewords one of its own words changes that phrase here; that is not a defect.
+  N28 and N29 in its run 49442413966 and of N30 to N34 in its run 49450861721 in Chrome and Edge; a first hearing fixes
+  a word NVDA says differently for the same role or state. A newer NVDA that rewords one of its own words changes that
+  phrase here; that is not a defect.
 - **Mark** is empty, or `not run: #N` when the reader says the phrase wrongly or not at all. Such a row keeps its
   expected phrase, the test skips its check, and issue #N holds the fault. A phrase is never changed to match what a
   reader said wrongly.
