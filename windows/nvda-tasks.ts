@@ -697,3 +697,79 @@ test("moving a column: the chooser, a blocked move and two moves later", async (
     await keepLog(nvda, browser, testInfo, rows);
   }
 });
+
+// MEASURE (temporary, #752): where focus is after a step, and the onsort calls, for agreeing the phrases
+const at = (page: Page, step: string) =>
+  page
+    .evaluate(() => {
+      const el = document.activeElement;
+      const sorts = (window as unknown as { __sorts: unknown[] }).__sorts;
+      return `${el?.tagName} ${el?.textContent?.trim().slice(0, 40)} sorts=${JSON.stringify(sorts)}`;
+    })
+    .then((seen) => console.log(`MEASURE ${step}: ${seen}`));
+
+// @spec("A11Y-50")
+test("a second sorted column: its rank, and the lead header's sort state in the table", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  const set = (next: object) =>
+    page.evaluate(
+      (props) =>
+        (
+          window as unknown as { __table: { set(next: object): void } }
+        ).__table.set(props),
+      next,
+    );
+  try {
+    await open(page, nvda, "/sort-plain.html", rows, testInfo);
+    // The consumer's earlier order; no row reads what it says
+    await nvda.capture(async () => {
+      await set({ sort: [{ id: "code", direction: "asc" }] });
+      await page.waitForTimeout(2000);
+    });
+    for (let i = 0; i < 3; i++) await nvda.press("Tab");
+    await at(page, "after Tab x3");
+    await nvda.press("Shift+Enter", { capture: false });
+    await page.waitForTimeout(3000);
+    await at(page, "after Shift+Enter");
+    // MEASURE: soft, so the rows are heard even if the Shift was dropped
+    expect
+      .soft(
+        await page.evaluate(
+          () => (window as unknown as { __sorts: unknown[] }).__sorts,
+        ),
+        "Shift+Enter added Name",
+      )
+      .toEqual([
+        [
+          { id: "code", direction: "asc" },
+          { id: "name", direction: "asc" },
+        ],
+      ]);
+    await nvda.capture(async () => {
+      await set({
+        sort: [
+          { id: "code", direction: "asc" },
+          { id: "name", direction: "asc" },
+        ],
+      });
+      await page.waitForTimeout(2000);
+    });
+    await nvda.perform(NVDAKeyCodeCommands.reportCurrentFocus);
+    await at(page, "N41");
+    check(rows, "N41", await nvda.lastSpokenPhrase());
+    await nvda.perform(NVDAKeyCodeCommands.moveToPreviousColumn);
+    await at(page, "N42");
+    check(rows, "N42", await nvda.lastSpokenPhrase());
+    await nvda.perform(NVDAKeyCodeCommands.moveToNextColumn);
+    await at(page, "N43");
+    check(rows, "N43", await nvda.lastSpokenPhrase());
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.rank);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
