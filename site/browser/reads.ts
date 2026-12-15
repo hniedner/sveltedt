@@ -1,6 +1,6 @@
 // What the real-browser specs share: the key that moves focus on, A11Y-16's read, the axe run, the focus ring's read,
-// the check that no token is defined, the wait for two frames, a paste, the dialog edge check and a press on a box's
-// label.
+// the check that no token is defined, the wait for two frames, a paste, the dialog edge check, a press on a box's
+// label and a dialog opened by its trigger.
 import { writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import {
@@ -290,4 +290,19 @@ export async function pressLabel(
   if (shift) await page.keyboard.down("Shift");
   await page.mouse.click(point.x, point.y);
   if (shift) await page.keyboard.up("Shift");
+}
+
+// A press on a dialog's trigger (a filter button, "Columns"), and the dialog it opened, once the dialog's own focus is
+// on a field in it (FILT-12, COL-26). That focus comes with the dialog's `toggle`, which Chromium sends as late as the
+// next frame; a press before then can land outside the still-opening dialog and close it (#954). A shown dialog is not
+// enough to wait for. The dialog returned does not depend on focus, which a later press may move: it is the open
+// dialog, the one open popover (opening an auto popover closes the others)
+export async function openBy(trigger: Locator): Promise<Locator> {
+  const page = trigger.page();
+  await trigger.click();
+  await expect(
+    page.locator(":popover-open:has(input:focus)"),
+    `could not check: ${String(trigger)} opened no dialog with focus on a field`,
+  ).toHaveCount(1);
+  return page.getByRole("dialog").and(page.locator(":popover-open"));
 }

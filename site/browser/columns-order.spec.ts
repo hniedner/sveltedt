@@ -18,7 +18,7 @@ import {
   set,
   settled,
 } from "./columns-page.ts";
-import { settled as frames, watchAdditions } from "./reads.ts";
+import { settled as frames, openBy, watchAdditions } from "./reads.ts";
 
 const START = new Date("2026-01-01T00:00:00Z");
 const move = (page: Page, name: string) =>
@@ -159,11 +159,7 @@ test.describe("COL-08, a press on a move button emits oncolumnstate once with th
     }) => {
       await page.goto("/columns.html");
       if (row.from) await set(page, { columnState: row.from });
-      await columnsButton(page).click();
-      await expect(
-        chooser(page),
-        "could not check: the chooser is not open",
-      ).toHaveCount(1);
+      await openBy(columnsButton(page));
       await (await lineButton(page, row.press)).click();
       await expectEmittedOnce(page, row.next);
     });
@@ -197,11 +193,7 @@ test.describe("COL-08, a press on a move button emits oncolumnstate once with th
     page,
   }) => {
     await page.goto("/columns.html");
-    await columnsButton(page).click();
-    await expect(
-      chooser(page),
-      "could not check: the chooser is not open",
-    ).toHaveCount(1);
+    await openBy(columnsButton(page));
     await eachLine(page, ["Name", "Code", "Date"], async (label) => {
       const id = await more(page, label).getAttribute("aria-controls");
       const names = await page
@@ -227,7 +219,7 @@ test.describe("COL-10, the first column's Move to start and Move earlier and the
     page,
   }) => {
     await page.goto("/columns.html");
-    await columnsButton(page).click();
+    await openBy(columnsButton(page));
     for (const name of disabled)
       await expect(await lineButton(page, name)).toHaveAttribute(
         "aria-disabled",
@@ -600,9 +592,10 @@ test.describe("COL-30, every fixed word of the column order comes from a prop wi
     page,
   }) => {
     await page.goto("/columns.html?words");
-    await page.getByRole("button", { name: "Spalten", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Spalten", exact: true });
-    await expect(dialog).toHaveCount(1);
+    const dialog = await openBy(
+      page.getByRole("button", { name: "Spalten", exact: true }),
+    );
+    await expect(dialog).toHaveAccessibleName("Spalten");
     const named = (name: string) =>
       dialog.getByRole("button", { name, exact: true });
     for (const label of ["Name", "Code", "Date"]) {
@@ -626,9 +619,10 @@ test.describe("COL-30, every fixed word of the column order comes from a prop wi
 
   test("columnMoved: the announcement, in German", async ({ page }) => {
     await page.goto("/columns.html?words");
-    await page.getByRole("button", { name: "Spalten", exact: true }).click();
-    await page
-      .getByRole("dialog", { name: "Spalten", exact: true })
+    const dialog = await openBy(
+      page.getByRole("button", { name: "Spalten", exact: true }),
+    );
+    await dialog
       .getByRole("button", { name: "Nach hinten Name", exact: true })
       .click();
     await expect(status(page)).toContainText(
@@ -640,7 +634,7 @@ test.describe("COL-30, every fixed word of the column order comes from a prop wi
   // The count 1000 goes through columnMoved's `count`, written by the default with the English grouping
   const thousand = async (page: Page) => {
     await page.goto("/columns.html?many");
-    await columnsButton(page).click();
+    await openBy(columnsButton(page));
     await expect(
       chooser(page).getByRole("checkbox"),
       "could not check: the page does not hold 1000 columns",
