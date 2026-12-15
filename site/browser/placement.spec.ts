@@ -1,7 +1,7 @@
 // FILT-69: the open filter dialog lies next to its button where the viewport has room, and centred where it has not or
 // where the browser lacks anchor positioning (spec/table.md section 11), against site/filter-dialog.html under Tailwind 4.
 import { expect, test, type Page } from "./fixture.ts";
-import { edgesShown } from "./reads.ts";
+import { edgesShown, settled } from "./reads.ts";
 
 const VIEWPORTS = [
   { width: 320, height: 700 },
@@ -9,7 +9,7 @@ const VIEWPORTS = [
 ];
 const TOLERANCE = 1;
 
-// The button and the open dialog's boxes, and the viewport's size without scrollbars, read in one turn
+// Presses "Filter <column>" and measures the dialog it opens
 async function openAndMeasure(page: Page, column: string) {
   await page
     .getByRole("button", { name: `Filter ${column}`, exact: true })
@@ -19,6 +19,15 @@ async function openAndMeasure(page: Page, column: string) {
     exact: true,
   });
   await expect(dialog).toBeVisible();
+  return measure(page, column);
+}
+
+// The button and the open dialog's boxes, and the viewport's size without scrollbars, read in one turn
+async function measure(page: Page, column: string) {
+  const dialog = page.getByRole("dialog", {
+    name: `${column} filter`,
+    exact: true,
+  });
   const measured = await page.evaluate((name) => {
     const rect = (element: Element | null) => {
       if (element === null) throw new Error("could not check: no such element");
@@ -134,6 +143,52 @@ test.describe("FILT-69", () => {
           }),
           "the dialog does not scroll",
         ).toBeGreaterThan(0);
+      });
+
+      // A re-layout while the centred dialog is open, on a page scrolled down and sideways: the dialog stays where it was
+      // (Firefox 159 laid it out again shifted by the scroll of the button's scroll containers, off the viewport, #1001)
+      test('?many, the page scrolled, press "Filter Kind", then the page lays out again: centred, whole', async ({
+        page,
+      }) => {
+        await page.goto("/filter-dialog.html?many");
+        // Through the CSSOM: the page's main element grows by 300 px at its top and 40 px at its start, and by the
+        // viewport's height at its bottom; an empty block twice the viewport's width follows it; the page scrolls by the
+        // growth at the top and start, so the button stays where it was in the viewport while the page is scrolled both
+        // ways
+        await page.evaluate(() => {
+          const main = document.querySelector("main");
+          if (main === null) throw new Error("could not check: no main");
+          main.style.paddingBlock = "300px 100vh";
+          main.style.paddingInlineStart = "40px";
+          const wide = document.createElement("div");
+          wide.style.inlineSize = "200vw";
+          wide.style.blockSize = "1px";
+          document.body.append(wide);
+          window.scrollTo(40, 300);
+        });
+        const scroll = () =>
+          page.evaluate(() => [window.scrollX, window.scrollY]);
+        await expect
+          .poll(scroll, "could not check: the page did not scroll")
+          .toEqual([40, 300]);
+        const before = await openAndMeasure(page, "Kind");
+        await expect
+          .poll(scroll, "could not check: opening the dialog scrolled the page")
+          .toEqual([40, 300]);
+        expectCentred(before);
+        // A text added to the page's heading: the page lays out again; two frames let it paint
+        await page.evaluate(() => {
+          const heading = document.querySelector("h1");
+          if (heading === null) throw new Error("could not check: no heading");
+          heading.append(" (laid out again)");
+        });
+        await settled(page);
+        await expect
+          .poll(scroll, "could not check: the page's scroll changed")
+          .toEqual([40, 300]);
+        const after = await measure(page, "Kind");
+        expectCentred(after);
+        expectWhole(after);
       });
 
       test('the stylesheet\'s @supports rule deleted, press "Filter Kind": centred, whole', async ({
