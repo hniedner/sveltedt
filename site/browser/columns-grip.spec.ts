@@ -8,11 +8,10 @@ import {
   calls,
   centreOf,
   columnsButton,
-  emitted,
+  expectEmitted,
   gripOf,
   headerOf,
   set,
-  settled,
 } from "./columns-page.ts";
 import {
   computed,
@@ -22,6 +21,7 @@ import {
   MUTED,
   setMutedAndBorder,
 } from "./colours.ts";
+import { readOnce } from "./exempt.ts";
 import {
   canHover,
   settled as frames,
@@ -38,8 +38,7 @@ const dateCell = (page: Page) =>
 
 // Nothing but `oncolumnstate` was called, once, with `next`; a later frame brings no second call
 async function expectEmittedOnce(page: Page, next: object) {
-  await expect.poll(() => emitted(page)).toEqual([next]);
-  expect(await settled(page)).toEqual([next]);
+  await expectEmitted(page, [next]);
   const { onsort, onfilters, resets } = await calls(page);
   expect({ onsort, onfilters, resets }).toEqual({
     onsort: [],
@@ -48,9 +47,8 @@ async function expectEmittedOnce(page: Page, next: object) {
   });
 }
 // A frame after the row's last step, so a call that comes late would be there too
-async function expectNoEmit(page: Page) {
-  expect(await settled(page)).toEqual([]);
-}
+const expectNoEmit = (page: Page, message?: string) =>
+  expectEmitted(page, [], message);
 // The page has its three headers, so a row that finds no grip fails on the grip and not on the page
 async function start(page: Page, query = "") {
   await page.goto(`/columns.html${query}`);
@@ -187,17 +185,22 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
     await start(page);
     const grip = gripOf(page, "Name");
     await expect(grip).toHaveCount(1);
-    expect(
-      await grip.evaluate((el) => {
-        const mark = getComputedStyle(el, "::before");
-        return {
-          border:
-            mark.borderInlineStartStyle !== "none" &&
-            parseFloat(mark.borderInlineStartWidth) > 0,
-          images: [getComputedStyle(el).backgroundImage, mark.backgroundImage],
-        };
-      }),
-    ).toEqual({ border: true, images: ["none", "none"] });
+    await expect
+      .poll(() =>
+        grip.evaluate((el) => {
+          const mark = getComputedStyle(el, "::before");
+          return {
+            border:
+              mark.borderInlineStartStyle !== "none" &&
+              parseFloat(mark.borderInlineStartWidth) > 0,
+            images: [
+              getComputedStyle(el).backgroundImage,
+              mark.backgroundImage,
+            ],
+          };
+        }),
+      )
+      .toEqual({ border: true, images: ["none", "none"] });
     if (testInfo.project.name !== "chromium") return;
     await page.emulateMedia({ forcedColors: "active" });
     await expect(
@@ -258,19 +261,21 @@ test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, unti
       await page.mouse.move(0, 0);
       const edge = await computed(page, EDGE);
       await expectMuted(page, "Name", edge);
-      expect(
-        contrast(edge, await headerBackground(headerOf(page, "Name"))),
-      ).toBeGreaterThanOrEqual(3);
+      await expect
+        .poll(async () =>
+          contrast(edge, await headerBackground(headerOf(page, "Name"))),
+        )
+        .toBeGreaterThanOrEqual(3);
     });
 
   test("the pointer over Name's label: Name's grip is full, Code's muted", async ({
     page,
   }) => {
     await start(page);
-    expect(
-      await canHover(page),
+    await expect(
+      canHover(page),
       "could not check: the device cannot hover",
-    ).toBe(true);
+    ).resolves.toBe(true);
     await headerOf(page, "Name").getByRole("button").first().hover();
     await expectFull(page, "Name");
     await expectMuted(page, "Code", await computed(page, EDGE));
@@ -304,10 +309,10 @@ test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, unti
       page,
     }) => {
       await start(page);
-      expect(
-        await canHover(page),
+      await expect(
+        canHover(page),
         "could not check: the device can hover",
-      ).toBe(false);
+      ).resolves.toBe(false);
       await headerOf(page, "Name").getByRole("button").first().hover();
       await expectMuted(page, "Name", await computed(page, EDGE));
     });
@@ -316,10 +321,10 @@ test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, unti
       page,
     }) => {
       await start(page);
-      expect(
-        await canHover(page),
+      await expect(
+        canHover(page),
         "could not check: the device can hover",
-      ).toBe(false);
+      ).resolves.toBe(false);
       const drag = await beginDrag(page, gripOf(page, "Name"));
       await drag.moveTo(await centreOf(headerOf(page, "Date")));
       await expectFull(page, "Name");
@@ -405,8 +410,8 @@ test.describe("COL-14, a drop of a grip emits oncolumnstate once, on the release
           row.over === "cell" ? dateCell(page) : headerOf(page, row.to),
         ),
       );
-      // No callback before the release, read just before it
-      expect((await calls(page)).oncolumnstate).toEqual([]);
+      // No callback before the release, read a frame after the last move
+      await expectNoEmit(page, "no call before the release");
       await drag.release();
       await expectEmittedOnce(page, row.next);
     });
@@ -446,12 +451,15 @@ test.describe("COL-14, a drop of a grip emits oncolumnstate once, on the release
       y: table.y + table.height + 40,
     });
     await drag.release();
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { __upAt?: string }).__upAt,
-      ),
-      "the release below the table is the grip's",
-    ).toBe("a grip");
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => (window as unknown as { __upAt?: string }).__upAt,
+          ),
+        { message: "the release below the table is the grip's" },
+      )
+      .toBe("a grip");
     const date = await centreOf(headerOf(page, "Date"));
     await page.mouse.move(date.x, date.y, { steps: 5 });
     await page.mouse.down();
@@ -503,14 +511,18 @@ test.describe("COL-15, a press on a header cell anywhere but its grip keeps its 
   }) => {
     await start(page);
     const code = await centreOf(headerOf(page, "Code"));
-    expect(
-      await page.evaluate(
-        ({ x, y }) =>
-          document.elementFromPoint(x, y)?.closest("[data-sdt-grip]") == null,
-        code,
-      ),
-      "could not check: the press point is on Code's grip",
-    ).toBe(true);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            ({ x, y }) =>
+              document.elementFromPoint(x, y)?.closest("[data-sdt-grip]") ==
+              null,
+            code,
+          ),
+        { message: "could not check: the press point is on Code's grip" },
+      )
+      .toBe(true);
     await page.mouse.move(code.x, code.y);
     await page.mouse.down();
     const date = await centreOf(headerOf(page, "Date"));
@@ -532,7 +544,10 @@ test.describe("COL-16, Escape during a drag ends it and does not reach the appli
     await page.keyboard.press("Escape");
     await drag.release();
     await expectNoEmit(page);
-    expect((await calls(page)).escapes).toBe(0);
+    await expect(readOnce(() => calls(page))).resolves.toHaveProperty(
+      "escapes",
+      0,
+    );
   });
 
   test("as the row above, a listener on the element around the table: no call, no Escape counted", async ({
@@ -552,11 +567,13 @@ test.describe("COL-16, Escape during a drag ends it and does not reach the appli
     await page.keyboard.press("Escape");
     await drag.release();
     await expectNoEmit(page);
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { __around?: number }).__around ?? 0,
+    await expect(
+      readOnce(() =>
+        page.evaluate(
+          () => (window as unknown as { __around?: number }).__around ?? 0,
+        ),
       ),
-    ).toBe(0);
+    ).resolves.toBe(0);
   });
 
   test('Escape with focus on "Code", no drag: no call, one Escape counted', async ({
@@ -569,7 +586,10 @@ test.describe("COL-16, Escape during a drag ends it and does not reach the appli
     ).toBeFocused();
     await page.keyboard.press("Escape");
     await expectNoEmit(page);
-    expect((await calls(page)).escapes).toBe(1);
+    await expect(readOnce(() => calls(page))).resolves.toHaveProperty(
+      "escapes",
+      1,
+    );
   });
 
   test("a press on Name's grip released with no move leaves focus on it; Escape: no call, one Escape counted", async ({
@@ -583,7 +603,10 @@ test.describe("COL-16, Escape during a drag ends it and does not reach the appli
     await expect(gripOf(page, "Name")).toBeFocused();
     await page.keyboard.press("Escape");
     await expectNoEmit(page);
-    expect((await calls(page)).escapes).toBe(1);
+    await expect(readOnce(() => calls(page))).resolves.toHaveProperty(
+      "escapes",
+      1,
+    );
   });
 });
 
@@ -677,7 +700,7 @@ test.describe("COL-18, a drop is announced once as a move", () => {
       await drag.release();
       await expect(region).toContainText(row.words);
       await frames(page);
-      expect(await seen.added()).toBe(1);
+      await expect(readOnce(() => seen.added())).resolves.toBe(1);
     });
 });
 
@@ -692,12 +715,10 @@ test.describe("COL-19, the grip takes touch drags for itself and a touch drag em
   }, testInfo) => {
     await start(page);
     for (const label of LABELS)
-      expect(
-        await gripOf(page, label).evaluate(
-          (el) => getComputedStyle(el).touchAction,
-        ),
-        `${label}'s grip`,
-      ).toBe("none");
+      await expect(gripOf(page, label), `${label}'s grip`).toHaveCSS(
+        "touch-action",
+        "none",
+      );
     if (testInfo.project.name !== "chromium") return;
     const from = await centreOf(gripOf(page, "Name"));
     const to = await centreOf(headerOf(page, "Date"));
