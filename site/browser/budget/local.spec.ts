@@ -14,6 +14,7 @@ import {
 } from "@playwright/test";
 import { syntheticRows } from "../../src/dataset.ts";
 import { open } from "../csp.ts";
+import { openBy } from "../reads.ts";
 import { LOCAL_BUDGETS, LOCAL_TARGETS, SVELTE } from "./budgets.ts";
 import { RUNS, idle, median, report } from "./harness.ts";
 
@@ -270,13 +271,13 @@ async function filters(
   const runs: Press[] = [];
   for (let at = 0; at < RUNS; at++) {
     await loaded(page, url, want.count);
-    await page
-      .getByRole("button", { name: "Filter Department", exact: true })
-      .click();
-    const option = page
-      .getByRole("dialog", { name: "Department filter", exact: true })
-      .getByRole("checkbox", { name: DEPARTMENT, exact: true });
-    await expect(option).toBeVisible();
+    const dialog = await openBy(
+      page.getByRole("button", { name: "Filter Department", exact: true }),
+    );
+    const option = dialog.getByRole("checkbox", {
+      name: DEPARTMENT,
+      exact: true,
+    });
     const run = await press(page, () => option.click(), 1);
     const where = `run ${String(at)}: ${JSON.stringify({ ...run, names: [], departments: run.departments.slice(0, 5) })}`;
     checkParts(run, where);
