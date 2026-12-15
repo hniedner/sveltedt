@@ -3,7 +3,7 @@
 // `@coding_doc/sveltedt/local`, with no data request.
 import { expect, test, type Page } from "./fixture.ts";
 import { listOf, open } from "./csp.ts";
-import { axeClean } from "./reads.ts";
+import { axeClean, openBy } from "./reads.ts";
 
 const names = (numbers: number[]) => numbers.map((n) => `Item ${n}`);
 const FIRST_PAGE = names([1, 8, 15, 22, 4, 11, 18, 25, 7, 14]);
@@ -101,9 +101,9 @@ test("LPAGE-04: the (empty) option of the Region filter shows only the items wit
   page,
 }) => {
   await open(page, "/local.html");
-  await page
-    .getByRole("button", { name: "Filter Region", exact: true })
-    .click();
+  await openBy(
+    page.getByRole("button", { name: "Filter Region", exact: true }),
+  );
   await page
     .getByRole("dialog", { name: "Region filter", exact: true })
     .getByRole("checkbox", { name: "(empty)", exact: true })
@@ -225,7 +225,7 @@ test("LPAGE-07: the column chooser hides and shows Name, and the rows keep their
   const dialog = page.getByRole("dialog", { name: "Columns", exact: true });
   // Presses "Columns", the box "Name" and Escape, and waits for the chooser to close
   const toggleName = async () => {
-    await columns.click();
+    await openBy(columns);
     await dialog.getByRole("checkbox", { name: "Name", exact: true }).click();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
