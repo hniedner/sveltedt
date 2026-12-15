@@ -1354,8 +1354,9 @@ to the `table` element without scrolling, as A11Y-28 of `spec/table.md` states.
   was the removal of `untrack(ending)` in `src/lib/view.svelte.ts`, a call #616 removed: all nine rows failed
   (MEASURED 2026-12-06, #589).
 - Reason: the hand-off depends on the order in which Svelte runs its effects, which changed between 5.57.1 and 5.59.2
-  and may change again between the peer floor and a later Svelte. The test site and its A11Y-28 rows run only the root's pinned Svelte; the consumer runs the floor
-  (CON-16), so only here does a consumer on the floor keep its focus tested (PRD-K2, PRD-B23).
+  and may change again between the peer floor and a later Svelte. The test site and its A11Y-28 rows run only the
+  root's pinned Svelte; the consumer runs the floor (CON-16), so only here does a consumer on the floor keep its focus
+  tested (PRD-K2, PRD-B23).
 - Layer: consumer browser.
 - Traces: PRD-K2, PRD-B23.
 
