@@ -439,14 +439,15 @@ function expectClear(found: Clipping, dialogOpen = false): void {
 }
 
 // One text filter on Name and one option of Code's categorical filter, applied through their dialogs, so the badges
-// show for parts (c) and (d)
+// show for parts (c) and (d). Each dialog is pressed in only once open (openDialog): a press while it still opens can
+// miss it and close it (#954)
 async function withBadges(page: Page): Promise<void> {
-  await trigger(page, "Filter Name").click();
+  await openDialog(page, "Filter Name");
   await page.getByLabel("Filter Name text").fill("a");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await trigger(page, "Filter Code").click();
-  await page.getByRole("dialog").getByRole("checkbox", { name: "K-1" }).check();
+  const code = await openDialog(page, "Filter Code");
+  await code.getByRole("checkbox", { name: "K-1" }).check();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const badges = page.getByRole("button", { name: /^Clear filter / });
