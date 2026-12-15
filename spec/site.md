@@ -435,6 +435,33 @@ row's step, once the page shows what that row names in its last column.
 - Layer: real browser.
 - Traces: PRD-S1, PRD-W4.
 
+**POL-06** Under Trusted Types enforcement, the pages and steps below MUST raise no policy violation, and the
+browser MUST enforce it on each of them.
+- Examples (the test sets, on each page's document response, the strict policy followed by
+  `require-trusted-types-for 'script'; trusted-types svelte-trusted-html`, the name of the policy Svelte's client
+  runtime creates as it loads; it runs every row in each engine, in POL-04's order of reads, then, for a step row,
+  POL-05's; once the list holds 0 entries, the test writes a plain string to an HTML sink of the page, and the list
+  then holds exactly one entry, `require-trusted-types-for`):
+
+  | Page | Step | The page shows |
+  |---|---|---|
+  | `index.html` (`GET /`), the site's own bundle | none | its POL-04 row |
+  | `gallery/plain.html`, a gallery example (the gallery's bundle) | none | its POL-04 row |
+  | `index.html` | POL-05's sort row | that row's last column |
+  | `filter-dialog.html` | POL-05's dialog row | that row's last column |
+
+  One row per Svelte bundle (the documentation pages load none): Svelte sends every template's HTML through the one
+  policy (READ, Svelte 5.60 `reconciler.js`), and the table has no other HTML sink. Every other page of POL-04 also
+  raised 0 entries under this policy, in all four engines (MEASURED once 2026-12-14, after load and a short wait). Each engine the browser tests
+  run enforces Trusted Types (MEASURED 2026-12-14: Chromium, Firefox, WebKit and Chrome); the last read makes an
+  engine that does not fail, not pass.
+  - Break that turns it red: `trusted-types 'none'` in the test's policy (Svelte's policy is refused as the bundle
+    loads: an entry `trusted-types`, and the page draws nothing).
+- Reason: PRD-S6 asks for the behaviour under Trusted Types to be measured before it is claimed; the strict policy
+  alone does not require them, so POL-04 and POL-05 do not show it.
+- Layer: real browser.
+- Traces: PRD-S6, PRD-S1.
+
 ## 5. Views by URL parameter (VIEW, milestone 8)
 
 These statements add the views of PRD-W7 that the theming statements of `spec/table.md` (section 18) name: the token
@@ -2385,6 +2412,7 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | POL-03 | PRD-W4 |
 | POL-04 | PRD-S1, PRD-W4 |
 | POL-05 | PRD-S1, PRD-W4 |
+| POL-06 | PRD-S6, PRD-S1 |
 | VIEW-01 | PRD-W7, PRD-T4 |
 | VIEW-02 | PRD-W7 |
 | VIEW-03 | PRD-W7 |
@@ -2490,7 +2518,8 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
 | PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, POL-05, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
 | PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25, GAL-26, GAL-27, GAL-28, SITEDOC-01, SITEDOC-02, SITEDOC-03, SITEDOC-04, SITEDOC-05 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its four tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews, the highlighted source and exchange, "Copy", the way back and the documentation pages; the deploy is `spec/release.md`'s REL-12 |
 | PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, POL-05, VIEW-04, FULL-06, FULL-07, FULL-15, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, SITEDOC-01, SITEDOC-02, SITEDOC-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half comes with the consumer project (PRD-W8) |
+| PRD-S1 | POL-01, POL-02, POL-04, POL-05, POL-06, VIEW-04, FULL-06, FULL-07, FULL-15, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, SITEDOC-01, SITEDOC-02, SITEDOC-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half is `spec/package.md`'s (CON-07) |
+| PRD-S6 | POL-06 | in part: the site's client-rendered pages under Trusted Types; the consumer apps (CON-07) under Trusted Types are not measured |
 | PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
 | PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09, FULL-10, FULL-11, FULL-12, FULL-13, FULL-14, FULL-15, FULL-16 | in full: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07), its Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14), its cell link and menu (FULL-15) and its sticky header by URL (FULL-16) |
 | PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, VIEW-06, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
