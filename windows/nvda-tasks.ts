@@ -624,3 +624,74 @@ test("row selection: a row's box, a press and the header box's mixed state", asy
     await keepLog(nvda, browser, testInfo, rows);
   }
 });
+
+// MEASURE (temporary, #751): where focus is after a step, for agreeing the phrases
+const where = (page: Page, step: string) =>
+  page
+    .evaluate(() => {
+      const el = document.activeElement;
+      return `${el?.tagName} ${el?.getAttribute("aria-label") ?? el?.textContent?.trim().slice(0, 40)} disabled=${el?.getAttribute("aria-disabled")}`;
+    })
+    .then((at) => console.log(`MEASURE ${step}: ${at}`));
+
+// @spec("A11Y-50")
+test("moving a column: the chooser, a blocked move and two moves later", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  const order = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __calls: { oncolumnstate: { order?: string[] }[] };
+          }
+        ).__calls.oncolumnstate.at(-1)?.order,
+    );
+  const later = page.getByRole("button", {
+    name: "Move later Name",
+    exact: true,
+  });
+  try {
+    // The page applies each oncolumnstate record at once, as an application does
+    await open(page, nvda, "/columns.html", rows, testInfo);
+    await nvda.press("Tab");
+    await nvda.press("Tab");
+    await where(page, "N35");
+    check(rows, "N35", await nvda.lastSpokenPhrase());
+    await nvda.press("Enter");
+    await where(page, "N36");
+    check(rows, "N36", await nvda.lastSpokenPhrase());
+    await nvda.press("Tab");
+    await where(page, "N37");
+    check(rows, "N37", await nvda.lastSpokenPhrase());
+    await nvda.press("Tab");
+    await where(page, "N38");
+    check(rows, "N38", await nvda.lastSpokenPhrase());
+    await nvda.press("Enter");
+    const first = await nvda.lastSpokenPhrase();
+    await where(page, "N39");
+    check(rows, "N39", first);
+    await expect
+      .poll(order, { message: "N39: the emitted order" })
+      .toEqual(["code", "name", "date"]);
+    await expect.soft(later, "N39: focus stays on the button").toBeFocused();
+    await nvda.press("Enter");
+    const second = await nvda.lastSpokenPhrase();
+    await where(page, "N40");
+    check(rows, "N40", second);
+    expect
+      .soft(second, 'N40: not "position 2 of 3"')
+      .not.toMatch(words("position 2 of 3"));
+    await expect
+      .poll(order, { message: "N40: the emitted order" })
+      .toEqual(["code", "date", "name"]);
+    await expect.soft(later, "N40: focus stays on the button").toBeFocused();
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.columns);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
