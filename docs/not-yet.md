@@ -26,9 +26,6 @@ Not yet scheduled:
 - **The full page's last duty** (PRD-W6, [#933]): the full page has selection with a Shift range worked out by the
   page, the column chooser, reordering, resizing, a sticky leading column, child rows, a `rowClass` and a `cellClass`
   rule, a footer row and the `criteria` and actions snippets; a link and a menu in a cell snippet are not on it yet.
-- **Two manual reviews in the release record** (PRD section 4.3, [#961]): the review of the default words for WCAG
-  1.3.3 and the review of axe's undecidable (incomplete) items are not recorded in a release yet; the
-  [accessibility statement](accessibility.md) lists each criterion's proof and what is missing.
 
 After the 1.0 release (placed there in [#611]):
 
@@ -57,4 +54,3 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#753]: https://github.com/hniedner/sveltedt/issues/753
 [#760]: https://github.com/hniedner/sveltedt/issues/760
 [#933]: https://github.com/hniedner/sveltedt/issues/933
-[#961]: https://github.com/hniedner/sveltedt/issues/961
