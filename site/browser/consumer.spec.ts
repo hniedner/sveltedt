@@ -1770,8 +1770,8 @@ async function shown(page: Page, path: string): Promise<void> {
   );
 }
 
-// CON-07's and CON-57's message when the policy a page was served with does not allow the route announcer's style: SvelteKit
-// changed that style, so the allowance's hash is stale (PRD-D3)
+// CON-07's and CON-57's message when the policy a page was served with does not allow the route announcer's style:
+// SvelteKit changed that style, so the allowance's hash is stale (PRD-D3)
 const STALE_HASH =
   "the route announcer's style no longer matches the allowance's hash: recompute it (docs/accessibility.md, " +
   '"The route announcer\'s policy allowance", PRD-D3)';
@@ -1877,6 +1877,11 @@ test.describe("CON-57", () => {
           policy.endsWith(`; ${TRUSTED_DIRECTIVES}`),
           "the page was served with the Trusted Types directives",
         ).toBe(true);
+        // A directive of the app's own would come first and win over the added one
+        expect(
+          policy.slice(0, -TRUSTED_DIRECTIVES.length),
+          "the app sends no Trusted Types directive of its own",
+        ).not.toMatch(/trusted-types/);
       });
     }
   for (const { app, base } of APPS)
@@ -1891,7 +1896,10 @@ test.describe("CON-57", () => {
       await expect
         .poll(() => entries(page, "none"))
         .toContainEqual(
-          expect.objectContaining({ directive: "trusted-types" }),
+          expect.objectContaining({
+            directive: "trusted-types",
+            blocked: "trusted-types-policy",
+          }),
         );
     });
 });

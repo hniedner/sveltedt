@@ -1465,8 +1465,8 @@ raise no policy violation on a first load, on a client-side navigation to anothe
   Break that turns the rows red: `trusted-types` naming another policy than `svelte-trusted-html` (the page does not
   hydrate: Svelte's policy is refused as its runtime loads).
   Measured 2026-12-14 (Svelte 5.57.1, SvelteKit 3.4.1, in Chromium, Firefox, WebKit and Chrome): every row read none.
-  Limits: the directives are added to the header the apps send, not set through SvelteKit's `kit.csp.directives`, whose
-  build check for the policy's name (`svelte-trusted-html`) is therefore not run. None of the apps registers a service
+  Limits: the directives are added to the header the apps send, not set through the `csp.directives` option of
+  `sveltekit()`, whose build check for the policy's name (`svelte-trusted-html`) is therefore not run. None of the apps registers a service
   worker (READ in `consumer/`), which is when SvelteKit 3.4.1 creates its `sveltekit-trusted-url` policy (READ in its
   source), so the list does not name it. A state a page reaches later (CON-07's limit) is not read.
 - Reason: PRD-S6 asks for the behaviour under Trusted Types to be measured before it is claimed; a SvelteKit page runs

@@ -322,15 +322,21 @@ when it loads, and passes the HTML of compiled templates through it. A page whos
 `trusted-types` directive must allow that name, or creating the policy throws as the runtime loads (read in Svelte's
 source and the API's definition); with `trusted-types 'none'` the runtime stops and the table draws nothing (measured).
 SvelteKit's build stops when `csp.directives` has `require-trusted-types-for: ['script']` and a `trusted-types` that
-leaves the name out, unless every page has `csr: false`; a `trusted-types` directive without `require-trusted-types-for`
-is not checked there. SvelteDT's own code has no `{@html}` and sets no `innerHTML`; its compiled templates do, through
-that policy. Under `require-trusted-types-for 'script'; trusted-types svelte-trusted-html` the test site raises no
-violation (measured with Svelte 5.60.0 in Chromium, Firefox, WebKit and Google Chrome): the tests load a gallery
-example, sort the list page and open a filter dialog; every other page of the site was measured once, after it loaded
-(PRD-S6). The three consumer apps (SvelteKit 3.4.1, Svelte 5.57.1) raise no violation on any of their pages either, after a first load and a client-side navigation to another page and back, in the same four engines, with those directives added to the header the app sends. They register no service worker, so SvelteKit creates no `sveltekit-trusted-url` policy and the list does not need its name (read in SvelteKit's source and in the apps' files, not measured). An app that sets the directives through `kit.csp.directives` meets SvelteKit's build check above, which the tests do not run. Svelte's policy passes the HTML
-through unchanged, so allowing it lets a page run under Trusted Types without checking that HTML (read in Svelte's
-source). A page that loads Svelte's runtime twice creates the policy twice, so its `trusted-types` directive also needs
-`'allow-duplicates'` (read in the API's definition, not measured).
+leaves the name out, unless every page has `csr: false`; a `trusted-types` directive without
+`require-trusted-types-for` is not checked there. SvelteDT's own code has no `{@html}` and sets no `innerHTML`; its
+compiled templates do, through that policy. Under `require-trusted-types-for 'script'; trusted-types
+svelte-trusted-html` the test site raises no violation (measured with Svelte 5.60.0 in Chromium, Firefox, WebKit and
+Google Chrome): the tests load a gallery example, sort the list page and open a filter dialog; every other page of the
+site was measured once, after it loaded (PRD-S6). The three consumer apps (SvelteKit 3.4.1, Svelte 5.57.1) raise no
+violation on the 20 pages the tests open (not every route of the Tailwind 4 app) either, after a first load and a
+client-side navigation to another page and back, in the same four engines, with those directives added to the header
+the app sends. They register no service worker, so SvelteKit creates no `sveltekit-trusted-url` policy and the list
+does not need its name (read in SvelteKit's source and in the apps' files, not measured). An app that sets the
+directives through the `csp.directives` option of `sveltekit()` is subject to SvelteKit's build check above, which the
+tests do not run; an app that registers a service worker must also allow `sveltekit-trusted-url`. Svelte's policy
+passes the HTML through unchanged, so allowing it lets a page run under Trusted Types without checking that HTML (read
+in Svelte's source). A page that loads Svelte's runtime twice creates the policy twice, so its `trusted-types`
+directive also needs `'allow-duplicates'` (read in the API's definition, not measured).
 
 Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later. The browser tests run in Playwright's
 Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome of CI's Linux runner, and in
