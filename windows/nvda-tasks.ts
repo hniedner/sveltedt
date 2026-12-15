@@ -466,7 +466,7 @@ test("a local source: a sort that keeps the line, then a page change", async ({
 });
 
 // @spec("A11Y-50")
-test("a slow load: loading, Cancel, the stopped state and Try again", async ({
+test("a slow load: loading, Cancel, the stopped state, Try again and a failed load", async ({
   page,
   nvda,
   browser,
@@ -549,6 +549,22 @@ test("a slow load: loading, Cancel, the stopped state and Try again", async ({
         "N27: the table is focused",
       )
       .toBeFocused();
+    // The retried load fails: the consumer's answer, inside a capture as N22's. The failed notice is an alert (A11Y-15),
+    // said once in the measured runs, and nothing in it moves focus, so focus stays on the table
+    const failed = await nvda.capture(async () => {
+      await set({ status: "failed" });
+      await page.waitForTimeout(2000);
+    });
+    check(rows, "N28", failed.spokenPhrase);
+    await expect
+      .soft(
+        page.getByRole("table", { name: "Orders" }),
+        "N28: the table is still focused",
+      )
+      .toBeFocused();
+    // Try again sits after the failed notice and the region (A11Y-23, STATE-25), so it is the next stop after the table
+    await nvda.press("Tab");
+    check(rows, "N29", await nvda.lastSpokenPhrase());
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.slow);
   } finally {
