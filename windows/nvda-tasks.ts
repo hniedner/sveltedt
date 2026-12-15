@@ -136,14 +136,15 @@ test.beforeAll(() => {
 });
 
 /** Checks row `id` on `said`, the announcement of its last key; soft, so one run reports every missing phrase. A row
- * marked not run is skipped, and its mark shows in the phrase log (the list reporter prints no annotation). */
-function check(rows: Rows, id: string, said: string): void {
+ * marked not run is skipped, and its mark shows in the phrase log (the list reporter prints no annotation). Returns
+ * whether the row was checked, so a test's own check of what the reader said runs only then. */
+function check(rows: Rows, id: string, said: string): boolean {
   const task = TASKS.get(id);
   if (!task) throw new Error(`${id}: no row in the task table`);
   rows.handled.push(id);
   if (task.skip) {
     rows.skipped.push(`${id}: ${task.skip}`);
-    return;
+    return false;
   }
   // "" after the patched capture's wait: NVDA spoke nothing for 15 s after the key, its core busy or the key lost.
   // Each such key costs 15 s: the pager test's dozen keys all silent add 3 min, inside the 5 min test timeout
@@ -151,6 +152,7 @@ function check(rows: Rows, id: string, said: string): void {
     said === "" ? " (NVDA spoke nothing within 15 s of the key, #730)" : "";
   for (const phrase of task.phrases)
     expect.soft(said, `${id}: "${phrase}"${silent}`).toMatch(words(phrase));
+  return true;
 }
 
 /** The end of a test that reached its last key: it handled exactly its rows, in order, so a dropped check fails. */
@@ -398,11 +400,11 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     check(rows, "N16", await nvda.lastSpokenPhrase());
     await nvda.press("Space");
     const toggled = await nvda.lastSpokenPhrase();
-    check(rows, "N17", toggled);
     // "checked" is also inside "not checked", which a toggle that failed would say
-    expect
-      .soft(toggled, 'N17: not "not checked"')
-      .not.toMatch(words("not checked"));
+    if (check(rows, "N17", toggled))
+      expect
+        .soft(toggled, 'N17: not "not checked"')
+        .not.toMatch(words("not checked"));
     // Escape on a check box reaches the page: NVDA stays in browse mode there
     await nvda.press("Escape");
     for (let i = 0; i < 3; i++) await nvda.press("Shift+Tab");
@@ -567,6 +569,57 @@ test("a slow load: loading, Cancel, the stopped state, Try again and a failed lo
     check(rows, "N29", await nvda.lastSpokenPhrase());
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.slow);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
+
+// @spec("A11Y-50")
+test("row selection: a row's box, a press and the header box's mixed state", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  const box = (name: string) =>
+    page.getByRole("checkbox", { name, exact: true });
+  try {
+    // The page applies each selection callback at once, as an application does
+    await open(page, nvda, "/select.html", rows, testInfo);
+    // X, NVDA's next check box key in browse mode, reaches the boxes past the skip link, the grips and the links, so
+    // no row depends on the tab order (A11Y-31's rows hold that); it moves the reading cursor, not the focus
+    await nvda.perform(NVDAKeyCodeCommands.moveToNextCheckbox);
+    check(rows, "N30", await nvda.lastSpokenPhrase());
+    await nvda.perform(NVDAKeyCodeCommands.moveToNextCheckbox);
+    check(rows, "N31", await nvda.lastSpokenPhrase());
+    // Space activates the box under the reading cursor; the page applies onselectrow, so the box turns checked
+    await nvda.press("Space");
+    const selected = await nvda.lastSpokenPhrase();
+    // "checked" is also inside "not checked": a press that changed nothing must fail the row
+    if (check(rows, "N32", selected))
+      expect
+        .soft(selected, 'N32: not "not checked"')
+        .not.toMatch(words("not checked"));
+    // The press reached Beta's box only: a press on the header box would check alpha's too
+    await expect
+      .soft(box("Select row Beta"), "N32: the row's box is checked")
+      .toBeChecked();
+    await expect
+      .soft(box("Select row alpha"), "N32: the other row's box is not")
+      .not.toBeChecked();
+    await nvda.perform(NVDAKeyCodeCommands.moveToPreviousCheckbox);
+    check(rows, "N33", await nvda.lastSpokenPhrase());
+    // From a mixed page the press selects the page (SEL-07), which the page applies
+    await nvda.press("Space");
+    const all = await nvda.lastSpokenPhrase();
+    // "checked" is also inside "not checked" and "half checked"
+    if (check(rows, "N34", all))
+      for (const wrong of ["not checked", "half checked"])
+        expect.soft(all, `N34: not "${wrong}"`).not.toMatch(words(wrong));
+    for (const name of ["Select row Beta", "Select row alpha"])
+      await expect.soft(box(name), `N34: "${name}" is checked`).toBeChecked();
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.select);
   } finally {
     await keepLog(nvda, browser, testInfo, rows);
   }
