@@ -752,3 +752,120 @@ test("a second sorted column: its rank, and the lead header's sort state in the 
     await keepLog(nvda, browser, testInfo, rows);
   }
 });
+
+/** The onfilters calls the filter dialog page recorded (window.__calls.onfilters). */
+const filterCalls = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __calls: { onfilters: unknown[] } }).__calls
+        .onfilters,
+  );
+
+// @spec("A11Y-50")
+test("a find field with no match, a text filter's description and alert, the row count and Clear column filters", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  const applied = { name: { kind: "text", text: "Item 1" } };
+  try {
+    // searchOnEnter and maxLength 6; no ?answer: the test answers each onfilters call as a consumer
+    await open(page, nvda, "/filter-dialog.html?enter&max=6", rows, testInfo);
+    // The skip link, Filter Name, Filter Status, Filter Kind
+    for (let i = 0; i < 4; i++) await nvda.press("Tab");
+    await nvda.press("Enter");
+    check(rows, "N44", await nvda.lastSpokenPhrase());
+    // No option's label holds "q": one key empties the list, and the status says so (FILT-64)
+    await nvda.type("q");
+    check(rows, "N45", await nvda.lastSpokenPhrase());
+    // As in N14: the first Escape only leaves the focus mode the field turned on, and says nothing (measured)
+    await nvda.press("Escape", { capture: false });
+    await nvda.press("Escape");
+    // Filter Status, then Filter Name
+    await nvda.press("Shift+Tab");
+    await nvda.press("Shift+Tab");
+    await nvda.press("Enter");
+    check(rows, "N46", await nvda.lastSpokenPhrase());
+    // Uncaptured keys check nothing: were the field not focused, they would go to browse mode and N47 would fail unclearly
+    await expect(page.getByLabel("Filter Name text")).toBeFocused();
+    await nvda.type("Item 1", { capture: false });
+    // The seventh character: the text is refused (FILT-03)
+    await nvda.type("x");
+    check(rows, "N47", await nvda.lastSpokenPhrase());
+    await expect
+      .soft(page.getByLabel("Filter Name text"), "N47: the field is invalid")
+      .toHaveAttribute("aria-invalid", "true");
+    // The text is valid again; Enter applies it (FILT-28) and leaves the dialog open (measured). Uncaptured, as N6's
+    // press, so the page is polled
+    await nvda.press("Backspace", { capture: false });
+    await nvda.press("Enter", { capture: false });
+    await expect
+      .poll(() => filterCalls(page), { timeout: 15_000 })
+      .toEqual([applied]);
+    // The consumer's answer, as N6's: busy first, then the filter and the one row it leaves
+    const { spokenPhrase } = await nvda.capture(async () => {
+      await setTable(page, { busy: true });
+      await expect(page.getByText("2 rows displayed")).toHaveCount(0);
+      await setTable(page, { filters: applied, count: 1, busy: false });
+      await page.waitForTimeout(2000);
+    });
+    check(rows, "N48", spokenPhrase);
+    await nvda.press("Escape", { capture: false });
+    await nvda.press("Escape");
+    // From Filter Name to the control before the region, after the badge (FILT-31)
+    await nvda.press("Shift+Tab");
+    check(rows, "N49", await nvda.lastSpokenPhrase());
+    await nvda.press("Enter");
+    check(rows, "N50", await nvda.lastSpokenPhrase());
+    // The button hands focus to the table as it goes (A11Y-37), which NVDA read
+    await expect
+      .soft(page.getByRole("table"), "N50: the table is focused")
+      .toBeFocused();
+    await expect
+      .poll(() => filterCalls(page), {
+        message: "N50: onfilters({}) once",
+        timeout: 15_000,
+      })
+      .toEqual([applied, {}]);
+    // The consumer's answer: no filter, both rows. Its row count is no row's; inside a capture, as speech outside an
+    // action is never logged
+    await nvda.capture(async () => {
+      await setTable(page, { filters: {}, count: 2 });
+      await page.waitForTimeout(2000);
+    });
+    await expect
+      .soft(
+        page.getByRole("button", { name: "Clear column filters" }),
+        "N50: the button is gone",
+      )
+      .toHaveCount(0);
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.filterSpeech);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
+
+// @spec("A11Y-50")
+test("the column chooser's find field with no match", async ({
+  page,
+  nvda,
+  browser,
+}, testInfo) => {
+  const rows: Rows = { handled: [], skipped: [], front: {} };
+  try {
+    // Eight extra columns: the chooser shows its find field (COL-44)
+    await open(page, nvda, "/columns.html?many=8", rows, testInfo);
+    await nvda.press("Tab");
+    await nvda.press("Tab");
+    await nvda.press("Enter");
+    // No column's label holds "q"
+    await nvda.type("q");
+    check(rows, "N51", await nvda.lastSpokenPhrase());
+    requireFront(rows, "after the last key", testInfo, await settled());
+    handledAll(rows, DRIVEN.columnFind);
+  } finally {
+    await keepLog(nvda, browser, testInfo, rows);
+  }
+});
