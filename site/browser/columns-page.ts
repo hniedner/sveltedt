@@ -1,6 +1,7 @@
 // What the column specs share: the page's window, the calls it recorded, the table's props a test sets, and the
 // chooser's controls (spec/table.md section 12), against site/columns.html
 import { expect, type Locator, type Page } from "@playwright/test";
+import { readOnce } from "./exempt.ts";
 import { openBy } from "./reads.ts";
 
 export type ColumnsWindow = Window & {
@@ -30,6 +31,21 @@ export const settled = async (page: Page) => {
   );
   return emitted(page);
 };
+// The row's last step emitted `next` and nothing more: a call is waited for, then the calls are read once a frame
+// later, so a late or second call would be there too (a poll would pass at its first matching read). Its callers read
+// once through exempt.ts's one-read helper: use it only where no further call may come
+export async function expectEmitted(
+  page: Page,
+  next: readonly object[],
+  message?: string,
+) {
+  if (next.length > 0)
+    await expect.poll(() => emitted(page), message).toEqual(next);
+  await expect(
+    readOnce(() => settled(page)),
+    message,
+  ).resolves.toEqual(next);
+}
 
 // Sets props of the table, as the application's new state does
 export const set = (page: Page, props: object) =>
