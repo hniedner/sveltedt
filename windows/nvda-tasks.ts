@@ -465,6 +465,15 @@ test("a local source: a sort that keeps the line, then a page change", async ({
   }
 });
 
+// MEASURE (temporary, #982): where focus is after a step, for agreeing the phrases
+const where = (page: Page, step: string) =>
+  page
+    .evaluate(() => {
+      const el = document.activeElement;
+      return `${el?.tagName} ${el?.getAttribute("aria-label") ?? el?.textContent?.trim().slice(0, 40)}`;
+    })
+    .then((at) => console.log(`MEASURE ${step}: ${at}`));
+
 // @spec("A11Y-50")
 test("a slow load: loading, Cancel, the stopped state and Try again", async ({
   page,
@@ -549,6 +558,27 @@ test("a slow load: loading, Cancel, the stopped state and Try again", async ({
         "N27: the table is focused",
       )
       .toBeFocused();
+    // MEASURE (temporary, #982): the retried load fails; how often NVDA says the failed message, and where focus is
+    const failed = await nvda.capture(async () => {
+      await set({ status: "failed" });
+      await page.waitForTimeout(2000);
+    });
+    const times =
+      failed.spokenPhrase.split("The data could not be loaded").length - 1;
+    console.log(
+      `MEASURE N28: the failed message ${times} time(s) in ${JSON.stringify(failed.spokenPhrase)}`,
+    );
+    await where(page, "N28");
+    check(rows, "N28", failed.spokenPhrase);
+    await expect
+      .soft(
+        page.getByRole("table", { name: "Orders" }),
+        "N28: the table is still focused",
+      )
+      .toBeFocused();
+    await nvda.press("Tab");
+    await where(page, "N29");
+    check(rows, "N29", await nvda.lastSpokenPhrase());
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.slow);
   } finally {
