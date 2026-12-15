@@ -327,7 +327,7 @@ leaves the name out, unless every page has `csr: false`; a `trusted-types` direc
 compiled templates do, through that policy. Under `require-trusted-types-for 'script'; trusted-types
 svelte-trusted-html` the test site raises no violation (measured with Svelte 5.60.0 in Chromium, Firefox, WebKit and
 Google Chrome): the tests load a gallery example, sort the list page and open a filter dialog; every other page of the
-site was measured once, after it loaded (PRD-S6). The three consumer apps (SvelteKit 3.4.1, Svelte 5.57.1) raise no
+site was measured once, after it loaded (PRD-S6). The three consumer apps (measured with SvelteKit 3.4.1 and Svelte 5.57.1) raise no
 violation on the 20 pages the tests open (not every route of the Tailwind 4 app) either, after a first load and a
 client-side navigation to another page and back, in the same four engines, with those directives added to the header
 the app sends. They register no service worker, so SvelteKit creates no `sveltekit-trusted-url` policy and the list
