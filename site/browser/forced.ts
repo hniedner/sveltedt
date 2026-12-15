@@ -8,6 +8,7 @@
 //   "differ": two shots of the same box are not `alike` (forced-checks.ts)
 import { expect, type ElementHandle, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
+import { pressTab } from "./tab-walk.ts";
 import {
   alike,
   clipOf,
@@ -166,7 +167,7 @@ export async function tabTo(
   limit = 60,
 ): Promise<ElementHandle> {
   for (let step = 0; step < limit; step += 1) {
-    await page.keyboard.press(key);
+    await pressTab(page, key, named);
     const handle = (
       await page.evaluateHandle(() => document.activeElement)
     ).asElement();
@@ -183,10 +184,12 @@ export async function tabTo(
         named,
       ))
     ) {
-      expect(
-        await handle.evaluate((el) => el.matches(":focus-visible")),
-        `could not check: ${named} does not match :focus-visible`,
-      ).toBe(true);
+      await expect
+        .poll(
+          () => handle.evaluate((el) => el.matches(":focus-visible")),
+          `could not check: ${named} does not match :focus-visible`,
+        )
+        .toBe(true);
       return handle;
     }
   }

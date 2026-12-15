@@ -162,7 +162,8 @@ export async function expectNoToken(page: Page, scope = ".sdt"): Promise<void> {
 export const canHover = (page: Page) =>
   page.evaluate(() => matchMedia("(hover: hover)").matches);
 
-// Two frames later: pending effects, observers and paint have run (a resize observer's callback is one use)
+// Two frames later: pending effects, observers and paint have run (a resize observer's callback is one use). Never on a
+// page whose clock is paused (openPaused): no frame comes, and the call waits until the test times out
 export const settled = (page: Page) =>
   page.evaluate(
     () =>
