@@ -437,6 +437,7 @@ test.describe("COL-36, the width buttons' words come from the messages", () => {
     const dialog = await openBy(
       page.getByRole("button", { name: "Spalten", exact: true }),
     );
+    await expect(dialog).toHaveAccessibleName("Spalten");
     // The line of each entry opened by its German "More actions" (the page's `columnMore` is "Weitere Aktionen"), so
     // the absence of the English words is that of a line that shows
     for (const label of ["Name", "Code", "Date"]) {

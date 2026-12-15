@@ -295,13 +295,14 @@ export async function pressLabel(
 // A press on a dialog's trigger (a filter button, "Columns"), and the dialog it opened, once the dialog's own focus is
 // on a field in it (FILT-12, COL-26). That focus comes with the dialog's `toggle`, which Chromium sends as late as the
 // next frame; a press before then can land outside the still-opening dialog and close it (#954). A shown dialog is not
-// enough to wait for
+// enough to wait for. The dialog returned does not depend on focus, which a later press may move: it is the open
+// dialog, the one open popover (opening an auto popover closes the others)
 export async function openBy(trigger: Locator): Promise<Locator> {
+  const page = trigger.page();
   await trigger.click();
-  const dialog = trigger.page().locator(":popover-open:has(input:focus)");
   await expect(
-    dialog,
-    "could not check: no dialog opened with focus on a field",
+    page.locator(":popover-open:has(input:focus)"),
+    `could not check: ${String(trigger)} opened no dialog with focus on a field`,
   ).toHaveCount(1);
-  return dialog;
+  return page.getByRole("dialog").and(page.locator(":popover-open"));
 }
