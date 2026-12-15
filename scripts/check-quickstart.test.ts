@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { HERE } from "./gate-step.ts";
+import { HERE, trackedFiles } from "./gate-step.ts";
 import {
   DOC_01,
   DOC_03,
@@ -19,7 +19,13 @@ const ROOT = join(HERE, "..");
 const readRepo = (file: string): string =>
   readFileSync(join(ROOT, file), "utf8");
 
-test("DOC-01: the table lists the quick start's files in README.md, the guides' pages and routes, and the styling guide's Tailwind block", () => {
+// A repository file's text, or undefined when there is no such file
+const ONLY = (doc: string): typeof QUICK_START =>
+  QUICK_START.filter(([d]) => d === doc);
+const readIfAny = (file: string): string | undefined =>
+  existsSync(join(ROOT, file)) ? readRepo(file) : undefined;
+
+test("DOC-01: the required blocks are the README's quick start, one page of each guide and the styling guide's Tailwind block", () => {
   assert.deepEqual(DOC_01, [
     ["README.md", "consumer/src/app.css"],
     ["README.md", "consumer/src/routes/+layout.svelte"],
@@ -30,71 +36,91 @@ test("DOC-01: the table lists the quick start's files in README.md, the guides' 
       "consumer/src/routes/connection/+page.svelte",
     ],
     [
-      "docs/guides/connect-a-server.md",
-      "consumer/src/routes/connection/orders/+server.ts",
-    ],
-    ["docs/guides/connect-a-server.md", "consumer/src/lib/first-page.ts"],
-    [
-      "docs/guides/connect-a-server.md",
-      "consumer/src/routes/first-page/+page.server.ts",
-    ],
-    ["docs/guides/connect-a-server.md", "consumer/src/lib/first-answer.ts"],
-    ["docs/guides/connect-a-server.md", "consumer/src/lib/url-query.ts"],
-    [
-      "docs/guides/connect-a-server.md",
-      "consumer/src/routes/url-query/+page.svelte",
-    ],
-    ["docs/guides/connect-a-server.md", "consumer/src/lib/column-state.ts"],
-    [
-      "docs/guides/connect-a-server.md",
-      "consumer/src/routes/column-state/+page.server.ts",
-    ],
-    [
-      "docs/guides/connect-a-server.md",
-      "consumer/src/routes/column-state/state/+server.ts",
-    ],
-    [
       "docs/guides/cells-and-filters.md",
       "consumer/src/routes/cells/+page.svelte",
     ],
-    [
-      "docs/guides/cells-and-filters.md",
-      "consumer/src/lib/restored-selection.ts",
-    ],
-    [
-      "docs/guides/cells-and-filters.md",
-      "consumer/src/lib/GuardedTable.svelte",
-    ],
     ["docs/guides/local-rows.md", "consumer/src/routes/local/+page.svelte"],
     ["docs/guides/own-server.md", "consumer/src/routes/transport/+page.svelte"],
-    [
-      "docs/guides/own-server.md",
-      "consumer/src/routes/transport/orders/+server.ts",
-    ],
     ["docs/styling.md", "consumer/src/app.css"],
   ]);
 });
 
-/** The findings in the real documents `table` names, each marker there read against the whole quick start. */
-const realFindings = (table: typeof QUICK_START): string[] =>
-  quickStart(
-    Object.fromEntries(
-      [...new Set(table.map(([doc]) => doc))].map((d) => [d, readRepo(d)]),
-    ),
-    readRepo,
+/** The README and every Markdown page under docs/ among the tracked files: the documents that may hold a marker. */
+const scanned = (): string[] => {
+  const files = trackedFiles(ROOT);
+  assert.ok(Array.isArray(files), "git ls-files failed");
+  return files.filter(
+    (f) => f === "README.md" || (f.startsWith("docs/") && f.endsWith(".md")),
   );
+};
+
+/** The findings in the scanned documents `only` names (all when absent), each marker read against `required`. */
+const realFindings = (
+  required: typeof QUICK_START,
+  only?: typeof QUICK_START,
+): string[] => {
+  const named = only && new Set(only.map(([doc]) => doc));
+  return quickStart(
+    Object.fromEntries(
+      scanned()
+        .filter((d) => !named || named.has(d))
+        .map((d) => [d, readRepo(d)]),
+    ),
+    readIfAny,
+    required,
+  );
+};
 
 // @spec("DOC-01")
-test("DOC-01: every block of the real README.md, guides and docs/styling.md equals its consumer file", () => {
-  assert.deepEqual(realFindings(DOC_01), []);
+test("DOC-01: every marker of the real README.md and docs/ pages names an existing file whose text equals its block, and every required block is there", () => {
+  assert.deepEqual(realFindings(QUICK_START), []);
 });
 // @spec("DOC-03")
 test("DOC-03: every block of the real README.md and docs/styling.md, the documents that show the plain layout, equals its file", () => {
-  assert.deepEqual(realFindings(DOC_03), []);
+  assert.deepEqual(realFindings(DOC_03, DOC_03), []);
 });
 // @spec("DOC-05")
 test("DOC-05: every block of the real docs/styling.md, the document that shows the Bootstrap layout, equals its file", () => {
-  assert.deepEqual(realFindings(DOC_05), []);
+  assert.deepEqual(realFindings(DOC_05, DOC_05), []);
+});
+
+test("DOC-01: the scan reaches a page that no row names, and a changed block after a marker no row lists is a finding there", () => {
+  const unnamed = scanned().filter(
+    (d) => !QUICK_START.some(([named]) => named === d),
+  );
+  assert.ok(unnamed.length > 0, "every scanned page is named by a row");
+  const doc = "docs/guides/connect-a-server.md";
+  const marker = "<!-- quick start: consumer/src/lib/first-page.ts -->";
+  const lines = readRepo(doc).split("\n");
+  const at = lines.indexOf(marker);
+  assert.ok(at >= 0, `${doc} has no marker for first-page.ts`);
+  assert.ok(!QUICK_START.some(([, file]) => marker.includes(file)));
+  const open = lines.findIndex((l, i) => i > at && l.startsWith("```"));
+  const changed = lines.map((l, i) => (i === open + 1 ? `X${l.slice(1)}` : l));
+  assert.deepEqual(
+    quickStart(
+      {
+        ...Object.fromEntries(scanned().map((d) => [d, readRepo(d)])),
+        [doc]: changed.join("\n"),
+      },
+      readIfAny,
+    ),
+    [
+      `${doc}:${at + 1}: the block after the marker differs from consumer/src/lib/first-page.ts`,
+    ],
+  );
+});
+
+test("DOC-01: a guide page without the marker of its required block is a finding", () => {
+  const doc = "docs/guides/connect-a-server.md";
+  const file = "consumer/src/routes/connection/+page.svelte";
+  const without = readRepo(doc)
+    .split("\n")
+    .filter((l) => l !== `<!-- quick start: ${file} -->`)
+    .join("\n");
+  assert.deepEqual(quickStart({ [doc]: without }, readIfAny, ONLY(doc)), [
+    `${doc} has no block marked ${file}`,
+  ]);
 });
 
 // DOC-03: the plain app's root layout, which holds the import line for an application without Tailwind
@@ -130,21 +156,18 @@ for (const [id, doc, layout] of LAYOUTS) {
     const changed = lines.map((l, i) =>
       i === open + 1 ? `X${l.slice(1)}` : l,
     );
-    assert.deepEqual(quickStart({ [doc]: changed.join("\n") }, readRepo), [
-      `${doc}:${at + 1}: the block after the marker differs from ${layout}`,
-    ]);
+    assert.deepEqual(
+      quickStart({ [doc]: changed.join("\n") }, readRepo, ONLY(doc)),
+      [`${doc}:${at + 1}: the block after the marker differs from ${layout}`],
+    );
   });
   test(`${id}: ${doc} without the marker of ${layout} is a finding`, () => {
     const without = lines.filter((l) => l !== marker).join("\n");
-    assert.deepEqual(quickStart({ [doc]: without }, readRepo), [
+    assert.deepEqual(quickStart({ [doc]: without }, readRepo, ONLY(doc)), [
       `${doc} has no block marked ${layout}`,
     ]);
   });
 }
-
-// A repository file's text, or undefined when there is no such file
-const readIfAny = (file: string): string | undefined =>
-  existsSync(join(ROOT, file)) ? readRepo(file) : undefined;
 
 // Each file a pair is held to is one the README's quick start shows (a README block of DOC-01)
 const shownInReadme = (pairs: typeof DOC_04): void => {
@@ -214,7 +237,13 @@ const marked = (path: string, block: string, fence = "```css"): string =>
   `<!-- quick start: ${path} -->\n${fence}\n${block}${fence.replace(/\w+$/, "")}\n`;
 const GOOD = marked("a.css", FILES["a.css"] ?? "");
 
-const ROWS: { row: string; doc: string; expect: string[] }[] = [
+const ROWS: {
+  row: string;
+  doc: string;
+  expect: string[];
+  list?: readonly (readonly [string, string])[];
+  name?: string;
+}[] = [
   { row: "the block equals the file", doc: GOOD, expect: [] },
   {
     row: "a blank line between the marker and the fence, a longer fence",
@@ -252,11 +281,32 @@ const ROWS: { row: string; doc: string; expect: string[] }[] = [
     expect: ["D.md:8: the block after the marker differs from a.css"],
   },
   {
-    row: "a marker for a file the table does not list for the document",
+    row: "a marker for a file that does not exist",
     doc: `${GOOD}\n${marked("a.csss", "a {}\n")}`,
-    expect: [
-      "D.md:8: the marker names a.csss, which DOC-01, DOC-03 and DOC-05 do not list for D.md",
+    expect: ["D.md:8: the marker names a.csss, which does not exist"],
+  },
+  {
+    row: "a document no row names, with a block that differs",
+    doc: GOOD.replace("red", "rod"),
+    name: "E.md",
+    list: [],
+    expect: ["E.md:1: the block after the marker differs from a.css"],
+  },
+  {
+    row: "a required document that was not scanned",
+    doc: GOOD,
+    name: "E.md",
+    expect: ["D.md is missing"],
+  },
+  {
+    row: "two required blocks of a document that was not scanned: one finding",
+    doc: GOOD,
+    name: "E.md",
+    list: [
+      ["D.md", "a.css"],
+      ["D.md", "b.css"],
     ],
+    expect: ["D.md is missing"],
   },
   {
     row: "a mistyped marker before a second block",
@@ -268,7 +318,11 @@ const ROWS: { row: string; doc: string; expect: string[] }[] = [
 for (const r of ROWS)
   test(`DOC-01 row: ${r.row}`, () => {
     assert.deepEqual(
-      quickStart({ "D.md": r.doc }, (f) => FILES[f] ?? "", LIST),
+      quickStart(
+        { [r.name ?? "D.md"]: r.doc },
+        (f) => FILES[f],
+        r.list ?? LIST,
+      ),
       r.expect,
     );
   });
