@@ -245,7 +245,9 @@ The data table. Its props are {@link DataTableProps}.
     validateTable(checked) ??
       (undrawn === null ? null : ("rowsUndrawn" as const)),
   );
-  // Runs before the markup reads the fault, so new rows or columns are drawn in the same update
+  // Runs before the markup reads the fault, so new rows or columns are drawn in the same update: keep it above every
+  // reader of `fault`. Svelte reports a throw a microtask after the draw, so for new rows that throw again the fault
+  // is first none, then rowsUndrawn again, and RND-17 writes a second line
   $effect.pre(() => {
     if (
       undrawn !== null &&

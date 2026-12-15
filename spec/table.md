@@ -275,7 +275,8 @@ cannot be shown.") instead of the table.
   is not read. The alert replaces the whole table, rows drawn in an earlier part (ROWS-02) included. It stays until
   `rows` or `columns` is a new array; a change inside the same array does not draw again, and an array given again
   after another one is drawn again. Svelte reports the throw to the table after the app's `transformError` option
-  of `mount` or `hydrate` has run, so an app whose `transformError` waits shows the header and no rows until then.
+  of `mount` or `hydrate` has run, so an app whose `transformError` waits shows the header and no rows until then;
+  rows or columns given before Svelte reports the throw count as the ones that threw.
   - Examples (the test runs every row):
 
     | Input | Shown |
