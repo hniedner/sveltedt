@@ -11,6 +11,7 @@ export const DRIVEN = {
   filters: ["N12", "N13", "N14", "N15", "N16", "N17", "N18", "N19"],
   local: ["N20", "N21"],
   slow: ["N22", "N23", "N24", "N25", "N26", "N27", "N28", "N29"],
+  select: ["N30", "N31", "N32", "N33", "N34"],
 } as const;
 
 export interface Task {
