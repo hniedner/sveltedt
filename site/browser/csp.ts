@@ -4,17 +4,27 @@ import { expect, type Page } from "@playwright/test";
 
 export const POLICY = "default-src 'self'; script-src 'self'; style-src 'self'";
 
-// The strict policy under Trusted Types enforcement (POL-06): only the policy Svelte's client runtime creates
-export const TRUSTED = `${POLICY}; require-trusted-types-for 'script'; trusted-types svelte-trusted-html`;
+// The directives that enforce Trusted Types with only the policy Svelte's client runtime creates (POL-06, CON-57)
+export const TRUSTED_DIRECTIVES =
+  "require-trusted-types-for 'script'; trusted-types svelte-trusted-html";
 
-// Sets TRUSTED on each document response of the page from now on, in place of the server's policy
-export const trusted = (page: Page) =>
+// The strict policy under Trusted Types enforcement (POL-06)
+export const TRUSTED = `${POLICY}; ${TRUSTED_DIRECTIVES}`;
+
+// Adds `directives` to the policy of each document response of the page from now on, after the policy the server sent;
+// a response with no policy goes through unchanged, which the page's own check of its header then reports
+export const trusted = (page: Page, directives = TRUSTED_DIRECTIVES) =>
   page.route("**/*", async (route) => {
     if (route.request().resourceType() !== "document") return route.fallback();
     const response = await route.fetch();
+    const sent = response.headers()["content-security-policy"];
+    if (sent === undefined) return route.fulfill({ response });
     await route.fulfill({
       response,
-      headers: { ...response.headers(), "content-security-policy": TRUSTED },
+      headers: {
+        ...response.headers(),
+        "content-security-policy": `${sent}; ${directives}`,
+      },
     });
   });
 

@@ -2,7 +2,7 @@
 // dialog is a popover, and an empty popover has no box, so a test counts the dialog by its role and name and never asks
 // whether it is visible.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { paste } from "./reads.ts";
+import { openBy, paste } from "./reads.ts";
 
 type DialogWindow = Window & {
   __calls: { onfilters: unknown[] };
@@ -50,9 +50,9 @@ async function openDialog(
   await page.clock.pauseAt(new Date(START.getTime() + 1000));
   await page.goto(address);
   await setFilters(page, filters);
-  await page
-    .getByRole("button", { name: `Filter ${label}`, exact: true })
-    .click();
+  await openBy(
+    page.getByRole("button", { name: `Filter ${label}`, exact: true }),
+  );
   const dialog = page.getByRole("dialog", {
     name: `${label} filter`,
     exact: true,
@@ -845,7 +845,7 @@ async function reopenStatus(page: Page, dialog: Locator) {
     dialog.getByRole("checkbox"),
     "could not check: the dialog did not close",
   ).toHaveCount(0);
-  await button.click();
+  await openBy(button);
   await expect(
     dialog.getByRole("checkbox"),
     "could not check: the dialog did not open",
