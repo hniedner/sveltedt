@@ -743,6 +743,20 @@ test(
     );
   },
 );
+// "up" once `file` holds it, else what it holds when `child` has ended. No fixed limit: before the fake binds, the
+// child's node starts, start() plants its files and launches every server before it one by one, each a node start;
+// under a machine load of 20 to 30 that took over 3 s (#1000). start()'s own limit ends the child if none binds
+async function bound(file: string, child: ChildProcess): Promise<string> {
+  const read = (): string =>
+    existsSync(file) ? readFileSync(file, "utf8") : "";
+  while (
+    read() !== "up" &&
+    child.exitCode === null &&
+    child.signalCode === null
+  )
+    await new Promise((r) => setTimeout(r, 100));
+  return read();
+}
 test(
   "start: a test's stop ends the servers that start() has launched while it still waits, so a stop during start-up frees the ports it had bound",
   { timeout: 30_000 },
@@ -771,9 +785,9 @@ test(
       );
       after(() => stop(child));
       assert.equal(
-        await holds(join(copy, stamp), ["up"]),
+        await bound(join(copy, stamp), child),
         "up",
-        `${name}: the fake did not bind within 3 s`,
+        `${name}: start() ended before the fake bound`,
       );
       await stop(child);
       assert.ok(await allClosed(ports), `${name}: a listener is left`);
