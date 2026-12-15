@@ -9,7 +9,7 @@ import {
   type Locator,
   type Page,
 } from "./fixture.ts";
-import { pressDisabled } from "./exempt.ts";
+import { pressDisabled, readOnce } from "./exempt.ts";
 import {
   beginDrag,
   centreOf,
@@ -29,11 +29,32 @@ type SelectWindow = Window & {
     oncolumnstate: unknown[];
   };
 };
+type Calls = SelectWindow["__calls"];
 // Every call the page recorded, read after two frames, so a second call the same press caused would be there too
 const calls = async (page: Page) => {
   await settled(page);
   return page.evaluate(() => (window as unknown as SelectWindow).__calls);
 };
+// The row's steps made the calls `next` of `key` and no more: a call is waited for, then the calls are read once two
+// frames later, so a late or second call would be there too (a poll would pass at its first matching read)
+async function expectCalls<K extends keyof Calls>(
+  page: Page,
+  key: K,
+  next: Calls[K],
+) {
+  if (next.length > 0)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (name) => (window as unknown as SelectWindow).__calls[name],
+          key,
+        ),
+      )
+      .toEqual(next);
+  await expect(readOnce(async () => (await calls(page))[key])).resolves.toEqual(
+    next,
+  );
+}
 
 const pageBox = (page: Page) =>
   page.getByRole("checkbox", {
@@ -59,10 +80,10 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
   }) => {
     await page.goto("/select.html?still");
     await rowBox(page, "Beta").click();
-    expect((await calls(page)).onselectrow).toEqual([
-      { rowId: "r1", selected: true },
-    ]);
-    expect(await shown(rowBox(page, "Beta"))).toEqual(NOT);
+    await expectCalls(page, "onselectrow", [{ rowId: "r1", selected: true }]);
+    await expect(readOnce(() => shown(rowBox(page, "Beta")))).resolves.toEqual(
+      NOT,
+    );
     // Until isSelected does: an answer that comes later is shown
     await set(page, { selected: ["r1"] });
     await expect.poll(() => shown(rowBox(page, "Beta"))).toEqual(CHECKED);
@@ -73,26 +94,29 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
   }) => {
     await page.goto("/select.html?still");
     await pageBox(page).click();
-    expect((await calls(page)).onselectpage).toEqual([true]);
-    expect(await shown(pageBox(page))).toEqual(NOT);
+    await expectCalls(page, "onselectpage", [true]);
+    await expect(readOnce(() => shown(pageBox(page)))).resolves.toEqual(NOT);
   });
 
-  // A second press, which the application answers by clearing r1 at once, shows the box cleared
+  // A second press, which the application answers by clearing r1 at once, shows the box cleared. The pressed box is
+  // read once: the press itself already toggles it, so a poll would pass before isSelected's answer is drawn
   test("onselectrow selects r1; press Select row Beta: checked", async ({
     page,
   }) => {
     await page.goto("/select.html");
     await rowBox(page, "Beta").click();
-    expect((await calls(page)).onselectrow).toEqual([
-      { rowId: "r1", selected: true },
-    ]);
-    expect(await shown(rowBox(page, "Beta"))).toEqual(CHECKED);
+    await expectCalls(page, "onselectrow", [{ rowId: "r1", selected: true }]);
+    await expect(readOnce(() => shown(rowBox(page, "Beta")))).resolves.toEqual(
+      CHECKED,
+    );
     await rowBox(page, "Beta").click();
-    expect((await calls(page)).onselectrow).toEqual([
+    await expectCalls(page, "onselectrow", [
       { rowId: "r1", selected: true },
       { rowId: "r1", selected: false },
     ]);
-    expect(await shown(rowBox(page, "Beta"))).toEqual(NOT);
+    await expect(readOnce(() => shown(rowBox(page, "Beta")))).resolves.toEqual(
+      NOT,
+    );
   });
 
   test("onselectpage selects r1 and r2; press the header box: checked, and both row boxes checked", async ({
@@ -100,19 +124,18 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
   }) => {
     await page.goto("/select.html");
     await pageBox(page).click();
-    expect((await calls(page)).onselectpage).toEqual([true]);
-    expect(await shown(pageBox(page))).toEqual(CHECKED);
-    expect(await shown(rowBox(page, "Beta"))).toEqual(CHECKED);
-    expect(await shown(rowBox(page, "alpha"))).toEqual(CHECKED);
+    await expectCalls(page, "onselectpage", [true]);
+    await expect(readOnce(() => shown(pageBox(page)))).resolves.toEqual(
+      CHECKED,
+    );
+    await expect.poll(() => shown(rowBox(page, "Beta"))).toEqual(CHECKED);
+    await expect.poll(() => shown(rowBox(page, "alpha"))).toEqual(CHECKED);
     // A second press, which the application answers by clearing both rows at once, shows every box cleared
     await pageBox(page).click();
-    expect((await calls(page)).onselectpage).toEqual([true, false]);
-    for (const box of [
-      pageBox(page),
-      rowBox(page, "Beta"),
-      rowBox(page, "alpha"),
-    ])
-      expect(await shown(box)).toEqual(NOT);
+    await expectCalls(page, "onselectpage", [true, false]);
+    await expect(readOnce(() => shown(pageBox(page)))).resolves.toEqual(NOT);
+    for (const box of [rowBox(page, "Beta"), rowBox(page, "alpha")])
+      await expect.poll(() => shown(box)).toEqual(NOT);
   });
 
   test("r1 selected, callbacks change nothing; press the header box: mixed", async ({
@@ -124,8 +147,8 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
       .poll(() => shown(pageBox(page)), "could not check: the box is not mixed")
       .toEqual(MIXED);
     await pageBox(page).click();
-    expect((await calls(page)).onselectpage).toEqual([true]);
-    expect(await shown(pageBox(page))).toEqual(MIXED);
+    await expectCalls(page, "onselectpage", [true]);
+    await expect(readOnce(() => shown(pageBox(page)))).resolves.toEqual(MIXED);
   });
 
   test("no rows on the page; press the header box: not checked, not mixed, still focusable", async ({
@@ -139,17 +162,13 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
     ).toHaveCount(0);
     // aria-disabled: Playwright takes the box for not enabled, so the press is forced
     await pressDisabled(pageBox(page));
-    expect((await calls(page)).onselectpage).toEqual([]);
-    expect(await shown(pageBox(page))).toEqual(NOT);
+    await expectCalls(page, "onselectpage", []);
+    await expect(readOnce(() => shown(pageBox(page)))).resolves.toEqual(NOT);
     // Focus by script, not by the click: WebKit does not focus a clicked control
     await pageBox(page).focus();
     await expect(pageBox(page)).toBeFocused();
   });
 });
-
-// A box's computed opacity
-const opacityOf = (target: Locator) =>
-  target.evaluate((el) => getComputedStyle(el).opacity);
 
 // @spec("SEL-16")
 test.describe("SEL-16, a press on a refused box emits nothing and leaves what isSelected says", () => {
@@ -184,7 +203,7 @@ test.describe("SEL-16, a press on a refused box emits nothing and leaves what is
         onselectrow: [],
         onselectpage: [],
       });
-      expect(await shown(beta)).toEqual(after);
+      await expect(readOnce(() => shown(beta))).resolves.toEqual(after);
     });
 
   test("r1 refused; a press on the label of Select row Beta: no call, not checked", async ({
@@ -192,8 +211,10 @@ test.describe("SEL-16, a press on a refused box emits nothing and leaves what is
   }) => {
     await page.goto("/select.html?refuse=r1");
     await pressLabel(page, rowBox(page, "Beta"));
-    expect((await calls(page)).onselectrow).toEqual([]);
-    expect(await shown(rowBox(page, "Beta"))).toEqual(NOT);
+    await expectCalls(page, "onselectrow", []);
+    await expect(readOnce(() => shown(rowBox(page, "Beta")))).resolves.toEqual(
+      NOT,
+    );
   });
 
   test('r1 refused; Shift and Tab from "Details for Beta" lands on Select row Beta', async ({
@@ -214,9 +235,7 @@ test.describe("SEL-16, a press on a refused box emits nothing and leaves what is
     await rowBox(page, "Beta").focus();
     await page.keyboard.press("Shift+Space");
     await rowBox(page, "alpha").dispatchEvent("click", { detail: 0 });
-    expect((await calls(page)).onselectrow).toEqual([
-      { rowId: "r2", selected: true },
-    ]);
+    await expectCalls(page, "onselectrow", [{ rowId: "r2", selected: true }]);
   });
 });
 
@@ -228,26 +247,32 @@ test.describe("SEL-17, a box with aria-disabled is drawn at half opacity unless 
   }) => {
     await page.goto("/select.html?refuse=r1");
     const beta = rowBox(page, "Beta");
-    expect(await opacityOf(beta)).toBe("0.5");
-    expect(await opacityOf(rowBox(page, "alpha"))).toBe("1");
-    expect(await opacityOf(beta.locator("xpath=ancestor::label[1]"))).toBe("1");
-    expect(await opacityOf(beta.locator("xpath=ancestor::td[1]"))).toBe("1");
+    await expect(beta).toHaveCSS("opacity", "0.5");
+    await expect(rowBox(page, "alpha")).toHaveCSS("opacity", "1");
+    await expect(beta.locator("xpath=ancestor::label[1]")).toHaveCSS(
+      "opacity",
+      "1",
+    );
+    await expect(beta.locator("xpath=ancestor::td[1]")).toHaveCSS(
+      "opacity",
+      "1",
+    );
     await page.getByRole("button", { name: "Details for Beta" }).focus();
     await page.keyboard.press(shiftTabKey(browserName));
     await expect(beta).toBeFocused();
-    expect(await opacityOf(beta)).toBe("1");
+    await expect(beta).toHaveCSS("opacity", "1");
   });
 
   test("no rows on the page: the header box 0.5", async ({ page }) => {
     await page.goto("/select.html");
     await set(page, { rows: [] });
     await expect(rowBox(page, "Beta")).toHaveCount(0);
-    expect(await opacityOf(pageBox(page))).toBe("0.5");
+    await expect(pageBox(page)).toHaveCSS("opacity", "0.5");
   });
 
   test("r1 and r2 refused: the header box 0.5", async ({ page }) => {
     await page.goto("/select.html?refuse=r1,r2");
-    expect(await opacityOf(pageBox(page))).toBe("0.5");
+    await expect(pageBox(page)).toHaveCSS("opacity", "0.5");
   });
 });
 
@@ -363,7 +388,7 @@ test.describe("SEL-09, the box column stays first", () => {
     const drag = await beginDrag(page, gripOf(page, "Date"));
     await drag.moveTo(await centreOf(page.getByRole("columnheader").first()));
     await drag.release();
-    expect((await calls(page)).oncolumnstate).toEqual([]);
+    await expectCalls(page, "oncolumnstate", []);
     await expectControlsFirst(page, ["Name", "Code", "Date"]);
   });
 
@@ -390,7 +415,7 @@ test.describe("SEL-09, the box column stays first", () => {
     await expectControlsFirst(page, ["Name", "Date", "Code"]);
     await earlier.click();
     await expectControlsFirst(page, ["Date", "Name", "Code"]);
-    expect((await calls(page)).oncolumnstate).toEqual([
+    await expectCalls(page, "oncolumnstate", [
       { hidden: [], order: ["name", "date", "code"] },
       { hidden: [], order: ["date", "name", "code"] },
     ]);
@@ -476,10 +501,12 @@ test.describe("SEL-12, while resizable the box column is 40 px wide with no sepa
   }) => {
     await resizable(page, "?nodetail");
     await expectWidth(boxHead(page), 40);
-    expect(await spilled(page, 'input[type="checkbox"]')).toEqual({
-      measured: 3,
-      spilled: [],
-    });
+    await expect
+      .poll(() => spilled(page, 'input[type="checkbox"]'))
+      .toEqual({
+        measured: 3,
+        spilled: [],
+      });
   });
 });
 
@@ -493,11 +520,11 @@ test("CHILD-07, focus stays on a pressed details button", async ({ page }) => {
   await button.focus();
   await page.keyboard.press("Enter");
   await expect(button).toHaveAttribute("aria-expanded", "true");
-  expect((await calls(page)).onexpand).toEqual([["r1"]]);
+  await expectCalls(page, "onexpand", [["r1"]]);
   await expect(button).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(button).toHaveAttribute("aria-expanded", "false");
-  expect((await calls(page)).onexpand).toEqual([["r1"], []]);
+  await expectCalls(page, "onexpand", [["r1"], []]);
   await expect(button).toBeFocused();
 });
 
@@ -546,10 +573,12 @@ test.describe("CHILD-13, a closing detail row that holds focus hands it to its r
       await link.focus();
       await expect(link).toBeFocused();
       await set(page, { rows: after, expanded: [] });
-      expect(
-        await betaAt(page),
-        "could not check: Beta's row is not where the change puts it",
-      ).toBe(at);
+      await expect
+        .poll(
+          () => betaAt(page),
+          "could not check: Beta's row is not where the change puts it",
+        )
+        .toBe(at);
       await expect(
         page.getByRole("button", { name: "Details for Beta", exact: true }),
       ).toBeFocused();
@@ -587,10 +616,9 @@ test.describe("A11Y-51, focus on an element of a row that stays drawn stays ther
       await inside.focus();
       await expect(inside).toBeFocused();
       await set(page, { rows: [r2, r3, r1], expanded: [...expanded] });
-      expect(
-        await betaAt(page),
-        "could not check: Beta's row is not last",
-      ).toBe(2);
+      await expect
+        .poll(() => betaAt(page), "could not check: Beta's row is not last")
+        .toBe(2);
       await expect(inside).toBeFocused();
     });
 });
@@ -619,18 +647,20 @@ test.describe("THEME-20, the stripe counts data rows only", () => {
     const stripe = await computed(page, STRIPE);
     expect(surface, "the surface and the stripe differ").not.toBe(stripe);
     // Each body row's cells, top to bottom: a data row's box, details and three data cells; the child row's one cell
-    expect(
-      await body.evaluateAll((trs: HTMLTableRowElement[]) =>
-        trs.map((tr) =>
-          [...tr.cells].map((td) => getComputedStyle(td).backgroundColor),
+    await expect
+      .poll(() =>
+        body.evaluateAll((trs: HTMLTableRowElement[]) =>
+          trs.map((tr) =>
+            [...tr.cells].map((td) => getComputedStyle(td).backgroundColor),
+          ),
         ),
-      ),
-    ).toEqual([
-      Array<string>(5).fill(stripe),
-      [surface],
-      Array<string>(5).fill(surface),
-      Array<string>(5).fill(stripe),
-    ]);
+      )
+      .toEqual([
+        Array<string>(5).fill(stripe),
+        [surface],
+        Array<string>(5).fill(surface),
+        Array<string>(5).fill(stripe),
+      ]);
   });
 });
 
@@ -720,10 +750,12 @@ for (const view of [
     }) => {
       const { context, page, cells } = await fitAt(browser, view, query);
       expectFit(cells[0], view.width, 44);
-      expect(await spilled(page, ".sdt-box")).toEqual({
-        measured: 3,
-        spilled: [],
-      });
+      await expect
+        .poll(() => spilled(page, ".sdt-box"))
+        .toEqual({
+          measured: 3,
+          spilled: [],
+        });
       const small = await page.evaluate(
         () =>
           [...document.querySelectorAll(".sdt-box")].filter((label) => {
@@ -743,10 +775,12 @@ for (const view of [
   }) => {
     const { context, page, cells } = await fitAt(browser, view, "");
     expectFit(cells[1], view.width, 54);
-    expect(await spilled(page, ".sdt-control > button")).toEqual({
-      measured: 2,
-      spilled: [],
-    });
+    await expect
+      .poll(() => spilled(page, ".sdt-control > button"))
+      .toEqual({
+        measured: 2,
+        spilled: [],
+      });
     await context.close();
   });
 }
@@ -769,12 +803,16 @@ test("SEL-14 and CHILD-20, an open detail row wider than the table leaves the co
   await paragraph.evaluate((element) => {
     element.textContent = "W".repeat(120);
   });
-  expect(
-    await page.evaluate(
-      () => document.querySelector(".sdt table")!.getBoundingClientRect().width,
-    ),
-    "could not check: the detail row is not wider than the page",
-  ).toBeGreaterThan(320);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            document.querySelector(".sdt table")!.getBoundingClientRect().width,
+        ),
+      "could not check: the detail row is not wider than the page",
+    )
+    .toBeGreaterThan(320);
   const cells = await controlFit(page);
   expect(cells).toHaveLength(2);
   for (const { cell, fit } of cells)
@@ -854,7 +892,7 @@ test.describe("CHILD-08, the details column stays directly after the box column"
     const drag = await beginDrag(page, gripOf(page, "Date"));
     await drag.moveTo(await centreOf(detailsHead(page)));
     await drag.release();
-    expect((await calls(page)).oncolumnstate).toEqual([]);
+    await expectCalls(page, "oncolumnstate", []);
     await expectControlsFirst(page, ["Name", "Code", "Date"], true);
   });
 
@@ -871,7 +909,7 @@ test.describe("CHILD-08, the details column stays directly after the box column"
     await expectControlsFirst(page, ["Name", "Date", "Code"], true);
     await earlier.click();
     await expectControlsFirst(page, ["Date", "Name", "Code"], true);
-    expect((await calls(page)).oncolumnstate).toEqual([
+    await expectCalls(page, "oncolumnstate", [
       { hidden: [], order: ["name", "date", "code"] },
       { hidden: [], order: ["date", "name", "code"] },
     ]);
@@ -897,14 +935,18 @@ test.describe("CHILD-12, while resizable the details column is 40 px wide with n
     await expectWidth(detailsHead(page), 40);
     const buttons = page.getByRole("button", { name: /^Details for / });
     await expect(buttons).toHaveCount(2);
-    expect(await spilled(page, "button[aria-expanded]")).toEqual({
-      measured: 2,
-      spilled: [],
-    });
-    expect(await spilled(page, 'input[type="checkbox"]')).toEqual({
-      measured: 3,
-      spilled: [],
-    });
+    await expect
+      .poll(() => spilled(page, "button[aria-expanded]"))
+      .toEqual({
+        measured: 2,
+        spilled: [],
+      });
+    await expect
+      .poll(() => spilled(page, 'input[type="checkbox"]'))
+      .toEqual({
+        measured: 3,
+        spilled: [],
+      });
     for (const button of await buttons.all()) {
       const box = await button.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(24);
@@ -978,14 +1020,14 @@ test("CHILD-18, a details button's icon is a quarter turn clockwise exactly whil
   const alpha = detailsButton(page, "alpha");
   const turns = async () => [await turnOf(beta), await turnOf(alpha)];
   await expect(beta).toHaveAttribute("aria-expanded", "false");
-  expect(await turns()).toEqual(["none", "none"]);
+  await expect(readOnce(turns)).resolves.toEqual(["none", "none"]);
   // Each read is the first after the new aria-expanded: an animated turn would not be there yet
   await beta.click();
   await expect(beta).toHaveAttribute("aria-expanded", "true");
-  expect(await turns()).toEqual(["quarter", "none"]);
+  await expect(readOnce(turns)).resolves.toEqual(["quarter", "none"]);
   await beta.click();
   await expect(beta).toHaveAttribute("aria-expanded", "false");
-  expect(await turns()).toEqual(["none", "none"]);
+  await expect(readOnce(turns)).resolves.toEqual(["none", "none"]);
 });
 
 // The block-end border of each of the cells: width, style and colour as computed
@@ -1039,10 +1081,12 @@ test.describe("CHILD-19, an open detail row is divided as a body row is", () => 
         const cells = row.getByRole("cell");
         // A data row's box, details and three data cells; a detail row's one cell
         await expect(cells).toHaveCount(detail ? 1 : 5);
-        expect(
-          await bordersBelow(cells),
-          `${detail ? "the detail row of " : ""}${name}`,
-        ).toEqual(Array<string>(detail ? 1 : 5).fill(lines[border]));
+        await expect
+          .poll(
+            () => bordersBelow(cells),
+            `${detail ? "the detail row of " : ""}${name}`,
+          )
+          .toEqual(Array<string>(detail ? 1 : 5).fill(lines[border]));
       }
     });
 });
