@@ -687,7 +687,7 @@ The details of a row, rendered in a detail row under it while its id is in `expa
 rows. While it is given the table shows a leading column, after the box column, with one disclosure button per row,
 named by `detailName`; `detailName` and `onexpand` are required with it, and a `detail` that is not a snippet shows
 the invalid-input alert. The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
-holds its id.
+holds its id. A `detail` that throws while it is drawn shows the alert too, as a column's `cell` does.
 
 ##### detailName?
 
@@ -1771,8 +1771,12 @@ One column of the table. A cell shows the column's `cell` snippet when it has on
 returns for the row; a column has at least one of the two (the table refuses a column with neither, for callers the
 type does not reach).
 
-- `value({ row })`: the cell's text for the row.
+- `value({ row })`: the cell's text for the row. It must only read its row.
 - `cell`: a snippet that renders the cell; its argument holds the `row` and this `column`.
+
+A `value` or `cell` that throws while the table draws a row shows the invalid-input alert (`rowsUndrawn`) until
+`rows` or `columns` is a new array; in development the error follows the console line. A hidden column is not
+drawn, so it is not read. In a server render the throw is not caught.
 
 #### Type Parameters
 

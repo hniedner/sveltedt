@@ -268,8 +268,29 @@ cannot be shown.") instead of the table.
   it renders by RND-08 or RND-02 (a `value` function beside `cell` the text "name" shows the value's text; a `cell`
   snippet beside `value` the text "name" shows the snippet).
 
+  Rows that cannot be drawn: a column's `value`, a `cell` snippet or a `detail` snippet that throws while the body rows
+  are drawn in the browser gives the alert too, with the code `rowsUndrawn` and the console text "The rows could not
+  be drawn." with no place (the throw does not say where). It is found by drawing, not before it, so it comes after
+  every other fault, and "Reset table" stays beside it (FILT-30). Only what is drawn counts: a hidden column's value
+  is not read. Rows drawn in an earlier part (ROWS-02) show until the part that throws. The alert stays until `rows`
+  or `columns` is a new array; a change inside the same array does not draw again.
+  - Examples (the test runs every row):
+
+    | Input | Shown |
+    |---|---|
+    | rows r1 and r2, a column's value throws for r2 | the alert, `rowsUndrawn` |
+    | a column's `cell` snippet throws | the alert, `rowsUndrawn` |
+    | a valid table of r1, then new rows r1 and r2 | the alert, `rowsUndrawn` |
+    | a valid table, then new columns, one whose value throws for r2 | the alert, `rowsUndrawn` |
+    | a `detail` snippet that throws, then r1 expanded | the alert, `rowsUndrawn` |
+    | the column whose value throws for r2 hidden (`columnState`) | the table, no line |
+    | the alert, then the same arrays with another caption, then new rows holding r1 only | the alert, then the table |
+    | a server render that draws, hydrated in a browser where the value throws | the alert, no row of the server's left, no hydration report |
+    | 1000 rows, a value that throws for row 1, 300 or 900, in Chromium, Firefox and WebKit | the alert, no uncaught error |
+
   Stated limits, not detected: a plain function given as `cell` is taken as a snippet (a snippet is a function, and
-  the two cannot be told apart); a `value` function that throws is not caught, unlike `getRowId`.
+  the two cannot be told apart); a throw in a server render is not caught and fails the render as before, since a
+  boundary that caught it there would write the error into the page.
 
   With several faults at once, the console line names the first row of this table that applies (for example an empty
   caption and two rows sharing an id: `captionEmpty`); the alert is the same for every fault. Later groups state the
@@ -291,11 +312,15 @@ a thrown error.
   | a `getRowId` that throws an error saying "token-9" | "token-9" | `rows[0]` |
   | two columns with id `col-x9` | "col-x9" | `columns[0] and columns[1]` |
   | a column with id `col-y7` and an empty label | "col-y7" | `columns[0]` |
+  | a column's value that throws an error saying "token-9" | "token-9" | none |
 
   A place (the index of a column or a row, RND-05) and the name of a prop are no value from the input, and the line
   may hold them. A column id stays out of the line although the errors of LOCAL-05 and LOCAL-28 name one: those are
   thrown to the application's code, which decides where the text goes, while the table writes this line itself, and
   the index finds the column as surely.
+
+  For `rowsUndrawn` in development, a second `console.error` call follows the line and holds the thrown error as it
+  is (RND-17). It is not the line, and a production build writes nothing of the error.
 
 - Reason: alerts and console lines are often logged, screenshotted or sent to an error tracker, and row values may be
   confidential (PRD-S4).
@@ -345,12 +370,16 @@ the line, in the browser only.
   | two mounted tables with a fault each | one each |
   | several faults at once | one, naming the first row that applies (RND-05's table, then SORT-15's) |
   | the table rendered on the server | none |
+  | `rowsUndrawn` (RND-05), in development | two: the line, then the thrown error as it is |
+  | `rowsUndrawn`, in production | one: `SvelteDT: rowsUndrawn` |
 
   Each mounted table logs once for each change of its line, so a remount logs again, and in development a fault that
   moves to other columns or rows logs again: a developer who fixed one duplicate learns of the next. The line is for
   the developer, not a word the table shows: English only, no entry of `messages`. In production the texts are absent
   and the code remains, as in Svelte's own warnings and AG Grid's errors. The line holds no value from the input
-  (RND-09).
+  (RND-09). The error behind `rowsUndrawn` follows in development only, so the stack of a fault in a consumer's
+  function, or in the table's own markup, stays readable; in production it still reaches the `transformError` option
+  of Svelte's `mount` and `hydrate`, which receives every error a boundary catches.
 - Reason: the user needs no developer text and a translator no list of them, but the developer needs the cause, and
   the code is what they search for; texts that only development shows keep every production bundle free of them.
 - Layer: component; the server row is a component test in a Node environment.
@@ -3935,11 +3964,12 @@ filters" gives `{}`. The `filters` object given is not changed.
   | neither sortable nor with a filter | given | not shown (RND-12) |
   | Code sortable, and `filters` names a column that is not configured (the alert of RND-05) | given | shown |
   | Code sortable, and `sort` names a column that is not configured (the alert of RND-05) | given | shown |
+  | Code sortable, and a column's value throws for a drawn row (`rowsUndrawn`, RND-05) | given | shown |
 
 - Reason: the reset is the application's intent and does nothing without its handler; a table built before this
   group, with sort and no `onreset`, keeps its look (PRD-B8; RND-12 is the negative half). It stays while the alert
-  shows a fault of `sort` or `filters` (SORT-15, FILT-32), the application's way back from a server answer the table
-  cannot show (RND-10); the columns have passed RND-05's checks there, so the rule reads them (their own sort or
+  shows a fault of `sort` or `filters` (SORT-15, FILT-32) or rows that cannot be drawn (RND-05), the application's way
+  back from a server answer the table cannot show (RND-10); the columns have passed RND-05's checks there, so the rule reads them (their own sort or
   filter settings may be the fault).
 - Layer: component.
 - Traces: PRD-B8, PRD-B3.

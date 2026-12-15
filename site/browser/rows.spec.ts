@@ -146,3 +146,27 @@ test.describe("ROWS-02, more than 250 new rows that come at once are added in pa
       expect(shown, message).toBeLessThan(1000);
     });
 });
+
+// @spec("RND-05")
+test.describe("RND-05, a value that throws while the rows are drawn in parts gives the alert", () => {
+  // Row 1 is in the first part; rows 300 and 900 come in later parts (ROWS-02)
+  for (const at of ["01", "300", "900"])
+    test(`a mount of 1000 rows whose value throws for row ${at}`, async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) =>
+        errors.push(`pageerror: ${error.message}`),
+      );
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text());
+      });
+      await open(page, `/table.html?cols=15&rows=1000&throwAt=${at}`);
+      await expect(page.getByRole("alert")).toHaveText(
+        "This table cannot be shown.",
+      );
+      await expect(page.getByRole("table")).toHaveCount(0);
+      // The site is a production build: the code alone, nothing of the error, and no uncaught error (RND-09, RND-17)
+      await expect.poll(() => errors).toEqual(["SvelteDT: rowsUndrawn"]);
+    });
+});

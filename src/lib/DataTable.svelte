@@ -232,7 +232,19 @@ The data table. Its props are {@link DataTableProps}.
     pageInfo,
     emptyOption: words.emptyOption,
   });
-  const fault = $derived(validateTable(checked));
+  // RND-05's rows that cannot be drawn: what the boundary around the body rows caught, for the rows and columns it was
+  // drawing. Known only after a draw, so it comes after every fault of the check; new rows or columns draw again
+  let undrawn = $state.raw<{
+    rows: unknown;
+    columns: unknown;
+    error: unknown;
+  } | null>(null);
+  const fault = $derived(
+    validateTable(checked) ??
+      (undrawn !== null && undrawn.rows === rows && undrawn.columns === columns
+        ? ("rowsUndrawn" as const)
+        : null),
+  );
   // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
   // (STATE-08), and the header box speaks for these rows only (SEL-02). None while there is a fault: selectPage reads
   // them again after `onselectpage`, which may have made the input invalid, and a throwing `isSelected` must not
@@ -657,7 +669,10 @@ The data table. Its props are {@link DataTableProps}.
     fault === null ? null : tableFaultLine(fault, checked),
   );
   $effect(() => {
-    if (faultText !== null) console.error(faultText);
+    if (faultText === null) return;
+    console.error(faultText);
+    // In development the error the rows threw follows as it is, so a stack stays readable; never in production (RND-09)
+    if (DEV && fault === "rowsUndrawn") console.error(undrawn?.error);
   });
   // More than AT_ONCE new rows (rows whose ids no drawn row has; PRD-P6's threshold) come in parts: FIRST, then PART
   // each after a frame showed the last, or after 100 ms where no frame comes, as in a hidden page (ROWS-02, ROWS-03;
@@ -1356,137 +1371,145 @@ The data table. Its props are {@link DataTableProps}.
             <!-- Keyed by the id's key, so an id that comes as 7 and later as "7" keeps its elements (RND-15, CHILD-06).
                  A detail row is inside its row's item, so it moves with it. The rows drawn so far: all, unless a large
                  page is being added in parts (ROWS-02) -->
-            {#each shownRows.current as row, index (rowKey(getRowId({ row })))}
-              {@const rowId = getRowId({ row })}
-              {@const isOpen = shownOpen.current.has(rowKey(rowId))}
-              {@const shown = selection?.isSelected({ row }) ?? false}
-              {@const selectable = canSelect(row)}
-              <tr
-                class={[
-                  "sdt-row",
-                  // Stryker disable next-line StringLiteral: held by THEME-41 (order-column.spec.ts)
-                  shown && "sdt-selected",
-                  rowClass?.({ row }),
-                ]}
-              >
-                {#if selection}<td
-                    class={[
-                      // Held by SEL-12, SEL-14, CHILD-19 and CHILD-20 (select.spec.ts)
-                      // Stryker disable next-line StringLiteral: see above
-                      "sdt-cell sdt-control",
-                      stickyCount > 0 && "sdt-sticky",
-                    ]}
-                  >
-                    <label class="sdt-box">
-                      <input
-                        type="checkbox"
-                        aria-label={selection.name({ row })}
-                        aria-disabled={selectable ? undefined : "true"}
-                        checked={shown}
-                        onkeydown={holdBoxShift}
-                        onblur={() => (keyShift = null)}
-                        onclick={(event) =>
-                          selectRow(row, () => shown, selectable, event)}
-                      />
-                    </label>
-                  </td>{/if}
-                {#if detail}<td
-                    class={[
-                      "sdt-cell sdt-control",
-                      // Held by STK-03 and STK-17 (sticky-columns.spec.ts); `all` names the StringLiteral,
-                      // ConditionalExpression, EqualityOperator and LogicalOperator mutants measured on the line, too
-                      // long to list there
-                      // Stryker disable next-line all: see above
-                      stickyCount > 0 && "sdt-sticky",
-                    ]}
-                  >
-                    <button
-                      type="button"
-                      class="sdt-button"
-                      aria-label={detailNameOf(row)}
-                      aria-expanded={isOpen}
-                      aria-controls={isOpen ? detailId(index) : undefined}
-                      onclick={() => expand(rowId)}
+            <!-- RND-05: a value, cell or detail snippet that throws while the rows are drawn gives the alert, not a
+                 broken page. No failed snippet: in a server render Svelte would write the error into the page -->
+            <svelte:boundary
+              onerror={(error) => (undrawn = { rows, columns, error })}
+            >
+              {#each shownRows.current as row, index (rowKey(getRowId( { row } )))}
+                {@const rowId = getRowId({ row })}
+                {@const isOpen = shownOpen.current.has(rowKey(rowId))}
+                {@const shown = selection?.isSelected({ row }) ?? false}
+                {@const selectable = canSelect(row)}
+                <tr
+                  class={[
+                    "sdt-row",
+                    // Stryker disable next-line StringLiteral: held by THEME-41 (order-column.spec.ts)
+                    shown && "sdt-selected",
+                    rowClass?.({ row }),
+                  ]}
+                >
+                  {#if selection}<td
+                      class={[
+                        // Held by SEL-12, SEL-14, CHILD-19 and CHILD-20 (select.spec.ts)
+                        // Stryker disable next-line StringLiteral: see above
+                        "sdt-cell sdt-control",
+                        stickyCount > 0 && "sdt-sticky",
+                      ]}
                     >
-                      <svg
-                        aria-hidden="true"
-                        focusable="false"
-                        viewBox="0 0 16 16"
-                        width="12"
-                        height="12"
+                      <label class="sdt-box">
+                        <input
+                          type="checkbox"
+                          aria-label={selection.name({ row })}
+                          aria-disabled={selectable ? undefined : "true"}
+                          checked={shown}
+                          onkeydown={holdBoxShift}
+                          onblur={() => (keyShift = null)}
+                          onclick={(event) =>
+                            selectRow(row, () => shown, selectable, event)}
+                        />
+                      </label>
+                    </td>{/if}
+                  {#if detail}<td
+                      class={[
+                        "sdt-cell sdt-control",
+                        // Held by STK-03 and STK-17 (sticky-columns.spec.ts); `all` names the StringLiteral,
+                        // ConditionalExpression, EqualityOperator and LogicalOperator mutants measured on the line, too
+                        // long to list there
+                        // Stryker disable next-line all: see above
+                        stickyCount > 0 && "sdt-sticky",
+                      ]}
+                    >
+                      <button
+                        type="button"
+                        class="sdt-button"
+                        aria-label={detailNameOf(row)}
+                        aria-expanded={isOpen}
+                        aria-controls={isOpen ? detailId(index) : undefined}
+                        onclick={() => expand(rowId)}
                       >
-                        <path d="M5 2l6 6-6 6z" fill="currentColor" />
-                      </svg>
-                    </button>
-                  </td>{/if}
-                {#each shownColumns as column (column.id)}
-                  <!-- A row header is a th scope="row" with a body cell's hooks, never sdt-th (THEME-67). The th and
+                        <svg
+                          aria-hidden="true"
+                          focusable="false"
+                          viewBox="0 0 16 16"
+                          width="12"
+                          height="12"
+                        >
+                          <path d="M5 2l6 6-6 6z" fill="currentColor" />
+                        </svg>
+                      </button>
+                    </td>{/if}
+                  {#each shownColumns as column (column.id)}
+                    <!-- A row header is a th scope="row" with a body cell's hooks, never sdt-th (THEME-67). The th and
                        the td carry one class list, written twice for THEME-08's check. An if block, not the
                        svelte:element #671 had: that element's runtime costs every bundle 2.2 KB gzip (decision 021) -->
-                  {@const rank =
-                    orderColumn === true ? sortedRank(order, column.id) : null}
-                  {#snippet content()}{#if typeof column.cell === "function"}{@render column.cell(
-                        { row, column },
-                      )}{:else}{textOf(column, row)}{/if}{/snippet}
-                  {#if column.rowHeader === true}
-                    <th
-                      scope="row"
-                      class={[
-                        "sdt-cell",
-                        column.class,
-                        cellClass?.({ row, column }),
-                        column.align === "center" && "sdt-center",
-                        column.align === "end" && "sdt-end",
-                        column.sticky === true && "sdt-sticky",
-                        rank === 1 && "sdt-sorted-1",
-                        rank === 2 && "sdt-sorted-2",
-                        rank === 3 && "sdt-sorted-3",
-                      ]}
-                      data-sdt-column={column.id}
-                    >
-                      {@render content()}
-                    </th>
-                  {:else}
-                    <td
-                      class={[
-                        "sdt-cell",
-                        column.class,
-                        cellClass?.({ row, column }),
-                        column.align === "center" && "sdt-center",
-                        column.align === "end" && "sdt-end",
-                        column.sticky === true && "sdt-sticky",
-                        rank === 1 && "sdt-sorted-1",
-                        rank === 2 && "sdt-sorted-2",
-                        rank === 3 && "sdt-sorted-3",
-                      ]}
-                      data-sdt-column={column.id}
-                    >
-                      {@render content()}
-                    </td>
-                  {/if}
-                {/each}
-              </tr>
-              <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
+                    {@const rank =
+                      orderColumn === true
+                        ? sortedRank(order, column.id)
+                        : null}
+                    {#snippet content()}{#if typeof column.cell === "function"}{@render column.cell(
+                          { row, column },
+                        )}{:else}{textOf(column, row)}{/if}{/snippet}
+                    {#if column.rowHeader === true}
+                      <th
+                        scope="row"
+                        class={[
+                          "sdt-cell",
+                          column.class,
+                          cellClass?.({ row, column }),
+                          column.align === "center" && "sdt-center",
+                          column.align === "end" && "sdt-end",
+                          column.sticky === true && "sdt-sticky",
+                          rank === 1 && "sdt-sorted-1",
+                          rank === 2 && "sdt-sorted-2",
+                          rank === 3 && "sdt-sorted-3",
+                        ]}
+                        data-sdt-column={column.id}
+                      >
+                        {@render content()}
+                      </th>
+                    {:else}
+                      <td
+                        class={[
+                          "sdt-cell",
+                          column.class,
+                          cellClass?.({ row, column }),
+                          column.align === "center" && "sdt-center",
+                          column.align === "end" && "sdt-end",
+                          column.sticky === true && "sdt-sticky",
+                          rank === 1 && "sdt-sorted-1",
+                          rank === 2 && "sdt-sorted-2",
+                          rank === 3 && "sdt-sorted-3",
+                        ]}
+                        data-sdt-column={column.id}
+                      >
+                        {@render content()}
+                      </td>
+                    {/if}
+                  {/each}
+                </tr>
+                <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
                    THEME-65) -->
-              {#if detail && isOpen}<tr
-                  id={detailId(index)}
-                  bind:this={
-                    () => drawnDetails.get(rowKey(rowId)),
-                    (element: HTMLTableRowElement | null) =>
-                      drawnDetails.keep(rowKey(rowId), element)
-                  }
-                >
-                  <td class="sdt-cell" colspan={span}>
-                    {@render detail({ row })}
+                {#if detail && isOpen}<tr
+                    id={detailId(index)}
+                    bind:this={
+                      () => drawnDetails.get(rowKey(rowId)),
+                      (element: HTMLTableRowElement | null) =>
+                        drawnDetails.keep(rowKey(rowId), element)
+                    }
+                  >
+                    <td class="sdt-cell" colspan={span}>
+                      {@render detail({ row })}
+                    </td>
+                  </tr>{/if}
+              {:else}
+                <tr>
+                  <td class="sdt-cell sdt-empty" colspan={span}>
+                    {emptyText}
                   </td>
-                </tr>{/if}
-            {:else}
-              <tr>
-                <td class="sdt-cell sdt-empty" colspan={span}>
-                  {emptyText}
-                </td>
-              </tr>
-            {/each}
+                </tr>
+              {/each}
+            </svelte:boundary>
           {/if}
         </tbody>
         <!-- FTR-01: td, not th: a footer is the application's text about its column, read with the column's header; no

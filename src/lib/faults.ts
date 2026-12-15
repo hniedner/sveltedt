@@ -29,10 +29,12 @@ export const KEEPS_RESET = [
   "densityInvalid",
   "variantInvalid",
   "stickyTopInvalid",
+  // RND-05's rows that cannot be drawn: found after a draw, so every check above has passed
+  "rowsUndrawn",
 ] as const;
 
 // The code of each fault of the table: RND-05's table, then SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
-// THEME-31's, FTR-06's, THEME-61's and STK-11's
+// THEME-31's, FTR-06's, THEME-61's and STK-11's, then RND-05's rows that cannot be drawn
 export type TableFault =
   | "captionEmpty"
   | "regionLabelEmpty"
@@ -85,6 +87,7 @@ export function faultLine(code: FaultCode, place = ""): string {
     rowIdEmpty: "A row id is empty",
     rowIdDuplicate: "Two rows share an id",
     rowIdUnreadable: "A row id could not be read",
+    rowsUndrawn: "The rows could not be drawn",
     sortableInvalid:
       "A column's sortable must be a list of directions such as ['asc', 'desc']",
     sortHandlerMissing: "A sortable column has no onsort handler",

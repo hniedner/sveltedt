@@ -14,7 +14,8 @@
   // a refetch would). ?status= mounts in that status (an unknown one is the invalid-input alert) and ?busy with busy;
   // ?long puts 2000 px above and below a box of fixed height and leaves the table unmounted until a test sets mounted;
   // ?panels fills the panels snippet with a block holding the button "Apply search" (EXP-05); ?dir=rtl sets the page
-  // right to left (I18N-03). The views of VIEW-06: `tokens` (no token set by default), `density`, `striped`, `hover`,
+  // right to left (I18N-03); ?throwAt=<n> makes the second column's value throw for row n (its number as the row id
+  // writes it, `01` or `300`: RND-05's rows that cannot be drawn). The views of VIEW-06: `tokens` (no token set by default), `density`, `striped`, `hover`,
   // `cellBorders` (THEME-36) and `orderColumn`, any other value passed as given, as on the list page
   interface Item {
     id: string;
@@ -54,8 +55,11 @@
     Array.from({ length: table.cols }, (_, index) => {
       const n = index + 1;
       const label = n === 1 ? "Name" : `Column ${String(n).padStart(2, "0")}`;
-      const value = ({ row }: { row: Item }): string =>
-        n === 1 ? row.name : `${row.name} ${n}`;
+      const value = ({ row }: { row: Item }): string => {
+        if (n === 2 && row.id.endsWith(`-r${params.get("throwAt")}`))
+          throw new Error("token-9");
+        return n === 1 ? row.name : `${row.name} ${n}`;
+      };
       if (n === 1 && params.has("link")) return { id: "c1", label, cell: open };
       if (n === 2 && params.has("edit")) return { id: "c2", label, cell: edit };
       return { id: `c${n}`, label, value };
