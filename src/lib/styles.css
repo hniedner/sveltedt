@@ -1006,7 +1006,7 @@
    border or padding, with a shadow mixed from the system text colour (PRD-T17), which forced colours drop. Its colours
    come as a pair, so a dark background never meets the light scheme's text colour. Centred in the viewport and
    no larger than it, its content scrolling, as the browser places a popover, also under a reset that zeroes every
-   margin: the placement of a browser without anchor positioning (PRD-E1) and the last resort of the rule below */
+   margin: the placement of a browser without anchor positioning (PRD-E1); the size limits hold under the rule below */
 /* @spec("THEME-52") */
 .sdt-dialog {
   box-sizing: border-box;
@@ -1050,11 +1050,15 @@
     position-area: block-end span-inline-start;
   }
 
+  /* Centred by alignment in the area that spans the whole grid, not by `inset: 0` and `margin: auto` with no area:
+     Firefox 159 lays that out again, on any change to the page, shifted by the scroll of the button's scroll
+     containers, off the viewport (#1001) */
   /* @spec("FILT-69") */
   @position-try --sdt-centre {
-    position-area: none;
-    inset: 0;
-    margin: auto;
+    position-area: span-all;
+    align-self: center;
+    justify-self: center;
+    margin: 0;
   }
 }
 
