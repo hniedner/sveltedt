@@ -3612,12 +3612,16 @@ viewport where it has not or where the browser lacks anchor positioning; it MUST
   | the table at the top | "Filter Name", "Filter Kind" | its top edge at the button's bottom edge (within 1 px), next to it, whole |
   | the table moved down through the CSSOM until the button's bottom edge is 50 px above the viewport's | "Filter Kind" | its bottom edge at the button's top edge (within 1 px), next to it, whole |
   | `?many`: Kind with 40 options | "Filter Kind" | centred in the viewport (each pair of opposite gaps within 1 px), no taller than the viewport less 1rem (16 px at the default font size), whole; it scrolls (a `scrollTop` set reads back) |
+  | `?many`, the page's `main` given a padding of 300 px at its top, 40 px at its start and the viewport's height at its bottom, an empty block twice the viewport's width added after it, through the CSSOM, and the page scrolled 300 px down and 40 px sideways | "Filter Kind", then a text added to the page's heading (the page lays out again), two frames | centred, whole |
   | the table at the top, the stylesheet's `@supports` rule deleted through the CSSOM | "Filter Kind" | centred, whole |
 
   The last row stands for a browser below anchor positioning (PRD-E1). Limits (stated, not tested): Chrome 129 to 132
   pass the `@supports` condition without the popover's implicit anchor, so the dialog takes its static position there;
   Firefox 159 keeps the dialog's place when the region scrolls sideways under the open dialog, so it can move past the
   viewport's edge (MEASURED 2026-12-03, 56 px at 320 wide).
+- Break that turns the scrolled row red: the centred fallback as `position-area: none; inset: 0; margin: auto`, which
+  Firefox 159 lays out again shifted by the page's scroll, off the viewport (MEASURED 2026-12-15, #1001); centring by
+  alignment in the area that spans the whole grid holds in all three engines.
 - Reason: a dialog far from its button breaks the link between the two that a sighted user relies on; under Tailwind 4's
   base styles it opened at the window's top-left (MEASURED 2026-12-03, all three engines). Leading tables place the
   column filter under its button and flip or shift it to stay visible (MUI X, AG Grid, Mantine React Table, PrimeVue,

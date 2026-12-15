@@ -743,6 +743,22 @@ test(
     );
   },
 );
+// "up" once `file` holds it while `child` still runs, else what `child` printed once it ended (start()'s reason). No
+// fixed limit: before the fake binds, the child's node starts, start() plants its files and launches every server
+// before it one by one, each a node start; beside 48 CPU spinners the prod row's bind took 2.9 to 4.1 s (#1000).
+// Bounded by start()'s own limit, which ends the child, and the test's timeout. A child that has ended fails even with
+// the stamp: start() then freed the ports itself, and the test's stop would prove nothing
+async function bound(file: string, child: ChildProcess): Promise<string> {
+  let said = "";
+  child.stdout?.on("data", (d) => (said += d));
+  child.stderr?.on("data", (d) => (said += d));
+  for (;;) {
+    if (child.exitCode !== null || child.signalCode !== null)
+      return `start() ended: ${said.trim()}`;
+    if (existsSync(file) && readFileSync(file, "utf8") === "up") return "up";
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
 test(
   "start: a test's stop ends the servers that start() has launched while it still waits, so a stop during start-up frees the ports it had bound",
   { timeout: 30_000 },
@@ -765,15 +781,15 @@ test(
         [
           "--input-type=module",
           "-e",
-          `import { start } from "${url}"; await start(${JSON.stringify(copy)}, ${JSON.stringify(ports)}, 15000);`,
+          `import { start } from "${url}"; const r = await start(${JSON.stringify(copy)}, ${JSON.stringify(ports)}, 15000); if (typeof r === "string") console.log(r);`,
         ],
         { stdio: ["ignore", "pipe", "pipe"] },
       );
       after(() => stop(child));
       assert.equal(
-        await holds(join(copy, stamp), ["up"]),
+        await bound(join(copy, stamp), child),
         "up",
-        `${name}: the fake did not bind within 3 s`,
+        `${name}: the fake did not bind while start() ran`,
       );
       await stop(child);
       assert.ok(await allClosed(ports), `${name}: a listener is left`);

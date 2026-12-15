@@ -4,7 +4,7 @@
 // row count stays the same while new rows are drawn.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { openPaused } from "./forced.ts";
-import { settled } from "./reads.ts";
+import { openBy, settled } from "./reads.ts";
 
 const FULL = "/full.html?pageSize=3";
 
@@ -48,8 +48,7 @@ async function closed(page: Page): Promise<void> {
 // A dialog opened by its button, once its own focus has moved to its first field (FILT-12, COL-26), which comes after
 // the press and would otherwise take focus from the row's control
 async function opened(page: Page, name: string): Promise<void> {
-  await button(page, name).click();
-  await expect(page.locator(":popover-open input:focus")).toHaveCount(1);
+  await openBy(button(page, name));
 }
 const chooserOpen = (page: Page) => opened(page, "Columns");
 

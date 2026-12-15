@@ -7,6 +7,7 @@ import { contrast as ratio } from "../../scripts/contrast.ts";
 import { channels, computed, STRIPE } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 import { readOnce } from "./exempt.ts";
+import { openBy } from "./reads.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
 const PACKAGE_SHEET = "/sdt/styles.css";
@@ -912,7 +913,7 @@ test.describe("THEME-16", () => {
         3,
         FILLED_FONT,
       );
-      await columns.click();
+      await openBy(columns);
       const dialog = page.getByRole("dialog", { name: "Columns" });
       await expect(dialog.getByRole("checkbox")).toHaveCount(3);
       // The entries' grips (COL-49), flex items, so blocks
@@ -972,7 +973,7 @@ test.describe("THEME-16", () => {
     }) => {
       await page.goto(`/host-${host.page}.html?chooser`);
       await sheetsIn(page, host);
-      await page.getByRole("button", { name: "Columns", exact: true }).click();
+      await openBy(page.getByRole("button", { name: "Columns", exact: true }));
       const dialog = page.getByRole("dialog", { name: "Columns" });
       // Name and Code hidden: Id's is the last shown column's box (COL-03)
       for (const name of ["Name", "Code"]) {

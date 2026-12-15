@@ -1968,7 +1968,7 @@ gzip.
   The report is written before the versions are judged, so a re-base has the new figures. Break that turns it red:
   the recorded `rolldown` version changed, and likewise the recorded `lightningcss` version.
 - Reason: PRD-P3 pins the bundler and its minifiers so that an upgrade is a recorded re-base of the budget, never a
-  silent one. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside Rolldown; Vite asks for `~1.3.4`, so
+  silent one. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside Rolldown; Vite asks for `~1.4.0`, so
   Rolldown can move without Vite. Lightning CSS minifies the stylesheet SIZE-04 budgets; it is a development dependency
   of its own, pinned exactly, since Vite and Tailwind 4 each ask for a range of it. A re-base happens in the pull request
   that moves any of them: the new versions in `check-size.ts` and the old and new figures in its text; the budgets stay.

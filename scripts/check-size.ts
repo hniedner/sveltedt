@@ -27,8 +27,8 @@ import { CANNOT, FINDING, PASS } from "./pinned.ts";
 
 /** SIZE-02: the exact versions the budgets were measured with. A pull request that moves any of them re-bases here. */
 export const PINNED = {
-  vite: "8.4.1",
-  rolldown: "1.3.4",
+  vite: "8.4.2",
+  rolldown: "1.4.0",
   lightningcss: "1.33.0",
 } as const;
 /** SIZE-01, SIZE-04, SIZE-05: the budgets in bytes, gzip level 9, the stylesheet's minified (KB = 1,000 B, PRD-P3). */
