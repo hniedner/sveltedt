@@ -75,19 +75,21 @@ test.describe("COL-48, the separator's mark is muted, at 3:1 against the header,
         true,
         true,
       ]);
-      expect(
-        contrast(muted, await headerBackground(headerOf(page, "Name"))),
-      ).toBeGreaterThanOrEqual(3);
+      await expect
+        .poll(async () =>
+          contrast(muted, await headerBackground(headerOf(page, "Name"))),
+        )
+        .toBeGreaterThanOrEqual(3);
     });
 
   test("the pointer over Name's label: Name width's mark is full, Code width's muted", async ({
     page,
   }) => {
     await start(page);
-    expect(
-      await canHover(page),
+    await expect(
+      canHover(page),
       "could not check: the device cannot hover",
-    ).toBe(true);
+    ).resolves.toBe(true);
     await overLabel(page, "Name");
     await expectFull(page, "Name");
     await expectMark(page, "Code", await computed(page, EDGE));
@@ -114,10 +116,10 @@ test.describe("COL-48, the separator's mark is muted, at 3:1 against the header,
       page,
     }) => {
       await start(page);
-      expect(
-        await canHover(page),
+      await expect(
+        canHover(page),
         "could not check: the device can hover",
-      ).toBe(false);
+      ).resolves.toBe(false);
       await overLabel(page, "Name");
       // Two frames, so a :hover applied on the next frame would be read
       await settled(page);

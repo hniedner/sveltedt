@@ -1239,7 +1239,7 @@ test("POL-06: only the insertAdjacentHTML ban is lifted, and only for POL-06's s
 // The map only shrinks: it holds no more files than UNMIGRATED_MOST (lowered with each migrated file), each a tracked
 // browser file (ESLint's no-dupe-keys refuses a file listed twice), and each file's count is the reads it holds now, so
 // a new read fails here and a migrated one lowers its figure (a file with none leaves the map)
-const UNMIGRATED_MOST = 43;
+const UNMIGRATED_MOST = 39;
 test("GATE-14: the unmigrated map does not grow, and each file on it holds as many one-shot reads as it lists", async () => {
   assert.ok(
     unmigrated.length <= UNMIGRATED_MOST,
@@ -1353,10 +1353,11 @@ test("GATE-14: pressDisabled, waitForLateEffect and readOnce are used only by th
   // Each count is the lines naming a helper: the import and each call
   assert.deepEqual(uses.sort(), [
     "site/browser/chooser-drag.spec.ts:9",
-    "site/browser/columns-order.spec.ts:2",
+    "site/browser/columns-grip.spec.ts:6",
+    "site/browser/columns-order.spec.ts:9",
     "site/browser/columns-page.ts:2",
     "site/browser/columns-widths.spec.ts:5",
-    "site/browser/columns.spec.ts:2",
+    "site/browser/columns.spec.ts:4",
     "site/browser/compact-forced.spec.ts:2",
     "site/browser/focus-ring-clip.spec.ts:3",
     "site/browser/forced-checks.ts:4",

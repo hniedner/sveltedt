@@ -4,7 +4,7 @@
 // page applies every `oncolumnstate` as an application does, unless `?still` is given, and records each call; `?reset`
 // passes an `onreset`, `?words` gives the words in German and `?many` makes 1000 columns.
 import { expect, test, type Page } from "./fixture.ts";
-import { pressDisabled } from "./exempt.ts";
+import { pressDisabled, readOnce } from "./exempt.ts";
 import {
   box,
   calls,
@@ -12,11 +12,11 @@ import {
   columnsButton,
   eachLine,
   emitted,
+  expectEmitted,
   lineButton,
   more,
   openChooser,
   set,
-  settled,
 } from "./columns-page.ts";
 import { settled as frames, openBy, watchAdditions } from "./reads.ts";
 
@@ -53,8 +53,7 @@ async function expectShown(page: Page, labels: Label[]) {
 
 // Nothing but `oncolumnstate` was called, once, with `next`; a later frame brings no second call
 async function expectEmittedOnce(page: Page, next: object) {
-  await expect.poll(() => emitted(page)).toEqual([next]);
-  expect(await settled(page)).toEqual([next]);
+  await expectEmitted(page, [next]);
   const { onsort, onfilters, resets } = await calls(page);
   expect({ onsort, onfilters, resets }).toEqual({
     onsort: [],
@@ -220,11 +219,10 @@ test.describe("COL-10, the first column's Move to start and Move earlier and the
   }) => {
     await page.goto("/columns.html");
     await openBy(columnsButton(page));
-    for (const name of disabled)
-      await expect(await lineButton(page, name)).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
+    for (const name of disabled) {
+      const button = await lineButton(page, name);
+      await expect(button).toHaveAttribute("aria-disabled", "true");
+    }
     for (const name of [
       "Move later Name",
       "Move to end Name",
@@ -234,10 +232,10 @@ test.describe("COL-10, the first column's Move to start and Move earlier and the
       "Move to end Code",
       "Move to start Date",
       "Move earlier Date",
-    ])
-      await expect(await lineButton(page, name)).not.toHaveAttribute(
-        "aria-disabled",
-      );
+    ]) {
+      const button = await lineButton(page, name);
+      await expect(button).not.toHaveAttribute("aria-disabled");
+    }
   });
 
   test("a press on any of them emits nothing and leaves focus on it", async ({
@@ -357,11 +355,10 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
     await expect(boxAt(page, 1)).toHaveAccessibleName("Date");
     await expect(date).toBeFocused();
     await move(page, "Move earlier Code").click();
-    await expect.poll(() => emitted(page)).toHaveLength(2);
-    expect((await emitted(page))[1]).toEqual({
-      hidden: [],
-      order: ["name", "code", "date"],
-    });
+    await expectEmitted(page, [
+      { hidden: [], order: ["name", "date", "code"] },
+      { hidden: [], order: ["name", "code", "date"] },
+    ]);
     await expect(chooser(page)).toHaveCount(1);
     await expect(boxAt(page, 1)).toHaveAccessibleName("Code");
     await expect(move(page, "Move earlier Code")).toBeFocused();
@@ -424,7 +421,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await move(page, "Move later Name").click();
     await expect(region).toContainText("Name moved to position 2 of 3");
     await frames(page);
-    expect(await seen.added()).toBe(1);
+    await expect(readOnce(() => seen.added())).resolves.toBe(1);
   });
 
   // Heard, not shown: the element of the words takes no room on screen
@@ -475,7 +472,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await headers(page, ["Code", "Name", "Date"]);
     await frames(page);
     await expect(region).not.toContainText("moved to position");
-    expect(await seen.added()).toBe(0);
+    await expect(readOnce(() => seen.added())).resolves.toBe(0);
   });
 
   // The position and the count are among all given columns, the hidden Code included, as the chooser lists them
@@ -489,7 +486,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await (await lineButton(page, "Move to start Date")).click();
     await expect(region).toContainText("Date moved to position 1 of 3");
     await frames(page);
-    expect(await seen.added()).toBe(1);
+    await expect(readOnce(() => seen.added())).resolves.toBe(1);
   });
 
   test("press Move to end Name, columnState follows: Name moved to position 3 of 3", async ({
@@ -531,7 +528,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await expect(region).toContainText("Name moved to position 3 of 3");
     await expect(region).not.toContainText("position 2 of 3");
     await frames(page);
-    expect(await seen.added()).toBe(1);
+    await expect(readOnce(() => seen.added())).resolves.toBe(1);
   });
 
   test("no press, the application sets order: no move words, added 0", async ({
@@ -549,7 +546,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await headers(page, ["Code", "Name", "Date"]);
     await frames(page);
     await expect(region).not.toContainText("moved to position");
-    expect(await seen.added()).toBe(0);
+    await expect(readOnce(() => seen.added())).resolves.toBe(0);
   });
 
   test("status loading, at 6000 ms a press, the state follows: Still loading and the move words, each in its own element", async ({
@@ -581,7 +578,9 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await expect(
       region.getByText("Still loading", { exact: true }),
     ).toHaveCount(1);
-    expect(await seen.added()).toBe(1);
+    // The paused clock runs no frame: its runFor lets a late second announcement come before the one read
+    await page.clock.runFor(100);
+    await expect(readOnce(() => seen.added())).resolves.toBe(1);
   });
 });
 
@@ -653,10 +652,10 @@ test.describe("COL-30, every fixed word of the column order comes from a prop wi
     test.use({ locale: "de-DE" });
     test("columnMoved for a count of 1000: still 1,000", async ({ page }) => {
       await page.goto("/columns.html?many");
-      expect(
-        await page.evaluate(() => (1000).toLocaleString()),
+      await expect(
+        page.evaluate(() => (1000).toLocaleString()),
         "could not check: the locale does not group 1000 as 1.000",
-      ).toBe("1.000");
+      ).resolves.toBe("1.000");
       await thousand(page);
     });
   });
@@ -686,6 +685,9 @@ test("COL-20, no control resets the column order: the move buttons are there, Re
   ).toHaveCount(1);
   await reset.click();
   await expect.poll(async () => (await calls(page)).resets).toBe(1);
-  expect(await settled(page)).toEqual([]);
-  expect((await calls(page)).resets).toBe(1);
+  await expectEmitted(page, []);
+  await expect(readOnce(() => calls(page))).resolves.toHaveProperty(
+    "resets",
+    1,
+  );
 });
