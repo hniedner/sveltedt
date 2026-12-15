@@ -13,7 +13,7 @@ import {
   pressMore,
   set,
 } from "./columns-page.ts";
-import { tabKey } from "./reads.ts";
+import { openBy, tabKey } from "./reads.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
 const boxAt = (page: Page, index: number) =>
@@ -211,11 +211,7 @@ test.describe("COL-41, the entry's More actions opens the line of its rarer butt
   test.describe("sticky columns (Name and Code sticky)", () => {
     const start = async (page: Page, query: string) => {
       await page.goto(`/sticky.html${query}`);
-      await columnsButton(page).click();
-      await expect(
-        chooser(page),
-        "could not check: the chooser is not open",
-      ).toHaveCount(1);
+      await openBy(columnsButton(page));
     };
 
     test("not resizable: there is no More actions Name or More actions Code, and there is More actions Date", async ({

@@ -13,6 +13,9 @@ export const DRIVEN = {
   slow: ["N22", "N23", "N24", "N25", "N26", "N27", "N28", "N29"],
   select: ["N30", "N31", "N32", "N33", "N34"],
   columns: ["N35", "N36", "N37", "N38", "N39", "N40"],
+  rank: ["N41", "N42", "N43"],
+  filterSpeech: ["N44", "N45", "N46", "N47", "N48", "N49", "N50"],
+  columnFind: ["N51"],
 } as const;
 
 export interface Task {
