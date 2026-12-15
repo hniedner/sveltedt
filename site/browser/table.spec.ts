@@ -5,6 +5,7 @@
 // passing all five.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
+import { readOnce } from "./exempt.ts";
 import { expectRing, ring, settled, tabKey, visibleNow } from "./reads.ts";
 import type { TableWindow } from "./reads.ts";
 
@@ -95,7 +96,9 @@ const expectStop = (page: Page, browserName: string) =>
 // The region is no stop: read once, after the frames in which the observer could have set it
 async function expectNoStop(page: Page, browserName: string): Promise<void> {
   await settled(page);
-  expect(await tabFromExport(page, browserName)).toBe("After the table");
+  await expect(readOnce(() => tabFromExport(page, browserName))).resolves.toBe(
+    "After the table",
+  );
 }
 
 // @spec("A11Y-12")
@@ -154,7 +157,7 @@ test.describe("A11Y-12, the region is in the Tab order exactly while its content
     await expectScroller(page);
     await expectStop(page, browserName);
     await page.keyboard.press(tabKey(browserName));
-    expect(await focused(page)).toBe("Open Beta");
+    await expect.poll(() => focused(page)).toBe("Open Beta");
   });
 });
 
@@ -186,9 +189,11 @@ test("A11Y-08: the arrow keys scroll the focused region sideways", async ({
   await start(page, 600, "?cols=30");
   await expectOverflow(page, true);
   await expectStop(page, browserName);
-  expect(await left(page), "could not check: the region starts scrolled").toBe(
-    0,
-  );
+  await expect
+    .poll(() => left(page), {
+      message: "could not check: the region starts scrolled",
+    })
+    .toBe(0);
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
   await expect
     .poll(pressUntil(page, "ArrowRight", (position) => position > 0))
@@ -211,15 +216,17 @@ test("I18N-03: under dir=rtl the arrow keys scroll the focused region the way th
   browserName,
 }) => {
   await start(page, 600, "?cols=30&dir=rtl");
-  expect(
-    await page.evaluate(() => document.documentElement.dir),
+  await expect(
+    page.locator("html"),
     "could not check: the page is not right to left",
-  ).toBe("rtl");
+  ).toHaveAttribute("dir", "rtl");
   await expectOverflow(page, true);
   await expectStop(page, browserName);
-  expect(await left(page), "could not check: the region starts scrolled").toBe(
-    0,
-  );
+  await expect
+    .poll(() => left(page), {
+      message: "could not check: the region starts scrolled",
+    })
+    .toBe(0);
   // Right to left, the columns at the inline end lie to the left: scrollLeft runs from 0 to negative values. A scroll
   // counts from half of WebKit's arrow step (MEASURED: 40 px): WebKit reports -1 for an ArrowLeft at the start of a
   // left-to-right region, which scrolls nothing
@@ -278,7 +285,8 @@ const names = Array.from({ length: 25 }, (_, index) =>
 );
 
 // A11Y-16: after each step the visible text and elements equal those before it. The page is the 30 by 25 table with a
-// link per row at 600 px; every hover is checked to have happened, every focus to be on the element named
+// link per row at 600 px; every hover is checked to have happened, every focus to be on the element named. Returns the
+// check that nothing appeared: one read, after the frames in which a hover or focus style would have shown
 async function startVisible(page: Page) {
   await start(page, 600, "?cols=30&link");
   await expect(page.locator("tbody tr")).toHaveCount(25);
@@ -287,26 +295,31 @@ async function startVisible(page: Page) {
     before.elements.length,
     "could not check: nothing is visible",
   ).toBeGreaterThan(0);
-  return before;
+  return async (message: string) => {
+    await settled(page);
+    await expect(
+      readOnce(() => visibleNow(page)),
+      message,
+    ).resolves.toEqual(before);
+  };
 }
 
 // @spec("A11Y-16")
 test.describe("A11Y-16, hovering or focusing makes nothing appear", () => {
   async function hoverAll(page: Page, cells: Locator): Promise<void> {
-    const before = await startVisible(page);
+    const unchanged = await startVisible(page);
     await expect(cells, "could not check: 30 cells are not there").toHaveCount(
       30,
     );
     for (let index = 0; index < 30; index++) {
       await cells.nth(index).hover();
-      expect(
-        await cells.nth(index).evaluate((cell) => cell.matches(":hover")),
-        `could not check: cell ${index + 1} is not hovered`,
-      ).toBe(true);
-      expect(
-        await visibleNow(page),
-        `after hovering cell ${index + 1}`,
-      ).toEqual(before);
+      await expect
+        .poll(
+          () => cells.nth(index).evaluate((cell) => cell.matches(":hover")),
+          { message: `could not check: cell ${index + 1} is not hovered` },
+        )
+        .toBe(true);
+      await unchanged(`after hovering cell ${index + 1}`);
     }
   }
 
@@ -320,18 +333,17 @@ test.describe("A11Y-16, hovering or focusing makes nothing appear", () => {
     });
 
   test("the region and each link", async ({ page, browserName }) => {
-    const before = await startVisible(page);
+    const unchanged = await startVisible(page);
     await expectStop(page, browserName);
-    expect(await visibleNow(page), "after focusing the region").toEqual(before);
+    await unchanged("after focusing the region");
     for (const name of names) {
       await page.keyboard.press(tabKey(browserName));
-      expect(
-        await focused(page),
-        "could not check: the link has no focus",
-      ).toBe(`Open ${name}`);
-      expect(await visibleNow(page), `after focusing Open ${name}`).toEqual(
-        before,
-      );
+      await expect
+        .poll(() => focused(page), {
+          message: "could not check: the link has no focus",
+        })
+        .toBe(`Open ${name}`);
+      await unchanged(`after focusing Open ${name}`);
     }
   });
 });
@@ -339,25 +351,28 @@ test.describe("A11Y-16, hovering or focusing makes nothing appear", () => {
 // @spec("A11Y-10")
 test.describe("A11Y-10, the Tab order follows the reading order", () => {
   // The table fits, so the region is no stop (A11Y-12 proves where it sits when it is). Tab on from the start of the page,
-  // which must have focus on the body
-  async function order(
+  // which must have focus on the body; each Tab must reach the next of `expected`
+  async function expectOrder(
     page: Page,
     browserName: string,
     query: string,
-  ): Promise<string[]> {
+    expected: string[],
+  ): Promise<void> {
     await start(page, 1280, query);
     await expectOverflow(page, false);
+    await expect
+      .poll(() => focused(page), {
+        message: "could not check: focus is not on the body",
+      })
+      .toBe("the body");
+    // The frames in which the observer could wrongly make the fitting region a stop
     await settled(page);
-    expect(
-      await focused(page),
-      "could not check: focus is not on the body",
-    ).toBe("the body");
-    const reached: string[] = [];
-    for (let i = 0; i < 7; i++) {
+    for (const [index, name] of expected.entries()) {
       await page.keyboard.press(tabKey(browserName));
-      reached.push(await focused(page));
+      await expect
+        .poll(() => focused(page), { message: `Tab ${index + 1}` })
+        .toBe(name);
     }
-    return reached;
   }
   const links = ["Open Beta", "Edit Beta", "Open Gamma", "Edit Gamma"];
 
@@ -365,7 +380,7 @@ test.describe("A11Y-10, the Tab order follows the reading order", () => {
     page,
     browserName,
   }) => {
-    expect(await order(page, browserName, "?cols=2&rows=2&link&edit")).toEqual([
+    await expectOrder(page, browserName, "?cols=2&rows=2&link&edit", [
       "Skip past table",
       "Export",
       ...links,
@@ -377,9 +392,12 @@ test.describe("A11Y-10, the Tab order follows the reading order", () => {
     page,
     browserName,
   }) => {
-    expect(
-      await order(page, browserName, "?cols=2&rows=2&link&edit&heading"),
-    ).toEqual(["Skip past table", "All orders", "Export", ...links]);
+    await expectOrder(page, browserName, "?cols=2&rows=2&link&edit&heading", [
+      "Skip past table",
+      "All orders",
+      "Export",
+      ...links,
+    ]);
   });
 });
 
