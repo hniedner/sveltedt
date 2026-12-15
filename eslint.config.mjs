@@ -396,7 +396,6 @@ export const UNMIGRATED = {
   "site/browser/reads.ts": 4,
   "site/browser/rtl.spec.ts": 2,
   "site/browser/search.spec.ts": 8,
-  "site/browser/select.spec.ts": 48,
   "site/browser/site-docs.spec.ts": 2,
   "site/browser/slow-page.ts": 2,
   "site/browser/sort-mark.spec.ts": 4,
