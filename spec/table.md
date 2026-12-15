@@ -268,8 +268,17 @@ cannot be shown.") instead of the table.
   it renders by RND-08 or RND-02 (a `value` function beside `cell` the text "name" shows the value's text; a `cell`
   snippet beside `value` the text "name" shows the snippet).
 
-  Stated limits, not detected: a plain function given as `cell` is taken as a snippet (a snippet is a function, and
-  the two cannot be told apart); a `value` function that throws is not caught, unlike `getRowId`.
+  Stated limits, not detected: a plain function given as `cell` is taken as a snippet (a snippet is a function, and the
+  two cannot be told apart). The table catches nothing a column's `value`, a `cell` snippet or a `detail` snippet
+  throws, as jQuery DataTables does not: the error reaches the application, whose own `<svelte:boundary>` and error
+  reporting (Svelte's `transformError`, SvelteKit's `handleError`) receive it; the guide "Cells and filters" shows that
+  boundary (CON-56 of `spec/package.md`). A catch of the table's own would have to choose what the user sees and what
+  the console says of an error that belongs to the application. In a server render a boundary catches only when the
+  render is given a `transformError` (Svelte 5.60's default rethrows); SvelteKit 3.4 gives its `handleError` hook as one
+  whenever a page renders on the server, the page then answers with the error's status (500 by default), and Svelte
+  writes what the hook returns into the server's HTML; in the browser SvelteKit sets `page.error` and `page.status` from
+  it. These are choices the table must not make for the application. `getRowId` differs: the check reads it before the
+  markup, so its throw is one of the faults above.
 
   With several faults at once, the console line names the first row of this table that applies (for example an empty
   caption and two rows sharing an id: `captionEmpty`); the alert is the same for every fault. Later groups state the
@@ -8628,7 +8637,7 @@ state in their own statements.
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47, STATE-30, FILT-71, I18N-04 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
 | PRD-I2 | RND-06, SORT-17, I18N-01, FILT-47, COL-30, PAGE-37, PAGE-38 | in part: later groups state the numbers they show in their own statements |
-| PRD-S1 | FOOT-04, THEME-07 | in part: the client-rendered zero-violation half is `spec/site.md`'s (POL-01, POL-02, POL-04); the server-rendered half is `spec/package.md`'s (CON-03 to CON-05, its zero-violation check CON-07); no `eval`, `new Function` or string timers in the build comes with the built-package scans (PRD-K2) |
+| PRD-S1 | FOOT-04, THEME-07 | in part: the client-rendered zero-violation half is `spec/site.md`'s (POL-01, POL-02, POL-04, POL-05); the server-rendered half is `spec/package.md`'s (CON-03 to CON-05, its zero-violation check CON-07); no `eval`, `new Function` or string timers in the build comes with the built-package scans (PRD-K2) |
 | PRD-S2 | RND-03, RND-04, SORT-23, PAGE-20, STATE-27 | in part: later groups state their own props in their own statements |
 | PRD-S3 | EXP-07 | in full: EXP-07 bans by name the request, cookie, storage, download and navigation paths it lists, in the library's scripts, markup and stylesheet; a name reached through a variable, built from strings or reached indirectly, and an API the list does not name, are left to review |
 | PRD-S4 | RND-09, RND-17, SORT-16, PAGE-16, PAGE-41, FILT-39 | in full for the props so far |

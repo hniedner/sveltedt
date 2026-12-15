@@ -51,6 +51,8 @@
   CON-53 states the first-page and address loads' fallback when the data route fails (PRD-B20, in part).
   CON-54 states the cells page, which the guide "Cells and filters" shows: `cell`, `heading` and `actions` snippets
   and a text and a categorical filter over the local data source (PRD-D4, in part).
+  CON-56 states the guarded table the same guide shows: the application's own boundary around the table, whose
+  fallback replaces it when a column throws while its rows are drawn (PRD-D4, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports, and REF-05 and REF-06 its default
   words and its CSS section.
@@ -92,7 +94,7 @@
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to
   CON-30 name the plain app, and CON-31 to CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two
-  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-54 are the Tailwind 4 app's. Each
+  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-56 are the Tailwind 4 app's. Each
   member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
@@ -449,7 +451,7 @@ back to it.
 
   | App | Pages | Entries |
   |---|---|---|
-  | the Tailwind 4 app | `/`, `/cells`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query`, `/column-state` | none |
+  | the Tailwind 4 app | `/`, `/cells`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query`, `/column-state`, `/guarded` | none |
   | the plain app | `/`, `/hook` | none |
   | the Bootstrap app | `/`, `/theme`, `/theme?rows=0`, `/theme?app` | none |
 
@@ -1416,6 +1418,37 @@ route MUST refuse with HTTP 400 a query it cannot answer.
 - Layer: consumer browser.
 - Traces: PRD-D6, PRD-W8.
 
+**CON-56** The consumer's guarded page, built for production, MUST show the fallback of the guide's `GuardedTable`
+in place of the table when a column's `value` throws while the table draws its rows in the browser, with no
+uncaught error, and its "Try again" MUST draw the table again.
+- Example (consumer browser): the guarded page is the consumer's page at `/guarded`. It renders `GuardedTable`
+  (`src/lib/GuardedTable.svelte`, which the guide `docs/guides/cells-and-filters.md` shows, DOC-01): a `DataTable`
+  inside a `<svelte:boundary>` whose `failed` snippet holds an element with `role="alert"` reading "The orders cannot
+  be shown." and the button "Try again", which calls the snippet's `reset`. The page gives the table, once mounted,
+  1000 orders `o1` to `o1000` at once, so the table adds them in parts (ROWS-02 of `spec/table.md`: the first 100,
+  then 250 a frame), and one column, Order, whose `value` throws for the order `?throwAt=` or `?fixAt=`
+  names; each throw adds one to the page body's `data-throws` count, so a draw that throws again is seen. With
+  `?fixAt=` the page also shows the button "Fix the orders", which gives new rows and stops the throw. The test opens
+  each address in each engine and records every `pageerror` event:
+
+  | Address | Step | Shown |
+  |---|---|---|
+  | `/guarded` | once 1000 rows show | the table, no alert |
+  | `/guarded?throwAt=1` | once loaded | the alert, no `table` element |
+  | `/guarded?throwAt=300` | once loaded | the alert, no `table` element |
+  | `/guarded?throwAt=900` | once loaded | the alert, no `table` element |
+  | `/guarded?throwAt=300` | "Try again" while the rows still throw | `data-throws` grows, then the alert again |
+  | `/guarded?fixAt=900` | "Fix the orders" (the button then goes), then "Try again" | the alert until "Try again", then the table, 1000 rows |
+
+  No row records a `pageerror`, read two frames after the last step. The page's orders come at once and the table
+  adds them in parts (ROWS-02, held by its own tests), so orders 300 and 900 throw in a later frame than order 1.
+  Breaks that turn it red: the `failed` snippet removed (the boundary passes the throw on) or the boundary removed:
+  no alert shows; "Try again" not calling `reset` (the throws do not grow, and the table does not come back).
+- Reason: the table catches nothing a column throws (RND-05 of `spec/table.md`), so the guide shows the application
+  how to catch it; this test runs the component the guide shows, with the installed package in a production build.
+- Layer: consumer browser.
+- Traces: PRD-D4, PRD-W8.
+
 ## 3. The README's and the guides' checked parts (DOC)
 
 **DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
@@ -1438,6 +1471,7 @@ text and whose opening fence is the first non-blank line after the line `<!-- qu
 | `docs/guides/connect-a-server.md` | `consumer/src/routes/column-state/state/+server.ts` |
   | `docs/guides/cells-and-filters.md` | `consumer/src/routes/cells/+page.svelte` |
   | `docs/guides/cells-and-filters.md` | `consumer/src/lib/restored-selection.ts` |
+  | `docs/guides/cells-and-filters.md` | `consumer/src/lib/GuardedTable.svelte` |
   | `docs/guides/local-rows.md` | `consumer/src/routes/local/+page.svelte` |
   | `docs/guides/own-server.md` | `consumer/src/routes/transport/+page.svelte` |
   | `docs/guides/own-server.md` | `consumer/src/routes/transport/orders/+server.ts` |
@@ -2041,6 +2075,7 @@ package.
 | CON-53 | PRD-B20, PRD-W8 |
 | CON-54 | PRD-D4, PRD-W8 |
 | CON-55 | PRD-B33, PRD-W8 |
+| CON-56 | PRD-D4, PRD-W8 |
 | DOC-01 | PRD-D1, PRD-W8, PRD-D6, PRD-D4 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
@@ -2069,7 +2104,7 @@ package.
 | PRD-K2 | PKG-01, PKG-02, PKG-03, PKG-04, PKG-07, PKG-08, PKG-11, PKG-12, CON-09, CON-11, CON-16, CON-25, CON-36, CON-49 | in part (as amended by the owner on 2026-11-17: the consumer's type check, CON-09, replaces the earlier third-party types check): PKG-03 holds the shape of what the build packs; CON-16 runs the consumer at the Svelte peer floor, and CON-49 holds A11Y-28 there; every `exports` path in PKG-01's table; built with `svelte-package` is shown by the tarball's shape, not stated |
 | PRD-K3 | PKG-01 | in part: removing an `exports` path or condition fails PKG-01's table; the rest of PRD-K3 is not this file's (`spec/table.md` states the public classes, the ARIA state selectors and the props' one-object arguments; REL-09 and REL-11 of `spec/release.md` the release notes, the mark of a breaking change, the deprecation rule and a token's fallback value) |
 | PRD-K4 | CON-02, CON-06, CON-08, CON-21, CON-28, CON-32, CON-39 | in full for what Svelte reports: server rendering without browser globals (CON-02, CON-21, CON-32), a re-render after a structural mismatch on the production build (CON-06, CON-28, CON-39), every hydration warning in development (CON-08, the Tailwind 4 app); a text that differs between server and browser is neither warned about nor re-rendered by Svelte, so no test can see it |
-| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, CON-50, CON-51, CON-52, CON-53, CON-54, CON-55, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
+| PRD-W8 | CON-01, CON-02, CON-03, CON-04, CON-05, CON-07, CON-09, CON-10, CON-11, CON-12, CON-15, CON-18, CON-19, CON-20, CON-21, CON-22, CON-23, CON-24, CON-25, CON-27, CON-29, CON-30, CON-31, CON-32, CON-33, CON-34, CON-35, CON-36, CON-38, CON-40, CON-41, CON-42, CON-43, CON-44, CON-47, CON-48, CON-50, CON-51, CON-52, CON-53, CON-54, CON-55, CON-56, DOC-01, DOC-03, DOC-04, DOC-05, DOC-06 | in part: the three apps (none, Bootstrap 5.3, Tailwind 4), each with its install, server HTML, policy header, listener, hydration and type check; no policy violation on their pages (CON-07); the plain app's control run (CON-30); the README's blocks equal to the apps' files (DOC-01, DOC-03 to DOC-06); that the apps share no CSS is held for Tailwind's output (CON-27, CON-38), the Bootstrap app's own rules (CON-44) and the plain app's own rules (CON-47) |
 | PRD-D1 | DOC-01, DOC-03, DOC-04, DOC-05, DOC-06, CON-18, CON-19 | in part: the Tailwind lines, the three layouts, the list page and its data (the plain and Bootstrap apps' too, DOC-04 and DOC-06), and the connection page and its route |
 | PRD-K1 | REF-01, REF-05, REF-06 | in part: the report of the exported types, held to the packed declarations (REF-01), its default words (REF-05) and its CSS section with the canary (REF-06); runes, generics and no `any` in exported types are not stated here |
 | PRD-D2 | REF-01, REF-02, REF-03, REF-04 | in part: the reference generated from the types and held to them, every export, prop, callback, snippet and message key described, and the docs' relative links resolved; the tokens are described in the styling guide's token table (THEME-47 of `spec/table.md`) and listed in the API report's CSS section (REF-06) |
@@ -2081,7 +2116,7 @@ package.
 | PRD-T3 | PKG-01, CON-10, CON-13, CON-29, CON-40 | in part: the export (PKG-01), the Tailwind 4 app's layered import (CON-10), the plain app's import (CON-29) and the Bootstrap app's (CON-40); one static, unlayered stylesheet is THEME-04 of `spec/table.md` |
 | PRD-B22 | CON-17 | in part: hydration of a server-rendered loading or busy table; the rest is section 2 of `spec/table.md` |
 | PRD-B23 | CON-49 | in part: A11Y-28 at the Svelte peer floor; the rest is sections 2 and 3 of `spec/table.md` |
-| PRD-D4 | CON-54, DOC-01 | in part: the guide "Cells and filters" quotes the cells page (DOC-01), which CON-54 runs; the rest is PANEL-01 and PANEL-02 of `spec/site.md` |
+| PRD-D4 | CON-54, CON-56, DOC-01 | in part: the guide "Cells and filters" quotes the cells page and the guarded table (DOC-01), which CON-54 and CON-56 run; the rest is PANEL-01 and PANEL-02 of `spec/site.md` |
 | PRD-D6 | CON-50, DOC-01 | in part: the guide's blocks held to the transport page and its route (DOC-01), which CON-50 runs; the section for projects leaving DataTables is a later part |
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
