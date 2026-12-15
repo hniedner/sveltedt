@@ -1739,6 +1739,8 @@ const APPS = [
       "/url-query",
       "/column-state",
       "/guarded",
+      "/sticky",
+      "/transport",
     ],
   },
   { app: "the plain app", base: PLAIN, other: "/hook", pages: ["/", "/hook"] },
@@ -1756,6 +1758,9 @@ const ROWLESS = ["/slow", "/status", "/theme?rows=0"];
 // The page at `path` shows what it renders: its table, with its first body row unless the page is rowless, and on
 // /connection the route's first page of rows; then two frames, so the effects of that render have run
 async function shown(page: Page, path: string): Promise<void> {
+  // The page draws its table when its "Mount" button is pressed
+  if (path === "/sticky")
+    await page.getByRole("button", { name: "Mount", exact: true }).click();
   const table = page.locator("table").first();
   await expect(table).toBeVisible();
   if (!ROWLESS.includes(path))

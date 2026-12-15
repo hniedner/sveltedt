@@ -94,8 +94,8 @@
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to
   CON-30 name the plain app, and CON-31 to CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two
-  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-56 are the Tailwind 4 app's, CON-57 names the three apps as CON-07 does. Each
-  member's list page is its page at `/`, as the list page.
+  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-56 are the Tailwind 4 app's, and
+  CON-57 names the three apps as CON-07 does. Each member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
 - **Data.** Example data is synthetic.
@@ -451,20 +451,21 @@ back to it.
 
   | App | Pages | Entries |
   |---|---|---|
-  | the Tailwind 4 app | `/`, `/cells`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query`, `/column-state`, `/guarded` | none |
+  | the Tailwind 4 app | `/`, `/cells`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query`, `/column-state`, `/guarded`, `/sticky`, `/transport` | none |
   | the plain app | `/`, `/hook` | none |
   | the Bootstrap app | `/`, `/theme`, `/theme?rows=0`, `/theme?app` | none |
 
-  Each page is opened and read once hydrated, its table shows with its first body row (none on `/slow` and `/status`,
-  which stay loading, or on `/theme?rows=0`, which is empty; on `/connection`, its first five rows) and two frames have
-  passed, so the effects of that render have run. Then a press of a link added after hydration, as in CON-30, goes to
-  the app's list page `/` (from `/` itself, to the Tailwind 4 and Bootstrap apps' `/theme` or the plain app's `/hook`),
-  and a second one back to the page; each is shown to stay on the page's window, not a full load, ends once the earlier
-  page's table has left the document, and is read in the same way once that page shows. A state a page reaches later,
-  by time or by a test's input (the slow page's "Cancel" from 6 seconds of loading, the states CON-17 and CON-49
-  drive), is not read here: the component's states under the strict policy are PRD-S1's client-rendered half, on the
-  test site (`spec/site.md`). Break that turns the rows red: a `style` attribute on an element of the
-  plain app's `/hook` page (the row of `/hook` on its first load, the row of `/` on its navigation to `/hook`).
+  Each page is opened and read once hydrated (`/sticky`: and once its "Mount" button, which draws its table, is
+  pressed), its table shows with its first body row (none on `/slow` and `/status`, which stay loading, or on
+  `/theme?rows=0`, which is empty; on `/connection`, its first five rows) and two frames have passed, so the effects
+  of that render have run. Then a press of a link added after hydration, as in CON-30, goes to the app's list page
+  `/` (from `/` itself, to the Tailwind 4 and Bootstrap apps' `/theme` or the plain app's `/hook`), and a second one
+  back to the page; each is shown to stay on the page's window, not a full load, ends once the earlier page's table
+  has left the document, and is read in the same way once that page shows. A state a page reaches later, by time or
+  by a test's input (the slow page's "Cancel" from 6 seconds of loading, the states CON-17 and CON-49 drive), is not
+  read here: the component's states under the strict policy are PRD-S1's client-rendered half, on the test site
+  (`spec/site.md`). Break that turns the rows red: a `style` attribute on an element of the plain app's `/hook` page
+  (the row of `/hook` on its first load, the row of `/` on its navigation to `/hook`).
   Canary, the counting shown to find an entry on each step: in CON-30's control (the plain app built without the
   allowance) with a second planted route `/canary` whose page holds a `style` attribute, its first load of `/` gives one
   `style-src-attr` entry (the route announcer's style), and a client-side navigation to `/canary` adds one more (its
@@ -1466,9 +1467,10 @@ raise no policy violation on a first load, on a client-side navigation to anothe
   hydrate: Svelte's policy is refused as its runtime loads).
   Measured 2026-12-14 (Svelte 5.57.1, SvelteKit 3.4.1, in Chromium, Firefox, WebKit and Chrome): every row read none.
   Limits: the directives are added to the header the apps send, not set through the `csp.directives` option of
-  `sveltekit()`, whose build check for the policy's name (`svelte-trusted-html`) is therefore not run. None of the apps registers a service
-  worker (READ in `consumer/`), which is when SvelteKit 3.4.1 creates its `sveltekit-trusted-url` policy (READ in its
-  source), so the list does not name it. A state a page reaches later (CON-07's limit) is not read.
+  `sveltekit()`, whose build check for the policy's name (`svelte-trusted-html`) is therefore not run. None of the
+  apps registers a service worker (READ in `consumer/`), which is when SvelteKit 3.4.1 creates its
+  `sveltekit-trusted-url` policy (READ in its source), so the list does not name it. A state a page reaches later
+  (CON-07's limit) is not read.
 - Reason: PRD-S6 asks for the behaviour under Trusted Types to be measured before it is claimed; a SvelteKit page runs
   its router and hydration code, which `spec/site.md`'s POL-06 does not.
 - Layer: consumer browser.
