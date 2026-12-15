@@ -572,15 +572,6 @@ test("a slow load: loading, Cancel, the stopped state, Try again and a failed lo
   }
 });
 
-// MEASURE (temporary, #750): where focus is after a step, for agreeing the phrases
-const where = (page: Page, step: string) =>
-  page
-    .evaluate(() => {
-      const el = document.activeElement;
-      return `${el?.tagName} ${el?.getAttribute("aria-label") ?? el?.textContent?.trim().slice(0, 40)}`;
-    })
-    .then((at) => console.log(`MEASURE ${step}: ${at}`));
-
 // @spec("A11Y-50")
 test("row selection: a row's box, a press and the header box's mixed state", async ({
   page,
@@ -592,16 +583,15 @@ test("row selection: a row's box, a press and the header box's mixed state", asy
   try {
     // The page applies each selection callback at once, as an application does
     await open(page, nvda, "/select.html", rows, testInfo);
-    // X, NVDA's next check box key in browse mode, reaches the boxes past the skip link, grips and links
+    // X, NVDA's next check box key in browse mode, reaches the boxes past the skip link, the grips and the links, so
+    // no row depends on the tab order (A11Y-31's rows hold that); it moves the reading cursor, not the focus
     await nvda.perform(NVDAKeyCodeCommands.moveToNextCheckbox);
-    await where(page, "N30");
     check(rows, "N30", await nvda.lastSpokenPhrase());
     await nvda.perform(NVDAKeyCodeCommands.moveToNextCheckbox);
-    await where(page, "N31");
     check(rows, "N31", await nvda.lastSpokenPhrase());
+    // Space activates the box under the reading cursor; the page applies onselectrow, so the box turns checked
     await nvda.press("Space");
     const selected = await nvda.lastSpokenPhrase();
-    await where(page, "N32");
     check(rows, "N32", selected);
     // "checked" is also inside "not checked": a press that changed nothing must fail the row
     expect(selected, 'N32: not "not checked"').not.toMatch(
@@ -611,11 +601,10 @@ test("row selection: a row's box, a press and the header box's mixed state", asy
       .soft(box("Select row Beta"), "N32: the row's box is checked")
       .toBeChecked();
     await nvda.perform(NVDAKeyCodeCommands.moveToPreviousCheckbox);
-    await where(page, "N33");
     check(rows, "N33", await nvda.lastSpokenPhrase());
+    // From a mixed page the press selects the page (SEL-07), which the page applies
     await nvda.press("Space");
     const all = await nvda.lastSpokenPhrase();
-    await where(page, "N34");
     check(rows, "N34", all);
     // "checked" is also inside "not checked" and "half checked"
     for (const wrong of ["not checked", "half checked"])
