@@ -3,7 +3,7 @@
 // column's sort button (COL-02), and a screen reader's list of controls says the role with the name. The page's
 // Pagination is a component of its own, after the table's root: its names are not the table's and are not read.
 import { expect, test, type Page } from "./fixture.ts";
-import { settled } from "./reads.ts";
+import { openBy, settled } from "./reads.ts";
 
 const ROLES =
   "button|link|checkbox|searchbox|textbox|combobox|spinbutton|separator";
@@ -47,7 +47,7 @@ async function everything(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Filter Name", exact: true }).click();
   await page.getByLabel("Filter Name text").fill("a");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Filter Code", exact: true }).click();
+  await openBy(page.getByRole("button", { name: "Filter Code", exact: true }));
   await page.getByRole("checkbox", { name: "K-2", exact: true }).check();
   await page.keyboard.press("Escape");
   await expect(
@@ -117,7 +117,7 @@ test.describe("A11Y-44, the names the component gives its own controls are uniqu
       page,
     }) => {
       await everything(page);
-      await page.getByRole("button", { name: "Columns", exact: true }).click();
+      await openBy(page.getByRole("button", { name: "Columns", exact: true }));
       await page
         .getByRole("button", { name: `More actions ${label}`, exact: true })
         .click();

@@ -20,6 +20,7 @@ import { mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { TRUSTED_DIRECTIVES, trusted } from "./csp.ts";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
+import { openBy } from "./reads.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 const PROD = "http://127.0.0.1:4174";
@@ -650,7 +651,7 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
     ).toBeGreaterThan(Date.now() / 1000 + 300 * 24 * 60 * 60);
     await expect(separator(page, "Order")).toHaveCount(1);
     expect(sent).toEqual([]);
-    await page.getByRole("button", { name: "Columns", exact: true }).click();
+    await openBy(page.getByRole("button", { name: "Columns", exact: true }));
     const moved = saved(page);
     await chooserButton(page, "Move earlier Code").click();
     expect((await moved).status()).toBe(204);
@@ -675,7 +676,7 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
     if (other === undefined) throw new Error("could not check: no browser");
     expect(await openState(other)).toEqual(view(["Order", "Code"]));
     await other.context().close();
-    await page.getByRole("button", { name: "Columns", exact: true }).click();
+    await openBy(page.getByRole("button", { name: "Columns", exact: true }));
     const hidden = saved(page);
     await chooserButton(page, "Code").uncheck();
     expect((await hidden).status()).toBe(204);
@@ -1580,9 +1581,9 @@ test("CON-54: the production cells page renders its cell, heading and actions sn
     await expect(column(3).first()).toHaveText("$125.00");
   });
   await test.step('"Tools" selected in Category\'s filter', async () => {
-    await page
-      .getByRole("button", { name: "Filter Category", exact: true })
-      .click();
+    await openBy(
+      page.getByRole("button", { name: "Filter Category", exact: true }),
+    );
     await page
       .getByRole("dialog", { name: "Category filter" })
       .getByRole("checkbox", { name: "Tools", exact: true })
