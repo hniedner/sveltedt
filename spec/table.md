@@ -3581,7 +3581,7 @@ button, then its filter button, and a filter dialog's markup follows its own fil
 
 - Reason: a screen reader says where the user is (PRD-A1).
 - Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-B6, PRD-B7, PRD-A1.
+- Traces: PRD-B6, PRD-B7, PRD-A1, PRD-A10.
 
 **FILT-34** The open filter dialog MUST be shown whole, also where the region clips its content.
 - Example: a 1280 by 800 CSS px viewport; the table at the top of the page, its region 20 CSS px tall (lower than
@@ -4394,7 +4394,7 @@ document order.
   "Find columns", as FILT-12's on "Find Kind options".
 - Reason: a screen reader says where the user is, and keyboard users land where they act (PRD-A1).
 - Layer: real browser (Chromium, Firefox, WebKit).
-- Traces: PRD-B10, PRD-A1.
+- Traces: PRD-B10, PRD-A1, PRD-A10.
 
 **COL-27** The column chooser MUST close as a filter dialog closes (FILT-07, FILT-19, FILT-20, FILT-21, FILT-06,
 FILT-63).
@@ -6551,6 +6551,61 @@ page body.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3.
 
+**A11Y-54** On the full page, the Tab order MUST reach the component's stops in their reading order: the `actions`
+snippet's controls, the search field, the badges, the `criteria` snippet's controls, "Clear column filters", "Reset
+table" and "Columns", the region while it is a stop, the header box, then for each shown column in its shown order its
+sort button, its filter button where it has one and its separator, then each row's stops (CHILD-16), then "Try again"
+where it shows (the stopped state has no rows).
+- Examples (the test runs every row at 1280 by 800 CSS px, where the region is no stop (A11Y-12 places it); Tab from
+  the page's heading reaches the skip link (A11Y-36) and then exactly these stops, and the next Tab leaves the
+  component):
+
+  | Page | Stops after "Skip past table" |
+  |---|---|
+  | three rows a page, Name's text "e" applied | "Clear selection", "Search", "Clear filter Name: contains “e”", "Dates", "Clear column filters", "Reset table", "Columns", "Select all rows on this page", "Name", "Filter Name", "Name width", "Code", "Filter Code", "Code width", "Date", "Date width", "Select r4", "Details for r4", "Select r5", "Details for r5", "Select r6", "Details for r6" |
+  | three rows a page, nothing applied | the same without the badge and "Clear column filters", then for r1, r2 and r3 in turn "Select <id>", "Details for <id>", "Open <id>", "Actions for <id>" |
+  | three rows a page, nothing applied, "Move later Code" pressed and r1's details open | the bar as in the row above, "Select all rows on this page", "Name", "Filter Name", "Name width", "Date", "Date width", "Code", "Filter Code", "Code width", then the rows as in the row above (r1's detail row holds no control) |
+  | `status=stopped` (FULL-07) | "Clear selection", "Search", "Dates", "Reset table", "Columns", the header's stops as above, "Try again" |
+
+- Reason: keyboard users meet the controls in the order they see them (WCAG 2.4.3). The source of the order is the
+  document: the bar above the table holds its controls on one line in document order (FILT-45, FILT-31, COL-29), the
+  header row and the rows follow it, and "Try again" follows the region (STATE-25); the component gives no element a
+  positive `tabindex` and reorders nothing by CSS, so the Tab order is that order. A moved column moves its header
+  cell and its cells in the document (COL-09), an open detail row follows its row (CHILD-16), and under `dir="rtl"`
+  the reading order stays the document order (I18N-02). A11Y-10 states the order without the later groups' controls,
+  and the place of the `heading` snippet's controls before the `actions` snippet's, which the full page does not
+  have; this statement adds the later groups' controls, on the page that has them.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A3.
+
+**A11Y-55** Hovering or focusing a control of the later groups MUST NOT make content appear, other than the focused
+element's own focus indicator and the skip link (A11Y-46).
+- Examples (as A11Y-16, for the controls of sections 11 to 15; the test runs every row, on the full page at three
+  rows a page with Name's text "e" applied; it hovers every control, grip and separator of the part named, checking
+  that the pointer is over it, then focuses each of its stops by keyboard in turn; after each step the page's visible
+  text and set of visible elements, as A11Y-16 defines them, equal those before the first):
+
+  | Part | Opened by |
+  |---|---|
+  | the component, no dialog open: the bar, the header and the rows | nothing |
+  | Name's filter dialog | a press on "Filter Name" |
+  | Code's filter dialog, its options | a press on "Filter Code" |
+  | the column chooser | a press on "Columns" |
+  | the column chooser, Code's line of more actions open | a press on "Columns", then on "More actions Code" |
+
+  The read follows each step after two frames; an appearance delayed past them (a transition delay, a timer) is
+  outside it, as in A11Y-16, and the component's stylesheet has no transition. Stated limit: the chooser's glyph
+  buttons carry a `title` (COL-43), so the browser draws its own tooltip over a
+  button the pointer rests on. That tooltip is the user agent's, not content the component adds, and is outside the
+  test's reach (it is not in the document). WCAG 2.2's 1.4.13 excepts it: "The visual presentation of the additional
+  content is controlled by the user agent and is not modified by the author", with the note "Examples of additional
+  content controlled by the user agent include browser tooltips created through use of the HTML title attribute"
+  (FETCHED 2026-12-14, w3.org/TR/WCAG22, Success Criterion 1.4.13).
+- Reason: content that appears on hover or focus can cover what the user reads (WCAG 1.4.13); a dialog opens on a
+  press, never on hover (FILT-02, COL-26).
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A10, PRD-A1.
+
 **A11Y-43** A printable character key other than Space MUST act only in a focused text field.
 - Examples (the test runs every row; the keys "s", "1" and "?" pressed with focus on each):
 
@@ -8261,7 +8316,7 @@ records'.
 | FILT-04 | PRD-B7 |
 | FILT-37 | PRD-B6, PRD-B2 |
 | FILT-05 | PRD-B6 |
-| FILT-02 | PRD-B6, PRD-B7, PRD-A1 |
+| FILT-02 | PRD-B6, PRD-B7, PRD-A1, PRD-A10 |
 | FILT-34 | PRD-B6, PRD-A1 |
 | FILT-69 | PRD-B6, PRD-A1 |
 | FILT-11 | PRD-B6, PRD-B7, PRD-A1 |
@@ -8312,7 +8367,7 @@ records'.
 | COL-01 | PRD-B10, PRD-B2 |
 | COL-24 | PRD-B10 |
 | COL-29 | PRD-B10, PRD-A3 |
-| COL-26 | PRD-B10, PRD-A1 |
+| COL-26 | PRD-B10, PRD-A1, PRD-A10 |
 | COL-27 | PRD-B10, PRD-A1 |
 | COL-28 | PRD-B19, PRD-B10 |
 | COL-40 | PRD-B10, PRD-T17, PRD-A1 |
@@ -8489,6 +8544,8 @@ records'.
 | A11Y-46 | PRD-A9, PRD-A10 |
 | A11Y-37 | PRD-A3 |
 | A11Y-38 | PRD-A3 |
+| A11Y-54 | PRD-A3 |
+| A11Y-55 | PRD-A10, PRD-A1 |
 | A11Y-43 | PRD-A1 |
 | A11Y-44 | PRD-A1 |
 | A11Y-47 | PRD-I1 |
@@ -8564,11 +8621,11 @@ state in their own statements.
 | PRD-B24 | STATE-18, STATE-19, STATE-20, STATE-21, STATE-22, STATE-23, STATE-24, STATE-25, STATE-26, STATE-28, A11Y-21, A11Y-23, A11Y-25, A11Y-26, A11Y-29, A11Y-30, A11Y-32 | in full |
 | PRD-A1 | A11Y-06, A11Y-07, A11Y-16, A11Y-18, THEME-03, THEME-06, SORT-09, SORT-13, SORT-29, SORT-18, SORT-19, SORT-20, SORT-21, SORT-22, PAGE-09, PAGE-11, PAGE-04, PAGE-24, PAGE-28, PAGE-29, PAGE-30, PAGE-34, PAGE-35, A11Y-25, THEME-15, FILT-13, FILT-15, FILT-02, FILT-34, FILT-69, FILT-11, FILT-12, FILT-07, FILT-20, FILT-21, FILT-63, FILT-08, FILT-48, COL-26, COL-27, COL-40, COL-08, COL-10, COL-13, COL-21, COL-48, COL-32, SEL-01, SEL-06, CHILD-01, A11Y-43, A11Y-44, A11Y-39, A11Y-40, A11Y-41, A11Y-42, A11Y-45, A11Y-49, I18N-02, THEME-43, THEME-44, STK-08, FILT-56, FILT-64, A11Y-52, COL-44, COL-45, COL-46, COL-49, THEME-70, THEME-71 | in part: "with none" (no tokens) is THEME-03, THEME-06, SORT-21, SORT-22, PAGE-34 and PAGE-35; "with the example tokens" is THEME-17 and THEME-33, the browser check a later theming branch's; target size is A11Y-39; the remaining criteria of PRD section 4.3 arrive with the controls they concern |
 | PRD-A2 | A11Y-01, A11Y-13, A11Y-09, A11Y-12, A11Y-08, A11Y-02, SEL-01, CHILD-01, A11Y-04, A11Y-03, SORT-06, SORT-08, A11Y-35, STK-09, SORT-28, FILT-56, THEME-67, THEME-68 | in full |
-| PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51 | in part: focus and no-scroll after the intents of later groups, and the place of the sort buttons and "Reset table" in the Tab order, arrive as the later groups' own statements |
+| PRD-A3 | A11Y-12, A11Y-08, A11Y-10, FOOT-03, RND-14, SORT-11, PAGE-10, PAGE-05, PAGE-21, PAGE-06, PAGE-23, A11Y-17, A11Y-19, PAGE-33, STATE-25, A11Y-23, A11Y-24, A11Y-27, A11Y-28, A11Y-29, A11Y-30, A11Y-31, FILT-24, FILT-31, EXP-04, FILT-45, FILT-50, COL-29, COL-11, PAGE-40, CHILD-07, CHILD-13, CHILD-16, A11Y-37, A11Y-38, A11Y-48, I18N-03, A11Y-51, A11Y-54 | in full: focus and the window's scroll after every intent are A11Y-37 and A11Y-38 (the skip link's scroll A11Y-48), the Tab order of the later groups' controls A11Y-54; a pointer-only way has a keyboard one (a grip's move: the move buttons, COL-08; a width: the separator's keys, COL-22); focus that A11Y-51 and CHILD-13 move after the application changes the rows follows no intent, so no statement holds its scroll |
 | PRD-A4 | A11Y-05, A11Y-53, I18N-04, A11Y-14, A11Y-15, A11Y-22, A11Y-20, A11Y-26, COL-12, COL-18, PAGE-39, CHILD-15, FILT-64, ROWS-08, COL-46, COL-53 | in full |
 | PRD-A5 | A11Y-50 | in part: NVDA in Chrome and Edge runs the task script, and in Firefox until the last milestone before 1.0.0 only on a workflow dispatch with `firefox` (#789) (A11Y-50; the Playwright, axe and accessibility-tree half of the release gate is PRD-A1's statements); loading, selection, moving a column, a sort's rank and `aria-sort` through table navigation, and a filter's alert, status, description, row count and "Clear column filters" are not in the script yet (#749 to #752, #754), the closed-dialog row N15 is not run while Firefox says "expanded" (#753), and VoiceOver is not driven in CI (decision 011); the release statement of the reader runs and the versions per release are REL-09 of `spec/release.md`; no reader is run by hand before 1.0 |
 | PRD-A8 | A11Y-11, THEME-45, COL-39, SORT-29, COL-52 | in part: the Windows contrast-theme run holds A11Y-11's rows that the site's pages serve today (focus on the sort, pager, filter, local-data, slow-load and wide-table pages, the one-column and the rank-2 sort marks, the progress indicator, "Still loading", "Cancel" and "Try again", the row boxes' states on the selection page and the column chooser, the column separators, every Tab stop of the full page with its dialogs opened, and the skip link's focus row); Chromium's emulation holds every row on the full page (its loading and stopped states by FULL-07, the skip link's focus row too) and A11Y-07's 30-column table; WebKit's limit is stated in PRD-D3 |
-| PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46 | in part: the skip-link and dialog groups state their own controls in their own statements |
+| PRD-A10 | A11Y-16, SORT-18, PAGE-28, A11Y-46, FILT-02, COL-26, A11Y-55 | in full; stated limit: the browser's own tooltip of the `title` of COL-43's buttons, which WCAG 1.4.13 excepts (A11Y-55) |
 | PRD-I1 | RND-06, SORT-17, PAGE-19, I18N-01, STATE-26, FILT-33, FILT-55, FILT-47, COL-23, COL-30, COL-36, PAGE-37, PAGE-38, SEL-11, CHILD-10, A11Y-47, STATE-30, FILT-71, I18N-04 | in part: later groups state their own words in their own statements |
 | PRD-A9 | A11Y-36, A11Y-46, A11Y-48 | in full |
 | PRD-I2 | RND-06, SORT-17, I18N-01, FILT-47, COL-30, PAGE-37, PAGE-38 | in part: later groups state the numbers they show in their own statements |
