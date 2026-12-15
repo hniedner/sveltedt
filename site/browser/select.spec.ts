@@ -98,20 +98,25 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
     await expect(readOnce(() => shown(pageBox(page)))).resolves.toEqual(NOT);
   });
 
-  // A second press, which the application answers by clearing r1 at once, shows the box cleared
+  // A second press, which the application answers by clearing r1 at once, shows the box cleared. The pressed box is
+  // read once: the press itself already toggles it, so a poll would pass before isSelected's answer is drawn
   test("onselectrow selects r1; press Select row Beta: checked", async ({
     page,
   }) => {
     await page.goto("/select.html");
     await rowBox(page, "Beta").click();
     await expectCalls(page, "onselectrow", [{ rowId: "r1", selected: true }]);
-    await expect.poll(() => shown(rowBox(page, "Beta"))).toEqual(CHECKED);
+    await expect(readOnce(() => shown(rowBox(page, "Beta")))).resolves.toEqual(
+      CHECKED,
+    );
     await rowBox(page, "Beta").click();
     await expectCalls(page, "onselectrow", [
       { rowId: "r1", selected: true },
       { rowId: "r1", selected: false },
     ]);
-    await expect.poll(() => shown(rowBox(page, "Beta"))).toEqual(NOT);
+    await expect(readOnce(() => shown(rowBox(page, "Beta")))).resolves.toEqual(
+      NOT,
+    );
   });
 
   test("onselectpage selects r1 and r2; press the header box: checked, and both row boxes checked", async ({
@@ -120,17 +125,16 @@ test.describe("SEL-05, a box shows only what isSelected says, also after a press
     await page.goto("/select.html");
     await pageBox(page).click();
     await expectCalls(page, "onselectpage", [true]);
-    await expect.poll(() => shown(pageBox(page))).toEqual(CHECKED);
+    await expect(readOnce(() => shown(pageBox(page)))).resolves.toEqual(
+      CHECKED,
+    );
     await expect.poll(() => shown(rowBox(page, "Beta"))).toEqual(CHECKED);
     await expect.poll(() => shown(rowBox(page, "alpha"))).toEqual(CHECKED);
     // A second press, which the application answers by clearing both rows at once, shows every box cleared
     await pageBox(page).click();
     await expectCalls(page, "onselectpage", [true, false]);
-    for (const box of [
-      pageBox(page),
-      rowBox(page, "Beta"),
-      rowBox(page, "alpha"),
-    ])
+    await expect(readOnce(() => shown(pageBox(page)))).resolves.toEqual(NOT);
+    for (const box of [rowBox(page, "Beta"), rowBox(page, "alpha")])
       await expect.poll(() => shown(box)).toEqual(NOT);
   });
 
