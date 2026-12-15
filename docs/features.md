@@ -327,7 +327,7 @@ is not checked there. SvelteDT's own code has no `{@html}` and sets no `innerHTM
 that policy. Under `require-trusted-types-for 'script'; trusted-types svelte-trusted-html` the test site raises no
 violation (measured with Svelte 5.60.0 in Chromium, Firefox, WebKit and Google Chrome): the tests load a gallery
 example, sort the list page and open a filter dialog; every other page of the site was measured once, after it loaded
-(PRD-S6). A server-rendered SvelteKit app under that policy is not measured (#991). Svelte's policy passes the HTML
+(PRD-S6). The three consumer apps (SvelteKit 3.4.1, Svelte 5.57.1) raise no violation on any of their pages either, after a first load and a client-side navigation to another page and back, in the same four engines, with those directives added to the header the app sends. They register no service worker, so SvelteKit creates no `sveltekit-trusted-url` policy and the list does not need its name (read in SvelteKit's source and in the apps' files, not measured). An app that sets the directives through `kit.csp.directives` meets SvelteKit's build check above, which the tests do not run. Svelte's policy passes the HTML
 through unchanged, so allowing it lets a page run under Trusted Types without checking that HTML (read in Svelte's
 source). A page that loads Svelte's runtime twice creates the policy twice, so its `trusted-types` directive also needs
 `'allow-duplicates'` (read in the API's definition, not measured).

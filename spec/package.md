@@ -8,7 +8,7 @@
 - **Scope:** part 1: the packed package's `exports`, what the tarball holds and its licence files (PRD-K2,
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). CON-07 states that the
-  three apps' pages raise no policy violation with PRD-W8's allowance (PRD-S1, the server-rendered half). PKG-01 states
+  three apps' pages raise no policy violation with PRD-W8's allowance (PRD-S1, the server-rendered half); CON-57 states it under Trusted Types (PRD-S6). PKG-01 states
   every `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
   PRD-B20, PRD-B21, in part), PKG-11 a plain Node import of `./query` (PRD-B21, in part), and PKG-12 that the packed
   manifest has no `sideEffects` field (PRD-K2). The rule
@@ -94,7 +94,7 @@
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to
   CON-30 name the plain app, and CON-31 to CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two
-  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-56 are the Tailwind 4 app's. Each
+  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-56 are the Tailwind 4 app's, CON-57 names the three apps as CON-07 does. Each
   member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
@@ -1449,6 +1449,31 @@ uncaught error, and its "Try again" MUST draw the table again.
 - Layer: consumer browser.
 - Traces: PRD-D4, PRD-W8.
 
+**CON-57** Under Trusted Types enforcement, each page of CON-07's table, in the three apps built for production, MUST
+raise no policy violation on a first load, on a client-side navigation to another page or on one back to it.
+- Examples (CON-07's rows, each app's production server, in each engine; the test adds `require-trusted-types-for
+  'script'; trusted-types svelte-trusted-html` after the policy each document response carries, so the apps'
+  configuration is as CON-07 reads it, and each row checks that the policy it was served with ends with those
+  directives; the reads are CON-07's, with CON-07's check of the route announcer's hash and its sentinel image; the
+  entries of the listener are none on each row). `svelte-trusted-html` is the policy Svelte's client runtime creates as
+  it loads (`spec/site.md`'s POL-06). A client-side navigation has no document response of its own: it runs under the
+  policy of the page's first load.
+  Canary, one per app: with `require-trusted-types-for 'script'; trusted-types 'none'` added instead, the app's `/`
+  gives an entry whose directive is `trusted-types` on its first load (Svelte's policy is refused), read through the
+  same sentinel read: the engine enforces the header on that app's page. That the engine refuses a plain string
+  written to an HTML sink is POL-06's, in each engine.
+  Break that turns the rows red: `trusted-types` naming another policy than `svelte-trusted-html` (the page does not
+  hydrate: Svelte's policy is refused as its runtime loads).
+  Measured 2026-12-14 (Svelte 5.57.1, SvelteKit 3.4.1, in Chromium, Firefox, WebKit and Chrome): every row read none.
+  Limits: the directives are added to the header the apps send, not set through SvelteKit's `kit.csp.directives`, whose
+  build check for the policy's name (`svelte-trusted-html`) is therefore not run. None of the apps registers a service
+  worker (READ in `consumer/`), which is when SvelteKit 3.4.1 creates its `sveltekit-trusted-url` policy (READ in its
+  source), so the list does not name it. A state a page reaches later (CON-07's limit) is not read.
+- Reason: PRD-S6 asks for the behaviour under Trusted Types to be measured before it is claimed; a SvelteKit page runs
+  its router and hydration code, which `spec/site.md`'s POL-06 does not.
+- Layer: consumer browser.
+- Traces: PRD-S6, PRD-S1.
+
 ## 3. The README's and the guides' checked parts (DOC)
 
 **DOC-01** Each file the table names MUST appear in its document as a fenced code block whose text equals the file's
@@ -2076,6 +2101,7 @@ package.
 | CON-54 | PRD-D4, PRD-W8 |
 | CON-55 | PRD-B33, PRD-W8 |
 | CON-56 | PRD-D4, PRD-W8 |
+| CON-57 | PRD-S6, PRD-S1 |
 | DOC-01 | PRD-D1, PRD-W8, PRD-D6, PRD-D4 |
 | DOC-02 | none: PRD section 6.1, item 12 |
 | DOC-03 | PRD-D1, PRD-W8 |
@@ -2121,11 +2147,12 @@ package.
 | PRD-T11 | CON-12, CON-13, CON-40, CON-41, CON-42, CON-43 | in part: the Tailwind 4 host; the Bootstrap 5.3 host in a SvelteKit app (CON-40 to CON-43); the none and Bootstrap 5.3 hosts are THEME-10 and THEME-11 of `spec/table.md` |
 | PRD-D9 | CON-41, CON-45, CON-46 | in part: an application's rule of a class and an element on the Bootstrap host (CON-41), a single-class hook rule in both load orders (CON-45) and a hook rule in a component's `<style>` block, scoped and with `:global(...)` (CON-46); the rest is THEME-11 and THEME-47 of `spec/table.md` and the styling guide |
 | PRD-D8 | DOC-07, DOC-08, DOC-09 | in part: DataTables' core index (options, features, events, sent parameters, returned data, API methods), the index entries of fourteen extensions (Select, FixedHeader, FixedColumns, ColReorder, Buttons, Responsive, SearchBuilder, SearchPanes, AutoFill, ColumnControl, KeyTable, RowGroup, RowReorder, Scroller), their API methods included, and the departure list, each entry answered or listed as not answered yet; StateRestore, CardView and Editor, with no MIT source for their current names, are answered once each by name, outside the test |
-| PRD-S1 | CON-03, CON-04, CON-05, CON-07, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: the server-rendered half, in the three apps: the server HTML, the header, the listener, and no violation on their pages after a first load and a client-side navigation (CON-07); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04, POL-05); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
+| PRD-S1 | CON-03, CON-04, CON-05, CON-07, CON-57, CON-22, CON-23, CON-24, CON-33, CON-34, CON-35 | in part: the server-rendered half, in the three apps: the server HTML, the header, the listener, and no violation on their pages after a first load and a client-side navigation (CON-07, and CON-57 under Trusted Types); the client-rendered half is in `spec/site.md` (POL-01, POL-02, POL-04, POL-05); the component injecting no `style`, `link` or `script` is `spec/table.md`'s FOOT-04, and its build holding no `eval`, `new Function` or string timers has no statement yet |
+| PRD-S6 | CON-57 | in part: the server-rendered half, the three apps' pages under `require-trusted-types-for 'script'` with `trusted-types svelte-trusted-html`, measured; the client-rendered half is `spec/site.md`'s POL-06 |
 | PRD-P3 | SIZE-01, SIZE-02, SIZE-03, SIZE-04 | in full: the probe and its canaries, the pinned Vite, Rolldown and Lightning CSS, the runtime-external build, the stylesheet's figures and its budget on the minified file, the report CI keeps |
 | PRD-P5 | SIZE-05 | in full: the differences of `./connection`, `./local` and `./query` (its figure INFERRED from P5), each path's standalone figure in the report |
 
-PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-T3, PRD-T11, PRD-D3, PRD-D8, PRD-B14 and PRD-D6
+PRD musts touched by this file and left to later parts: PRD-K1, PRD-K2, PRD-W8, PRD-D1, PRD-D2, PRD-D9, PRD-S1, PRD-S6, PRD-T3, PRD-T11, PRD-D3, PRD-D8, PRD-B14 and PRD-D6
 (as above). PRD-W9's
 three engines for the consumer's browser statements are carried by the consumer browser layer; their CI wiring is the
 gates'.
