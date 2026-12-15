@@ -625,15 +625,6 @@ test("row selection: a row's box, a press and the header box's mixed state", asy
   }
 });
 
-// MEASURE (temporary, #751): where focus is after a step, for agreeing the phrases
-const where = (page: Page, step: string) =>
-  page
-    .evaluate(() => {
-      const el = document.activeElement;
-      return `${el?.tagName} ${el?.getAttribute("aria-label") ?? el?.textContent?.trim().slice(0, 40)} disabled=${el?.getAttribute("aria-disabled")}`;
-    })
-    .then((at) => console.log(`MEASURE ${step}: ${at}`));
-
 // @spec("A11Y-50")
 test("moving a column: the chooser, a blocked move and two moves later", async ({
   page,
@@ -641,6 +632,7 @@ test("moving a column: the chooser, a blocked move and two moves later", async (
   browser,
 }, testInfo) => {
   const rows: Rows = { handled: [], skipped: [], front: {} };
+  // The order of the last oncolumnstate record, as the page keeps it
   const order = () =>
     page.evaluate(
       () =>
@@ -657,38 +649,48 @@ test("moving a column: the chooser, a blocked move and two moves later", async (
   try {
     // The page applies each oncolumnstate record at once, as an application does
     await open(page, nvda, "/columns.html", rows, testInfo);
+    // The reader starts on the heading, the page's first item: the skip link, then Columns
     await nvda.press("Tab");
     await nvda.press("Tab");
-    await where(page, "N35");
     check(rows, "N35", await nvda.lastSpokenPhrase());
     await nvda.press("Enter");
-    await where(page, "N36");
-    check(rows, "N36", await nvda.lastSpokenPhrase());
+    const opened = await nvda.lastSpokenPhrase();
+    // "checked" is also inside "not checked": a box shown unchecked must fail the row
+    if (check(rows, "N36", opened))
+      expect
+        .soft(opened, 'N36: not "not checked"')
+        .not.toMatch(words("not checked"));
     await nvda.press("Tab");
-    await where(page, "N37");
     check(rows, "N37", await nvda.lastSpokenPhrase());
     await nvda.press("Tab");
-    await where(page, "N38");
     check(rows, "N38", await nvda.lastSpokenPhrase());
+    // The page applies the emitted state, so the move is announced (COL-12) and focus stays on the button (COL-11)
     await nvda.press("Enter");
-    const first = await nvda.lastSpokenPhrase();
-    await where(page, "N39");
-    check(rows, "N39", first);
+    const moved = await nvda.lastSpokenPhrase();
+    // At position 2 of 3 Name can still move later: a button wrongly blocked must fail the row
+    if (check(rows, "N39", moved))
+      expect
+        .soft(moved, 'N39: not "unavailable"')
+        .not.toMatch(words("unavailable"));
     await expect
       .poll(order, { message: "N39: the emitted order" })
       .toEqual(["code", "name", "date"]);
     await expect.soft(later, "N39: focus stays on the button").toBeFocused();
     await nvda.press("Enter");
-    const second = await nvda.lastSpokenPhrase();
-    await where(page, "N40");
-    check(rows, "N40", second);
-    expect
-      .soft(second, 'N40: not "position 2 of 3"')
-      .not.toMatch(words("position 2 of 3"));
+    const last = await nvda.lastSpokenPhrase();
+    // The second move's words replace the first's
+    if (check(rows, "N40", last))
+      expect
+        .soft(last, 'N40: not "position 2 of 3"')
+        .not.toMatch(words("position 2 of 3"));
     await expect
       .poll(order, { message: "N40: the emitted order" })
       .toEqual(["code", "date", "name"]);
+    // Name is last: the button that kept focus is blocked now (COL-10)
     await expect.soft(later, "N40: focus stays on the button").toBeFocused();
+    await expect
+      .soft(later, "N40: the button is blocked")
+      .toHaveAttribute("aria-disabled", "true");
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.columns);
   } finally {
