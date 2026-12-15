@@ -277,8 +277,12 @@ test.describe("COL-49, each entry of a column that is not sticky holds a grip: 2
   }) => {
     await open(page);
     await box(page, "Name").focus();
-    // Each Tab lands on the next control in order: a grip with a Tab stop would take one of these places
-    const controls = chooser(page).locator("input, button");
+    // Each Tab lands on the next control in order: a grip with a Tab stop, whatever its element, would take one of
+    // these places
+    const controls = chooser(page).locator(
+      ":is(input, button):not([data-sdt-grip])",
+    );
+    await expect(controls.first()).toBeFocused();
     const stops = await controls.count();
     for (let stop = 1; stop < stops; stop += 1) {
       await page.keyboard.press(tabKey(browserName));
@@ -672,6 +676,7 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     const shown = [await shot(end), await shot(start)];
     await date.evaluate((el) => el.classList.remove("sdt-drop-end"));
     await expect.poll(async () => shown[0].equals(await shot(end))).toBe(false);
+    await frames(page);
     await expect(
       readOnce(async () => shown[1].equals(await shot(start))),
     ).resolves.toBe(true);

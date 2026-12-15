@@ -289,7 +289,8 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
       "could not check: the word did not wrap",
     ).toBeGreaterThan(1);
     expect(wrap.within).toBe(true);
-    await expect.poll(() => cutCells(page)).toBe(0);
+    await frames(page);
+    await expect(readOnce(() => cutCells(page))).resolves.toBe(0);
     await expect.poll(() => nameControlFaults(page)).toEqual([]);
   });
 
