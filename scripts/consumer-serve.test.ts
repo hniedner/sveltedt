@@ -743,19 +743,21 @@ test(
     );
   },
 );
-// "up" once `file` holds it, else what it holds when `child` has ended. No fixed limit: before the fake binds, the
-// child's node starts, start() plants its files and launches every server before it one by one, each a node start;
-// under a machine load of 20 to 30 that took over 3 s (#1000). start()'s own limit ends the child if none binds
+// "up" once `file` holds it while `child` still runs, else what `child` printed once it ended (start()'s reason). No
+// fixed limit: before the fake binds, the child's node starts, start() plants its files and launches every server
+// before it one by one, each a node start; beside 48 CPU spinners the prod row's bind took 2.9 to 4.1 s (#1000).
+// Bounded by start()'s own limit, which ends the child, and the test's timeout. A child that has ended fails even with
+// the stamp: start() then freed the ports itself, and the test's stop would prove nothing
 async function bound(file: string, child: ChildProcess): Promise<string> {
-  const read = (): string =>
-    existsSync(file) ? readFileSync(file, "utf8") : "";
-  while (
-    read() !== "up" &&
-    child.exitCode === null &&
-    child.signalCode === null
-  )
+  let said = "";
+  child.stdout?.on("data", (d) => (said += d));
+  child.stderr?.on("data", (d) => (said += d));
+  for (;;) {
+    if (child.exitCode !== null || child.signalCode !== null)
+      return `start() ended: ${said.trim()}`;
+    if (existsSync(file) && readFileSync(file, "utf8") === "up") return "up";
     await new Promise((r) => setTimeout(r, 100));
-  return read();
+  }
 }
 test(
   "start: a test's stop ends the servers that start() has launched while it still waits, so a stop during start-up frees the ports it had bound",
@@ -779,7 +781,7 @@ test(
         [
           "--input-type=module",
           "-e",
-          `import { start } from "${url}"; await start(${JSON.stringify(copy)}, ${JSON.stringify(ports)}, 15000);`,
+          `import { start } from "${url}"; const r = await start(${JSON.stringify(copy)}, ${JSON.stringify(ports)}, 15000); if (typeof r === "string") console.log(r);`,
         ],
         { stdio: ["ignore", "pipe", "pipe"] },
       );
@@ -787,7 +789,7 @@ test(
       assert.equal(
         await bound(join(copy, stamp), child),
         "up",
-        `${name}: start() ended before the fake bound`,
+        `${name}: the fake did not bind while start() ran`,
       );
       await stop(child);
       assert.ok(await allClosed(ports), `${name}: a listener is left`);
