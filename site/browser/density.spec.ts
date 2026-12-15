@@ -149,6 +149,8 @@ test.describe("THEME-19", () => {
     for (const [index, group] of normal.entries())
       expect(group.length, NAMED[index][0]).toBeGreaterThan(0);
     await open(page, view("compact"));
+    // Compact in force first, so the poll cannot pass on a read taken before it applied
+    await expect(page.locator("table")).toHaveClass(/sdt-compact/);
     await expect.poll(() => namedSet(page)).toEqual(normal);
   });
   for (const density of ["normal", "compact"])
