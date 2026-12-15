@@ -15,11 +15,11 @@ import {
   centreOf,
   chooser,
   columnsButton,
-  emitted,
+  expectEmitted,
   set,
-  settled,
 } from "./columns-page.ts";
 import { computed, contrast, EDGE, headerBackground } from "./colours.ts";
+import { readOnce } from "./exempt.ts";
 import {
   canHover,
   settled as frames,
@@ -92,14 +92,10 @@ async function cancelling(grip: Locator) {
       );
     });
 }
-// A frame after the row's last step, so a call that comes late would be there too
-async function expectNoEmit(page: Page) {
-  expect(await settled(page)).toEqual([]);
-}
-async function expectEmittedOnce(page: Page, next: object) {
-  await expect.poll(() => emitted(page)).toEqual([next]);
-  expect(await settled(page)).toEqual([next]);
-}
+const expectNoEmit = (page: Page, message?: string) =>
+  expectEmitted(page, [], message);
+const expectEmittedOnce = (page: Page, next: object) =>
+  expectEmitted(page, [next]);
 
 // @spec("COL-51")
 test.describe("COL-51, Escape during a drag of an entry's grip ends it and keeps the chooser; other ends", () => {
@@ -112,13 +108,18 @@ test.describe("COL-51, Escape during a drag of an entry's grip ends it and keeps
     await page.keyboard.press("Escape");
     await drag.release();
     await expectNoEmit(page);
-    expect(await isOpen(page)).toBe(true);
-    expect(
-      await chooser(page).evaluate((dialog) =>
-        dialog.contains(document.activeElement),
+    await expect(readOnce(() => isOpen(page))).resolves.toBe(true);
+    await expect(
+      readOnce(() =>
+        chooser(page).evaluate((dialog) =>
+          dialog.contains(document.activeElement),
+        ),
       ),
-    ).toBe(true);
-    expect((await calls(page)).escapes).toBe(0);
+    ).resolves.toBe(true);
+    await expect(readOnce(() => calls(page))).resolves.toHaveProperty(
+      "escapes",
+      0,
+    );
   });
 
   test("as the row above, then Escape again: no call, the chooser closed", async ({
@@ -276,14 +277,16 @@ test.describe("COL-49, each entry of a column that is not sticky holds a grip: 2
   }) => {
     await open(page);
     await box(page, "Name").focus();
-    const stops = await chooser(page).locator("input, button").count();
+    // Each Tab lands on the next control in order: a grip with a Tab stop, whatever its element, would take one of
+    // these places
+    const controls = chooser(page).locator(
+      ":is(input, button):not([data-sdt-grip])",
+    );
+    await expect(controls.first()).toBeFocused();
+    const stops = await controls.count();
     for (let stop = 1; stop < stops; stop += 1) {
       await page.keyboard.press(tabKey(browserName));
-      expect(
-        await page.evaluate(() =>
-          Boolean(document.activeElement?.closest("[data-sdt-grip]")),
-        ),
-      ).toBe(false);
+      await expect(controls.nth(stop)).toBeFocused();
     }
   });
 
@@ -297,19 +300,23 @@ test.describe("COL-49, each entry of a column that is not sticky holds a grip: 2
       }, scheme);
       await page.mouse.move(0, 0);
       await expectMuted(page, "Name");
-      expect(
-        contrast(
-          await computed(page, EDGE),
-          await headerBackground(gripIn(page, "Name")),
-        ),
-      ).toBeGreaterThanOrEqual(3);
+      await expect
+        .poll(async () =>
+          contrast(
+            await computed(page, EDGE),
+            await headerBackground(gripIn(page, "Name")),
+          ),
+        )
+        .toBeGreaterThanOrEqual(3);
     });
 
   test("the pointer over Name's label: Name's grip full, Code's muted", async ({
     page,
   }) => {
     await open(page);
-    expect(await canHover(page), "could not check: no hover").toBe(true);
+    await expect(canHover(page), "could not check: no hover").resolves.toBe(
+      true,
+    );
     await box(page, "Name").hover();
     await expectFull(page, "Name");
     await expectMuted(page, "Code");
@@ -333,7 +340,9 @@ test.describe("COL-49, each entry of a column that is not sticky holds a grip: 2
       page,
     }) => {
       await open(page);
-      expect(await canHover(page), "could not check: hover").toBe(false);
+      await expect(canHover(page), "could not check: hover").resolves.toBe(
+        false,
+      );
       await box(page, "Name").hover();
       await expectMuted(page, "Name");
     });
@@ -361,7 +370,7 @@ test.describe("COL-50, a drag of an entry's grip released over another entry emi
       );
       const drag = await beginDrag(page, gripIn(page, from));
       await drag.moveTo(await centreOf(entryOf(page, to)));
-      expect(await emitted(page), "no call before the release").toEqual([]);
+      await expectNoEmit(page, "no call before the release");
       await drag.release();
       await expectEmittedOnce(page, { hidden, order });
     });
@@ -383,7 +392,7 @@ test.describe("COL-50, a drag of an entry's grip released over another entry emi
     await drag.moveTo(await below(page));
     await drag.release();
     await expectNoEmit(page);
-    expect(await isOpen(page)).toBe(true);
+    await expect(readOnce(() => isOpen(page))).resolves.toBe(true);
   });
 
   test("?many=10, Name's grip released over the find field: no call", async ({
@@ -450,13 +459,15 @@ test.describe("COL-50, a drag of an entry's grip released over another entry emi
     await drag.release();
     // The full page logs each callback by name (FullPage.svelte); a frame later, so a late call would be there
     await frames(page);
-    expect(
-      await page.evaluate(() =>
-        (window as unknown as { __calls: string[] }).__calls.includes(
-          "oncolumnstate",
+    await expect(
+      readOnce(() =>
+        page.evaluate(() =>
+          (window as unknown as { __calls: string[] }).__calls.includes(
+            "oncolumnstate",
+          ),
         ),
       ),
-    ).toBe(false);
+    ).resolves.toBe(false);
   });
 });
 
@@ -538,7 +549,7 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
       for (const label of over)
         await drag.moveTo(await centreOf(entryOf(page, label)));
       await expect.poll(() => marks(page, LABELS)).toEqual(expected);
-      expect(await emitted(page)).toEqual([]);
+      await expectNoEmit(page);
       if (to) {
         const found = await line(page, to);
         expect(found.style).toBe("solid");
@@ -590,13 +601,15 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     const at = await centreOf(entryOf(page, "Code"));
     await drag.moveTo(at);
     await expect(entryOf(page, "Code")).toHaveClass(/sdt-drop-end/);
-    expect(
-      await chooser(page).evaluate((dialog) => {
-        dialog.scrollBy({ top: 200, behavior: "instant" });
-        return dialog.scrollTop;
-      }),
-      "could not check: the chooser did not scroll",
-    ).toBeGreaterThan(0);
+    await chooser(page).evaluate((dialog) => {
+      dialog.scrollBy({ top: 200, behavior: "instant" });
+    });
+    await expect
+      .poll(
+        () => chooser(page).evaluate((dialog) => dialog.scrollTop),
+        "could not check: the chooser did not scroll",
+      )
+      .toBeGreaterThan(0);
     // The entry under the still pointer now, read in the page
     const under = () =>
       page.evaluate(
@@ -662,8 +675,11 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     const [end, start] = [found.y + found.height, found.y];
     const shown = [await shot(end), await shot(start)];
     await date.evaluate((el) => el.classList.remove("sdt-drop-end"));
-    expect(shown[0].equals(await shot(end))).toBe(false);
-    expect(shown[1].equals(await shot(start))).toBe(true);
+    await expect.poll(async () => shown[0].equals(await shot(end))).toBe(false);
+    await frames(page);
+    await expect(
+      readOnce(async () => shown[1].equals(await shot(start))),
+    ).resolves.toBe(true);
     await page.keyboard.press("Escape");
     await drag.release();
   });
@@ -708,17 +724,22 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     const drag = await beginDrag(page, gripIn(page, "Name"));
     await drag.moveTo(await centreOf(entryOf(page, "Date")));
     await expect(entryOf(page, "Name")).toHaveClass(/sdt-dragged/);
-    expect(
-      await entryOf(page, "Name").evaluate((entry) => {
-        const frame = getComputedStyle(entry, "::after");
-        return [
-          frame.borderTopStyle,
-          frame.borderTopWidth,
-          frame.borderTopColor,
-        ];
-      }),
-    ).toEqual(["dashed", "2px", await computed(page, EDGE)]);
-    expect((await line(page, "Date")).colour).toBe("rgb(7, 8, 9)");
+    const edge = await computed(page, EDGE);
+    await expect
+      .poll(() =>
+        entryOf(page, "Name").evaluate((entry) => {
+          const frame = getComputedStyle(entry, "::after");
+          return [
+            frame.borderTopStyle,
+            frame.borderTopWidth,
+            frame.borderTopColor,
+          ];
+        }),
+      )
+      .toEqual(["dashed", "2px", edge]);
+    await expect
+      .poll(async () => (await line(page, "Date")).colour)
+      .toBe("rgb(7, 8, 9)");
     const during = await boxes();
     for (const [index, found] of during.entries())
       for (const key of ["x", "y", "width", "height"] as const)
@@ -751,7 +772,7 @@ test.describe("COL-53, a drop is announced once as a move, and focus is on the d
       await drag.release();
       await expect(region).toContainText(row.words);
       await frames(page);
-      expect(await seen.added()).toBe(1);
+      await expect(readOnce(() => seen.added())).resolves.toBe(1);
       await expect(
         chooser(page).getByRole("checkbox").nth(row.at),
         "could not check: the entry did not move",
@@ -801,21 +822,10 @@ test.describe("COL-53, the grip takes touch drags for itself, and the chooser sc
   }) => {
     await open(page);
     for (const label of LABELS)
-      expect(
-        await gripIn(page, label).evaluate(
-          (el) => getComputedStyle(el).touchAction,
-        ),
-      ).toBe("none");
-    expect(
-      await chooser(page)
-        .locator("label")
-        .first()
-        .evaluate((label) =>
-          [label, label.parentElement, label.closest(".sdt-dialog")].map(
-            (at) => getComputedStyle(at as Element).touchAction,
-          ),
-        ),
-    ).toEqual(["auto", "auto", "auto"]);
+      await expect(gripIn(page, label)).toHaveCSS("touch-action", "none");
+    const label = chooser(page).locator("label").first();
+    for (const at of [label, label.locator(".."), chooser(page)])
+      await expect(at).toHaveCSS("touch-action", "auto");
   });
 
   // In a chooser that scrolls, so a grip that gave the touch to the browser would scroll it instead
@@ -840,7 +850,9 @@ test.describe("COL-53, the grip takes touch drags for itself, and the chooser sc
         ...Array.from({ length: 30 }, (_, index) => `extra-${index + 1}`),
       ],
     });
-    expect(await chooser(page).evaluate((dialog) => dialog.scrollTop)).toBe(0);
+    await expect(
+      readOnce(() => chooser(page).evaluate((dialog) => dialog.scrollTop)),
+    ).resolves.toBe(0);
   });
 
   test("Chromium, ?many=30: a trusted touch swipe up from Extra 8's label scrolls the chooser", async ({
