@@ -1186,6 +1186,9 @@ const { UNMIGRATED } = (await import(
   new URL("../eslint.config.mjs", import.meta.url).href
 )) as { UNMIGRATED: Record<string, number> };
 const unmigrated = Object.keys(UNMIGRATED);
+// POL-06's spec and the one ban it may break (the POL-06 test below holds the exception to them)
+const CANARY_SPEC = "site/browser/trusted-types.spec.ts";
+const INSERT_ADJACENT = "insertAdjacentHTML (PRD-S2)";
 // @spec("GATE-14")
 test("GATE-14: every browser file but the unmigrated ones has the read ban, and each keeps every script ban", async () => {
   const scripts = await bansOf("site/src/main.ts");
@@ -1206,8 +1209,6 @@ test("GATE-14: every browser file but the unmigrated ones has the read ban, and 
 });
 // POL-06's spec writes a plain string to an HTML sink to prove the engine enforces Trusted Types: it alone may name
 // insertAdjacentHTML, and it loses no other ban; every other browser file keeps that ban
-const CANARY_SPEC = "site/browser/trusted-types.spec.ts";
-const INSERT_ADJACENT = "insertAdjacentHTML (PRD-S2)";
 test("POL-06: only the insertAdjacentHTML ban is lifted, and only for POL-06's spec", async () => {
   const scripts = await bansOf("site/src/main.ts");
   assert.ok(

@@ -319,12 +319,18 @@ The package supports Svelte 5.57.1 or a later Svelte 5 (its peer range in `packa
 
 Trusted Types: in a browser that supports them, Svelte's client runtime creates a policy named `svelte-trusted-html`
 when it loads, and passes the HTML of compiled templates through it. A page whose content-security policy has a
-`trusted-types` directive must allow that name, or creating the policy throws as the runtime loads (read in Svelte's
-source and the API's definition, not measured). SvelteKit's build stops when `csp.directives` has
-`require-trusted-types-for: ['script']` and a `trusted-types` that leaves the name out, unless every page has
-`csr: false`; a `trusted-types` directive without `require-trusted-types-for` is not checked there. SvelteDT's own code
-has no `{@html}` and sets no `innerHTML`; its compiled templates do, through that policy. Its behaviour under
-`require-trusted-types-for 'script'` is not measured yet (PRD-S6), so nothing more is claimed.
+`trusted-types` directive must allow that name: with `trusted-types 'none'` the runtime stops as it loads and the table
+draws nothing (measured). SvelteKit's build stops when `csp.directives` has `require-trusted-types-for: ['script']` and
+a `trusted-types` that leaves the name out, unless every page has `csr: false`; a `trusted-types` directive without
+`require-trusted-types-for` is not checked there. SvelteDT's own code has no `{@html}` and sets no `innerHTML`; its
+compiled templates do, through that policy. Under `require-trusted-types-for 'script'; trusted-types
+svelte-trusted-html` the test site's pages raise no violation as they load (one page per bundle in the tests, every
+other page measured once), nor after a sort or the opening of a filter dialog, in each engine the browser tests run
+(Chromium, Firefox, WebKit and the installed Chrome), with the lockfile's Svelte (PRD-S6). A server-rendered SvelteKit
+app under that policy is not measured yet. Svelte's policy passes the HTML through unchanged, so allowing it lets a page
+run under Trusted Types without checking that HTML (read in Svelte's source). A page that loads Svelte's runtime twice
+creates the policy twice, so its `trusted-types` directive also needs `'allow-duplicates'` (read in the API's
+definition, not measured).
 
 Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later. The browser tests run in Playwright's
 Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome of CI's Linux runner, and in
