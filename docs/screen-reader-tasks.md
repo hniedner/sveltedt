@@ -18,9 +18,9 @@ person follows the same rows by hand after the 1.0 release (PRD-A5).
   specification](../spec/table.md) (a name, a message), and NVDA's own word for a role, state or position the statement
   requires ("button", "row 1", "current page"). NVDA's words in N1 to N3 were heard in the spike runs of decisions 009
   and 010; those of N4 to N11 are first heard by the Windows workflow's first run, those of N12 to N19 in its runs
-  48436858650 and 48437625328 in all three browsers, and those of N22 to N27 in its runs 49425491844 and 49428999422 in
-  Chrome and Edge; a first hearing fixes a word NVDA says differently for the same role or state. A newer NVDA that
-  rewords one of its own words changes that phrase here; that is not a defect.
+  48436858650 and 48437625328 in all three browsers, and those of N22 to N27 in its runs 49425491844 and 49428999422 and
+  of N28 and N29 in its run 49442413966 in Chrome and Edge; a first hearing fixes a word NVDA says differently for the
+  same role or state. A newer NVDA that rewords one of its own words changes that phrase here; that is not a defect.
 - **Mark** is empty, or `not run: #N` when the reader says the phrase wrongly or not at all. Such a row keeps its
   expected phrase, the test skips its check, and issue #N holds the fault. A phrase is never changed to match what a
   reader said wrongly.
@@ -56,11 +56,13 @@ person follows the same rows by hand after the 1.0 release (PRD-A5).
 | N25 | slow-plain           | Cancel the load                         | Enter; the page answers as a consumer that stops the load                                                 | `Loading stopped` `Orders, table`                                   | STATE-18 (`oncancel`), A11Y-26 (the stopped message, polite), A11Y-28 (focus on the table, which NVDA reads); the test also checks the table is focused                                    |               |
 | N26 | slow-plain           | Find Try again                          | Tab, from the table, where Cancel's going left the focus (A11Y-28)                                        | `Try again` `button`                                                | STATE-23 (the button while stopped), STATE-25 (after the region); NVDA's word for a button                                                                                                 |               |
 | N27 | slow-plain           | Try again                               | Enter; the page answers as a consumer that loads again                                                    | `Loading data` `Orders, table` `busy`                               | STATE-18 (`onretry`), A11Y-14 (the loading message again), A11Y-30 (focus on the table), STATE-04 (`aria-busy`, NVDA's word); the test also checks the focus                               |               |
+| N28 | slow-plain           | Hear that the load failed               | None: the retried load ends in `failed`, focus still on the table                                         | `alert` `The data could not be loaded.`                             | A11Y-15 (the failed message in an alert), A11Y-22 (in the component while `status` is failed); NVDA's word for an alert. The test also checks the table keeps focus                        |               |
+| N29 | slow-plain           | Find Try again                          | Tab, from the table                                                                                       | `Try again` `button`                                                | A11Y-23 (after the failed notice), STATE-25 (after the region); NVDA's word for a button                                                                                                   |               |
 
 ## Not in this script yet
 
 A filter's refused input and its alert, a find field's "No options match." and "No columns match.", the description
-"Press Enter to apply.", the row count after a filter, and "Clear column filters" (#754); the failed load's alert
-(#982); row selection (#750); moving a column (#751); the order of a sort button with two sorted columns (SORT-06's
-rank) and `aria-sort` on a sorted header heard through table navigation (A11Y-03) (#752).
+"Press Enter to apply.", the row count after a filter, and "Clear column filters" (#754); row selection (#750); moving a
+column (#751); the order of a sort button with two sorted columns (SORT-06's rank) and `aria-sort` on a sorted header
+heard through table navigation (A11Y-03) (#752).
 VoiceOver is not driven in CI (PRD-A5); its keys differ, its tasks are these.
