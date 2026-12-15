@@ -578,6 +578,8 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await expect(
       region.getByText("Still loading", { exact: true }),
     ).toHaveCount(1);
+    // The paused clock runs no frame: its runFor lets a late second announcement come before the one read
+    await page.clock.runFor(100);
     await expect(readOnce(() => seen.added())).resolves.toBe(1);
   });
 });
