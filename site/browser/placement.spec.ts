@@ -168,15 +168,13 @@ test.describe("FILT-69", () => {
         });
         const scroll = () =>
           page.evaluate(() => [window.scrollX, window.scrollY]);
-        expect(
-          await scroll(),
-          "could not check: the page did not scroll",
-        ).toEqual([40, 300]);
+        await expect
+          .poll(scroll, "could not check: the page did not scroll")
+          .toEqual([40, 300]);
         const before = await openAndMeasure(page, "Kind");
-        expect(
-          await scroll(),
-          "could not check: opening the dialog scrolled the page",
-        ).toEqual([40, 300]);
+        await expect
+          .poll(scroll, "could not check: opening the dialog scrolled the page")
+          .toEqual([40, 300]);
         expectCentred(before);
         // A text added to the page's heading: the page lays out again; two frames let it paint
         await page.evaluate(() => {
@@ -185,10 +183,9 @@ test.describe("FILT-69", () => {
           heading.append(" (laid out again)");
         });
         await settled(page);
-        expect(
-          await scroll(),
-          "could not check: the page's scroll changed",
-        ).toEqual([40, 300]);
+        await expect
+          .poll(scroll, "could not check: the page's scroll changed")
+          .toEqual([40, 300]);
         const after = await measure(page, "Kind");
         expectCentred(after);
         expectWhole(after);
