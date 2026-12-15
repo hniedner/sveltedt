@@ -317,6 +317,15 @@ What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 
 The package supports Svelte 5.57.1 or a later Svelte 5 (its peer range in `package.json`).
 
+Trusted Types: in a browser that supports them, Svelte's client runtime creates a policy named `svelte-trusted-html`
+when it loads, and passes the HTML of compiled templates through it. A page whose content-security policy has a
+`trusted-types` directive must allow that name, or creating the policy throws as the runtime loads (read in Svelte's
+source and the API's definition, not measured). SvelteKit's build stops when `csp.directives` has
+`require-trusted-types-for: ['script']` and a `trusted-types` that leaves the name out, unless every page has
+`csr: false`; a `trusted-types` directive without `require-trusted-types-for` is not checked there. SvelteDT's own code
+has no `{@html}` and sets no `innerHTML`; its compiled templates do, through that policy. Its behaviour under
+`require-trusted-types-for 'script'` is not measured yet (PRD-S6), so nothing more is claimed.
+
 Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later. The browser tests run in Playwright's
 Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome of CI's Linux runner, and in
 WebKit on a macOS runner. Edge is not run on its own: it shares Chrome's engine. Real Safari is not run: Playwright
