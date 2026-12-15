@@ -465,15 +465,6 @@ test("a local source: a sort that keeps the line, then a page change", async ({
   }
 });
 
-// MEASURE (temporary, #749): where focus is after each step, for agreeing the phrases
-const where = (page: Page, step: string) =>
-  page
-    .evaluate(() => {
-      const el = document.activeElement;
-      return `${el?.tagName} ${el?.getAttribute("aria-label") ?? el?.textContent?.trim().slice(0, 40)}`;
-    })
-    .then((at) => console.log(`MEASURE ${step}: ${at}`));
-
 // @spec("A11Y-50")
 test("a slow load: loading, Cancel, the stopped state and Try again", async ({
   page,
@@ -515,7 +506,6 @@ test("a slow load: loading, Cancel, the stopped state and Try again", async ({
     check(rows, "N23", still.spokenPhrase);
     // The focus step left NVDA on the skip link, the page's first item, so All orders, Export, then Cancel (A11Y-31)
     for (let i = 0; i < 3; i++) await nvda.press("Tab");
-    await where(page, "N24");
     check(rows, "N24", await nvda.lastSpokenPhrase());
     // No row reads the press's speech: the consumer's answer is what the row hears
     await nvda.press("Enter", { capture: false });
@@ -526,10 +516,15 @@ test("a slow load: loading, Cancel, the stopped state and Try again", async ({
       await set({ status: "stopped" });
       await page.waitForTimeout(2000);
     });
-    await where(page, "N25");
     check(rows, "N25", stopped.spokenPhrase);
+    // Cancel went while it had focus: focus is on the table (A11Y-28), which the heard "Orders, table" reads
+    await expect
+      .soft(
+        page.getByRole("table", { name: "Orders" }),
+        "N25: the table is focused",
+      )
+      .toBeFocused();
     await nvda.press("Tab");
-    await where(page, "N26");
     check(rows, "N26", await nvda.lastSpokenPhrase());
     await nvda.press("Enter", { capture: false });
     await expect
@@ -539,8 +534,14 @@ test("a slow load: loading, Cancel, the stopped state and Try again", async ({
       await set({ status: "loading" });
       await page.waitForTimeout(2000);
     });
-    await where(page, "N27");
     check(rows, "N27", again.spokenPhrase);
+    // Try again went while it had focus: focus is on the table (A11Y-30), still loading, so "busy" (STATE-04)
+    await expect
+      .soft(
+        page.getByRole("table", { name: "Orders" }),
+        "N27: the table is focused",
+      )
+      .toBeFocused();
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.slow);
   } finally {
