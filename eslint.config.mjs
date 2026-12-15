@@ -110,6 +110,9 @@ const spreadBan = {
 // The one ban the site's test files and the planting helper of the hydration tests may break (below)
 const DOMPARSER =
   "DOMParser (PRD-S2): to check markup, assert on the rendered DOM or its text in a site test; to show a value, set textContent";
+// The one ban POL-06's spec may break (below)
+const INSERT_ADJACENT =
+  "insertAdjacentHTML (PRD-S2): use insertAdjacentText or insertAdjacentElement";
 // Code no file may hold: every .js, .mjs and .ts file and every component, the repository's scripts included.
 // PRD-S1: no injected style, link or script. PRD-S2: no raw HTML, through a property, an object literal, an
 // attribute, or an inserting or parsing call. PRD-T3 (with PRD-S1): no constructed or inserted style sheet.
@@ -159,10 +162,7 @@ const scriptBans = [
     "MemberExpression[property.name=/^(write|writeln)$/]:matches([object.name=/^(document|ownerDocument|contentDocument)$/], [object.property.name=/^(document|ownerDocument|contentDocument)$/])",
     `document.write (PRD-S2): ${asText}`,
   ],
-  [
-    "Identifier[name='insertAdjacentHTML']",
-    "insertAdjacentHTML (PRD-S2): use insertAdjacentText or insertAdjacentElement",
-  ],
+  ["Identifier[name='insertAdjacentHTML']", INSERT_ADJACENT],
   [
     "CallExpression[callee.property.name='execCommand'][arguments.0.value=/^inserthtml$/i]",
     `execCommand insertHTML (PRD-S2): ${asText}`,
@@ -684,6 +684,19 @@ export default [
     files: ["site/browser/**/*.ts"],
     ignores: Object.keys(UNMIGRATED),
     rules: { "no-restricted-syntax": ["error", ...scriptBans, readBan] },
+  },
+  // POL-06 (#989): each row's last read writes a plain string to an HTML sink to prove the engine enforces Trusted
+  // Types (the enforcement canary), so that one spec may name insertAdjacentHTML; every other ban holds (reviewer's
+  // ruling, 2026-12-14)
+  {
+    files: ["site/browser/trusted-types.spec.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...scriptBans.filter((ban) => ban.message !== INSERT_ADJACENT),
+        readBan,
+      ],
+    },
   },
   // GATE-14 (spec/gate.md): Playwright's own rules (eslint-plugin-playwright) for every browser file, budget/ included.
   // Only site/browser/: the plugin knows test and expect by name, so it would read Vitest files too. Not enabled:
