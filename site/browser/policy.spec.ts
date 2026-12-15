@@ -2,8 +2,9 @@
 // it, in each engine of playwright.config.ts.
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { expect, test } from "./fixture.ts";
+import { expect, test, type Page } from "./fixture.ts";
 import { listOf, open } from "./csp.ts";
+import { settled } from "./reads.ts";
 
 const DIST = join(import.meta.dirname, "..", "dist");
 
@@ -83,4 +84,43 @@ test.describe("POL-04", () => {
       expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
     });
   }
+
+  // The steps' rows: a step draws what loading did not (the sort mark, the dialog)
+  const STEPS: {
+    path: string;
+    step: string;
+    shown(page: Page): Promise<void>;
+  }[] = [
+    {
+      path: "/",
+      step: "Order",
+      shown: async (page) => {
+        await expect(
+          page.getByRole("columnheader", { name: "Order" }),
+        ).toHaveAttribute("aria-sort", "ascending");
+        await expect(
+          page.locator("tbody tr").first().getByRole("cell").first(),
+        ).toHaveText("Order 01");
+      },
+    },
+    {
+      path: "/filter-dialog.html",
+      step: "Filter Name",
+      shown: (page) =>
+        expect(
+          page.getByRole("dialog", { name: "Name filter", exact: true }),
+        ).toBeVisible(),
+    },
+  ];
+  for (const { path, step, shown } of STEPS)
+    test(`${path}: no violation after a click on "${step}"`, async ({
+      page,
+    }) => {
+      await open(page, path);
+      await page.getByRole("button", { name: step, exact: true }).click();
+      await shown(page);
+      await settled(page);
+      const list = await listOf(page);
+      expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+    });
 });

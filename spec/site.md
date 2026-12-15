@@ -393,7 +393,7 @@ loaded from) or an inline `style` element.
 - Traces: PRD-W4.
 
 **POL-04** Each HTML page the build folder holds, other than the canary page, MUST raise no policy violation by the
-time it has loaded and shows what its row below names.
+time it has loaded and shows what its row below names, nor after a step of the second table below.
 - Examples (the test lists the build folder's `.html` files and reports "could not check" when the list lacks
   `index.html`; it runs every row in each engine, in this order: the response carries the strict policy (SRV-02);
   the listener's list exists; the page has loaded; the page shows what the row names; then the list holds 0 entries.
@@ -408,9 +408,23 @@ time it has loaded and shows what its row below names.
   | each `.html` file under `gallery/docs/`, the documentation pages of section 15 (they hold no table) | the level-1 heading its title names (SITEDOC-01) |
   | any other `.html` file of the build except `canary.html`, at its path | at least one region of a table (A11Y-09) or the alert of RND-05 |
 
-  Break that turns it red: a `style` attribute on an element inside the `body` of the list page's `index.html`.
+  The steps, each from a page opened in the same order of reads; after the step the page shows what the row names,
+  two frames pass, then the list holds 0 entries:
+
+  | Page | Step | The page shows |
+  |---|---|---|
+  | `index.html` (`GET /`) | a click on the sort button "Order" | the header "Order" sorted ascending and "Order 01" in the first body row |
+  | `filter-dialog.html` | a click on "Filter Name" | the dialog "Name filter" |
+
+  The loading, stopped and alert states are read in the same way by FULL-06, FULL-07 and SWEEP-01.
+
+  Break that turns it red: a `style` attribute on an element inside the `body` of the list page's `index.html`; for
+  a step's row, a `style` attribute that the sort button's press handler sets with `setAttribute` (the header cell's,
+  say), or one in the dialog's markup.
 - Reason: the component claims 0 violations under the strict policy on a client-rendered page (PRD-S1); the order of
-  the reads means a 0 cannot come from a page without the header, without the listener or without the table.
+  the reads means a 0 cannot come from a page without the header, without the listener or without the table. A step
+  runs code that loading does not (the press handler, the sort mark, the dialog's opening), so a style the component
+  sets only then is caught too.
 - Layer: real browser.
 - Traces: PRD-S1, PRD-W4.
 
