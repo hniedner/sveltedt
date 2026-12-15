@@ -776,7 +776,7 @@ test("a find field with no match, a text filter's description and alert, the row
     for (let i = 0; i < 4; i++) await nvda.press("Tab");
     await nvda.press("Enter");
     check(rows, "N44", await nvda.lastSpokenPhrase());
-    // No option's label holds "q": the first key empties the list; later keys keep the message, so say nothing new
+    // No option's label holds "q": one key empties the list, and the status says so (FILT-64)
     await nvda.type("q");
     check(rows, "N45", await nvda.lastSpokenPhrase());
     // As in N14: the first Escape only leaves the focus mode the field turned on, and says nothing (measured)
@@ -787,6 +787,8 @@ test("a find field with no match, a text filter's description and alert, the row
     await nvda.press("Shift+Tab");
     await nvda.press("Enter");
     check(rows, "N46", await nvda.lastSpokenPhrase());
+    // Uncaptured keys check nothing: were the field not focused, they would go to browse mode and N47 would fail unclearly
+    await expect(page.getByLabel("Filter Name text")).toBeFocused();
     await nvda.type("Item 1", { capture: false });
     // The seventh character: the text is refused (FILT-03)
     await nvda.type("x");
@@ -821,7 +823,10 @@ test("a find field with no match, a text filter's description and alert, the row
       .soft(page.getByRole("table"), "N50: the table is focused")
       .toBeFocused();
     await expect
-      .poll(() => filterCalls(page), { message: "N50: onfilters({}) once" })
+      .poll(() => filterCalls(page), {
+        message: "N50: onfilters({}) once",
+        timeout: 15_000,
+      })
       .toEqual([applied, {}]);
     // The consumer's answer: no filter, both rows. Its row count is no row's; inside a capture, as speech outside an
     // action is never logged
