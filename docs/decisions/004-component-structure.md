@@ -126,7 +126,8 @@ decision (see Region order).
     and a prop shows in the part's `Props` type. Context would work at the peer floor of 5.20 (`package.json:57`)
     through `setContext` and `getContext`; only the typed `createContext` needs 5.40 (FETCHED,
     https://svelte.dev/docs/svelte/context). Amended 2026-12-02 (#304): the floor is 5.57.1, where `createContext`
-    exists too (as at 5.59.2, the floor since 2026-12-15); the prop stays for the parts' depth and their `Props` types, not for the floor.
+    exists too (as at 5.59.2, the floor since 2026-12-15); the prop stays for the parts' depth and their `Props`
+    types, not for the floor.
   - **Props stay the only source of truth (PRD-B2):** `TableView` never copies a prop: `pending` arrives as a function
     that reads a `$derived` of the props (`src/lib/DataTable.svelte:103`, `src/lib/DataTable.svelte:107`). No `$state`
     cell of `DataTable` or its parts starts from a prop (MEASURED:
