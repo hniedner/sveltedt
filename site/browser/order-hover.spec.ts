@@ -2,7 +2,7 @@
 // (A11Y-55), on site/full.html at three rows a page (spec/site.md FULL-01, FULL-04, FULL-07).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
-import { settled, tabKey, visibleNow } from "./reads.ts";
+import { openBy, settled, tabKey, visibleNow } from "./reads.ts";
 
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
@@ -99,7 +99,7 @@ test.describe("A11Y-54, on the full page the Tab order reaches the component's s
       name: "three rows a page, Code moved later, r1's details open",
       address: "/full.html?pageSize=3",
       ready: async (page) => {
-        await button(page, "Columns").click();
+        await openBy(button(page, "Columns"));
         await button(page, "Move later Code").click();
         await page.keyboard.press("Escape");
         await expect(page.locator(":popover-open")).toHaveCount(0);
@@ -223,11 +223,7 @@ test.describe("A11Y-55, hovering or focusing a control of the later groups makes
       await start(page, "/full.html?pageSize=3");
       await nameFiltered(page);
       if (opens !== undefined) {
-        await button(page, opens[0]).click();
-        await expect(
-          page.locator(":popover-open input:focus"),
-          "could not check: the dialog did not open",
-        ).toHaveCount(1);
+        await openBy(button(page, opens[0]));
         for (const more of opens.slice(1)) {
           await button(page, more).click();
           await expect(button(page, more)).toHaveAttribute(

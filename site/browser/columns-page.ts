@@ -1,6 +1,7 @@
 // What the column specs share: the page's window, the calls it recorded, the table's props a test sets, and the
 // chooser's controls (spec/table.md section 12), against site/columns.html
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openBy } from "./reads.ts";
 
 export type ColumnsWindow = Window & {
   __calls: {
@@ -44,20 +45,12 @@ export const chooser = (page: Page) =>
 export const box = (page: Page, label: string) =>
   chooser(page).getByRole("checkbox", { name: label, exact: true });
 
-// Presses "Columns", waits for the dialog and puts focus on the first box itself, so a key goes where the row says and
-// the rows do not depend on the focus COL-26 states. It first waits for the chooser's own focus on a box: Chromium
+// Opens the chooser by "Columns" (`openBy`) and puts focus on the first box itself, so a key goes where the row says
+// and the rows do not depend on the focus COL-26 states. `openBy` waits for the chooser's own focus first: Chromium
 // sends the dialog's `toggle`, on which the chooser gives it, as late as the next frame, and it would take focus from
 // a control the row focused before then (MEASURED 2026-12-04, a focus() trace)
 export async function openChooser(page: Page) {
-  await columnsButton(page).click();
-  await expect(
-    chooser(page),
-    "could not check: the chooser is not open",
-  ).toHaveCount(1);
-  await expect(
-    chooser(page).locator("input:focus"),
-    "could not check: the chooser gave no box focus",
-  ).toHaveCount(1);
+  await openBy(columnsButton(page));
   await box(page, "Name").focus();
   await expect(
     box(page, "Name"),

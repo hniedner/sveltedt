@@ -13,7 +13,7 @@ import {
   set,
   settled,
 } from "./columns-page.ts";
-import { shiftTabKey, tabKey } from "./reads.ts";
+import { openBy, shiftTabKey, tabKey } from "./reads.ts";
 
 const sortButton = (page: Page, label: string) =>
   page.getByRole("button", { name: label, exact: true });
@@ -324,7 +324,7 @@ test.describe("COL-05, a press on a checkbox of the chooser emits oncolumnstate 
     }) => {
       await page.goto("/columns.html");
       await set(page, { columnState: row.from });
-      await columnsButton(page).click();
+      await openBy(columnsButton(page));
       await box(page, row.press).click();
       await expect.poll(() => emitted(page)).toEqual([row.next]);
       expect(await settled(page)).toEqual([row.next]);
@@ -336,7 +336,7 @@ test("COL-06, a press on a checkbox changes nothing on screen until columnState 
   page,
 }) => {
   await page.goto("/columns.html?still");
-  await columnsButton(page).click();
+  await openBy(columnsButton(page));
   await box(page, "Code").click();
   // The press reached the application, which changed nothing
   await expect.poll(() => emitted(page)).toHaveLength(1);
@@ -351,7 +351,7 @@ test("COL-03, the chooser does not let the last shown column be hidden", async (
 }) => {
   await page.goto("/columns.html");
   await set(page, { columnState: { hidden: ["code", "date"] } });
-  await columnsButton(page).click();
+  await openBy(columnsButton(page));
   const name = box(page, "Name");
   await expect(name).toBeChecked();
   await expect(name).toHaveAttribute("aria-disabled", "true");

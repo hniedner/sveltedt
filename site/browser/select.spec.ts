@@ -19,7 +19,7 @@ import {
   set,
 } from "./columns-page.ts";
 import { computed, STRIPE } from "./colours.ts";
-import { pressLabel, settled, shiftTabKey, tabKey } from "./reads.ts";
+import { openBy, pressLabel, settled, shiftTabKey, tabKey } from "./reads.ts";
 
 type SelectWindow = Window & {
   __calls: {
@@ -381,7 +381,7 @@ test.describe("SEL-09, the box column stays first", () => {
     page,
   }) => {
     await page.goto("/select.html?nodetail");
-    await columnsButton(page).click();
+    await openBy(columnsButton(page));
     const earlier = chooser(page).getByRole("button", {
       name: "Move earlier Date",
       exact: true,
@@ -862,7 +862,7 @@ test.describe("CHILD-08, the details column stays directly after the box column"
     page,
   }) => {
     await page.goto("/select.html");
-    await columnsButton(page).click();
+    await openBy(columnsButton(page));
     const earlier = chooser(page).getByRole("button", {
       name: "Move earlier Date",
       exact: true,
