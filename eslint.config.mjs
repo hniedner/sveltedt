@@ -401,8 +401,6 @@ export const UNMIGRATED = {
   "site/browser/sticky.spec.ts": 1,
   "site/browser/tab-walk.ts": 1,
   "site/browser/table.spec.ts": 13,
-  "site/browser/view-checks.ts": 6,
-  "site/browser/views-a11y.spec.ts": 21,
   "site/browser/views.spec.ts": 2,
 };
 
