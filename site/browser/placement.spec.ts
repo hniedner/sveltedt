@@ -9,7 +9,7 @@ const VIEWPORTS = [
 ];
 const TOLERANCE = 1;
 
-// The button and the open dialog's boxes, and the viewport's size without scrollbars, read in one turn
+// Presses "Filter <column>" and measures the dialog it opens
 async function openAndMeasure(page: Page, column: string) {
   await page
     .getByRole("button", { name: `Filter ${column}`, exact: true })
@@ -19,6 +19,15 @@ async function openAndMeasure(page: Page, column: string) {
     exact: true,
   });
   await expect(dialog).toBeVisible();
+  return measure(page, column);
+}
+
+// The button and the open dialog's boxes, and the viewport's size without scrollbars, read in one turn
+async function measure(page: Page, column: string) {
+  const dialog = page.getByRole("dialog", {
+    name: `${column} filter`,
+    exact: true,
+  });
   const measured = await page.evaluate((name) => {
     const rect = (element: Element | null) => {
       if (element === null) throw new Error("could not check: no such element");
@@ -134,6 +143,37 @@ test.describe("FILT-69", () => {
           }),
           "the dialog does not scroll",
         ).toBeGreaterThan(0);
+      });
+
+      // A re-layout while the centred dialog is open, on a page scrolled down: the dialog stays where it was (Firefox 159
+      // laid it out again shifted by the page's scroll, off the viewport, #1001)
+      test('?many, the page scrolled, press "Filter Kind", then the page lays out again: centred, whole', async ({
+        page,
+      }) => {
+        await page.goto("/filter-dialog.html?many");
+        // The page's main element grows through the CSSOM, by 300 px at its top and a viewport's height at its bottom,
+        // and the page scrolls down 300 px: the button stays where it was in the viewport while the page is scrolled
+        const scrolled = await page.evaluate(() => {
+          const main = document.querySelector("main");
+          if (main === null) throw new Error("could not check: no main");
+          main.style.paddingBlock = "300px 100vh";
+          window.scrollTo(0, 300);
+          return window.scrollY;
+        });
+        expect(scrolled, "could not check: the page did not scroll").toBe(300);
+        const before = await openAndMeasure(page, "Kind");
+        expectCentred(before);
+        // A text added to the page's heading: the page lays out again; two frames let it paint
+        await page.evaluate(async () => {
+          const heading = document.querySelector("h1");
+          if (heading === null) throw new Error("could not check: no heading");
+          heading.append(" (laid out again)");
+          for (let frame = 0; frame < 2; frame++)
+            await new Promise((done) => requestAnimationFrame(done));
+        });
+        const after = await measure(page, "Kind");
+        expectCentred(after);
+        expectWhole(after);
       });
 
       test('the stylesheet\'s @supports rule deleted, press "Filter Kind": centred, whole', async ({
