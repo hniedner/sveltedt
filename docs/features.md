@@ -315,7 +315,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 
-The package supports Svelte 5.57.1 or a later Svelte 5 (its peer range in `package.json`).
+The package supports Svelte 5.59.2 or a later Svelte 5 (its peer range in `package.json`).
 
 Trusted Types: in a browser that supports them, Svelte's client runtime creates a policy named `svelte-trusted-html`
 when it loads, and passes the HTML of compiled templates through it. A page whose content-security policy has a

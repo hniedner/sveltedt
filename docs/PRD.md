@@ -136,6 +136,10 @@
   first page and saved by the application, the connection helper takes no part, and the sort is not saved (#461).
   Amended by the owner on 2026-12-12 ("Should, build it"): PRD-B34, rows the application marks as not selectable,
   in the shape agreed with the advisor on #903.
+  Amended by the owner on 2026-12-15 ("yes", to raising the floor): PRD-K2's Svelte peer floor is 5.59.2, the first
+  release past GHSA-p965-6jxv-r66x (cross-site scripting via spread attributes in Svelte's client runtime) and
+  GHSA-6mgr-mcq2-29qx (unbounded allocation in array destructuring), both published by Svelte on 2026-11-25 for
+  5.59.1 and earlier.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1506,9 +1510,10 @@ conditions (READ); a path that holds no Svelte code (the local data source's que
 and `default` (READ, svelte.dev/docs/kit/packaging: a library that exports no Svelte components may use `default` in
 place of `svelte`), because plain Node, which runs the site's server, resolves no `svelte` condition (MEASURED:
 `ERR_PACKAGE_PATH_NOT_EXPORTED` for a subpath with only `types` and `svelte`); the `svelte` peer floor is the lowest 5.x
-that CI runs and that provides per-instance ids stable across hydration: 5.57.1 (owner, 2026-12-02), the lowest that
-SvelteKit 3.4.0 accepts (MEASURED: with 5.20.0 its build stops on a missing `parseCss`) and above the last Svelte fix
-of a known advisory, 5.55.7 (MEASURED with `pnpm audit`); the stylesheet has its own export path `./styles.css` with the conditions `style` and `default` (the `style`
+that CI runs and that provides per-instance ids stable across hydration: 5.59.2 (owner, 2026-12-15), the first release
+past every Svelte advisory known that day, both fixed in 5.59.2 (READ, the advisories of `sveltejs/svelte`; not yet
+in GitHub's advisory database, so `pnpm audit` does not report them), and above 5.57.1, the lowest that SvelteKit
+3.4.0 accepts (MEASURED: with 5.20.0 its build stops on a missing `parseCss`); the stylesheet has its own export path `./styles.css` with the conditions `style` and `default` (the `style`
 condition is INFERRED, probed in the consumer project before the spec names it) and no `types`: the rule for a path with
 no Svelte code applies to JavaScript paths; `package.json` has no `sideEffects` field, so a bundler keeps a bare
 import of the stylesheet (READ 2026-12-05); `publint` passes, and the consumer project's type check
