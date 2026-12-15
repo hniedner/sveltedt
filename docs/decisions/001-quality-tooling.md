@@ -296,6 +296,8 @@ Development dependencies on the same terms as the test toolchain.
   "feat: SSR-safe ID generation with `$props.id()` (#15185)", which the table's ids need. Amended 2026-12-02 (owner,
   #304): it is `^5.57.1`, because no CI run could hold 5.20.0 (SvelteKit 3.4.0 needs 5.57.1) and Svelte releases up to
   5.55.6 carry known SSR advisories; the consumer pins `svelte` at that floor and CON-16 keeps the two equal.
+  Amended 2026-12-15 (owner): it is `^5.59.2`, past two advisories Svelte published on 2026-11-25 for 5.59.1 and
+  earlier (GHSA-p965-6jxv-r66x, GHSA-6mgr-mcq2-29qx).
   Dependabot's `/consumer` entry (SUP-09) therefore ignores `svelte`, which stops its security updates there too:
   a Svelte alert in `consumer/` is fixed by raising the peer floor, which moves the pin with it.
 
