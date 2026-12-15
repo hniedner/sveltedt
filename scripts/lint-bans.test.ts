@@ -1192,7 +1192,10 @@ test("GATE-14: every browser file but the unmigrated ones has the read ban, and 
   assert.ok(scripts.length > 0, "site/src/main.ts has no ban");
   for (const file of browserFiles) {
     const bans = await bansOf(file);
-    for (const ban of scripts)
+    // POL-06's spec has the one exception, which the test below holds to its file and its ban
+    for (const ban of scripts.filter(
+      (b) => file !== CANARY_SPEC || !b.startsWith(INSERT_ADJACENT),
+    ))
       assert.ok(bans.includes(ban), `${file} lacks "${ban.slice(0, 50)}"`);
     assert.equal(
       bans.some((b) => b.startsWith(READ)),
@@ -1200,6 +1203,37 @@ test("GATE-14: every browser file but the unmigrated ones has the read ban, and 
       `${file}: the read ban`,
     );
   }
+});
+// POL-06's spec writes a plain string to an HTML sink to prove the engine enforces Trusted Types: it alone may name
+// insertAdjacentHTML, and it loses no other ban; every other browser file keeps that ban
+const CANARY_SPEC = "site/browser/trusted-types.spec.ts";
+const INSERT_ADJACENT = "insertAdjacentHTML (PRD-S2)";
+test("POL-06: only the insertAdjacentHTML ban is lifted, and only for POL-06's spec", async () => {
+  const scripts = await bansOf("site/src/main.ts");
+  assert.ok(
+    scripts.some((b) => b.startsWith(INSERT_ADJACENT)),
+    "site/src/main.ts lacks the insertAdjacentHTML ban",
+  );
+  assert.ok(
+    browserFiles.includes(CANARY_SPEC),
+    `${CANARY_SPEC} is not tracked`,
+  );
+  const bans = await bansOf(CANARY_SPEC);
+  for (const ban of scripts)
+    assert.equal(
+      bans.includes(ban),
+      !ban.startsWith(INSERT_ADJACENT),
+      `${CANARY_SPEC}: "${ban.slice(0, 50)}"`,
+    );
+  assert.ok(
+    bans.some((b) => b.startsWith(READ)),
+    `${CANARY_SPEC} lacks the read ban`,
+  );
+  for (const file of browserFiles.filter((f) => f !== CANARY_SPEC))
+    assert.ok(
+      (await bansOf(file)).some((b) => b.startsWith(INSERT_ADJACENT)),
+      `${file} lacks the insertAdjacentHTML ban`,
+    );
 });
 // The map only shrinks: it holds no more files than UNMIGRATED_MOST (lowered with each migrated file), each a tracked
 // browser file (ESLint's no-dupe-keys refuses a file listed twice), and each file's count is the reads it holds now, so
