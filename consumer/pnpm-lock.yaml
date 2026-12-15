@@ -10,22 +10,22 @@ importers:
     devDependencies:
       '@sveltejs/adapter-node':
         specifier: 6.0.7
-        version: 6.0.7(@sveltejs/kit@3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0)))(vite@8.4.2(jiti@2.7.0))
+        version: 6.0.7(@sveltejs/kit@3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0)))(svelte@5.59.2)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0)))(vite@8.4.2(jiti@2.7.0))
       '@sveltejs/kit':
         specifier: 3.5.1
-        version: 3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0))
+        version: 3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0)))(svelte@5.59.2)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0))
       '@sveltejs/vite-plugin-svelte':
         specifier: 7.3.3
-        version: 7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0))
+        version: 7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0))
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2(jiti@2.7.0))
       svelte:
-        specifier: 5.57.1
-        version: 5.57.1
+        specifier: 5.59.2
+        version: 5.59.2
       svelte-check:
         specifier: 4.7.9
-        version: 4.7.9(picomatch@4.0.7)(svelte@5.57.1)(typescript@6.0.3)
+        version: 4.7.9(picomatch@4.0.7)(svelte@5.59.2)(typescript@6.0.3)
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -40,22 +40,22 @@ importers:
     devDependencies:
       '@sveltejs/adapter-node':
         specifier: 6.0.7
-        version: 6.0.7(@sveltejs/kit@3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0)))(vite@8.4.2(jiti@2.7.0))
+        version: 6.0.7(@sveltejs/kit@3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0)))(svelte@5.59.2)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0)))(vite@8.4.2(jiti@2.7.0))
       '@sveltejs/kit':
         specifier: 3.5.1
-        version: 3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0))
+        version: 3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0)))(svelte@5.59.2)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0))
       '@sveltejs/vite-plugin-svelte':
         specifier: 7.3.3
-        version: 7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0))
+        version: 7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0))
       bootstrap:
         specifier: 5.3.9
         version: 5.3.9(@popperjs/core@2.11.8)
       svelte:
-        specifier: 5.57.1
-        version: 5.57.1
+        specifier: 5.59.2
+        version: 5.59.2
       svelte-check:
         specifier: 4.7.9
-        version: 4.7.9(picomatch@4.0.7)(svelte@5.57.1)(typescript@6.0.3)
+        version: 4.7.9(picomatch@4.0.7)(svelte@5.59.2)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -67,19 +67,19 @@ importers:
     devDependencies:
       '@sveltejs/adapter-node':
         specifier: 6.0.7
-        version: 6.0.7(@sveltejs/kit@3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0)))(vite@8.4.2(jiti@2.7.0))
+        version: 6.0.7(@sveltejs/kit@3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0)))(svelte@5.59.2)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0)))(vite@8.4.2(jiti@2.7.0))
       '@sveltejs/kit':
         specifier: 3.5.1
-        version: 3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0))
+        version: 3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0)))(svelte@5.59.2)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0))
       '@sveltejs/vite-plugin-svelte':
         specifier: 7.3.3
-        version: 7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0))
+        version: 7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0))
       svelte:
-        specifier: 5.57.1
-        version: 5.57.1
+        specifier: 5.59.2
+        version: 5.59.2
       svelte-check:
         specifier: 4.7.9
-        version: 4.7.9(picomatch@4.0.7)(svelte@5.57.1)(typescript@6.0.3)
+        version: 4.7.9(picomatch@4.0.7)(svelte@5.59.2)(typescript@6.0.3)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -393,9 +393,6 @@ packages:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
 
-  devalue@5.9.4:
-    resolution: {integrity: sha512-sPAT4pztbu6586/hrhOnMKS17IJrvg12mXiSPSS3W5qDeN2RGgvZ0diZCm31dBbnevfVmujNO3IM2wrS4Y2Rhg==}
-
   devalue@6.0.4:
     resolution: {integrity: sha512-8L3d5HaKt6/wnWKRtwmJu7qrLM6YiGb6mxktIFfgjQzQzIAR5vAZdHioZv/252Pp4SN/xu47oxe7RlwoZzWTTA==}
     engines: {node: '>=18'}
@@ -585,8 +582,8 @@ packages:
       svelte: ^4.0.0 || ^5.0.0
       typescript: ^5.0.0 || ^6.0.0
 
-  svelte@5.57.1:
-    resolution: {integrity: sha512-Uqj49lWKB+iSSnneuwiYYJ7MZgkB+eXr0LXBhv4uDuAkXqnWmq65Sxflfvp0Lc6MdKjMUxGaeOKWJqz5SNiVIA==}
+  svelte@5.59.2:
+    resolution: {integrity: sha512-XsSgJYzoRJ1GfD5IOJorwRy77eIEv8I1p+3wDQGkDIEbVd8BFXCy4PTQ8diPtuazRRHq6IWidBg2m3rDrqNtcA==}
     engines: {node: '>=18'}
 
   tailwindcss@4.3.5:
@@ -748,10 +745,10 @@ snapshots:
     dependencies:
       acorn: 8.19.0
 
-  '@sveltejs/adapter-node@6.0.7(@sveltejs/kit@3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0)))(vite@8.4.2(jiti@2.7.0))':
+  '@sveltejs/adapter-node@6.0.7(@sveltejs/kit@3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0)))(svelte@5.59.2)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0)))(vite@8.4.2(jiti@2.7.0))':
     dependencies:
       '@sveltejs/adapter-server': 0.2.0(vite@8.4.2(jiti@2.7.0))
-      '@sveltejs/kit': 3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0))
+      '@sveltejs/kit': 3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0)))(svelte@5.59.2)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0))
     transitivePeerDependencies:
       - vite
 
@@ -759,29 +756,29 @@ snapshots:
     dependencies:
       vite: 8.4.2(jiti@2.7.0)
 
-  '@sveltejs/kit@3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0))':
+  '@sveltejs/kit@3.5.1(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0)))(svelte@5.59.2)(typescript@6.0.3)(vite@8.4.2(jiti@2.7.0))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@rolldown/pluginutils': 1.1.1
       '@standard-schema/spec': 1.1.0
-      '@sveltejs/vite-plugin-svelte': 7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0))
+      '@sveltejs/vite-plugin-svelte': 7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0))
       cookie: 2.0.2
       devalue: 6.0.4
       esm-env: 1.2.2
       magic-string: 1.4.5
       mrmime: 2.0.1
       sirv: 3.0.2
-      svelte: 5.57.1
+      svelte: 5.59.2
       vite: 8.4.2(jiti@2.7.0)
     optionalDependencies:
       typescript: 6.0.3
 
   '@sveltejs/load-config@0.2.3': {}
 
-  '@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.57.1)(vite@8.4.2(jiti@2.7.0))':
+  '@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.59.2)(vite@8.4.2(jiti@2.7.0))':
     dependencies:
       obug: 3.0.0
-      svelte: 5.57.1
+      svelte: 5.59.2
       vite: 8.4.2(jiti@2.7.0)
       vitefu: 1.1.4(vite@8.4.2(jiti@2.7.0))
 
@@ -874,8 +871,6 @@ snapshots:
   cookie@2.0.2: {}
 
   detect-libc@2.1.2: {}
-
-  devalue@5.9.4: {}
 
   devalue@6.0.4: {}
 
@@ -1021,7 +1016,7 @@ snapshots:
 
   source-map-js@1.2.4: {}
 
-  svelte-check@4.7.9(picomatch@4.0.7)(svelte@5.57.1)(typescript@6.0.3):
+  svelte-check@4.7.9(picomatch@4.0.7)(svelte@5.59.2)(typescript@6.0.3):
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@sveltejs/load-config': 0.2.3
@@ -1029,12 +1024,12 @@ snapshots:
       fdir: 6.5.0(picomatch@4.0.7)
       picocolors: 1.1.1
       sade: 1.8.1
-      svelte: 5.57.1
+      svelte: 5.59.2
       typescript: 6.0.3
     transitivePeerDependencies:
       - picomatch
 
-  svelte@5.57.1:
+  svelte@5.59.2:
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -1044,7 +1039,7 @@ snapshots:
       aria-query: 5.3.1
       axobject-query: 4.1.0
       clsx: 2.1.1
-      devalue: 5.9.4
+      devalue: 6.0.4
       esm-env: 1.2.2
       esrap: 2.4.2
       is-reference: 3.0.3

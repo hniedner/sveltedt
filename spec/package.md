@@ -1345,14 +1345,18 @@ to the `table` element without scrolling, as A11Y-28 of `spec/table.md` states.
   | `status 'stopped'` |
   | `status 'failed'` |
 
-  Break that turns it red: "Cancel" drawn from `cancel` instead of the hand-over copy (`{#if cancel}` for
-  `{#if shownCancel.current}` in `src/lib/DataTable.svelte`): these rows fail on the peer floor (INFERRED, not run in
-  the browsers); in the simulated DOM the same break fails A11Y-28's unit rows on Svelte 5.57.1 and none on 5.59.2
-  (MEASURED 2026-12-08, #616). Before #616 the break was the removal of `untrack(ending)` in `src/lib/view.svelte.ts`,
-  a call #616 removed: all nine rows failed (MEASURED 2026-12-06, #589).
-- Reason: the hand-off depends on the order in which Svelte runs its effects, which changed between the peer floor and
-  the current Svelte. The test site and its A11Y-28 rows run only the root's pinned Svelte; the consumer runs the floor
-  (CON-16), so only here does a consumer on the floor keep its focus tested (PRD-K2, PRD-B23).
+  Break that turns it red: the hand-off removed (`if (!next) keepFocus(cancelButton);` in `shownCancel`'s callback in
+  `src/lib/DataTable.svelte` left out): all nine rows fail, focus is not on the table (MEASURED 2026-12-15 on Svelte
+  5.59.2, the peer floor since that day, in Chromium, Firefox and WebKit). The earlier break, "Cancel" drawn from
+  `cancel` instead of the hand-over copy (`{#if cancel}` for `{#if shownCancel.current}`), failed these rows on the
+  floor 5.57.1 (INFERRED) and fails none on 5.59.2 (MEASURED 2026-12-15, the nine rows pass; in the simulated DOM
+  A11Y-28's unit rows likewise fail on 5.57.1 and none on 5.59.2, MEASURED 2026-12-08, #616). Before #616 the break
+  was the removal of `untrack(ending)` in `src/lib/view.svelte.ts`, a call #616 removed: all nine rows failed
+  (MEASURED 2026-12-06, #589).
+- Reason: the hand-off depends on the order in which Svelte runs its effects, which changed between 5.57.1 and 5.59.2
+  and may change again between the peer floor and a later Svelte. The test site and its A11Y-28 rows run only the
+  root's pinned Svelte; the consumer runs the floor (CON-16), so only here does a consumer on the floor keep its focus
+  tested (PRD-K2, PRD-B23).
 - Layer: consumer browser.
 - Traces: PRD-K2, PRD-B23.
 
