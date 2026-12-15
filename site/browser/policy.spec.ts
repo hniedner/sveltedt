@@ -113,7 +113,7 @@ test.describe("POL-05", () => {
     },
     {
       path: "/filter-dialog.html",
-      loaded: (page) => expect(page.getByRole("region")).toBeVisible(),
+      loaded: (page) => expect(page.getByRole("region").first()).toBeVisible(),
       step: "Filter Name",
       // The field is drawn only while the dialog is open, so the read follows what opening drew
       shown: (page) =>
