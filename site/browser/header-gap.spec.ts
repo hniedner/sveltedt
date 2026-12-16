@@ -7,6 +7,8 @@
 // button's place; it is found as the button holding text and an element hidden from assistive technology (SORT-13).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { headerOf, set } from "./columns-page.ts";
+import { readOnce } from "./exempt.ts";
+import { settled } from "./reads.ts";
 
 type Measure = {
   // Each part's inline start and end along the writing direction (negated x under rtl), and its font size
@@ -207,10 +209,14 @@ test.describe("THEME-58, the parts of a header cell stand 0.375em apart, and the
               `gap ${i + 1}: ${gap} px, ${wanted[i]} px wanted`,
             ).toBeLessThanOrEqual(0.5),
           );
-          expect(
-            Math.abs(height - (await heightWithoutMargins(cell))),
+          // A taller cell must not come: read once, after two frames, since a poll would pass at its first read
+          await settled(page);
+          await expect(
+            readOnce(async () =>
+              Math.abs(height - (await heightWithoutMargins(cell))),
+            ),
             "the gap makes the cell taller",
-          ).toBeLessThanOrEqual(0.5);
+          ).resolves.toBeLessThanOrEqual(0.5);
         });
 });
 

@@ -3,8 +3,7 @@
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, test } from "./fixture.ts";
-import { listOf, open, STEPS } from "./csp.ts";
-import { settled } from "./reads.ts";
+import { expectNoPolicyBreak, listOf, open, STEPS } from "./csp.ts";
 
 const DIST = join(import.meta.dirname, "..", "dist");
 
@@ -63,14 +62,17 @@ test.describe("POL-04", () => {
           page.getByRole("heading", { level: 1, name: "Local source memory" }),
         ).toBeVisible();
       // A documentation page holds no table either: the level-1 heading its title names (section 15)
-      else if (file.startsWith("gallery/docs/"))
+      else if (file.startsWith("gallery/docs/")) {
+        // The title is the served file's own: it builds the heading's name, it is not the state asserted
+        const title = await page.title();
         await expect(
           page.getByRole("heading", {
             level: 1,
-            name: (await page.title()).replace(/: SvelteDT documentation$/, ""),
+            name: title.replace(/: SvelteDT documentation$/, ""),
             exact: true,
           }),
         ).toBeVisible();
+      }
       // Any other page shows a table's region, an alert or (the pager page) a pager's nav
       else
         await expect(
@@ -80,8 +82,7 @@ test.describe("POL-04", () => {
             .or(page.getByRole("navigation"))
             .first(),
         ).toBeVisible();
-      const list = await listOf(page);
-      expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+      await expectNoPolicyBreak(page);
     });
   }
 });
@@ -96,8 +97,6 @@ test.describe("POL-05", () => {
       await loaded(page);
       await page.getByRole("button", { name: step, exact: true }).click();
       await shown(page);
-      await settled(page);
-      const list = await listOf(page);
-      expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+      await expectNoPolicyBreak(page);
     });
 });

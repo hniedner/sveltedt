@@ -1,7 +1,7 @@
 // The documentation pages in a browser (spec/site.md, section 15, SITEDOC-03 and SITEDOC-04), in each engine of
 // playwright.config.ts.
 import { expect, test, type Page } from "./fixture.ts";
-import { listOf, open } from "./csp.ts";
+import { expectNoPolicyBreak, open } from "./csp.ts";
 import { luminance } from "./gallery-look.ts";
 import { axeClean } from "./reads.ts";
 
@@ -63,7 +63,7 @@ test.describe("SITEDOC-03: the entry page and the documentation pages link to ea
     const failed = failures(page);
     await open(page, "/gallery/docs/guides/connect-a-server.html");
     await expectLoaded(page, failed, "light");
-    expect(await listOf(page)).toEqual([]);
+    await expectNoPolicyBreak(page);
     await page.getByRole("link", { name: "Examples", exact: true }).click();
     await expect(page).toHaveURL(/\/gallery\/index\.html$/);
   });
@@ -105,6 +105,6 @@ test.describe("SITEDOC-04: a documentation page holds no serious or critical axe
         await open(page, `/gallery/docs/${path}`);
         await expectLoaded(page, failed, scheme);
         await axeClean(page, testInfo, undefined, "main");
-        expect(await listOf(page)).toEqual([]);
+        await expectNoPolicyBreak(page);
       });
 });

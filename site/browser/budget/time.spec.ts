@@ -4,7 +4,7 @@
 // Chromium (playwright.budget.config.ts). The frame log is the one of ROWS-01 and ROWS-02 (rows.spec.ts): a
 // ResizeObserver on each tbody, installed before the page loads; here it only counts rows, so it costs less inside the
 // measured frame than the name log there. Each test's figures, with the browser's and Svelte's versions, go to
-// reports/budget/<action>[-planted].json.
+// reports/budget/<action>[-planted|-variants].json.
 import {
   expect,
   test,
@@ -294,9 +294,15 @@ async function measure(
   testInfo: TestInfo,
   action: Action,
   planted: boolean,
+  variants = false,
 ): Promise<Figures & { median: number }> {
   await page.addInitScript(install);
-  const plant = planted ? `plant=${action}&ms=${BUDGETS[action]}` : "";
+  const plant = [
+    planted ? `plant=${action}&ms=${BUDGETS[action]}` : "",
+    variants ? "variants" : "",
+  ]
+    .filter(Boolean)
+    .join("&");
   const figures = await MEASURE[action](page, plant);
   expect(figures.times).toHaveLength(RUNS);
   const result = {
@@ -307,7 +313,11 @@ async function measure(
     svelte: SVELTE,
     ...figures,
   };
-  await report(testInfo, `${action}${planted ? "-planted" : ""}`, result);
+  await report(
+    testInfo,
+    `${action}${planted ? "-planted" : ""}${variants ? "-variants" : ""}`,
+    result,
+  );
   return result;
 }
 
@@ -328,6 +338,27 @@ test.describe("TIME-01, the median of 30 runs of each action on the reference pa
       );
       expect(within(action, median), `median ${median} ms`).toBe(true);
     });
+    // PRD-T10: the variants change how a cell is drawn, not the swap or the selection, so only the mount is run with
+    // them on; the page holds the variants the check below names
+    if (action === "mount")
+      test(`mount with every variant on: within ${BUDGETS.mount} ms`, async ({
+        page,
+        browser,
+      }, testInfo) => {
+        const { median } = await measure(
+          { page, browser },
+          testInfo,
+          "mount",
+          false,
+          true,
+        );
+        // The last mount's table carries each variant: the borders, the compact density and a sorted column's surface
+        await expect(
+          page.locator("table.sdt-cell-borders.sdt-compact"),
+        ).toHaveCount(1);
+        await expect(page.locator("td.sdt-sorted-1").first()).toBeAttached();
+        expect(within("mount", median), `median ${median} ms`).toBe(true);
+      });
     test(`${action}: the page's planted slowdown of ${BUDGETS[action]} ms goes over it`, async ({
       page,
       browser,

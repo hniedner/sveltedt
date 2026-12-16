@@ -11,10 +11,14 @@
   // dataset, with selection applied as an application applies it. Two pages of 1000 rows with ids of their own, so a
   // swap gives the table 1000 new rows. A test mounts the table and swaps the page through window.__budget.set;
   // `?defer` leaves the table unmounted until it does.
+  // `?variants` also turns on the variants that are off by default and change how a cell is drawn (`cellBorders`,
+  // `orderColumn` with a sorted Name column, and the compact density); `striped` and `hover` are on by default
+  // (PRD-T10's mount run, TIME-01).
   // `?plant=mount|swap|select&ms=<n>` adds n ms of busy work once per measured action (PRD-P2's planted slowdowns): to
   // the first cell value read after the table mounts, to the first one after a page swap, and to the first
   // `isSelected` call after a press on a row's box.
   const params = new URLSearchParams(location.search);
+  const variants = params.has("variants");
   const plant = params.get("plant");
   const ms = Number(params.get("ms") ?? 0);
   // Set by the action the plant is for, spent by the first call it slows
@@ -69,6 +73,9 @@
   const columns: DataTableColumn<Person>[] = KEYS.map((key) => ({
     id: key,
     label: key[0].toUpperCase() + key.slice(1),
+    ...(variants && key === "name"
+      ? { sortable: ["asc", "desc"] as const }
+      : {}),
     value: ({ row }) => {
       busy();
       return String(row[key]);
@@ -85,6 +92,11 @@
       {getRowId}
       caption="People"
       regionLabel="People table"
+      cellBorders={variants}
+      orderColumn={variants}
+      density={variants ? "compact" : "normal"}
+      sort={variants ? [{ id: "name", direction: "asc" }] : undefined}
+      onsort={variants ? () => {} : undefined}
       selection={{
         isSelected: ({ row }: { row: Person }) => {
           busy();

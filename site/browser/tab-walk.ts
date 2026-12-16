@@ -164,12 +164,15 @@ export async function walk(
           (element as HTMLElement).focus();
           return [now, away] as const;
         }, stop.element);
-        expect(
-          await stop.element.evaluate((element) =>
-            element.matches(":focus-visible"),
-          ),
-          `could not check: ${stop.name} lost :focus-visible`,
-        ).toBe(true);
+        await expect
+          .poll(
+            () =>
+              stop.element.evaluate((element) =>
+                element.matches(":focus-visible"),
+              ),
+            `could not check: ${stop.name} lost :focus-visible`,
+          )
+          .toBe(true);
         if (indicator) judge(stop.name, focused, unfocused);
         if (each) failures.push(...(await each(stop.name, stop.element)));
       }
