@@ -183,11 +183,11 @@ async function loaded(page: Page, url: string, count: number): Promise<void> {
   ).toContainText(`of ${count.toLocaleString("en")} rows`);
 }
 
-// The Id, Name and Department cells of every drawn row, once all the page's parts are drawn (outside a run)
-async function drawnPage(
+// The Id, Name and Department cells of every drawn row (outside a run); the caller waits for allDrawn first, so the
+// poll on it reads the drawn page and is not capped by the poll's timeout
+function drawnPage(
   page: Page,
 ): Promise<{ ids: string[]; names: string[]; departments: string[] }> {
-  await allDrawn(page);
   return page.evaluate(() => {
     const heads = [...document.querySelectorAll("thead th")];
     const rows = [
@@ -224,6 +224,7 @@ async function pageChanges(
     const where = `run ${String(at)}: ${JSON.stringify({ ...run, names: [], departments: [] })}`;
     checkParts(run, where);
     expect(run.old, where).toBe(0);
+    await allDrawn(page);
     await expect
       .poll(async () => (await drawnPage(page)).ids, where)
       .toEqual(at % 2 === 0 ? want.next : want.previous);
@@ -255,6 +256,7 @@ async function sorts(
       (name, i) => i > 0 && collator.compare(run.names[i - 1], name) > 0,
     );
     expect(out, `${where}: row ${String(out)} out of order`).toBe(-1);
+    await allDrawn(page);
     await expect
       .poll(async () => (await drawnPage(page)).names, where)
       .toEqual(want.sorted);
@@ -287,6 +289,7 @@ async function filters(
       run.departments.filter((department) => department !== DEPARTMENT),
       where,
     ).toEqual([]);
+    await allDrawn(page);
     await expect
       .poll(async () => (await drawnPage(page)).ids, where)
       .toEqual(want.filtered);
