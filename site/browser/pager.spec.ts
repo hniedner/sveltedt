@@ -8,6 +8,7 @@ import {
   type Page,
   type TestInfo,
 } from "./fixture.ts";
+import { readOnce } from "./exempt.ts";
 import {
   alphaOf,
   axeClean,
@@ -57,7 +58,7 @@ async function enter(page: Page, name: string, emits: number[]): Promise<void> {
   await page.keyboard.press("Enter");
   await expect.poll(() => pages(page)).toEqual(emits);
   await settled(page);
-  expect(await pages(page)).toEqual(emits);
+  await expect(readOnce(() => pages(page))).resolves.toEqual(emits);
 }
 
 // @spec("PAGE-03")
@@ -144,10 +145,11 @@ test("PAGE-06: a focused page number keeps focus when a new offset moves it", as
   await set(page, { offset: 40 });
   await expect(numbers()).toHaveText(["1", "4", "5", "6", "20"]);
   await expect(nav(page).getByText("…")).toHaveCount(2);
-  expect(
-    await place("Page 5"),
-    "could not check: Page 5 did not move",
-  ).not.toBe(before);
+  await expect
+    .poll(() => place("Page 5"), {
+      message: "could not check: Page 5 did not move",
+    })
+    .not.toBe(before);
   await expect(button(page, "Page 5")).toBeFocused();
 });
 
@@ -273,7 +275,9 @@ test("PAGE-33: mounting the pager, a new offset and unmounting leave the window 
   await page.goto("/pager.html?long");
   const where = () => page.evaluate(() => [scrollX, scrollY]);
   await page.evaluate(() => scrollTo(0, 1200));
-  expect(await where(), "could not check: not at 1200").toEqual([0, 1200]);
+  await expect
+    .poll(where, { message: "could not check: not at 1200" })
+    .toEqual([0, 1200]);
   // Every scroll event from here on (after the frames that deliver the event of the scroll to 1200): catches a smooth
   // or late scroll, and one that comes back to 1200
   await settled(page);
@@ -297,8 +301,8 @@ test("PAGE-33: mounting the pager, a new offset and unmounting leave the window 
     await set(page, step);
     await took();
     await settled(page);
-    expect(await where()).toEqual([0, 1200]);
-    expect(await scrolls()).toBe(0);
+    await expect(readOnce(where)).resolves.toEqual([0, 1200]);
+    await expect(readOnce(scrolls)).resolves.toBe(0);
   }
 });
 
@@ -335,31 +339,28 @@ test("PAGE-28: hovering or focusing a control of the pager makes nothing appear"
     before.elements.length,
     "could not check: nothing is visible",
   ).toBeGreaterThan(0);
+  // Nothing appeared: read once, after the frames in which a hover or focus style would have shown
+  const unchanged = async (message: string) => {
+    await settled(page);
+    await expect(
+      readOnce(() => visibleNow(page)),
+      message,
+    ).resolves.toEqual(before);
+  };
   for (let index = 0; index < 10; index++) {
     const control = controls(page).nth(index);
     await control.hover();
-    await settled(page);
-    expect(
-      await control.evaluate((el) => el.matches(":hover")),
-      `could not check: control ${index + 1} is not hovered`,
-    ).toBe(true);
-    expect(
-      await visibleNow(page),
-      `after hovering control ${index + 1}`,
-    ).toEqual(before);
+    await expect
+      .poll(() => control.evaluate((el) => el.matches(":hover")), {
+        message: `could not check: control ${index + 1} is not hovered`,
+      })
+      .toBe(true);
+    await unchanged(`after hovering control ${index + 1}`);
     // Focus alone: the mouse leaves the pager first (the page's top left corner is the heading's margin)
     await page.mouse.move(0, 0);
-    await settled(page);
-    expect(
-      await visibleNow(page),
-      `after moving the mouse off control ${index + 1}`,
-    ).toEqual(before);
+    await unchanged(`after moving the mouse off control ${index + 1}`);
     await tabTo(page, control, browserName);
-    await settled(page);
-    expect(
-      await visibleNow(page),
-      `after focusing control ${index + 1}`,
-    ).toEqual(before);
+    await unchanged(`after focusing control ${index + 1}`);
   }
 });
 
@@ -466,10 +467,11 @@ async function showState(
     );
     await expect(nav(page)).toHaveCount(0);
   } else await expect(nav(page)).toBeVisible();
-  expect(
-    await page.evaluate(() => [scrollX, scrollY]),
-    "could not check: not at scroll 0",
-  ).toEqual([0, 0]);
+  await expect
+    .poll(() => page.evaluate(() => [scrollX, scrollY]), {
+      message: "could not check: not at scroll 0",
+    })
+    .toEqual([0, 0]);
 }
 
 // The component's own nodes: the pager's nav, or its alert
