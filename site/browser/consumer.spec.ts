@@ -1138,8 +1138,8 @@ test("CON-52: the production address page keeps the helper's query in its addres
       "Order 15",
     ]);
     await expect(page).toHaveURL(`${ADDRESS}?sort=-name&name=1&search=Order+1`);
-    await expect.poll(historyLength).toBe(before + 2);
     await frames();
+    await expect(readOnce(historyLength)).resolves.toBe(before + 2);
     expect(sent).toHaveLength(5);
     expect(params(sent[3])).toMatchObject({
       "order[0][column]": "1",
