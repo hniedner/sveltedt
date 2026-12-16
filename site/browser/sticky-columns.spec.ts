@@ -12,6 +12,7 @@ import {
   chooser,
   columnsButton,
   emitted,
+  expectEmitted,
   gripOf,
   headerOf,
   lineButton,
@@ -21,7 +22,8 @@ import {
 } from "./columns-page.ts";
 import { channels, computed, STRIPE } from "./colours.ts";
 import { open } from "./csp.ts";
-import { openBy } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { canHover, openBy, settled as frames } from "./reads.ts";
 
 const VIEW = { width: 1280, height: 800 };
 const STICKY = "?stickyHeader&cols=30&stickyCols=name,code";
@@ -446,7 +448,11 @@ async function expectCovered(
       message: "could not check: no Due in Code's extent",
     })
     .toBeGreaterThan(0);
-  expect((await underCode(page, extent)).offenders).toEqual([]);
+  // No offender: read once, two frames after the last precondition was seen
+  await frames(page);
+  await expect(
+    readOnce(async () => (await underCode(page, extent)).offenders),
+  ).resolves.toEqual([]);
 }
 
 // The header row's top edge is within 1 px of `top`
@@ -536,7 +542,11 @@ test.describe("STK-17, a sticky column's cells paint over the cells that scroll 
         message: "could not check: no Code body cell is under the header row",
       })
       .toBeGreaterThan(0);
-    expect((await under()).offenders).toEqual([]);
+    // No offender: read once, two frames after the last precondition was seen
+    await frames(page);
+    await expect(
+      readOnce(async () => (await under()).offenders),
+    ).resolves.toEqual([]);
   });
 
   test("no stickyHeader, a footer row: Name's and Code's header and footer cells are opaque", async ({
@@ -598,10 +608,10 @@ test.describe("STK-18, a sticky column's body cells show their row's surface: th
       "color-mix(in srgb, CanvasText 8%, Canvas)",
     );
     expect(new Set([stripe, surface, hover]).size, "could not check").toBe(3);
-    expect(
-      await page.evaluate(() => matchMedia("(hover: hover)").matches),
+    await expect(
+      canHover(page),
       "could not check: the device cannot hover",
-    ).toBe(true);
+    ).resolves.toBe(true);
     // Name's body cells stick first (the header cell and each body cell in view at 0): a cell that scrolled away shows
     // what its row shows by inheritance whatever the rule says
     await expectOffsets(page, 1);
@@ -810,11 +820,10 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
         (words) => `${words} Date`,
       ),
     );
-    for (const name of ["Move to start Date", "Move earlier Date"])
-      await expect(await lineButton(page, name)).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
+    for (const name of ["Move to start Date", "Move earlier Date"]) {
+      const button = await lineButton(page, name);
+      await expect(button).toHaveAttribute("aria-disabled", "true");
+    }
   });
 
   test("Date's grip dragged over Column 04's header cell, then over Name's, not released: Column 04 shows a landing mark first, and then no landing mark on Name's header cell", async ({
@@ -838,7 +847,11 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
       })
       .toEqual({ date: "sdt-dragged", column: undefined });
     await expect(page.locator(".sdt-drop-line")).toHaveCount(0);
-    expect((await marks(page)).Name).toBeUndefined();
+    // No mark on Name: read once, two frames after the line was seen gone
+    await frames(page);
+    await expect(
+      readOnce(async () => (await marks(page)).Name),
+    ).resolves.toBeUndefined();
   });
 
   test("Date's grip dragged to Name's header cell and released: no oncolumnstate call, while a drag to Column 04 emits one", async ({
@@ -854,7 +867,7 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
       .toBe("sdt-dragged");
     await drag.release();
     await expect.poll(() => marks(page)).toEqual({});
-    expect(await settled(page)).toEqual([]);
+    await expectEmitted(page, []);
     // The drag works on the page: a drop on the next column emits (and so the empty list above is no dead page)
     const again = await beginDrag(page, gripOf(page, "Date"));
     await again.moveTo(await centreOf(headerOf(page, "Column 04")));

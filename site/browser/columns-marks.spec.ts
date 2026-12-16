@@ -15,6 +15,7 @@ import {
 } from "./columns-page.ts";
 import { BORDER, computed, EDGE, MUTED } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
+import { readOnce } from "./exempt.ts";
 import { settled as frames } from "./reads.ts";
 
 const SOURCE = "sdt-dragged";
@@ -235,17 +236,23 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
     const extra = page.getByRole("columnheader", { name: /^Extra 2(?!\d)/ });
     const drag = await beginDrag(page, gripOf(page, "Name"));
     const point = await centreOf(extra);
-    expect(
-      await page.evaluate(
-        ({ x, y }) =>
-          document
-            .elementFromPoint(x, y)
-            ?.closest("th")
-            ?.getAttribute("aria-label"),
-        point,
-      ),
-      "could not check: Extra 2 is not in view to rest the pointer on",
-    ).toBe("Extra 2");
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            ({ x, y }) =>
+              document
+                .elementFromPoint(x, y)
+                ?.closest("th")
+                ?.getAttribute("aria-label"),
+            point,
+          ),
+        {
+          message:
+            "could not check: Extra 2 is not in view to rest the pointer on",
+        },
+      )
+      .toBe("Extra 2");
     await drag.moveTo(point);
     await expect
       .poll(() => marks(page), {
@@ -284,7 +291,7 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
         landing: END,
         marked: [],
       });
-    expect((await marks(page))["Name"]).toBe(SOURCE);
+    await expect.poll(async () => (await marks(page))["Name"]).toBe(SOURCE);
   });
 });
 
@@ -298,7 +305,7 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
     const drag = await dragWithLine(page);
     await drag.release();
     await frames(page);
-    expect(await marks(page)).toEqual({});
+    await expect(readOnce(() => marks(page))).resolves.toEqual({});
     await expect(dropLine(page)).toHaveCount(0);
     const list = await listOf(page);
     expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
@@ -316,7 +323,7 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
     });
     await drag.release();
     await frames(page);
-    expect(await marks(page)).toEqual({});
+    await expect(readOnce(() => marks(page))).resolves.toEqual({});
     await expect(dropLine(page)).toHaveCount(0);
   });
 
@@ -328,7 +335,7 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
     await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
     await frames(page);
-    expect(await marks(page)).toEqual({});
+    await expect(readOnce(() => marks(page))).resolves.toEqual({});
   });
 
   test("a cancelled pointer: none", async ({ page }) => {
@@ -364,7 +371,7 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
     await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
     await frames(page);
-    expect(await marks(page)).toEqual({});
+    await expect(readOnce(() => marks(page))).resolves.toEqual({});
   });
 
   test("Name hidden by the application during the drag: none", async ({
@@ -378,7 +385,7 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
     await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
     await frames(page);
-    expect(await marks(page)).toEqual({});
+    await expect(readOnce(() => marks(page))).resolves.toEqual({});
   });
 });
 
@@ -497,7 +504,9 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
     const drag = await beginDrag(page, gripOf(page, "Name"));
     await drag.moveTo(await centreOf(headerOf(page, "Date")));
     await expectLine(page, headerOf(page, "Date"), "right");
-    expect(await size()).toEqual(before);
+    // No growth: read once, two frames after the line was seen
+    await frames(page);
+    await expect(readOnce(size)).resolves.toEqual(before);
   });
 
   test("every header cell's box during the drag equals its box before it, within 0.5 px", async ({
@@ -538,22 +547,26 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
     const text = await dateCell(page).evaluate(
       (el) => getComputedStyle(el).color,
     );
-    expect(await lineBorder(page)).toEqual({
-      width: 3,
-      style: "solid",
-      color: text,
-    });
+    await expect
+      .poll(() => lineBorder(page))
+      .toEqual({
+        width: 3,
+        style: "solid",
+        color: text,
+      });
     await page.evaluate(() => {
       const root = document.documentElement.style;
       root.setProperty("--sdt-text", "rgb(200, 0, 0)");
       root.setProperty("--sdt-control-muted", "rgb(0, 200, 0)");
       root.setProperty("--sdt-control-border", "rgb(0, 0, 200)");
     });
-    expect(await lineBorder(page)).toEqual({
-      width: 3,
-      style: "solid",
-      color: "rgb(200, 0, 0)",
-    });
+    await expect
+      .poll(() => lineBorder(page))
+      .toEqual({
+        width: 3,
+        style: "solid",
+        color: "rgb(200, 0, 0)",
+      });
   });
 
   // COL-39's frame: the `::after` of the dragged header cell, a 2 px dashed border in the controls' muted colour

@@ -17,7 +17,8 @@ import {
   MUTED,
   setMutedAndBorder,
 } from "./colours.ts";
-import { tabKey } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { settled as frames, tabKey } from "./reads.ts";
 
 const SEVEN = [
   "Move earlier",
@@ -41,12 +42,15 @@ async function start(page: Page, scheme?: string) {
       document.documentElement.style.colorScheme = value;
     }, scheme);
   if (scheme !== undefined)
-    expect(
-      await page.evaluate(
-        () => getComputedStyle(document.documentElement).colorScheme,
-      ),
-      "could not check: the colour scheme did not apply",
-    ).toBe(scheme);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => getComputedStyle(document.documentElement).colorScheme,
+          ),
+        { message: "could not check: the colour scheme did not apply" },
+      )
+      .toBe(scheme);
   await openChooser(page);
   await pressMore(page, "Code");
   await outside(page);
@@ -163,30 +167,33 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
     page,
   }) => {
     await start(page);
-    expect(
-      (await codeButtons(page)).map(({ name, glyph }) => [name, ...glyph]),
-    ).toEqual(NAMES.map((name) => [name, 1, "true", "false", false]));
+    await expect
+      .poll(async () =>
+        (await codeButtons(page)).map(({ name, glyph }) => [name, ...glyph]),
+      )
+      .toEqual(NAMES.map((name) => [name, 1, "true", "false", false]));
   });
 
   test("each of Code's seven buttons: a box of 24 by 24 CSS px with its glyph centred", async ({
     page,
   }) => {
     await start(page);
-    expect(
-      (await codeButtons(page)).map(({ name, box }) => [name, ...box]),
-    ).toEqual(NAMES.map((name) => [name, 24, 24, true]));
+    await expect
+      .poll(async () =>
+        (await codeButtons(page)).map(({ name, box }) => [name, ...box]),
+      )
+      .toEqual(NAMES.map((name) => [name, 24, 24, true]));
   });
 
   test("each of Code's seven buttons: its title equals its accessible name", async ({
     page,
   }) => {
     await start(page);
-    for (const name of NAMES)
+    for (const name of NAMES) {
       // lineButton finds it by its role and name
-      await expect(await lineButton(page, name), name).toHaveAttribute(
-        "title",
-        name,
-      );
+      const button = await lineButton(page, name);
+      await expect(button, name).toHaveAttribute("title", name);
+    }
   });
 
   for (const scheme of ["light", "dark"])
@@ -226,10 +233,10 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
     page,
   }) => {
     await start(page);
-    expect(
-      await canHover(page),
+    await expect(
+      canHover(page),
       "could not check: the device cannot hover",
-    ).toBe(true);
+    ).resolves.toBe(true);
     const button = await lineButton(page, "Move later Code");
     await button.hover();
     await expectStyle(button, {
@@ -262,10 +269,10 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
       page,
     }) => {
       await start(page);
-      expect(
-        await canHover(page),
+      await expect(
+        canHover(page),
         "could not check: the device can hover",
-      ).toBe(false);
+      ).resolves.toBe(false);
       const button = await lineButton(page, "Move later Code");
       await button.hover();
       await expectOver(button);
@@ -321,9 +328,11 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
     // Chromium's emulation only (A11Y-11's stated limits)
     if (testInfo.project.name !== "chromium") return;
     await start(page);
-    await (await lineButton(page, "Move to start Code")).click();
+    const toStart = await lineButton(page, "Move to start Code");
+    await toStart.click();
+    const earlier = await lineButton(page, "Move earlier Code");
     await expect(
-      await lineButton(page, "Move earlier Code"),
+      earlier,
       "could not check: Code did not move first",
     ).toHaveAttribute("aria-disabled", "true");
     await page.emulateMedia({ forcedColors: "active" });
@@ -333,20 +342,21 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
     ).resolves.toBe(true);
     await outside(page);
     const grey = await computed(page, "GrayText");
-    await expect
-      .poll(
-        async () =>
-          (await styleOf(await lineButton(page, "Move earlier Code"))).color,
-      )
-      .toBe(grey);
-    expect(
-      (await styleOf(await lineButton(page, "Move later Code"))).color,
-    ).not.toBe(grey);
-    for (const words of SEVEN)
-      expect(
-        (await styleOf(await lineButton(page, `${words} Code`))).border,
+    await expect.poll(async () => (await styleOf(earlier)).color).toBe(grey);
+    // Move earlier Code's GrayText shows the forced colours applied; the rest is read once, two frames later, so a
+    // late change would be there too (a poll would pass at its first read)
+    const later = await lineButton(page, "Move later Code");
+    await frames(page);
+    await expect(
+      readOnce(async () => (await styleOf(later)).color),
+    ).resolves.not.toBe(grey);
+    for (const words of SEVEN) {
+      const button = await lineButton(page, `${words} Code`);
+      await expect(
+        readOnce(async () => (await styleOf(button)).border),
         `${words} Code has a transparent border`,
-      ).not.toContain(TRANSPARENT);
+      ).resolves.not.toContain(TRANSPARENT);
+    }
   });
 
   test("--sdt-control-border set on the root element, focus on the dialog: Move later Code's colour is the token's value", async ({

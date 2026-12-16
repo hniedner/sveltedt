@@ -10,12 +10,14 @@ import {
   beginDrag,
   centreOf,
   emitted,
+  expectEmitted,
   gripOf,
   headerOf,
   set,
-  settled as emittedAfterFrame,
   type Point,
 } from "./columns-page.ts";
+import { readOnce } from "./exempt.ts";
+import { settled as frames } from "./reads.ts";
 
 type Drag = Awaited<ReturnType<typeof beginDrag>>;
 type Scroller = "region" | "document";
@@ -253,10 +255,11 @@ async function expectScrolling(
       message: "could not check: the held drag does not scroll",
     })
     .not.toBe(from);
-  expect(
-    Math.abs(await position(page, scroller)),
-    "could not check: the scroller is at its end already",
-  ).toBeLessThan(Math.abs(end));
+  await expect
+    .poll(async () => Math.abs(await position(page, scroller)), {
+      message: "could not check: the scroller is at its end already",
+    })
+    .toBeLessThan(Math.abs(end));
 }
 // The scroller's position is the same over 10 frames
 async function expectStays(page: Page, scroller: Scroller) {
@@ -265,7 +268,10 @@ async function expectStays(page: Page, scroller: Scroller) {
     for (let frame = 0; frame < 10; frame += 1)
       await new Promise((done) => requestAnimationFrame(done));
   });
-  expect(await position(page, scroller), "the scroller moved").toBe(before);
+  await expect(
+    readOnce(() => position(page, scroller)),
+    "the scroller moved",
+  ).resolves.toBe(before);
 }
 
 async function start(page: Page, query: string) {
@@ -389,12 +395,15 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     const drag = await beginDrag(page, gripOf(page, "Date"));
     await holdIn(page, drag, "region", "left", after);
     await expectReaches(page, "region", 0);
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { __nameMarked?: boolean }).__nameMarked,
+    await frames(page);
+    await expect(
+      readOnce(() =>
+        page.evaluate(
+          () => (window as unknown as { __nameMarked?: boolean }).__nameMarked,
+        ),
       ),
       "Name held a landing mark",
-    ).toBeUndefined();
+    ).resolves.toBeUndefined();
     await page.keyboard.press("Escape");
   });
 
@@ -411,16 +420,17 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
       after,
     );
     await expectReaches(page, "region", 0);
-    expect(await marks(page)).toEqual({ Date: "sdt-dragged" });
+    // No landing mark: read once, two frames after the scroll reached the start
+    await frames(page);
+    await expect(readOnce(() => marks(page))).resolves.toEqual({
+      Date: "sdt-dragged",
+    });
     await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
-    await page.evaluate(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(done)),
-        ),
+    await frames(page);
+    await expect(readOnce(() => fullCalls(page))).resolves.not.toContain(
+      "oncolumnstate",
     );
-    expect(await fullCalls(page)).not.toContain("oncolumnstate");
   });
 
   // The page's main is narrowed to 900 px, so there is room past the region's end within the viewport
@@ -439,7 +449,11 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     const drag = await beginDrag(page, gripOf(page, "Name"));
     await holdAt(page, drag, "region", right + 40);
     await expectScrolling(page, "region", 0, await furthest(page, "region"));
-    expect(await marks(page)).toEqual({ Name: "sdt-dragged" });
+    // No landing past the end: read once, two frames after the scroll was seen
+    await frames(page);
+    await expect(readOnce(() => marks(page))).resolves.toEqual({
+      Name: "sdt-dragged",
+    });
     await expect(dropLine(page)).toHaveCount(0);
     const middle: Point = { x: (left + right) / 2, y };
     await drag.moveTo(middle);
@@ -449,7 +463,7 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     await expect(dropLine(page)).toHaveCount(1);
     await drag.moveTo({ x: right + 40, y });
     await drag.release();
-    expect(await emittedAfterFrame(page)).toEqual([]);
+    await expectEmitted(page, []);
   });
 
   // A second drag on the page: the first one armed the zones and scrolled, so a press in a zone that inherited its
@@ -484,10 +498,11 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     const drag = await beginDrag(page, grip);
     await drag.moveTo({ x: now.x + 5, y: now.y });
     await drag.moveTo({ x: now.x, y: now.y });
-    expect(
-      await marks(page),
-      "could not check: the second drag did not start",
-    ).toMatchObject({ "Extra 15": "sdt-dragged" });
+    await expect
+      .poll(() => marks(page), {
+        message: "could not check: the second drag did not start",
+      })
+      .toMatchObject({ "Extra 15": "sdt-dragged" });
     await expectStays(page, "region");
     await page.keyboard.press("Escape");
   });
@@ -508,7 +523,9 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     await drag.moveTo({ x: (left + right) / 2, y: below });
     await drag.moveTo({ x: right - 25, y: below });
     await expectStays(page, "region");
-    expect(await position(page, "region")).toBe(0);
+    // Read once: expectStays just waited 10 frames with the pointer held still, so no scroll is pending; this read
+    // adds that the place it stayed is the start
+    await expect(readOnce(() => position(page, "region"))).resolves.toBe(0);
     await drag.moveTo({ x: right - 25, y });
     await expectScrolling(page, "region", 0, await furthest(page, "region"));
     await page.keyboard.press("Escape");
@@ -556,10 +573,11 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
       table.x + table.width,
       "could not check: the table reaches the viewport's end",
     ).toBeLessThan((page.viewportSize()?.width ?? 0) - 100);
-    expect(
-      await furthest(page, "document"),
-      "could not check: the document does not scroll",
-    ).toBeGreaterThan(1000);
+    await expect
+      .poll(() => furthest(page, "document"), {
+        message: "could not check: the document does not scroll",
+      })
+      .toBeGreaterThan(1000);
     const drag = await beginDrag(page, gripOf(page, "Name"));
     await holdAt(page, drag, "document", table.x + table.width - 25);
     await expect
@@ -635,10 +653,10 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
       await region.evaluate((el: HTMLElement, width) => {
         el.style.maxWidth = `${width + el.offsetWidth - el.clientWidth}px`;
       }, free);
-      expect(
-        await region.evaluate((el) => el.clientWidth),
+      await expect(
+        region,
         "could not check: the region's width",
-      ).toBe(free);
+      ).toHaveJSProperty("clientWidth", free);
       const { right } = await band(page, "region");
       await holdAt(page, drag, "region", right - 5);
       if (scrolls)
