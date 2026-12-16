@@ -14,20 +14,24 @@ async function panel(page: Page) {
   const id = await toggle(page).getAttribute("aria-controls");
   return page.locator(`[id="${id}"]`);
 }
-// The panel hidden: in the document, so aria-controls names an element, and not shown
+// The panel hidden: in the document, so aria-controls names an element, and not shown. panel() only builds the
+// locator, so it is taken first and the assertions on it retry
 async function expectHidden(page: Page): Promise<void> {
-  await expect(await panel(page)).toBeAttached();
-  await expect(await panel(page)).toBeHidden();
+  const shown = await panel(page);
+  await expect(shown).toBeAttached();
+  await expect(shown).toBeHidden();
 }
 // Opens the page and moves focus to the toggle with the key that moves to the next stop: past the table's skip link
 // (A11Y-36), the toggle
 async function tabToToggle(page: Page, browserName: string): Promise<void> {
   await page.goto("/panels.html");
   await expect(page.getByRole("region", { name: "Items table" })).toBeVisible();
-  expect(
-    await page.evaluate(() => document.activeElement === document.body),
-    "could not check: focus is not on the body",
-  ).toBe(true);
+  await expect
+    .poll(
+      () => page.evaluate(() => document.activeElement === document.body),
+      "could not check: focus is not on the body",
+    )
+    .toBe(true);
   await page.keyboard.press(tabKey(browserName));
   await expect(
     page.getByRole("link", { name: "Skip past table" }),
@@ -49,7 +53,8 @@ test.describe("PANEL-01, Enter and Space on the toggle show and hide its panel",
       await tabToToggle(page, browserName);
       await page.keyboard.press(key);
       await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");
-      await expect(await panel(page)).toBeVisible();
+      const shown = await panel(page);
+      await expect(shown).toBeVisible();
       await expect(toggle(page)).toBeFocused();
       await page.keyboard.press(key);
       await expect(toggle(page)).toHaveAttribute("aria-expanded", "false");
@@ -64,9 +69,10 @@ test.describe("PANEL-02, the panel's Close puts focus back on the toggle", () =>
     test(`${key} on Close`, async ({ page, browserName }) => {
       await tabToToggle(page, browserName);
       await page.keyboard.press("Enter");
-      await expect(await panel(page)).toBeVisible();
+      const shown = await panel(page);
+      await expect(shown).toBeVisible();
       await page.keyboard.press(tabKey(browserName));
-      const close = (await panel(page)).getByRole("button", { name: "Close" });
+      const close = shown.getByRole("button", { name: "Close" });
       await expect(
         close,
         "could not check: Close is not the next stop",

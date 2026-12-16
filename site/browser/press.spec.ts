@@ -2,6 +2,7 @@
 // (spec/table.md A11Y-17, A11Y-19), against site/sort.html and site/pager.html: a test passes the consumer's steps
 // through window.__table or window.__pager and reads the emits from window.__sorts or window.__pages and __sizes.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { readOnce } from "./exempt.ts";
 import { settled } from "./reads.ts";
 
 type Emits = { __sorts?: unknown[]; __pages?: unknown[]; __sizes?: unknown[] };
@@ -142,7 +143,7 @@ async function answer(page: Page, row: Row): Promise<void> {
   await (row.page === "sort" ? sortSet : pagerSet)(page, row.answer);
   await row.painted(page);
   await settled(page);
-  expect(await emits(page)).toEqual([row.emit]);
+  await expect(readOnce(() => emits(page))).resolves.toEqual([row.emit]);
 }
 
 // Puts the window mid-page, well away from both ends, with `target` where `place` puts it, then presses, answers and
@@ -158,13 +159,18 @@ async function expectNoScroll(
   await settled(page);
   const where = () => page.evaluate(() => [scrollX, scrollY]);
   const before = await where();
-  const room = await page.evaluate(() => [
-    scrollY,
-    document.documentElement.scrollHeight - innerHeight - scrollY,
-  ]);
-  expect(Math.min(...room), "could not check: not mid-page").toBeGreaterThan(
-    1000,
-  );
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          Math.min(
+            scrollY,
+            document.documentElement.scrollHeight - innerHeight - scrollY,
+          ),
+        ),
+      "could not check: not mid-page",
+    )
+    .toBeGreaterThan(1000);
   await page.evaluate(() => {
     const win = window as unknown as { __scrolls: number };
     win.__scrolls = 0;
@@ -172,12 +178,15 @@ async function expectNoScroll(
   });
   await press(page, row);
   await answer(page, row);
-  expect(await where()).toEqual(before);
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { __scrolls: number }).__scrolls,
+  // Read once after answer()'s two frames: a poll would pass a scroll that comes back
+  await expect(readOnce(where)).resolves.toEqual(before);
+  await expect(
+    readOnce(() =>
+      page.evaluate(
+        () => (window as unknown as { __scrolls: number }).__scrolls,
+      ),
     ),
-  ).toBe(0);
+  ).resolves.toBe(0);
 }
 
 // @spec("A11Y-17")
@@ -234,10 +243,12 @@ test.describe("A11Y-19, after a pointer press focus is on the button, also where
   for (const row of rows) {
     test(`click on "${row.label}"`, async ({ page }) => {
       await open(page, row, "nofocus");
-      expect(
-        await page.evaluate(() => document.activeElement === document.body),
-        "could not check: focus does not start on the body",
-      ).toBe(true);
+      await expect
+        .poll(
+          () => page.evaluate(() => document.activeElement === document.body),
+          "could not check: focus does not start on the body",
+        )
+        .toBe(true);
       await press(page, row);
       await expect(button(page, row.label)).toBeFocused();
       await answer(page, row);

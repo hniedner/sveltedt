@@ -9,7 +9,8 @@ import { inflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { channels } from "./colours.ts";
 import { open } from "./csp.ts";
-import { tabKey } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { settled, tabKey } from "./reads.ts";
 
 const VIEW = { width: 1280, height: 800 };
 const ZOOM = { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 };
@@ -295,9 +296,11 @@ async function expectReachable(page: Page): Promise<void> {
         .getBoundingClientRect();
       return { left: box.left, width: box.width, rootWidth: root.width };
     });
-  const at = await sides();
-  expect(at.left).toBeGreaterThanOrEqual(0);
-  expect(at.width).toBeLessThanOrEqual(at.rootWidth + 1);
+  await expect(async () => {
+    const at = await sides();
+    expect(at.left).toBeGreaterThanOrEqual(0);
+    expect(at.width).toBeLessThanOrEqual(at.rootWidth + 1);
+  }).toPass({ timeout: 5_000 });
   await expect(
     page.getByRole("columnheader", { name: /^Name/ }),
   ).toBeInViewport();
@@ -307,17 +310,19 @@ async function expectReachable(page: Page): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => window.scrollX))
     .toBeGreaterThan(0);
-  const end = await page.evaluate(() => ({
-    last: document
-      .querySelector("thead tr")!
-      .lastElementChild!.getBoundingClientRect().right,
-    inner: innerWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-    table: document.querySelector("table")!.getBoundingClientRect().width,
-  }));
-  expect(end.last).toBeLessThanOrEqual(end.inner + 1);
-  // scrollWidth is a whole number, the table's width is not
-  expect(end.scrollWidth).toBeGreaterThanOrEqual(end.table - 1);
+  await expect(async () => {
+    const end = await page.evaluate(() => ({
+      last: document
+        .querySelector("thead tr")!
+        .lastElementChild!.getBoundingClientRect().right,
+      inner: innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      table: document.querySelector("table")!.getBoundingClientRect().width,
+    }));
+    expect(end.last).toBeLessThanOrEqual(end.inner + 1);
+    // scrollWidth is a whole number, the table's width is not
+    expect(end.scrollWidth).toBeGreaterThanOrEqual(end.table - 1);
+  }).toPass({ timeout: 5_000 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect.poll(() => page.evaluate(() => window.scrollX)).toBe(0);
 }
@@ -455,7 +460,12 @@ test.describe("STK-16, a stuck header paints over the rows under it and keeps it
       page,
     }) => {
       await startStuck(page, query);
-      expect((await probe(page)).offenders).toEqual([]);
+      // No offender may show. The list does not start non-empty: startStuck has waited for the header to stick and for
+      // links and Due elements under it, and what paints on top is the stylesheet's, so settled + one read is enough
+      await settled(page);
+      await expect(
+        readOnce(async () => (await probe(page)).offenders),
+      ).resolves.toEqual([]);
     });
 
   for (const [tokens, query] of [

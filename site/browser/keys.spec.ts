@@ -2,7 +2,7 @@
 // second fixed list with every feature on, whose page logs each callback it passes in window.__calls. A text filter
 // on Name is applied first, so a badge shows.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { waitForLateEffect } from "./exempt.ts";
+import { readOnce, waitForLateEffect } from "./exempt.ts";
 import { settled } from "./reads.ts";
 
 const KEYS = ["s", "1", "?"] as const;
@@ -121,11 +121,17 @@ test.describe("A11Y-43, a printable key other than Space acts only in a focused 
       for (const key of KEYS) {
         await page.keyboard.press(key);
         await settled(page);
-        expect(await read(target), `after "${key}"`).toEqual(before);
+        await expect(
+          readOnce(() => read(target)),
+          `after "${key}"`,
+        ).resolves.toEqual(before);
       }
       // A late effect (a timer, a smooth scroll) of the last key
       await waitForLateEffect(page, 500);
-      expect(await read(target), "500 ms after the keys").toEqual(before);
+      await expect(
+        readOnce(() => read(target)),
+        "500 ms after the keys",
+      ).resolves.toEqual(before);
     });
 
   for (const field of [
@@ -171,6 +177,8 @@ test.describe("A11Y-43, a printable key other than Space acts only in a focused 
     ).toHaveAttribute("aria-sort", "ascending");
     await settled(page);
     await waitForLateEffect(page, 500);
-    expect((await read(button)).calls.slice(before)).toEqual(["onsort"]);
+    await expect(
+      readOnce(async () => (await read(button)).calls.slice(before)),
+    ).resolves.toEqual(["onsort"]);
   });
 });
