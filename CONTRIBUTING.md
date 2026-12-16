@@ -25,8 +25,12 @@ browsers of the pinned Playwright (`pnpm exec playwright install`; on Linux with
 to 4179 free (stop `pnpm site:serve` first; 4174 to 4179 are the consumer project's servers). The `consumer` step installs from the npm registry or a warm pnpm store. The
 checks read tracked files: a new file counts once it is added with `git add`.
 
-`pnpm gate` is two halves:
+`pnpm gate` runs three parts, in this order:
 
+- `node scripts/release-version.ts --since $(git merge-base origin/main HEAD)`: the release summary and the release
+  list (spec/release.md REL-09, REL-10) over your branch's commits, the range CI's pull-request run checks; it needs an
+  `origin/main` ref (`git fetch origin main`). The `$(...)` needs a POSIX shell: on Windows, pnpm runs scripts through
+  `cmd`, so run the three parts by hand there.
 - `pnpm run static`: Prettier, ESLint (with the Vitest, Svelte and browser-floor rules in `eslint.config.mjs`; inline
   configuration is ignored), a scan for comments that switch a check off (`pnpm run suppressions`), tsc over
   `scripts/`, svelte-check over everything else, jscpd (`.jscpd.json`), and the gate's own tests

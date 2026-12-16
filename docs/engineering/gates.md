@@ -5,7 +5,9 @@ COMPANION to the engineering method ([`method.md`](method.md)), APPROVED by the 
 The method states each rule; this file says how each check works. Sections G3, G5, G7 and G12 were removed; the
 others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
 
-**What runs.** `pnpm gate` = `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
+**What runs.** `pnpm gate` = the release-summary and release-list check (`node scripts/release-version.ts --since
+$(git merge-base origin/main HEAD)`, REL-09 and REL-10, over the same range as CI's pull-request run; `pnpm gate:push`
+starts with it too), then `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
 gate's own `node:test` files, among them the document checks DOC-01 to DOC-06 and REF-01 to REF-06; their
 `scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) followed by
 `node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `inline`, `stylesheet`,
@@ -16,7 +18,7 @@ steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browse
 maintainer's machine, which need not have Chrome; and `budget` (PRD-P2's and PRD-P4's time budgets and PRD-P4's memory
 test), the first with no local twin: its budgets hold only on CI's runner class (PRD-G3), so run on a laptop it
 informs, and a red there on a slow machine means nothing. CI runs the same commands plus the secret scan, commitlint,
-the release-summary and release-list check (REL-09, REL-10), actionlint and zizmor (G10).
+actionlint and zizmor (G10); its release check takes the pull request's base or main before the push as the range.
 
 ## G1. Our own checks
 

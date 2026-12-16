@@ -75,10 +75,6 @@ test("GATE-09: pnpm gate runs the release check, static and then all; static run
     scripts.gate,
     `${release} && pnpm run static && node scripts/check-repo.ts all`,
   );
-  assert.ok(
-    scripts["gate:push"].startsWith(`${release} && pnpm run static && `),
-    "gate:push does not start with the release check and static",
-  );
   for (const tool of [
     "prettier --check .",
     "eslint .",
@@ -96,7 +92,7 @@ test("GATE-09: pnpm gate runs the release check, static and then all; static run
   // The gate before a push: every step of all but browser, whose Chromium run diff-coverage holds
   assert.equal(
     scripts["gate:push"],
-    `pnpm run static && node scripts/check-repo.ts ${ALL.filter((s) => s !== "browser").join(" ")}`,
+    `${release} && pnpm run static && node scripts/check-repo.ts ${ALL.filter((s) => s !== "browser").join(" ")}`,
   );
 });
 
