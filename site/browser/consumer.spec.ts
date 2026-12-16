@@ -20,7 +20,8 @@ import { mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { TRUSTED_DIRECTIVES, trusted } from "./csp.ts";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
-import { openBy } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { openBy, settled } from "./reads.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 const PROD = "http://127.0.0.1:4174";
@@ -29,13 +30,19 @@ const PLAIN = "http://127.0.0.1:4176";
 const PLAIN_DEV = "http://127.0.0.1:4177";
 const CONTROL = "http://127.0.0.1:4178";
 const BOOTSTRAP = "http://127.0.0.1:4179";
+// The HTTP status of an answer on its way: a value that does not change, so a row asserts it with `.resolves`
+const status = async (answer: Promise<{ status(): number }>) =>
+  (await answer).status();
+// The document's HTML on a page whose app scripts a route holds: no script of the app has run, so it is the server's
+// HTML as sent and stays so while held; a row reads it once (readOnce), with no settled() and no poll
+const heldHtml = (page: Page) => page.content();
 // SvelteKit's route announcer is rendered by the client only: its element is the sign that the page is hydrated
 const hydrated = (page: Page) =>
   expect(page.locator("#svelte-announcer")).toBeAttached({ timeout: 20_000 });
 
-// True when the list page at `base`, once hydrated, still holds the table the parser built from the server's HTML: the
-// first table was seen while the document was still loading (so the server sent it, not a client render) and is the one
-async function hydratesInPlace(page: Page, base: string): Promise<boolean> {
+// The list page at `base`, once hydrated, still holds the table the parser built from the server's HTML: the first
+// table was seen while the document was still loading (so the server sent it, not a client render) and is the one
+async function expectInPlace(page: Page, base: string): Promise<void> {
   // The first table the parser inserts, held before any script of the page runs, with the document's state then
   await page.addInitScript(() => {
     const seen = window as unknown as { __first?: Element; __state?: string };
@@ -50,34 +57,40 @@ async function hydratesInPlace(page: Page, base: string): Promise<boolean> {
   });
   await page.goto(`${base}/`);
   await hydrated(page);
-  return page.evaluate(() => {
-    const { __first: first, __state: state } = window as unknown as {
-      __first?: Element;
-      __state?: string;
-    };
-    return (
-      state === "loading" &&
-      first !== undefined &&
-      first === document.querySelector("table")
-    );
-  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { __first: first, __state: state } = window as unknown as {
+          __first?: Element;
+          __state?: string;
+        };
+        return (
+          state === "loading" &&
+          first !== undefined &&
+          first === document.querySelector("table")
+        );
+      }),
+    )
+    .toBe(true);
 }
 
 // @spec("CON-06")
 test("CON-06: the production list page hydrates in place: its table is the one the parser built", async ({
   page,
 }) => {
-  expect(await hydratesInPlace(page, PROD)).toBe(true);
+  await expectInPlace(page, PROD);
 });
 
 // @spec("CON-28")
 test("CON-28: the plain app's production list page hydrates in place: its table is the one the parser built", async ({
   page,
 }) => {
-  expect(await hydratesInPlace(page, PLAIN)).toBe(true);
+  await expectInPlace(page, PLAIN);
 });
 
-// The hydration warnings the page's scripts wrote to the console, from the start until the page is hydrated
+// The hydration warnings the page's scripts wrote to the console, from the start until the page is hydrated. The list
+// is complete when it returns: its barrier is a round trip after hydrated, so a row reads it once (readOnce), with no
+// settled() and no poll
 async function warnings(page: Page, path: string): Promise<string[]> {
   const written: string[] = [];
   page.on("console", (message) => written.push(message.text()));
@@ -90,7 +103,7 @@ async function warnings(page: Page, path: string): Promise<string[]> {
 // @spec("CON-08")
 test.describe("CON-08", () => {
   test("the real list page raises no hydration warning", async ({ page }) => {
-    expect(await warnings(page, "/")).toEqual([]);
+    await expect(readOnce(() => warnings(page, "/"))).resolves.toEqual([]);
   });
   test("a planted img whose src differs between server and browser raises hydration_attribute_changed", async ({
     page,
@@ -192,9 +205,7 @@ test.describe("CON-19, the route refuses a request it cannot answer", () => {
       `${PROD}/connection/orders?draw=1&start=0&length=100`,
     );
     expect(answer.status()).toBe(200);
-    expect(((await answer.json()) as { data: unknown[] }).data).toHaveLength(
-      20,
-    );
+    await expect(answer.json()).resolves.toHaveProperty("data.length", 20);
   });
 });
 
@@ -249,15 +260,19 @@ test("CON-18: the production list page sorts its rows by the Order header and pa
   await expect(pager).toContainText("Showing 1 to 20 of 20 rows");
   await expect(pager.getByRole("combobox")).toHaveCount(0);
   // At the start of the line above the table: its label above the region, from the region's start
-  const [label, region] = await Promise.all([
-    size.locator("..").boundingBox(),
-    page.getByRole("region", { name: "Orders" }).boundingBox(),
-  ]);
-  expect(label && region, "could not check: a box is missing").toBeTruthy();
-  expect(Math.abs((label?.x ?? 0) - (region?.x ?? 0))).toBeLessThanOrEqual(1);
-  expect((label?.y ?? 0) + (label?.height ?? 0)).toBeLessThanOrEqual(
-    (region?.y ?? 0) + 1,
-  );
+  await expect
+    .poll(async () => {
+      const [label, region] = await Promise.all([
+        size.locator("..").boundingBox(),
+        page.getByRole("region", { name: "Orders" }).boundingBox(),
+      ]);
+      if (!label || !region) return "could not check: a box is missing";
+      return {
+        start: Math.abs(label.x - region.x) <= 1,
+        above: label.y + label.height <= region.y + 1,
+      };
+    })
+    .toEqual({ start: true, above: true });
   await sort.click();
   await expect(rows).toHaveText(numbered(1, 20));
   await sort.click();
@@ -284,30 +299,35 @@ const preflight = (page: Page): Promise<string> =>
     return found;
   });
 
-// The caption's bounding box on the list page, as A11Y-13 measures it
-async function captionBox(page: Page, base: string): Promise<number[]> {
+// The list page at `base`, hydrated
+async function openList(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/`);
   await hydrated(page);
-  return page.locator("caption").evaluate((caption) => {
+}
+// The caption's bounding box, as A11Y-13 measures it, and whether a side of it is larger than 1 px
+const captionBox = (page: Page): Promise<number[]> =>
+  page.locator("caption").evaluate((caption) => {
     const box = caption.getBoundingClientRect();
     return [box.width, box.height];
   });
-}
+const captionShown = async (page: Page) =>
+  (await captionBox(page)).some((side) => side > 1);
 
 // @spec("CON-10")
 test.describe("CON-10", () => {
   test("the Tailwind 4 app's one import of the package stylesheet hides the caption", async ({
     page,
   }) => {
-    expect(await captionBox(page, PROD)).toEqual([1, 1]);
+    await openList(page, PROD);
+    await expect.poll(() => captionBox(page)).toEqual([1, 1]);
   });
   test("a copy without that import shows the caption larger than 1 by 1 px", async ({
     page,
   }) => {
-    const [width, height] = await captionBox(page, DEV);
+    await openList(page, DEV);
     // Tailwind still runs there: only the package's import is gone
-    expect(await preflight(page)).toBe("solid 0px");
-    expect(width > 1 || height > 1).toBe(true);
+    await expect.poll(() => preflight(page)).toBe("solid 0px");
+    await expect.poll(() => captionShown(page)).toBe(true);
   });
 });
 
@@ -319,7 +339,7 @@ test.describe("CON-12", () => {
     }) => {
       await page.goto(`${PROD}/theme?rows=${rows}`);
       await hydrated(page);
-      expect(await preflight(page)).toBe("solid 0px");
+      await expect.poll(() => preflight(page)).toBe("solid 0px");
       await expectTheme10(page, rows);
     });
 });
@@ -330,36 +350,47 @@ test("CON-13: a [&_td]:p-2 utility on a wrapper sets every body cell's padding t
 }) => {
   await page.goto(`${PROD}/theme?rows=2&wrap`);
   await hydrated(page);
-  const paddings = await page
-    .getByRole("table", { name: "Orders" })
-    .locator("td")
-    .evaluateAll((cells) =>
-      cells.map((cell) => {
-        const style = getComputedStyle(cell);
-        return ["top", "right", "bottom", "left"].map((side) =>
-          style.getPropertyValue(`padding-${side}`),
-        );
-      }),
-    );
-  expect(paddings).toEqual(Array(4).fill(["8px", "8px", "8px", "8px"]));
+  await expect
+    .poll(() =>
+      page
+        .getByRole("table", { name: "Orders" })
+        .locator("td")
+        .evaluateAll((cells) =>
+          cells.map((cell) => {
+            const style = getComputedStyle(cell);
+            return ["top", "right", "bottom", "left"].map((side) =>
+              style.getPropertyValue(`padding-${side}`),
+            );
+          }),
+        ),
+    )
+    .toEqual(Array(4).fill(["8px", "8px", "8px", "8px"]));
   // The utility's rules in the app's built CSS that set a padding (Tailwind nests the `td` rule inside the class's)
-  const utility = await page.evaluate(() => {
-    const found: string[] = [];
-    const walk = (rules: CSSRuleList): void => {
-      for (const rule of rules)
-        if (
-          rule instanceof CSSStyleRule &&
-          rule.selectorText.includes("_td") &&
-          rule.cssText.includes("padding")
-        )
-          found.push(rule.cssText);
-        else if ("cssRules" in rule) walk((rule as CSSGroupingRule).cssRules);
-    };
-    for (const sheet of document.styleSheets) walk(sheet.cssRules);
-    return found;
-  });
-  expect(utility.length).toBeGreaterThan(0);
-  expect(utility.filter((text) => /!\s*important/.test(text))).toEqual([]);
+  const utility = () =>
+    page.evaluate(() => {
+      const found: string[] = [];
+      const walk = (rules: CSSRuleList): void => {
+        for (const rule of rules)
+          if (
+            rule instanceof CSSStyleRule &&
+            rule.selectorText.includes("_td") &&
+            rule.cssText.includes("padding")
+          )
+            found.push(rule.cssText);
+          else if ("cssRules" in rule) walk((rule as CSSGroupingRule).cssRules);
+      };
+      for (const sheet of document.styleSheets) walk(sheet.cssRules);
+      return found;
+    });
+  await expect
+    .poll(async () => {
+      const found = await utility();
+      return {
+        found: found.length > 0,
+        important: found.filter((text) => /!\s*important/.test(text)),
+      };
+    })
+    .toEqual({ found: true, important: [] });
 });
 
 // The region's box and the class of its table's status line (the parent of the element with role status beside the
@@ -404,13 +435,8 @@ test.describe("CON-17", () => {
       for (const route of held) await route.continue();
       await hydrated(page);
       // Two frames: the effects that hydration scheduled have run and the page is laid out again
-      await page.evaluate(
-        () =>
-          new Promise((done) =>
-            requestAnimationFrame(() => requestAnimationFrame(done)),
-          ),
-      );
-      expect(await statusLayout(page)).toEqual(before);
+      await settled(page);
+      await expect(readOnce(() => statusLayout(page))).resolves.toEqual(before);
     });
 });
 
@@ -453,19 +479,16 @@ test("CON-48: the production local page shows the server's first page of the pac
     for (const route of held) await route.continue();
     await hydrated(page);
     // Two frames: the effects that hydration scheduled have run and the page is laid out again
-    await page.evaluate(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(done)),
-        ),
-    );
+    await settled(page);
     await expect(rows).toHaveText(first);
     await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
     for (const [i, handle] of handles.entries())
-      expect(
-        await rows.nth(i).evaluate((row, held) => row === held, handle),
+      await expect(
+        readOnce(() =>
+          rows.nth(i).evaluate((row, held) => row === held, handle),
+        ),
         `row ${i} is the element the server's HTML held`,
-      ).toBe(true);
+      ).resolves.toBe(true);
   });
   await test.step("a press of Page 2 shows the second page", async () => {
     await page.getByRole("button", { name: "Page 2", exact: true }).click();
@@ -523,7 +546,9 @@ test("CON-51: the production first-page page shows the server load's first page,
       await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
       expect(sent).toEqual([]);
       // The orders route answers `draw`; the load passes on only the fields the helper reads, so the HTML has none
-      expect(await page.content()).not.toMatch(/\bdraw\b/);
+      await expect(readOnce(() => heldHtml(page))).resolves.not.toMatch(
+        /\bdraw\b/,
+      );
       const found = await rows.elementHandles();
       expect(found).toHaveLength(first.length);
       return found;
@@ -533,19 +558,16 @@ test("CON-51: the production first-page page shows the server load's first page,
     for (const route of held) await route.continue();
     await hydrated(page);
     // Two frames: the effects that hydration scheduled have run and the page is laid out again
-    await page.evaluate(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(done)),
-        ),
-    );
+    await settled(page);
     await expect(rows).toHaveText(first);
     await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
     for (const [i, handle] of handles.entries())
-      expect(
-        await rows.nth(i).evaluate((row, held) => row === held, handle),
+      await expect(
+        readOnce(() =>
+          rows.nth(i).evaluate((row, held) => row === held, handle),
+        ),
         `row ${i} is the element the server's HTML held`,
-      ).toBe(true);
+      ).resolves.toBe(true);
     expect(sent).toEqual([]);
   });
   await test.step("a press of Page 2 sends one request with draw=2", async () => {
@@ -577,9 +599,9 @@ const APP = PROD.replace("127.0.0.1", "localhost");
 const STATE = "/column-state/state";
 const headerRow = (page: Page) =>
   page.getByRole("table", { name: "Orders" }).getByRole("columnheader");
-const texts = async (page: Page) =>
-  (await headerRow(page).allTextContents()).map((text) => text.trim());
-async function openState(page: Page) {
+// Opens the column-state page as the visitor of `page`: its server's HTML in a context without JavaScript, then
+// hydrated in `page`. With `header`: both show the columns in that order, and the server's HTML holds 5 rows
+async function openState(page: Page, header?: string[]) {
   // The first visit gets its cookie here, so both contexts are the same visitor
   await page.request.get(`${APP}/column-state`);
   const browser = page.context().browser();
@@ -590,22 +612,20 @@ async function openState(page: Page) {
   });
   const plain = await html.newPage();
   await plain.goto(`${APP}/column-state`);
-  const server = await texts(plain);
-  const rows = await plain
-    .getByRole("table", { name: "Orders" })
-    .locator("tbody")
-    .getByRole("row")
-    .count();
+  if (header) {
+    await expect(headerRow(plain)).toHaveText(header);
+    await expect(
+      plain
+        .getByRole("table", { name: "Orders" })
+        .locator("tbody")
+        .getByRole("row"),
+    ).toHaveCount(5);
+  }
   await html.close();
   await page.goto(`${APP}/column-state`);
   await hydrated(page);
-  return { server, rows, shown: await texts(page) };
+  if (header) await expect(headerRow(page)).toHaveText(header);
 }
-const view = (header: string[]) => ({
-  server: header,
-  rows: 5,
-  shown: header,
-});
 // The bodies posted to the state route, recorded from when it is called
 function posts(page: Page): unknown[] {
   const bodies: unknown[] = [];
@@ -636,7 +656,7 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
     page,
   }) => {
     const sent = posts(page);
-    expect(await openState(page)).toEqual(view(["Order", "Code"]));
+    await openState(page, ["Order", "Code"]);
     const cookies = await page.context().cookies();
     expect(
       cookies.find((cookie) => cookie.name === "sdt-visitor"),
@@ -654,16 +674,16 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
     await openBy(page.getByRole("button", { name: "Columns", exact: true }));
     const moved = saved(page);
     await chooserButton(page, "Move earlier Code").click();
-    expect((await moved).status()).toBe(204);
+    await expect(status(moved)).resolves.toBe(204);
     await page.keyboard.press("Escape");
     const widened = saved(page);
     await separator(page, "Code").press("ArrowRight");
-    expect((await widened).status()).toBe(204);
+    await expect(status(widened)).resolves.toBe(204);
     expect(sent).toEqual([
       { hidden: [], order: ["code", "name"], widths: {} },
       { hidden: [], order: ["code", "name"], widths: { code: 160 } },
     ]);
-    expect(await openState(page)).toEqual(view(["Code", "Order"]));
+    await openState(page, ["Code", "Order"]);
     await expect
       .poll(() =>
         headerRow(page)
@@ -674,13 +694,13 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
     // Another visitor still gets the default
     const other = await page.context().browser()?.newPage();
     if (other === undefined) throw new Error("could not check: no browser");
-    expect(await openState(other)).toEqual(view(["Order", "Code"]));
+    await openState(other, ["Order", "Code"]);
     await other.context().close();
     await openBy(page.getByRole("button", { name: "Columns", exact: true }));
     const hidden = saved(page);
     await chooserButton(page, "Code").uncheck();
-    expect((await hidden).status()).toBe(204);
-    expect(await openState(page)).toEqual(view(["Order"]));
+    await expect(status(hidden)).resolves.toBe(204);
+    await openState(page, ["Order"]);
   });
 
   test("a change made while a post is on its way waits, and only the latest is sent", async ({
@@ -699,15 +719,17 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
     });
     const done = saved(page);
     await held[1]?.continue();
-    expect((await done).status()).toBe(204);
+    await expect(status(done)).resolves.toBe(204);
     // A third post would start as the second's answer arrives, and be held; the page reopened shows what was stored
     await openState(page);
     expect(held).toHaveLength(2);
-    expect(
-      await headerRow(page)
-        .first()
-        .evaluate((cell) => cell.getBoundingClientRect().width),
-    ).toBe(180);
+    await expect
+      .poll(() =>
+        headerRow(page)
+          .first()
+          .evaluate((cell) => cell.getBoundingClientRect().width),
+      )
+      .toBe(180);
   });
 
   test("a failed post is logged, and the next change is still posted", async ({
@@ -747,24 +769,22 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
         data,
         headers: { "content-type": "application/json", ...headers },
       });
-    expect(
-      (
-        await post(
-          JSON.stringify({ hidden: ["gone"], order: ["gone", "code"] }),
-        )
-      ).status(),
-    ).toBe(204);
-    expect(await openState(page)).toEqual(view(["Code", "Order"]));
+    await expect(
+      status(
+        post(JSON.stringify({ hidden: ["gone"], order: ["gone", "code"] })),
+      ),
+    ).resolves.toBe(204);
+    await openState(page, ["Code", "Order"]);
     await expect(page.getByRole("alert")).toHaveCount(0);
     // A form type from another origin (this request sends none) is SvelteKit's own refusal; any other type but JSON
     // is the route's
-    expect((await post("x", { "content-type": "text/plain" })).status()).toBe(
-      403,
-    );
-    expect(
-      (await post("<x/>", { "content-type": "application/xml" })).status(),
-    ).toBe(415);
-    expect((await post(" ".repeat(16001))).status()).toBe(413);
+    await expect(
+      status(post("x", { "content-type": "text/plain" })),
+    ).resolves.toBe(403);
+    await expect(
+      status(post("<x/>", { "content-type": "application/xml" })),
+    ).resolves.toBe(415);
+    await expect(status(post(" ".repeat(16001)))).resolves.toBe(413);
     // No visitor, and one the load never gave out
     const browser = page.context().browser();
     if (browser === null) throw new Error("could not check: no browser");
@@ -782,15 +802,15 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
       await stranger.close();
     }
     // None of the refused requests changed the state
-    expect(await openState(page)).toEqual(view(["Code", "Order"]));
+    await openState(page, ["Code", "Order"]);
     // The largest body taken, and bodies of the wrong shape, store the default
     for (const body of [`${" ".repeat(15996)}null`, "[]"]) {
-      expect((await post(body)).status()).toBe(204);
-      expect(await openState(page)).toEqual(view(["Order", "Code"]));
+      await expect(status(post(body))).resolves.toBe(204);
+      await openState(page, ["Order", "Code"]);
       // Back to a state other than the default for the next body
-      expect((await post(JSON.stringify({ order: ["code"] }))).status()).toBe(
-        204,
-      );
+      await expect(
+        status(post(JSON.stringify({ order: ["code"] }))),
+      ).resolves.toBe(204);
     }
   });
 });
@@ -867,7 +887,9 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
           expect(response?.status()).toBe(200);
           await expect.poll(() => held.length).toBeGreaterThan(0);
           // What a load returns is written into the HTML: the faulty body never is
-          expect(await page.content()).not.toContain("sdt-secret-body");
+          await expect(readOnce(() => heldHtml(page))).resolves.not.toContain(
+            "sdt-secret-body",
+          );
           await expect(page.locator("#svelte-announcer")).toHaveCount(0);
           await expect(table).toBeVisible();
           await expect(table.locator("tbody").getByRole("row")).toHaveCount(0);
@@ -936,7 +958,7 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
       { headers: { cookie: "sdt-fail=status" } },
     );
     expect(answer.status()).toBe(200);
-    expect(((await answer.json()) as { data: unknown[] }).data).toHaveLength(5);
+    await expect(answer.json()).resolves.toHaveProperty("data.length", 5);
   });
 });
 
@@ -966,13 +988,7 @@ test("CON-52: the production address page keeps the helper's query in its addres
   const params = (request: URL | undefined) =>
     Object.fromEntries(request?.searchParams ?? []);
   // Two frames: the effects a navigation or hydration scheduled have run and the page is laid out again
-  const frames = () =>
-    page.evaluate(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(done)),
-        ),
-    );
+  const frames = () => settled(page);
   const DESC = ["Order 14", "Order 13", "Order 12", "Order 11", "Order 10"];
   const OPENED = `${ADDRESS}?sort=-name&name=1&offset=5`;
   const LAST = `${ADDRESS}?sort=-name&name=1&offset=10`;
@@ -1007,10 +1023,12 @@ test("CON-52: the production address page keeps the helper's query in its addres
     await frames();
     await expect(rows).toHaveText(DESC);
     for (const [i, handle] of handles.entries())
-      expect(
-        await rows.nth(i).evaluate((row, held) => row === held, handle),
+      await expect(
+        readOnce(() =>
+          rows.nth(i).evaluate((row, held) => row === held, handle),
+        ),
         `row ${i} is the element the server's HTML held`,
-      ).toBe(true);
+      ).resolves.toBe(true);
     expect(sent).toEqual([]);
     expect(data).toEqual([]);
     expect(page.url()).toBe(OPENED);
@@ -1036,7 +1054,7 @@ test("CON-52: the production address page keeps the helper's query in its addres
     await expect(page).toHaveURL(OPENED);
     await frames();
     expect(page.url()).toBe(OPENED);
-    expect(await historyLength()).toBe(entries);
+    await expect(readOnce(historyLength)).resolves.toBe(entries);
     expect(sent).toHaveLength(2);
     expect(params(sent[1])).toMatchObject({ start: "5" });
   });
@@ -1046,7 +1064,7 @@ test("CON-52: the production address page keeps the helper's query in its addres
     await expect(page).toHaveURL(LAST);
     await frames();
     expect(page.url()).toBe(LAST);
-    expect(await historyLength()).toBe(entries);
+    await expect(readOnce(historyLength)).resolves.toBe(entries);
     expect(sent).toHaveLength(3);
     expect(params(sent[2])).toMatchObject({ start: "10" });
   });
@@ -1102,7 +1120,7 @@ test("CON-52: the production address page keeps the helper's query in its addres
     ]);
     await expect(page).toHaveURL(`${ADDRESS}?name=1&search=Order+1`);
     await frames();
-    expect(await historyLength()).toBe(before);
+    await expect(readOnce(historyLength)).resolves.toBe(before);
     expect(sent).toHaveLength(3);
   });
   await test.step("then a press of Order sorts ascending, a second descending, each pushing an entry", async () => {
@@ -1120,8 +1138,8 @@ test("CON-52: the production address page keeps the helper's query in its addres
       "Order 15",
     ]);
     await expect(page).toHaveURL(`${ADDRESS}?sort=-name&name=1&search=Order+1`);
+    await expect.poll(historyLength).toBe(before + 2);
     await frames();
-    expect(await historyLength()).toBe(before + 2);
     expect(sent).toHaveLength(5);
     expect(params(sent[3])).toMatchObject({
       "order[0][column]": "1",
@@ -1383,7 +1401,7 @@ test.describe("CON-50, the transport route answers what it can and refuses the r
     ["limit=5, not JSON", "limit=5"],
   ])
     test(`${title}: HTTP 400`, async ({ request }) => {
-      expect((await postQuery(request, body)).status()).toBe(400);
+      await expect(status(postQuery(request, body))).resolves.toBe(400);
     });
   test('{"limit":5} sent in chunks with no declared length: HTTP 400', async () => {
     // Node's fetch sends a stream body in chunks, with no content-length
@@ -1403,13 +1421,14 @@ test.describe("CON-29", () => {
   test("the plain app's one import of the package stylesheet in its root layout hides the caption", async ({
     page,
   }) => {
-    expect(await captionBox(page, PLAIN)).toEqual([1, 1]);
+    await openList(page, PLAIN);
+    await expect.poll(() => captionBox(page)).toEqual([1, 1]);
   });
   test("a copy of the plain app without that import shows the caption larger than 1 by 1 px", async ({
     page,
   }) => {
-    const [width, height] = await captionBox(page, PLAIN_DEV);
-    expect(width > 1 || height > 1).toBe(true);
+    await openList(page, PLAIN_DEV);
+    await expect.poll(() => captionShown(page)).toBe(true);
   });
 });
 
@@ -1421,7 +1440,8 @@ interface Entry {
 const SENTINEL = "https://sentinel-";
 // The listener's entries, read once every earlier event has arrived: the test asks for an image the policy blocks (a
 // sentinel, on a host named after `step`, so its event is known by its blocked address) and waits for its event, which
-// the browser queues after every earlier one. The sentinels' own entries (img-src ones) are not counted
+// the browser queues after every earlier one. The sentinels' own entries (img-src ones) are not counted. That sentinel
+// is the barrier: a row that rules out a violation reads once (readOnce), with no settled() and no poll
 const entries = (page: Page, step: string): Promise<Entry[]> =>
   page.evaluate(
     async ([prefix, sentinel]) => {
@@ -1454,12 +1474,13 @@ async function navigate(page: Page, base: string, path: string): Promise<void> {
   }, path);
   await page.getByRole("link", { name: `To ${path}`, exact: true }).click();
   await expect(page).toHaveURL(`${base}${path}`);
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { __kept?: boolean }).__kept,
+  // Read once: a full load has its new window in place by the time its address shows
+  await expect(
+    readOnce(() =>
+      page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept),
     ),
     "the navigation was a full load, not a client-side one",
-  ).toBe(true);
+  ).resolves.toBe(true);
   await page.waitForFunction((table) => !table?.isConnected, left);
 }
 
@@ -1469,32 +1490,32 @@ test("CON-30: without the allowance, the plain app raises one style-src-attr vio
 }) => {
   await page.goto(`${CONTROL}/`);
   await hydrated(page);
-  const first = await attrEntries(page, "first");
-  expect(
-    first,
-    first === 0
-      ? "the allowance is no longer needed: remove it (PRD-D3, sveltejs/kit#11747)"
-      : "a PRD-S1 failure: more than the route announcer's one style-src-attr violation",
-  ).toBe(1);
-  // The one entry is an inline style, and the route announcer carries the style attribute it came from
-  expect(
-    await page.evaluate(() =>
-      (
-        window as unknown as { __csp: { directive: string; blocked: string }[] }
-      ).__csp
-        .filter((entry) => entry.directive === "style-src-attr")
-        .map((entry) => entry.blocked),
+  await expect(
+    readOnce(() => attrEntries(page, "first")),
+    "none: the allowance is no longer needed, remove it (PRD-D3, sveltejs/kit#11747); more: a PRD-S1 failure, more than the route announcer's one style-src-attr violation",
+  ).resolves.toBe(1);
+  // The one entry is an inline style (the list is complete: the sentinel above came after it), and the route
+  // announcer carries the style attribute it came from
+  await expect(
+    readOnce(() =>
+      page.evaluate(() =>
+        (
+          window as unknown as {
+            __csp: { directive: string; blocked: string }[];
+          }
+        ).__csp
+          .filter((entry) => entry.directive === "style-src-attr")
+          .map((entry) => entry.blocked),
+      ),
     ),
-  ).toEqual(["inline"]);
-  expect(
-    await page.locator("#svelte-announcer").getAttribute("style"),
-  ).not.toBeNull();
+  ).resolves.toEqual(["inline"]);
+  await expect(page.locator("#svelte-announcer")).toHaveAttribute("style");
   await navigate(page, CONTROL, "/second");
   await expect(page.getByRole("heading", { name: "Second" })).toBeVisible();
-  expect(
-    await attrEntries(page, "second"),
+  await expect(
+    readOnce(() => attrEntries(page, "second")),
     "a PRD-S1 failure: a style-src-attr violation on a client-side navigation",
-  ).toBe(1);
+  ).resolves.toBe(1);
 });
 
 // @spec("CON-54")
@@ -1549,18 +1570,22 @@ test("CON-54: the production cells page renders its cell, heading and actions sn
       );
     const heading = page.getByRole("heading", { level: 1, name: "Orders" });
     await expect(heading).toBeVisible();
-    expect(
-      await heading.evaluate(
-        (element, other) =>
-          Boolean(
-            other &&
-            element.compareDocumentPosition(other) &
-              Node.DOCUMENT_POSITION_FOLLOWING,
+    const held = await table.elementHandle();
+    await expect
+      .poll(
+        () =>
+          heading.evaluate(
+            (element, other) =>
+              Boolean(
+                other &&
+                element.compareDocumentPosition(other) &
+                  Node.DOCUMENT_POSITION_FOLLOWING,
+              ),
+            held,
           ),
-        await table.elementHandle(),
-      ),
-      "the h1 comes before the table",
-    ).toBe(true);
+        "the h1 comes before the table",
+      )
+      .toBe(true);
     await expect(pager).toContainText("Showing 1 to 5 of 20 rows");
   });
   await test.step("10 chosen in the rows-per-page select", async () => {
@@ -1813,19 +1838,22 @@ async function noEntries(
   await shown(page, path);
   const policy = policyOf(response);
   await expect.poll(() => announcerHashed(page, policy), STALE_HASH).toBe(true);
-  expect(await entries(page, "load"), "on a first load").toEqual([]);
+  await expect(
+    readOnce(() => entries(page, "load")),
+    "on a first load",
+  ).resolves.toEqual([]);
   await navigate(page, base, away);
   await shown(page, away);
-  expect(
-    await entries(page, "away"),
+  await expect(
+    readOnce(() => entries(page, "away")),
     `on a client-side navigation to ${away}`,
-  ).toEqual([]);
+  ).resolves.toEqual([]);
   await navigate(page, base, path);
   await shown(page, path);
-  expect(
-    await entries(page, "back"),
+  await expect(
+    readOnce(() => entries(page, "back")),
     `on a client-side navigation back to ${path}`,
-  ).toEqual([]);
+  ).resolves.toEqual([]);
   return policy;
 }
 
@@ -1847,11 +1875,10 @@ test.describe("CON-07", () => {
     const response = await page.goto(`${CONTROL}/`);
     await hydrated(page);
     await shown(page, "/");
-    const first = await entries(page, "load");
-    expect(
-      first,
+    await expect(
+      readOnce(() => entries(page, "load")),
       "the control's first load: the route announcer's style",
-    ).toEqual([inline]);
+    ).resolves.toEqual([inline]);
     // The control's policy lacks the announcer's hash, as a policy whose hash SvelteKit's update made stale does
     const policy = policyOf(response);
     await expect
@@ -1862,10 +1889,10 @@ test.describe("CON-07", () => {
       .toBe(false);
     await navigate(page, CONTROL, "/canary");
     await expect(page.getByRole("heading", { name: "Canary" })).toBeVisible();
-    expect(
-      (await entries(page, "canary")).slice(first.length),
-      "the navigation to /canary: its planted style attribute",
-    ).toEqual([inline]);
+    await expect(
+      readOnce(async () => (await entries(page, "canary")).slice(1)),
+      "the navigation to /canary: its planted style attribute, after the first load's",
+    ).resolves.toEqual([inline]);
   });
 });
 
@@ -1923,7 +1950,7 @@ const bootstrapLive = (page: Page): Promise<string> =>
 test("CON-39: the Bootstrap app's production list page hydrates in place: its table is the one the parser built", async ({
   page,
 }) => {
-  expect(await hydratesInPlace(page, BOOTSTRAP)).toBe(true);
+  await expectInPlace(page, BOOTSTRAP);
 });
 
 // @spec("CON-40")
@@ -1934,7 +1961,7 @@ test.describe("CON-40", () => {
     }) => {
       await page.goto(`${BOOTSTRAP}/theme?rows=${rows}`);
       await hydrated(page);
-      expect(await bootstrapLive(page)).toBe("#0d6efd");
+      await expect.poll(() => bootstrapLive(page)).toBe("#0d6efd");
       await expectTheme10(page, rows);
     });
 });
@@ -1945,21 +1972,24 @@ test("CON-41: in the Bootstrap app, the app's .app td rule overrides the cell pa
 }) => {
   await page.goto(`${BOOTSTRAP}/theme?app`);
   await hydrated(page);
-  expect(await bootstrapLive(page)).toBe("#0d6efd");
+  await expect.poll(() => bootstrapLive(page)).toBe("#0d6efd");
   // Four body cells each: two rows of two columns
-  expect(await cellPadding(page, "Orders table")).toEqual(
-    Array(4).fill(["4px", "4px", "4px", "4px"]),
-  );
-  expect(await cellPadding(page, "Other table")).toEqual(
-    Array(4).fill(["8px", "10px", "8px", "10px"]),
-  );
+  await expect
+    .poll(() => cellPadding(page, "Orders table"))
+    .toEqual(Array(4).fill(["4px", "4px", "4px", "4px"]));
+  await expect
+    .poll(() => cellPadding(page, "Other table"))
+    .toEqual(Array(4).fill(["8px", "10px", "8px", "10px"]));
 });
 
 // The plain app's /hook page (CON-45, CON-46): the body cells of its table "Hooks", row by row, the Scoped column's then
-// the Global's, once hydrated; and for each of the document's style sheets, in order, whether it holds the hook rule
-const hookPadding = async (page: Page): Promise<string[][]> => {
-  await hydrated(page);
-  return cellPadding(page, "Hooks");
+// the Global's (globalPadding: the Global column's only); and for each of the document's style sheets, in order, whether
+// it holds the hook rule
+const hookPadding = (page: Page): Promise<string[][]> =>
+  cellPadding(page, "Hooks");
+const globalPadding = async (page: Page): Promise<(string[] | undefined)[]> => {
+  const cells = await hookPadding(page);
+  return [cells[1], cells[3]];
 };
 const hookSheets = (page: Page): Promise<boolean[]> =>
   page.evaluate(() =>
@@ -1976,9 +2006,9 @@ test.describe("CON-45", () => {
     page,
   }) => {
     await page.goto(`${PLAIN}/hook`);
-    expect(await hookSheets(page)).toEqual([false, true]);
-    const cells = await hookPadding(page);
-    expect([cells[1], cells[3]]).toEqual([HOOK, HOOK]);
+    await expect.poll(() => hookSheets(page)).toEqual([false, true]);
+    await hydrated(page);
+    await expect.poll(() => globalPadding(page)).toEqual([HOOK, HOOK]);
   });
   test("the page's CSS linked before the package's stylesheet: the stylesheet's rule wins", async ({
     page,
@@ -2004,9 +2034,11 @@ test.describe("CON-45", () => {
     await page.goto(`${PLAIN}/hook`);
     // Could not check unless the page linked two sheets, and the swap reached the document: the page's CSS is the first
     expect(links, "the stylesheet links /hook is served with").toHaveLength(2);
-    expect(await hookSheets(page)).toEqual([true, false]);
-    const cells = await hookPadding(page);
-    expect([cells[1], cells[3]]).toEqual([STYLESHEET, STYLESHEET]);
+    await expect.poll(() => hookSheets(page)).toEqual([true, false]);
+    await hydrated(page);
+    await expect
+      .poll(() => globalPadding(page))
+      .toEqual([STYLESHEET, STYLESHEET]);
   });
 });
 
@@ -2015,7 +2047,10 @@ test("CON-46: in the plain app, a hook class styled in a page's <style> block re
   page,
 }) => {
   await page.goto(`${PLAIN}/hook`);
-  expect(await hookPadding(page)).toEqual([STYLESHEET, HOOK, STYLESHEET, HOOK]);
+  await hydrated(page);
+  await expect
+    .poll(() => hookPadding(page))
+    .toEqual([STYLESHEET, HOOK, STYLESHEET, HOOK]);
 });
 
 // @spec("ROWS-04")
@@ -2059,10 +2094,14 @@ test("ROWS-04: the production /theme?rows=1000 holds its 1000 rows in the server
         requestAnimationFrame(frame);
       }),
   );
-  const changes = await page.evaluate(
-    () => (window as unknown as { __rowChanges: string[] }).__rowChanges,
-  );
-  expect(changes.length, `${changes.slice(0, 3).join(", ")} ...`).toBe(0);
+  await expect(
+    readOnce(() =>
+      page.evaluate(
+        () => (window as unknown as { __rowChanges: string[] }).__rowChanges,
+      ),
+    ),
+    "hydration added or removed a body row",
+  ).resolves.toEqual([]);
   await expect(page.locator("tbody tr")).toHaveCount(1000);
 });
 
@@ -2112,22 +2151,24 @@ test.describe("STK-10", () => {
     await page.goto(`${base}/sticky${query}`);
     await hydrated(page);
     if (css) await page.addStyleTag({ content: css });
-    // Precondition: the policy let the style in, or a "none" row would pass for the wrong reason
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { __csp: string[] }).__csp,
+    // Precondition: the policy let the style in, or a "none" row would pass for the wrong reason (read once, two frames
+    // on; the sentinel read below also catches a later event)
+    await settled(page);
+    await expect(
+      readOnce(() =>
+        page.evaluate(() => (window as unknown as { __csp: string[] }).__csp),
       ),
       "the page's policy blocked the test's style",
-    ).toEqual([]);
+    ).resolves.toEqual([]);
     await page.getByRole("button", { name: "Mount" }).click();
     await expect(table(page)).toBeVisible();
     await warned.settle();
     // and the mounted table broke no directive of the page's policy either, read after a sentinel's event: a plain
     // read right after the mount missed a planted violation, whose event arrives later
-    expect(
-      await entries(page, "stk10"),
+    await expect(
+      readOnce(() => entries(page, "stk10")),
       "the mounted table broke the policy",
-    ).toEqual([]);
+    ).resolves.toEqual([]);
     return warned;
   }
 
