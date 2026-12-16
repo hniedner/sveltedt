@@ -105,6 +105,14 @@ const lines = (text: string): string[] => text.split("\n").filter(Boolean);
 
 /** The options, or null after printing the usage error. */
 function options(argv: string[]): Options | null {
+  const at = argv.indexOf("--since");
+  // pnpm gate passes $(git merge-base origin/main HEAD), empty in a clone without that ref: say how to get it
+  if (at >= 0 && !argv[at + 1]) {
+    console.error(
+      "usage: --since needs a revision; pnpm gate passes `git merge-base origin/main HEAD`, empty without an origin/main ref: run `git fetch origin main` and try again",
+    );
+    return null;
+  }
   try {
     const { notes, since, published, prerelease } = parseArgs({
       args: argv,
