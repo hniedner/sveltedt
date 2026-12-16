@@ -213,9 +213,10 @@ anything else.
   | a sort by a column whose `value` throws (LOCAL-28), with its `cause` | `"Error"` |
 
   A refusal stays an `Error` with the message it had: `String(e)` and the first line of `e.stack` begin
-  "QueryRefusal: ", `Object.keys(e)` is empty and `JSON.stringify(e)` is `{}`. `isQueryRefusal` is false for `null`,
-  `undefined`, the text `'QueryRefusal'`, `new Error('x')`, `{}`, `{ name: 'QueryRefusal' }` and a function named
-  `QueryRefusal` with a text `message`, and true for `{ name: 'QueryRefusal', message: 'm' }`.
+  "QueryRefusal: ", `Object.keys(e)` is empty and `JSON.stringify(e)` is `{}`. Its `name` can be assigned and
+  deleted as a plain `Error`'s: assigned `'Other'`, it reads `"Other"`; deleted, it reads `"Error"`. `isQueryRefusal`
+  is false for `null`, `undefined`, the text `'QueryRefusal'`, `new Error('x')`, `{}`, `{ name: 'QueryRefusal' }` and
+  a function named `QueryRefusal` with a text `message`, and true for `{ name: 'QueryRefusal', message: 'm' }`.
   `createLocalSource` with the sort `[{ id: 'city', direction: 'asc' }]` calls `onerror` once with an error that
   `isQueryRefusal` accepts.
 - Reason: a server answers a query it cannot answer with HTTP 400, and its own faults (its rows, map, options or host)
