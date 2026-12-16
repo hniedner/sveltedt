@@ -1113,7 +1113,8 @@ first page that could not be read is still reported at mount, and the refusal of
 **CONN-53** A written query whose fields break its type MUST be refused: nothing changes, nothing is sent, and
 `onerror` is called once with an `Error` naming the first such field (in the order sort, filters, search, offset,
 limit); before mount the query is kept and the refusal reported at mount, and a server render calls no `onerror`;
-after unmount a refused write changes nothing.
+after unmount a refused write changes nothing. A `pager.onpage` or `pager.onsize` whose number breaks the type of
+the offset or the limit is refused the same way, before the query changes.
 - Examples (the test runs every row; A1 settled first; the write in plain JavaScript or as parsed text):
 
   | Write | The message holds |
@@ -1131,7 +1132,9 @@ after unmount a refused write changes nothing.
 
   In every row `query` is the object read before it, one `send` call in all, `'ready'`. Not refused: every field at
   its emptiest (sort `[]`, Status selected `[]`, Name's text `""`, search `""`, offset 0), and sort and search given
-  as `null`, which take their defaults as `undefined` does.
+  as `null`, which take their defaults as `undefined` does. `pager.onpage(-1)` and `pager.onpage(1.5)` name `offset`,
+  `pager.onsize(0)` and `pager.onsize(NaN)` name `limit`; in each `pager` keeps its numbers and the table shows no
+  alert.
 
   Written `{ limit: -5 }` in the script: `query` stays Q0's, `onerror` not called in the script, then once at mount,
   message holds `limit`, and the mount sends Q0; with A1 given, the page kept and no `send` call. With `answer`
