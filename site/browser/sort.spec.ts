@@ -46,10 +46,19 @@ async function start(
   await page.goto(path);
   await set(page, { sort: parse(order) });
   await expect(button(page, "Name")).toBeVisible();
-  // A new sort empties the live count for A11Y-05's 400 ms: wait for it, so a test's first reading is the settled page
-  const count = page.locator('[aria-live="polite"]:not([role])');
-  if (order !== "") await expect(count).toHaveText("");
-  await expect(count).toHaveText(/rows? displayed$/);
+  // A test's first reading is the settled page. A new sort empties the live count for A11Y-05's 400 ms, so the wait is
+  // for the sort on screen, then for the count: view.svelte.ts's LiveCount empties it (an `$effect.pre`) before the
+  // markup takes the sort, so a count read after the sort is on screen is not the one before it. The empty window is
+  // not waited for: a slow runner can spend it before the first poll
+  const [first] = parse(order);
+  if (first !== undefined)
+    await expect(page.locator("th[aria-sort]").first()).toHaveAttribute(
+      "aria-sort",
+      first.direction === "asc" ? "ascending" : "descending",
+    );
+  await expect(page.locator('[aria-live="polite"]:not([role])')).toHaveText(
+    /rows? displayed$/,
+  );
 }
 
 // A frame later, so a second emit of the same press would have arrived
