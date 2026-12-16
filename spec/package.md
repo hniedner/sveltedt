@@ -95,7 +95,7 @@
   "Bootstrap 5.3"); each member has its own manifest, configuration, page shell, listener, root layout and list page.
   "The consumer" in CON-01 to CON-19 is the Tailwind 4 app, except in CON-07, which names the three apps; CON-20 to
   CON-30 name the plain app, and CON-31 to CON-38, CON-42 and CON-43 the Bootstrap app; CON-44 and CON-47 read two
-  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-56 are the Tailwind 4 app's, and
+  apps' builds; CON-45 and CON-46 open the plain app's hook page; CON-48 to CON-56 and CON-58 are the Tailwind 4 app's, and
   CON-57 names the three apps as CON-07 does. Each member's list page is its page at `/`, as the list page.
   Limit: Node's lookup from a member reaches the Tailwind 4 app's install, so CON-27 and CON-38 hold that their builds
   have no Tailwind.
@@ -486,7 +486,7 @@ back to it.
 
   | App | Pages | Entries |
   |---|---|---|
-  | the Tailwind 4 app | `/`, `/cells`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query`, `/column-state`, `/guarded`, `/sticky`, `/transport` | none |
+  | the Tailwind 4 app | `/`, `/cells`, `/connection`, `/first-page`, `/local`, `/slow`, `/status`, `/status?busy`, `/theme`, `/theme?rows=0`, `/theme?wrap`, `/url-query`, `/column-state`, `/guarded`, `/sticky`, `/transport`, `/prose` | none |
   | the plain app | `/`, `/hook` | none |
   | the Bootstrap app | `/`, `/theme`, `/theme?rows=0`, `/theme?app` | none |
 
@@ -626,6 +626,27 @@ without `!`.
   stylesheet (PRD-T11 (b), PRD-T3).
 - Layer: consumer browser.
 - Traces: PRD-T11, PRD-T3.
+
+**CON-58** In the consumer's Tailwind 4 app, an unlayered `th` rule of the application MUST win over the package's
+stylesheet and over the typography plugin's rules, a table inside `prose` MUST take the plugin's cell padding and header
+weight, and a `not-prose` block inside `prose` MUST keep the package's.
+- Example: the app's `/prose` page (its own CSS file, a second Tailwind root that declares the layers of the app's main file, adds
+  `@plugin "@tailwindcss/typography"`, and an unlayered `th { text-align: left }` is in its `<style>` block) renders THEME-10's table three times,
+  as it stands, inside `<div class="prose">`, and inside `<div class="not-prose">` within it:
+
+  | Table | Header cell | First body cell |
+  |---|---|---|
+  | as it stands | `text-align` `left`, `font-weight` 700 | `padding-left` 10px |
+  | inside `prose` | `text-align` `left`, `font-weight` 600 | `padding-left` 0px |
+  | inside `not-prose` | `text-align` `left`, `font-weight` 700 | `padding-left` 10px |
+
+  The plugin's rules are in the `utilities` layer: the test finds the layer block that holds the `.prose` rules in
+  the page's style sheets and reads its name. Break that turns it red: `prose` left off the wrapper.
+- Reason: PRD-D9 has the consumer project's Tailwind host add an unlayered `th` rule and a `prose` wrapper and the styling
+  guide state the outcome, which it does in "Import"; the plugin's rules are in the utilities layer, above the layer the
+  package's stylesheet is imported into.
+- Layer: consumer browser.
+- Traces: PRD-D9, PRD-T11.
 
 **CON-14** The consumer's production client build MUST NOT hold the English fault texts of the console line of the
 table and the pager (RND-17 and PAGE-41 of `spec/table.md`) or the fixed text of the development warning of STK-10, and
