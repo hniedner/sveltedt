@@ -140,10 +140,9 @@
   release past GHSA-p965-6jxv-r66x (cross-site scripting via spread attributes in Svelte's client runtime) and
   GHSA-6mgr-mcq2-29qx (unbounded allocation in array destructuring), both published by Svelte on 2026-11-25 for
   5.59.1 and earlier.
-  Amended by the owner on 2026-12-15 (after "it appears to consume more mainatencnace than it is worth"; approved in
-  the pull request that carries it): release criterion 1 says how a must is met, by its statements' tests and the
-  trace check; the hand-written trace tables of the spec files are removed (section 10); PRD-W2 and PRD-W5 state
-  what the test site holds.
+  Amended by the owner on 2026-12-15 (his words at the merge go here): release criterion 1 says how a must is met, by
+  its statements' tests and the trace check; the hand-written trace tables of the spec files are removed (section 10);
+  PRD-W2 and PRD-W5 state what the test site holds.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1756,10 +1755,13 @@ The site imports SvelteDT only through the package's public exports (static scan
 
 The site's JSON endpoints answer the DataTables protocol: the people route applies multi-column sort, a global search,
 offset and limit (at most 1000); the routes refuse unknown columns, directions or sizes with an error, and the people
-route refuses column filters. Column filters are applied by the local data source on the local-data page and the full
-page (the filter pages only show the controls); the failed state is reachable by the connection page's `?fail` switch.
+route refuses column filters. The local data source applies column filters on the local-data page and the full page (the
+filter pages only show the controls); a server applies a text filter in the consumer project's connection page (CON-19);
+the failed state is reachable by the connection page's `?fail` switch. The other states (an empty result, out-of-order
+answers, duplicate row ids, an unknown sort key, all columns hidden, totals at the number limits) are not switches of
+the site (owner, 2026-12-15).
 
-- **Reason:** Every state and refusal must be reachable in a real browser.
+- **Reason:** The states and refusals the pages need must be reachable in a real browser.
 - **Priority:** must
 
 #### PRD-W3
