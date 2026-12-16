@@ -460,8 +460,9 @@ describe("SITEDOC-06: README's page links the five styling example pages", () =>
   it("links each, and each is a page of the build (otherwise: could not check)", () => {
     expect(index, "could not check: no docs/index.html").toContain("</body>");
     expect(unlinked(index)).toEqual([]);
-    for (const page of STYLING)
-      expect(existsSync(join(GALLERY, `${page}.html`)), page).toBe(true);
+    expect(
+      STYLING.filter((page) => !existsSync(join(GALLERY, `${page}.html`))),
+    ).toEqual([]);
   });
 
   it("finds a page whose link is removed", () => {
