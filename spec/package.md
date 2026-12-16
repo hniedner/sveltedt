@@ -3,8 +3,7 @@
 - **Name:** what a consumer gets: the packed package (the tarball of `@coding_doc/sveltedt`) and the consumer project
   in `consumer/`, a SvelteKit app with server rendering that takes SvelteDT from that tarball (CON-01) (PRD section
   5.3, PRD-W8).
-- **Status:** part 1 of the package spec. Later parts add their statements to this file; the trace at the end says
-  which requirements the statements so far cover.
+- **Status:** part 1 of the package spec. Later parts add their statements to this file; each statement's `Traces:` line names the requirements it covers.
 - **Scope:** part 1: the packed package's `exports`, what the tarball holds and its licence files (PRD-K2,
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). CON-07 states that the
@@ -1565,8 +1564,7 @@ a `- **Priority:**` line of must, should or later.
   item 12); a list kept by hand drifts as the PRD and the tests change, and this check catches a must that nobody
   tested and nobody listed. Stated limits: "named by a test" is a text match, so an id in a test file's comment counts;
   any mention of an id on the page counts, whatever the line says about it;
-  a must with one tested statement and an untested part passes without an entry, so those parts are listed by hand
-  (the coverage column of each spec's trace says what is "in part").
+  a must with one tested statement and an untested part passes without an entry, so those parts are listed by hand.
 - Layer: static check (the canary rows are its planted canaries; a missing document stops the test with an error).
 - Traces: PRD section 6.1, item 12 (no PRD requirement states the list).
 

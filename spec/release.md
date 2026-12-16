@@ -3,8 +3,7 @@
 - **Name:** the path from a merged pull request to a published package: the workflows, the repository files they
   depend on (`package.json`, the lockfile and package-manager settings, the Dependabot configuration), the release
   workflow and the release record.
-- **Status:** parts 1a and 1b of the release spec. Later parts add their statements to this file; the trace at the
-  end says which requirements the statements so far cover.
+- **Status:** parts 1a and 1b of the release spec. Later parts add their statements to this file; each statement's `Traces:` line names the requirements it covers.
 - **Scope:** part 1a: the supply-chain rules for the repository's files (PRD-S5); SUP-09 and SUP-10 extend two of
   them to the consumer project's own folder (`consumer/`, `spec/package.md`). Part 1b: the release workflow and the
   publishing path (PRD-S7), and the deploy of the public site from a release (REL-12, PRD-W10). The release record

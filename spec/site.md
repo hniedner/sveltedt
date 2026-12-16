@@ -2,8 +2,7 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 18 of the site spec. Later parts add their statements to this file; the trace at the end says
-  which requirements the statements so far cover.
+- **Status:** parts 1 to 18 of the site spec. Later parts add their statements to this file; each statement's `Traces:` line names the requirements it covers.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
   the canary page, no inline bootstrap, no violation on any page of the build). Part 3: the site server's start (SRV-05
@@ -999,8 +998,7 @@ once, MUST be answered with status 400 and an empty body.
 policy.
 - Examples (the test runs every row): B gives 200 with the policy; B with `length=0` gives 400 with the policy. Break
   that turns it red: the route answered before the header is set.
-- Reason: PRD-W4 asks for the policy on every response, and the PRD-W4 trace row promised the endpoint a statement of
-  its own.
+- Reason: PRD-W4 asks for the policy on every response, the endpoint's included.
 - Layer: HTTP.
 - Traces: PRD-W4.
 
