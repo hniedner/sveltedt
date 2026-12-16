@@ -2,7 +2,7 @@
 // violation and no axe violation, and every link of the release list opens a view that shows its text.
 import { expect, test } from "./fixture.ts";
 import { release } from "../src/release.ts";
-import { listOf, open } from "./csp.ts";
+import { expectNoPolicyBreak, open } from "./csp.ts";
 import { axeClean } from "./reads.ts";
 
 // @spec("NEW-03")
@@ -13,7 +13,7 @@ test("NEW-03: the new page raises no policy or axe violation", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "New in this release" }),
   ).toBeVisible();
-  expect(await listOf(page)).toEqual([]);
+  await expectNoPolicyBreak(page);
   const results = await axeClean(page, testInfo, undefined, "main");
   expect(results.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
 });

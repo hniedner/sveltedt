@@ -6,9 +6,8 @@ import { readFileSync } from "node:fs";
 import { expect, type Page, type TestInfo } from "./fixture.ts";
 import { channels, contrast } from "./colours.ts";
 import { luminance as relative } from "../../scripts/contrast.ts";
-import { listOf, open } from "./csp.ts";
-import { readOnce } from "./exempt.ts";
-import { axeClean, settled } from "./reads.ts";
+import { expectNoPolicyBreak, open } from "./csp.ts";
+import { axeClean } from "./reads.ts";
 
 // The styling guide's token-pair table (docs/styling.md, "Token pairs"; kept in step with it by hand): the row's
 // role, foreground, background ("page": what the table stands on, spec/site.md section 14), ratio
@@ -187,13 +186,6 @@ async function expectPairs(
   const cell = luminance(read.cell ?? "");
   if (scheme === "light") expect(cell).toBeGreaterThan(0.5);
   else expect(cell).toBeLessThan(0.1);
-}
-
-// The strict policy's violation list is empty once the page has settled: read once, since a poll would pass at its
-// first read and miss a violation that comes a frame later
-export async function expectNoPolicyBreak(page: Page): Promise<void> {
-  await settled(page);
-  await expect(readOnce(() => listOf(page))).resolves.toEqual([]);
 }
 
 export const lookPolicy = async (page: Page, path: string) => {

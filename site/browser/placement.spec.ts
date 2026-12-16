@@ -19,6 +19,9 @@ async function openAndMeasure(page: Page, column: string) {
     exact: true,
   });
   await expect(dialog).toBeVisible();
+  // Measured once its frames have run, as the re-layout row does: the dialog must be whole then, and a poll would
+  // excuse one that opens clipped and then moves
+  await settled(page);
   return measure(page, column);
 }
 
@@ -136,13 +139,16 @@ test.describe("FILT-69", () => {
         );
         expectWhole(found);
         // Only a box that scrolls keeps a scroll position set on it
-        expect(
-          await found.dialog.evaluate((element) => {
-            element.scrollTop = 50;
-            return element.scrollTop;
-          }),
-          "the dialog does not scroll",
-        ).toBeGreaterThan(0);
+        await expect
+          .poll(
+            () =>
+              found.dialog.evaluate((element) => {
+                element.scrollTop = 50;
+                return element.scrollTop;
+              }),
+            "the dialog does not scroll",
+          )
+          .toBeGreaterThan(0);
       });
 
       // A re-layout while the centred dialog is open, on a page scrolled down and sideways: the dialog stays where it was

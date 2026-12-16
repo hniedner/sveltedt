@@ -26,9 +26,11 @@ test("LIST-05, a page of 1000 rows shows all 1000 once they are added", async ({
   );
   // The rows come in parts (ROWS-02): wait until the last part is in
   await expect(body).toHaveCount(1000, { timeout: 30_000 });
-  expect(
-    await body.evaluateAll((rows) =>
-      rows.map((row) => row.querySelector("td")?.textContent?.trim() ?? ""),
-    ),
-  ).toEqual(FIRST_1000);
+  await expect
+    .poll(() =>
+      body.evaluateAll((rows) =>
+        rows.map((row) => row.querySelector("td")?.textContent?.trim() ?? ""),
+      ),
+    )
+    .toEqual(FIRST_1000);
 });
