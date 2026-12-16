@@ -2,7 +2,8 @@
 // site/filter-dialog.html. A dialog is counted by its role and name, never by whether it is visible: an empty popover
 // has no box.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { edgesShown, openBy, shiftTabKey, tabKey } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { edgesShown, openBy, settled, shiftTabKey, tabKey } from "./reads.ts";
 
 type DialogWindow = Window & {
   __calls: {
@@ -16,6 +17,9 @@ type DialogWindow = Window & {
 // What the page's application listener on `document` counted
 const escapes = (page: Page) =>
   page.evaluate(() => (window as unknown as DialogWindow).__calls.escapes);
+// Every `onfilters` record so far
+const onfilters = (page: Page) =>
+  page.evaluate(() => (window as unknown as DialogWindow).__calls.onfilters);
 // The open filter dialogs: a closed popover is not rendered, so it has no role in the tree
 const openDialogs = (page: Page) => page.getByRole("dialog");
 
@@ -213,7 +217,8 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
     ).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(openDialogs(page)).toHaveCount(0);
-    expect(await escapes(page)).toBe(0);
+    await settled(page);
+    await expect(readOnce(() => escapes(page))).resolves.toBe(0);
   });
   for (const row of rows)
     test(row.title, async ({ page, browserName }) => {
@@ -225,7 +230,9 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
       ).toHaveCount(row.open ? 1 : 0);
       await page.keyboard.press("Escape");
       await expect(openDialogs(page)).toHaveCount(0);
-      expect(await escapes(page)).toBe(row.counted);
+      await expect.poll(() => escapes(page)).toBe(row.counted);
+      await settled(page);
+      await expect(readOnce(() => escapes(page))).resolves.toBe(row.counted);
     });
 });
 
@@ -255,13 +262,16 @@ async function pressOutsideDialog(page: Page, target: Locator) {
       point.y > dialog.y + dialog.height,
     "the click point lies inside the dialog's box",
   ).toBe(true);
-  expect(
-    await target.evaluate((element, { x, y }) => {
-      const hit = document.elementFromPoint(x, y);
-      return hit !== null && element.contains(hit);
-    }, point),
-    "the dialog or something else covers the click point",
-  ).toBe(true);
+  await expect
+    .poll(
+      () =>
+        target.evaluate((element, { x, y }) => {
+          const hit = document.elementFromPoint(x, y);
+          return hit !== null && element.contains(hit);
+        }, point),
+      { message: "the dialog or something else covers the click point" },
+    )
+    .toBe(true);
   await target.click({ position });
 }
 
@@ -384,11 +394,7 @@ test.describe("FILT-35, closing a filter dialog emits nothing for text typed and
         "could not check: the dialog is open",
       ).toHaveCount(0);
       await page.clock.runFor(900);
-      expect(
-        await page.evaluate(
-          () => (window as unknown as DialogWindow).__calls.onfilters,
-        ),
-      ).toEqual([]);
+      await expect(readOnce(() => onfilters(page))).resolves.toEqual([]);
       await nameButton(page).click();
       await expect(page.getByLabel("Filter Name text")).toHaveValue("");
     });
@@ -512,11 +518,11 @@ test.describe("FILT-24, after a badge is pressed, focus moves to its column's fi
       await expect(
         page.getByRole("button", { name: /^Clear filter / }),
       ).toHaveCount(row.left);
-      expect(
-        await page.evaluate(
-          () => (window as unknown as DialogWindow).__calls.onfilters,
-        ),
-      ).toEqual([row.next]);
+      await expect.poll(() => onfilters(page)).toEqual([row.next]);
+      await settled(page);
+      await expect(readOnce(() => onfilters(page))).resolves.toEqual([
+        row.next,
+      ]);
     });
 });
 
@@ -547,15 +553,10 @@ test.describe("FILT-50, after the badge of a hidden column is pressed, focus mov
     );
     await expect(page.getByRole("row")).toHaveCount(2);
     // Two frames: a ResizeObserver delivers after the frame's animation callbacks; then one read, not a retry
-    await page.evaluate(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => done(null))),
-        ),
-    );
-    expect(await region.evaluate((element) => element.matches(":focus"))).toBe(
-      true,
-    );
+    await settled(page);
+    await expect(
+      readOnce(() => region.evaluate((element) => element.matches(":focus"))),
+    ).resolves.toBe(true);
     await page.keyboard.press(tabKey(browserName));
     await expect(statusButton(page)).toBeFocused();
     await expect(region).not.toHaveAttribute("tabindex");
