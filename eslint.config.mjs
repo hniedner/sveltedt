@@ -357,8 +357,6 @@ export const UNMIGRATED = {
   "site/browser/budget/local.spec.ts": 3,
   "site/browser/consumer.spec.ts": 58,
   "site/browser/csp.ts": 1,
-  "site/browser/filter-dialog-focus.spec.ts": 6,
-  "site/browser/filter-dialog.spec.ts": 38,
   "site/browser/first-answer.spec.ts": 3,
   "site/browser/focus-scroll.spec.ts": 2,
   "site/browser/header-gap.spec.ts": 1,

@@ -1488,7 +1488,13 @@ those Svelte adds for any component, and after unmount none on a media query lis
   it off and on, and unmount it: some list got a `change` listener, and after unmount every list holds none. With
   `ResizeObserver` replaced likewise, by one that reports when it observes, mount the table with Name `sticky`, turn
   Name's `sticky` off and on, and unmount it: while it is sticky, Name's header cell holds its offset, an observer having
-  reported; while it is not, the cell holds none; after unmount no observer observes.
+  reported; while it is not, the cell holds none; after unmount no observer observes. Then, with a text filter and the
+  column chooser, open both dialogs (the `beforetoggle` event a browser sends before it shows a popover), close them, open
+  them again and unmount: after each of the four steps the listeners added minus those removed are none, and every
+  listener added to `document` or `window` since the mount is Svelte's own delegated handler, whatever its event type
+  (the first measure alone counts a type Svelte delegates as Svelte's own). So the dialogs stay inside PRD-B19's
+  allowance of one passive outside-press listener while open (they close by the browser's own light dismiss, which needs
+  none).
 - Reason: a global listener outlives the component or fights the app's own handlers.
 - Layer: component.
 - Traces: PRD-B19.
@@ -1776,6 +1782,7 @@ the computed value that the literal table of its test states.
   | the search field | the same |
   | every element above | `font-family`, `font-size`, `line-height` and `color` equal those of its parent element |
   | each badge and the search field, with `--sdt-control-border` and another colour as `--sdt-control-muted` set on the root element | `border-*-color` is `--sdt-control-border`'s value |
+  | the progress indicator, on the `status 'loading'` page after 6000 ms | `position` is `absolute`, `margin-*` and `padding-*` are 0, the block-end border is 4 px solid in `CanvasText`, and its box is 4 px high (0.25em of the hosts' 16 px), as wide as the status line and at its foot; `block-size` is not listed, as Bootstrap's `border-box` computes 4 px where the none host computes 0 |
 
   "Cancel" is an item of the status line's flex box, and the badges, "Clear column filters", "Reset table" and "Try
   again" items of the root's (THEME-60), so their `display` computes to `block`; these, without "Cancel", also have
