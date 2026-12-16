@@ -4086,7 +4086,7 @@ for the code the examples below list.
 
 - Reason: consumers translate and reword without forking the component (PRD-I1, PRD-B25).
 - Layer: component.
-- Traces: PRD-I1, PRD-B25.
+- Traces: PRD-I1, PRD-I2, PRD-B25.
 
 **FILT-47** Every fixed word of the filter dialogs MUST come from a prop with an English default.
 - Examples (as FILT-33, for the words inside a filter dialog, which the simulated DOM cannot open):
