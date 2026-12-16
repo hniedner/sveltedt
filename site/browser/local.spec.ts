@@ -3,7 +3,8 @@
 // `@coding_doc/sveltedt/local`, with no data request.
 import { expect, test, type Page } from "./fixture.ts";
 import { expectNoPolicyBreak, open } from "./csp.ts";
-import { axeClean, openBy } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { axeClean, openBy, settled } from "./reads.ts";
 
 const names = (numbers: number[]) => numbers.map((n) => `Item ${n}`);
 const FIRST_PAGE = names([1, 8, 15, 22, 4, 11, 18, 25, 7, 14]);
@@ -267,7 +268,11 @@ test("LPAGE-07: the column chooser hides and shows Name, and the rows keep their
       "the summary comes before the table",
     )
     .toBe(true);
-  await expect.poll(rows).toEqual(before.map(([, ...rest]) => rest));
+  // The rows keep their order: a sort lost a frame after hiding must not pass, so read once after two frames
+  await settled(page);
+  await expect(readOnce(rows)).resolves.toEqual(
+    before.map(([, ...rest]) => rest),
+  );
   await toggleName();
   await expect(headers).toHaveCount(3);
   await expect(headers.nth(0)).toContainText("Name");

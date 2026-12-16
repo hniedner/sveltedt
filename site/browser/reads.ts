@@ -142,7 +142,7 @@ export async function expectRing(
     expect(focused.width).toBeGreaterThanOrEqual(1);
     expect(alphaOf(focused.color)).toBeGreaterThan(0);
     expect(focused).not.toEqual(unfocused);
-  }).toPass();
+  }).toPass({ timeout: 5_000 });
 }
 
 // No token of the package stylesheet has a value on any element of `scope` or inside it (.sdt unless named): the names
