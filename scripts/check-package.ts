@@ -20,9 +20,6 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { Linter } from "eslint";
-import svelte from "eslint-plugin-svelte";
-import ts from "typescript-eslint";
 import {
   childEnv,
   COLOUR,
@@ -124,62 +121,12 @@ function sameSheet(c: Contents, repo: Repo): Finding[] {
   return message ? [{ id: "THEME-04", message }] : [];
 }
 
-// PKG-13 (PRD-S1): the build's code, through the parser chain of eslint.config.mjs (eslint-plugin-svelte's parser, with
-// typescript-eslint's for <script lang="ts">); inline configuration is off, so a comment cannot switch a rule off
-const linter = new Linter({ configType: "flat" });
-const NO_EVAL: Linter.Config[] = [
-  ...svelte.configs.base,
-  {
-    files: ["**/*.svelte"],
-    languageOptions: { parserOptions: { parser: ts.parser } },
-  },
-  {
-    files: ["**/*.js", "**/*.svelte"],
-    // no-implied-eval reads only declared globals: the timers and the global objects it knows them through
-    languageOptions: {
-      globals: Object.fromEntries(
-        [
-          "setTimeout",
-          "setInterval",
-          "execScript",
-          "window",
-          "self",
-          "global",
-        ].map((g) => [g, "readonly"]),
-      ),
-    },
-    linterOptions: {
-      noInlineConfig: true,
-      reportUnusedDisableDirectives: "off",
-    },
-    rules: {
-      "no-eval": "error",
-      "no-implied-eval": "error",
-      "no-new-func": "error",
-    },
-  },
-];
-// The canaries lint the same file bytes again and again: each Buffer is linted once
-const linted = new WeakMap<Buffer, Linter.LintMessage[]>();
-
-/** PKG-13: no eval, new Function or string timer in the tarball's .js and .svelte files; a parse error is a finding. */
-function noEval(c: Contents): Finding[] {
-  return runnable(c).flatMap((path) => {
-    const bytes = c.get(path) ?? Buffer.alloc(0);
-    let messages = linted.get(bytes);
-    if (!messages) {
-      messages = linter.verify(bytes.toString(), NO_EVAL, path);
-      linted.set(bytes, messages);
-    }
-    // Errors only: a rule's report or a parse error, not the warning that a disable comment has no effect
-    return messages
-      .filter((m) => m.severity === 2)
-      .map((m) => ({
-        id: "PKG-13",
-        message: `${path}:${m.line} ${m.ruleId ?? m.message}`,
-      }));
-  });
-}
+// PKG-13 (PRD-S1) loads ESLint and its parsers. The release build (PACKAGE_KEEP_DIR) skips it: the tag commit's gate
+// ran it on the same build, and the job whose tarball is published loads nothing beyond what makes the tarball
+export const RELEASE_BUILD = Boolean(process.env.PACKAGE_KEEP_DIR);
+const lint = RELEASE_BUILD ? undefined : await import("./package-lint.ts");
+const noEval = (c: Contents): Finding[] =>
+  lint ? lint.noEval(c, runnable(c)) : [];
 
 const shown = (v: unknown): string =>
   v === undefined ? "absent" : JSON.stringify(v);
@@ -477,6 +424,45 @@ const withExport = (c: Contents, subpath: string, value: unknown): Contents => {
   return put(c, "package.json", JSON.stringify({ ...m, exports: e }));
 };
 
+// PKG-13's rows, run only where its scan is loaded (not in the release build)
+const PKG13_CANARIES: Canary[] = [
+  ...[
+    ["dist/index.js", 'eval("1");', "eval"],
+    ["dist/index.js", 'new Function("return 1");', "new Function"],
+    ["dist/index.js", 'window.setTimeout("f()", 1);', "a string timer"],
+    ["dist/view.svelte.js", 'eval("1");', "eval"],
+    ["dist/A.svelte", '<p>{eval("1")}</p>', "eval in the markup"],
+    [
+      "dist/A.svelte",
+      '<script lang="ts">setTimeout("f()", 1 as number);</script>',
+      "a string timer",
+    ],
+  ].map(([path, code, row]): Canary => ({
+    id: "PKG-13",
+    row: `${row} in ${path}`,
+    plant: (c) => put(c, path, code),
+    found: true,
+  })),
+  // A parse error is a PKG-13 finding too, so these rows are what prove each parser reads its files
+  ...[
+    ["dist/index.js", "setTimeout(() => {}, 1);", "a .js file"],
+    [
+      "dist/A.svelte",
+      "<script>setTimeout(() => {}, 1);</script>",
+      "a .svelte file",
+    ],
+    [
+      "dist/A.svelte",
+      '<script lang="ts">setTimeout(() => {}, 1 as number);</script>',
+      'a <script lang="ts">',
+    ],
+  ].map(([path, code, row]): Canary => ({
+    id: "PKG-13",
+    row: `a function timer in ${row}`,
+    plant: (c) => put(c, path, code),
+    found: false,
+  })),
+];
 export const CANARIES: Canary[] = [
   ...[false, ["**/*.css"], ["./dist/styles.css"], true].map(
     (value): Canary => ({
@@ -644,31 +630,7 @@ export const CANARIES: Canary[] = [
     plant: (c) => put(c, STYLESHEET, `${c.get(STYLESHEET)?.toString() ?? ""} `),
     found: true,
   },
-  ...[
-    ["dist/index.js", 'eval("1");', "eval"],
-    ["dist/index.js", 'new Function("return 1");', "new Function"],
-    [
-      "dist/A.svelte",
-      '<script lang="ts">setTimeout("f()", 1 as number);</script>',
-      "a string timer",
-    ],
-  ].map(([path, code, row]): Canary => ({
-    id: "PKG-13",
-    row: `${row} in ${path}`,
-    plant: (c) => put(c, path, code),
-    found: true,
-  })),
-  {
-    id: "PKG-13",
-    row: "a function timer in a .svelte file",
-    plant: (c) =>
-      put(
-        c,
-        "dist/A.svelte",
-        '<script lang="ts">setTimeout(() => {}, 1 as number);</script>',
-      ),
-    found: false,
-  },
+  ...(RELEASE_BUILD ? [] : PKG13_CANARIES),
   {
     id: "PKG-03",
     row: "dist/index.js, dist/DataTable.svelte, dist/DataTable.svelte.d.ts, dist/styles.css",
@@ -892,7 +854,7 @@ export function check(root: string): Result {
     if (keep) cpSync(made.tgz, join(keep, basename(made.tgz)));
     return result(
       PASS,
-      `${v.summary}; node imports ./query; publint reports nothing`,
+      `${v.summary}; node imports ./query; publint reports nothing${RELEASE_BUILD ? "; PKG-13 skipped in the release build: the tag's gate ran it" : ""}`,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -1627,8 +1627,8 @@ table.
 
 **THEME-04** The package MUST ship exactly one stylesheet, which holds no `@layer` and no `@import` rule, and no
 `.svelte` file of the component may hold a `<style>` block.
-- Examples (the first row is the real source; every other row is a canary planted in a copy of it, which must be
-  found):
+- Examples (the first row is the real source; every other row is a canary planted in a copy of it, the last in a copy
+  of the tarball's contents, which must be found):
 
   | Source | Result |
   |---|---|
@@ -1638,10 +1638,12 @@ table.
   | `@layer sdt { .sdt-x { color: inherit } }` in the stylesheet | finding: a layer |
   | `@import "./more.css";` in the stylesheet | finding: an import |
   | `<style>.x { color: inherit }</style>` at the top level of a `.svelte` file under `src/lib` | finding: a style block |
+  | a tarball whose `dist/styles.css` differs from `src/lib/styles.css` by one byte | finding: other bytes |
 
   The same holds for the tarball (PRD-K2): exactly one `.css` file, the target of the `./styles.css` export (PKG-01 of
-  `spec/package.md`), with the bytes of `src/lib/styles.css`, so every scan of the source stylesheet holds for it; a
-  tarball whose `dist/styles.css` differs by one byte, or has none, is a finding. An added `<style>` element is FOOT-04's.
+  `spec/package.md`), with the bytes of `src/lib/styles.css`, so every scan of the source stylesheet holds for it (the
+  tarball half of THEME-01 and THEME-02 rests on this); a tarball with no `dist/styles.css` is a finding too. An added
+  `<style>` element is FOOT-04's.
 - Reason: PRD-T3 asks for one static, unlayered file: an unlayered file held under Bootstrap 5.3's unlayered reboot
   where a layered copy failed (MEASURED 2026-11-18, PRD-T3), the application chooses the layer when it imports the
   file, and an `@import` would make the consumer's bundler fetch a second file (INFERRED); a `<style>` block is

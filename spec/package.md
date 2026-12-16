@@ -330,8 +330,9 @@ package, resolved inside the packed package, and answer with it.
 - Layer: pack.
 - Traces: PRD-K2.
 
-**PKG-13** No `.js` or `.svelte` file in the tarball MUST call `eval`, `new Function`, or `setTimeout` or
-`setInterval` with a string, as ESLint's `no-eval`, `no-new-func` and `no-implied-eval` find them.
+**PKG-13** No `.js` or `.svelte` file in the tarball MUST call `eval`, `new Function`, or `setTimeout`,
+`setInterval` or `execScript` with a string, directly or through `window`, `self`, `global` or `globalThis`, as
+ESLint's `no-eval`, `no-new-func` and `no-implied-eval` find them.
 - Examples (the first row is the real tarball; the others are canaries planted in a copy of its contents):
 
   | File in the tarball | Result |
@@ -339,12 +340,22 @@ package, resolved inside the packed package, and answer with it.
   | the real tarball | passes |
   | `eval("1");` as `dist/index.js` | finding |
   | `new Function("return 1");` as `dist/index.js` | finding |
+  | `window.setTimeout("f()", 1);` as `dist/index.js` | finding |
+  | `eval("1");` as `dist/view.svelte.js` | finding |
+  | `<p>{eval("1")}</p>` as `dist/A.svelte` | finding |
   | `<script lang="ts">setTimeout("f()", 1 as number);</script>` as `dist/A.svelte` | finding |
+  | `setTimeout(() => {}, 1);` as `dist/index.js` | passes |
+  | `<script>setTimeout(() => {}, 1);</script>` as `dist/A.svelte` | passes |
   | `<script lang="ts">setTimeout(() => {}, 1 as number);</script>` as `dist/A.svelte` | passes |
 
-  A `.svelte` file is read through the parsers of the repository's ESLint configuration, with TypeScript in a
-  `<script lang="ts">`; a file that cannot be parsed is a finding, and an `eslint-disable` comment in the tarball
-  switches no rule off. A call reached through a variable (`const e = eval; e(s)`) is left to review, as in the source.
+  A `.svelte` file, its markup included, is read with the parser packages the repository's ESLint configuration uses
+  (eslint-plugin-svelte's, with typescript-eslint's in a `<script lang="ts">`). A file that cannot be parsed is a
+  finding, so the three rows that pass are what show each parser reads its files. An `eslint-disable` comment in the
+  tarball switches no rule off, as a line, block or HTML comment. Left to review: a constructor or timer reached
+  through a variable (`const F = Function; new F(s)`, `const t = setTimeout; t(s)`) and a string timer whose first
+  argument is a variable holding the string, which the source's typed lint finds and these untyped rules do not.
+  The gate's package step runs it; the release build skips it, as its output says, since the tag commit's gate ran
+  it on the same build and the job whose tarball is published loads no ESLint package.
 - Reason: PRD-S1 asks that the build holds none of them: the strict policy has no `'unsafe-eval'`, so each would throw
   in an application that keeps it. The source lint holds the source; this holds what the package manager installs.
 - Layer: pack.
