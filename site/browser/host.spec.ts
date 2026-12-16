@@ -551,19 +551,20 @@ test.describe("THEME-51", () => {
       );
       // Its box is the 4 px rule across the status line's whole width, whatever box-sizing the host sets
       // (layout sizes: the bar's own animation scales it from 0 by a transform, which a bounding box would include)
-      const boxes = await bar.evaluate((element) => ({
-        height: (element as HTMLElement).offsetHeight,
-        width: (element as HTMLElement).offsetWidth,
-        line: (element.parentElement as HTMLElement).offsetWidth,
-        // The bar's lower edge against the status line's padding box: it sits at the foot
-        foot:
-          (element as HTMLElement).offsetTop +
-          (element as HTMLElement).offsetHeight -
-          (element.parentElement as HTMLElement).clientHeight,
-      }));
-      expect(boxes.height).toBe(4);
-      expect(boxes.width).toBe(boxes.line);
-      expect(boxes.foot).toBe(0);
+      await expect
+        .poll(() =>
+          bar.evaluate((element) => {
+            const own = element as HTMLElement;
+            const line = element.parentElement as HTMLElement;
+            return {
+              height: own.offsetHeight,
+              fullWidth: own.offsetWidth === line.offsetWidth,
+              // The bar's lower edge against the status line's padding box: it sits at the foot
+              foot: own.offsetTop + own.offsetHeight - line.clientHeight,
+            };
+          }),
+        )
+        .toEqual({ height: 4, fullWidth: true, foot: 0 });
     });
   }
 });
