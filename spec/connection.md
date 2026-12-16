@@ -3,7 +3,8 @@
 - **Name:** `createConnection`, the connection helper of SvelteDT (`@coding_doc/sveltedt/connection`, PKG-01 of
   `spec/package.md`), which connects `DataTable` and `Pagination` to a server that speaks the DataTables
   server-side protocol (PRD-B20).
-- **Status:** parts 1 to 4 of the helper's spec. Later parts add their statements to this file; each statement's `Traces:` line names the requirements it covers.
+- **Status:** parts 1 to 4 of the helper's spec. Later parts add their statements to this file; each statement's
+  `Traces:` line names the requirements it covers.
 - **Scope:** part 1: the request the helper sends (its keys, its three forms, the query's sort, filters, search,
   offset and limit, `draw`), the return to the first page and "Reset table", the answer it maps and the answers it
   refuses, `onerror`, dropping a superseded answer, aborting a superseded or unmounted request, `busy` and `loading`,

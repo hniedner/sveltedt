@@ -3,7 +3,8 @@
 - **Name:** what a consumer gets: the packed package (the tarball of `@coding_doc/sveltedt`) and the consumer project
   in `consumer/`, a SvelteKit app with server rendering that takes SvelteDT from that tarball (CON-01) (PRD section
   5.3, PRD-W8).
-- **Status:** part 1 of the package spec. Later parts add their statements to this file; each statement's `Traces:` line names the requirements it covers.
+- **Status:** part 1 of the package spec. Later parts add their statements to this file; each statement's `Traces:` line
+  names the requirements it covers.
 - **Scope:** part 1: the packed package's `exports`, what the tarball holds and its licence files (PRD-K2,
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). CON-07 states that the

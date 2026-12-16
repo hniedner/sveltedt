@@ -3,9 +3,9 @@
 - **Name:** the local data source of SvelteDT (PRD-B21): a pure query function, `createLocalQuery`, and its reactive
   wrapper, `createLocalSource`. It sorts, filters, searches and pages rows the application holds, in the browser, on
   a Node server and in tests.
-- **Status:** parts 1 to 7 of the source's spec: the query function's shape, its page and its refusals; the order;
-  the filters and the global search; what a later query reuses; the reactive wrapper; its time budgets; its memory.
-  Later parts add their statements to this file; each statement's `Traces:` line names the requirements it covers.
+- **Status:** parts 1 to 7 of the source's spec: the query function's shape, its page and its refusals; the order; the
+  filters and the global search; what a later query reuses; the reactive wrapper; its time budgets; its memory. Later
+  parts add their statements to this file; each statement's `Traces:` line names the requirements it covers.
 - **Scope:** part 1: the options and the query the function reads, the page it returns, a bad query, bad options,
   and a sort or filter on a column the map lacks. Part 2: the order of the rows, by each value's type, a collator for
   the given locale and the column map's `value`, `type` and `sortValue`. Part 3: the text and categorical filters,
