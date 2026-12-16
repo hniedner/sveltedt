@@ -363,7 +363,6 @@ describe.each([false, true])(
   },
 );
 
-// @spec("STK-03")
 // @spec("STK-19")
 it("STK-19 in jsdom: with the box and details columns and a footer, Name sticky, those three cells stick in every row", () => {
   const { container } = render(FooterTable, {
