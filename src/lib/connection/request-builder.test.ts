@@ -341,6 +341,14 @@ describe("CONN-59", () => {
     },
   );
 
+  it("lets a refusal's name be assigned and deleted, as a plain Error's: deleted, it reads Error", () => {
+    const error = thrownBy(null);
+    error.name = "Other";
+    expect(error.name).toBe("Other");
+    expect(Reflect.deleteProperty(error, "name")).toBe(true);
+    expect(error.name).toBe("Error");
+  });
+
   // LOCAL-64's list: both copies of the guard must decide alike
   it.each([
     ["null", null, false],
