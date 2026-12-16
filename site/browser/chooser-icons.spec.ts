@@ -17,7 +17,8 @@ import {
   MUTED,
   setMutedAndBorder,
 } from "./colours.ts";
-import { tabKey } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { settled as frames, tabKey } from "./reads.ts";
 
 const SEVEN = [
   "Move earlier",
@@ -342,15 +343,19 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
     await outside(page);
     const grey = await computed(page, "GrayText");
     await expect.poll(async () => (await styleOf(earlier)).color).toBe(grey);
+    // Move earlier Code's GrayText shows the forced colours applied; the rest is read once, two frames later, so a
+    // late change would be there too (a poll would pass at its first read)
     const later = await lineButton(page, "Move later Code");
-    await expect.poll(async () => (await styleOf(later)).color).not.toBe(grey);
+    await frames(page);
+    await expect(
+      readOnce(async () => (await styleOf(later)).color),
+    ).resolves.not.toBe(grey);
     for (const words of SEVEN) {
       const button = await lineButton(page, `${words} Code`);
-      await expect
-        .poll(async () => (await styleOf(button)).border, {
-          message: `${words} Code has a transparent border`,
-        })
-        .not.toContain(TRANSPARENT);
+      await expect(
+        readOnce(async () => (await styleOf(button)).border),
+        `${words} Code has a transparent border`,
+      ).resolves.not.toContain(TRANSPARENT);
     }
   });
 

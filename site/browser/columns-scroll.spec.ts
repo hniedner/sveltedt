@@ -395,6 +395,7 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     const drag = await beginDrag(page, gripOf(page, "Date"));
     await holdIn(page, drag, "region", "left", after);
     await expectReaches(page, "region", 0);
+    await frames(page);
     await expect(
       readOnce(() =>
         page.evaluate(

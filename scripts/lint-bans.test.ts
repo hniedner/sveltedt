@@ -1353,6 +1353,7 @@ test("GATE-14: pressDisabled, waitForLateEffect and readOnce are used only by th
   // Each count is the lines naming a helper: the import and each call
   assert.deepEqual(uses.sort(), [
     "site/browser/chooser-drag.spec.ts:9",
+    "site/browser/chooser-icons.spec.ts:3",
     "site/browser/columns-grip.spec.ts:6",
     "site/browser/columns-marks.spec.ts:7",
     "site/browser/columns-order.spec.ts:9",
