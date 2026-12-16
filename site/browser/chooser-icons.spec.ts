@@ -14,11 +14,12 @@ import {
   BORDER,
   computed,
   contrast,
+  EDGE,
   MUTED,
   setMutedAndBorder,
 } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
-import { settled as frames, tabKey } from "./reads.ts";
+import { canHover, settled as frames, tabKey } from "./reads.ts";
 
 const SEVEN = [
   "Move earlier",
@@ -30,8 +31,6 @@ const SEVEN = [
   "Wider",
 ] as const;
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
-// COL-13's muted colour: the control border's fallback (PRD-T17)
-const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
 
 // The page with the chooser open and Code's line open, the pointer outside the dialog and focus on the dialog
 async function start(page: Page, scheme?: string) {
@@ -76,8 +75,6 @@ const expectOver = (button: Locator) =>
       message: "could not check: the pointer is not over the button",
     })
     .toBe(true);
-const canHover = (page: Page) =>
-  page.evaluate(() => matchMedia("(hover: hover)").matches);
 
 // A button's colour, its four border colours, and its own and its glyph's opacity, as the page computes them
 const styleOf = (button: Locator) =>

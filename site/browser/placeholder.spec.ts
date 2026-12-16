@@ -5,7 +5,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
-import { computed, contrast, MUTED, setMutedAndBorder } from "./colours.ts";
+import {
+  computed,
+  contrast,
+  EDGE,
+  MUTED,
+  setMutedAndBorder,
+} from "./colours.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const sets = exampleSets(readFileSync(join(ROOT, TOKEN_SET), "utf8"));
@@ -16,8 +22,6 @@ const value = (name: string, set: "light" | "dark"): string => {
   return found;
 };
 
-// The control border's fallback, as SORT-29 computes it
-const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
 const WORDS = "Name or id";
 const HOSTS = ["/host-none.html", "/host-bootstrap.html"];
 const SCHEMES = ["light", "dark"] as const;
