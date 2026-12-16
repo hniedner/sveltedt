@@ -160,10 +160,14 @@ const stateFault = <Row>(
   rowSelectionFault(input) ??
   detailFault(input);
 
+// Whether a list has a hole (`[, 'a']`, plain JavaScript): `filter` skips holes, so it keeps fewer entries
+const holed = (list: readonly unknown[]): boolean =>
+  list.filter(() => true).length !== list.length;
+
 // COL-25: the column state given and not an object, `hidden` not a list or holding a hole, `order` given and not a
-// list, `widths` given and not an object: a wrong shape (a hole, which `filter` skips, names nothing, and a chooser
-// press would pass it back as undefined). Null is no state, no order and no widths; content that no longer fits the columns
-// (an id that names no column, one named twice, every column hidden) is no fault, the table normalises it
+// list, `widths` given and not an object: a wrong shape (a hole in `hidden` names nothing, and a chooser press would
+// pass it back as undefined). Null is no state, no order and no widths; content that no longer fits the columns (an
+// id that names no column, one named twice, every column hidden) is no fault, the table normalises it
 function columnStateFault(columnState: unknown): TableFault | null {
   if (!given(columnState)) return null;
   const state = isObject(columnState) ? columnState : {};
@@ -172,10 +176,7 @@ function columnStateFault(columnState: unknown): TableFault | null {
     [
       "columnStateInvalid",
       () =>
-        !isObject(columnState) ||
-        !isList(hidden) ||
-        (hidden as unknown[]).filter(() => true).length !==
-          (hidden as unknown[]).length,
+        !isObject(columnState) || !isList(hidden) || holed(hidden as unknown[]),
     ],
     ["columnStateInvalid", () => given(order) && !isList(order)],
     ["columnStateInvalid", () => given(widths) && !isObject(widths)],
@@ -475,8 +476,8 @@ function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
   // Not null here; a filter that is no object has no kind, and is refused with the kinds that are none of the two
   const { kind, emptyOption, options } = filter as Record<string, unknown>;
   if (kind === "text") return emptyOption === true;
-  // Array.from reads a hole, which `some` and `map` skip, as undefined: no option, as null is. A non-list reads as none,
-  // refused by its own row before any row reads `given`
+  // Array.from reads a hole, which `some` and `map` skip, as undefined: no option, as null is. A non-list reads as
+  // none, refused by its own row before any row reads `given`
   const given = (isList(options) ? Array.from(options as unknown[]) : []) as {
     value: unknown;
     label: unknown;
