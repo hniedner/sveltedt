@@ -1,6 +1,7 @@
 // The slow page's reads that the site's slow-load tests and the consumer's A11Y-28 row at the peer floor share
 // (CON-49 of spec/package.md): both pages take the consumer's next props through window.__table.
 import { expect, type Locator, type Page } from "@playwright/test";
+import { readOnce } from "./exempt.ts";
 
 export type SlowWindow = Window & {
   __calls: { cancel: number; retry: number };
@@ -59,10 +60,9 @@ export async function scrollPast(page: Page): Promise<void> {
     const box = document.querySelector("table")?.getBoundingClientRect();
     window.scrollTo(0, window.scrollY + (box?.bottom ?? 0) + 10);
   });
-  const bottom = await table(page).evaluate(
-    (el) => el.getBoundingClientRect().bottom,
-  );
-  expect(bottom).toBeLessThan(0);
+  await expect
+    .poll(() => table(page).evaluate((el) => el.getBoundingClientRect().bottom))
+    .toBeLessThan(0);
 }
 
 // The state a row names, drawn
@@ -116,9 +116,9 @@ export async function cancelGoes(
   await expect(table(page)).toBeFocused();
   // With `stickyHeader`, a focus STK-08's focus scroll would judge, so only its exemption holds the table still
   if ((props as { stickyHeader?: boolean }).stickyHeader === true)
-    expect(
-      await table(page).evaluate((el) => el.matches(":focus-visible")),
-    ).toBe(true);
+    await expect
+      .poll(() => table(page).evaluate((el) => el.matches(":focus-visible")))
+      .toBe(true);
   await page.clock.runFor(50);
-  expect(await scrolls(page)).toEqual(before);
+  await expect(readOnce(() => scrolls(page))).resolves.toEqual(before);
 }
