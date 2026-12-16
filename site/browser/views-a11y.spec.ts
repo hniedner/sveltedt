@@ -5,8 +5,9 @@
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { clipping, type Clipping } from "./clipping.ts";
 import { more, pressMore } from "./columns-page.ts";
+import { readOnce } from "./exempt.ts";
 import { expectSpacing } from "./spacing.ts";
-import { pressLabel, tabKey } from "./reads.ts";
+import { pressLabel, settled, tabKey } from "./reads.ts";
 import { walk, type Each } from "./tab-walk.ts";
 import { compact, compactOn, SETS } from "./view-checks.ts";
 import { openPaused } from "./forced.ts";
@@ -75,10 +76,9 @@ async function openByKey(page: Page, name: (typeof DIALOGS)[number]) {
 }
 
 // Each shown target's name and size inside `scope`, a box's from the label that wraps it (its target); a box with no
-// such label, or whose label the pointer does not hit at its centre once scrolled into view, is listed at size 0.
-// Could not check when no target is shown
-async function sizes(scope: Locator) {
-  const found = await scope.evaluate((root, selector) => {
+// such label, or whose label the pointer does not hit at its centre once scrolled into view, is listed at size 0
+const sizes = (scope: Locator) =>
+  scope.evaluate((root, selector) => {
     const hit = (label: Element): boolean => {
       label.scrollIntoView({ block: "center", inline: "center" });
       const rect = label.getBoundingClientRect();
@@ -112,12 +112,18 @@ async function sizes(scope: Locator) {
         };
       });
   }, TARGETS);
-  expect(found.length, "could not check: no target shown").toBeGreaterThan(0);
-  return found;
-}
 
-const small = (found: Awaited<ReturnType<typeof sizes>>) =>
-  found.filter(({ width, height }) => width < 24 || height < 24);
+// Targets are shown (could not check otherwise) and none is under 24 by 24: polled until the layout gives that
+const expectNoSmall = (scope: Locator) =>
+  expect
+    .poll(async () => {
+      const found = await sizes(scope);
+      return {
+        shown: found.length > 0,
+        small: found.filter(({ width, height }) => width < 24 || height < 24),
+      };
+    })
+    .toEqual({ shown: true, small: [] });
 
 // @spec("A11Y-39")
 test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while it is shown", () => {
@@ -126,14 +132,14 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
 
     test("no dialog open", async ({ page }) => {
       await start(page);
-      expect(small(await sizes(page.locator(".sdt")))).toEqual([]);
+      await expectNoSmall(page.locator(".sdt"));
     });
 
     for (const name of DIALOGS)
       test(`the dialog of "${name}" open: its controls`, async ({ page }) => {
         await start(page);
         const dialog = await openDialog(page, name);
-        expect(small(await sizes(dialog))).toEqual([]);
+        await expectNoSmall(dialog);
       });
 
     // The chooser's line holds more buttons (COL-41)
@@ -141,7 +147,7 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
       page,
     }) => {
       await start(page);
-      expect(small(await sizes(await codeLine(page)))).toEqual([]);
+      await expectNoSmall(await codeLine(page));
     });
 
     // A box's target is its label: a press in the label's corner, away from the box, toggles it
@@ -202,6 +208,11 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
             };
           });
         const unfocused = await own();
+        // The label drew nothing: read once, after the frames in which a hover, focus or checked style would show
+        const drawsNothing = async (message: string) => {
+          await settled(page);
+          await expect(readOnce(own), message).resolves.toEqual(unfocused);
+        };
         expect(unfocused).toMatchObject({
           background: "rgba(0, 0, 0, 0) none",
           border: "0px",
@@ -210,19 +221,21 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
           opacity: "1",
         });
         await label.hover();
-        expect(await own(), `${name}, under the pointer`).toEqual(unfocused);
+        await drawsNothing(`${name}, under the pointer`);
         await page.mouse.move(0, 0);
         await page.locator("h1").click();
         await page.keyboard.press(tabKey(browserName));
         await box.focus();
-        expect(
-          await box.evaluate((element) => element.matches(":focus-visible")),
-          "could not check: the box is not focused by keyboard",
-        ).toBe(true);
-        expect(await own(), `${name}, focused`).toEqual(unfocused);
+        await expect
+          .poll(
+            () => box.evaluate((element) => element.matches(":focus-visible")),
+            { message: "could not check: the box is not focused by keyboard" },
+          )
+          .toBe(true);
+        await drawsNothing(`${name}, focused`);
         await page.locator("h1").click();
         await box.check();
-        expect(await own(), `${name}, checked`).toEqual(unfocused);
+        await drawsNothing(`${name}, checked`);
         await box.uncheck();
       }
       const geometry = await page.evaluate((labels) => {
@@ -303,10 +316,10 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
       name: "Select row Beta",
       exact: true,
     });
-    expect(
-      await box.evaluate((element) => getComputedStyle(element).lineHeight),
-      "could not check: the line is not 20 px",
-    ).toBe("20px");
+    await expect(box, "could not check: the line is not 20 px").toHaveCSS(
+      "line-height",
+      "20px",
+    );
     const read = () =>
       page.evaluate(() => ({
         box:
@@ -347,7 +360,11 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
       page.getByRole("checkbox", { name: "Select r8", exact: true }),
       true,
     );
-    expect(await page.evaluate(() => getSelection()?.toString())).toBe("");
+    // Read once, after the frames in which a selection would be drawn: a poll would pass on the empty start
+    await settled(page);
+    await expect(
+      readOnce(() => page.evaluate(() => getSelection()?.toString())),
+    ).resolves.toBe("");
   });
 
   test.describe("the 320 view", () => {
@@ -355,7 +372,7 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
 
     test("no dialog open", async ({ page }) => {
       await start(page);
-      expect(small(await sizes(page.locator(".sdt")))).toEqual([]);
+      await expectNoSmall(page.locator(".sdt"));
     });
   });
 });
@@ -372,9 +389,8 @@ test.describe("A11Y-45: every control but the region shows a visible focus indic
   }) => {
     await start(page);
     await page.locator("h1").click();
-    expect(await walk(page, page.locator("main"), tabKey(browserName))).toEqual(
-      { failures: [], missed: [] },
-    );
+    const found = await walk(page, page.locator("main"), tabKey(browserName));
+    expect(found).toEqual({ failures: [], missed: [] });
   });
 
   // The walk's list of controls to reach holds the selected row's box and details button
@@ -387,9 +403,8 @@ test.describe("A11Y-45: every control but the region shows a visible focus indic
     await box.check();
     await expect(box).toBeChecked();
     await page.locator("h1").click();
-    expect(await walk(page, page.locator("main"), tabKey(browserName))).toEqual(
-      { failures: [], missed: [] },
-    );
+    const found = await walk(page, page.locator("main"), tabKey(browserName));
+    expect(found).toEqual({ failures: [], missed: [] });
     await expect(box).toBeChecked();
   });
 
@@ -400,10 +415,8 @@ test.describe("A11Y-45: every control but the region shows a visible focus indic
     }) => {
       await start(page);
       const dialog = await openByKey(page, name);
-      expect(await walk(page, dialog, tabKey(browserName))).toEqual({
-        failures: [],
-        missed: [],
-      });
+      const found = await walk(page, dialog, tabKey(browserName));
+      expect(found).toEqual({ failures: [], missed: [] });
     });
 });
 
@@ -496,12 +509,15 @@ test.describe("A11Y-40: in the zoom view the clipping check passes", () => {
 
 // The table scrolls sideways inside the region, which WCAG 1.4.10 exempts; what surrounds it must not
 async function scrollsSideways(page: Page): Promise<void> {
-  expect(
-    await page
-      .locator(".sdt-region")
-      .evaluate((region) => region.scrollWidth > region.clientWidth),
-    "could not check: the table fits the 320 view",
-  ).toBe(true);
+  await expect
+    .poll(
+      () =>
+        page
+          .locator(".sdt-region")
+          .evaluate((region) => region.scrollWidth > region.clientWidth),
+      { message: "could not check: the table fits the 320 view" },
+    )
+    .toBe(true);
 }
 
 // @spec("A11Y-41")
@@ -605,13 +621,11 @@ test.describe("THEME-22: in the compact view every pointer target is at least 24
           await start(page, `?${compact(tokens)}`);
           await compactOn(page, tokens);
           await test.step("no dialog", async () => {
-            expect(small(await sizes(page.locator(".sdt")))).toEqual([]);
+            await expectNoSmall(page.locator(".sdt"));
           });
           for (const name of open)
             await test.step(`${name}: its controls`, async () => {
-              expect(small(await sizes(await openState(page, name)))).toEqual(
-                [],
-              );
+              await expectNoSmall(await openState(page, name));
               await closeDialog(page);
             });
         });
@@ -700,10 +714,11 @@ test.describe("THEME-43: in the compact view every control but the region shows 
           const row = await pointed.evaluateHandle(
             (element) => element.closest("tr") as Element,
           );
-          expect(
-            await row.evaluate((element) => element.matches(":hover")),
-            "could not check: the pointer is not over the row",
-          ).toBe(true);
+          await expect
+            .poll(() => row.evaluate((element) => element.matches(":hover")), {
+              message: "could not check: the pointer is not over the row",
+            })
+            .toBe(true);
           // Each control of the pointed row is focused with the row under the pointer (Tab scrolls; the pointer stays)
           let hovered = 0;
           const each: Each = async (name, element) => {
@@ -720,11 +735,13 @@ test.describe("THEME-43: in the compact view every control but the region shows 
             hovered += 1;
             return [];
           };
-          expect(
-            await walk(page, page.locator("main"), tabKey(browserName), {
-              each,
-            }),
-          ).toEqual({ failures: [], missed: [] });
+          const found = await walk(
+            page,
+            page.locator("main"),
+            tabKey(browserName),
+            { each },
+          );
+          expect(found).toEqual({ failures: [], missed: [] });
           expect(
             hovered,
             "could not check: no control of the row was focused under the pointer",
@@ -733,10 +750,8 @@ test.describe("THEME-43: in the compact view every control but the region shows 
       for (const name of DIALOGS)
         await test.step(`the dialog of "${name}" open`, async () => {
           const dialog = await openByKey(page, name);
-          expect(await walk(page, dialog, tabKey(browserName))).toEqual({
-            failures: [],
-            missed: [],
-          });
+          const found = await walk(page, dialog, tabKey(browserName));
+          expect(found).toEqual({ failures: [], missed: [] });
           await closeDialog(page);
         });
     });
