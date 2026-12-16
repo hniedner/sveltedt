@@ -466,7 +466,11 @@ function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
   // Not null here; a filter that is no object has no kind, and is refused with the kinds that are none of the two
   const { kind, emptyOption, options } = filter as Record<string, unknown>;
   if (kind === "text") return emptyOption === true;
-  const given = options as { value: unknown; label: unknown }[];
+  // Array.from reads a hole, which `some` and `map` skip, as undefined: no option, as null is
+  const given = (isList(options) ? Array.from(options as unknown[]) : []) as {
+    value: unknown;
+    label: unknown;
+  }[];
   return [
     // Neither a text nor a categorical filter
     () => kind !== "categorical",

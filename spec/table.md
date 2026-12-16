@@ -4015,7 +4015,7 @@ for the code the examples below list.
   |---|---|---|
   | a column's `filter` has a `kind` other than `'text'` and `'categorical'` | `filterInvalid` | "A column filter is not valid: columns[i]." |
   | a categorical filter's `options` is not a list (the text "active", `''`, left out) | `filterInvalid` | "A column filter is not valid: columns[i]." |
-  | an option's value or label in `options` is empty (the option of FILT-53 is not in `options`) | `filterInvalid` | "A column filter is not valid: columns[i]." |
+  | an option in `options` is not an object (`null`, a hole in the list), or its value or label is empty (the option of FILT-53 is not in `options`) | `filterInvalid` | "A column filter is not valid: columns[i]." |
   | a categorical filter's `emptyOption` is `'yes'` or `1`, or a text filter's is `true` (`undefined` and `null` are not given) | `filterInvalid` | "A column filter is not valid: columns[i]." |
   | two options share a value, or labels equal after trimming, the option of FILT-53 with its shown label included (Status with an option `none` "(empty)" and `emptyOption: true`) | `filterInvalid` | "A column filter is not valid: columns[i]." |
   | a column has a filter and `onfilters` is not given | `filterHandlerMissing` | "A filter has no onfilters handler: columns[i]." |
