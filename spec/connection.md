@@ -964,7 +964,9 @@ refusals do (`spec/local.md`, LOCAL-64); every other `Error` the helper throws o
   `isQueryRefusal` gives the answers of LOCAL-64's list for the same values, as the query module's does, and so for
   `{ name: 'QueryRefusal', message: 5 }` (false), an object that inherits both from its prototype (true) and one of
   another name whose `message` throws when read (false, without reading it); it is true for a refusal the local query
-  function throws; the query module's `isQueryRefusal` is true for a refusal `createConnectionRequest` throws.
+  function throws; the query module's `isQueryRefusal` is true for a refusal `createConnectionRequest` throws. A
+  refusal's `name` can be assigned and deleted as a plain `Error`'s, as LOCAL-64 states: assigned `'Other'`, it reads
+  `"Other"`; deleted, it reads `"Error"`.
 - Reason: `createConnectionRequest` runs on a server with a query read from the address; the route answers a refusal
   with HTTP 400 and must answer its own faults with 500, logged, without reading message text (LOCAL-64's reason). In
   the browser `onerror` receives the same error, and `String(error)` reads "QueryRefusal: ...".
