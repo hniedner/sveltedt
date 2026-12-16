@@ -410,13 +410,37 @@ test("CON-58: on the Tailwind 4 host an unlayered th rule beats the package and 
         tdPaddingLeft: td.paddingLeft,
       };
     });
+  // The name of the cascade layer that holds the plugin's `.prose` rules, found in the page's style sheets
+  const proseLayer = () =>
+    page.evaluate(() => {
+      const names: string[] = [];
+      const holdsProse = (rules: CSSRuleList): boolean =>
+        [...rules].some(
+          (rule) =>
+            (rule instanceof CSSStyleRule &&
+              rule.selectorText.startsWith(".prose")) ||
+            ("cssRules" in rule &&
+              holdsProse((rule as CSSGroupingRule).cssRules)),
+        );
+      const walk = (rules: CSSRuleList): void => {
+        for (const rule of rules) {
+          if (rule instanceof CSSLayerBlockRule && holdsProse(rule.cssRules))
+            names.push(rule.name);
+          if ("cssRules" in rule) walk((rule as CSSGroupingRule).cssRules);
+        }
+      };
+      for (const sheet of document.styleSheets) walk(sheet.cssRules);
+      return names;
+    });
   await expect
     .poll(async () => ({
+      layers: [...new Set(await proseLayer())],
       plain: await read("Plain table"),
       prose: await read("Prose table"),
       kept: await read("Kept table"),
     }))
     .toEqual({
+      layers: ["utilities"],
       plain: { thAlign: "left", thWeight: "700", tdPaddingLeft: "10px" },
       prose: { thAlign: "left", thWeight: "600", tdPaddingLeft: "0px" },
       kept: { thAlign: "left", thWeight: "700", tdPaddingLeft: "10px" },
@@ -1797,6 +1821,7 @@ const APPS = [
       "/guarded",
       "/sticky",
       "/transport",
+      "/prose",
     ],
   },
   { app: "the plain app", base: PLAIN, other: "/hook", pages: ["/", "/hook"] },

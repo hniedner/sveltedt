@@ -57,7 +57,7 @@ In a Tailwind 4 application, import it into the components layer of your main CS
 
 Inside that layer the stylesheet loses to Tailwind's utilities and to any unlayered CSS, yours or a third party's.
 
-Two cases show what that means for a table. An unlayered rule of your own, such as `th { text-align: left }`, wins over the
+Two cases show what that means for a table, with the typography plugin added to your main CSS file (`@plugin "@tailwindcss/typography";`). An unlayered rule of your own, such as `th { text-align: left }`, wins over the
 stylesheet, and over the typography plugin's rules too. The plugin's `prose` rules sit in the utilities layer, above the
 components layer, so a table inside `<div class="prose">` takes the plugin's cell padding and header weight instead of the
 stylesheet's. To keep the table's own look inside prose content, put it in a `not-prose` block:
