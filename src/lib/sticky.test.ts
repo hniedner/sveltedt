@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
+import FooterTable from "../../test/FooterTable.svelte";
 import DataTable from "./DataTable.svelte";
 import { clearance } from "./sticky.ts";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
@@ -362,6 +363,24 @@ describe.each([false, true])(
   },
 );
 
+// @spec("STK-03")
+// @spec("STK-19")
+it("STK-19 in jsdom: with the box and details columns and a footer, Name sticky, those three cells stick in every row", () => {
+  const { container } = render(FooterTable, {
+    footers: { name: "Total" },
+    extra: { name: { sticky: true } },
+    withBox: true,
+    withDetails: true,
+  });
+  const table = container.querySelector("table") as HTMLTableElement;
+  // The header row, the 2 body rows and the footer row; per row, the box, details, Name, Code and Date cells
+  expect(
+    Array.from(table.rows, (row) =>
+      Array.from(row.cells, (cell) => cell.classList.contains("sdt-sticky")),
+    ),
+  ).toEqual(Array(4).fill([true, true, true, false, false]));
+});
+
 // @spec("STK-08")
 describe("STK-08's frame in jsdom, with a recorded requestAnimationFrame", () => {
   // The frames asked for and not yet run, by id
@@ -437,5 +456,19 @@ describe("STK-10 in jsdom: the warning at mount", () => {
     if (clips) shell.style.overflow = "hidden";
     mount(props, shell);
     expect(warn.mock.calls.map(([line]): unknown => line)).toEqual(lines);
+  });
+  // `html` is never named, and `body` is not while `html`'s overflow is visible: theirs goes to the viewport
+  it.each([
+    ["html", document.documentElement],
+    ["body", document.body],
+  ])("is not given for %s { overflow: hidden }", (_, element) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => {
+      element.style.removeProperty("overflow");
+      warn.mockRestore();
+    });
+    element.style.overflow = "hidden";
+    mount({ stickyHeader: true });
+    expect(warn.mock.calls).toEqual([]);
   });
 });
