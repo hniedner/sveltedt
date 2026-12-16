@@ -2,7 +2,7 @@
 // the page pages, sorts, searches and filters the items it holds, through the wrapper of
 // `@coding_doc/sveltedt/local`, with no data request.
 import { expect, test, type Page } from "./fixture.ts";
-import { listOf, open } from "./csp.ts";
+import { expectNoPolicyBreak, open } from "./csp.ts";
 import { axeClean, openBy } from "./reads.ts";
 
 const names = (numbers: number[]) => numbers.map((n) => `Item ${n}`);
@@ -127,8 +127,7 @@ test("LPAGE-05: the local page raises no violation and has no axe violation, ope
   await expect(firstCells(page)).toHaveText(NORTH);
   const searched = await axeClean(page, testInfo);
   expect(searched.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
-  const list = await listOf(page);
-  expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+  await expectNoPolicyBreak(page);
 });
 
 // The rows of LPAGE-06: the presses after opening, the first cells they show, then the items whose row is marked and
@@ -253,19 +252,22 @@ test("LPAGE-07: the column chooser hides and shows Name, and the rows keep their
     exact: true,
   });
   await expect(summary).toHaveCount(1);
-  expect(
-    await summary.evaluate(
-      (element, other) =>
-        Boolean(
-          other &&
-          element.compareDocumentPosition(other) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
+  await expect
+    .poll(
+      async () =>
+        summary.evaluate(
+          (element, other) =>
+            Boolean(
+              other &&
+              element.compareDocumentPosition(other) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+            ),
+          await table.elementHandle(),
         ),
-      await table.elementHandle(),
-    ),
-    "the summary comes before the table",
-  ).toBe(true);
-  expect(await rows()).toEqual(before.map(([, ...rest]) => rest));
+      "the summary comes before the table",
+    )
+    .toBe(true);
+  await expect.poll(rows).toEqual(before.map(([, ...rest]) => rest));
   await toggleName();
   await expect(headers).toHaveCount(3);
   await expect(headers.nth(0)).toContainText("Name");

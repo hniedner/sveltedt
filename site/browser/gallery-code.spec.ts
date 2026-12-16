@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
 import { contrast } from "./colours.ts";
-import { open } from "./csp.ts";
+import { expectNoPolicyBreak, open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
 import { expectForcedColours } from "./forced.ts";
-import { expectNoPolicyBreak, luminance } from "./gallery-look.ts";
+import { luminance } from "./gallery-look.ts";
 import { settled } from "./reads.ts";
 
 const STAFF = "/gallery/staff.html";

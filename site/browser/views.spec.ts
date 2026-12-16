@@ -3,7 +3,7 @@
 // stylesheet step reads them (THEME-34): the names from the styling guide's token table, the values from the example
 // token set.
 import { expect, test } from "./fixture.ts";
-import { listOf, open } from "./csp.ts";
+import { expectNoPolicyBreak, open } from "./csp.ts";
 import { tokensOn, values } from "./tokens.ts";
 import { expectCompactStripeBorders } from "./view-checks.ts";
 
@@ -28,7 +28,7 @@ test.describe("VIEW-01, the list page defines the token set its tokens parameter
   for (const row of TOKEN_ROWS)
     test(row.url, async ({ page }) => {
       await page.goto(row.url);
-      expect(await tokensOn(page)).toEqual(row.expected);
+      await expect.poll(() => tokensOn(page)).toEqual(row.expected);
     });
 });
 
@@ -91,7 +91,7 @@ test.describe("VIEW-06, the table page takes the views from its URL, with no tok
   for (const row of TABLE_TOKEN_ROWS)
     test(row.url, async ({ page }) => {
       await page.goto(row.url);
-      expect(await tokensOn(page)).toEqual(row.expected);
+      await expect.poll(() => tokensOn(page)).toEqual(row.expected);
     });
 
   test(`${TABLE_VARIANTS.url}: the compact padding, the stripe and the borders`, async ({
@@ -144,7 +144,6 @@ test.describe("VIEW-04, no policy violation on the views' URLs", () => {
         await expect(
           page.getByRole("table").locator("tbody").getByRole("row"),
         ).toHaveCount(25);
-      const list = await listOf(page);
-      expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+      await expectNoPolicyBreak(page);
     });
 });

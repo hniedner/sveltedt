@@ -82,7 +82,9 @@ test.describe("CON-53, firstAnswer", () => {
       const error = console.error;
       console.error = (...args: unknown[]) => void logged.push(args);
       try {
-        expect(await firstAnswer(fetch, new URLSearchParams())).toBeUndefined();
+        await expect(
+          firstAnswer(fetch, new URLSearchParams()),
+        ).resolves.toBeUndefined();
       } finally {
         console.error = error;
       }
@@ -94,14 +96,14 @@ test.describe("CON-53, firstAnswer", () => {
     const error = console.error;
     console.error = (...args: unknown[]) => void logged.push(args);
     try {
-      expect(
-        await firstAnswer(
+      await expect(
+        firstAnswer(
           answering(() =>
             Response.json({ error: SECRET, errorCode: "E_DOWN", data: [] }),
           ),
           new URLSearchParams(),
         ),
-      ).toEqual({
+      ).resolves.toEqual({
         data: [],
         recordsTotal: undefined,
         recordsFiltered: undefined,
@@ -128,12 +130,12 @@ test.describe("CON-53, firstAnswer", () => {
         recordsFiltered: 1,
         backend: SECRET,
       };
-      expect(
-        await firstAnswer(
+      await expect(
+        firstAnswer(
           answering(() => Response.json(body)),
           new URLSearchParams(),
         ),
-      ).toEqual({
+      ).resolves.toEqual({
         data: body.data,
         recordsTotal: 20,
         recordsFiltered: 1,

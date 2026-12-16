@@ -19,7 +19,16 @@ async function openAndMeasure(page: Page, column: string) {
     exact: true,
   });
   await expect(dialog).toBeVisible();
-  return measure(page, column);
+  // The dialog takes its place as it opens: measured again until no edge is covered or clipped, so the boxes are the
+  // settled ones (expectWhole still states the check in each row)
+  let found = await measure(page, column);
+  await expect
+    .poll(async () => {
+      found = await measure(page, column);
+      return found.shown;
+    }, "the dialog is covered or clipped")
+    .toEqual([true, true, true, true]);
+  return found;
 }
 
 // The button and the open dialog's boxes, and the viewport's size without scrollbars, read in one turn
@@ -136,13 +145,16 @@ test.describe("FILT-69", () => {
         );
         expectWhole(found);
         // Only a box that scrolls keeps a scroll position set on it
-        expect(
-          await found.dialog.evaluate((element) => {
-            element.scrollTop = 50;
-            return element.scrollTop;
-          }),
-          "the dialog does not scroll",
-        ).toBeGreaterThan(0);
+        await expect
+          .poll(
+            () =>
+              found.dialog.evaluate((element) => {
+                element.scrollTop = 50;
+                return element.scrollTop;
+              }),
+            "the dialog does not scroll",
+          )
+          .toBeGreaterThan(0);
       });
 
       // A re-layout while the centred dialog is open, on a page scrolled down and sideways: the dialog stays where it was

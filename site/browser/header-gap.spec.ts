@@ -207,10 +207,12 @@ test.describe("THEME-58, the parts of a header cell stand 0.375em apart, and the
               `gap ${i + 1}: ${gap} px, ${wanted[i]} px wanted`,
             ).toBeLessThanOrEqual(0.5),
           );
-          expect(
-            Math.abs(height - (await heightWithoutMargins(cell))),
-            "the gap makes the cell taller",
-          ).toBeLessThanOrEqual(0.5);
+          await expect
+            .poll(
+              async () => Math.abs(height - (await heightWithoutMargins(cell))),
+              "the gap makes the cell taller",
+            )
+            .toBeLessThanOrEqual(0.5);
         });
 });
 

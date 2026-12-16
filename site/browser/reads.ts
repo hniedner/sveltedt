@@ -81,15 +81,19 @@ export async function axeClean(
       .filter((v) => v.impact === "serious" || v.impact === "critical")
       .map((v) => `${v.id} (${v.impact})`),
   ).toEqual([]);
-  expect(
-    await passedInside(),
-    `could not check: axe passed nothing inside ${within}`,
-  ).toBe(true);
+  await expect
+    .poll(
+      () => passedInside(),
+      `could not check: axe passed nothing inside ${within}`,
+    )
+    .toBe(true);
   if (mustPass !== undefined)
-    expect(
-      await passedInside(mustPass),
-      `could not check: ${mustPass} passed nothing inside ${within}`,
-    ).toBe(true);
+    await expect
+      .poll(
+        () => passedInside(mustPass),
+        `could not check: ${mustPass} passed nothing inside ${within}`,
+      )
+      .toBe(true);
   return results;
 }
 
@@ -125,15 +129,20 @@ export async function expectRing(
   target: Locator,
   unfocused: Awaited<ReturnType<typeof ring>>,
 ): Promise<void> {
-  expect(
-    await target.evaluate((element) => element.matches(":focus-visible")),
-    "could not check: the focused element does not match :focus-visible",
-  ).toBe(true);
-  const focused = await ring(target);
-  expect(focused.style).not.toBe("none");
-  expect(focused.width).toBeGreaterThanOrEqual(1);
-  expect(alphaOf(focused.color)).toBeGreaterThan(0);
-  expect(focused).not.toEqual(unfocused);
+  await expect
+    .poll(
+      () => target.evaluate((element) => element.matches(":focus-visible")),
+      "could not check: the focused element does not match :focus-visible",
+    )
+    .toBe(true);
+  // The ring is drawn once the focus style applies: its four reads retry together
+  await expect(async () => {
+    const focused = await ring(target);
+    expect(focused.style).not.toBe("none");
+    expect(focused.width).toBeGreaterThanOrEqual(1);
+    expect(alphaOf(focused.color)).toBeGreaterThan(0);
+    expect(focused).not.toEqual(unfocused);
+  }).toPass();
 }
 
 // No token of the package stylesheet has a value on any element of `scope` or inside it (.sdt unless named): the names
@@ -281,13 +290,16 @@ export async function pressLabel(
     x: (rect?.x ?? 0) + (rect?.width ?? 0) - 2,
     y: (rect?.y ?? 0) + (rect?.height ?? 0) - 2,
   };
-  expect(
-    await label.evaluate(
-      (element, { x, y }) => document.elementFromPoint(x, y) === element,
-      point,
-    ),
-    "could not check: the corner is not the label's",
-  ).toBe(true);
+  await expect
+    .poll(
+      () =>
+        label.evaluate(
+          (element, { x, y }) => document.elementFromPoint(x, y) === element,
+          point,
+        ),
+      "could not check: the corner is not the label's",
+    )
+    .toBe(true);
   if (shift) await page.keyboard.down("Shift");
   await page.mouse.click(point.x, point.y);
   if (shift) await page.keyboard.up("Shift");
