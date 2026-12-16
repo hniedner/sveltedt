@@ -171,9 +171,7 @@ only on Linux, in CI.
   (`#### PRD-<id>`, up to the next heading outside a code fence) with no or two priority lines, or a priority other
   than `must`, `should` or `later`; an unclosed code fence; an id defined twice; a heading that looks like a
   requirement but is not one (`### PRD-A1`, `#### PRD-A1: Title`); a Traces id the PRD does not hold. A
-  `docs/PRD.md` git does not track is could not check. The list says only that some statement names the must;
-  whether the statements cover all of it is the trace table's *in full* or *in part* in each spec file, kept by
-  review.
+  `docs/PRD.md` git does not track is could not check.
 
 ## G8. `mutation` (weekly and before a release)
 

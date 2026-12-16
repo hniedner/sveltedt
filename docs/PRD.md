@@ -140,6 +140,10 @@
   release past GHSA-p965-6jxv-r66x (cross-site scripting via spread attributes in Svelte's client runtime) and
   GHSA-6mgr-mcq2-29qx (unbounded allocation in array destructuring), both published by Svelte on 2026-11-25 for
   5.59.1 and earlier.
+  Amended by the owner on 2026-12-15 (after "it appears to consume more mainatencnace than it is worth"; approved in
+  the pull request that carries it): release criterion 1 says how a must is met, by its statements' tests and the
+  trace check; the hand-written trace tables of the spec files are removed (section 10); PRD-W2 and PRD-W5 state
+  what the test site holds.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1750,10 +1754,10 @@ The site imports SvelteDT only through the package's public exports (static scan
 
 #### PRD-W2
 
-One JSON endpoint applies multi-column sort, a global search, text and categorical filters, offset and limit (at most
-1000), and refuses unknown columns, directions or sizes with an error. Test-mode switches, off by default: latency,
-failure, empty result, refused filter, out-of-order answers, duplicate row ids, unknown sort key, all columns hidden,
-and totals of 0, 1, limit, limit + 1, 1000, 2^53 - 1 and above 2^53.
+The site's JSON endpoints answer the DataTables protocol: the people route applies multi-column sort, a global search,
+offset and limit (at most 1000); the routes refuse unknown columns, directions or sizes with an error, and the people
+route refuses column filters. Column filters are applied by the local data source on the site's filter pages; the
+failed state is reachable by the connection page's `?fail` switch.
 
 - **Reason:** Every state and refusal must be reachable in a real browser.
 - **Priority:** must
@@ -1777,10 +1781,10 @@ breaks the policy on purpose and the test must see the report; the site has no i
 
 #### PRD-W5
 
-Page "plain": sort, both filter kinds, clear and reset, the global search box, pager with sizes up to 1000 (PRD-P6) and
-the information line, a fixed 48 px app bar, a column `class`, an `align: "end"` column with a `headerClass`. The site
-is a Tailwind 4 application: its pages import the stylesheet with the layered import (PRD-T3); the import without
-Tailwind is the consumer project's plain app (PRD-W8).
+Page "plain", the list page: sort, and the pager with sizes up to 1000 (PRD-P6) and the information line; filters,
+the search box and column options are shown on their own pages and together on the full page (PRD-W6). The site
+is a Tailwind 4 application: the local-data page imports the stylesheet with the layered import (PRD-T3), the other
+pages with the plain import; the consumer project holds both forms in their own apps (PRD-W8).
 
 - **Reason:** The common read-only use.
 - **Priority:** must
@@ -1934,8 +1938,10 @@ module runs in the browser, since Pages has no server.
 
 ## 6. What "perfected" means: release criteria for 1.0
 
-1. Every must is met and traces to statements whose tests ran and passed in every engine they name; the trace check is
-   green; no skipped test and no open check result (rule 4.0).
+1. Every must is met: it traces to at least one statement, every statement's tests ran and passed in every engine
+   they name, and the trace check is green with no statement not yet tested. What a must leaves out is named where an
+   adopter reads it, in `docs/not-yet.md` or as a stated limit of its statement. No skipped test and no open check
+   result (rule 4.0).
 2. Q1-Q7 are answered and in the spec.
 3. `pnpm gate` and CI green at the release commit: G1 coverage, P2-P5 budgets, K1 API report reviewed, K2 checks, D2
    docs test; the G2 mutation run on the release commit leaves no survivor without a recorded reason.
@@ -2086,6 +2092,7 @@ an open question.
 
 ## 10. Trace
 
-The two-way trace (every spec statement to a requirement, every must requirement to its statements) lives in
-`spec/` once the specs exist (issues #9 to #11), where the method's trace check verifies it. This repository holds no
-earlier draft to trace against.
+The trace is each spec statement's `- Traces:` line, read by the trace check (`docs/engineering/gates.md`, G6): every
+statement traces to a requirement, and the check lists every must no statement traces. A must's statements are found
+by searching `spec/` for its id; the spec files keep no hand-written trace table (owner, 2026-12-15). This repository
+holds no earlier draft to trace against.
