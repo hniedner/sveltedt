@@ -183,11 +183,11 @@ async function loaded(page: Page, url: string, count: number): Promise<void> {
   ).toContainText(`of ${count.toLocaleString("en")} rows`);
 }
 
-// The Id, Name and Department cells of every drawn row, once all the page's parts are drawn (outside a run)
-async function drawnPage(
+// The Id, Name and Department cells of every drawn row (outside a run). The caller waits for allDrawn first, so the
+// wait for the full count is not capped by the poll's timeout, and the poll reads the drawn page
+function drawnPage(
   page: Page,
 ): Promise<{ ids: string[]; names: string[]; departments: string[] }> {
-  await allDrawn(page);
   return page.evaluate(() => {
     const heads = [...document.querySelectorAll("thead th")];
     const rows = [
@@ -224,9 +224,10 @@ async function pageChanges(
     const where = `run ${String(at)}: ${JSON.stringify({ ...run, names: [], departments: [] })}`;
     checkParts(run, where);
     expect(run.old, where).toBe(0);
-    expect((await drawnPage(page)).ids, where).toEqual(
-      at % 2 === 0 ? want.next : want.previous,
-    );
+    await allDrawn(page);
+    await expect
+      .poll(async () => (await drawnPage(page)).ids, where)
+      .toEqual(at % 2 === 0 ? want.next : want.previous);
     runs.push(run);
   }
   return runs;
@@ -255,7 +256,10 @@ async function sorts(
       (name, i) => i > 0 && collator.compare(run.names[i - 1], name) > 0,
     );
     expect(out, `${where}: row ${String(out)} out of order`).toBe(-1);
-    expect((await drawnPage(page)).names, where).toEqual(want.sorted);
+    await allDrawn(page);
+    await expect
+      .poll(async () => (await drawnPage(page)).names, where)
+      .toEqual(want.sorted);
     runs.push(run);
   }
   return runs;
@@ -285,7 +289,10 @@ async function filters(
       run.departments.filter((department) => department !== DEPARTMENT),
       where,
     ).toEqual([]);
-    expect((await drawnPage(page)).ids, where).toEqual(want.filtered);
+    await allDrawn(page);
+    await expect
+      .poll(async () => (await drawnPage(page)).ids, where)
+      .toEqual(want.filtered);
     runs.push(run);
   }
   return runs;
