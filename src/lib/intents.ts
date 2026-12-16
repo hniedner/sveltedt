@@ -158,6 +158,19 @@ export function misfit(query: unknown): HeldQuery | Error {
     : queryRefusal(`The query has a ${field} its type does not allow.`);
 }
 
+// The refusal of a page or size the pager's numbers do not allow, which plain JavaScript or a caller's arithmetic can
+// pass: refused as a written query with that offset or limit is, before the query changes (CONN-53, LOCAL-36). A page
+// not given is no page, not the first one a written query's default would read
+export function pagerMisfit(
+  intent: Extract<QueryIntent, { kind: "page" | "size" }>,
+): Error | undefined {
+  const held =
+    intent.kind === "page"
+      ? misfit({ offset: intent.offset ?? Number.NaN, limit: 1 })
+      : misfit({ limit: intent.limit });
+  return held instanceof Error ? held : undefined;
+}
+
 /** One change of the query, as the table's and the pager's callbacks ask for it. */
 export type QueryIntent =
   | { readonly kind: "sort"; readonly sort: readonly DataTableSortEntry[] }

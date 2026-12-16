@@ -1132,9 +1132,9 @@ the offset or the limit is refused the same way, before the query changes.
 
   In every row `query` is the object read before it, one `send` call in all, `'ready'`. Not refused: every field at
   its emptiest (sort `[]`, Status selected `[]`, Name's text `""`, search `""`, offset 0), and sort and search given
-  as `null`, which take their defaults as `undefined` does. `pager.onpage(-1)` and `pager.onpage(1.5)` name `offset`,
-  `pager.onsize(0)` and `pager.onsize(NaN)` name `limit`; in each `pager` keeps its numbers and the table shows no
-  alert.
+  as `null`, which take their defaults as `undefined` does. `pager.onpage(-1)`, `pager.onpage(1.5)` and, with no page
+  given, `pager.onpage(undefined)` and `pager.onpage(null)` name `offset`; `pager.onsize(0)`, `pager.onsize(NaN)` and
+  `pager.onsize(undefined)` name `limit`; in each `pager` keeps its numbers and the table shows no alert.
 
   Written `{ limit: -5 }` in the script: `query` stays Q0's, `onerror` not called in the script, then once at mount,
   message holds `limit`, and the mount sends Q0; with A1 given, the page kept and no `send` call. With `answer`

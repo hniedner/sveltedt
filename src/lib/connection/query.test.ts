@@ -585,6 +585,22 @@ describe("CONN-53", () => {
       "limit",
       (c: Connection<Row>) => c.pager?.onsize(Number.NaN),
     ],
+    // No page given (plain JavaScript): not the first page
+    [
+      "pager.onpage(undefined)",
+      "offset",
+      (c: Connection<Row>) => c.pager?.onpage(undefined as unknown as number),
+    ],
+    [
+      "pager.onpage(null)",
+      "offset",
+      (c: Connection<Row>) => c.pager?.onpage(null as unknown as number),
+    ],
+    [
+      "pager.onsize(undefined)",
+      "limit",
+      (c: Connection<Row>) => c.pager?.onsize(undefined as unknown as number),
+    ],
   ])(
     "refuses %s as a written %s is: nothing sent, the query and the pager kept, no alert",
     async (_row, field, act) => {

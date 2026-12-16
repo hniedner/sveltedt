@@ -6,7 +6,14 @@ import type {
   DataTableSortEntry,
   DataTableStatus,
 } from "../types.ts";
-import { copySort, hold, misfit, nextQuery, sameQuery } from "../intents.js";
+import {
+  copySort,
+  hold,
+  misfit,
+  nextQuery,
+  pagerMisfit,
+  sameQuery,
+} from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
@@ -123,13 +130,14 @@ export function createConnection<Row = unknown>(
     if (!unchanged(next)) query = next;
     load();
   }
-  // A page or size the pager's numbers do not allow is refused as a written query with that offset or limit is
-  // (CONN-53), before the query changes: written first, the pager would show it and the table fault on its numbers
-  function onpage(next: number): void {
-    const held = misfit({ offset: next, limit: 1 });
-    if (held instanceof Error) return options.onerror(held);
-    apply({ kind: "page", offset: held.offset });
+  // A page or size the pager's numbers do not allow is refused before the query changes (CONN-53): written first, the
+  // pager would show it and the table fault on its numbers
+  function turn(intent: Extract<QueryIntent, { kind: "page" | "size" }>): void {
+    const refused = pagerMisfit(intent);
+    if (refused !== undefined) return options.onerror(refused);
+    apply(intent);
   }
+  const onpage = (offset: number): void => turn({ kind: "page", offset });
   // A sort or filters that break their type, which only plain JavaScript can pass, are refused as written ones are
   // (CONN-16, CONN-29, CONN-53), null and undefined read as none; only the intent's own field is checked, so a held
   // initial query refused for another field (CONN-54) is still repaired by the intent and reported by load()
@@ -153,11 +161,7 @@ export function createConnection<Row = unknown>(
     apply({ kind: "search", search: text });
   // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14)
   const onreset = (): void => apply({ kind: "reset", sort: initialSort });
-  function onsize(size: number): void {
-    const held = misfit({ limit: size });
-    if (held instanceof Error) return options.onerror(held);
-    apply({ kind: "size", limit: held.limit });
-  }
+  const onsize = (limit: number): void => turn({ kind: "size", limit });
   // Ends the running request, whose outcome is then dropped as aborted: with an answer on screen the query returns to
   // the one that answer was asked with and no request is sent (CONN-33); with none, the load stops and keeps the query
   // (CONN-34). With nothing running it does nothing (CONN-36).
