@@ -226,7 +226,7 @@ cannot be shown.") instead of the table.
   | `regionLabel` is empty | `regionLabelEmpty` | "Table region label must not be empty." |
   | `columns` is empty | `noColumns` | "Table has no columns." |
   | `columns` is not an array (left out) | `noColumns` | "Table has no columns." |
-  | a column is not an object (`null`, the text "name") | `columnIdEmpty` | "A column id is empty: columns[i]." |
+  | a column is not an object (`null`, the text "name", a hole in the list) | `columnIdEmpty` | "A column id is empty: columns[i]." |
   | a column id is empty | `columnIdEmpty` | "A column id is empty: columns[i]." |
   | a column id is not a string (the number 7) | `columnIdEmpty` | "A column id is empty: columns[i]." |
   | two columns share an id | `columnIdDuplicate` | "Two columns share an id: columns[i] and columns[j]." |
@@ -2428,7 +2428,7 @@ the code the examples below list.
   | a column's `sortable` names a direction twice (`['asc', 'asc']`) | `sortableInvalid` | "A column's sortable must be a list of directions such as ['asc', 'desc']: columns[i]." |
   | a column is sortable and `onsort` is not given | `sortHandlerMissing` | "A sortable column has no onsort handler: columns[i]." |
   | `sort` is given, is neither `undefined` nor `null`, and is not an array (the text "name", `{ id: 'name', direction: 'asc' }`) | `sortInvalid` | "The sort is not valid." |
-  | an entry of `sort` is `null`, an array or not an object (`[null]`, `[['name']]`, `["name"]`, a function holding an `id` and a `direction`) | `sortInvalid` | "The sort is not valid." |
+  | an entry of `sort` is `null`, an array or not an object (`[null]`, a hole in the list, `[['name']]`, `["name"]`, a function holding an `id` and a `direction`) | `sortInvalid` | "The sort is not valid." |
   | an entry's `id` is left out or is not a string (`[{ direction: 'asc' }]`, `[{ id: 5, direction: 'asc' }]`, `[{ id: null, direction: 'asc' }]`) | `sortInvalid` | "The sort is not valid." |
   | an entry's `direction` is left out or is neither `'asc'` nor `'desc'` (`[{ id: 'name' }]`, `[{ id: 'name', direction: undefined }]`, `[{ id: 'name', direction: null }]`, `[{ id: 'name', direction: 'up' }]`, `[{ id: 'name', direction: 'ASC' }]`, `[{ id: 'name', desc: false }]`) | `sortInvalid` | "The sort is not valid." |
   | `sort` names a column that is not configured | `sortColumnUnknown` | "The sort names an unknown column." |

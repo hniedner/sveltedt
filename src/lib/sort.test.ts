@@ -701,6 +701,11 @@ describe("SORT-15", () => {
     ["an entry's direction 'up'", [{ id: "name", direction: "up" }]],
     ["an entry's direction 'ASC'", [{ id: "name", direction: "ASC" }]],
     ["an entry with the old boolean desc", [{ id: "name", desc: false }]],
+    // A hole, which plain JavaScript can leave (`[, entry]`), is no entry, as null is
+    [
+      "a list with a hole",
+      Object.assign([], { 1: { id: "name", direction: "asc" } }),
+    ],
   ])(
     "shows only the fixed alert, no table, and logs sortInvalid, for %s: %j",
     (_row, sort) => {

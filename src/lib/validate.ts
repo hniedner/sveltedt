@@ -99,7 +99,8 @@ export function validateTable<Row>(
       ["captionEmpty", () => isEmpty(caption)],
       ["regionLabelEmpty", () => isEmpty(regionLabel)],
       ["noColumns", () => !isList(columns) || columns.length === 0],
-      ["columnIdEmpty", () => columns.some(idEmpty)],
+      // Array.from reads a hole, which `some` skips, as undefined: no column, as null is
+      ["columnIdEmpty", () => Array.from(columns).some(idEmpty)],
       [
         "columnIdDuplicate",
         () => hasDuplicate(columns.map((column) => column.id)),
@@ -420,7 +421,8 @@ function sortFault<Row>(
       "sortInvalid",
       () =>
         sort != null &&
-        (!isList(sort) || !(sort as unknown[]).every(isSortEntry)),
+        // Array.from reads a hole, which `every` skips, as undefined: no entry, as null is
+        (!isList(sort) || !Array.from(sort as unknown[]).every(isSortEntry)),
     ],
     ["sortColumnUnknown", () => order.some((entry) => !columnOf(entry.id))],
     // Stryker disable OptionalChaining: the row above leaves every entry a known column, the next row a sortable one
