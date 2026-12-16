@@ -1,8 +1,12 @@
 // The gallery's scheme switch (spec/site.md, section 14, GAL-11) on each example page, in each engine of
 // playwright.config.ts. The scheme is read from the table's first body cell, as the browser paints it.
 import { expect, test, type Page } from "./fixture.ts";
-import { listOf, open } from "./csp.ts";
-import { luminance, schemeColours } from "./gallery-look.ts";
+import { open } from "./csp.ts";
+import {
+  expectNoPolicyBreak,
+  luminance,
+  schemeColours,
+} from "./gallery-look.ts";
 import { axeClean } from "./reads.ts";
 
 const PAGES = [
@@ -45,9 +49,11 @@ test.describe("GAL-11: the scheme switch sets the scheme each example page is pa
       test("light browser, Dark chosen: dark", async ({ page }) => {
         await page.emulateMedia({ colorScheme: "light" });
         await start(page, path);
-        expect(await painted(page), "could not check: not light at first").toBe(
-          "light",
-        );
+        await expect
+          .poll(() => painted(page), {
+            message: "could not check: not light at first",
+          })
+          .toBe("light");
         await choose(page, "Dark");
         await expect.poll(() => painted(page)).toBe("dark");
       });
@@ -82,7 +88,7 @@ test.describe("GAL-11: the scheme switch sets the scheme each example page is pa
           page.getByRole("table", { name: "Staff" }).locator("tbody tr"),
         ).toHaveCount(10);
         await expect(control(page)).toHaveValue("dark");
-        expect(await painted(page)).toBe("dark");
+        await expect.poll(() => painted(page)).toBe("dark");
       });
 
       test("light browser, Dark chosen, then System chosen: light", async ({
@@ -112,7 +118,7 @@ test.describe("GAL-11: the scheme switch sets the scheme each example page is pa
         await choose(page, "Dark");
         await expect.poll(() => painted(page)).toBe("dark");
         await axeClean(page, testInfo, "color-contrast");
-        expect(await listOf(page)).toEqual([]);
+        await expectNoPolicyBreak(page);
       });
     });
 });
