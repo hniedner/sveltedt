@@ -4,7 +4,8 @@
 // element of the header cell (SORT-13).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { computed, contrast, MUTED, setMutedAndBorder } from "./colours.ts";
-import { expectNoToken, type TableWindow } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { expectNoToken, settled, type TableWindow } from "./reads.ts";
 
 type Order = { id: string; direction: "asc" | "desc" }[];
 
@@ -347,22 +348,21 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
       await mark.evaluate((element) => {
         (element as HTMLElement).style.visibility = "hidden";
       });
-      await expect
-        .poll(
-          async () => shown.equals(await shot(box)),
-          "the mark is not drawn",
-        )
-        .toBe(false);
+      // Each difference must hold once painted: read once after two frames, since a poll would pass a passing frame
+      await settled(page);
+      await expect(
+        readOnce(async () => shown.equals(await shot(box))),
+        "the mark is not drawn",
+      ).resolves.toBe(false);
       await mark.evaluate((element) => {
         (element as HTMLElement).style.visibility = "";
       });
       await show(page, two);
-      await expect
-        .poll(
-          async () => first.equals(await shot(header)),
-          `[${one}] and [${two}] look the same`,
-        )
-        .toBe(false);
+      await settled(page);
+      await expect(
+        readOnce(async () => first.equals(await shot(header))),
+        `[${one}] and [${two}] look the same`,
+      ).resolves.toBe(false);
       await expectTriangles(page, mark);
     });
 });
