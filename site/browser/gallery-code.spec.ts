@@ -4,9 +4,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
 import { contrast } from "./colours.ts";
-import { listOf, open } from "./csp.ts";
+import { open } from "./csp.ts";
+import { readOnce } from "./exempt.ts";
 import { expectForcedColours } from "./forced.ts";
-import { luminance } from "./gallery-look.ts";
+import { expectNoPolicyBreak, luminance } from "./gallery-look.ts";
+import { settled } from "./reads.ts";
 
 const STAFF = "/gallery/staff.html";
 const CODE = ["Component", "Server handler"] as const;
@@ -89,7 +91,7 @@ test.describe("GAL-24: each highlighted tab shows its code in token colours at 4
             `${name}: the token colours under 4.5:1 on ${background}`,
           ).toEqual([]);
         }
-        if (path === STAFF) expect(await listOf(page)).toEqual([]);
+        if (path === STAFF) await expectNoPolicyBreak(page);
       });
 });
 
@@ -100,10 +102,12 @@ test("GAL-25: under forced colours the tokens take the system's text colour", as
   // Chromium's emulation only (A11Y-11's stated limits)
   if (testInfo.project.name !== "chromium") return;
   await open(page, STAFF);
-  expect(
-    (await readCode(page, "Component")).tokens.length,
-    "could not check: fewer than three token colours",
-  ).toBeGreaterThanOrEqual(3);
+  await expect
+    .poll(
+      async () => (await readCode(page, "Component")).tokens.length,
+      "could not check: fewer than three token colours",
+    )
+    .toBeGreaterThanOrEqual(3);
   await page.emulateMedia({ forcedColors: "active" });
   await expectForcedColours(page);
   const { text, tokens } = await readCode(page, "Component");
@@ -158,7 +162,7 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
     await open(page, STAFF);
     await copy(page, "Component").click();
     await expect(status(page, "Component")).toHaveText("Copied");
-    expect(await written(page)).toEqual([COMPONENT]);
+    await expect.poll(() => written(page)).toEqual([COMPONENT]);
   });
 
   test("the Response tab: the panel's text, Copied", async ({ page }) => {
@@ -173,7 +177,7 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
     const text = await pre.textContent();
     await copy(page, name).click();
     await expect(status(page, name)).toHaveText("Copied");
-    expect(await written(page)).toEqual([text]);
+    await expect.poll(() => written(page)).toEqual([text]);
   });
 
   test("the real clipboard (Chromium): the Server handler's text read back", async ({
@@ -191,9 +195,14 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
     await page.getByRole("tab", { name, exact: true }).click();
     await copy(page, name).click();
     await expect(status(page, name)).toHaveText("Copied");
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      readFileSync(join(import.meta.dirname, "..", "src", "people.ts"), "utf8"),
-    );
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe(
+        readFileSync(
+          join(import.meta.dirname, "..", "src", "people.ts"),
+          "utf8",
+        ),
+      );
   });
 
   for (const how of ["refuse", "missing"] as const)
@@ -206,7 +215,8 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
       await expect(status(page, "Component")).toHaveText(
         "Copy failed: the browser refused the clipboard",
       );
-      expect(await written(page)).toEqual([]);
+      await settled(page);
+      await expect(readOnce(() => written(page))).resolves.toEqual([]);
     });
 
   test("3 s after Copied: the status is emptied", async ({ page }) => {
@@ -230,7 +240,7 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
       .click();
     await copy(page, "Server handler").click();
     await expect(status(page, "Server handler")).toHaveText("Copied");
-    expect(await written(page)).toHaveLength(2);
+    await expect.poll(() => written(page)).toHaveLength(2);
     await page.getByRole("tab", { name: "Component", exact: true }).click();
     await expect(status(page, "Component")).toHaveText("");
   });
@@ -253,11 +263,11 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
     });
     await copy(page, "Component").click();
     await expect(status(page, "Component")).toHaveText("Copied");
-    expect(await written(page)).toEqual([COMPONENT, COMPONENT]);
-    expect(
-      await page.evaluate(
-        () => (window as Window & { __seen?: string[] }).__seen,
-      ),
-    ).toEqual(["", "Copied"]);
+    await expect.poll(() => written(page)).toEqual([COMPONENT, COMPONENT]);
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as Window & { __seen?: string[] }).__seen),
+      )
+      .toEqual(["", "Copied"]);
   });
 });

@@ -79,12 +79,16 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
     await inBoth(page, testInfo, async (forced) => {
       await page.locator("h1").click();
       await page.mouse.move(0, 0);
-      expect(
-        await walk(page, page.locator("main"), tabKey(browserName), {
+      const walked = await walk(
+        page,
+        page.locator("main"),
+        tabKey(browserName),
+        {
           indicator: false,
           each: focusRow(page, forced),
-        }),
-      ).toEqual(NONE);
+        },
+      );
+      expect(walked).toEqual(NONE);
     });
   });
 
@@ -100,12 +104,16 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
     await inBoth(page, testInfo, async (forced) => {
       await page.locator("h1").click();
       await page.mouse.move(0, 0);
-      expect(
-        await walk(page, page.locator("main"), tabKey(browserName), {
+      const walked = await walk(
+        page,
+        page.locator("main"),
+        tabKey(browserName),
+        {
           indicator: false,
           each: focusRow(page, forced),
-        }),
-      ).toEqual(NONE);
+        },
+      );
+      expect(walked).toEqual(NONE);
     });
   });
 
@@ -129,12 +137,11 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
           )
           .toBe(true);
         await page.mouse.move(0, 0);
-        expect(
-          await walk(page, dialog, tabKey(browserName), {
-            indicator: false,
-            each: focusRow(page, forced),
-          }),
-        ).toEqual(NONE);
+        const walked = await walk(page, dialog, tabKey(browserName), {
+          indicator: false,
+          each: focusRow(page, forced),
+        });
+        expect(walked).toEqual(NONE);
       });
     });
 
@@ -155,10 +162,13 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
       await expect(region).toHaveAttribute("tabindex", "0");
       await page.mouse.move(0, 0);
       const handle = await tabTo(page, tabKey(browserName), "Orders table");
-      expect(
-        await handle.evaluate((el) => (el as Element).getAttribute("role")),
-      ).toBe("region");
-      expect(await focusRow(page, forced)("the region", handle)).toEqual([]);
+      await expect
+        .poll(() =>
+          handle.evaluate((el) => (el as Element).getAttribute("role")),
+        )
+        .toBe("region");
+      const faults = await focusRow(page, forced)("the region", handle);
+      expect(faults).toEqual([]);
     });
   });
 
@@ -200,7 +210,8 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
         await page.locator("h1").click();
         await page.mouse.move(0, 0);
         const handle = await tabTo(page, tabKey(browserName), button);
-        expect(await focusRow(page, forced)(button, handle)).toEqual([]);
+        const faults = await focusRow(page, forced)(button, handle);
+        expect(faults).toEqual([]);
       });
     });
 
