@@ -71,9 +71,10 @@ async function openDialog(
     page.evaluate(() => (window as unknown as DialogWindow).__calls.onfilters);
   // Asserts the records so far are `next`. A non-empty `next` is polled first; the poll's waits are Node timers, so on
   // the paused clock they move no page time, and every timer the row let run has run when `at` returns. Then one read:
-  // the clock stands still, so no later call can arrive before it. An empty `next` is that one read alone, which proves
-  // only what the clock has let happen: the row moves the clock past every delay that could emit before it (`at`, the
-  // filter's searchDelay or 1000 ms), or reads short of the delay on purpose, as FILT-01's "none at 399 ms" rows do
+  // the clock stands still, so no timer-driven call can arrive before it. An empty `next` is that one read alone, which
+  // proves only what the clock has let happen: the row moves the clock past every delay that could emit before it
+  // (`at`, the filter's searchDelay or 1000 ms), or reads short of the delay on purpose, as FILT-01's "none at 399 ms"
+  // and FILT-27's "at 100 ms" reads do, each followed by a read past it
   const expectCalls = async (next: unknown[], message?: string) => {
     if (next.length > 0) await expect.poll(calls, message).toEqual(next);
     await expect(readOnce(calls), message).resolves.toEqual(next);
@@ -294,6 +295,8 @@ test.describe("FILT-59, a text filter emits its text without outer white space",
     await at(100);
     await field.press("Enter");
     await expectCalls([text("name", "beta")]);
+    await at(500);
+    await expectCalls([text("name", "beta")]);
   });
 
   test("paste a quoted phrase; at 400 ms one call keeps its spaces", async ({
@@ -491,6 +494,7 @@ test.describe("FILT-03, a text filter emits nothing for text it refuses after tr
       ).toHaveAttribute("aria-invalid", "true");
       await at(400);
       await field.press("Enter");
+      await at(1000);
       await expectCalls([]);
     });
 
