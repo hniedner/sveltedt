@@ -224,9 +224,9 @@ async function pageChanges(
     const where = `run ${String(at)}: ${JSON.stringify({ ...run, names: [], departments: [] })}`;
     checkParts(run, where);
     expect(run.old, where).toBe(0);
-    expect((await drawnPage(page)).ids, where).toEqual(
-      at % 2 === 0 ? want.next : want.previous,
-    );
+    await expect
+      .poll(async () => (await drawnPage(page)).ids, where)
+      .toEqual(at % 2 === 0 ? want.next : want.previous);
     runs.push(run);
   }
   return runs;
@@ -255,7 +255,9 @@ async function sorts(
       (name, i) => i > 0 && collator.compare(run.names[i - 1], name) > 0,
     );
     expect(out, `${where}: row ${String(out)} out of order`).toBe(-1);
-    expect((await drawnPage(page)).names, where).toEqual(want.sorted);
+    await expect
+      .poll(async () => (await drawnPage(page)).names, where)
+      .toEqual(want.sorted);
     runs.push(run);
   }
   return runs;
@@ -285,7 +287,9 @@ async function filters(
       run.departments.filter((department) => department !== DEPARTMENT),
       where,
     ).toEqual([]);
-    expect((await drawnPage(page)).ids, where).toEqual(want.filtered);
+    await expect
+      .poll(async () => (await drawnPage(page)).ids, where)
+      .toEqual(want.filtered);
     runs.push(run);
   }
   return runs;
