@@ -38,6 +38,7 @@ import type { Canary, Contents, NodeImport, Repo } from "./check-package.ts";
 const REPO: Repo = {
   license: Buffer.from("MIT License\n"),
   notice: Buffer.from("Notices\n"),
+  stylesheet: Buffer.from(".sdt {}\n"),
 };
 const MANIFEST = {
   name: "@coding_doc/sveltedt",
@@ -76,7 +77,7 @@ const GOOD: Contents = new Map(
     "dist/index.d.ts": "export {};\n",
     "dist/A.svelte": "<div></div>\n",
     "dist/A.svelte.d.ts": "export {};\n",
-    "dist/styles.css": ".sdt {}\n",
+    "dist/styles.css": REPO.stylesheet.toString(),
     "dist/connection/index.js": "export {};\n",
     "dist/connection/index.d.ts": "export {};\n",
     "dist/local/index.js": "export {};\n",
@@ -522,6 +523,48 @@ test("PKG-04: the finding names the file and how it differs", () => {
     "NOTICE differs from the repository's",
   ]);
 });
+test("THEME-04: a tarball stylesheet without the bytes of src/lib/styles.css is a finding", () => {
+  const c = new Map(GOOD).set("dist/styles.css", Buffer.from(".sdt { }\n"));
+  assert.deepEqual(found(c, "THEME-04"), [
+    "dist/styles.css differs from src/lib/styles.css",
+  ]);
+  assert.deepEqual(
+    found(
+      new Map([...GOOD].filter(([p]) => p !== "dist/styles.css")),
+      "THEME-04",
+    ),
+    ["dist/styles.css is not in the tarball"],
+  );
+});
+test("PKG-13: eval, new Function and a string timer are findings naming file, line and rule; a function timer is not", () => {
+  const c = new Map(GOOD)
+    .set(
+      "dist/a.js",
+      Buffer.from('const x = 1;\neval("x");\nsetTimeout(() => x, 1);\n'),
+    )
+    .set(
+      "dist/B.svelte",
+      Buffer.from(
+        '<script lang="ts">\n  const n: number = 1;\n  const f = new Function("return 1");\n  setInterval("f()", n);\n</script>\n<p>{n}</p>\n',
+      ),
+    );
+  assert.deepEqual(found(c, "PKG-13"), [
+    "dist/a.js:2 no-eval",
+    "dist/B.svelte:3 no-new-func",
+    "dist/B.svelte:4 no-implied-eval",
+  ]);
+});
+test("PKG-13: a file that cannot be parsed is a finding, not a pass", () => {
+  const c = new Map(GOOD).set("dist/a.js", Buffer.from("const = ;\n"));
+  assert.match(found(c, "PKG-13").join("\n"), /^dist\/a\.js:1 Parsing error/);
+});
+test("PKG-13: an eslint-disable comment in the tarball does not switch a rule off", () => {
+  const c = new Map(GOOD).set(
+    "dist/a.js",
+    Buffer.from('// eslint-disable-next-line no-eval\neval("1");\n'),
+  );
+  assert.deepEqual(found(c, "PKG-13"), ["dist/a.js:2 no-eval"]);
+});
 test("PKG-03: the finding names the file and what is wrong with it", () => {
   const c = new Map(GOOD).set("dist/a.test.js", Buffer.from("x"));
   assert.deepEqual(found(c, "PKG-03"), ["dist/a.test.js: a test file"]);
@@ -747,7 +790,9 @@ test("the script builds, packs and reads the real package, passes, and keeps tha
 test("a root that cannot build is could not check, exit 3", () => {
   const root = mkdtempSync(join(tmpdir(), "package-test-"));
   after(() => rmSync(root, { recursive: true, force: true }));
-  for (const f of ["LICENSE", "NOTICE"]) writeFileSync(join(root, f), "x");
+  mkdirSync(join(root, "src/lib"), { recursive: true });
+  for (const f of ["LICENSE", "NOTICE", "src/lib/styles.css"])
+    writeFileSync(join(root, f), "x");
   const r = check(root);
   assert.equal(r.code, CANNOT);
   assert.match(r.summary, /svelte-package exited/);

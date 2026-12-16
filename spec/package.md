@@ -11,7 +11,8 @@
   three apps' pages raise no policy violation with PRD-W8's allowance (PRD-S1, the server-rendered half); CON-57 states it under Trusted Types (PRD-S6). PKG-01 states
   every `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
   PRD-B20, PRD-B21, in part), PKG-11 a plain Node import of `./query` (PRD-B21, in part), and PKG-12 that the packed
-  manifest has no `sideEffects` field (PRD-K2). The rule
+  manifest has no `sideEffects` field (PRD-K2). PKG-13 states that the tarball's code holds no `eval`, `new Function`
+  or string timer (PRD-S1, the build's part). The rule
   that `svelte` is the only peer dependency and that `esm-env` is the only runtime dependency is SUP-04 of
   `spec/release.md`, not restated here.
   CON-14 states that the components' development-only fault texts are absent from the consumer's production build,
@@ -328,6 +329,26 @@ package, resolved inside the packed package, and answer with it.
   (INFERRED, not measured): a bundler keeps the root export's component the application does not import.
 - Layer: pack.
 - Traces: PRD-K2.
+
+**PKG-13** No `.js` or `.svelte` file in the tarball MUST call `eval`, `new Function`, or `setTimeout` or
+`setInterval` with a string, as ESLint's `no-eval`, `no-new-func` and `no-implied-eval` find them.
+- Examples (the first row is the real tarball; the others are canaries planted in a copy of its contents):
+
+  | File in the tarball | Result |
+  |---|---|
+  | the real tarball | passes |
+  | `eval("1");` as `dist/index.js` | finding |
+  | `new Function("return 1");` as `dist/index.js` | finding |
+  | `<script lang="ts">setTimeout("f()", 1 as number);</script>` as `dist/A.svelte` | finding |
+  | `<script lang="ts">setTimeout(() => {}, 1 as number);</script>` as `dist/A.svelte` | passes |
+
+  A `.svelte` file is read through the parsers of the repository's ESLint configuration, with TypeScript in a
+  `<script lang="ts">`; a file that cannot be parsed is a finding, and an `eslint-disable` comment in the tarball
+  switches no rule off. A call reached through a variable (`const e = eval; e(s)`) is left to review, as in the source.
+- Reason: PRD-S1 asks that the build holds none of them: the strict policy has no `'unsafe-eval'`, so each would throw
+  in an application that keeps it. The source lint holds the source; this holds what the package manager installs.
+- Layer: pack.
+- Traces: PRD-S1, PRD-K2.
 
 ## 2. The consumer project (CON)
 
