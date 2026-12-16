@@ -6,6 +6,8 @@
 // words sit in the region, positioned against a block outside it, so the region does not clip them).
 import { expect, test, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
+import { readOnce } from "./exempt.ts";
+import { settled } from "./reads.ts";
 
 const VIEWS = [
   { name: "the default view", use: { viewport: { width: 1280, height: 800 } } },
@@ -104,11 +106,15 @@ test.describe("A11Y-52, the component does not widen the page", () => {
               await page.locator("main").evaluate((el) => {
                 (el as HTMLElement).dir = "rtl";
               });
-            expect(
-              await page.evaluate(() => scrollX),
-              "could not check: the page is scrolled sideways",
-            ).toBe(0);
-            const seen = await widths(page);
+            await expect
+              .poll(
+                () => page.evaluate(() => scrollX),
+                "could not check: the page is scrolled sideways",
+              )
+              .toBe(0);
+            // Nothing may reach past the edge: read once after two frames, since a poll would pass at its first read
+            await settled(page);
+            const seen = await readOnce(() => widths(page));
             expect(seen).toEqual({
               scrollWidth: seen.clientWidth,
               clientWidth: seen.clientWidth,
@@ -120,10 +126,12 @@ test.describe("A11Y-52, the component does not widen the page", () => {
             );
             for (const target of ['.sdt > [aria-live="polite"]', ".sdt-skip"]) {
               await plantOn(page, target, direction.plant);
-              expect(
-                widened(await widths(page)),
-                `the planted break on ${target} passes, so the check cannot fail`,
-              ).toBe(true);
+              await expect
+                .poll(
+                  async () => widened(await widths(page)),
+                  `the planted break on ${target} passes, so the check cannot fail`,
+                )
+                .toBe(true);
               await plantOn(page, target, undo);
             }
           });

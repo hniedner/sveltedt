@@ -3,6 +3,7 @@
 // rows; "e" in Name or in the search matches more than 3) and changes the rows shown (r1 to r3 hold no "e"), so the
 // row count stays the same while new rows are drawn.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { readOnce } from "./exempt.ts";
 import { openPaused } from "./forced.ts";
 import { openBy, settled } from "./reads.ts";
 
@@ -394,14 +395,18 @@ test.describe("A11Y-38, the intents after A11Y-37's first row do not scroll the 
           "could not check: control not in view",
         ).toBeInViewport();
       }
-      const room = await page.evaluate(() => [
-        scrollY,
-        document.documentElement.scrollHeight - innerHeight - scrollY,
-      ]);
-      expect(
-        Math.min(...room),
-        "could not check: not mid-page",
-      ).toBeGreaterThan(1000);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() =>
+              Math.min(
+                scrollY,
+                document.documentElement.scrollHeight - innerHeight - scrollY,
+              ),
+            ),
+          "could not check: not mid-page",
+        )
+        .toBeGreaterThan(1000);
       // A row drawn anew lies outside the window, so a scroll to it would move the window
       const rows = page.locator("tbody > tr");
       const shown = () => rows.allInnerTexts();
@@ -419,18 +424,23 @@ test.describe("A11Y-38, the intents after A11Y-37's first row do not scroll the 
         addEventListener("scroll", () => (win.__scrolls += 1));
       });
       await act(page, intent, control);
-      if (intent.draws) {
-        const now = await shown();
-        expect(now, "could not check: another row count").toHaveLength(
-          drawn.length,
-        );
-        expect(now[0], "could not check: no new rows").not.toBe(drawn[0]);
-      }
-      expect(await scroll()).toEqual(before);
-      expect(
-        await page.evaluate(
-          () => (window as unknown as { __scrolls: number }).__scrolls,
+      if (intent.draws)
+        await expect(async () => {
+          const now = await shown();
+          expect(now, "could not check: another row count").toHaveLength(
+            drawn.length,
+          );
+          expect(now[0], "could not check: no new rows").not.toBe(drawn[0]);
+        }).toPass({ timeout: 5_000 });
+      // Read once after act()'s barrier (two frames, or the paused clock's runFor): a poll would pass a scroll that
+      // comes back
+      await expect(readOnce(scroll)).resolves.toEqual(before);
+      await expect(
+        readOnce(() =>
+          page.evaluate(
+            () => (window as unknown as { __scrolls: number }).__scrolls,
+          ),
         ),
-      ).toBe(0);
+      ).resolves.toBe(0);
     });
 });

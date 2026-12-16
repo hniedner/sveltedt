@@ -58,10 +58,12 @@ async function useScheme(page: Page, scheme: string): Promise<void> {
     document.documentElement.style.colorScheme = name;
   }, scheme);
   // The page starts in the light scheme, so only the dark one changes the canvas
-  expect(
-    (await computed(page, "Canvas")) !== light,
-    `could not check: the ${scheme} scheme is not in effect`,
-  ).toBe(scheme === "dark");
+  await expect
+    .poll(
+      async () => (await computed(page, "Canvas")) !== light,
+      `could not check: the ${scheme} scheme is not in effect`,
+    )
+    .toBe(scheme === "dark");
 }
 
 // @spec("THEME-66")
@@ -102,7 +104,7 @@ test.describe("THEME-66, the search field's placeholder: the muted colour at ful
       await expect
         .poll(async () => (await read(field)).color, "the placeholder's colour")
         .toBe("rgb(1, 2, 3)");
-      expect((await read(field)).placeholder).toBe(WORDS);
+      await expect(field).toHaveAttribute("placeholder", WORDS);
     });
 
   for (const host of HOSTS)
@@ -151,14 +153,14 @@ test.describe("THEME-66, the search field's placeholder: the muted colour at ful
       await expect
         .poll(async () => (await read(field)).color, "the placeholder's colour")
         .toBe(border);
-      const background = await pageOf(page, field);
-      expect(background, "the body's background is the surface").toBe(
-        await computed(page, value("--sdt-surface", set)),
-      );
+      const surface = await computed(page, value("--sdt-surface", set));
+      await expect
+        .poll(() => pageOf(page, field), "the body's background is the surface")
+        .toBe(surface);
       expect(
-        contrast(border, background),
-        `the border ${border} on ${background}`,
+        contrast(border, surface),
+        `the border ${border} on ${surface}`,
       ).toBeGreaterThanOrEqual(4.5);
-      expect((await read(field)).placeholder).toBe(WORDS);
+      await expect(field).toHaveAttribute("placeholder", WORDS);
     });
 });
