@@ -2,8 +2,8 @@
 
 - **Name:** the test site in `site/`, a private package that shows SvelteDT on pages a real browser can open. It is
   served by a TypeScript server on Node that uses only `node:http` (PRD section 5.3).
-- **Status:** parts 1 to 18 of the site spec. Later parts add their statements to this file; the trace at the end says
-  which requirements the statements so far cover.
+- **Status:** parts 1 to 18 of the site spec. Later parts add their statements to this file; each statement's `Traces:`
+  line names the requirements it covers.
 - **Scope:** part 1: serving the built site to `GET` requests, the site's imports of SvelteDT, and the list page that
   shows the table with a fixed list of rows. Part 2: the strict policy on the site (the header, SRV-02; the listener,
   the canary page, no inline bootstrap, no violation on any page of the build). Part 3: the site server's start (SRV-05
@@ -19,8 +19,7 @@
   page's Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12). Part 16: the documentation
   pages (section 15). Part 17: the full page's `criteria` and actions snippets (FULL-13, FULL-14). Part 18: the full
   page's cell link and menu (FULL-15). Part 19: the full page's sticky header (FULL-16). Other request methods (beyond
-  the header SRV-02 puts on every response), the rest of the JSON endpoint (its column filters and test-mode switches)
-  and the other views of PRD-W7 come with later parts.
+  the header SRV-02 puts on every response) and the other views of PRD-W7 come with later parts.
 
 ## Conventions
 
@@ -63,8 +62,7 @@
 - **The canary page** is a site page that breaks the strict policy on purpose (PRD-W4), served at `/canary.html`. It
   is built and served like every other page.
 - **Loaded.** A page has loaded when its `load` event has fired.
-- **The list page** is the site's first page, the build's `index.html`, served at `/`; it grows into page "plain" of
-  PRD-W5 as later parts add sort, filters and the pager.
+- **The list page** is the site's first page, the build's `index.html`, served at `/`; it is page "plain" of PRD-W5.
 - **Data.** Example data is synthetic.
 - **Ids.** A statement keeps its id while its meaning stays. A new behaviour takes the next free number in its group. A
   requirement id from `docs/PRD.md` is written `PRD-W5`.
@@ -1001,8 +999,7 @@ once, MUST be answered with status 400 and an empty body.
 policy.
 - Examples (the test runs every row): B gives 200 with the policy; B with `length=0` gives 400 with the policy. Break
   that turns it red: the route answered before the header is set.
-- Reason: PRD-W4 asks for the policy on every response, and the PRD-W4 trace row promised the endpoint a statement of
-  its own.
+- Reason: PRD-W4 asks for the policy on every response, the endpoint's included.
 - Layer: HTTP.
 - Traces: PRD-W4.
 
@@ -1026,7 +1023,7 @@ policy.
 - Read: `draw`, `start`, `length`, `search[value]`, `search[regex]`, `order[i][column]` and `order[i][dir]` for i
   from 0 to 5, and `columns[c][orderable]` and `columns[c][search][value]` for c from 0 to 5. No other key is read.
 - Stated limits, not tested: `columns[c][searchable]` is not read, so the search reads all six columns; column
-  filters and PRD-W2's test-mode switches are later parts.
+  filters are refused (API-09), as PRD-W2 states.
 - Layer: unit (vitest, Node) for the handler; HTTP (`siteServer` on a port the system assigns) for the route.
 
 **API-06** For P, the people handler MUST answer status 200 with the request's `draw` as a number (1 for P),
@@ -2387,156 +2384,3 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
   the strict policy and show a reader the wrong code (PRD-S1, PRD-W10).
 - Layer: unit (vitest, jsdom).
 - Traces: PRD-W10, PRD-S1.
-
-## Trace
-
-### Statement -> PRD
-
-| Statement | PRD ids |
-|---|---|
-| SRV-01 | PRD-W5 |
-| SRV-02 | PRD-W4 |
-| SRV-03 | PRD-W5 |
-| SRV-04 | PRD-W5 |
-| SRV-05 | PRD-W9 |
-| SRV-06 | PRD-W9 |
-| SRV-07 | PRD-W9 |
-| IMP-01 | PRD-W1 |
-| LIST-01 | PRD-W5 |
-| LIST-02 | PRD-W5 |
-| LIST-03 | PRD-W5 |
-| LIST-04 | PRD-W5 |
-| LIST-05 | PRD-W5 |
-| POL-01 | PRD-W4, PRD-S1 |
-| POL-02 | PRD-W4, PRD-S1 |
-| POL-03 | PRD-W4 |
-| POL-04 | PRD-S1, PRD-W4 |
-| POL-05 | PRD-S1, PRD-W4 |
-| POL-06 | PRD-S6, PRD-S1 |
-| VIEW-01 | PRD-W7, PRD-T4 |
-| VIEW-02 | PRD-W7 |
-| VIEW-03 | PRD-W7 |
-| VIEW-04 | PRD-W7, PRD-S1, PRD-W4 |
-| VIEW-05 | PRD-W7 |
-| VIEW-06 | PRD-W7 |
-| FULL-01 | PRD-W6 |
-| FULL-02 | PRD-W6 |
-| FULL-03 | PRD-W7, PRD-W6 |
-| FULL-04 | PRD-W6 |
-| FULL-05 | PRD-W6 |
-| FULL-06 | PRD-W6, PRD-S1, PRD-W4 |
-| FULL-07 | PRD-W6, PRD-S1 |
-| FULL-08 | PRD-W7, PRD-W6 |
-| FULL-09 | PRD-W7, PRD-W6 |
-| FULL-10 | PRD-W6 |
-| FULL-11 | PRD-W6 |
-| FULL-12 | PRD-W6 |
-| FULL-13 | PRD-W6 |
-| FULL-14 | PRD-W6 |
-| FULL-15 | PRD-W6, PRD-S1 |
-| FULL-16 | PRD-W6 |
-| API-01 | PRD-W2 |
-| API-02 | PRD-W2 |
-| API-03 | PRD-W2 |
-| API-04 | PRD-W2 |
-| API-05 | PRD-W4 |
-| API-06 | PRD-W2, PRD-W3 |
-| API-07 | PRD-W2 |
-| API-08 | PRD-W2 |
-| API-09 | PRD-W2 |
-| API-10 | PRD-W2, PRD-W4 |
-| CPAGE-01 | PRD-B20 |
-| CPAGE-02 | PRD-B20, PRD-B9 |
-| CPAGE-03 | PRD-S1, PRD-W4 |
-| CPAGE-04 | PRD-B20, PRD-B4 |
-| CPAGE-05 | PRD-B20, PRD-B9 |
-| CPAGE-06 | PRD-B20 |
-| PANEL-01 | PRD-B31, PRD-D4 |
-| PANEL-02 | PRD-B31, PRD-D4 |
-| NEW-01 | PRD-S7 |
-| NEW-02 | PRD-S7 |
-| NEW-03 | PRD-S7, PRD-S1 |
-| PREV-01 | PRD-S7 |
-| PREV-02 | PRD-S7 |
-| SWEEP-01 | PRD-S7, PRD-S1 |
-| LPAGE-01 | PRD-B21 |
-| LPAGE-02 | PRD-B21 |
-| LPAGE-03 | PRD-B21 |
-| LPAGE-04 | PRD-B21 |
-| LPAGE-05 | PRD-S1, PRD-W4 |
-| LPAGE-06 | PRD-T8, PRD-S7 |
-| LPAGE-07 | PRD-B10, PRD-S7 |
-| LPAGE-08 | PRD-B9, PRD-B21 |
-| EXPAGE-01 | PRD-T17, PRD-T4 |
-| EXPAGE-02 | PRD-A1, PRD-T17 |
-| DATA-01 | PRD-W3 |
-| DATA-02 | PRD-W3, PRD-P4 |
-| DATA-03 | PRD-W3 |
-| DATA-04 | PRD-W3, PRD-W11 |
-| DATA-05 | PRD-W3 |
-| DATA-06 | PRD-W3 |
-| DATA-07 | PRD-W3 |
-| GAL-01 | PRD-W10, PRD-S1 |
-| GAL-02 | PRD-W10, PRD-W3 |
-| GAL-03 | PRD-W10 |
-| GAL-04 | PRD-W10 |
-| GAL-05 | PRD-W10, PRD-A1 |
-| GAL-06 | PRD-W10, PRD-A1 |
-| GAL-07 | PRD-W10 |
-| GAL-08 | PRD-W10, PRD-A1, PRD-S1 |
-| GAL-09 | PRD-W10 |
-| GAL-10 | PRD-W10, PRD-K3 |
-| GAL-11 | PRD-W10, PRD-A1, PRD-S1 |
-| GAL-12 | PRD-W10, PRD-A1, PRD-S1 |
-| GAL-13 | PRD-W10 |
-| GAL-14 | PRD-W10, PRD-A1, PRD-S1 |
-| GAL-15 | PRD-W10 |
-| GAL-16 | PRD-W10, PRD-A1, PRD-S1 |
-| GAL-17 | PRD-W10 |
-| GAL-18 | PRD-W10, PRD-A1, PRD-S1 |
-| GAL-19 | PRD-W10 |
-| GAL-20 | PRD-W10 |
-| GAL-21 | PRD-W10, PRD-A1, PRD-S1 |
-| GAL-22 | PRD-W10 |
-| GAL-23 | PRD-W10 |
-| GAL-24 | PRD-W10, PRD-A1, PRD-S1 |
-| GAL-25 | PRD-W10, PRD-A1 |
-| GAL-26 | PRD-W10, PRD-A1 |
-| GAL-27 | PRD-W10, PRD-A1 |
-| GAL-28 | PRD-W10 |
-| SITEDOC-01 | PRD-W10, PRD-S1 |
-| SITEDOC-02 | PRD-W10, PRD-S1 |
-| SITEDOC-03 | PRD-W10 |
-| SITEDOC-04 | PRD-W10, PRD-A1 |
-| SITEDOC-05 | PRD-W10, PRD-S1 |
-
-### PRD must -> statements
-
-| PRD id | Statements | Coverage |
-|---|---|---|
-| PRD-W1 | IMP-01 | in full for static imports and exports; a dynamic `import()`, a CSS `@import` and a bundler alias are IMP-01's stated limits, held by review |
-| PRD-W4 | SRV-02, POL-01, POL-02, POL-03, POL-04, POL-05, VIEW-04, FULL-06, API-05, API-10, CPAGE-03, LPAGE-05 | in part: SRV-02 binds every response, the JSON endpoint's included, but its examples show page paths only; API-05 and API-10 prove the header on the routes' responses |
-| PRD-W10 | GAL-01, GAL-02, GAL-03, GAL-04, GAL-05, GAL-06, GAL-07, GAL-08, GAL-09, GAL-10, GAL-11, GAL-12, GAL-13, GAL-14, GAL-15, GAL-16, GAL-17, GAL-18, GAL-19, GAL-20, GAL-21, GAL-22, GAL-23, GAL-24, GAL-25, GAL-26, GAL-27, GAL-28, SITEDOC-01, SITEDOC-02, SITEDOC-03, SITEDOC-04, SITEDOC-05 | in part: the gallery's build, its policy as a meta element, its relative URLs, the static data mode, the staff example with its four tabs, the five styling examples (plain CSS, Tailwind 4, shadcn-svelte, daisyUI, Bootstrap 5.3), the scheme switch, the entry page with its previews, the highlighted source and exchange, "Copy", the way back and the documentation pages; the deploy is `spec/release.md`'s REL-12 |
-| PRD-W5 | SRV-01, SRV-03, SRV-04, LIST-01, LIST-02, LIST-03, LIST-04, LIST-05 | in part: sort by more than one column, both filter kinds, clear and reset and the fixed 48 px app bar come with later parts |
-| PRD-S1 | POL-01, POL-02, POL-04, POL-05, POL-06, VIEW-04, FULL-06, FULL-07, FULL-15, CPAGE-03, NEW-03, SWEEP-01, LPAGE-05, GAL-01, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, SITEDOC-01, SITEDOC-02, SITEDOC-05 | in part: the client-rendered half, on every HTML page of the site's build; the server-rendered half is `spec/package.md`'s (CON-07, CON-57) |
-| PRD-S6 | POL-06 | in part: on the site's client-rendered pages, two pages and POL-05's two steps by test, every other page of POL-04 measured once; the consumer apps under Trusted Types are `spec/package.md`'s (CON-57) |
-| PRD-S7 | NEW-01, NEW-02, NEW-03, PREV-01, PREV-02, SWEEP-01, LPAGE-06, LPAGE-07 | in part: the preview and its "New in this release" page; the workflow's statements are in `spec/release.md`, and the owner's acceptance is his step |
-| PRD-W6 | FULL-01, FULL-02, FULL-03, FULL-04, FULL-05, FULL-06, FULL-07, FULL-08, FULL-09, FULL-10, FULL-11, FULL-12, FULL-13, FULL-14, FULL-15, FULL-16 | in full: the table that `spec/table.md` sections 16 and 18 run on, with its loading and stopped states by URL (FULL-07), its Shift range, its row and cell class rules and its footer row (FULL-10 to FULL-12), its `criteria` and actions snippets (FULL-13, FULL-14), its cell link and menu (FULL-15) and its sticky header by URL (FULL-16) |
-| PRD-W7 | VIEW-01, VIEW-02, VIEW-03, VIEW-04, VIEW-05, VIEW-06, FULL-03, FULL-08, FULL-09 | in part: the token set, the density, the variants, `dir=rtl` and the spacing view; the planted slowdowns and two tables on one page come with the parts that need them |
-| PRD-T4 | VIEW-01, EXPAGE-01 | in part: the site ships the set; its values and pairs are `spec/table.md`'s THEME-17, THEME-33 and THEME-34 |
-| PRD-W2 | API-01, API-02, API-03, API-04, API-05, API-06, API-07, API-08, API-09, API-10 | in part: the orders route answers the first part of the endpoint, with paging, one ordering column, a refusal of malformed requests and a fixed list; the people route adds multi-column sort and the global search over PRD-W3's rows (#596); column filters and the test-mode switches come with later parts; both order and page with PRD-B21's query function, as PRD 5.3 asks |
-| PRD-B20 | CPAGE-01, CPAGE-02, CPAGE-04, CPAGE-05, CPAGE-06 | in part: the connection page shows the helper loading, paging, sorting, changing the page size of a fixed list through the route and recovering from a failed load; filters on that page come with the helper's later parts |
-| PRD-W9 | SRV-05, SRV-06, SRV-07 | in part, enabling only: SRV-05 to SRV-07 give the real-browser runs one known address; none of W9's own text (the runs, the three engines, CI, the consumer project's journeys, P2) is proven until a statement proves it |
-| PRD-B31 | PANEL-01, PANEL-02 | in part: the panels page shows an application's toggle and panel; the slot itself is spec/table.md's EXP-04 to EXP-06 |
-| PRD-B21 | LPAGE-01, LPAGE-02, LPAGE-03, LPAGE-04 | in part: the local page shows the wrapper sorting, searching, filtering and paging the site's items; the source's own statements are `spec/local.md`'s |
-| PRD-T8 | LPAGE-06 | in part: the local page shows one rule of each hook; the hooks' own statements are `spec/table.md`'s (section 17) |
-| PRD-B10 | LPAGE-07 | in part: the local page shows the chooser hiding and showing a column; the columns' own statements are `spec/table.md`'s (section 12) |
-| PRD-A1 | EXPAGE-02, GAL-05, GAL-06, GAL-08, GAL-11, GAL-12, GAL-14, GAL-16, GAL-18, GAL-21, GAL-24, GAL-25, GAL-26, GAL-27, SITEDOC-04 | in part: the example page, the gallery's pages and the documentation pages hold no axe violation, the styling examples in both schemes with their token pairs at their ratios, the highlighted source's tokens at 4.5:1 in both schemes and under forced colours, and the gallery's tabs follow the tabs pattern; the criteria's own statements are `spec/table.md`'s |
-| PRD-T17 | EXPAGE-01, EXPAGE-02 | in part: the page the README's image is taken from shows the finished look with the stylesheet and the example token set; the look's own statements are `spec/table.md`'s |
-| PRD-D4 | PANEL-01, PANEL-02 | in part: the guide `docs/guides/panels.md` links the panels page's source; quoting the source waits for a check that holds a quote to its file |
-| PRD-K3 | GAL-10 | in part: the plain CSS example names only the public classes; the public surface itself is `spec/table.md`'s and `spec/package.md`'s |
-| PRD-W3 | DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07, API-06, GAL-02 | in part: the generator, its rows and the synthetic-shape check; the people route builds the rows at the server's start and pages past page 50 at 1000 rows (API-06); the gallery builds them in the browser (GAL-02) |
-
-PRD musts of the site left to later parts: PRD-W2 (in part), PRD-W3 (in part, see above), PRD-W7 (in part, see
-above), PRD-W8, PRD-W9 (all of its own text; SRV-05 to SRV-07 only enable it), PRD-W10 (in part, see
-above).
