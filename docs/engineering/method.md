@@ -73,7 +73,7 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
    The gate's own tests (under `scripts/`) are outside the trace: they are contract checks of the companion's rules,
    not of a statement, and each names the gate outcome it pins; a test there that proves a spec statement is that
    statement's test and stays in the trace.
-   It also checks the two-way table: every statement traces to a PRD requirement, and every "must" requirement has
+   It also checks the two-way trace: every statement traces to a PRD requirement, and every "must" requirement has
    statements.
 
 ## 4. Coverage without padding
