@@ -10,7 +10,7 @@ import {
 } from "./checks.js";
 import { faultLine, type TableFault } from "./faults.js";
 import { pageInfoValid } from "./pager.js";
-import { filterOf } from "./filters.js";
+import { filterOf, offered } from "./filters.js";
 import type {
   DataTableColumn,
   DataTableProps,
@@ -454,13 +454,12 @@ interface FilterInput {
   emptyOption: string;
 }
 
-// The values a categorical filter accepts as selected: its options' values, and '' with the option of FILT-53
-function optionValues(filter: Record<string, unknown>): string[] {
-  const values = (filter["options"] as { value: string }[]).map(
-    (option) => option.value,
+// The values a categorical filter accepts as selected: those of the options it offers, FILT-53's '' included. Read only
+// for a filter whose shape filterInvalid has passed
+const optionValues = (filter: Record<string, unknown>): string[] =>
+  offered(filter as unknown as Parameters<typeof offered>[0], "").map(
+    ({ value }) => value,
   );
-  return filter["emptyOption"] === true ? [...values, ""] : values;
-}
 
 // One filter as its type says (the filterInvalid rows of FILT-32); the label of FILT-53's option counts for the duplicate check
 function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
