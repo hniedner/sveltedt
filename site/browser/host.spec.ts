@@ -555,9 +555,15 @@ test.describe("THEME-51", () => {
         height: (element as HTMLElement).offsetHeight,
         width: (element as HTMLElement).offsetWidth,
         line: (element.parentElement as HTMLElement).offsetWidth,
+        // The bar's lower edge against the status line's padding box: it sits at the foot
+        foot:
+          (element as HTMLElement).offsetTop +
+          (element as HTMLElement).offsetHeight -
+          (element.parentElement as HTMLElement).clientHeight,
       }));
       expect(boxes.height).toBe(4);
       expect(boxes.width).toBe(boxes.line);
+      expect(boxes.foot).toBe(0);
     });
   }
 });
