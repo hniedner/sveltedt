@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import {
   footprintProps,
@@ -73,6 +74,47 @@ describe("FOOT-02", () => {
       expect(own()).toEqual([]);
     } finally {
       vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("holds no listener of its own on document or window while the filter dialog and the column chooser are open, after they close, or after unmount", async () => {
+    try {
+      const own = watchListeners();
+      const { container, unmount } = render(
+        DataTable<FootprintRow>,
+        footprintProps({
+          columns: [
+            {
+              id: "name",
+              label: "Name",
+              filter: { kind: "text" },
+              value: ({ row }) => row.name,
+            },
+          ],
+          onfilters: vi.fn(),
+          oncolumnstate: vi.fn(),
+        }),
+      );
+      // The simulated DOM never opens a popover; the event is what a browser sends before it shows one
+      const dialogs = [...container.querySelectorAll("[popover]")];
+      // Both the filter dialog and the chooser's dialog are in the document, so "none" cannot pass for want of one
+      expect(dialogs).toHaveLength(2);
+      const toggle = (newState: "open" | "closed"): Promise<void> => {
+        for (const dialog of dialogs)
+          dialog.dispatchEvent(
+            Object.assign(new Event("beforetoggle"), { newState }),
+          );
+        return tick();
+      };
+      await toggle("open");
+      expect(own()).toEqual([]);
+      await toggle("closed");
+      expect(own()).toEqual([]);
+      await toggle("open");
+      unmount();
+      expect(own()).toEqual([]);
+    } finally {
       vi.restoreAllMocks();
     }
   });

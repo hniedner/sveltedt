@@ -527,6 +527,38 @@ test.describe("THEME-51", () => {
         1,
       );
     });
+    test(`on the ${host.name} host: the progress indicator has its values and spans the status line`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await page.goto(`/host-${host.page}.html?loading`);
+      await sheetsIn(page, host);
+      await page.clock.runFor(6000);
+      const bar = page.locator("[data-sdt-progress]");
+      // A bar drawn at its foot: out of the flow, no margin or padding, the 0.25em rule in the page text colour
+      await expectEach(
+        bar,
+        {
+          position: "absolute",
+          ...sides("margin-*", ["0px"]),
+          ...sides("padding-*", ["0px"]),
+          "border-bottom-width": "4px",
+          "border-bottom-style": "solid",
+          "border-bottom-color": await systemColour(page, "CanvasText"),
+        },
+        1,
+        [],
+      );
+      // Its box is the 4 px rule across the status line's whole width, whatever box-sizing the host sets
+      // (layout sizes: the bar's own animation scales it from 0 by a transform, which a bounding box would include)
+      const boxes = await bar.evaluate((element) => ({
+        height: (element as HTMLElement).offsetHeight,
+        width: (element as HTMLElement).offsetWidth,
+        line: (element.parentElement as HTMLElement).offsetWidth,
+      }));
+      expect(boxes.height).toBe(4);
+      expect(boxes.width).toBe(boxes.line);
+    });
   }
 });
 
