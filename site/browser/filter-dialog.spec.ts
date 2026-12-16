@@ -74,7 +74,7 @@ async function openDialog(
   // the clock stands still, so no timer-driven call can arrive before it. An empty `next` is that one read alone, which
   // proves only what the clock has let happen: the row moves the clock past every delay that could emit before it
   // (`at`, the filter's searchDelay or 1000 ms), or reads short of the delay on purpose, as FILT-01's "none at 399 ms"
-  // and FILT-27's "at 100 ms" reads do, each followed by a read past it
+  // and FILT-27's "at 100 ms" reads do, each with a read past the delay in its own row or the next
   const expectCalls = async (next: unknown[], message?: string) => {
     if (next.length > 0) await expect.poll(calls, message).toEqual(next);
     await expect(readOnce(calls), message).resolves.toEqual(next);
