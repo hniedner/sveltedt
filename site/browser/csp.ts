@@ -42,7 +42,8 @@ export async function expectNoPolicyBreak(page: Page): Promise<void> {
 }
 
 // Opens a page and checks, in order, that its answer carries the policy (the strict one unless named) and that the
-// listener's list exists (polled: it waits for the list to be there and reads no violation)
+// listener's list exists (polled, since the listener's script may run after goto resolves: it waits only for the list,
+// whatever it holds; expectNoPolicyBreak checks it is empty)
 export async function open(
   page: Page,
   path: string,

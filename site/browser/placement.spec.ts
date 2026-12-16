@@ -19,16 +19,10 @@ async function openAndMeasure(page: Page, column: string) {
     exact: true,
   });
   await expect(dialog).toBeVisible();
-  // The dialog takes its place as it opens: measured again until no edge is covered or clipped, and the boxes returned
-  // are those of the first whole read (expectWhole still states the check in each row)
-  let found = await measure(page, column);
-  await expect
-    .poll(async () => {
-      found = await measure(page, column);
-      return found.shown;
-    }, "the dialog's edges shown (top, right, bottom, left)")
-    .toEqual([true, true, true, true]);
-  return found;
+  // Measured once its frames have run, as the re-layout row does: the dialog must be whole then, and a poll would
+  // excuse one that opens clipped and then moves
+  await settled(page);
+  return measure(page, column);
 }
 
 // The button and the open dialog's boxes, and the viewport's size without scrollbars, read in one turn
