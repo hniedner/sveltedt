@@ -7,6 +7,7 @@ import {
   chooser,
   columnsButton,
   emitted,
+  expectEmitted,
   more,
   pressMore,
   set,
@@ -112,7 +113,7 @@ test.describe("COL-45, typing in the find field narrows the entries shown and em
     title: string;
     steps: (page: Page, find: Locator) => Promise<void>;
     shown: string[];
-    emitted?: unknown[];
+    emitted?: object[];
     after?: (page: Page) => Promise<void>;
   }[] = [
     {
@@ -197,7 +198,7 @@ test.describe("COL-45, typing in the find field narrows the entries shown and em
       await row.steps(page, findOf(page));
       await shows(page, row.shown);
       await row.after?.(page);
-      expect(await settled(page)).toEqual(row.emitted ?? []);
+      await expectEmitted(page, row.emitted ?? []);
     });
 
   test('type "extra 1", press "Move earlier Extra 1": the move is in the whole order, announced with the real position', async ({
