@@ -1,14 +1,13 @@
 // THEME-59, THEME-60 and PAGE-42: the default look of the table, the line above it and the pager's line (PRD-T17),
 // measured on both host pages of THEME-10 (spec/table.md sections 6 and 8).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { channels, computed, contrast } from "./colours.ts";
+import { channels, computed, contrast, EDGE } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
 import { settled } from "./reads.ts";
 
 const HOSTS = ["none", "bootstrap"];
 const HEADER_RULE = "color-mix(in srgb, CanvasText 30%, Canvas)";
 const DIVIDER = "color-mix(in srgb, CanvasText 15%, Canvas)";
-const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
 const FILL = "color-mix(in srgb, CanvasText 5%, Canvas)";
 
 test.use({ viewport: { width: 1024, height: 768 } });

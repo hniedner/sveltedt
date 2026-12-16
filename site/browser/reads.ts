@@ -12,6 +12,10 @@ import {
 
 // The test page of the table (site/table.html and table-plain.html) lets a test change its props
 export type TableWindow = Window & { __table: { set(props: object): void } };
+// The filter dialog's page (site/filter-dialog.html) also records each callback's argument and the Escapes it saw
+export type DialogWindow = TableWindow & {
+  __calls: { onfilters: unknown[]; onsort: unknown[]; escapes: number };
+};
 
 // The key that moves focus to the next stop. WebKit on macOS skips buttons on Tab under the system's default keyboard
 // setting, and its keyboard users press Option+Tab (microsoft/playwright issue 41808); every other engine and platform
