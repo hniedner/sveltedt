@@ -108,12 +108,13 @@ describe("FOOT-02", () => {
         return tick();
       };
       // watchListeners counts a document listener of a type Svelte delegates as Svelte's own, so an outside-press
-      // listener of type click or pointerdown would hide in it: every listener added to document or window from here
-      // on must be Svelte's own delegated handler
+      // listener of type click or pointerdown would hide in it: every listener added to document or window since the
+      // mount must be Svelte's own delegated handler
       const added = (): string[] =>
         [document, window].flatMap((target) =>
+          // watchListeners has spied on it already: this returns that spy
           vi
-            .mocked(target.addEventListener)
+            .spyOn(target, "addEventListener")
             .mock.calls.filter(([, listener]) => {
               return (
                 (listener as { name?: string }).name !==
@@ -122,10 +123,9 @@ describe("FOOT-02", () => {
             })
             .map(([type]) => type),
         );
-      const before = added().length;
       const quiet = (): void => {
         expect(own()).toEqual([]);
-        expect(added().slice(before)).toEqual([]);
+        expect(added()).toEqual([]);
       };
       await toggle("open");
       quiet();
