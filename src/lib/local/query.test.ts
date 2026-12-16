@@ -572,6 +572,15 @@ describe("LOCAL-64", () => {
     expect(JSON.stringify(error)).toBe("{}");
   });
 
+  it("lets a refusal's name be assigned and deleted, as a plain Error's: deleted, it reads Error", () => {
+    const run = createLocalQuery<Row>(options());
+    const error: Error = refusal(() => run({ limit: 0 }));
+    error.name = "Other";
+    expect(error.name).toBe("Other");
+    expect(Reflect.deleteProperty(error, "name")).toBe(true);
+    expect(error.name).toBe("Error");
+  });
+
   const V = [
     { id: "r0", v: 1 },
     { id: "r1", v: 2 },
