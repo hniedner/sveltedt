@@ -10,3 +10,7 @@ minimumReleaseAge: 4320
 packages:
   - plain
   - bootstrap
+# The typography plugin pins postcss-selector-parser 6.0.10 exactly, which GHSA-rj75-hqrm-r3gf (quadratic selector
+# parsing) affects; the override takes the newest 6.1 release, the patched line (6.1.5 and later)
+overrides:
+  "@tailwindcss/typography>postcss-selector-parser": 6.1.6
