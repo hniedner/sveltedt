@@ -160,15 +160,23 @@ const stateFault = <Row>(
   rowSelectionFault(input) ??
   detailFault(input);
 
-// COL-25: the column state given and not an object, `hidden` not a list, `order` given and not a list, `widths` given
-// and not an object: a wrong shape. Null is no state, no order and no widths; content that no longer fits the columns
+// COL-25: the column state given and not an object, `hidden` not a list or holding a hole, `order` given and not a
+// list, `widths` given and not an object: a wrong shape (a hole, which `filter` skips, names nothing, and a chooser
+// press would pass it back as undefined). Null is no state, no order and no widths; content that no longer fits the columns
 // (an id that names no column, one named twice, every column hidden) is no fault, the table normalises it
 function columnStateFault(columnState: unknown): TableFault | null {
   if (!given(columnState)) return null;
   const state = isObject(columnState) ? columnState : {};
   const { hidden, order, widths } = state;
   return firstFault<TableFault>([
-    ["columnStateInvalid", () => !isObject(columnState) || !isList(hidden)],
+    [
+      "columnStateInvalid",
+      () =>
+        !isObject(columnState) ||
+        !isList(hidden) ||
+        (hidden as unknown[]).filter(() => true).length !==
+          (hidden as unknown[]).length,
+    ],
     ["columnStateInvalid", () => given(order) && !isList(order)],
     ["columnStateInvalid", () => given(widths) && !isObject(widths)],
   ]);
@@ -217,7 +225,8 @@ function detailFault<Row>(
       "detailInvalid",
       () =>
         given(expanded) &&
-        !(isList(expanded) && (expanded as unknown[]).every(isRowId)),
+        // Array.from reads a hole, which `every` skips, as undefined: no row id
+        !(isList(expanded) && Array.from(expanded as unknown[]).every(isRowId)),
     ],
     [
       "detailInvalid",

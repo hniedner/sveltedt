@@ -4725,7 +4725,7 @@ the code the examples below list.
 
   | Invalid input | Code | Console text (development) |
   |---|---|---|
-  | `columnState.hidden` is not a list | `columnStateInvalid` | "The column state is not valid." |
+  | `columnState.hidden` is not a list, or has a hole (`[, 'code']`) | `columnStateInvalid` | "The column state is not valid." |
   | `columnState` is given and is not an object | `columnStateInvalid` | "The column state is not valid." |
   | `columnState.order` is given and is not a list | `columnStateInvalid` | "The column state is not valid." |
   | `columnState.widths` is given and is not an object | `columnStateInvalid` | "The column state is not valid." |
@@ -6488,7 +6488,7 @@ for the code below.
   | `detail` is given and is not a function | `detailInvalid` | "The row details are not valid." |
   | `detail` is given, and `detailName` or `onexpand` is not given or is not a function | `detailInvalid` | "The row details are not valid." |
   | `expanded` is given and is not a list | `detailInvalid` | "The row details are not valid." |
-  | `expanded` holds an entry that is neither a string nor a finite number (a row object, `null`, `NaN`) | `detailInvalid` | "The row details are not valid." |
+  | `expanded` holds an entry that is neither a string nor a finite number (a row object, `null`, `NaN`, a hole in the list) | `detailInvalid` | "The row details are not valid." |
   | `detail` is given, and `detailName` returns an empty text, a value that is not a text, or throws, for r1 | `detailInvalid` | "The row details are not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25 and SEL-10 first,
