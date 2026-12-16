@@ -4,7 +4,7 @@
 // Chromium (playwright.budget.config.ts). The frame log is the one of ROWS-01 and ROWS-02 (rows.spec.ts): a
 // ResizeObserver on each tbody, installed before the page loads; here it only counts rows, so it costs less inside the
 // measured frame than the name log there. Each test's figures, with the browser's and Svelte's versions, go to
-// reports/budget/<action>[-planted].json.
+// reports/budget/<action>[-planted|-variants].json.
 import {
   expect,
   test,
