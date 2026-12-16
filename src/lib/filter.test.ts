@@ -297,6 +297,19 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
     { filters: cast({ status: { kind: "categorical", selected: "active" } }) },
     "filterStateInvalid",
   ],
+  // A hole, which plain JavaScript can leave (`[, value]`), is no option's value; a request would send it as ''
+  [
+    "selected with a hole",
+    {
+      filters: cast({
+        status: {
+          kind: "categorical",
+          selected: Object.assign([], { 1: "active" }),
+        },
+      }),
+    },
+    "filterStateInvalid",
+  ],
   [
     "selected no option",
     { filters: { status: { kind: "categorical", selected: ["zzz"] } } },

@@ -466,7 +466,8 @@ function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
   // Not null here; a filter that is no object has no kind, and is refused with the kinds that are none of the two
   const { kind, emptyOption, options } = filter as Record<string, unknown>;
   if (kind === "text") return emptyOption === true;
-  // Array.from reads a hole, which `some` and `map` skip, as undefined: no option, as null is
+  // Array.from reads a hole, which `some` and `map` skip, as undefined: no option, as null is. A non-list reads as none,
+  // refused by its own row before any row reads `given`
   const given = (isList(options) ? Array.from(options as unknown[]) : []) as {
     value: unknown;
     label: unknown;
@@ -500,11 +501,16 @@ function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
   ].some((holds) => holds());
 }
 
-// A categorical entry's selection as its filter allows: a list of its option values, none twice
-const selectionFault = (selected: unknown, allowed: string[]): boolean =>
-  !isList(selected) ||
-  (selected as string[]).some((value) => !allowed.includes(value)) ||
-  hasDuplicate(selected as string[]);
+// A categorical entry's selection as its filter allows: a list of its option values, none twice; Array.from reads a
+// hole, which `some` skips, as undefined, no option's value
+function selectionFault(selected: unknown, allowed: string[]): boolean {
+  if (!isList(selected)) return true;
+  const values = Array.from(selected as unknown[]);
+  return (
+    values.some((value) => !allowed.includes(value as string)) ||
+    hasDuplicate(values)
+  );
+}
 
 // An applied entry as its column's filter allows (FILT-32, filterStateInvalid)
 function entryFault(entry: unknown, filter: unknown): boolean {
