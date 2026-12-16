@@ -11,7 +11,8 @@
   three apps' pages raise no policy violation with PRD-W8's allowance (PRD-S1, the server-rendered half); CON-57 states it under Trusted Types (PRD-S6). PKG-01 states
   every `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
   PRD-B20, PRD-B21, in part), PKG-11 a plain Node import of `./query` (PRD-B21, in part), and PKG-12 that the packed
-  manifest has no `sideEffects` field (PRD-K2). The rule
+  manifest has no `sideEffects` field (PRD-K2). PKG-13 states that the tarball's code holds no `eval`, `new Function`
+  or string timer (PRD-S1, the build's part). The rule
   that `svelte` is the only peer dependency and that `esm-env` is the only runtime dependency is SUP-04 of
   `spec/release.md`, not restated here.
   CON-14 states that the components' development-only fault texts are absent from the consumer's production build,
@@ -328,6 +329,37 @@ package, resolved inside the packed package, and answer with it.
   (INFERRED, not measured): a bundler keeps the root export's component the application does not import.
 - Layer: pack.
 - Traces: PRD-K2.
+
+**PKG-13** No `.js` or `.svelte` file in the tarball MUST call `eval`, `new Function`, or `setTimeout`,
+`setInterval` or `execScript` with a string, directly or through `window`, `self`, `global` or `globalThis`, as
+ESLint's `no-eval`, `no-new-func` and `no-implied-eval` find them.
+- Examples (the first row is the real tarball; the others are canaries planted in a copy of its contents):
+
+  | File in the tarball | Result |
+  |---|---|
+  | the real tarball | passes |
+  | `eval("1");` as `dist/index.js` | finding |
+  | `new Function("return 1");` as `dist/index.js` | finding |
+  | `window.setTimeout("f()", 1);` as `dist/index.js` | finding |
+  | `eval("1");` as `dist/view.svelte.js` | finding |
+  | `<p>{eval("1")}</p>` as `dist/A.svelte` | finding |
+  | `<script lang="ts">setTimeout("f()", 1 as number);</script>` as `dist/A.svelte` | finding |
+  | `setTimeout(() => {}, 1);` as `dist/index.js` | passes |
+  | `<script>setTimeout(() => {}, 1);</script>` as `dist/A.svelte` | passes |
+  | `<script lang="ts">setTimeout(() => {}, 1 as number);</script>` as `dist/A.svelte` | passes |
+
+  A `.svelte` file, its markup included, is read with the parser packages the repository's ESLint configuration uses
+  (eslint-plugin-svelte's, with typescript-eslint's in a `<script lang="ts">`). A file that cannot be parsed is a
+  finding, so the three rows that pass are what show each parser reads its files. An `eslint-disable` comment in the
+  tarball switches no rule off, as a line, block or HTML comment. Left to review: a constructor or timer reached
+  through a variable (`const F = Function; new F(s)`, `const t = setTimeout; t(s)`) and a string timer whose first
+  argument is a variable holding the string, which the source's typed lint finds and these untyped rules do not.
+  The gate's package step runs it; the release build skips it, as its output says, since the tag commit's gate ran
+  it on the same build and the job whose tarball is published loads no ESLint package.
+- Reason: PRD-S1 asks that the build holds none of them: the strict policy has no `'unsafe-eval'`, so each would throw
+  in an application that keeps it. The source lint holds the source; this holds what the package manager installs.
+- Layer: pack.
+- Traces: PRD-S1, PRD-K2.
 
 ## 2. The consumer project (CON)
 
