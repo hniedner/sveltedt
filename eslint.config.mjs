@@ -355,11 +355,6 @@ const readBan = {
 // are migrated and the file leaves at none; scripts/lint-bans.test.ts fails on a count that differs from the file's
 export const UNMIGRATED = {
   "site/browser/budget/local.spec.ts": 3,
-  "site/browser/chooser-find.spec.ts": 1,
-  "site/browser/chooser-icons.spec.ts": 11,
-  "site/browser/chooser-look.spec.ts": 2,
-  "site/browser/columns-marks.spec.ts": 10,
-  "site/browser/columns-scroll.spec.ts": 11,
   "site/browser/consumer.spec.ts": 58,
   "site/browser/csp.ts": 1,
   "site/browser/filter-dialog-focus.spec.ts": 6,
@@ -384,7 +379,6 @@ export const UNMIGRATED = {
   "site/browser/sort-mark.spec.ts": 4,
   "site/browser/sort.spec.ts": 3,
   "site/browser/states.spec.ts": 3,
-  "site/browser/sticky-columns.spec.ts": 6,
   "site/browser/sticky.spec.ts": 1,
   "site/browser/tab-walk.ts": 1,
   "site/browser/views.spec.ts": 2,

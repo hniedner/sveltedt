@@ -226,20 +226,19 @@ test.describe("COL-40, the chooser's look", () => {
     await page.keyboard.press("Escape");
     await columnsButton(page).click();
     await expect(chooser(page)).toBeVisible();
-    expect(await lookOf(page, "Columns")).toEqual(filter);
+    await expect.poll(() => lookOf(page, "Columns")).toEqual(filter);
     // And THEME-52's own values, so the row cannot pass on a look both dialogs have lost
     expect(filter["padding-top"]).toBe("12px");
-    expect(filter["box-shadow"]).toBe(
-      await page.evaluate(() => {
-        const element = document.createElement("div");
-        element.style.boxShadow =
-          "0 4px 16px color-mix(in srgb, CanvasText 18%, transparent)";
-        document.body.append(element);
-        const found = getComputedStyle(element).boxShadow;
-        element.remove();
-        return found;
-      }),
-    );
+    const shadow = await page.evaluate(() => {
+      const element = document.createElement("div");
+      element.style.boxShadow =
+        "0 4px 16px color-mix(in srgb, CanvasText 18%, transparent)";
+      document.body.append(element);
+      const found = getComputedStyle(element).boxShadow;
+      element.remove();
+      return found;
+    });
+    expect(filter["box-shadow"]).toBe(shadow);
   });
 
   // The chooser's visible buttons (those with a box: a closed line has none) by the row they sit in (buttons whose
