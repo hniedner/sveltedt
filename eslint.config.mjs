@@ -367,7 +367,6 @@ export const UNMIGRATED = {
   "site/browser/local.spec.ts": 3,
   "site/browser/new.spec.ts": 1,
   "site/browser/page-width.spec.ts": 2,
-  "site/browser/pager.spec.ts": 10,
   "site/browser/panels.spec.ts": 5,
   "site/browser/placeholder.spec.ts": 4,
   "site/browser/placement.spec.ts": 1,
@@ -375,7 +374,6 @@ export const UNMIGRATED = {
   "site/browser/press.spec.ts": 4,
   "site/browser/reads.ts": 4,
   "site/browser/rtl.spec.ts": 2,
-  "site/browser/search.spec.ts": 8,
   "site/browser/site-docs.spec.ts": 2,
   "site/browser/slow-page.ts": 2,
   "site/browser/sort-mark.spec.ts": 4,
@@ -383,9 +381,6 @@ export const UNMIGRATED = {
   "site/browser/states.spec.ts": 3,
   "site/browser/sticky.spec.ts": 1,
   "site/browser/tab-walk.ts": 1,
-  "site/browser/table.spec.ts": 13,
-  "site/browser/view-checks.ts": 6,
-  "site/browser/views-a11y.spec.ts": 21,
   "site/browser/views.spec.ts": 2,
 };
 

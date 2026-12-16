@@ -92,11 +92,12 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
     });
   });
 
-  test("every control with the first row selected: focused and unfocused differ", async ({
+  // A11Y-45's row: the first row selected, its box and the controls in its cells. Selecting restyles that row alone
+  // (THEME-41), so the walk stays inside it; the plain rows above hold every other control
+  test("the first row selected, its box and the controls in its cells: focused and unfocused differ", async ({
     page,
     browserName,
   }, testInfo) => {
-    test.setTimeout(90_000); // two walks, as above
     await start(page);
     const box = page.getByRole("checkbox", { name: "Select r1", exact: true });
     await box.check();
@@ -106,7 +107,7 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
       await page.mouse.move(0, 0);
       const walked = await walk(
         page,
-        page.locator("main"),
+        page.locator("tbody tr").first(),
         tabKey(browserName),
         {
           indicator: false,
