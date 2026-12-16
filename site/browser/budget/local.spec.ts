@@ -183,8 +183,8 @@ async function loaded(page: Page, url: string, count: number): Promise<void> {
   ).toContainText(`of ${count.toLocaleString("en")} rows`);
 }
 
-// The Id, Name and Department cells of every drawn row (outside a run); the caller waits for allDrawn first, so the
-// poll on it reads the drawn page and is not capped by the poll's timeout
+// The Id, Name and Department cells of every drawn row (outside a run). The caller waits for allDrawn first, so the
+// wait for the full count is not capped by the poll's timeout, and the poll reads the drawn page
 function drawnPage(
   page: Page,
 ): Promise<{ ids: string[]; names: string[]; departments: string[] }> {
