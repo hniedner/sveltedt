@@ -2,6 +2,7 @@
 // dialog is a popover, and an empty popover has no box, so a test counts the dialog by its role and name and never asks
 // whether it is visible.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { readOnce } from "./exempt.ts";
 import { openBy, paste } from "./reads.ts";
 
 type DialogWindow = Window & {
@@ -39,7 +40,7 @@ async function echoed(page: Page, applied: string) {
 // Opens the dialog of "Filter <label>" on the page, `address` setting `searchDelay` and the like, with the clock paused
 // at the start: page time moves only by `at`, so "400 ms" is exact. `filters` is what the application has applied.
 // Returns the dialog, `at(ms)` that moves the clock to `ms` after the dialog opened (keys take no time), and
-// `calls()` that reads every `onfilters` record so far
+// `expectCalls(next)` that asserts every `onfilters` record so far
 async function openDialog(
   page: Page,
   label: string,
@@ -68,8 +69,18 @@ async function openDialog(
   };
   const calls = () =>
     page.evaluate(() => (window as unknown as DialogWindow).__calls.onfilters);
-  expect(await calls(), "could not check: a call before any input").toEqual([]);
-  return { dialog, at, calls };
+  // Asserts the records so far are `next`. A non-empty `next` is polled first; the poll's waits are Node timers, so on
+  // the paused clock they move no page time, and every timer the row let run has run when `at` returns. Then one read:
+  // the clock stands still, so no timer-driven call can arrive before it. An empty `next` is that one read alone, which
+  // proves only what the clock has let happen: the row moves the clock past every delay that could emit before it
+  // (`at`, the filter's searchDelay or 1000 ms), or reads short of the delay on purpose, as FILT-01's "none at 399 ms"
+  // and FILT-27's "at 100 ms" reads do, each with a read past the delay in its own row or the next
+  const expectCalls = async (next: unknown[], message?: string) => {
+    if (next.length > 0) await expect.poll(calls, message).toEqual(next);
+    await expect(readOnce(calls), message).resolves.toEqual(next);
+  };
+  await expectCalls([], "could not check: a call before any input");
+  return { dialog, at, expectCalls };
 }
 
 // The dialog of "Filter Name", with its field "Filter Name text"
@@ -78,7 +89,7 @@ async function openName(
   address = "/filter-dialog.html",
   filters = {},
 ) {
-  const { dialog, at, calls } = await openDialog(
+  const { dialog, at, expectCalls } = await openDialog(
     page,
     "Name",
     address,
@@ -89,7 +100,7 @@ async function openName(
     field,
     "could not check: Name's dialog holds no field",
   ).toHaveCount(1);
-  return { field, at, calls };
+  return { field, at, expectCalls };
 }
 
 // As openName, with "beta" applied to Name: the field must hold it before a test goes on
@@ -127,46 +138,46 @@ test.describe("FILT-02, a press on a filter button opens one named dialog", () =
 // @spec("FILT-01")
 test.describe("FILT-01, a text filter emits once typing pauses", () => {
   test("type beta; at 399 ms none", async ({ page }) => {
-    const { field, at, calls } = await openName(page);
+    const { field, at, expectCalls } = await openName(page);
     await field.pressSequentially("beta");
     await at(399);
-    expect(await calls()).toEqual([]);
+    await expectCalls([]);
   });
 
   test("type beta; at 400 ms one call", async ({ page }) => {
-    const { field, at, calls } = await openName(page);
+    const { field, at, expectCalls } = await openName(page);
     await field.pressSequentially("beta");
     await at(400);
-    expect(await calls()).toEqual([text("name", "beta")]);
+    await expectCalls([text("name", "beta")]);
   });
 
   test("type be, at 300 ms ta; at 699 ms none, at 700 ms one", async ({
     page,
   }) => {
-    const { field, at, calls } = await openName(page);
+    const { field, at, expectCalls } = await openName(page);
     await field.pressSequentially("be");
     await at(300);
     await field.pressSequentially("ta");
     await at(699);
-    expect(await calls()).toEqual([]);
+    await expectCalls([]);
     await at(700);
-    expect(await calls()).toEqual([text("name", "beta")]);
+    await expectCalls([text("name", "beta")]);
   });
 
   test("searchDelay 1000: none at 999 ms, one at 1000 ms", async ({ page }) => {
-    const { field, at, calls } = await openName(
+    const { field, at, expectCalls } = await openName(
       page,
       "/filter-dialog.html?delay=1000",
     );
     await field.pressSequentially("beta");
     await at(999);
-    expect(await calls()).toEqual([]);
+    await expectCalls([]);
     await at(1000);
-    expect(await calls()).toEqual([text("name", "beta")]);
+    await expectCalls([text("name", "beta")]);
   });
 
   test("searchDelay 0: one call at each key", async ({ page }) => {
-    const { field, calls } = await openName(
+    const { field, expectCalls } = await openName(
       page,
       "/filter-dialog.html?delay=0",
     );
@@ -174,18 +185,18 @@ test.describe("FILT-01, a text filter emits once typing pauses", () => {
     for (const [index, key] of [..."beta"].entries()) {
       await field.pressSequentially(key);
       seen.push(text("name", "beta".slice(0, index + 1)));
-      expect(await calls()).toEqual(seen);
+      await expectCalls(seen);
     }
   });
 
   test("the text already applied: type x, Backspace; at 400 ms none", async ({
     page,
   }) => {
-    const { field, at, calls } = await openNameApplied(page);
+    const { field, at, expectCalls } = await openNameApplied(page);
     await field.pressSequentially("x");
     await field.press("Backspace");
     await at(400);
-    expect(await calls()).toEqual([]);
+    await expectCalls([]);
   });
 });
 
@@ -194,35 +205,36 @@ test.describe("FILT-27, Enter in a text filter's field emits at once", () => {
   test("type beta; at 100 ms Enter: one call, still one at 600 ms", async ({
     page,
   }) => {
-    const { field, at, calls } = await openName(page);
+    const { field, at, expectCalls } = await openName(page);
     await field.pressSequentially("beta");
     await at(100);
-    expect(await calls()).toEqual([]);
+    await expectCalls([]);
     await field.press("Enter");
-    expect(await calls()).toEqual([text("name", "beta")]);
+    await expectCalls([text("name", "beta")]);
     await at(600);
-    expect(await calls()).toEqual([text("name", "beta")]);
+    await expectCalls([text("name", "beta")]);
   });
 
   test("the text already applied: Enter emits none", async ({ page }) => {
-    const { field, calls } = await openNameApplied(page);
+    const { field, at, expectCalls } = await openNameApplied(page);
     await field.press("Enter");
-    expect(await calls()).toEqual([]);
+    await at(1000);
+    await expectCalls([]);
   });
 });
 
 // @spec("FILT-28")
 test.describe("FILT-28, with searchOnEnter a text filter emits only on Enter", () => {
   test("type beta; at 1000 ms no call; Enter: one call", async ({ page }) => {
-    const { field, at, calls } = await openName(
+    const { field, at, expectCalls } = await openName(
       page,
       "/filter-dialog.html?enter",
     );
     await field.pressSequentially("beta");
     await at(1000);
-    expect(await calls()).toEqual([]);
+    await expectCalls([]);
     await field.press("Enter");
-    expect(await calls()).toEqual([text("name", "beta")]);
+    await expectCalls([text("name", "beta")]);
   });
 });
 
@@ -240,7 +252,7 @@ async function typePaddedBeta(page: Page) {
   const opened = await openName(page);
   await opened.field.pressSequentially(" beta ");
   await opened.at(400);
-  expect(await opened.calls()).toEqual([text("name", "beta")]);
+  await opened.expectCalls([text("name", "beta")]);
   return opened;
 }
 
@@ -253,45 +265,47 @@ test.describe("FILT-59, a text filter emits its text without outer white space",
   test("paste beta and a tab; at 400 ms one call with beta", async ({
     page,
   }) => {
-    const { field, at, calls } = await openName(page);
+    const { field, at, expectCalls } = await openName(page);
     await paste(page, field, "beta\t");
     await at(400);
-    expect(await calls()).toEqual([text("name", "beta")]);
+    await expectCalls([text("name", "beta")]);
   });
 
   test("beta applied; type a space; at 400 ms none", async ({ page }) => {
-    const { field, at, calls } = await openNameApplied(page);
+    const { field, at, expectCalls } = await openNameApplied(page);
     await field.pressSequentially(" ");
     await at(400);
-    expect(await calls()).toEqual([]);
+    await expectCalls([]);
   });
 
   test("beta applied; the field set to a space; at 400 ms one call with an empty text", async ({
     page,
   }) => {
-    const { field, at, calls } = await openNameApplied(page);
+    const { field, at, expectCalls } = await openNameApplied(page);
     await field.fill(" ");
     await at(400);
-    expect(await calls()).toEqual([text("name", "")]);
+    await expectCalls([text("name", "")]);
   });
 
   test("type ' beta '; at 100 ms Enter: one call with beta", async ({
     page,
   }) => {
-    const { field, at, calls } = await openName(page);
+    const { field, at, expectCalls } = await openName(page);
     await field.pressSequentially(" beta ");
     await at(100);
     await field.press("Enter");
-    expect(await calls()).toEqual([text("name", "beta")]);
+    await expectCalls([text("name", "beta")]);
+    await at(500);
+    await expectCalls([text("name", "beta")]);
   });
 
   test("paste a quoted phrase; at 400 ms one call keeps its spaces", async ({
     page,
   }) => {
-    const { field, at, calls } = await openName(page);
+    const { field, at, expectCalls } = await openName(page);
     await paste(page, field, '" beta "');
     await at(400);
-    expect(await calls()).toEqual([text("name", '" beta "')]);
+    await expectCalls([text("name", '" beta "')]);
   });
 });
 
@@ -314,7 +328,7 @@ async function sentBetax(page: Page) {
   await opened.field.click();
   await opened.field.pressSequentially("x");
   await opened.at(400);
-  expect(await opened.calls()).toEqual([text("name", "betax")]);
+  await opened.expectCalls([text("name", "betax")]);
   return opened;
 }
 
@@ -376,10 +390,10 @@ test.describe("FILT-37, a text filter's field takes the applied text and keeps i
 test("FILT-05, a text filter's field keeps newer typing when filters changes", async ({
   page,
 }) => {
-  const { field, at, calls } = await openName(page);
+  const { field, at, expectCalls } = await openName(page);
   await field.pressSequentially("mel");
   await at(400);
-  expect(await calls()).toEqual([text("name", "mel")]);
+  await expectCalls([text("name", "mel")]);
   await at(450);
   await field.click();
   await field.pressSequentially("anoma");
@@ -388,12 +402,9 @@ test("FILT-05, a text filter's field keeps newer typing when filters changes", a
   await echoed(page, "mel");
   await expect(field).toHaveValue("melanoma");
   await at(849);
-  expect(await calls()).toHaveLength(1);
+  await expectCalls([text("name", "mel")]);
   await at(850);
-  expect(await calls()).toEqual([
-    text("name", "mel"),
-    text("name", "melanoma"),
-  ]);
+  await expectCalls([text("name", "mel"), text("name", "melanoma")]);
 });
 
 // @spec("FILT-13")
@@ -473,7 +484,7 @@ async function put(page: Page, field: Locator, entry: Entry) {
 test.describe("FILT-03, a text filter emits nothing for text it refuses after trimming", () => {
   for (const entry of REFUSED)
     test(`${entry.title}: at 400 ms and on Enter no call`, async ({ page }) => {
-      const { field, at, calls } = await openName(page, entry.address);
+      const { field, at, expectCalls } = await openName(page, entry.address);
       // The user sees the refusal of FILT-15 instead of keys that do nothing
       await expect(field).not.toHaveAttribute("maxlength");
       await put(page, field, entry);
@@ -483,17 +494,18 @@ test.describe("FILT-03, a text filter emits nothing for text it refuses after tr
       ).toHaveAttribute("aria-invalid", "true");
       await at(400);
       await field.press("Enter");
-      expect(await calls()).toEqual([]);
+      await at(1000);
+      await expectCalls([]);
     });
 
   for (const entry of ACCEPTED)
     test(`${entry.title}: at 400 ms one call with the trimmed text`, async ({
       page,
     }) => {
-      const { field, at, calls } = await openName(page, entry.address);
+      const { field, at, expectCalls } = await openName(page, entry.address);
       await put(page, field, entry);
       await at(400);
-      expect(await calls()).toEqual([text("name", entry.sent)]);
+      await expectCalls([text("name", entry.sent)]);
     });
 });
 
@@ -596,7 +608,7 @@ test.describe("FILT-16, a key that makes the filter text valid removes the mark 
   ];
   for (const row of rows)
     test(`${row.title}, then Backspace`, async ({ page }) => {
-      const { field, at, calls } = await openName(page, row.address);
+      const { field, at, expectCalls } = await openName(page, row.address);
       const alerts = page
         .getByRole("dialog", { name: "Name filter", exact: true })
         .getByRole("alert");
@@ -615,7 +627,7 @@ test.describe("FILT-16, a key that makes the filter text valid removes the mark 
       await expect(field).not.toHaveAttribute("aria-invalid", "true");
       await expect(alerts).toHaveCount(0);
       await at(400);
-      expect(await calls()).toEqual([text("name", row.sent)]);
+      await expectCalls([text("name", row.sent)]);
     });
 });
 
@@ -674,17 +686,17 @@ const openStatus = (
     status: { kind: "categorical", selected: before },
   });
 
-// Presses the checkbox `name` once, reads the calls at once, then lets a second of page time pass: no call may follow
-// the press, so a delayed second emit is a finding. Returns the calls
+// Presses the checkbox `name` once and expects the one call `next` at once, then lets a second of page time pass: no
+// call may follow the press, so a delayed second emit is a finding
 async function pressed(
   opened: Awaited<ReturnType<typeof openStatus>>,
   name: string,
+  next: unknown,
 ) {
   await opened.dialog.getByRole("checkbox", { name, exact: true }).click();
-  const first = await opened.calls();
+  await opened.expectCalls([next]);
   await opened.at(1000);
-  expect(await opened.calls(), "a call followed the press").toEqual(first);
-  return first;
+  await opened.expectCalls([next], "a call followed the press");
 }
 
 // The `onfilters` record of Status's selection with no other filter applied: an empty selection has no entry (FILT-70)
@@ -711,7 +723,7 @@ test.describe("FILT-04, each toggle of a categorical option emits the next selec
           opened.dialog.getByRole("checkbox", { name, exact: true }),
           `could not check: ${name} is not in the expected state`,
         ).toBeChecked({ checked: row.before.includes(value) });
-      expect(await pressed(opened, row.press)).toEqual([statusCall(row.after)]);
+      await pressed(opened, row.press, statusCall(row.after));
     });
 });
 
@@ -781,7 +793,7 @@ test.describe("FILT-70, a dialog's change emits the whole next filters record", 
   ];
   for (const row of rows)
     test(row.name, async ({ page }) => {
-      const { dialog, calls } = await openDialog(
+      const { dialog, expectCalls } = await openDialog(
         page,
         row.label,
         "/filter-dialog.html?delay=0",
@@ -789,9 +801,8 @@ test.describe("FILT-70, a dialog's change emits the whole next filters record", 
       );
       const before = await badges(page);
       await row.act(dialog);
-      await expect.poll(calls).toHaveLength(1);
-      expect(await calls()).toEqual([row.record]);
-      expect(await badges(page)).toEqual(before);
+      await expectCalls([row.record]);
+      await expect(readOnce(() => badges(page))).resolves.toEqual(before);
     });
 });
 
@@ -830,7 +841,7 @@ test.describe("FILT-53, a categorical filter with emptyOption offers one more op
           await expect(boxes.nth(index)).toBeChecked();
         else await expect(boxes.nth(index)).not.toBeChecked();
       }
-      expect(await pressed(opened, row.press)).toEqual([statusCall(row.after)]);
+      await pressed(opened, row.press, statusCall(row.after));
     });
 });
 
@@ -947,10 +958,10 @@ test.describe("FILT-61, a press toggles within the selection the last waiting pr
   for (const [n, row] of rows.entries())
     test(`row ${n + 1}: ${titled(row.steps)}`, async ({ page }) => {
       const opened = await play(page, row.steps);
-      const first = await opened.calls();
-      expect(first).toEqual(row.calls.map(statusCall));
+      const next = row.calls.map(statusCall);
+      await opened.expectCalls(next);
       await opened.at(1000);
-      expect(await opened.calls(), "a call followed the press").toEqual(first);
+      await opened.expectCalls(next, "a call followed the press");
     });
 });
 
@@ -1124,7 +1135,7 @@ test.describe("FILT-18, typing in a find field narrows the shown options and emi
         await expect(
           dialog.getByRole("checkbox", { name: "Alpha", exact: true }),
         ).toBeChecked();
-      expect(await callbacks(page)).toEqual([]);
+      await expect(readOnce(() => callbacks(page))).resolves.toEqual([]);
     });
 });
 
@@ -1258,14 +1269,16 @@ test.describe("FILT-47, every fixed word of the filter dialogs comes from a prop
     return field;
   };
   test("textTooLong for 255: Use at most 255 characters.", async ({ page }) => {
-    await expect(await tooLong(page, 255)).toHaveAccessibleDescription(
+    const field = await tooLong(page, 255);
+    await expect(field).toHaveAccessibleDescription(
       "Use at most 255 characters.",
     );
   });
   test("textTooLong for 1000: Use at most 1,000 characters.", async ({
     page,
   }) => {
-    await expect(await tooLong(page, 1000)).toHaveAccessibleDescription(
+    const field = await tooLong(page, 1000);
+    await expect(field).toHaveAccessibleDescription(
       "Use at most 1,000 characters.",
     );
   });
@@ -1275,10 +1288,10 @@ test.describe("FILT-47, every fixed word of the filter dialogs comes from a prop
       page,
     }) => {
       const field = await tooLong(page, 1000);
-      expect(
-        await page.evaluate(() => (1000).toLocaleString()),
+      await expect(
+        page.evaluate(() => (1000).toLocaleString()),
         "could not check: the locale does not group 1000 as 1.000",
-      ).toBe("1.000");
+      ).resolves.toBe("1.000");
       await expect(field).toHaveAccessibleDescription(
         "Use at most 1,000 characters.",
       );
