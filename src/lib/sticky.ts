@@ -269,8 +269,6 @@ export function clipper(table: Element): string | null {
   const html = table.ownerDocument.documentElement;
   for (
     let element = table.parentElement;
-    // Survives Stryker with `element !== html` made true: STK-10's html { overflow: hidden } row (consumer.spec.ts)
-    // kills it in the browser
     element && element !== html;
     element = element.parentElement
   )
@@ -281,7 +279,6 @@ export function clipper(table: Element): string | null {
 // `html`'s overflow goes to the viewport, and `body`'s does while `html`'s is `visible` on both axes (`clip` on `html`
 // keeps `body`'s own)
 function clips(element: Element, html: Element): boolean {
-  // Survives Stryker made false: STK-10's body row (consumer.spec.ts) kills it in the browser
   // Stryker disable next-line StringLiteral,ArrayDeclaration: STK-10's body row (consumer.spec.ts)
   if (element === element.ownerDocument.body && open(html, ["visible"]))
     return false;
