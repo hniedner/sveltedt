@@ -41,25 +41,33 @@ export async function expectCompactStripeBorders(
 ): Promise<void> {
   const block = await px(page, token("--sdt-compact-cell-padding-block"));
   const inline = await px(page, token("--sdt-compact-cell-padding-inline"));
-  expect(
-    await Promise.all(
-      ["top", "right", "bottom", "left"].map(async (side) =>
-        parseFloat(await style(first, `padding-${side}`)),
+  await expect
+    .poll(() =>
+      Promise.all(
+        ["top", "right", "bottom", "left"].map(async (side) =>
+          parseFloat(await style(first, `padding-${side}`)),
+        ),
       ),
-    ),
-  ).toEqual([block, inline, block, inline]);
+    )
+    .toEqual([block, inline, block, inline]);
   const stripe = await computed(page, token("--sdt-stripe"));
   const surface = await computed(page, token("--sdt-surface"));
   expect(stripe).not.toBe(surface);
-  expect([
-    await style(first, "background-color"),
-    await style(second, "background-color"),
-  ]).toEqual([stripe, surface]);
+  await expect
+    .poll(() =>
+      Promise.all([
+        style(first, "background-color"),
+        style(second, "background-color"),
+      ]),
+    )
+    .toEqual([stripe, surface]);
   for (const side of ["right", "bottom"]) {
-    expect(await style(first, `border-${side}-style`)).not.toBe("none");
-    expect(
-      parseFloat(await style(first, `border-${side}-width`)),
-    ).toBeGreaterThanOrEqual(1);
+    await expect
+      .poll(() => style(first, `border-${side}-style`))
+      .not.toBe("none");
+    await expect
+      .poll(async () => parseFloat(await style(first, `border-${side}-width`)))
+      .toBeGreaterThanOrEqual(1);
   }
 }
 
@@ -76,11 +84,8 @@ export async function compactOn(page: Page, tokens: string): Promise<void> {
     page.locator(".sdt-compact"),
     "could not check: not compact",
   ).toHaveCount(1);
-  expect(
-    await page
-      .locator("thead .sdt-th")
-      .first()
-      .evaluate((cell) => getComputedStyle(cell).paddingTop),
+  await expect(
+    page.locator("thead .sdt-th").first(),
     "could not check: not the set's compact padding",
-  ).toBe(tokens === "none" ? "4px" : "3px");
+  ).toHaveCSS("padding-top", tokens === "none" ? "4px" : "3px");
 }
