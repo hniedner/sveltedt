@@ -8118,6 +8118,14 @@ in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/e
   | page swap | just before the table is given the other page | in one page, every swap after the last part of the one before | 200 ms (200 ms) | `?plant=swap`: the same in the first cell read after the swap |
   | selection change | at the press on a row's box (the click's time stamp) | on the first 15 rows' boxes, each selected, then each cleared | 70 ms (70 ms) | `?plant=select`: the same in the first `isSelected` call after the press |
 
+  PRD-T10's variants: `striped` and `hover` are on in the reference page already (their default is true). The variants
+  that are off by default and change how a cell is drawn, `cellBorders`, `orderColumn` (with the Name column sorted) and
+  `density 'compact'`, are turned on by `?variants`, and the mount, the action that draws every cell, is run on that page
+  with the mount's own budget: 30 runs, the median within 150 ms. The swap and the selection change are not run with
+  them: a variant is a class and a surface on a cell the table draws either way, not a step of the swap or of the
+  selection. The run asserts that the last mount's table carries `sdt-cell-borders`, `sdt-compact` and a cell of the
+  lead sorted column, so the page cannot lose a variant unseen.
+
   Each break is a test of its own, which asserts that the planted page's median is over the budget. The mount and the
   swap end on the frame with the first part, as PRD-P2 says for the swap; the time to the frame with all 1000 rows
   and Chromium's Element Timing of the first new cell are written beside the figures and asserted by no test.
@@ -8126,7 +8134,7 @@ in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/e
   median × 1.5, rounded up to 50 ms for mount and swap and to 10 ms for a selection change); no budget is over its
   target.
 - Layer: real browser (Chromium, in CI's `budget` job).
-- Traces: PRD-P2.
+- Traces: PRD-P2, PRD-T10.
 
 **TIME-02** The `budget` job MUST run on the runner label, Chromium major and Svelte minor its budgets' decision records
 name, and the budgets TIME-01 and LOCAL-47 (`spec/local.md`) assert and the tolerance LOCAL-49 asserts MUST be their
