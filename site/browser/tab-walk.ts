@@ -9,6 +9,21 @@ import {
 } from "./fixture.ts";
 import { alphaOf } from "./reads.ts";
 
+// One Tab press, then the wait for its effect: focus is on another element. The walk reads the stop after it (the
+// scope's last Tab lands outside it or on the body, never on the same element, or the walk would judge one stop for
+// ever), so "another element" is the stop the walk expects. No frames wait here: none come on a page whose clock is
+// paused
+export async function pressTab(page: Page, key: string, toward: string) {
+  const was = await page.evaluateHandle(() => document.activeElement);
+  await page.keyboard.press(key);
+  await expect
+    .poll(() => page.evaluate((from) => document.activeElement !== from, was), {
+      message: `could not check: Tab did not move focus on the way to ${toward}`,
+    })
+    .toBe(true);
+  await was.dispose();
+}
+
 // A further check of the focused control: its failures, by name. It gives focus back to the control before it returns
 export type Each = (name: string, element: ElementHandle) => Promise<string[]>;
 
@@ -159,7 +174,8 @@ export async function walk(
         if (each) failures.push(...(await each(stop.name, stop.element)));
       }
     } else left = entered;
-    if (!left) await page.keyboard.press(tab);
+    if (!left)
+      await pressTab(page, tab, `the stop after ${stop?.name ?? "the start"}`);
   }
   expect(entered, "could not check: focus never entered the scope").toBe(true);
   expect(left, "could not check: more than 200 Tab stops").toBe(true);
