@@ -212,7 +212,8 @@ target of the `./styles.css` export (PKG-01).
 
 **PKG-04** The tarball MUST hold `LICENSE` and `NOTICE`, each with the same bytes as the repository's file of that name;
 the packed manifest's `license` MUST be `MIT`, and the tarball's `LICENSE` MUST hold a line `Copyright (c) <year> <holder>` (the year of four digits).
-- Examples (the first row is the real tarball; the others are canaries, the tarball's contents planted in a copy):
+- Examples (the first row is the real tarball; the last is a unit test; the others are canaries, the tarball's contents
+  planted in a copy):
 
   | Tarball | Result |
   |---|---|
@@ -716,8 +717,8 @@ accepts.
   | `^5.59.2` | 5.59.2 in each app | passes |
   | `^5.99.0` (raised above the consumer's pin) | 5.59.2 | finding |
   | `^5.59.2` | 5.99.0 in the Tailwind 4 app (the consumer moved on, the floor did not) | finding |
-  | `^5.59.2` | 5.0.0 in the plain app, 5.59.2 in the others (its pin left behind) | finding that names the plain app |
-  | `^5.59.2` | 5.0.0 in the Bootstrap app, 5.59.2 in the others | finding that names the Bootstrap app |
+  | `^5.59.2` | 5.57.0 in the plain app, 5.59.2 in the others (its pin left behind) | finding that names the plain app |
+  | `^5.59.2` | 5.99.0 in the Bootstrap app, 5.59.2 in the others (its pin moved on) | finding that names the Bootstrap app |
   | `>=5.59.2` or `^5.59.2 \|\| ^6.0.0` | 5.59.2 | finding: not a caret range of one version |
 
   The consumer's CON-01 to CON-15 then run at the floor; the current Svelte runs in the repository's own tests and the

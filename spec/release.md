@@ -503,7 +503,7 @@ and no `private` field.
 **REL-09** When there is a release, its notes MUST open with the text of `docs/release-summary.md` (the summary),
 followed by `## All changes` and the list of REL-02 one heading level down; the summary MUST hold exactly the sections
 `## What changed for adopters`, `## Upgrade impact`, `## Security`, `## Screen readers` and `## Accessibility reviews`,
-in that order, each with text; the Security section MUST name a `GHSA-` or `CVE-` id or say `None`; the Screen readers
+in that order, each with text, except REL-14's upgrade note after them for a new major; the Security section MUST name a `GHSA-` or `CVE-` id or say `None`; the Screen readers
 section MUST open with a sentence (by convention, which run its versions come from), then hold one list line for each
 reader and browser pair of
 PRD-A5, in the order NVDA with Firefox, NVDA with Chrome, NVDA with Edge, VoiceOver with Safari, and nothing else (an
