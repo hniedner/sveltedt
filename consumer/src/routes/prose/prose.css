@@ -1,0 +1,9 @@
+/* The typography plugin for this route only: app.css is the quick start the README and the styling guide print (DOC-01),
+   so the plugin stays out of it. This file is a second Tailwind root of the test app: it declares the layers that
+   `@import "tailwindcss"` declares, in the same order, so `prose` lands in the utilities layer as it does in an
+   application that adds the plugin to its main file (the full utility set is emitted twice for this route, which the
+   test app does not mind; an application adds the plugin to its main file instead) */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@plugin "@tailwindcss/typography";
