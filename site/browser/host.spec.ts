@@ -3,11 +3,10 @@
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { pressMore } from "./columns-page.ts";
-import { contrast as ratio } from "../../scripts/contrast.ts";
-import { channels, computed, STRIPE } from "./colours.ts";
+import { computed, contrast, EDGE, STRIPE } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 import { readOnce } from "./exempt.ts";
-import { openBy } from "./reads.ts";
+import { canHover, openBy } from "./reads.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
 const PACKAGE_SHEET = "/sdt/styles.css";
@@ -297,9 +296,8 @@ const sides = (name: string, values: string[]): Values =>
   );
 const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"];
 const TRANSPARENT = "rgba(0, 0, 0, 0)";
-// The fallbacks of `--sdt-control-border` and `--sdt-button-background` (PRD-T17), each a mix of system colours that
-// the test computes on a reference element of the page (systemColour)
-const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
+// The fallback of `--sdt-button-background` (PRD-T17; `--sdt-control-border`'s is colours.ts's EDGE), a mix of system
+// colours that the test computes on a reference element of the page (systemColour)
 const FILL = "color-mix(in srgb, CanvasText 5%, Canvas)";
 // A control's values with the given border colour; a button on the line above the table also has a 12 px margin below
 // and a fill (THEME-60)
@@ -380,8 +378,6 @@ async function expectEach(
   const found = await measured(locator, Object.keys(expected), font);
   expect(found).toEqual(Array(count).fill({ values: expected, font: true }));
 }
-const canHover = (page: Page) =>
-  page.evaluate(() => matchMedia("(hover: hover)").matches);
 // Whether the pointer is over the element and whether it has focus
 const states = (locator: Locator) =>
   locator.evaluate((element) => ({
@@ -568,10 +564,6 @@ test.describe("THEME-51", () => {
     });
   }
 });
-
-// WCAG 2's contrast ratio of two opaque colours the engines write as rgb() or color(srgb ...)
-const contrast = (one: string, two: string): number =>
-  ratio(channels(one), channels(two));
 
 // On a device that cannot hover (`hasTouch` gives `(hover: none)` in the three engines), the pointer over a filter
 // button shows no border: a tap would leave it on the tapped button

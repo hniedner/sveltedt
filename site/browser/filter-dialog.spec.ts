@@ -3,12 +3,7 @@
 // whether it is visible.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { readOnce } from "./exempt.ts";
-import { openBy, paste } from "./reads.ts";
-
-type DialogWindow = Window & {
-  __calls: { onfilters: unknown[] };
-  __table: { set(props: object): void };
-};
+import { openBy, paste, type DialogWindow } from "./reads.ts";
 
 const START = new Date("2026-01-01T00:00:00Z");
 
@@ -1054,11 +1049,7 @@ test.describe("FILT-52, a categorical filter's dialog shows a find field exactly
 // Every callback argument the page recorded so far, `onfilters` and `onsort` together
 const callbacks = (page: Page) =>
   page.evaluate(() => {
-    const calls = (
-      window as unknown as {
-        __calls: Record<"onfilters" | "onsort", unknown[]>;
-      }
-    ).__calls;
+    const calls = (window as unknown as DialogWindow).__calls;
     return [...calls.onfilters, ...calls.onsort];
   });
 
