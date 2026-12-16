@@ -490,7 +490,8 @@ export const PROVES: Record<string, string[]> = {
   ],
   stylesheet: [
     ...["THEME-01", "THEME-02", "THEME-04", "THEME-12", "THEME-13"],
-    ...["THEME-34", "THEME-46", "THEME-47", "THEME-57"],
+    ...["THEME-17", "THEME-33", "THEME-34", "THEME-46", "THEME-47"],
+    ...["THEME-57"],
   ],
   package: [
     ...["PKG-01", "PKG-02", "PKG-03", "PKG-04", "PKG-07", "PKG-08"],

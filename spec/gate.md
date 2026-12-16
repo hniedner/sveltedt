@@ -119,12 +119,14 @@ comment that names the real-browser statement proving its style.
 - Layer: review.
 - Traces: PRD-G2.
 
-**GATE-09** `pnpm gate` MUST run `pnpm run static` and then `node scripts/check-repo.ts all`; `static` MUST run
-Prettier, ESLint, the suppression scan, tsc over `scripts/`, svelte-check, jscpd and the gate's own tests, and `all`
-MUST run, in this order, `dependencies`, `supply`, `site`, `inline`, `stylesheet`, `classes`, `package`, `size`,
+**GATE-09** `pnpm gate` MUST run the release-summary and release-list check (REL-09, REL-10) over the commits since
+HEAD's merge base with `origin/main`, then `pnpm run static` and then `node scripts/check-repo.ts all`; `static` MUST
+run Prettier, ESLint, the suppression scan, tsc over `scripts/`, svelte-check, jscpd and the gate's own tests, and
+`all` MUST run, in this order, `dependencies`, `supply`, `site`, `inline`, `stylesheet`, `classes`, `package`, `size`,
 `consumer`, `test`, `trace`, `diff-coverage` and `browser`, whose engines are also steps of their own: `chromium`,
-`firefox` and `webkit`. `pnpm gate:push` MUST run `pnpm run static` and then every step of `all` but `browser`, in the
-same order: the gate before a push, whose Chromium run of the browser specs is `diff-coverage`'s.
+`firefox` and `webkit`. `pnpm gate:push` MUST run the same release check, `pnpm run static` and then every step of
+`all` but `browser`, in the same order: the gate before a push, whose Chromium run of the browser specs is
+`diff-coverage`'s.
 - Examples: each command of `static` is in `package.json`; a run of `all` over a fixture repository prints the steps
   in that order.
 - Reason: one command a contributor can run is the whole gate (PRD-G3).
