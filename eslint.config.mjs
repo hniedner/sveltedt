@@ -351,11 +351,6 @@ const readBan = {
   message:
     "a one-shot read of the browser's state (GATE-14): use a web-first assertion (await expect(locator).toBeFocused(), toHaveCSS, toHaveJSProperty, toHaveCount) or await expect.poll(() => read(page)).toEqual(...); for a value that does not change, await expect(promise).resolves",
 };
-// The browser files that still read once (#951), each with the count of its reads: a file's count falls as its reads
-// are migrated and the file leaves at none; scripts/lint-bans.test.ts fails on a count that differs from the file's
-export const UNMIGRATED = {
-  "site/browser/budget/local.spec.ts": 3,
-};
 
 export default [
   // What the builds, the test run and Stryker write; the consumer project's own code, linted in its own install
@@ -619,10 +614,9 @@ export default [
       ],
     },
   },
-  // GATE-14 (spec/gate.md): the read ban above for every browser file, budget/ included, but the unmigrated ones
+  // GATE-14 (spec/gate.md): the read ban above for every browser file, budget/ included, with no exception
   {
     files: ["site/browser/**/*.ts"],
-    ignores: Object.keys(UNMIGRATED),
     rules: { "no-restricted-syntax": ["error", ...scriptBans, readBan] },
   },
   // POL-06 (#989): each row's last read writes a plain string to an HTML sink to prove the engine enforces Trusted

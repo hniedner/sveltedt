@@ -1133,7 +1133,7 @@ test("browser specs: the block for them keeps IMP-01's exports ban and record 00
 // GATE-14 (spec/gate.md): a browser spec reads the browser's state only through a web-first assertion or expect.poll, which retry
 // until the browser settles; `expect(await read())` reads once, right after an input, and fails when an engine settles
 // late (run 49180725498: the skip link's scroll in Linux WebKit). The harness lints with no-restricted-syntax as the
-// real config computes it for a migrated spec; the files not yet migrated are UNMIGRATED's keys (eslint.config.mjs).
+// real config computes it for a browser spec; every browser file has the ban, with no exception (the test below).
 const READ = "a one-shot read of the browser's state (GATE-14";
 const MIGRATED = "site/browser/sweep.spec.ts";
 assert.ok(existsSync(`${ROOT}${MIGRATED}`), `${MIGRATED} is gone`);
@@ -1182,15 +1182,13 @@ for (const text of [
   });
 
 const browserFiles = tracked("site/browser").filter((f) => f.endsWith(".ts"));
-const { UNMIGRATED } = (await import(
-  new URL("../eslint.config.mjs", import.meta.url).href
-)) as { UNMIGRATED: Record<string, number> };
-const unmigrated = Object.keys(UNMIGRATED);
 // POL-06's spec and the one ban it may break (the POL-06 test below holds the exception to them)
 const CANARY_SPEC = "site/browser/trusted-types.spec.ts";
 const INSERT_ADJACENT = "insertAdjacentHTML (PRD-S2)";
 // @spec("GATE-14")
-test("GATE-14: every browser file but the unmigrated ones has the read ban, and each keeps every script ban", async () => {
+// The one-shot reads that existed before the ban are migrated (#971): no browser file is exempt, and an exemption put
+// back (an ignores entry, or a later block without the ban) fails here
+test("GATE-14: every browser file has the read ban, with no exception, and each keeps every script ban", async () => {
   const scripts = await bansOf("site/src/main.ts");
   assert.ok(scripts.length > 0, "site/src/main.ts has no ban");
   for (const file of browserFiles) {
@@ -1200,10 +1198,9 @@ test("GATE-14: every browser file but the unmigrated ones has the read ban, and 
       (b) => file !== CANARY_SPEC || !b.startsWith(INSERT_ADJACENT),
     ))
       assert.ok(bans.includes(ban), `${file} lacks "${ban.slice(0, 50)}"`);
-    assert.equal(
+    assert.ok(
       bans.some((b) => b.startsWith(READ)),
-      !unmigrated.includes(file),
-      `${file}: the read ban`,
+      `${file} lacks the read ban`,
     );
   }
 });
@@ -1236,35 +1233,6 @@ test("POL-06: only the insertAdjacentHTML ban is lifted, and only for POL-06's s
       `${file} lacks the insertAdjacentHTML ban`,
     );
 });
-// The map only shrinks: it holds no more files than UNMIGRATED_MOST (lowered with each migrated file), each a tracked
-// browser file (ESLint's no-dupe-keys refuses a file listed twice), and each file's count is the reads it holds now, so
-// a new read fails here and a migrated one lowers its figure (a file with none leaves the map)
-const UNMIGRATED_MOST = 1;
-test("GATE-14: the unmigrated map does not grow, and each file on it holds as many one-shot reads as it lists", async () => {
-  assert.ok(
-    unmigrated.length <= UNMIGRATED_MOST,
-    `UNMIGRATED holds ${unmigrated.length} files, more than ${UNMIGRATED_MOST}: migrate a file's reads instead of listing it`,
-  );
-  const moved: string[] = [];
-  for (const [file, listed] of Object.entries(UNMIGRATED)) {
-    assert.ok(browserFiles.includes(file), `${file} is not a browser file`);
-    const [r] = await browserLint.lintFiles([`${ROOT}${file}`]);
-    assert.ok(r, `ESLint returned no result for ${file}`);
-    const found = r.messages.filter((m) => m.message.startsWith(READ)).length;
-    if (found > listed)
-      moved.push(
-        `${file}: ${found} one-shot reads, ${listed} listed: read the new one through a web-first assertion or expect.poll`,
-      );
-    else if (found === 0)
-      moved.push(`${file} holds no read: take it off UNMIGRATED`);
-    else if (found < listed)
-      moved.push(
-        `${file}: ${found} one-shot reads, ${listed} listed: lower its count to ${found}`,
-      );
-  }
-  assert.deepEqual(moved, [], moved.join("\n"));
-});
-
 // GATE-14 (spec/gate.md): Playwright's own rules, from eslint-plugin-playwright, each an error in every browser file
 const PLAYWRIGHT_RULES = [
   "missing-playwright-await",
