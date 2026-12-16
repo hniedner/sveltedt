@@ -4,7 +4,8 @@
 // element of the header cell (SORT-13).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { computed, contrast, MUTED, setMutedAndBorder } from "./colours.ts";
-import { expectNoToken, type TableWindow } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { expectNoToken, settled, type TableWindow } from "./reads.ts";
 
 type Order = { id: string; direction: "asc" | "desc" }[];
 
@@ -190,23 +191,27 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
     }) => {
       await start(page, view.order);
       const edge = await computed(page, EDGE);
-      const found = await read(markOf(page, "Name"));
-      expect({
-        up: look(found.up, found.header, edge),
-        down: look(found.down, found.header, edge),
-        text: found.text,
-      }).toEqual({ up: view.up, down: view.down, text: view.rank });
-      if (view.rank === "") return;
-      if (!found.rank) throw new Error("could not check: the rank has no box");
-      // Below the upward triangle, or above the downward one, within 0.5 px
-      if (view.up === "full")
-        expect(found.rank.top).toBeGreaterThanOrEqual(
-          found.top + found.up.height - 0.5,
-        );
-      else
-        expect(found.rank.bottom).toBeLessThanOrEqual(
-          found.bottom - found.down.height + 0.5,
-        );
+      // The look and the rank's place from one read, retried together until the mark is drawn
+      await expect(async () => {
+        const found = await read(markOf(page, "Name"));
+        expect({
+          up: look(found.up, found.header, edge),
+          down: look(found.down, found.header, edge),
+          text: found.text,
+        }).toEqual({ up: view.up, down: view.down, text: view.rank });
+        if (view.rank === "") return;
+        expect(found.rank, "could not check: the rank has no box").toBeTruthy();
+        if (!found.rank) return;
+        // Below the upward triangle, or above the downward one, within 0.5 px
+        if (view.up === "full")
+          expect(found.rank.top).toBeGreaterThanOrEqual(
+            found.top + found.up.height - 0.5,
+          );
+        else
+          expect(found.rank.bottom).toBeLessThanOrEqual(
+            found.bottom - found.down.height + 0.5,
+          );
+      }).toPass({ timeout: 5_000 });
     });
 
   // The mark takes its rank's width, whatever the mark size token (THEME-37): a smaller token never pushes the rank out
@@ -219,14 +224,18 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
       .evaluate((table: HTMLElement) =>
         table.style.setProperty("--sdt-sort-mark-size", "0.25rem"),
       );
-    const found = await read(markOf(page, "Name"));
-    if (!found.rank) throw new Error("could not check: the rank has no box");
-    expect(
-      found.rank.right - found.rank.left,
-      "the rank is wider than 4px",
-    ).toBeGreaterThan(4);
-    expect(found.rank.left).toBeGreaterThanOrEqual(found.left - 0.5);
-    expect(found.rank.right).toBeLessThanOrEqual(found.right + 0.5);
+    // The rank's box and the mark's from one read, retried together until the token applies
+    await expect(async () => {
+      const found = await read(markOf(page, "Name"));
+      expect(found.rank, "could not check: the rank has no box").toBeTruthy();
+      if (!found.rank) return;
+      expect(
+        found.rank.right - found.rank.left,
+        "the rank is wider than 4px",
+      ).toBeGreaterThan(4);
+      expect(found.rank.left).toBeGreaterThanOrEqual(found.left - 0.5);
+      expect(found.rank.right).toBeLessThanOrEqual(found.right + 0.5);
+    }).toPass({ timeout: 5_000 });
   });
 
   for (const scheme of ["light", "dark"])
@@ -239,25 +248,28 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
         document.documentElement.style.colorScheme = value;
       }, scheme);
       // The page starts in the light scheme, so only the dark one changes the canvas
-      expect(
-        (await computed(page, "Canvas")) !== light,
-        `could not check: the ${scheme} scheme is not in effect`,
-      ).toBe(scheme === "dark");
+      await expect
+        .poll(
+          async () => (await computed(page, "Canvas")) !== light,
+          `could not check: the ${scheme} scheme is not in effect`,
+        )
+        .toBe(scheme === "dark");
       const edge = await computed(page, EDGE);
       await expect
         .poll(async () => (await read(markOf(page, "Name"))).up.color)
         .toBe(edge);
       // The first opaque background from the header cell up; the canvas where none is
-      const background = await headerOf(page, "Name").evaluate((cell) => {
-        for (let at: Element | null = cell; at; at = at.parentElement) {
-          const colour = getComputedStyle(at).backgroundColor;
-          if (!/(rgba\(.*, 0\)|transparent)$/.test(colour)) return colour;
-        }
-        return null;
-      });
-      expect(
-        contrast(edge, background ?? (await computed(page, "Canvas"))),
-      ).toBeGreaterThanOrEqual(3);
+      const background = async () =>
+        (await headerOf(page, "Name").evaluate((cell) => {
+          for (let at: Element | null = cell; at; at = at.parentElement) {
+            const colour = getComputedStyle(at).backgroundColor;
+            if (!/(rgba\(.*, 0\)|transparent)$/.test(colour)) return colour;
+          }
+          return null;
+        })) ?? (await computed(page, "Canvas"));
+      await expect
+        .poll(async () => contrast(edge, await background()))
+        .toBeGreaterThanOrEqual(3);
     });
 
   test("[], --sdt-control-border set on the root element: each triangle's colour is the token's value", async ({
@@ -270,11 +282,12 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
         "rgb(1, 2, 3)",
       );
     });
-    const found = await read(markOf(page, "Name"));
-    expect([found.up.color, found.down.color]).toEqual([
-      "rgb(1, 2, 3)",
-      "rgb(1, 2, 3)",
-    ]);
+    await expect
+      .poll(async () => {
+        const found = await read(markOf(page, "Name"));
+        return [found.up.color, found.down.color];
+      })
+      .toEqual(["rgb(1, 2, 3)", "rgb(1, 2, 3)"]);
   });
 
   test("[], --sdt-control-muted and another colour as --sdt-control-border set on the root element: each triangle's colour is --sdt-control-muted's value", async ({
@@ -282,8 +295,12 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
   }) => {
     await start(page, "");
     await setMutedAndBorder(page);
-    const found = await read(markOf(page, "Name"));
-    expect([found.up.color, found.down.color]).toEqual([MUTED, MUTED]);
+    await expect
+      .poll(async () => {
+        const found = await read(markOf(page, "Name"));
+        return [found.up.color, found.down.color];
+      })
+      .toEqual([MUTED, MUTED]);
   });
 
   // Every engine: no background image and no glyph in `content`, the two things forced colours would drop, and each
@@ -300,14 +317,18 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
       page,
     }, testInfo) => {
       await start(page, one);
-      const found = await read(markOf(page, "Name"));
-      expect({
-        images: [found.image, found.up.image, found.down.image],
-        contents: [found.up.content, found.down.content],
-      }).toEqual({
-        images: ["none", "none", "none"],
-        contents: ['""', '""'],
-      });
+      await expect
+        .poll(async () => {
+          const found = await read(markOf(page, "Name"));
+          return {
+            images: [found.image, found.up.image, found.down.image],
+            contents: [found.up.content, found.down.content],
+          };
+        })
+        .toEqual({
+          images: ["none", "none", "none"],
+          contents: ['""', '""'],
+        });
       const mark = markOf(page, "Name");
       await expectTriangles(page, mark);
       if (testInfo.project.name !== "chromium") return;
@@ -327,17 +348,21 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
       await mark.evaluate((element) => {
         (element as HTMLElement).style.visibility = "hidden";
       });
-      expect(shown.equals(await shot(box)), "the mark is not drawn").toBe(
-        false,
-      );
+      // Each difference must hold once painted: read once after two frames, since a poll would pass a passing frame
+      await settled(page);
+      await expect(
+        readOnce(async () => shown.equals(await shot(box))),
+        "the mark is not drawn",
+      ).resolves.toBe(false);
       await mark.evaluate((element) => {
         (element as HTMLElement).style.visibility = "";
       });
       await show(page, two);
-      expect(
-        first.equals(await shot(header)),
+      await settled(page);
+      await expect(
+        readOnce(async () => first.equals(await shot(header))),
         `[${one}] and [${two}] look the same`,
-      ).toBe(false);
+      ).resolves.toBe(false);
       await expectTriangles(page, mark);
     });
 });

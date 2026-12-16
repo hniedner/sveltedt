@@ -3,6 +3,7 @@
 // so "loading" is read before or after the progress indicator and the still-loading text, which A11Y-25 owns.
 import { expect, test, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
+import { readOnce } from "./exempt.ts";
 import {
   axeClean,
   expectNoToken,
@@ -102,12 +103,17 @@ async function show(
   await page.setViewportSize({ width: state.width ?? 1280, height: 1200 });
   await open(page, `${path}${state.query}${view && `&${view}`}`);
   await state.drawn(page, browserName);
-  const at = await page.evaluate(() => [
-    scrollX,
-    scrollY,
-    document.querySelector('[role="region"]')?.scrollLeft ?? 0,
-  ]);
-  expect(at, "could not check: not at scroll 0").toEqual([0, 0, 0]);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => [
+          scrollX,
+          scrollY,
+          document.querySelector('[role="region"]')?.scrollLeft ?? 0,
+        ]),
+      "could not check: not at scroll 0",
+    )
+    .toEqual([0, 0, 0]);
 }
 
 // Each state in the default view with each example token set and with none (PRD section 4.3), the contrast rule
@@ -147,12 +153,15 @@ test.describe("THEME-44, the same in the compact view with each token set", () =
       }, testInfo) => {
         await show(page, browserName, "/table.html", state, compact(tokens));
         if (state.noTable) {
-          expect(
-            await page.evaluate(
-              () => document.documentElement.dataset.theme ?? "none",
-            ),
-            "could not check: not the set's tokens",
-          ).toBe(tokens);
+          await expect
+            .poll(
+              () =>
+                page.evaluate(
+                  () => document.documentElement.dataset.theme ?? "none",
+                ),
+              "could not check: not the set's tokens",
+            )
+            .toBe(tokens);
           await expect(page.getByRole("table")).toHaveCount(0);
         } else await compactOn(page, tokens);
         await axeClean(page, testInfo, "color-contrast");
@@ -191,7 +200,7 @@ test("FOOT-03: mounting, new rows, state changes and unmounting leave the window
   await open(page, "/table.html?long&rows=20&link");
   const where = () => page.evaluate(() => [scrollX, scrollY]);
   await page.evaluate(() => scrollTo(0, 1200));
-  expect(await where(), "could not check: not at 1200").toEqual([0, 1200]);
+  await expect.poll(where, "could not check: not at 1200").toEqual([0, 1200]);
   const tbl = page.getByRole("table");
   const busy = page.locator('[aria-busy="true"]');
   const first = page.getByRole("link", { name: "Open Beta" });
@@ -221,7 +230,8 @@ test("FOOT-03: mounting, new rows, state changes and unmounting leave the window
     await took(index + 2).catch((cause: unknown) => {
       throw new Error(`could not check: ${step} did not happen`, { cause });
     });
+    // Read once after two frames: a poll would pass a scroll that comes back
     await settled(page);
-    expect(await where(), `after ${step}`).toEqual([0, 1200]);
+    await expect(readOnce(where), `after ${step}`).resolves.toEqual([0, 1200]);
   }
 });

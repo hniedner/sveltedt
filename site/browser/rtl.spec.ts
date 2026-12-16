@@ -9,10 +9,10 @@ test.use({ viewport: { width: 1280, height: 800 } });
 async function start(page: Page): Promise<void> {
   await page.goto("/full.html?dir=rtl");
   await expect(page.locator("table tbody tr")).toHaveCount(30);
-  expect(
-    await page.evaluate(() => document.documentElement.dir),
+  await expect(
+    page.locator("html"),
     "could not check: the page is not right to left",
-  ).toBe("rtl");
+  ).toHaveAttribute("dir", "rtl");
 }
 
 // A control's box and name, read for every control of a walk at once, after it, so that no scroll between two Tabs
@@ -149,9 +149,12 @@ test.describe("I18N-02: under dir=rtl the reading order is the document order an
         throw new Error(`could not check: no box for ${name}`);
       return found;
     };
-    const first = await box("First page");
-    const last = await box("Last page");
-    expect(first.x).toBeGreaterThanOrEqual(last.x + last.width - 0.5);
+    // Both boxes read in each try, so the pair is of one layout
+    await expect(async () => {
+      const first = await box("First page");
+      const last = await box("Last page");
+      expect(first.x).toBeGreaterThanOrEqual(last.x + last.width - 0.5);
+    }).toPass({ timeout: 5_000 });
   });
 
   test("the column chooser open: each later control in a line lies left of the one before, in every entry and in each open line", async ({
@@ -185,10 +188,12 @@ test.describe("I18N-02: under dir=rtl the reading order is the document order an
       const toggle = more(page, column);
       const id = await toggle.getAttribute("aria-controls");
       const buttons = page.locator(`[id="${id ?? ""}"]`).getByRole("button");
-      expect(
-        await buttons.count(),
-        `could not check: ${column}'s line holds no two buttons`,
-      ).toBeGreaterThanOrEqual(2);
+      await expect
+        .poll(
+          () => buttons.count(),
+          `could not check: ${column}'s line holds no two buttons`,
+        )
+        .toBeGreaterThanOrEqual(2);
       const line = await Promise.all(
         [toggle, ...(await buttons.all())].map(async (button) =>
           button.evaluate((element) => {

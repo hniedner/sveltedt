@@ -1,11 +1,13 @@
 // The sort statements that need a real engine (spec/table.md section 7), against site/sort.html and, with no token
 // defined, site/sort-plain.html.
 import { expect, test, type Page } from "./fixture.ts";
+import { readOnce } from "./exempt.ts";
 import {
   axeClean,
   expectNoToken,
   expectRing,
   ring,
+  settled,
   tabKey,
   visibleNow,
 } from "./reads.ts";
@@ -76,12 +78,12 @@ async function press(page: Page, name: string, key: string): Promise<void> {
   await frame(page);
 }
 
-// Exactly the given emits: the first matching read, then a frame, then a plain read again
+// Exactly the given emits: the first matching read, then a frame, then one read again (a poll would miss a second emit)
 async function emitted(page: Page, orders: string[]): Promise<void> {
   const expected = orders.map(parse);
   await expect.poll(() => sorts(page)).toEqual(expected);
   await frame(page);
-  expect(await sorts(page)).toEqual(expected);
+  await expect(readOnce(() => sorts(page))).resolves.toEqual(expected);
 }
 
 // Tab on from where focus is (the region may come first) until the button has it
@@ -263,11 +265,14 @@ test("SORT-18: hovering or focusing a sort button makes nothing appear", async (
   await start(page, "code asc, name desc");
   const before = await visibleNow(page);
   expect(before.elements.length).toBeGreaterThan(0);
+  // Nothing may appear: each read is taken once, after two frames for a hover or focus style to apply
   for (const name of ["Code", "Name", "Region"]) {
     await button(page, name).hover();
-    expect(await visibleNow(page)).toEqual(before);
+    await settled(page);
+    await expect(readOnce(() => visibleNow(page))).resolves.toEqual(before);
     await tabTo(page, name, browserName);
-    expect(await visibleNow(page)).toEqual(before);
+    await settled(page);
+    await expect(readOnce(() => visibleNow(page))).resolves.toEqual(before);
   }
 });
 

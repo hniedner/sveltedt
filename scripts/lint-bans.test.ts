@@ -1239,7 +1239,7 @@ test("POL-06: only the insertAdjacentHTML ban is lifted, and only for POL-06's s
 // The map only shrinks: it holds no more files than UNMIGRATED_MOST (lowered with each migrated file), each a tracked
 // browser file (ESLint's no-dupe-keys refuses a file listed twice), and each file's count is the reads it holds now, so
 // a new read fails here and a migrated one lowers its figure (a file with none leaves the map)
-const UNMIGRATED_MOST = 12;
+const UNMIGRATED_MOST = 1;
 test("GATE-14: the unmigrated map does not grow, and each file on it holds as many one-shot reads as it lists", async () => {
   assert.ok(
     unmigrated.length <= UNMIGRATED_MOST,
@@ -1367,22 +1367,29 @@ test("GATE-14: pressDisabled, waitForLateEffect and readOnce are used only by th
     "site/browser/filter-dialog-focus.spec.ts:6",
     "site/browser/filter-dialog.spec.ts:4",
     "site/browser/focus-ring-clip.spec.ts:3",
+    "site/browser/focus-scroll.spec.ts:3",
     "site/browser/forced-checks.ts:4",
     "site/browser/full-cell.spec.ts:4",
     "site/browser/full.spec.ts:2",
     "site/browser/gallery-code.spec.ts:2",
     "site/browser/header-gap.spec.ts:2",
     "site/browser/host.spec.ts:2",
-    "site/browser/keys.spec.ts:3",
+    "site/browser/keys.spec.ts:6",
     "site/browser/local.spec.ts:2",
     "site/browser/look.spec.ts:3",
+    "site/browser/page-width.spec.ts:2",
     "site/browser/pager.spec.ts:5",
+    "site/browser/press.spec.ts:4",
     "site/browser/search.spec.ts:2",
     "site/browser/select.spec.ts:17",
     "site/browser/slow-load.spec.ts:11",
     "site/browser/slow-page.ts:2",
+    "site/browser/sort-mark.spec.ts:3",
+    "site/browser/sort.spec.ts:4",
+    "site/browser/states.spec.ts:2",
     "site/browser/sticky-columns.spec.ts:4",
     "site/browser/sticky-focus.spec.ts:12",
+    "site/browser/sticky.spec.ts:2",
     "site/browser/table.spec.ts:3",
     "site/browser/variants.spec.ts:7",
     "site/browser/views-a11y.spec.ts:3",
