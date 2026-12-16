@@ -592,6 +592,26 @@ without `!`.
 - Layer: consumer browser.
 - Traces: PRD-T11, PRD-T3.
 
+**CON-58** In the consumer's Tailwind 4 app, an unlayered `th` rule of the application MUST win over the package's
+stylesheet and over the typography plugin's rules, a table inside `prose` MUST take the plugin's cell padding and header
+weight, and a `not-prose` block inside `prose` MUST keep the package's.
+- Example: the app's `/prose` page (its own CSS file adds `@plugin "@tailwindcss/typography"` in the layers of the app's
+  main file, and an unlayered `th { text-align: left }` is in its `<style>` block) renders THEME-10's table three times,
+  as it stands, inside `<div class="prose">`, and inside `<div class="not-prose">` within it:
+
+  | Table | Header cell | First body cell |
+  |---|---|---|
+  | as it stands | `text-align` `left`, `font-weight` 700 | `padding-left` 10px |
+  | inside `prose` | `text-align` `left`, `font-weight` 600 | `padding-left` 0px |
+  | inside `not-prose` | `text-align` `left`, `font-weight` 700 | `padding-left` 10px |
+
+  Break that turns it red: `prose` left off the wrapper, or the `th` rule written inside a layer.
+- Reason: PRD-D9 has the consumer project's Tailwind host add an unlayered `th` rule and a `prose` wrapper and the styling
+  guide state the outcome, which it does in "Import"; the plugin's rules are in the utilities layer, above the layer the
+  package's stylesheet is imported into.
+- Layer: consumer browser.
+- Traces: PRD-D9, PRD-T11.
+
 **CON-14** The consumer's production client build MUST NOT hold the English fault texts of the console line of the
 table and the pager (RND-17 and PAGE-41 of `spec/table.md`) or the fixed text of the development warning of STK-10, and
 MUST hold that line's production form (`SvelteDT: ` and the code) and every fault code as a string.

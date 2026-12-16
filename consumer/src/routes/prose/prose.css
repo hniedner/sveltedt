@@ -1,0 +1,7 @@
+/* The typography plugin for this route only: app.css is the quick start the README and the styling guide print (DOC-01),
+   so the plugin stays out of it. The layers are the ones app.css declares, so `prose` lands in `utilities` as it does
+   in an application that adds the plugin to its own file */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@plugin "@tailwindcss/typography";

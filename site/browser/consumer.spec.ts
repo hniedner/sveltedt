@@ -393,6 +393,36 @@ test("CON-13: a [&_td]:p-2 utility on a wrapper sets every body cell's padding t
     .toEqual({ found: true, important: [] });
 });
 
+// @spec("CON-58")
+test("CON-58: on the Tailwind 4 host an unlayered th rule beats the package and the plugin, the plugin's prose rules beat the package, and not-prose restores it", async ({
+  page,
+}) => {
+  await page.goto(`${PROD}/prose`);
+  await hydrated(page);
+  // The header cell's alignment and weight and the first body cell's start padding, of the table in the named region
+  const read = (name: string) =>
+    page.getByRole("region", { name }).evaluate((region) => {
+      const th = getComputedStyle(region.querySelector("th") as Element);
+      const td = getComputedStyle(region.querySelector("td") as Element);
+      return {
+        thAlign: th.textAlign,
+        thWeight: th.fontWeight,
+        tdPaddingLeft: td.paddingLeft,
+      };
+    });
+  await expect
+    .poll(async () => ({
+      plain: await read("Plain table"),
+      prose: await read("Prose table"),
+      kept: await read("Kept table"),
+    }))
+    .toEqual({
+      plain: { thAlign: "left", thWeight: "700", tdPaddingLeft: "10px" },
+      prose: { thAlign: "left", thWeight: "600", tdPaddingLeft: "0px" },
+      kept: { thAlign: "left", thWeight: "700", tdPaddingLeft: "10px" },
+    });
+});
+
 // The region's box and the class of its table's status line (the parent of the element with role status beside the
 // region), on the page as it is
 const statusLayout = (page: Page) =>
