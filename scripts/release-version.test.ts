@@ -1397,6 +1397,22 @@ test("REL-09: pull request: an unknown revision cannot be checked (exit 3)", () 
   );
 });
 
+test("REL-09: pull request: --since without a revision is a usage error that says to fetch origin's main (exit 2)", () => {
+  // pnpm gate passes $(git merge-base origin/main HEAD), which is empty in a clone without that ref
+  for (const args of [["--since"], ["--since", ""]]) {
+    const r = spawnSync(process.execPath, [SCRIPT, ...args], {
+      env: childEnv(),
+      encoding: "utf8",
+    });
+    assert.deepEqual([r.status, r.stdout], [2, ""], args.join(" "));
+    assert.match(
+      r.stderr,
+      /^usage: --since needs a revision[^\n]*git fetch origin main/,
+      args.join(" "),
+    );
+  }
+});
+
 test("REL-09: pull request: --since together with a tag-job option is a usage error (exit 2)", () => {
   const root = repo("feat: a; tag base; fix: b");
   try {

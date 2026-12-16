@@ -67,10 +67,17 @@ test("GATE-06: the mutation run mutates the whole library weekly and by hand, on
 });
 
 // @spec("GATE-09")
-test("GATE-09: pnpm gate runs static and then all; static runs each tool, and all holds the steps PRD-G3 names", () => {
+test("GATE-09: pnpm gate runs the release check, static and then all; static runs each tool, and all holds the steps PRD-G3 names", () => {
+  // The range CI's pull-request run checks: the commits since HEAD's merge base with origin/main
+  const release =
+    "node scripts/release-version.ts --since $(git merge-base origin/main HEAD)";
   assert.equal(
     scripts.gate,
-    "pnpm run static && node scripts/check-repo.ts all",
+    `${release} && pnpm run static && node scripts/check-repo.ts all`,
+  );
+  assert.ok(
+    scripts["gate:push"].startsWith(`${release} && pnpm run static && `),
+    "gate:push does not start with the release check and static",
   );
   for (const tool of [
     "prettier --check .",
