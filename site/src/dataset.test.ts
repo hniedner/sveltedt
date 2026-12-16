@@ -44,6 +44,7 @@ const hasWhitespace = (text: string): boolean => /\s/.test(text);
 const markupLooking = (text: string): boolean =>
   /[<&{]/.test(text) && !/^[A-Za-z]+$/.test(text);
 
+// @spec("DATA-01")
 describe("DATA-01 the same rows for the same count", () => {
   it("DATA-01: two calls for 50,000 rows give equal rows", () => {
     const again = syntheticRows(50_000);
@@ -65,6 +66,7 @@ describe("DATA-01 the same rows for the same count", () => {
   });
 });
 
+// @spec("DATA-02")
 describe("DATA-02 the row count", () => {
   const table: [number, number][] = [
     [10_000, 10_000],
@@ -88,6 +90,7 @@ describe("DATA-02 the row count", () => {
     });
 });
 
+// @spec("DATA-03")
 describe("DATA-03 sixteen fields of their kinds", () => {
   // The values each field takes, from the minimum to the maximum seen, for the range checks
   const span = (values: readonly number[]): [number, number] => [
@@ -208,6 +211,7 @@ describe("DATA-03 sixteen fields of their kinds", () => {
   });
 });
 
+// @spec("DATA-04")
 describe("DATA-04 long values, markup-looking texts and the JSON round trip", () => {
   it("DATA-04: the 516 notes of rows 0, 97, 194 and so on are 120 to 400 letters; every other is a short phrase", () => {
     const long = rows.flatMap((row, i) =>
