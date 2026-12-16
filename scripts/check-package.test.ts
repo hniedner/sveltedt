@@ -38,6 +38,7 @@ import type { Canary, Contents, NodeImport, Repo } from "./check-package.ts";
 const REPO: Repo = {
   license: Buffer.from("MIT License\n"),
   notice: Buffer.from("Notices\n"),
+  stylesheet: Buffer.from(".sdt {}\n"),
 };
 const MANIFEST = {
   name: "@coding_doc/sveltedt",
@@ -76,7 +77,7 @@ const GOOD: Contents = new Map(
     "dist/index.d.ts": "export {};\n",
     "dist/A.svelte": "<div></div>\n",
     "dist/A.svelte.d.ts": "export {};\n",
-    "dist/styles.css": ".sdt {}\n",
+    "dist/styles.css": REPO.stylesheet.toString(),
     "dist/connection/index.js": "export {};\n",
     "dist/connection/index.d.ts": "export {};\n",
     "dist/local/index.js": "export {};\n",
@@ -522,6 +523,99 @@ test("PKG-04: the finding names the file and how it differs", () => {
     "NOTICE differs from the repository's",
   ]);
 });
+test("THEME-04: a tarball stylesheet without the bytes of src/lib/styles.css is a finding", () => {
+  const c = new Map(GOOD).set("dist/styles.css", Buffer.from(".sdt { }\n"));
+  assert.deepEqual(found(c, "THEME-04"), [
+    "dist/styles.css differs from src/lib/styles.css",
+  ]);
+  assert.deepEqual(
+    found(
+      new Map([...GOOD].filter(([p]) => p !== "dist/styles.css")),
+      "THEME-04",
+    ),
+    ["dist/styles.css is not in the tarball"],
+  );
+});
+test("PKG-13: each form ESLint finds is a finding naming file, line and rule, in .js, .svelte.js and .svelte", () => {
+  const c = new Map(GOOD)
+    .set(
+      "dist/a.js",
+      Buffer.from(
+        [
+          'eval("x");',
+          'window.setTimeout("f()", 1);',
+          'self.setInterval("f()", 1);',
+          'global.setTimeout("f()", 1);',
+          'globalThis.setTimeout("f()", 1);',
+          'execScript("x");',
+          "setTimeout(() => 1, 1);",
+        ].join("\n"),
+      ),
+    )
+    .set("dist/v.svelte.js", Buffer.from('let s = $state(0);\neval("x");\n'))
+    .set(
+      "dist/B.svelte",
+      Buffer.from(
+        '<script lang="ts">\n  const n: number = 1;\n  const f = new Function("return 1");\n  setInterval("f()", n);\n</script>\n<p>{eval("n")}</p>\n<button onclick={() => setTimeout("f()", n)}>x</button>\n',
+      ),
+    );
+  assert.deepEqual(found(c, "PKG-13"), [
+    "dist/a.js:1 no-eval",
+    "dist/a.js:2 no-implied-eval",
+    "dist/a.js:3 no-implied-eval",
+    "dist/a.js:4 no-implied-eval",
+    "dist/a.js:5 no-implied-eval",
+    "dist/a.js:6 no-implied-eval",
+    "dist/v.svelte.js:2 no-eval",
+    "dist/B.svelte:3 no-new-func",
+    "dist/B.svelte:4 no-implied-eval",
+    "dist/B.svelte:6 no-eval",
+    "dist/B.svelte:7 no-implied-eval",
+  ]);
+});
+test("PKG-13: a .js or .svelte file that cannot be parsed is a finding, not a pass", () => {
+  const c = new Map(GOOD)
+    .set("dist/a.js", Buffer.from("const = ;\n"))
+    .set(
+      "dist/B.svelte",
+      Buffer.from('<script lang="ts">const = ;</script>\n'),
+    );
+  const got = found(c, "PKG-13");
+  assert.equal(got.length, 2, got.join("\n"));
+  assert.match(got[0], /^dist\/a\.js:1 Parsing error/);
+  assert.match(got[1], /^dist\/B\.svelte:1 Parsing error/);
+});
+// The HTML comment too: under ESLint's CLI it switches rules off (eslint.config.mjs turns svelte/comment-directive off
+// for that); through the Linter this scan uses it does not (measured with the rule on and off)
+test("PKG-13: an eslint-disable comment in the tarball switches no rule off, in .js or .svelte", () => {
+  const c = new Map(GOOD)
+    .set(
+      "dist/a.js",
+      Buffer.from(
+        '// eslint-disable-next-line no-eval\neval("1");\n/* eslint-disable */\neval("2");\n',
+      ),
+    )
+    .set(
+      "dist/B.svelte",
+      Buffer.from(
+        '<!-- eslint-disable -->\n<script>\n  // eslint-disable-next-line no-eval\n  eval("1");\n</script>\n',
+      ),
+    );
+  assert.deepEqual(found(c, "PKG-13"), [
+    "dist/a.js:2 no-eval",
+    "dist/a.js:4 no-eval",
+    "dist/B.svelte:4 no-eval",
+  ]);
+});
+test("PKG-13: the same bytes under a .js and a .svelte path are each read by their own parser", () => {
+  const bytes = Buffer.from(
+    '<script lang="ts">const n: number = 1;</script>\n',
+  );
+  const c = new Map(GOOD).set("dist/B.svelte", bytes).set("dist/b.js", bytes);
+  const got = found(c, "PKG-13");
+  assert.equal(got.length, 1, got.join("\n"));
+  assert.match(got[0], /^dist\/b\.js:1 Parsing error/);
+});
 test("PKG-03: the finding names the file and what is wrong with it", () => {
   const c = new Map(GOOD).set("dist/a.test.js", Buffer.from("x"));
   assert.deepEqual(found(c, "PKG-03"), ["dist/a.test.js: a test file"]);
@@ -725,17 +819,31 @@ test("a pnpm that makes no tarball is could not check", () => {
     delete process.env.PNPM_BIN;
   }
 });
+// Fails the import of any ESLint package in the process it is preloaded into
+const NO_ESLINT = `data:text/javascript,${encodeURIComponent(
+  'import { registerHooks } from "node:module"; registerHooks({ resolve(s, c, next) { if (/^(@?eslint|eslint-|typescript-eslint|svelte-eslint-parser)/.test(s)) throw new Error("loaded " + s); return next(s, c); } });',
+)}`;
 test("the script builds, packs and reads the real package, passes, and keeps that tarball where PACKAGE_KEEP_DIR says", () => {
-  // The release build publishes the kept tarball, so what is published is what was checked (REL-04)
+  // The release build publishes the kept tarball, so what is published is what was checked (REL-04); it loads no
+  // ESLint package: PKG-13 is skipped there, and says so
   const keep = mkdtempSync(join(tmpdir(), "package-keep-"));
   try {
     const r = spawnSync(
       process.execPath,
-      [join(HERE, "check-package.ts"), "--root", join(HERE, "..")],
+      [
+        "--import",
+        NO_ESLINT,
+        join(HERE, "check-package.ts"),
+        "--root",
+        join(HERE, ".."),
+      ],
       { encoding: "utf8", env: { ...process.env, PACKAGE_KEEP_DIR: keep } },
     );
-    assert.equal(r.status, 0, r.stdout);
-    assert.match(r.stdout, /^PASS check-package: /m);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(
+      r.stdout,
+      /^PASS check-package: .*; PKG-13 skipped in the release build: the tag's gate ran it$/m,
+    );
     assert.deepEqual(
       readdirSync(keep).filter((f) => f.endsWith(".tgz")).length,
       1,
@@ -744,10 +852,21 @@ test("the script builds, packs and reads the real package, passes, and keeps tha
     rmSync(keep, { recursive: true, force: true });
   }
 });
+test("outside the release build the script loads ESLint for PKG-13: the preload that forbids it fails the run", () => {
+  const r = spawnSync(
+    process.execPath,
+    ["--import", NO_ESLINT, join(HERE, "check-package.ts"), "--nope"],
+    { encoding: "utf8", env: { ...process.env, PACKAGE_KEEP_DIR: "" } },
+  );
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /loaded eslint/);
+});
 test("a root that cannot build is could not check, exit 3", () => {
   const root = mkdtempSync(join(tmpdir(), "package-test-"));
   after(() => rmSync(root, { recursive: true, force: true }));
-  for (const f of ["LICENSE", "NOTICE"]) writeFileSync(join(root, f), "x");
+  mkdirSync(join(root, "src/lib"), { recursive: true });
+  for (const f of ["LICENSE", "NOTICE", "src/lib/styles.css"])
+    writeFileSync(join(root, f), "x");
   const r = check(root);
   assert.equal(r.code, CANNOT);
   assert.match(r.summary, /svelte-package exited/);

@@ -1,6 +1,8 @@
 // What the browser specs share to read the policy's listener (spec conventions): the strict policy as the server
 // sends it, the listener's list and the opening of a page that checks both.
 import { expect, type Page } from "@playwright/test";
+import { readOnce } from "./exempt.ts";
+import { settled } from "./reads.ts";
 
 export const POLICY = "default-src 'self'; script-src 'self'; style-src 'self'";
 
@@ -32,8 +34,16 @@ export const trusted = (page: Page, directives = TRUSTED_DIRECTIVES) =>
 export const listOf = (page: Page) =>
   page.evaluate(() => (window as Window & { __csp?: unknown[] }).__csp);
 
+// The strict policy's violation list is empty once the page has settled: read once, since a poll would pass at its
+// first read and miss a violation that comes a frame later
+export async function expectNoPolicyBreak(page: Page): Promise<void> {
+  await settled(page);
+  await expect(readOnce(() => listOf(page))).resolves.toEqual([]);
+}
+
 // Opens a page and checks, in order, that its answer carries the policy (the strict one unless named) and that the
-// listener's list exists
+// listener's list exists (polled, since the listener's script may run after goto resolves: it waits only for the list,
+// whatever it holds; expectNoPolicyBreak checks it is empty)
 export async function open(
   page: Page,
   path: string,
@@ -41,7 +51,7 @@ export async function open(
 ): Promise<void> {
   const answer = await page.goto(path);
   expect(answer?.headers()["content-security-policy"]).toBe(policy);
-  expect(await listOf(page)).toEqual(expect.any(Array));
+  await expect.poll(() => listOf(page)).toEqual(expect.any(Array));
 }
 
 // POL-05's rows, which POL-06 takes too: the page, what it shows once loaded (its POL-04 row), the step's button and

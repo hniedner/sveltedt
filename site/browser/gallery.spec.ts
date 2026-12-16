@@ -4,8 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
-import { open } from "./csp.ts";
-import { expectNoPolicyBreak } from "./gallery-look.ts";
+import { expectNoPolicyBreak, open } from "./csp.ts";
 import { axeClean, tabKey } from "./reads.ts";
 
 const STAFF = "/gallery/staff.html";

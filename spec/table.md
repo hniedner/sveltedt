@@ -1594,9 +1594,9 @@ with such a fallback, to any depth (the rule THEME-21 follows for sizes), except
   function (`rgb()`, `hsl()`, `oklch()`, `color-mix()` and the others of CSS Color 4 and 5), or a system colour
   anywhere but as the fallback of a `--sdt-*` property. A system colour is one of
   the system-colour keywords of CSS Color 4 (for example `Canvas`, `CanvasText`, `ButtonText`, `Highlight`). The scan
-  reads the package's stylesheet (THEME-04) in the source and, once the package is built (PRD-K2), in the tarball; it
-  reports how many declarations it read, and with no stylesheet or 0 declarations it reports "could not check", which
-  blocks like a finding.
+  reads the package's stylesheet in the source, `src/lib/styles.css`; the tarball ships it with the same bytes
+  (THEME-04), so the scan holds for the stylesheet a consumer installs (PRD-K2). It reports how many declarations it
+  read, and with no stylesheet or 0 declarations it reports "could not check", which blocks like a finding.
 - Reason: prefixed names cannot collide with an application's tokens, and a raw colour would ignore the consumer's
   theme; the system-colour fallback keeps the table usable without tokens (PRD-T2). A mix of system colours gives the
   light rules and surfaces of the default look (PRD-T17) and still follows the user's colour scheme and forced colours
@@ -1633,8 +1633,8 @@ table.
 
 **THEME-04** The package MUST ship exactly one stylesheet, which holds no `@layer` and no `@import` rule, and no
 `.svelte` file of the component may hold a `<style>` block.
-- Examples (the first row is the real source; every other row is a canary planted in a copy of it, which must be
-  found):
+- Examples (the first row is the real source; every other row is a canary planted in a copy of it, the last in a copy
+  of the tarball's contents, which must be found):
 
   | Source | Result |
   |---|---|
@@ -1644,9 +1644,12 @@ table.
   | `@layer sdt { .sdt-x { color: inherit } }` in the stylesheet | finding: a layer |
   | `@import "./more.css";` in the stylesheet | finding: an import |
   | `<style>.x { color: inherit }</style>` at the top level of a `.svelte` file under `src/lib` | finding: a style block |
+  | a tarball whose `dist/styles.css` differs from `src/lib/styles.css` by one byte | finding: other bytes |
 
-  Once the package is built (PRD-K2), the same holds for the tarball: exactly one `.css` file, the target of the
-  `./styles.css` export (PKG-01 of `spec/package.md`). An added `<style>` element is FOOT-04's.
+  The same holds for the tarball (PRD-K2): exactly one `.css` file, the target of the `./styles.css` export (PKG-01 of
+  `spec/package.md`), with the bytes of `src/lib/styles.css`, so every scan of the source stylesheet holds for it (the
+  tarball half of THEME-01 and THEME-02 rests on this); a tarball with no `dist/styles.css` is a finding too. An added
+  `<style>` element is FOOT-04's.
 - Reason: PRD-T3 asks for one static, unlayered file: an unlayered file held under Bootstrap 5.3's unlayered reboot
   where a layered copy failed (MEASURED 2026-11-18, PRD-T3), the application chooses the layer when it imports the
   file, and an `@import` would make the consumer's bundler fetch a second file (INFERRED); a `<style>` block is
@@ -8125,6 +8128,14 @@ in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/e
   | page swap | just before the table is given the other page | in one page, every swap after the last part of the one before | 200 ms (200 ms) | `?plant=swap`: the same in the first cell read after the swap |
   | selection change | at the press on a row's box (the click's time stamp) | on the first 15 rows' boxes, each selected, then each cleared | 70 ms (70 ms) | `?plant=select`: the same in the first `isSelected` call after the press |
 
+  PRD-T10's variants: `striped` and `hover` are on in the reference page already (their default is true). The variants
+  that are off by default and change how a cell is drawn, `cellBorders`, `orderColumn` (with the Name column sorted) and
+  `density 'compact'`, are turned on by `?variants`, and the mount, the action that draws every cell, is run on that page
+  with the mount's own budget: 30 runs, the median within 150 ms. The swap and the selection change are not run with
+  them: a variant is a class and a surface on a cell the table draws either way, not a step of the swap or of the
+  selection. The run asserts that the last mount's table carries `sdt-cell-borders`, `sdt-compact` and a cell of the
+  lead sorted column, so the page cannot lose a variant unseen.
+
   Each break is a test of its own, which asserts that the planted page's median is over the budget. The mount and the
   swap end on the frame with the first part, as PRD-P2 says for the swap; the time to the frame with all 1000 rows
   and Chromium's Element Timing of the first new cell are written beside the figures and asserted by no test.
@@ -8133,7 +8144,7 @@ in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/e
   median × 1.5, rounded up to 50 ms for mount and swap and to 10 ms for a selection change); no budget is over its
   target.
 - Layer: real browser (Chromium, in CI's `budget` job).
-- Traces: PRD-P2.
+- Traces: PRD-P2, PRD-T10.
 
 **TIME-02** The `budget` job MUST run on the runner label, Chromium major and Svelte minor its budgets' decision records
 name, and the budgets TIME-01 and LOCAL-47 (`spec/local.md`) assert and the tolerance LOCAL-49 asserts MUST be their

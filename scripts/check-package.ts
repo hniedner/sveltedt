@@ -38,10 +38,11 @@ export interface Finding {
 }
 /** The tarball's files by their path inside the package ("package.json", "dist/index.js"). */
 export type Contents = Map<string, Buffer>;
-/** The repository's own LICENSE and NOTICE bytes, which the tarball's must equal (PKG-04). */
+/** The repository's own LICENSE and NOTICE (PKG-04) and stylesheet (THEME-04) bytes, which the tarball's must equal. */
 export interface Repo {
   license: Buffer;
   notice: Buffer;
+  stylesheet: Buffer;
 }
 export type Canary = Row<Contents>;
 
@@ -108,6 +109,27 @@ function shape(c: Contents): Finding[] {
   }
   return found;
 }
+
+/**
+ * THEME-04: the tarball's stylesheet has the bytes of src/lib/styles.css, so every scan of the source holds for it: the
+ * tarball half of THEME-01 and THEME-02, whose scans check-stylesheet.ts runs on the source.
+ */
+function sameSheet(c: Contents, repo: Repo): Finding[] {
+  const got = c.get(STYLESHEET);
+  const message = !got
+    ? `${STYLESHEET} is not in the tarball`
+    : got.equals(repo.stylesheet)
+      ? ""
+      : `${STYLESHEET} differs from src/lib/styles.css`;
+  return message ? [{ id: "THEME-04", message }] : [];
+}
+
+// PKG-13 (PRD-S1) loads ESLint and its parsers. The release build (PACKAGE_KEEP_DIR) skips it: the tag commit's gate
+// ran it on the same build, and the job whose tarball is published loads nothing beyond what makes the tarball
+export const RELEASE_BUILD = Boolean(process.env.PACKAGE_KEEP_DIR);
+const lint = RELEASE_BUILD ? undefined : await import("./package-lint.ts");
+const noEval = (c: Contents): Finding[] =>
+  lint ? lint.noEval(c, runnable(c)) : [];
 
 const shown = (v: unknown): string =>
   v === undefined ? "absent" : JSON.stringify(v);
@@ -229,11 +251,13 @@ export function analyse(c: Contents, repo: Repo): Finding[] {
   return [
     ...exported(c),
     ...shape(c),
+    ...sameSheet(c, repo),
     ...notices(c, repo),
     ...imports(c),
     ...links(c),
     ...sideEffects(c),
     ...publishable(c),
+    ...noEval(c),
   ];
 }
 
@@ -403,6 +427,45 @@ const withExport = (c: Contents, subpath: string, value: unknown): Contents => {
   return put(c, "package.json", JSON.stringify({ ...m, exports: e }));
 };
 
+// PKG-13's rows, run only where its scan is loaded (not in the release build)
+const PKG13_CANARIES: Canary[] = [
+  ...[
+    ["dist/index.js", 'eval("1");', "eval"],
+    ["dist/index.js", 'new Function("return 1");', "new Function"],
+    ["dist/index.js", 'window.setTimeout("f()", 1);', "a string timer"],
+    ["dist/view.svelte.js", 'eval("1");', "eval"],
+    ["dist/A.svelte", '<p>{eval("1")}</p>', "eval in the markup"],
+    [
+      "dist/A.svelte",
+      '<script lang="ts">setTimeout("f()", 1 as number);</script>',
+      "a string timer",
+    ],
+  ].map(([path, code, row]): Canary => ({
+    id: "PKG-13",
+    row: `${row} in ${path}`,
+    plant: (c) => put(c, path, code),
+    found: true,
+  })),
+  // A parse error is a PKG-13 finding too, so these rows are what prove each parser reads its files
+  ...[
+    ["dist/index.js", "setTimeout(() => {}, 1);", "a .js file"],
+    [
+      "dist/A.svelte",
+      "<script>setTimeout(() => {}, 1);</script>",
+      "a .svelte file",
+    ],
+    [
+      "dist/A.svelte",
+      '<script lang="ts">setTimeout(() => {}, 1 as number);</script>',
+      'a <script lang="ts">',
+    ],
+  ].map(([path, code, row]): Canary => ({
+    id: "PKG-13",
+    row: `a function timer in ${row}`,
+    plant: (c) => put(c, path, code),
+    found: false,
+  })),
+];
 export const CANARIES: Canary[] = [
   ...[false, ["**/*.css"], ["./dist/styles.css"], true].map(
     (value): Canary => ({
@@ -564,6 +627,13 @@ export const CANARIES: Canary[] = [
     plant: (c) => put(c, "NOTICE", "another notice"),
     found: true,
   },
+  {
+    id: "THEME-04",
+    row: "a dist/styles.css with other bytes than src/lib/styles.css",
+    plant: (c) => put(c, STYLESHEET, `${c.get(STYLESHEET)?.toString() ?? ""} `),
+    found: true,
+  },
+  ...(RELEASE_BUILD ? [] : PKG13_CANARIES),
   {
     id: "PKG-03",
     row: "dist/index.js, dist/DataTable.svelte, dist/DataTable.svelte.d.ts, dist/styles.css",
@@ -760,6 +830,7 @@ export function check(root: string): Result {
   const repo = {
     license: readFileSync(join(root, "LICENSE")),
     notice: readFileSync(join(root, "NOTICE")),
+    stylesheet: readFileSync(join(root, "src/lib/styles.css")),
   };
   const dir = mkdtempSync(join(tmpdir(), "package-"));
   try {
@@ -786,7 +857,7 @@ export function check(root: string): Result {
     if (keep) cpSync(made.tgz, join(keep, basename(made.tgz)));
     return result(
       PASS,
-      `${v.summary}; node imports ./query; publint reports nothing`,
+      `${v.summary}; node imports ./query; publint reports nothing${RELEASE_BUILD ? "; PKG-13 skipped in the release build: the tag's gate ran it" : ""}`,
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
