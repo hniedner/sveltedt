@@ -140,8 +140,8 @@
   release past GHSA-p965-6jxv-r66x (cross-site scripting via spread attributes in Svelte's client runtime) and
   GHSA-6mgr-mcq2-29qx (unbounded allocation in array destructuring), both published by Svelte on 2026-11-25 for
   5.59.1 and earlier.
-  Amended by the owner on 2026-12-15 (his words at the merge go here): release criterion 1 says how a must is met, by
-  its statements' tests and the trace check; the hand-written trace tables of the spec files are removed (section 10);
+  Amended by the owner on 2026-12-15 ("I apporve it", on #1027): release criterion 1 says how a must is met, by its
+  statements' tests and the trace check; the hand-written trace tables of the spec files are removed (section 10);
   PRD-W2 and PRD-W5 state what the test site holds.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
