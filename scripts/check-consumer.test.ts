@@ -42,7 +42,7 @@ const UNMET = [
   "Issues with peer dependencies found",
   "",
   "✕ unmet peer svelte",
-  "  Installed: 5.57.1",
+  "  Installed: 5.59.2",
   "  Wanted:",
   "    ^6.0.0:",
   "      @coding_doc/sveltedt@0.0.0",
@@ -92,7 +92,7 @@ const TYPES: State["types"] = {
   real: { files: 170, errors: [] },
   planted: { files: 170, errors: [PAGE_ERROR, QUERY_ERROR] },
 };
-const PLAIN_MANIFEST = '{"devDependencies":{"svelte":"5.57.1"}}\n';
+const PLAIN_MANIFEST = '{"devDependencies":{"svelte":"5.59.2"}}\n';
 // A member's type reports: its planted run plants only its list page (the query module is the Tailwind 4 app's)
 const MEMBER_TYPES: State["types"] = {
   real: { files: 120, errors: [] },
@@ -123,11 +123,11 @@ const STICKY_TAIL = ", whose overflow is not visible or clip.";
 const GOOD: State = {
   listener: LISTENER,
   before: {
-    manifest: '{"devDependencies":{"svelte":"5.57.1"}}\n',
+    manifest: '{"devDependencies":{"svelte":"5.59.2"}}\n',
     lock: "lockfileVersion: '9.0'\n",
   },
   after: {
-    manifest: '{"devDependencies":{"svelte":"5.57.1"}}\n',
+    manifest: '{"devDependencies":{"svelte":"5.59.2"}}\n',
     lock: "lockfileVersion: '9.0'\n",
   },
   copy: {
@@ -148,7 +148,7 @@ const GOOD: State = {
     listener: LISTENER,
     http: HTTP,
     types: MEMBER_TYPES,
-    svelte: "5.57.1",
+    svelte: "5.59.2",
     css: new Map([
       ["_app/immutable/assets/0.css", ".sdt-caption{clip-path:inset(50%)}"],
       ["_app/immutable/assets/5.css", ".global-hook{padding:4px}"],
@@ -161,11 +161,11 @@ const GOOD: State = {
     listener: LISTENER,
     http: BOOTSTRAP_HTTP,
     types: MEMBER_TYPES,
-    svelte: "5.57.1",
+    svelte: "5.59.2",
     css: new Map([[BOOTSTRAP_CSS_FILE, BOOTSTRAP_CSS]]),
   },
   bootstrapVersion: "5.3.9",
-  floor: { peer: "^5.57.1", installed: "5.57.1" },
+  floor: { peer: "^5.59.2", installed: "5.59.2" },
   tailwindCss: new Map([
     ["_app/immutable/assets/0.css", "@layer theme{:root{--tw-font:x}}"],
   ]),
@@ -293,17 +293,17 @@ test("CON-11: the peer report is read, and none when pnpm gave no report", () =>
 test("CON-16: the copy's Svelte is the peer range's lowest version, and a range of another form is a finding", () => {
   const at = (peer: string, installed: string): string[] =>
     found({ ...GOOD, floor: { peer, installed } }, "CON-16");
-  assert.deepEqual(at("^5.57.1", "5.57.3"), [
-    "the consumer installs svelte 5.57.3, not the peer range's lowest version 5.57.1 (^5.57.1)",
+  assert.deepEqual(at("^5.59.2", "5.59.3"), [
+    "the consumer installs svelte 5.59.3, not the peer range's lowest version 5.59.2 (^5.59.2)",
   ]);
-  assert.deepEqual(at(">=5.57.1", "5.57.1"), [
-    "the peer range for svelte is >=5.57.1, not a caret range of one version",
+  assert.deepEqual(at(">=5.59.2", "5.59.2"), [
+    "the peer range for svelte is >=5.59.2, not a caret range of one version",
   ]);
-  assert.deepEqual(at("^5.57.1 || ^6.0.0", "5.57.1"), [
-    "the peer range for svelte is ^5.57.1 || ^6.0.0, not a caret range of one version",
+  assert.deepEqual(at("^5.59.2 || ^6.0.0", "5.59.2"), [
+    "the peer range for svelte is ^5.59.2 || ^6.0.0, not a caret range of one version",
   ]);
-  for (const peer of ["5.57.1", "~5.57.1", "^5.57", "^5.57.1-next.0"])
-    assert.deepEqual(at(peer, "5.57.1"), [
+  for (const peer of ["5.59.2", "~5.59.2", "^5.59", "^5.59.2-next.0"])
+    assert.deepEqual(at(peer, "5.59.2"), [
       `the peer range for svelte is ${peer}, not a caret range of one version`,
     ]);
 });
@@ -311,17 +311,17 @@ test("CON-16: the floor is read from the copy, and a copy without svelte cannot 
   const dir = mkdtempSync(join(tmpdir(), "floor-"));
   try {
     assert.equal(
-      floorOf(dir, { peerDependencies: { svelte: "^5.57.1" } }),
+      floorOf(dir, { peerDependencies: { svelte: "^5.59.2" } }),
       "the copy holds no installed svelte",
     );
     mkdirSync(join(dir, "node_modules", "svelte"), { recursive: true });
     writeFileSync(
       join(dir, "node_modules", "svelte", "package.json"),
-      '{"version":"5.57.1"}',
+      '{"version":"5.59.2"}',
     );
     assert.deepEqual(
-      floorOf(dir, { peerDependencies: { svelte: "^5.57.1" } }),
-      { peer: "^5.57.1", installed: "5.57.1" },
+      floorOf(dir, { peerDependencies: { svelte: "^5.59.2" } }),
+      { peer: "^5.59.2", installed: "5.59.2" },
     );
     const none = floorOf(dir, {});
     assert.ok(typeof none !== "string");
@@ -1030,14 +1030,14 @@ test("the canaries hold a row for each Bootstrap statement read from files or HT
 
 test("CON-16: the plain and the Bootstrap app install the peer range's lowest Svelte too; one left behind is a finding that names it", () => {
   assert.deepEqual(found(withPlain({ svelte: "5.57.0" }), "CON-16"), [
-    "the plain app installs svelte 5.57.0, not the peer range's lowest version 5.57.1 (^5.57.1)",
+    "the plain app installs svelte 5.57.0, not the peer range's lowest version 5.59.2 (^5.59.2)",
   ]);
   assert.deepEqual(found(withBootstrap({ svelte: "5.99.0" }), "CON-16"), [
-    "the Bootstrap app installs svelte 5.99.0, not the peer range's lowest version 5.57.1 (^5.57.1)",
+    "the Bootstrap app installs svelte 5.99.0, not the peer range's lowest version 5.59.2 (^5.59.2)",
   ]);
   // A member that holds no svelte is a finding too, not a pass
   assert.deepEqual(found(withPlain({ svelte: "" }), "CON-16"), [
-    "the plain app installs no svelte, not the peer range's lowest version 5.57.1 (^5.57.1)",
+    "the plain app installs no svelte, not the peer range's lowest version 5.59.2 (^5.59.2)",
   ]);
   // Each member's canary row plants in that member: its one finding names it
   for (const label of ["plain", "Bootstrap"]) {

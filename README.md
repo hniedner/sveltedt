@@ -22,6 +22,10 @@ buttons](docs/images/table.png)
 [Live example](https://hniedner.github.io/sveltedt/), with its component code, server handler and the last request
 and response.
 
+The same table styled five ways, each page with its stylesheet: [plain CSS](https://hniedner.github.io/sveltedt/plain.html),
+[Tailwind 4](https://hniedner.github.io/sveltedt/tailwind.html), [shadcn-svelte](https://hniedner.github.io/sveltedt/shadcn.html),
+[daisyUI](https://hniedner.github.io/sveltedt/daisyui.html) and [Bootstrap 5.3](https://hniedner.github.io/sveltedt/bootstrap.html).
+
 ## Features
 
 - Rows from a server that answers DataTables' server-side requests, through the connection helper (see

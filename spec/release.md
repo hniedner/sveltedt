@@ -8,7 +8,9 @@
 - **Scope:** part 1a: the supply-chain rules for the repository's files (PRD-S5); SUP-09 and SUP-10 extend two of
   them to the consumer project's own folder (`consumer/`, `spec/package.md`). Part 1b: the release workflow and the
   publishing path (PRD-S7), and the deploy of the public site from a release (REL-12, PRD-W10). The release record
-  (the rest of PRD-S5 and PRD-S7) comes with the trusted-publisher set-up.
+  (the rest of PRD-S5 and PRD-S7) is each release's summary, `docs/release-summary.md` (REL-09), whose Accessibility reviews
+  section holds the manual reviews of PRD section 4.3; the npm trusted-publisher configuration and the `main` ruleset
+  are settings on npm and GitHub, which this repository does not copy.
 
 ## Conventions
 
@@ -19,7 +21,7 @@
   the method's rule (section 2, step 7). SUP-01, SUP-03, SUP-04 and SUP-06 to SUP-10 are checked by the gate
   (steps `supply` and `dependencies`); SUP-02 and SUP-05 are retired (see the trace). REL-02 is tested by its
   behaviour test and REL-08 by the `package` step; REL-09 by its behaviour test and the `supply` step, REL-10 by its
-  behaviour test; REL-04 and REL-11 are held by review; the other REL statements are checked by the `supply` step
+  behaviour test; REL-04, REL-11 and REL-14 are held by review; the other REL statements are checked by the `supply` step
   (`scripts/check-release.ts`).
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
@@ -692,3 +694,16 @@ step an `if` or `shell`.
   PRD-A5 resumes it.
 - Layer: static check of the keys and of the order of the readers step's command words.
 - Traces: PRD-A5, PRD-S7.
+
+**REL-14** The notes of a release of a new major version (`<n>.0.0`, n at least 1) MUST carry, after the summary, an
+upgrade note: a section `## Upgrading to <n>.0.0` that lists each change PRD-K3 calls breaking in that major (REL-11)
+and, for each, what an application changes.
+- Example: the release `1.0.0`, if a deprecated prop is removed in it: its notes hold `## Upgrading to 1.0.0` with a
+  line that names the prop, its replacement and the edit an application makes. A release of `0.18.0` or `1.2.3` holds
+  no such section: its Upgrade impact (REL-09) says what it needs to.
+- Reason: PRD-K3 asks for "a separate upgrade note per major"; the summary's Upgrade impact (REL-09) says whether a
+  release is breaking, and a major is where an application has the most to change, so its steps belong in one place
+  an adopter finds. No release has a major version yet.
+- Layer: review. A check (a section of the notes for a tag `<n>.0.0`) is to be written at the planning of 1.0.0, when
+  there is a major to read it on.
+- Traces: PRD-K3.

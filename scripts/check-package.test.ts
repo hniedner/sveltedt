@@ -36,12 +36,13 @@ import {
 import type { Canary, Contents, NodeImport, Repo } from "./check-package.ts";
 
 const REPO: Repo = {
-  license: Buffer.from("MIT License\n"),
+  license: Buffer.from("MIT License\n\nCopyright (c) 2026 A. Holder\n"),
   notice: Buffer.from("Notices\n"),
   stylesheet: Buffer.from(".sdt {}\n"),
 };
 const MANIFEST = {
   name: "@coding_doc/sveltedt",
+  license: "MIT",
   type: "module",
   repository: {
     type: "git",
@@ -522,6 +523,23 @@ test("PKG-04: the finding names the file and how it differs", () => {
     "LICENSE is not in the tarball",
     "NOTICE differs from the repository's",
   ]);
+});
+test("PKG-04: a license other than MIT, or a LICENSE without a copyright line, is a finding of its own", () => {
+  assert.deepEqual(found(withFields({ license: "ISC" }), "PKG-04"), [
+    'package.json license is "ISC", not "MIT"',
+  ]);
+  assert.deepEqual(found(withFields({ license: undefined }), "PKG-04"), [
+    'package.json license is absent, not "MIT"',
+  ]);
+  // A repository whose LICENSE has no copyright line: the bytes are equal, so only this rule speaks
+  const bare = { ...REPO, license: Buffer.from("MIT License\n") };
+  const c = new Map(GOOD).set("LICENSE", bare.license);
+  assert.deepEqual(
+    analyse(c, bare)
+      .filter((f) => f.id === "PKG-04")
+      .map((f) => f.message),
+    ["LICENSE holds no copyright line"],
+  );
 });
 test("THEME-04: a tarball stylesheet without the bytes of src/lib/styles.css is a finding", () => {
   const c = new Map(GOOD).set("dist/styles.css", Buffer.from(".sdt { }\n"));

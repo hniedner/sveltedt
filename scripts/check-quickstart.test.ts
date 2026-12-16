@@ -41,6 +41,7 @@ test("DOC-01: the required blocks are the README's quick start, one page of each
     ],
     ["docs/guides/local-rows.md", "consumer/src/routes/local/+page.svelte"],
     ["docs/guides/own-server.md", "consumer/src/routes/transport/+page.svelte"],
+    ["docs/guides/panels.md", "site/src/PanelsPage.svelte"],
     ["docs/styling.md", "consumer/src/app.css"],
   ]);
 });
