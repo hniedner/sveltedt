@@ -211,7 +211,7 @@ target of the `./styles.css` export (PKG-01).
 - Traces: PRD-K2.
 
 **PKG-04** The tarball MUST hold `LICENSE` and `NOTICE`, each with the same bytes as the repository's file of that name;
-the packed manifest's `license` MUST be `MIT`, and the tarball's `LICENSE` MUST hold a line `Copyright (c) <year> <holder>`.
+the packed manifest's `license` MUST be `MIT`, and the tarball's `LICENSE` MUST hold a line `Copyright (c) <year> <holder>` (the year of four digits).
 - Examples (the first row is the real tarball; the others are canaries, the tarball's contents planted in a copy):
 
   | Tarball | Result |
@@ -221,7 +221,7 @@ the packed manifest's `license` MUST be `MIT`, and the tarball's `LICENSE` MUST 
   | the real contents without `LICENSE` | finding |
   | the real contents with a `NOTICE` that differs from the repository's | finding |
   | the real contents with the manifest's `license` `ISC`, or without a `license` | finding |
-  | the real contents with a `LICENSE` that holds no copyright line | finding |
+  | a repository whose `LICENSE` holds no copyright line, and a tarball with the same bytes (a unit test, not a canary: planting only the tarball's bytes would differ from the repository's too) | finding |
 
   Break that turns it red: the manifest's `files` field lists `dist` only, so the package manager adds `LICENSE` by
   itself but not `NOTICE`.

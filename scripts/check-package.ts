@@ -180,13 +180,14 @@ function notices(c: Contents, repo: Repo): Finding[] {
         : `${name} differs from the repository's`;
     return message ? [{ id: "PKG-04", message }] : [];
   });
-  const license = manifest(c)?.license;
-  if (license !== "MIT")
+  const m = manifest(c);
+  if (m && m.license !== "MIT")
     found.push({
       id: "PKG-04",
-      message: `package.json license is ${shown(license)}, not "MIT"`,
+      message: `package.json license is ${shown(m.license)}, not "MIT"`,
     });
-  if (!/^Copyright \(c\) \d{4} \S/m.test(c.get("LICENSE")?.toString() ?? ""))
+  const license = c.get("LICENSE");
+  if (license && !/^Copyright \(c\) \d{4} \S/m.test(license.toString()))
     found.push({ id: "PKG-04", message: "LICENSE holds no copyright line" });
   return found;
 }
@@ -642,13 +643,6 @@ export const CANARIES: Canary[] = [
     plant: (c) => withField(c, "license", value),
     found: true,
   })),
-  {
-    id: "PKG-04",
-    row: "a LICENSE without a copyright line",
-    plant: (c) =>
-      put(c, "LICENSE", "MIT License\n\nPermission is hereby granted\n"),
-    found: true,
-  },
   {
     id: "THEME-04",
     row: "a dist/styles.css with other bytes than src/lib/styles.css",

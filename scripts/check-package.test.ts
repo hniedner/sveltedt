@@ -531,6 +531,11 @@ test("PKG-04: a license other than MIT, or a LICENSE without a copyright line, i
   assert.deepEqual(found(withFields({ license: undefined }), "PKG-04"), [
     'package.json license is absent, not "MIT"',
   ]);
+  // A manifest that cannot be read is another rule's finding, not a missing license
+  assert.deepEqual(
+    found(new Map([...GOOD].filter(([p]) => p !== "package.json")), "PKG-04"),
+    [],
+  );
   // A repository whose LICENSE has no copyright line: the bytes are equal, so only this rule speaks
   const bare = { ...REPO, license: Buffer.from("MIT License\n") };
   const c = new Map(GOOD).set("LICENSE", bare.license);
