@@ -3,8 +3,8 @@
 - **Name:** the path from a merged pull request to a published package: the workflows, the repository files they
   depend on (`package.json`, the lockfile and package-manager settings, the Dependabot configuration), the release
   workflow and the release record.
-- **Status:** parts 1a and 1b of the release spec. Later parts add their statements to this file; the trace at the
-  end says which requirements the statements so far cover.
+- **Status:** parts 1a and 1b of the release spec. Later parts add their statements to this file; each statement's
+  `Traces:` line names the requirements it covers.
 - **Scope:** part 1a: the supply-chain rules for the repository's files (PRD-S5); SUP-09 and SUP-10 extend two of
   them to the consumer project's own folder (`consumer/`, `spec/package.md`). Part 1b: the release workflow and the
   publishing path (PRD-S7), and the deploy of the public site from a release (REL-12, PRD-W10). The release record
@@ -692,51 +692,3 @@ step an `if` or `shell`.
   PRD-A5 resumes it.
 - Layer: static check of the keys and of the order of the readers step's command words.
 - Traces: PRD-A5, PRD-S7.
-
-## Trace
-
-### Statement -> PRD
-
-| Statement | PRD ids |
-|---|---|
-| SUP-01 | PRD-S5 |
-| SUP-03 | PRD-S5 |
-| SUP-04 | PRD-S5 |
-| SUP-06 | PRD-S5 |
-| SUP-07 | PRD-S5 |
-| SUP-08 | PRD-S5 |
-| SUP-09 | PRD-S5 |
-| SUP-10 | PRD-S5 |
-| REL-01 | PRD-S7 |
-| REL-02 | PRD-S7 |
-| REL-03 | PRD-S7 |
-| REL-04 | PRD-S7 |
-| REL-05 | PRD-S7 |
-| REL-06 | PRD-S7 |
-| REL-07 | PRD-S7 |
-| REL-08 | PRD-S7 |
-| REL-09 | PRD-S7, PRD-K3, PRD-D5, PRD-A5 |
-| REL-10 | PRD-S7 |
-| REL-11 | PRD-K3 |
-| REL-12 | PRD-W10 |
-| REL-13 | PRD-A5, PRD-S7 |
-
-### PRD must -> statements
-
-| PRD id | Statements | Coverage |
-|---|---|---|
-| PRD-S5 | SUP-01, SUP-03, SUP-04, SUP-06, SUP-07, SUP-08, SUP-09, SUP-10 | in part: "development dependencies locked, installs frozen" is held by the review of each workflow change (pnpm freezes the lockfile in CI by default); "actions pinned by commit SHA" and Dependabot's cooldown are zizmor's, in `ci.yml`'s static job (`pnpm run suppressions` refuses an inline zizmor ignore comment for either, and a tracked file `.gitignore` hides from it; a change to `.github/zizmor.yml` is held by review); the repository settings (secret scanning with push protection, Dependabot alerts and security updates, read-only default token, the required checks) are read by the owner into the release record |
-| PRD-S7 | REL-01, REL-02, REL-03, REL-04, REL-05, REL-06, REL-07, REL-08, REL-09, REL-10, REL-13 | in part: the trusted-publisher set-up, the rehearsal, the owner's preview and approval and the release record are the owner's steps; all of REL-04, held by review; what REL-01, REL-03 and REL-07 name as held by review |
-| PRD-K3 | REL-09, REL-11 | in part: its release notes (REL-09), and the mark of a breaking change, the deprecation rule and a token's fallback value (REL-11, held by review); the exports paths are PKG-01 of `spec/package.md`, the public classes, the ARIA state selectors and the one-object arguments are `spec/table.md`'s |
-| PRD-A5 | REL-09, REL-13 | in part: the release statement of the reader runs and the versions recorded per release (the summary's Screen readers section, REL-09); no publish before the NVDA jobs passed on the release commit (REL-13); the runs themselves are A11Y-50 of `spec/table.md`, whose markers the trace counts as left to the Windows run |
-| PRD-W10 | REL-12 | in part: the deploy from each stable release tag; the gallery's pages are `spec/site.md`'s (GAL-01 to GAL-07), the Pages settings the owner's |
-| PRD-D5 | REL-09 | in part: the release notes as the changelog and their Upgrade impact section as the upgrade notes (REL-09); `SECURITY.md` (private vulnerability reporting, the support promise) is held by review; that private vulnerability reporting is turned on is a repository setting (`docs/engineering/gates.md`, G13 row S2) |
-
-SUP-05 (every install frozen and every tool pinned, read from `run:` text, the manifest's scripts, `working-directory`,
-`shell:` and pnpm/action-setup's version and `run_install`) is retired (#474): its reader of shell text had false passes
-and false failures of its own and caught no real mistake in 633 runs; the review of each workflow change holds it. Its
-id is not reused; its reading of settings by environment (the `env:` keys and a job container's `options`) and of
-pnpm/action-setup's `package_json_file` moved to SUP-06.
-
-SUP-02 (no write scope at the top level of a workflow) is retired (#474): a top-level grant reaches only the jobs
-without `permissions` of their own, and SUP-03 judges the grant each of those jobs inherits. Its id is not reused.
