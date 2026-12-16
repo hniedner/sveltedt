@@ -226,6 +226,11 @@ practice is found, the proposal says so. A probe's own result is marked measured
   architecture, design or performance, the tests and their set-up (workflows included), or the maintainability or
   adoptability of the codebase. A review reads the change once per relevant agent; each fix diff is re-read until a
   read finds nothing at medium severity or above, so no fix merges unread. A low finding never starts another round.
+- **Bugs are fixed where they are found** (owner, 2026-12-16). A finding that is wrong behaviour is never rated low:
+  it is fixed test-first in the branch that found it, before the merge; only wording and style wait in the list of low
+  findings. A bug found in code already merged is fixed next by whoever found it, in its own pull request; it gets an
+  issue only when the fix is more than a day's work. Every new behaviour and every new stylesheet rule shows its test
+  failing without it before the merge.
 
 ## 12. Cost
 

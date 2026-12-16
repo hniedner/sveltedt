@@ -545,6 +545,26 @@ test("PKG-04: a license other than MIT, or a LICENSE without a copyright line, i
       .map((f) => f.message),
     ["LICENSE holds no copyright line"],
   );
+  // A line that lacks the year's four digits or the holder is no copyright line either
+  for (const line of [
+    "Copyright (c) 2026",
+    "Copyright (c) 26 A. Holder",
+    "Copyright 2026 A. Holder",
+    " Copyright (c) 2026 A. Holder",
+  ])
+    assert.deepEqual(
+      analyse(
+        new Map(GOOD).set("LICENSE", Buffer.from(`MIT License\n\n${line}\n`)),
+        {
+          ...REPO,
+          license: Buffer.from(`MIT License\n\n${line}\n`),
+        },
+      )
+        .filter((f) => f.id === "PKG-04")
+        .map((f) => f.message),
+      ["LICENSE holds no copyright line"],
+      line,
+    );
 });
 test("THEME-04: a tarball stylesheet without the bytes of src/lib/styles.css is a finding", () => {
   const c = new Map(GOOD).set("dist/styles.css", Buffer.from(".sdt { }\n"));
