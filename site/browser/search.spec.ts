@@ -3,7 +3,8 @@
 // waits for a call rather than moving time; where only Enter may apply, `?delay=60000` keeps the pause from applying.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "./fixture.ts";
-import { axeClean, paste } from "./reads.ts";
+import { readOnce } from "./exempt.ts";
+import { axeClean, paste, settled } from "./reads.ts";
 
 type SearchWindow = Window & {
   __calls: { onsearch: string[]; onfilters: unknown[]; submits: number };
@@ -16,6 +17,33 @@ const calls = (page: Page) =>
       .__calls;
     return { onsearch, onfilters, submits };
   });
+
+// The press made exactly the calls `next`: the first matching read, then two frames in which a late or second call
+// would arrive, then one read again (a poll passes at its first match, so it alone cannot rule out a later call)
+async function expectExactly<T>(
+  page: Page,
+  read: () => Promise<T>,
+  next: T,
+  message?: string,
+): Promise<void> {
+  await expect.poll(read, { message }).toEqual(next);
+  await settled(page);
+  await expect(readOnce(read), message).resolves.toEqual(next);
+}
+
+// The application's own field Note submits the form on Enter, once: the row's proof that the form submits at all
+async function expectNoteSubmits(
+  page: Page,
+  submits: () => Promise<number> = async () => (await calls(page)).submits,
+): Promise<void> {
+  await page.getByLabel("Note").press("Enter");
+  await expectExactly(
+    page,
+    submits,
+    1,
+    "could not check: Enter in Note did not submit once",
+  );
+}
 
 // Sets props of the table, as the application's new state does
 const set = (page: Page, props: object) =>
@@ -40,17 +68,13 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
       await page.goto(row.address);
       await searchField(page).pressSequentially("beta");
       await searchField(page).press("Enter");
-      expect(await calls(page)).toEqual({
+      await expectExactly(page, () => calls(page), {
         onsearch: ["beta"],
         onfilters: [],
         submits: 0,
       });
       // The engine submits this form on Enter in the application's own field
-      await page.getByLabel("Note").press("Enter");
-      expect(
-        (await calls(page)).submits,
-        "could not check: Enter in Note did not submit",
-      ).toBe(1);
+      await expectNoteSubmits(page);
     });
 
   test("Filter Name text, in Name's open dialog", async ({ page }) => {
@@ -65,16 +89,12 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
     ).toBeFocused();
     await field.pressSequentially("beta");
     await field.press("Enter");
-    expect(await calls(page)).toEqual({
+    await expectExactly(page, () => calls(page), {
       onsearch: [],
       onfilters: [{ name: { kind: "text", text: "beta" } }],
       submits: 0,
     });
-    await page.getByLabel("Note").press("Enter");
-    expect(
-      (await calls(page)).submits,
-      "could not check: Enter in Note did not submit",
-    ).toBe(1);
+    await expectNoteSubmits(page);
   });
 
   // Kind has 11 options, so its dialog shows the find field (FILT-52); Status's checkboxes are the other fields there
@@ -95,16 +115,12 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
         "could not check: the dialog holds no field",
       ).toHaveCount(1);
       await field.press("Enter");
-      expect(await calls(page)).toEqual({
+      await expectExactly(page, () => calls(page), {
         onsearch: [],
         onfilters: [],
         submits: 0,
       });
-      await page.getByLabel("Note").press("Enter");
-      expect(
-        (await calls(page)).submits,
-        "could not check: Enter in Note did not submit",
-      ).toBe(1);
+      await expectNoteSubmits(page);
     });
 
   // The column chooser's fields, on the columns page (section 12): their Enter is the chooser's, not the form's. With
@@ -129,25 +145,26 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
       ).toHaveCount(1);
       await field.focus();
       await field.press("Enter");
-      expect(
-        await page.evaluate(() => {
-          const { oncolumnstate, onsort, onfilters, submits } = (
-            window as unknown as {
-              __calls: Record<string, unknown[] | number>;
-            }
-          ).__calls;
-          return { oncolumnstate, onsort, onfilters, submits };
-        }),
-      ).toEqual({ oncolumnstate: [], onsort: [], onfilters: [], submits: 0 });
-      await page.getByLabel("Note").press("Enter");
-      expect(
-        await page.evaluate(
+      await expectExactly(
+        page,
+        () =>
+          page.evaluate(() => {
+            const { oncolumnstate, onsort, onfilters, submits } = (
+              window as unknown as {
+                __calls: Record<string, unknown[] | number>;
+              }
+            ).__calls;
+            return { oncolumnstate, onsort, onfilters, submits };
+          }),
+        { oncolumnstate: [], onsort: [], onfilters: [], submits: 0 },
+      );
+      await expectNoteSubmits(page, () =>
+        page.evaluate(
           () =>
             (window as unknown as { __calls: { submits: number } }).__calls
               .submits,
         ),
-        "could not check: Enter in Note did not submit",
-      ).toBe(1);
+      );
     });
 });
 
