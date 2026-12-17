@@ -1,8 +1,20 @@
 import { render, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import DataTable from "./DataTable.svelte";
 import type { DataTableProps } from "./types.ts";
+import { useConsoleErrors } from "../../test/console-spy.ts";
+
+// The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
+useConsoleErrors({ faultsOnly: true });
 
 interface Item {
   id: string;
@@ -186,6 +198,7 @@ describe("A11Y-12, the region's Tab stop in the simulated DOM", () => {
   // Inside a shadow root document.activeElement is the host, so the focused region is found by :focus
   it("keeps tabindex -1 on a focused region inside a shadow root when the content fits", async () => {
     const host = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => host.remove());
     const target = host.attachShadow({ mode: "open" });
     render(DataTable<Item>, { target, props: props() });
     await tick();
@@ -198,7 +211,6 @@ describe("A11Y-12, the region's Tab stop in the simulated DOM", () => {
     measure(region, 600, 600);
     observer.callback();
     expect(region.getAttribute("tabindex")).toBe("-1");
-    host.remove();
   });
 
   it("neither throws nor sets a tabindex where the environment has no ResizeObserver", async () => {

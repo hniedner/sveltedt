@@ -1,16 +1,30 @@
-import { afterEach, beforeEach, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, expect, vi, type MockInstance } from "vitest";
 
 // A silent spy on console.error for each test of the calling file; returns what the test wrote, one entry per call:
 // its argument, or the list of its arguments when there are more, so a further argument (a thrown error, the rows)
-// cannot pass unseen
-export function useConsoleErrors(): () => unknown[] {
+// cannot pass unseen. With `faultsOnly`, a file that causes faults on purpose without asserting each line still fails
+// on any other line: a test ends red unless everything written is a `SvelteDT: <code>` fault line of the table (RND-17)
+export function useConsoleErrors({
+  faultsOnly = false,
+}: { faultsOnly?: boolean } = {}): () => unknown[] {
   let spy: MockInstance<Console["error"]>;
+  const written = (): unknown[] =>
+    spy.mock.calls.map((call): unknown => (call.length === 1 ? call[0] : call));
   beforeEach(() => {
     spy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
-  afterEach(() => spy.mockRestore());
-  return () =>
-    spy.mock.calls.map((call): unknown => (call.length === 1 ? call[0] : call));
+  afterEach(() => {
+    const lines = written();
+    spy.mockRestore();
+    if (faultsOnly)
+      expect(
+        lines.filter(
+          (line) => !(typeof line === "string" && /^SvelteDT: \w+/.test(line)),
+        ),
+        "console.error lines that are no fault line of the table",
+      ).toEqual([]);
+  });
+  return written;
 }
 
 // Runs `run` with esm-env's DEV false, as a production build has it: a test-side mock of the constant that the export

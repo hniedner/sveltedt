@@ -1109,8 +1109,8 @@ source's and shows no pager until they arrive, MUST show the loading state, then
 **LOCAL-44** A search text and a text filter's text MUST be split into the words of LOCAL-20 in time linear in their
 length.
 - Examples: over one row holding 'x', the search and the text filter `“ ` (an opening curly quote and a space)
-  written 50,000 times, 100,000 characters, are each answered within 500 ms, with no row (each part is the word `“`);
-  so is the search `"x" ` followed by that text (the phrase `x`, then the same words).
+  written 50,000 times, 100,000 characters, are each answered with no row (each part is the word `“`), in time that
+  grows with the text (the 50,000-fold text takes at most eight times what its quarter takes, plus 50 ms); so is the search `"x" ` followed by that text (the phrase `x`, then the same words).
   The words of every LOCAL-20 example stay as they are.
 - Reason: on a server the client chooses the text (the guide's "On a server"), and the route caps its length; a split
   whose time grew with the square of the length would make that cap far weaker than it reads (a 100,000-character text
@@ -1121,7 +1121,7 @@ length.
 **LOCAL-45** A column whose entry declares `type: 'number'` MUST read a text as a number (LOCAL-15) in time linear in
 its length.
 - Examples: rows a, b holding 80,000 digits `1` followed by `x`, and `'2'`: ascending order is a, b, the first text
-  being no number, given within 500 ms.
+  being no number, given in time that grows with the text (80,000 digits take at most eight times what 20,000 take, plus 50 ms).
 - Reason: as LOCAL-44: the rows may hold text the application did not write.
 - Layer: public interface.
 - Traces: PRD-B21.

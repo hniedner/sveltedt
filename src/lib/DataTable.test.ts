@@ -7,6 +7,7 @@ import {
   expect,
   expectTypeOf,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 import CellSnippetTable from "../../test/CellSnippetTable.svelte";
@@ -2578,12 +2579,12 @@ describe("RND-17", () => {
       const { render: renderAgain, cleanup } =
         await import("@testing-library/svelte");
       const { default: Table } = await import("./DataTable.svelte");
+      onTestFinished(cleanup);
       const { rerender } = renderAgain(Table<Item>, {
         ...base,
         columns: movedDuplicate[0],
       });
       await rerender({ columns: movedDuplicate[1] });
-      cleanup();
     });
     expect(errors()).toEqual(["SvelteDT: columnIdDuplicate"]);
   });
@@ -2615,8 +2616,8 @@ describe("RND-17", () => {
         const { render: renderAgain, cleanup } =
           await import("@testing-library/svelte");
         const { default: Table } = await import("./DataTable.svelte");
+        onTestFinished(cleanup);
         renderAgain(Table<Item>, { ...base, ...props });
-        cleanup();
       });
       expect(errors()).toEqual([`SvelteDT: ${code}`]);
     },

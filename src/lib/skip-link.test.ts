@@ -2,6 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import DataTable from "./DataTable.svelte";
 import type { DataTableMessages, DataTableProps } from "./types.ts";
+import { useConsoleErrors } from "../../test/console-spy.ts";
+
+// The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
+useConsoleErrors({ faultsOnly: true });
 
 type Item = { id: string; name: string };
 

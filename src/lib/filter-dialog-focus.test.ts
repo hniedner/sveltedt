@@ -1,6 +1,6 @@
 import { render, within } from "@testing-library/svelte";
 import { tick } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import DataTable from "./DataTable.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
@@ -441,6 +441,7 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
 
   it("an onfilters that moves focus itself on a badge press keeps its choice", () => {
     const own = document.body.appendChild(document.createElement("button"));
+    onTestFinished(() => own.remove());
     const table = mount({
       filters: { name: { kind: "text", text: "Beta" } },
       onfilters: () => own.focus(),
@@ -448,9 +449,7 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
     within(table.container)
       .getByRole("button", { name: "Clear filter Name: contains “Beta”" })
       .click();
-    const focused = document.activeElement;
-    own.remove();
-    expect(focused).toBe(own);
+    expect(document.activeElement).toBe(own);
   });
 });
 
