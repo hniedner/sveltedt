@@ -598,7 +598,7 @@ The row count the pages cover.
 
 ##### unfilteredTotal?
 
-> `readonly` `optional` **unfilteredTotal?**: `number`
+> `readonly` `optional` **unfilteredTotal?**: `number` \| `null`
 
 The row count before filtering; null (from a JSON answer) is taken as not given.
 
@@ -1748,7 +1748,7 @@ The row count the pages cover.
 
 ##### unfilteredTotal?
 
-> `optional` **unfilteredTotal?**: `number`
+> `optional` **unfilteredTotal?**: `number` \| `null`
 
 The row count before filtering, as the server reports it; the information line names it while it differs from
 `total`; null (from a JSON answer) is taken as not given.
