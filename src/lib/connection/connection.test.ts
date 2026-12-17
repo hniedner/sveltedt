@@ -1069,8 +1069,18 @@ describe("CONN-20", () => {
     expect(probe.onerror).toHaveBeenCalledTimes(1);
     expect(probe.onerror.mock.calls[0]?.[0]).toBe(E);
   });
-  // The filter intent's variant is held by the sort variant above (the same failure path, which leaves the query as
-  // it is) and by CONN-28's first test (table.onfilters sets the filter at once)
+  it("fails the filter intent's request when its send rejects, keeping the filter and the rows", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.table.onfilters({ name: beta });
+    await probe.fail(1, E);
+    expect(probe.connection.table.status).toBe("failed");
+    expect(probe.connection.table.busy).toBe(false);
+    expect(probe.connection.table.filters.name).toEqual(beta);
+    expect(probe.connection.table.rows).toBe(D);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(probe.onerror.mock.calls[0]?.[0]).toBe(E);
+  });
   it("fails with a TypeError when send returns no promise", () => {
     const probe = mount({
       send: (() => undefined) as unknown as ConnectionParamsOptions["send"],
@@ -1404,27 +1414,41 @@ describe("CONN-30", () => {
       expect(signalOf(probe, 1)?.aborted).toBe(false);
     },
   );
-  // A request that has failed is over: what follows it aborts nothing
+  // A request that has failed is over: what follows it aborts nothing. A reload sends the next request, itself not
+  // aborted; an unmount sends none
   it.each<
-    [string, (probe: Mounted) => Promise<void>, (probe: Mounted) => void]
+    [
+      string,
+      (probe: Mounted) => Promise<void>,
+      (probe: Mounted) => void,
+      number,
+    ]
   >([
     [
       "a rejection, then reload()",
       (p) => p.fail(0, E),
       (p) => p.connection.reload(),
+      2,
     ],
     [
       "an unreadable answer, then reload()",
       (p) => p.answer(0, null),
       (p) => p.connection.reload(),
+      2,
     ],
-    ["a rejection, then an unmount", (p) => p.fail(0, E), (p) => p.unmount()],
-  ])("aborts nothing after %s", async (_row, failure, next) => {
+    [
+      "a rejection, then an unmount",
+      (p) => p.fail(0, E),
+      (p) => p.unmount(),
+      1,
+    ],
+  ])("aborts nothing after %s", async (_row, failure, next, sends) => {
     const probe = mount();
     await failure(probe);
     next(probe);
-    expect(signalOf(probe, 0)?.aborted).toBe(false);
-    expect(signalOf(probe, 1)?.aborted ?? false).toBe(false);
+    expect(probe.send).toHaveBeenCalledTimes(sends);
+    for (let n = 0; n < sends; n++)
+      expect(signalOf(probe, n)?.aborted).toBe(false);
   });
   it("aborts nothing when a refused sort sends nothing", () => {
     const probe = mount({ columns: M.filter((entry) => entry.id !== "code") });
