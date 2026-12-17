@@ -2,7 +2,6 @@ import { flushSync } from "svelte";
 import { render } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StateTable from "../../test/StateTable.svelte";
-import type { DataTableProps } from "./types.ts";
 
 // @spec("ROWS-10")
 // The application's own $state list, changed in place (push, unshift, splice): its rows stay one array, and the table
@@ -19,19 +18,31 @@ const make = (prefix: string, count: number): Item[] =>
   Array.from({ length: count }, (_, i) => item(`${prefix}${i + 1}`));
 
 // The table over `rows`, which the page holds in its own $state; `own()` is that list
+interface Own {
+  rows: Item[];
+  expanded: (string | number)[];
+}
 function mount(rows: Item[]) {
-  let own: { rows: Item[] } = { rows };
+  let own: Own = { rows, expanded: [] };
   const view = render(StateTable<Item>, {
     rows,
-    columns: [{ id: "name", label: "Name", value: ({ row }) => row.name }],
-    getRowId: ({ row }) => row.id,
+    columns: [
+      {
+        id: "name",
+        label: "Name",
+        value: ({ row }: { row: Item }) => row.name,
+      },
+    ],
+    getRowId: ({ row }: { row: Item }) => row.id,
     caption: "Items",
     regionLabel: "Items table",
-    detailName: ({ row }) => `Details for ${row.name}`,
+    detailName: ({ row }: { row: Item }) => `Details for ${row.name}`,
     expanded: [],
     onexpand: () => undefined,
-    onstate: (state) => (own = state),
-  } satisfies DataTableProps<Item> & { onstate: (state: never) => void });
+    onstate: (state: Own) => {
+      own = state;
+    },
+  });
   const drawn = (): string[] =>
     [...view.container.querySelectorAll("tbody td")]
       .map((td) => td.textContent.trim())
