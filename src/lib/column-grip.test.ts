@@ -1059,78 +1059,99 @@ describe("the edge scroll of a drag (COL-47)", () => {
     span: { left: 0, right: 1000, top: -100, bottom: 2000 },
   };
   const narrow = { span: { left: 200, right: 500, top: 50, bottom: 250 } };
-  it.each([
-    [
-      "a region wider than the viewport, near the viewport's end",
-      wide,
-      1000,
-      150,
-      1,
-    ],
-    [
-      "a region wider than the viewport, near the viewport's start",
-      wide,
-      30,
-      150,
-      -1,
-    ],
-    [
-      "a region with a 10 px border, inside its start border's zone",
-      bordered,
-      150,
-      150,
-      -1,
-    ],
-    ["a region with a 10 px border, in its end zone", bordered, 700, 150, 1],
-    [
-      "a region with a 10 px border, before its end zone",
-      bordered,
-      655,
-      150,
-      0,
-    ],
-    [
-      "a region taller than the viewport, 8 px above its bottom",
-      tall,
-      690,
-      760,
-      1,
-    ],
-    ["a region taller than the viewport, below its bottom", tall, 690, 770, 0],
-    [
-      "a region taller than the viewport, above the viewport",
-      tall,
-      690,
-      -10,
-      0,
-    ],
-    ["the region's top above the table's: between them", {}, 690, 45, 0],
-    [
-      "a table narrower than the region, in the table's end zone",
-      narrow,
-      490,
-      150,
-      1,
-    ],
-    [
-      "a table narrower than the region, in the table's start zone",
-      narrow,
-      210,
-      150,
-      -1,
-    ],
-    ["a table narrower than the region, below the table", narrow, 600, 260, 0],
-  ] as const)(
-    "%s (x %d, y %d): scrolls of sign %d",
-    (_, options, x, y, sign) => {
-      const drag = scroller(options);
-      drag.press(400, 150);
-      drag.move(x, y);
-      ramp();
-      const moved = drag.scrolls().map(({ left }) => Math.sign(left ?? 0));
-      expect(moved).toEqual(sign === 0 ? [] : [sign, sign, sign]);
-    },
-  );
+  it.each(
+    (
+      [
+        [
+          "a region wider than the viewport, near the viewport's end",
+          wide,
+          1000,
+          150,
+          1,
+        ],
+        [
+          "a region wider than the viewport, near the viewport's start",
+          wide,
+          30,
+          150,
+          -1,
+        ],
+        [
+          "a region with a 10 px border, inside its start border's zone",
+          bordered,
+          150,
+          150,
+          -1,
+        ],
+        [
+          "a region with a 10 px border, in its end zone",
+          bordered,
+          700,
+          150,
+          1,
+        ],
+        [
+          "a region with a 10 px border, before its end zone",
+          bordered,
+          655,
+          150,
+          0,
+        ],
+        [
+          "a region taller than the viewport, 8 px above its bottom",
+          tall,
+          690,
+          760,
+          1,
+        ],
+        [
+          "a region taller than the viewport, below its bottom",
+          tall,
+          690,
+          770,
+          0,
+        ],
+        [
+          "a region taller than the viewport, above the viewport",
+          tall,
+          690,
+          -10,
+          0,
+        ],
+        ["the region's top above the table's: between them", {}, 690, 45, 0],
+        [
+          "a table narrower than the region, in the table's end zone",
+          narrow,
+          490,
+          150,
+          1,
+        ],
+        [
+          "a table narrower than the region, in the table's start zone",
+          narrow,
+          210,
+          150,
+          -1,
+        ],
+        [
+          "a table narrower than the region, below the table",
+          narrow,
+          600,
+          260,
+          0,
+        ],
+      ] as const
+    ).map(
+      ([name, options, x, y, sign]) => [name, x, y, sign, options] as const,
+    ),
+  )("%s (x %d, y %d): scrolls of sign %d", (_, x, y, sign, options) => {
+    const drag = scroller(options);
+    drag.press(400, 150);
+    drag.move(x, y);
+    ramp();
+    const moved = drag.scrolls().map(({ left }) => Math.sign(left ?? 0));
+    expect(moved).toEqual(sign === 0 ? [] : [sign, sign, sign]);
+  });
 
   it.each([
     ["LTR: the band starts at the sticky header cell's end", "ltr", 260, -1],

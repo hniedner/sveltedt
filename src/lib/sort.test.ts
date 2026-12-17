@@ -228,6 +228,19 @@ describe("SORT-02, key-click rows", () => {
       expect(onsort.mock.calls).toEqual([withShift]);
     },
   );
+  // The statement's seventh row by keyboard: Date lists ['desc', 'asc'], so it joins in its first direction
+  it.each(["Enter", " "])(
+    "a Shift keydown of %j on Date, listing ['desc', 'asc'], then a click with no pointer, with the order [code asc], emits [code asc, date desc] once",
+    async (key) => {
+      const { onsort } = mount({
+        columns: [code, name, sortable("date", "Date", ["desc", "asc"])],
+        sort: order("code asc"),
+      });
+      await fireEvent.keyDown(sortButton("Date"), { key, shiftKey: true });
+      await fireEvent.click(sortButton("Date"), { detail: 0 });
+      expect(onsort.mock.calls).toEqual([[order("code asc, date desc")]]);
+    },
+  );
   // What Chromium and WebKit do when Shift goes down after the Space keydown: Space's click carries shiftKey
   it.each(["Enter", " "])(
     "a keydown of %j without Shift, Shift down, then a click with no pointer carrying Shift emits without Shift",
@@ -723,9 +736,31 @@ describe("SORT-15", () => {
     },
   );
 
-  // RND-17's production rows for SORT-15's table: the code alone, a test-side mock of esm-env's DEV
-  it.each(sortFaults)(
-    "writes only the code %s in production",
+  // RND-17's production rows for SORT-15's table: the code alone, a test-side mock of esm-env's DEV. Every form of
+  // SORT-15's rows: those of sortFaults (whose sortInvalid entry is null) and a sort that is no array, an entry whose
+  // id is left out and one whose direction is left out. The row's index tells rows of one code apart
+  const productionFaults: [
+    keyof typeof SORT_ALERTS,
+    Partial<DataTableProps<Item>>,
+  ][] = [
+    ...sortFaults.map(
+      ([key, props]): [
+        keyof typeof SORT_ALERTS,
+        Partial<DataTableProps<Item>>,
+      ] => [key, props],
+    ),
+    ["sortInvalid", { sort: "name" as unknown as DataTableSortEntry[] }],
+    [
+      "sortInvalid",
+      { sort: [{ direction: "asc" }] as unknown as DataTableSortEntry[] },
+    ],
+    [
+      "sortInvalid",
+      { sort: [{ id: "name" }] as unknown as DataTableSortEntry[] },
+    ],
+  ];
+  it.each(productionFaults)(
+    "writes only the code %s in production (row %#)",
     async (key, props) => {
       await inProduction(async () => {
         const { render: renderAgain, cleanup } =

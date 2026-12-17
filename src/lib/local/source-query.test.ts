@@ -301,7 +301,7 @@ describe("LOCAL-54", () => {
       { sort: [{ id: "nope", direction: "asc" }], limit: 10 },
       /nope/,
     ],
-    ["a sort no order covers", { sort: [objAsc], limit: 10 }, /obj/],
+    ["a sort no order covers", { sort: [objAsc], limit: 10 }, /"obj"/],
   ];
   it.each(rows)(
     "calls onerror once for %s and changes nothing",

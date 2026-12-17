@@ -365,7 +365,7 @@ describe("LOCAL-35, a sort or filters given as null or undefined", () => {
 // @spec("LOCAL-36")
 describe("LOCAL-36", () => {
   const rows: [string, (probe: ProbeHandoff) => unknown, string][] = [
-    ["a sort by obj", () => sortBy("Obj"), "obj"],
+    ["a sort by obj", () => sortBy("Obj"), `"obj"`],
     [
       "a filter on an id the map lacks",
       (probe) =>

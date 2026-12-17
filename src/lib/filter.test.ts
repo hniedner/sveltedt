@@ -614,7 +614,7 @@ describe("FILT-32", () => {
 
 // @spec("FILT-39")
 describe("FILT-39", () => {
-  it.each<[Props, keyof typeof TEXTS, string[], string?]>([
+  const leaks: [Props, keyof typeof TEXTS, string[], string?][] = [
     [
       {
         columns: [
@@ -635,9 +635,15 @@ describe("FILT-39", () => {
       "filterStateInvalid",
       ["val-p3"],
     ],
-  ])(
-    "holds no filter value in the alert or the console line",
-    (props, code, words, place) => {
+  ];
+  // The code first, so the title names the row
+  it.each(
+    leaks.map(
+      ([props, code, words, place]) => [code, props, words, place] as const,
+    ),
+  )(
+    "holds no filter value in the alert or the console line: %s",
+    (code, props, words, place) => {
       mount(props);
       const alerts = screen
         .getAllByRole("alert")

@@ -268,14 +268,15 @@ console.log(JSON.stringify({
 // @spec("I18N-01")
 describe("I18N-01", () => {
   it.each(ROWS)(
-    "%s(%j) shows its English default %j",
+    // The index tells the pager's and the table's rows of one function apart
+    "%s(%j) shows its English default %j (row %#)",
     (_name, _value, english, shown) => {
       expect(shown()).toContain(english);
     },
   );
 
   it.each(ROWS)(
-    "%s(%j) shows the replacement's Eastern Arabic digits and no Western digit",
+    "%s(%j) shows the replacement's Eastern Arabic digits and no Western digit (row %#)",
     (name, value, _english, shown) => {
       const replacement = (ARABIC[name] as (input: unknown) => string)(value);
       const text = shown(ARABIC);

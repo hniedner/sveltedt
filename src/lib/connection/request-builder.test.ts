@@ -67,12 +67,14 @@ describe("CONN-44", () => {
     ],
   ];
   it.each(
-    DEFAULTED.flatMap((row) =>
-      (["bracketed", "dotted"] as const).map((form) => [...row, form] as const),
+    DEFAULTED.flatMap(([row, query]) =>
+      (["bracketed", "dotted"] as const).map(
+        (form) => [row, form, query] as const,
+      ),
     ),
   )(
     "M and %s, %s: equals the request a mounted probe sends",
-    (_row, query, form) => {
+    (_row, form, query) => {
       const probe = mount({ form, query });
       const [{ request }] = probe.send.mock.calls[0] ?? [];
       probe.unmount();

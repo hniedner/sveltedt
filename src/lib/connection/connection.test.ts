@@ -654,6 +654,10 @@ describe("CONN-16", () => {
     expect(probe.connection.table.sort).toEqual(sort);
     expect(probe.connection.table.status).toBe("failed");
     expect(probe.onerror).toHaveBeenCalledTimes(1);
+    // No id to name: the message of a sort that breaks its type (CONN-54)
+    expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toBe(
+      "The query has a sort its type does not allow.",
+    );
   });
 });
 
@@ -909,6 +913,8 @@ describe("CONN-18", () => {
     expect(probe.send.mock.calls[1]?.[0].request.get("draw")).toBe("2");
     await probe.answer(1, A1());
     expect(outcome(probe)).toEqual(failed(D, "draw is not the one sent"));
+    // The rows kept are the rows shown, not a copy
+    expect(probe.connection.table.rows).toBe(D);
   });
 });
 
@@ -1274,8 +1280,8 @@ describe("CONN-23", () => {
     expect(probe.connection.table).toMatchObject({
       status: "ready",
       busy: true,
-      rows: D,
     });
+    expect(probe.connection.table.rows).toBe(D);
   });
   it("runs a request with an answer of 0 rows on screen as busy and ready", async () => {
     const probe = mount();
@@ -2169,9 +2175,8 @@ describe("CONN-36", () => {
       expect(probe.send).toHaveBeenCalledTimes(sent);
       expect(signalOf(probe, 0)?.aborted).toBe(stays.aborted);
       // The rows and the page stay as they were: A1's on its page, none before an answer
-      expect(probe.connection.table.rows).toEqual(
-        stays.status === "ready" ? D : [],
-      );
+      if (stays.status === "ready") expect(probe.connection.table.rows).toBe(D);
+      else expect(probe.connection.table.rows).toEqual([]);
       expect(probe.connection.pager?.offset).toBe(
         stays.status === "ready" ? 0 : undefined,
       );

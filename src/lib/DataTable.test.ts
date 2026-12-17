@@ -2727,27 +2727,19 @@ type Same<A, B> =
     : false;
 // True when A can be passed where B is expected
 type Fits<A, B> = [A] extends [B] ? true : false;
-// True when field K is read-only in every member of the union T (a Pick over the whole union would hide one
-// member that drops it)
-type ReadOnlyField<T, K extends PropertyKey> = Same<
-  T extends unknown
-    ? K extends keyof T
-      ? Same<Pick<T, K>, Readonly<Pick<T, K>>>
-      : true
-    : never,
+// True when every field of every member of the union T is read-only: the fields are read from the type itself, so a
+// field added later is checked too, and a renamed one cannot drop out. Each member is flattened first (a homomorphic
+// map keeps the modifiers), as the identity check tells an intersection from its flattened form
+type AllReadOnly<T> = Same<
+  T extends unknown ? Same<{ [K in keyof T]: T[K] }, Readonly<T>> : never,
   true
 >;
 
 describe("DataTableColumn's type", () => {
   it("keeps every field read-only", () => {
-    // Each line compiles only while its field is read-only: the types and svelte steps check it
-    const fields: [
-      ReadOnlyField<DataTableColumn<Item>, "id">,
-      ReadOnlyField<DataTableColumn<Item>, "label">,
-      ReadOnlyField<DataTableColumn<Item>, "value">,
-      ReadOnlyField<DataTableColumn<Item>, "cell">,
-    ] = [true, true, true, true];
-    expect(fields).toEqual([true, true, true, true]);
+    // Compiles only while every field is read-only: the types and svelte steps check it
+    const every: AllReadOnly<DataTableColumn<Item>> = true;
+    expect(every).toBe(true);
   });
 
   it("requires value or cell", () => {
