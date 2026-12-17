@@ -4,7 +4,7 @@ import { scrollStep, type Band } from "./drag.js";
 // What a header grip's drag reads of its table: the table and its region (a grip shows only with both), whether the
 // document scrolls the table (`flow`, STK-09), the sticky columns' ids, the columns' ids in their order, and the move
 // a release emits (COL-14)
-export interface ColumnDragTable {
+export interface ColumnDragHost {
   readonly table: () => HTMLTableElement | null;
   readonly region: () => HTMLDivElement | null;
   readonly flow: () => boolean;
@@ -18,13 +18,13 @@ export interface ColumnDragTable {
 // line, so they are state
 export class ColumnDrag {
   // The column whose grip holds a drag, one at a time, so a second pointer cannot start another (COL-14), and the
-  // column a release would place it at, for the marks (COL-39); with the drag's last point, from its press on, read
-  // again when the region scrolls under a still pointer
+  // column a release would place it at, for the marks (COL-39)
   current = $state<{ id: string; over: string | null } | null>(null);
   // A scroll of the region, counted: the table's drop line is placed again, as one held at the sticky columns' end
   // does not scroll with the cells
   scrolled = $state(0);
-  // Read only during a drag, and a drag's start sets it first
+  // The drag's last point, from its press on, read again when the region scrolls under a still pointer. Read only
+  // during a drag, and a drag's start sets it first
   // Stryker disable next-line ObjectLiteral: equivalent, see above
   #last = { x: 0, y: 0 };
   // The auto-scroll of a drag held at an inline edge (COL-47): one frame loop while the pointer is in a zone, which
@@ -39,10 +39,10 @@ export class ColumnDrag {
   #entered: number | null = null;
   #previous = 0;
   #carry = 0;
-  readonly #of: ColumnDragTable;
+  readonly #host: ColumnDragHost;
 
-  constructor(of: ColumnDragTable) {
-    this.#of = of;
+  constructor(host: ColumnDragHost) {
+    this.#host = host;
     // Equivalent: the loop runs only during a drag, and a table that goes takes the dragged grip with it, whose
     // pointerDrag cleanup cancels the drag, which stops the loop; this cleanup stays as the loop's own guard
     // Stryker disable next-line ArrowFunction: see above
@@ -73,7 +73,7 @@ export class ColumnDrag {
       this.current = null;
       const target = this.#columnAt(x, y);
       if (target !== null && target !== id)
-        this.#of.move(id, this.#of.orderIds().indexOf(target));
+        this.#host.move(id, this.#host.orderIds().indexOf(target));
     },
     cancel: (): void => {
       this.#stopScroll();
@@ -85,7 +85,7 @@ export class ColumnDrag {
   // placed again (COL-39), as one held at the sticky columns' end does not scroll with the cells
   readonly follow = (): void => {
     this.grip.move(this.#last.x, this.#last.y);
-    // `--` is equivalent: the count is only the line effect's dependency (`void scrolled`); any change reruns it
+    // `--` is equivalent: the count is only the line effect's dependency (`void drag.scrolled`); any change reruns it
     // Stryker disable next-line UpdateOperator: see above
     this.scrolled++;
   };
@@ -97,7 +97,7 @@ export class ColumnDrag {
     if (drag === null) return null;
     if (drag.id === id) return "dragged";
     if (drag.over !== id) return null;
-    const orderIds = this.#of.orderIds();
+    const orderIds = this.#host.orderIds();
     // Equal places are the dragged column's own, which returned above, so `>=` is equivalent. The directive also
     // disables `<=`, which swaps the marks and COL-39's rows kill
     // Stryker disable next-line EqualityOperator: equivalent, see above
@@ -112,7 +112,7 @@ export class ColumnDrag {
   // A grip shows only with the table, so the table is there. A sticky column is no place to land: no drop places a
   // column before or between the sticky ones, and none marks them (STK-07)
   #columnAt(x: number, y: number): string | null {
-    const table = this.#of.table();
+    const table = this.#host.table();
     const root = table?.getRootNode() as Document | ShadowRoot;
     const cell = root
       .elementsFromPoint(x, y)
@@ -125,7 +125,7 @@ export class ColumnDrag {
     // A drop on a sticky column is held by STK-07's drag rows in the browser (sticky-columns.spec.ts), which Stryker
     // does not run; `id !== null` made true is equivalent, as `pinned` holds only ids
     // Stryker disable next-line ConditionalExpression,EqualityOperator: see above
-    return id !== null && this.#of.pinned().includes(id) ? null : id;
+    return id !== null && this.#host.pinned().includes(id) ? null : id;
   }
 
   #stopScroll(): void {
@@ -138,10 +138,10 @@ export class ColumnDrag {
   // The band of COL-47 in viewport pixels: the scroller's visible box from the inline end of the sticky header cells,
   // cut to the table's visible block extent. A grip shows only with the table and its region
   #band(): Band {
-    const table = this.#of.table() as HTMLTableElement;
+    const table = this.#host.table() as HTMLTableElement;
     const box = table.getBoundingClientRect();
-    const scroller = this.#of.region() as HTMLDivElement;
-    const view = this.#of.flow()
+    const scroller = this.#host.region() as HTMLDivElement;
+    const view = this.#host.flow()
       ? {
           left: 0,
           right: document.documentElement.clientWidth,
@@ -184,9 +184,9 @@ export class ColumnDrag {
   }
 
   #position(): number {
-    return this.#of.flow()
+    return this.#host.flow()
       ? scrollX
-      : (this.#of.region() as HTMLDivElement).scrollLeft;
+      : (this.#host.region() as HTMLDivElement).scrollLeft;
   }
 
   // A pointer move: outside the zones it arms them; in one, armed, it starts the loop unless it runs
@@ -223,15 +223,17 @@ export class ColumnDrag {
   #scrollOn(by: number): void {
     const before = this.#position();
     const step = { left: by, behavior: "instant" } as const;
-    const flow = this.#of.flow();
-    if (!flow) (this.#of.region() as HTMLDivElement).scrollBy(step);
+    const flow = this.#host.flow();
+    if (!flow) (this.#host.region() as HTMLDivElement).scrollBy(step);
     else if (this.#beyond(by)) scrollBy(step);
     if (this.#position() === before) this.#stopScroll();
     else if (flow) this.follow();
   }
 
   #beyond(by: number): boolean {
-    const box = (this.#of.table() as HTMLTableElement).getBoundingClientRect();
+    const box = (
+      this.#host.table() as HTMLTableElement
+    ).getBoundingClientRect();
     // `>=` is equivalent: scrollOn is only called with `whole !== 0`, so `by` is never 0
     // Stryker disable next-line EqualityOperator: see above
     return by > 0
