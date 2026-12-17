@@ -174,7 +174,7 @@ expectTypeOf<Built<Columns & { form?: "json" }>>().toEqualTypeOf<
   ConnectionRequest | URLSearchParams
 >();
 
-// The message `onerror` gets from a probe mounted with `options` (CONN-16, CONN-29)
+// The map M without entry 1's `id` (the code column), and a sort entry without an id (CONN-16, CONN-29)
 const MNoCode = M.map((c, i) => (i === 1 ? { data: c.data, name: c.name } : c));
 const noId = [
   { direction: "asc" },

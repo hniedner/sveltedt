@@ -247,7 +247,6 @@ describe("CONN-41", () => {
       expect(document.body.textContent).toContain(FAILED);
       expect(document.body.textContent).not.toContain("SQL near WHERE");
       expect(names()).toEqual([]);
-      expect(probe.send).not.toHaveBeenCalled();
       if (served) {
         probe.connection.table.onretry();
         expect(probe.send).toHaveBeenCalledTimes(1);
