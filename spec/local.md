@@ -953,8 +953,9 @@ holding the first row shown; a reset restores the initial sort and clears the fi
   and with a sort naming `id` twice (each failed, LOCAL-37), and `{ limit: 10 }` written: a reset shows r0 to r9,
   with no `onerror` after creation's; the sort a reset restores is none when the initial sort breaks its type (here,
   the query function's: each column at most once), as the connection helper's does for its own (CONN-54, which takes
-  a sort naming a column twice). Stated limit, as the connection helper's: an initial sort of its type that the rows
-  cannot answer (an id the map lacks, a column no sort orders) is restored by a reset and refused again.
+  a sort naming a column twice). An initial sort of its type that the rows cannot
+  answer (an id the map lacks, a column no sort orders) is refused by a reset, which changes nothing (LOCAL-36), as
+  the connection helper refuses it (CONN-14).
   On "page 2" the live count empties at once and reads "Showing 11 to 20 of 25 rows" 400 ms later: the probe spreads
   `table`, which gives `pageInfo` (LOCAL-57, A11Y-53), so a page change that keeps the count is announced too. From
   R's first page, `{ limit: 10 }`, the search "r1" and the text filter id "r1" (each: r1 and r10 to r18, "Showing 1

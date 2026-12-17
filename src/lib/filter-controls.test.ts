@@ -281,6 +281,34 @@ describe("FILT-30", () => {
     expect(resetButtons()).toHaveLength(1);
   });
 
+  // A fault of the rows or the answer (RND-05's rows after the column checks), which a server answer most plausibly
+  // causes, keeps it too: the columns have passed their checks, and it is the user's way back
+  it.each<[string, Partial<DataTableProps<Item>>]>([
+    ["an unknown status", { status: "nope" as unknown as "ready" }],
+    ["rows that are not a list", { rows: "x" as unknown as Item[] }],
+    [
+      "a page position that is not valid",
+      { pageInfo: { offset: -1, limit: 10, total: 2 } },
+    ],
+    ["an empty row id", { getRowId: () => "" }],
+    [
+      "two rows sharing an id",
+      { rows: [...rows, { ...rows[0], id: "r2" }], getRowId: () => "same" },
+    ],
+    [
+      "a row id that cannot be read",
+      {
+        getRowId: () => {
+          throw new Error("unreadable");
+        },
+      },
+    ],
+  ])("shows the button beside the alert of %s", (_row, fault) => {
+    mount({ columns: [sortableCode], onreset: vi.fn(), ...fault });
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(resetButtons()).toHaveLength(1);
+  });
+
   it("shows no button while the alert is a fault of the columns, though onreset is given and a column is sortable", () => {
     mount({
       columns: [sortableCode, sortableCode],
