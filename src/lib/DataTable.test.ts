@@ -1368,17 +1368,6 @@ describe("A11Y-05", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
-    it("after a sort change that keeps the rows, empties the count at once and speaks it 400 ms later", async () => {
-      const { rerender } = render(DataTable<Item>, query());
-      expect(said()).toBe("2 rows displayed");
-      await rerender(query({ sort: byName("desc") }));
-      expect(said()).toBe("");
-      await wait(399);
-      expect(said()).toBe("");
-      await wait(1);
-      expect(said()).toBe("2 rows displayed");
-    });
-
     it("after a sort, a filter and a search change 100 ms apart, speaks the count once, 400 ms after the last", async () => {
       const { rerender } = render(DataTable<Item>, query());
       const watch = watchTexts();

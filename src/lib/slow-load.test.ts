@@ -15,7 +15,8 @@ interface Item {
 
 const twoRows: Item[] = [{ id: "r1" }, { id: "r2" }];
 
-// The props a rerender passes in full, so no prop of an earlier state stays behind
+// The props of a mount or rerender: the base props and every prop these tests change. A rerender merges what it is
+// given into the props held, so a prop the helper does not name (a callback) stays as last given until a step names it
 function state(props: Partial<DataTableProps<Item>>): DataTableProps<Item> {
   return {
     rows: [],

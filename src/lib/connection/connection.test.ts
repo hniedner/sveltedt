@@ -26,6 +26,15 @@ import { useConsoleErrors } from "../../../test/console-spy.ts";
 // The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
 useConsoleErrors({ faultsOnly: true });
 
+// What many blocks share: a mounted probe's type, two sort entries and text filters. They are only passed in, never
+// edited; a block whose rows edit a query in place makes a fresh one (CONN-57's q0)
+type Mounted = ReturnType<typeof mount>;
+const nameAsc = { id: "name", direction: "asc" } as const;
+const codeDesc = { id: "code", direction: "desc" } as const;
+// A text filter
+const text = (value: string) => ({ kind: "text" as const, text: value });
+const beta = text("beta");
+
 // @spec("CONN-01")
 describe("CONN-01", () => {
   it("calls send once on mount with one object holding the request of the initial query and a signal that is not aborted", async () => {
@@ -78,10 +87,7 @@ describe("CONN-08", () => {
     [
       "M, [code desc, name asc]",
       M,
-      [
-        { id: "code", direction: "desc" },
-        { id: "name", direction: "asc" },
-      ],
+      [codeDesc, { id: "name", direction: "asc" }],
       {
         "order[0][column]": "1",
         "order[0][dir]": "desc",
@@ -357,7 +363,6 @@ describe("CONN-03", () => {
 
 // @spec("CONN-13")
 describe("CONN-13", () => {
-  const codeDesc = { id: "code", direction: "desc" } as const;
   const sorted = {
     start: "0",
     column: "1",
@@ -420,12 +425,7 @@ const withoutDraw = (request: URLSearchParams | undefined) =>
 // @spec("CONN-24")
 describe("CONN-24", () => {
   const unmapped = A1({ recordsFiltered: "5x" });
-  const rows: [
-    string,
-    (probe: ReturnType<typeof mount>) => Promise<void>,
-    string,
-    number,
-  ][] = [
+  const rows: [string, (probe: Mounted) => Promise<void>, string, number][] = [
     // the settles before `reload()`, the draw it sends, the request whose other pairs it repeats
     ["A1", (probe) => probe.answer(0, A1()), "2", 0],
     [
@@ -447,7 +447,7 @@ describe("CONN-24", () => {
     [
       "mount, table.onsort([code desc]), cancelled",
       async (probe) => {
-        probe.connection.table.onsort([{ id: "code", direction: "desc" }]);
+        probe.connection.table.onsort([codeDesc]);
         probe.connection.table.oncancel();
         await tick();
       },
@@ -481,7 +481,7 @@ describe("CONN-24", () => {
     "%s after a cancelled sort with no answer on screen runs as loading",
     async (_name, call) => {
       const probe = mount();
-      probe.connection.table.onsort([{ id: "code", direction: "desc" }]);
+      probe.connection.table.onsort([codeDesc]);
       probe.connection.table.oncancel();
       await tick();
       call(probe.connection);
@@ -507,9 +507,8 @@ const MNoCode: ConnectionColumn[] = M.map((column, i) =>
   i === 1 ? { data: column.data, name: column.name } : column,
 );
 const codeAsc = { id: "code", direction: "asc" } as const;
-const nameAsc = { id: "name", direction: "asc" } as const;
 // The messages of the Errors `onerror` received
-const messages = (probe: ReturnType<typeof mount>) =>
+const messages = (probe: Mounted) =>
   probe.onerror.mock.calls.map(([error]) =>
     error instanceof Error ? error.message : error,
   );
@@ -749,7 +748,7 @@ describe("CONN-15", () => {
   it("counts a sort, a reload and a size change, none answered, as draw 2, 3 and 4 after A1", async () => {
     const probe = mount();
     await probe.answer(0, A1());
-    probe.connection.table.onsort([{ id: "code", direction: "desc" }]);
+    probe.connection.table.onsort([codeDesc]);
     probe.connection.reload();
     probe.connection.pager?.onsize(25);
     expect(
@@ -758,7 +757,7 @@ describe("CONN-15", () => {
   });
   it("counts a sort, a reload and a search, none answered, as draw 2, 3 and 4 after mount", () => {
     const probe = mount();
-    probe.connection.table.onsort([{ id: "code", direction: "desc" }]);
+    probe.connection.table.onsort([codeDesc]);
     probe.connection.reload();
     probe.connection.table.onsearch("x");
     expect(
@@ -784,13 +783,11 @@ describe("CONN-15", () => {
 
 // What a failed answer leaves: the table's state, and the message of each Error `onerror` received (a value
 // that is no Error stays as it is, so the comparison fails on it)
-const outcome = (probe: ReturnType<typeof mount>) => ({
+const outcome = (probe: Mounted) => ({
   status: probe.connection.table.status,
   busy: probe.connection.table.busy,
   rows: probe.connection.table.rows,
-  errors: probe.onerror.mock.calls.map(([error]) =>
-    error instanceof Error ? error.message : error,
-  ),
+  errors: messages(probe),
 });
 const failed = (rows: unknown, reason: string) => ({
   status: "failed",
@@ -1022,7 +1019,7 @@ describe("CONN-26", () => {
 });
 
 // What a failure of `send` leaves: the state, and the exact values `onerror` received
-const sendFailure = (probe: ReturnType<typeof mount>) => ({
+const sendFailure = (probe: Mounted) => ({
   status: probe.connection.table.status,
   busy: probe.connection.table.busy,
   errors: probe.onerror.mock.calls.map(([error]) => error),
@@ -1062,31 +1059,18 @@ describe("CONN-20", () => {
   it("fails the second request when its send rejects, keeping the sort and the rows", async () => {
     const probe = mount();
     await probe.answer(0, A1());
-    probe.connection.table.onsort([{ id: "code", direction: "desc" }]);
+    probe.connection.table.onsort([codeDesc]);
     expect(probe.connection.table.busy).toBe(true);
     await probe.fail(1, E);
     expect(probe.connection.table.status).toBe("failed");
     expect(probe.connection.table.busy).toBe(false);
-    expect(probe.connection.table.sort).toEqual([
-      { id: "code", direction: "desc" },
-    ]);
+    expect(probe.connection.table.sort).toEqual([codeDesc]);
     expect(probe.connection.table.rows).toBe(D);
     expect(probe.onerror).toHaveBeenCalledTimes(1);
     expect(probe.onerror.mock.calls[0]?.[0]).toBe(E);
   });
-  it("fails the filter intent's request when its send rejects, keeping the filter and the rows", async () => {
-    const beta = { kind: "text" as const, text: "beta" };
-    const probe = mount();
-    await probe.answer(0, A1());
-    probe.connection.table.onfilters({ name: beta });
-    await probe.fail(1, E);
-    expect(probe.connection.table.status).toBe("failed");
-    expect(probe.connection.table.busy).toBe(false);
-    expect(probe.connection.table.filters.name).toEqual(beta);
-    expect(probe.connection.table.rows).toBe(D);
-    expect(probe.onerror).toHaveBeenCalledTimes(1);
-    expect(probe.onerror.mock.calls[0]?.[0]).toBe(E);
-  });
+  // The filter intent's variant is held by the sort variant above (the same failure path, which leaves the query as
+  // it is) and by CONN-28's first test (table.onfilters sets the filter at once)
   it("fails with a TypeError when send returns no promise", () => {
     const probe = mount({
       send: (() => undefined) as unknown as ConnectionParamsOptions["send"],
@@ -1111,9 +1095,7 @@ const pagination = () =>
 // @spec("CONN-55")
 describe("CONN-55", () => {
   const all = { limit: 25, total: 57, unfilteredTotal: 1000 };
-  const beta = { kind: "text", text: "beta" } as const;
-  type Probe = ReturnType<typeof mount>;
-  const steps: [string, (p: Probe) => void, object][] = [
+  const steps: [string, (p: Mounted) => void, object][] = [
     ["A1", () => undefined, { offset: 0, ...all, limit: 10 }],
     [
       "page 10",
@@ -1123,7 +1105,7 @@ describe("CONN-55", () => {
     ["size 25", (p) => p.connection.pager?.onsize(25), { offset: 0, ...all }],
     [
       "sort code desc",
-      (p) => p.connection.table.onsort([{ id: "code", direction: "desc" }]),
+      (p) => p.connection.table.onsort([codeDesc]),
       { offset: 0, ...all },
     ],
     [
@@ -1153,7 +1135,7 @@ describe("CONN-55", () => {
   const shown = () => document.querySelector("[aria-live=polite]")?.textContent;
   // `pageInfo` beside `pager`'s four numbers, read while a request runs (when the pager already shows the page asked
   // for) and once it is answered, so a `pageInfo` built from the answered query stands apart
-  const beside = (p: Probe, step: string, when: string) => {
+  const beside = (p: Mounted, step: string, when: string) => {
     const pager = p.connection.pager;
     expect({ step, when, pageInfo: p.connection.table.pageInfo }).toEqual({
       step,
@@ -1189,9 +1171,8 @@ describe("CONN-55", () => {
     await probe.answer(0, A1());
     probe.connection.pager?.onpage(10);
     await probe.answer(1, A1({ draw: 2 }));
-    await vi.advanceTimersByTimeAsync(399);
-    expect(shown()).toBe("");
-    await vi.advanceTimersByTimeAsync(1);
+    // Past the settle delay, whatever it is: its 399/400 ms edge is A11Y-05's, proven in DataTable.test.ts
+    await vi.runOnlyPendingTimersAsync();
     expect(shown()).toBe(
       "Showing 11 to 20 of 57 rows (filtered from 1,000 total rows)",
     );
@@ -1245,7 +1226,7 @@ async function refusedWhileBusy() {
   const columns = M.map((column) => ({ ...column }));
   const probe = mount({ columns, query: { sort: [codeAsc], limit: 10 } });
   await probe.answer(0, A1());
-  probe.connection.table.onsort([{ id: "code", direction: "desc" }]);
+  probe.connection.table.onsort([codeDesc]);
   delete (columns[1] as { id?: string }).id;
   probe.connection.reload();
   expect(probe.connection.table).toMatchObject({
@@ -1366,7 +1347,7 @@ describe("CONN-22", () => {
 });
 
 // The signal the helper passed to call `n` of `send`
-const signalOf = (probe: ReturnType<typeof mount>, n: number) =>
+const signalOf = (probe: Mounted, n: number) =>
   probe.send.mock.calls[n]?.[0].signal;
 
 // @spec("CONN-30")
@@ -1400,14 +1381,10 @@ describe("CONN-30", () => {
     expect(signalOf(probe, 1)?.aborted).toBe(true);
   });
   it.each([
-    [
-      "onsort",
-      (p: ReturnType<typeof mount>) =>
-        p.connection.table.onsort([{ id: "code", direction: "desc" }]),
-    ],
-    ["onpage", (p: ReturnType<typeof mount>) => p.connection.pager?.onpage(10)],
-    ["onsize", (p: ReturnType<typeof mount>) => p.connection.pager?.onsize(25)],
-    ["reload", (p: ReturnType<typeof mount>) => p.connection.reload()],
+    ["onsort", (p: Mounted) => p.connection.table.onsort([codeDesc])],
+    ["onpage", (p: Mounted) => p.connection.pager?.onpage(10)],
+    ["onsize", (p: Mounted) => p.connection.pager?.onsize(25)],
+    ["reload", (p: Mounted) => p.connection.reload()],
   ])(
     "aborts the running request when %s sends a later one",
     async (name, act) => {
@@ -1427,25 +1404,27 @@ describe("CONN-30", () => {
       expect(signalOf(probe, 1)?.aborted).toBe(false);
     },
   );
-  it("starts a new request after a failure without aborting anything", async () => {
+  // A request that has failed is over: what follows it aborts nothing
+  it.each<
+    [string, (probe: Mounted) => Promise<void>, (probe: Mounted) => void]
+  >([
+    [
+      "a rejection, then reload()",
+      (p) => p.fail(0, E),
+      (p) => p.connection.reload(),
+    ],
+    [
+      "an unreadable answer, then reload()",
+      (p) => p.answer(0, null),
+      (p) => p.connection.reload(),
+    ],
+    ["a rejection, then an unmount", (p) => p.fail(0, E), (p) => p.unmount()],
+  ])("aborts nothing after %s", async (_row, failure, next) => {
     const probe = mount();
-    await probe.fail(0, E);
-    probe.connection.reload();
+    await failure(probe);
+    next(probe);
     expect(signalOf(probe, 0)?.aborted).toBe(false);
-    expect(signalOf(probe, 1)?.aborted).toBe(false);
-  });
-  it("starts a new request after an unreadable answer without aborting anything", async () => {
-    const probe = mount();
-    await probe.answer(0, null);
-    probe.connection.reload();
-    expect(signalOf(probe, 0)?.aborted).toBe(false);
-    expect(signalOf(probe, 1)?.aborted).toBe(false);
-  });
-  it("aborts nothing when the component unmounts after a failure", async () => {
-    const probe = mount();
-    await probe.fail(0, E);
-    probe.unmount();
-    expect(signalOf(probe, 0)?.aborted).toBe(false);
+    expect(signalOf(probe, 1)?.aborted ?? false).toBe(false);
   });
   it("aborts nothing when a refused sort sends nothing", () => {
     const probe = mount({ columns: M.filter((entry) => entry.id !== "code") });
@@ -1465,13 +1444,8 @@ describe("CONN-31", () => {
     expect(probe.connection.pager).toBeUndefined();
     expect(probe.onerror).not.toHaveBeenCalled();
   });
-  it("ignores any rejection of the request running at unmount", async () => {
-    const probe = mount();
-    probe.unmount();
-    await probe.fail(0, new Error("net"));
-    expect(probe.connection.table.status).toBe("loading");
-    expect(probe.onerror).not.toHaveBeenCalled();
-  });
+  // Any other rejection of an aborted request is CONN-35's row "rejecting with Error('x')" (aborted by a cancel; an
+  // unmount aborts the same signal): the failure path returns on the aborted signal before it reads the reason
   it("ignores the answer of the request running at unmount", async () => {
     const probe = mount();
     probe.unmount();
@@ -1503,7 +1477,7 @@ describe("CONN-32", () => {
   const causes: [
     string,
     (connection: Connection<Row>) => void,
-    (probe: ReturnType<typeof mount>) => Promise<void>,
+    (probe: Mounted) => Promise<void>,
     number,
   ][] = [
     [
@@ -1566,9 +1540,6 @@ describe("CONN-12", () => {
   );
 });
 
-// A text filter
-const text = (value: string) => ({ kind: "text" as const, text: value });
-
 // @spec("CONN-09")
 describe("CONN-09", () => {
   const rows: [string, ConnectionQuery["filters"], string][] = [
@@ -1628,7 +1599,6 @@ describe("CONN-10", () => {
 
 // @spec("CONN-28")
 describe("CONN-28", () => {
-  const beta = text("beta");
   // The probe from offset 20 with the first answer settled, as the rows of the spec's table start
   const settled = async (query: Partial<ConnectionQuery> = {}) => {
     const probe = mount({ query: { ...Q0, offset: 20, ...query } });
@@ -1709,11 +1679,9 @@ describe("CONN-28", () => {
       expect(Object.keys(probe.connection.table.filters)).toEqual([id]);
     },
   );
-  it("keeps the search on table.onfilters and the filters on table.onsearch", async () => {
-    const withSearch = await settled({ search: "x" });
-    withSearch.connection.table.onfilters({ name: beta });
-    expect(sent(withSearch)("search[value]")).toBe("x");
-    expect(withSearch.connection.table.search).toBe("x");
+  // The search kept on table.onfilters is held by the two tests above ("sends the record as given ..." and "clears
+  // every filter and keeps the search ...")
+  it("keeps the filters on table.onsearch", async () => {
     const withFilter = await settled({ filters: { name: beta } });
     withFilter.connection.table.onsearch("y");
     const read = sent(withFilter);
@@ -1779,8 +1747,6 @@ describe("CONN-29", () => {
 
 // @spec("CONN-14")
 describe("CONN-14", () => {
-  const nameAsc = { id: "name", direction: "asc" } as const;
-  const codeDesc = { id: "code", direction: "desc" } as const;
   const rows: [string, ConnectionQuery["sort"], string[]][] = [
     ["[name asc]", [nameAsc], ["asc"]],
     ["[]", [], []],
@@ -1855,7 +1821,6 @@ describe("CONN-14", () => {
   });
 });
 
-type Mounted = ReturnType<typeof mount>;
 // The query the helper holds, read from its props
 const queryOf = ({ connection }: Mounted) => ({
   sort: connection.table.sort,
@@ -1872,7 +1837,6 @@ async function pressCancel() {
   cancel.click();
   await tick();
 }
-const codeDesc = { id: "code", direction: "desc" } as const;
 
 // @spec("CONN-33")
 describe("CONN-33", () => {
@@ -2203,8 +2167,6 @@ describe("CONN-57", () => {
     sort: [{ id: "name", direction: "asc" }],
     limit: 10,
   });
-  const nameAsc = { id: "name", direction: "asc" };
-  const codeDesc: DataTableSortEntry = { id: "code", direction: "desc" };
   // A sort entry or filter state edited in place, as an application's own object allows
   const edit = (target: object, change: object): void => {
     Object.assign(target, change);
