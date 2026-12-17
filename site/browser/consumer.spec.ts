@@ -1,7 +1,8 @@
 // The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
 // CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-53, CON-55,
-// CON-56, CON-57, and the last row of ROWS-04 in spec/table.md), in each
-// engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer-serve.ts):
+// CON-56, CON-57, and the last row of ROWS-04 in spec/table.md), with the servers' answers and the build read without
+// a browser (CON-02 to CON-05, CON-14, CON-21 to CON-24, CON-32 to CON-35, CON-43), in each
+// engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer.sh):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
 // import of the package's stylesheet (CON-10's second row); the plain app's production server on 4176 and its
 // development server on 4177, likewise without its layout's import (CON-29's second row); on 4178 the control, the
@@ -16,8 +17,12 @@ import {
   type Route,
 } from "./fixture.ts";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse } from "parse5";
+import type { DefaultTreeAdapterTypes as Tree } from "parse5";
+import { faultTexts } from "./fault-texts.ts";
 import { TRUSTED_DIRECTIVES, trusted } from "./csp.ts";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
 import { readOnce } from "./exempt.ts";
@@ -870,9 +875,9 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
 });
 
 // CON-53: the development server's copy plants a failure into the orders route, chosen by the cookie sdt-fail; its
-// server lines go to the log that consumer-serve writes (timed, named by server)
+// lines go to its own log (playwright.config.ts)
 const SERVE_LOG = fileURLToPath(
-  new URL("../../test-results/consumer-serve.log", import.meta.url),
+  new URL("../../test-results/consumer-dev.log", import.meta.url),
 );
 const serveLog = () => readFileSync(SERVE_LOG, "utf8");
 // The line the development server's log must hold for each fault, after the time and the server's name
@@ -967,12 +972,8 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
             serveLog()
               .slice(before)
               .split("\n")
-              .filter(
-                (line) =>
-                  / the development server: /.test(line) &&
-                  !line.includes("(client)"),
-              )
-              .map((line) => line.replace(/^\S+ the development server: /, ""));
+              .filter((line) => !line.includes("(client)"))
+              .map((line) => line.trim());
           await expect
             .poll(() => server().filter((line) => line.includes(says)))
             .toEqual([`The first page was not loaded: ${says}.`]);
@@ -2334,4 +2335,200 @@ test.describe("STK-10", () => {
     await settle();
     expect(seen).toEqual([]);
   });
+});
+
+// The production servers' answers as sent, read without a browser, for each of the three apps: one table of the fixed
+// orders (CON-02, CON-21, CON-32), no style attribute (CON-03, CON-22, CON-33), the strict policy with a fresh nonce on
+// each answer (CON-04, CON-23, CON-34) and the policy listener as the first script (CON-05, CON-24, CON-35)
+const COPY = resolve(process.env.SDT_CONSUMER_DIR || "reports/consumer");
+const SERVED = [
+  {
+    name: "the Tailwind 4 app",
+    base: PROD,
+    dir: ".",
+    ids: ["CON-02", "CON-03", "CON-04", "CON-05"],
+  },
+  {
+    name: "the plain app",
+    base: PLAIN,
+    dir: "plain",
+    ids: ["CON-21", "CON-22", "CON-23", "CON-24"],
+  },
+  {
+    name: "the Bootstrap app",
+    base: BOOTSTRAP,
+    dir: "bootstrap",
+    ids: ["CON-32", "CON-33", "CON-34", "CON-35"],
+  },
+] as const;
+const nodes = (n: Tree.Node): Tree.Node[] => [
+  n,
+  ...("childNodes" in n ? n.childNodes.flatMap(nodes) : []),
+];
+const elementsOf = (html: string, tag?: string): Tree.Element[] =>
+  nodes(parse(html)).filter(
+    (n): n is Tree.Element => "tagName" in n && (!tag || n.tagName === tag),
+  );
+const textOf = (n: Tree.Node): string =>
+  nodes(n)
+    .filter((x): x is Tree.TextNode => x.nodeName === "#text")
+    .map((x) => x.value)
+    .join("")
+    .trim();
+const attrOf = (n: Tree.Element, name: string): string | undefined =>
+  n.attrs.find((a) => a.name === name)?.value;
+// The list page's caption; its column is sortable (CON-18), so the table's hidden sort sentence follows "Orders"
+const CAPTION = "Orders Column names that are buttons sort the table.";
+const ORDERS = "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08"
+  .split(" ")
+  .map((n) => `Order ${n}`);
+const NONCE = /'nonce-[\w+/=-]+'/;
+const STRICT = [
+  "default-src 'self'",
+  "script-src 'self' 'nonce-N'",
+  "style-src 'self'",
+  "style-src-attr 'unsafe-hashes' 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=' 'report-sample'",
+].sort();
+const html = async (request: APIRequestContext, url: string) => {
+  const answer = await request.get(url, { headers: { accept: "text/html" } });
+  return {
+    status: answer.status(),
+    csp: answer.headers()["content-security-policy"] ?? "",
+    text: await answer.text(),
+  };
+};
+for (const app of SERVED) {
+  const [list, style, policy, listener] = app.ids;
+  // @spec("CON-02") @spec("CON-21") @spec("CON-32")
+  test(`${list}: ${app.name}'s list page, as sent, holds one table named Orders with the 20 fixed rows in order`, async ({
+    request,
+  }) => {
+    const home = await html(request, `${app.base}/`);
+    expect(home.status).toBe(200);
+    expect(elementsOf(home.text, "table")).toHaveLength(1);
+    expect(elementsOf(home.text, "caption").map(textOf)).toEqual([CAPTION]);
+    const firstCells = elementsOf(home.text, "tr")
+      .filter((row) => (row.parentNode as Tree.Element).tagName === "tbody")
+      .map((row) => {
+        const cell = row.childNodes.find(
+          (c) => "tagName" in c && c.tagName === "td",
+        );
+        return cell ? textOf(cell) : "";
+      });
+    expect(firstCells).toEqual(ORDERS);
+  });
+  // @spec("CON-03") @spec("CON-22") @spec("CON-33")
+  test(`${style}: no element of ${app.name}'s list page or 404 page, as a parser reads them, has a style attribute`, async ({
+    request,
+  }) => {
+    for (const path of ["/", "/no-such-page"]) {
+      const { text } = await html(request, `${app.base}${path}`);
+      expect(
+        elementsOf(text)
+          .filter((n) => attrOf(n, "style") !== undefined)
+          .map((n) => `${path}: <${n.tagName}>`),
+      ).toEqual([]);
+    }
+  });
+  // @spec("CON-04") @spec("CON-23") @spec("CON-34")
+  test(`${policy}: each HTML answer of ${app.name} carries the strict policy with one fresh nonce in script-src`, async ({
+    request,
+  }) => {
+    const nonces: string[] = [];
+    for (const path of ["/", "/", "/no-such-page"]) {
+      const { csp } = await html(request, `${app.base}${path}`);
+      nonces.push(NONCE.exec(csp)?.[0] ?? "");
+      const shape = csp
+        .replace(NONCE, "'nonce-N'")
+        .split(";")
+        .map((d) => d.trim())
+        .filter(Boolean)
+        .sort();
+      expect(shape, path).toEqual(STRICT);
+    }
+    expect(new Set(nonces).size).toBe(nonces.length);
+  });
+  // @spec("CON-05") @spec("CON-24") @spec("CON-35")
+  test(`${listener}: ${app.name}'s list page loads the listener from its own origin as a plain script, before every other script`, async ({
+    request,
+  }) => {
+    const scripts = elementsOf(
+      (await html(request, `${app.base}/`)).text,
+      "script",
+    );
+    const at = scripts.findIndex(
+      (n) => attrOf(n, "src") === "/csp-listener.js",
+    );
+    expect(at).toBeGreaterThanOrEqual(0);
+    for (const a of ["async", "defer", "type"])
+      expect(attrOf(scripts[at], a), a).toBeUndefined();
+    // Only module scripts may come first: they run after the document is parsed, so after the listener
+    expect(
+      scripts
+        .slice(0, at)
+        .filter(
+          (n) =>
+            attrOf(n, "type") !== "module" || attrOf(n, "async") !== undefined,
+        )
+        .map((n) => n.attrs.map((a) => `${a.name}="${a.value}"`).join(" ")),
+    ).toEqual([]);
+    const file = await request.get(`${app.base}/csp-listener.js`);
+    expect(file.status()).toBe(200);
+    expect(await file.text()).toBe(
+      readFileSync(join(COPY, app.dir, "static", "csp-listener.js"), "utf8"),
+    );
+  });
+}
+
+// @spec("CON-14")
+test("CON-14: the Tailwind 4 app's production client build holds no fault text and no part of the sticky warning, but faultLine's production line and every code", () => {
+  const { texts, warning, unread } = faultTexts(
+    readFileSync("src/lib/faults.ts", "utf8"),
+  );
+  expect(unread).toEqual([]);
+  expect(texts.size).toBeGreaterThan(0);
+  expect(warning.length).toBeGreaterThan(0);
+  const client = join(COPY, ".svelte-kit", "output", "client");
+  const bodies = readdirSync(client, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".js"))
+    .map((f) => readFileSync(join(client, f), "utf8"));
+  expect(bodies.length).toBeGreaterThan(0);
+  const all = bodies.join("\n");
+  expect(all).toContain("SvelteDT: ");
+  expect(
+    [...texts.values(), ...warning].filter((t) => all.includes(t)),
+  ).toEqual([]);
+  expect(
+    [...texts.keys()].filter(
+      (code) => !new RegExp(`["'\`]${code}["'\`]`).test(all),
+    ),
+  ).toEqual([]);
+});
+
+// @spec("CON-43")
+test("CON-43: the Bootstrap app's list page links a stylesheet of its build holding Bootstrap's rules, then the package's, then its own, unlayered", async ({
+  request,
+}) => {
+  const home = await html(request, `${BOOTSTRAP}/`);
+  const sheets = await Promise.all(
+    elementsOf(home.text, "link")
+      .filter((l) => attrOf(l, "rel") === "stylesheet")
+      .map(async (l) =>
+        (
+          await request.get(
+            new URL(attrOf(l, "href") ?? "", `${BOOTSTRAP}/`).href,
+          )
+        ).text(),
+      ),
+  );
+  const ordered = (body: string): boolean => {
+    const at = ["--bs-blue:#0d6efd", ".sdt-", ".app td"].map((m) =>
+      body.indexOf(m),
+    );
+    return (
+      !body.includes("@layer") &&
+      at.every((i, n) => i >= 0 && (n === 0 || i > (at[n - 1] ?? i)))
+    );
+  };
+  expect(sheets.some(ordered)).toBe(true);
 });

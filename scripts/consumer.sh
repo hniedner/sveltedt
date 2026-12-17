@@ -1,0 +1,95 @@
+#!/bin/sh
+# Installs the packed package into a copy of consumer/ and builds the copy for consumer.spec.ts (spec/package.md, CON):
+# the Tailwind 4 app at its root, the plain app in plain/ and the Bootstrap app in bootstrap/ (PRD-W8). Checks on the
+# way: each app's type check with the package's types (CON-09, CON-25, CON-36), no peer issue naming the package
+# (CON-11), each app at the Svelte floor of the package's peer range (CON-16), and the built stylesheets (CON-27,
+# CON-38, CON-44, CON-47). Then the copies the browser tests also need: plain-control/, the plain app built without its
+# style-src-attr allowance, with the routes /second and /canary (CON-30, CON-07's canary), and, for the development
+# servers only, the Tailwind 4 app without its import of the package's stylesheet (CON-10), the plain app without its
+# layout's (CON-29), the mismatch route (CON-08) and the orders route's failures by cookie (CON-53).
+#   sh scripts/consumer.sh <tarball> <dir>     <dir> is emptied first; playwright.config.ts serves it (SDT_CONSUMER_DIR)
+set -eu
+tgz=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+dir=$2
+name=@coding_doc/sveltedt
+# CON-01, CON-20 and CON-31: nothing committed names the package; only the copy installs it, from the tarball
+if grep -F -l "$name" consumer/package.json consumer/plain/package.json consumer/bootstrap/package.json \
+  consumer/pnpm-lock.yaml; then
+  echo "CON-01: a committed consumer file above names $name"
+  exit 1
+fi
+rm -rf "$dir"
+mkdir -p "$dir"
+git ls-files -z consumer | xargs -0 tar -cf - | tar -xf - -C "$dir" --strip-components 1
+cd "$dir"
+pnpm install --frozen-lockfile --prefer-offline
+pnpm add -D --prefer-offline -w "$tgz"
+for app in plain bootstrap; do (cd "$app" && pnpm add -D --prefer-offline "$tgz"); done
+grep -F -q "$name@file:" pnpm-lock.yaml
+
+# CON-16: the peer range is a caret range of one version, which every app installs
+floor=$(tar -xOzf "$tgz" package/package.json | jq -er '.peerDependencies.svelte | capture("^\\^(?<v>[0-9]+\\.[0-9]+\\.[0-9]+)$").v')
+for app in . plain bootstrap; do
+  got=$(jq -r .version "$app/node_modules/svelte/package.json")
+  [ "$got" = "$floor" ] || { echo "CON-16: $app installs svelte $got, not the peer floor $floor"; exit 1; }
+done
+# CON-11: pnpm reports no peer issue that names the package
+if ! peers=$(pnpm peers check 2>&1) && printf '%s\n' "$peers" | grep -F "$name"; then
+  echo "CON-11: pnpm peers check names $name"
+  exit 1
+fi
+# CON-42: the Bootstrap app runs Bootstrap 5.3, the host PRD-T11 names
+jq -er '.version | startswith("5.3.")' bootstrap/node_modules/bootstrap/package.json > /dev/null
+
+# Each app's production build (it also writes SvelteKit's generated tsconfig, which the type check extends), then its
+# type check (CON-09, CON-25, CON-36)
+for app in . plain bootstrap; do
+  (cd "$app" && node_modules/.bin/vite build && node_modules/.bin/svelte-check --tsconfig ./tsconfig.json --threshold error)
+done
+
+# CON-27 and CON-38: no Tailwind output in the plain and Bootstrap apps' client CSS; CON-44 and CON-47: no app's own
+# rules in another's (the Bootstrap app's compiled Bootstrap and `.app td`, the plain app's `.global-hook`), each mark
+# first found in its own app's build
+css() { find "$1/.svelte-kit/output/client" -name '*.css' -exec cat {} +; }
+for app in plain bootstrap; do
+  if css "$app" | grep -E -q '@layer theme|--tw-'; then echo "CON-27/CON-38: $app's CSS holds Tailwind's output"; exit 1; fi
+done
+for mark in '--bs-blue:#0d6efd' '.app td'; do
+  css bootstrap | grep -F -q -- "$mark"
+  for app in . plain; do
+    if css "$app" | grep -F -q -- "$mark"; then echo "CON-44: $app's CSS holds the Bootstrap app's $mark"; exit 1; fi
+  done
+done
+css plain | grep -F -q .global-hook
+for app in . bootstrap; do
+  if css "$app" | grep -F -q .global-hook; then echo "CON-47: $app's CSS holds the plain app's .global-hook"; exit 1; fi
+done
+
+# CON-30's control: the plain app without its style-src-attr allowance, with /second and /canary, built
+mkdir plain-control
+cp -R plain/package.json plain/vite.config.js plain/tsconfig.json plain/src plain/static plain-control/
+perl -0pi -e 's/\n[ \t]*"style-src-attr": \[[^\]]*\],//' plain-control/vite.config.js
+! grep -q style-src-attr plain-control/vite.config.js
+mkdir plain-control/src/routes/second plain-control/src/routes/canary
+printf '<h1>Second</h1>\n' > plain-control/src/routes/second/+page.svelte
+printf '<h1>Canary</h1>\n<p style="color: red">A planted inline style</p>\n' > plain-control/src/routes/canary/+page.svelte
+(cd plain-control && ../plain/node_modules/.bin/vite build)
+
+# The development servers' plants, after the production builds
+grep -q 'sveltedt/styles.css' src/app.css
+sed -i.bak '/@coding_doc\/sveltedt\/styles\.css/d' src/app.css plain/src/routes/+layout.svelte
+rm src/app.css.bak plain/src/routes/+layout.svelte.bak
+mkdir src/routes/mismatch
+printf '<script lang="ts">\n  const src = typeof window === "undefined" ? "/a.png" : "/b.png";\n</script>\n\n<img {src} alt="x" />\n' \
+  > src/routes/mismatch/+page.svelte
+route=src/routes/connection/orders/+server.ts
+grep -q '^export const GET: RequestHandler = ({ url }) => {$' "$route"
+perl -0pi -e 's/^export const GET: RequestHandler = \(\{ url \}\) => \{\n/export const GET: RequestHandler = ({ url, request }) => {
+  const fail = \/(?:^|;\\s*)sdt-fail=(\\w+)\/.exec(request.headers.get("cookie") ?? "")?.[1];
+  if (fail === "status") return new Response("sdt-secret-body", { status: 500 });
+  if (fail === "text")
+    return new Response("sdt-secret-body", { headers: { "content-type": "text\/plain" } });
+  if (fail === "null") return json(null);
+/m' "$route"
+grep -q sdt-fail "$route"
+echo "consumer.sh: $dir is ready"

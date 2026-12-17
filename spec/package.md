@@ -68,12 +68,14 @@
 - **Test layers.**
   - **pack**: the package built and packed from the test's own checkout in the test's run, then the tarball read, or
     handed to the named tool. A tarball left over from an earlier run is never read.
-  - **consumer**: a copy of the consumer project with that tarball installed as CON-01 states, built for production in
-    the test's run unless the statement names its development server, then read as files or handed to the named tool
-    (**consumer files**), started and sent real requests through `node:http` and read
-    as status, headers and body (**consumer HTTP**), or opened in a real engine, in Chromium, Firefox and WebKit unless
-    the statement names fewer and says why (**consumer browser**).
-  - A row that the test runs as a canary is a manifest or a file planted in a copy, which must be found.
+  - **consumer**: a copy of the consumer project with that tarball installed as CON-01 states and built for
+    production by `scripts/consumer.sh`, unless the statement names its development server. The script itself checks
+    what is read as files or handed to the named tool (**consumer files**); `site/browser/consumer.spec.ts` sends the
+    servers real requests through Playwright's request context and reads status, headers and body (**consumer
+    HTTP**), or opens the pages in a real engine, in Chromium, Firefox and WebKit unless the statement names fewer and
+    says why (**consumer browser**).
+  - The consumer files and consumer HTTP checks plant no canary since 2026-12-17 (the move to standard tooling): an
+    example row that plants a fault in a copy states what the check finds; it is not run on every build.
 - **The tarball** is the file the package manager's pack command writes for the repository's root package after the
   package build. **The packed manifest** is the `package.json` inside it.
 - **The strict policy** is the one of PRD section 4.4: `default-src 'self'; script-src 'self'; style-src 'self'`.
