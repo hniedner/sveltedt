@@ -24,6 +24,11 @@ decision (see Region order).
 - Added with the filter dialog (#86): a fourth part, `src/lib/parts/ColumnFilter.svelte`, one per filtered column, which
   shows a text filter's field with `Search.svelte` and `SearchText` and a categorical filter's checkboxes (#272), whose
   selection sent and not yet answered is a class of its own, `src/lib/picks.svelte.ts` (#274).
+- Split out of the root's script (#1095), each class built once where its block stood, so the effects keep their
+  order: `ColumnDrag` (`src/lib/column-drag.svelte.ts`, the header grips' drag, its marks and edge auto-scroll),
+  `DrawnRows` (`src/lib/drawn-rows.svelte.ts`, drawing the rows in parts, with its pure side in `src/lib/row-parts.ts`)
+  and `StickyHeader` and `StickyCells` (`src/lib/sticky.svelte.ts`, the sticky header's fit and offset, the sticky
+  columns' offsets and the focus scroll). Each reads the root's state through getters.
 - Binding rules: PRD-G2 (a) puts logic in `.ts` and `.svelte.ts`, (b) bans `class:`, `style:`, `use:`, `{@attach}`,
   spreads (in `src/lib` only, #467) and any `bind:` but `bind:this` (`docs/PRD.md:1297-1299`; ESLint,
   `eslint.config.mjs:38-84`). PRD-T15 bans a `<style>` block and classes other than `sdt`, `sdt-*` or from a hook
