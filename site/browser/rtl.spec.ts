@@ -182,6 +182,19 @@ test.describe("I18N-02: under dir=rtl the reading order is the document order an
       ),
       "could not check: entries without More actions in the walk",
     ).toEqual([]);
+    // Each entry has at least one pair of controls on one line, or its row compares nothing (I18N-02)
+    expect(
+      columns.filter(
+        (column) =>
+          pairsOf(
+            stops.filter(
+              (stop) =>
+                stop.name === column || stop.name.endsWith(` ${column}`),
+            ),
+          ).length === 0,
+      ),
+      "could not check: entries with no two controls on one line",
+    ).toEqual([]);
     expect(named(pairsOf(stops))).toEqual([]);
     // Each entry's open line, in turn: "More actions" and the line's buttons in their order, boxes read together
     await eachLine(page, columns, async (column) => {

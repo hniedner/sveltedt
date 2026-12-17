@@ -103,8 +103,14 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
       name: "Find Kind options",
       button: "Filter Kind",
       field: "Find Kind options",
+      typed: true,
     },
-    { name: "the checkbox Active", button: "Filter Status", field: "Active" },
+    {
+      name: "the checkbox Active",
+      button: "Filter Status",
+      field: "Active",
+      typed: false,
+    },
   ])
     test(`${row.name}, in its open dialog`, async ({ page }) => {
       await page.goto("/filter-dialog.html?form");
@@ -114,6 +120,8 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
         field,
         "could not check: the dialog holds no field",
       ).toHaveCount(1);
+      // A text field has the text typed in it first (FILT-65); a checkbox has none
+      if (row.typed) await field.pressSequentially("beta");
       await field.press("Enter");
       await expectExactly(page, () => calls(page), {
         onsearch: [],
@@ -126,11 +134,17 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
   // The column chooser's fields, on the columns page (section 12): their Enter is the chooser's, not the form's. With
   // `many` 8 the chooser has the find field (COL-44)
   for (const row of [
-    { name: "the checkbox Name", address: "/columns.html?form", field: "Name" },
+    {
+      name: "the checkbox Name",
+      address: "/columns.html?form",
+      field: "Name",
+      typed: false,
+    },
     {
       name: "Find columns, with many 8",
       address: "/columns.html?form&many=8",
       field: "Find columns",
+      typed: true,
     },
   ])
     test(`${row.name}, in the open column chooser`, async ({ page }) => {
@@ -144,6 +158,7 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
         `could not check: the chooser holds no field ${row.field}`,
       ).toHaveCount(1);
       await field.focus();
+      if (row.typed) await field.pressSequentially("beta");
       await field.press("Enter");
       await expectExactly(
         page,

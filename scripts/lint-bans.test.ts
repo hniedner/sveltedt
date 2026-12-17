@@ -1263,7 +1263,7 @@ test("GATE-14: pressDisabled, waitForLateEffect and readOnce are used only by th
     "site/browser/compact-forced.spec.ts:2",
     "site/browser/consumer.spec.ts:27",
     "site/browser/csp.ts:2",
-    "site/browser/filter-dialog-focus.spec.ts:6",
+    "site/browser/filter-dialog-focus.spec.ts:7",
     "site/browser/filter-dialog.spec.ts:4",
     "site/browser/focus-ring-clip.spec.ts:3",
     "site/browser/focus-scroll.spec.ts:3",
