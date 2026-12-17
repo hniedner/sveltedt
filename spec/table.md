@@ -996,7 +996,7 @@ after mount, 400 ms have passed since the last change of the query or the end of
   filling it, makes the same text a new announcement), while a page load says nothing. 400 ms is the table's own
   `searchDelay` default, so an answer from a local source is spoken as late as one from a server at no latency, and
   quick steps (typing, a sort pressed twice) are spoken once.
-- Layer: component.
+- Layer: component; the server row is a component test in a Node environment.
 - Traces: PRD-A4, PRD-B15.
 
 **A11Y-53** Where `pageInfo` is given, the live count of A11Y-05 MUST say the pager's information line for its four
@@ -3946,7 +3946,7 @@ filters" gives `{}`. The `filters` object given is not changed.
 - Traces: PRD-B8, PRD-B2.
 
 **FILT-54** A press on "Reset table" MUST leave the search field's text as it is until `search` changes.
-- Example: the order `[code asc]` and `search` "beta" apply, `onsearch` given; one press of "Reset table": `onsearch`
+- Example: Name's text "Gamma" and `search` "beta" apply, `onsearch` given; one press of "Reset table": `onsearch`
   is not called, and "Search" still reads "beta" until `search` changes (FILT-44).
 - Reason: the application resets the search itself, with the rest of the state it returns (PRD-B8, PRD-B25).
 - Layer: component.

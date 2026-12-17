@@ -571,6 +571,16 @@ describe("RND-03", () => {
       (text) => screen.getByText(text),
     ],
     [
+      "the no-match message",
+      (text) => ({
+        rows: [],
+        search: "zz",
+        onsearch: vi.fn(),
+        messages: { noMatch: text },
+      }),
+      (text) => screen.getByText(text),
+    ],
+    [
       "the alert word invalidInput",
       (text) => ({ columns: [], messages: { invalidInput: text } }),
       (text) => screen.getByText(text),

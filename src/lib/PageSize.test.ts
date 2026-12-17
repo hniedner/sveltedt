@@ -161,10 +161,19 @@ describe("PAGE-19, PageSize", () => {
     expect(document.body.textContent).not.toContain("rows per page");
   });
 
-  it("shows the given invalidInput word, and not the English default", () => {
-    mount({ limit: 0, messages: foreign });
-    expect(screen.getByRole("alert").textContent).toBe(foreign.invalidInput);
-  });
+  // For each of PAGE-43's codes
+  it.each<[Code, Partial<PageSizeProps>]>([
+    ["limitInvalid", { limit: 0 }],
+    ["sizesInvalid", { sizes: [10, 10] }],
+    ["limitNotInSizes", { limit: 30 }],
+    ["sizeHandlerMissing", { onsize: undefined }],
+  ])(
+    "shows the given invalidInput word for %s, and not the English default",
+    (_code, props) => {
+      mount({ ...props, messages: foreign });
+      expect(screen.getByRole("alert").textContent).toBe(foreign.invalidInput);
+    },
+  );
 
   // Its own defaults under what is given: a partial object, and entries the type does not reach
   it.each<[string, Partial<PageSizeMessages>]>([
