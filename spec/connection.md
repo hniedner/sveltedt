@@ -330,7 +330,8 @@ the first row shown, and send one request for it.
 - Traces: PRD-B20, PRD-B9.
 
 **CONN-14** `table.onreset()` MUST send one request with the initial order, no column filter, an empty search, offset
-0 and the current page size.
+0 and the current page size, when every column id of the initial sort is served; else it is refused as a sort intent
+is (CONN-16), before the query changes.
 - Examples (the test runs every row; the first answer settled, then sort `[code desc]`, Name filtered by "beta", search
   `x`, limit 25, offset 50, each answered):
 
@@ -355,8 +356,8 @@ the first row shown, and send one request for it.
 - Layer: component.
 - Traces: PRD-B20.
 
-**CONN-16** A sort on a column id that no map entry serves, in a sort intent, in the initial query or in the
-query of a `reload()`, MUST send nothing, keep the query, and call `onerror` once with an `Error` naming that column
+**CONN-16** A sort on a column id that no map entry serves, in a sort intent, a reset (CONN-14), the initial query or
+the query of a `reload()`, MUST send nothing, keep the query, and call `onerror` once with an `Error` naming that column
 id when it has one.
 - Examples (the test runs every row; map M without entry 1's `id`; for an intent, the first answer settled):
 
@@ -629,6 +630,7 @@ state that call set (`'loading'`), never overwritten by the failure that called 
   | A1 on screen | `'ready'`, `busy` true, `rows === D` |
   | an answer of 0 rows on screen | `'ready'`, `busy` true |
   | the last request failed | `'loading'`, `busy` false |
+  | A1 on screen, `table.onsort([code desc])` running, the map's entry for `code` losing its `id` in place, `reload()` refused (`'failed'`, `busy` true), then `table.onsort([name asc])` | `'loading'`, `busy` false |
 
 - Reason: rows on screen stay readable while the next page loads; a first load or one after a failure has nothing to
   keep (PRD-B15, PRD-B20).
@@ -708,7 +710,9 @@ request is sent, until "Cancel" shows (STATE-17 in `spec/table.md`), and presses
   of 0 rows on screen, `table.onsearch('x')`, cancelled: `'ready'`, `busy` false, `table.search` `""`. With the map
   `M` without the entry of `code` and the initial sort `[code asc]` (refused on mount, CONN-16),
   `table.onsort([name asc])` answered by A1, `table.onsort([name desc])` running, then `table.onreset()` refused
-  (`'failed'`), cancelled: `'ready'`, `busy` false, `table.sort` `[name asc]`.
+  (the query kept, `'ready'`, `busy` true), cancelled: `'ready'`, `busy` false, `table.sort` `[name asc]`. With the
+  map's entry for `code` losing its `id` in place while `table.onsort([code desc])` runs after A1, `reload()` refused
+  (`'failed'`, `busy` true), cancelled: `'ready'`, `busy` false, `table.sort` `[code asc]`.
   Outside in: A1 on screen, `table.onsort([code desc])` and `table.onsearch('beta')`, "Cancel" pressed: Name's header
   has `aria-sort="ascending"`, the search box holds `""`, the pager's size select reads 10; "Cancel" is gone and focus
   is on the table (A11Y-28 in `spec/table.md`).
@@ -834,6 +838,7 @@ and MUST call `onerror` once, at mount, with the failure's `Error`.
   | `{ error: 'SQL near WHERE', errorCode: 'E' }` | message `The answer reports an error.`, `code` `'E'` |
   | A1, the map M without entry 1's `id`, sort `[code asc]` | message holds `code` (CONN-16) |
   | A1, the map M without entry 1's `id`, filters `{ code: { kind: 'text', text: 'B' } }` | message holds `code` (CONN-29) |
+  | `null`, the map M without entry 1's `id`, sort `[code asc]` | once: message holds `code` (the refusal; the unreadable page is reported only if a write replaces the query, CONN-52) |
 
   In every row `onerror` has not been called when the probe's script runs, the document holds the failed message
   (`messages.failed`) and no text from the answer, and `send` is not called. Then `table.onretry()` sends one request,
@@ -1072,7 +1077,8 @@ object.
 - Traces: PRD-B20.
 
 **CONN-51** A write while the probe is not mounted (before mount, or after unmount) that CONN-53 does not refuse MUST
-set the query, send nothing and call no `onerror`; the mount then sends that query, or refuses it there.
+set the query, send nothing and call no `onerror`; the mount then sends that query, or refuses it there. After unmount
+`reload()`, `table.onretry` and every intent MUST send nothing and call no `onerror` either.
 - Examples (the test runs every row):
 
   | Write | Then |
@@ -1081,6 +1087,7 @@ set the query, send nothing and call no `onerror`; the mount then sends that que
   | sort `[code asc]` in the script, map M without entry 1's `id` | `query` read in the script holds that sort; `onerror` not called in the script, then once at mount, message holds `code`; `'failed'`; no `send` call |
   | `{ limit: 25 }` after A1 and an unmount | `query` has `limit` 25; one `send` call in all; `onerror` not called |
   | `{ limit: -5 }` (refused, CONN-53) after A1 and an unmount | `query` the object read before it; `onerror` not called |
+  | `reload()`, `table.onretry()`, `table.onsort([code desc])`, `table.onsearch('b')`, `table.onreset()` or `pager.onpage(10)` after A1 and an unmount | one `send` call in all; `onerror` not called |
 
 - Reason: a page may restore its query in its script, on the server too, where no effect runs and no request can be
   sent; the mount is where the browser takes over (CONN-41 reports a refused initial query the same way). After
@@ -1100,6 +1107,7 @@ first page that could not be read is still reported at mount, and the refusal of
   | `null`; `{ limit: 5 }` | after mount one request, `draw=2`, `length=5`; `onerror` not called in the script, then once at mount (CONN-41's message) |
   | A1; a copy of Q0 | the page kept: `rows === D`, no `send` call (CONN-49) |
   | A1 with sort `[code asc]`, map M without entry 1's `id` (failed at creation, CONN-41); `{ limit: 10 }` | after mount one request, `draw=2`; `onerror` not called: the refused query is gone |
+  | `null` with sort `[code asc]`, map M without entry 1's `id`; `{ limit: 10 }` | after mount one request, `draw=2`; `onerror` once at mount, CONN-41's message for the page: the refused query is gone, the unreadable page is not |
   | A1, and `null`; `{ limit: 10, offset: 10 }`, rendered by `svelte/server` | the body holds the loading message (`messages.loading`), no row, no pager, not the failed message; `send` and `onerror` not called |
 
   A query known only in the browser (one saved in `localStorage`) is written in an `$effect`, so the server's HTML

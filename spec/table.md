@@ -3186,6 +3186,22 @@ each change of the fault, in the browser only (as RND-17, for the pager).
 - Layer: component; the server row is a component test in a Node environment.
 - Traces: PRD-B9, PRD-S4.
 
+**PAGE-44** Enter on the select of `PageSize` MUST NOT submit a form it sits in, and MUST NOT change the page size.
+- Examples (the test runs the row; `PageSize` sits in the application's `form` with a text field "Note" and a submit
+  button, whose `submit` handler counts calls; focus the select, press Enter; the counts right after):
+
+  | Control | Submits | `onsize` calls |
+  |---|---|---|
+  | "rows per page" | 0 | none |
+
+  Enter in the text field "Note" in the same form submits it once.
+- Reason: Chromium and WebKit submit a form on Enter in a closed select (MEASURED 2026-12-16, Firefox does not), as every
+  engine does in a checkbox (FILT-65); a keyboard user who presses Enter on the select would send the form or leave
+  the page. The select is changed by the arrow keys, which Enter does not replace.
+- Layer: real browser (Chromium, Firefox, WebKit): only an engine submits a form on Enter; Firefox does not on a
+  select, so there only the proof that the form submits at all and the page size's staying can fail.
+- Traces: PRD-B2.
+
 **PAGE-43** For invalid input `PageSize` MUST render one alert holding the fixed text `invalidInput` ("Rows per page
 cannot be shown.") instead of its select.
 - Examples (the test runs every row: one element with `role="alert"` holding that text, no `select`, and PAGE-41's
@@ -3968,12 +3984,16 @@ filters" gives `{}`. The `filters` object given is not changed.
   | neither sortable nor with a filter | given | not shown (RND-12) |
   | Code sortable, and `filters` names a column that is not configured (the alert of RND-05) | given | shown |
   | Code sortable, and `sort` names a column that is not configured (the alert of RND-05) | given | shown |
+  | Code sortable, and a fault of the rows or the answer (the alert of RND-05): `status` unknown, `rows` not a list, `pageInfo` not valid, a row id empty, two rows sharing an id, a row id that cannot be read | given | shown |
+  | two columns sharing the id `code`, Code sortable (the alert of RND-05, a fault of the columns) | given | not shown |
 
 - Reason: the reset is the application's intent and does nothing without its handler; a table built before this
   group, with sort and no `onreset`, keeps its look (PRD-B8; RND-12 is the negative half). It stays while the alert
-  shows a fault of `sort` or `filters` (SORT-15, FILT-32), the application's way back from a server answer the table
-  cannot show (RND-10); the columns have passed RND-05's checks there, so the rule reads them (their own sort or
-  filter settings may be the fault).
+  shows a fault checked after RND-05's column rows: of the rows or the answer (a server that repeats a row under one
+  filter or search), of `sort` or `filters` (SORT-15, FILT-32) and of the later groups. It is the user's way back from
+  a server answer the table cannot show (RND-10); the columns have passed their checks there, so the rule reads them
+  (their own sort or filter settings may be the fault). A fault of the columns themselves hides it, and the search
+  field stays hidden under every fault: "Reset table" clears the search too.
 - Layer: component.
 - Traces: PRD-B8, PRD-B3.
 
@@ -5831,6 +5851,23 @@ not match `:focus-visible`, and at full opacity while it does.
   full before.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B34.
+
+**SEL-18** Enter on the header box or on a row's box MUST NOT submit a form the table sits in, and MUST NOT change the
+selection (the Enter that ends a composition is the input method's, FILT-66).
+- Examples (the test runs every row; the table sits in the application's `form`, which holds a text field "Note" and a
+  submit button and whose `submit` handler counts calls; focus the box, press Enter; the counts right after):
+
+  | Box | Submits | `onselectpage` and `onselectrow` calls |
+  |---|---|---|
+  | "Select all rows on this page" | 0 | none |
+  | "Select row Beta" | 0 | none |
+
+  Enter in the text field "Note" in the same form submits it once: the engine submits on Enter there.
+- Reason: a box is a checkbox, and every engine submits a form on Enter in a checkbox (MEASURED 2026-12-01, FILT-65);
+  a keyboard user who presses Enter on a box in a form around the table, the natural place for a bulk action, would
+  send it or leave the page. Space presses a box (SEL-01, SEL-04); Enter presses none, as before.
+- Layer: real browser (Chromium, Firefox, WebKit): only an engine submits a form on Enter.
+- Traces: PRD-B13.
 
 **SEL-09** The box column MUST stay first: it is not in the column chooser, has no grip, and no move or drop places a
 column before it.
