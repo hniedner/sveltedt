@@ -69,21 +69,16 @@ checks read tracked files: a new file counts once it is added with `git add`.
     the components with Svelte's `experimental.async`, as an adopter's own compiler options may: it runs
     `test/async/` and the files its `BOTH` list shares with the default run, with the same forced flags and no
     coverage, and a test file counts as run when either run runs it.
-    `trace` reads the default run only, so a `@spec` marker goes in a file that run runs.
-  - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`
-    marker leading a test; a marked test that is skipped or failing, a marker with no test under it, or an id no
-    spec holds is a finding; a statement no marker names counts as tested when the `check-repo` step that proves it
-    (`PROVES` in `scripts/trace.ts`) passed earlier in the same run, and is otherwise listed as not yet tested; a
-    statement whose layer is review is listed as held by review, and a marker that names it is a finding (gates.md
-    G6).
+    A test names the spec statement it proves (`spec/*.md`) in a `// @spec("<id>")` comment above it, so a search for
+    the id finds both; no check reads the comment.
   - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered, and at least 95 % of all of
     `src/lib`'s lines, on every run (gates.md G4). A line counts as covered when Vitest or the browser figure hits
     it: the step builds its own unminified copy of the site and runs the browser specs in Chromium against it, so it
     needs Playwright's Chromium and takes as long as that run. A spec under `site/browser/` takes `test` and `expect`
     from `./fixture.ts`, which collects that coverage.
-  - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site, and judges
-    the specs' markers. A failed test keeps its Playwright trace in `test-results/`, beside the consumer
-    servers' `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).
+  - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site. A failed
+    test keeps its Playwright trace in `test-results/`, beside the consumer servers' `consumer-serve.log`; never
+    attach a local trace or log to an issue (they can hold local paths).
     On macOS, Playwright's Firefox has rarely failed to launch or to reach a running local server; CI on Linux has
     not shown it (#217). Rerun it; if a test fails any other way, keep `test-results/` and open an issue.
     To run one spec in one engine while working on it, build the site and leave out the consumer's servers:

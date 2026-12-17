@@ -386,6 +386,52 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await expectStuck(page);
       await walk(page, browserName, { smooth: true });
     });
+    // A control the component itself moves focus to receives keyboard focus too: FILT-24 focuses Kind's filter button
+    // without a scroll of its own, and STK-08's scroll brings it in (A11Y-38's exception)
+    test("FILT-50's page with stickyHeader, the table 3000 px wide, Kind's filter applied and its filter button past the viewport's end: Enter on its badge (focus moves to that button) scrolls the window sideways until the button is in view", async ({
+      page,
+    }) => {
+      await open(page, "/filter-dialog.html?answer&stickyHeader");
+      // A wide table: the page's four columns spread over 3000 px, set through the CSSOM (the page's CSP allows no
+      // style element), so the document scrolls sideways
+      await page.evaluate(() => {
+        document
+          .querySelector("table")
+          ?.style.setProperty("min-width", "3000px");
+        (window as unknown as TableWindow).__table.set({
+          filters: { kind: { kind: "categorical", selected: ["k1"] } },
+        });
+      });
+      const button = page.getByRole("button", {
+        name: "Filter Kind",
+        exact: true,
+      });
+      const box = () =>
+        button.evaluate((el) => {
+          const { left, right } = el.getBoundingClientRect();
+          return { left, right, width: innerWidth };
+        });
+      const badge = page.getByRole("button", { name: /^Clear filter Kind/ });
+      await expect(badge).toBeVisible();
+      await badge.focus();
+      await frames(page);
+      await expect.poll(() => scrolls(page)).toEqual({ x: 0, y: 0 });
+      const start = await box();
+      expect(
+        start.right,
+        "could not check: Kind's filter button ends inside the viewport",
+      ).toBeGreaterThan(start.width);
+      await page.keyboard.press("Enter");
+      await expect(button).toBeFocused();
+      await frames(page);
+      await expect
+        .poll(async () => {
+          const { left, right, width } = await box();
+          const { x } = await scrolls(page);
+          return { inView: left >= 0 && right <= width, sideways: x > 0 };
+        })
+        .toEqual({ inView: true, sideways: true });
+    });
   });
 
   test.describe("the zoom view", () => {

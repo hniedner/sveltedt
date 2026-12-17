@@ -327,6 +327,19 @@ describe("LOCAL-16", () => {
     ];
     expect(order(values, "asc", entry)).toEqual(ofIds("a b c"));
   });
+  // With a space for the T and no offset: local time too, in the year written (V8's own parser read 0001 as 2001)
+  it("reads 0001-01-01 00:00:00 as local time in the year 1", () => {
+    const date = new Date(0);
+    date.setFullYear(1, 0, 1);
+    date.setHours(0, 0, 0, 0);
+    const time = date.getTime();
+    const values = [
+      new Date(time - 1),
+      "0001-01-01 00:00:00",
+      new Date(time + 1),
+    ];
+    expect(order(values, "asc", entry)).toEqual(ofIds("a b c"));
+  });
   it.each(EMPTY)("reads %s as empty", (text) => {
     // A date of the year -271821 is the earliest there is: only an empty value sorts before it
     const earliest = new Date(-8.64e15);

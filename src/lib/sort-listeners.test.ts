@@ -23,7 +23,7 @@ const columns: DataTableColumn<FootprintRow>[] = ["Code", "Name", "Date"].map(
 describe("SORT-24", () => {
   it("holds no listener of its own on document or window through presses, a new order and unmount", async () => {
     try {
-      const own = watchListeners();
+      const watch = watchListeners();
       const onsort = vi.fn<(next: DataTableSortEntry[]) => void>();
       const props = (sort: DataTableSortEntry[]) => ({
         ...footprintProps(),
@@ -40,14 +40,15 @@ describe("SORT-24", () => {
       );
       const button = () => screen.getByRole("button", { name: "Name" });
       await fireEvent.click(button());
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
       await fireEvent.click(button(), { shiftKey: true });
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
       await rerender(props([{ id: "name", direction: "asc" }]));
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
       expect(onsort).toHaveBeenCalledTimes(2);
       unmount();
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
+      expect(watch.held()).toEqual([]);
     } finally {
       vi.restoreAllMocks();
     }

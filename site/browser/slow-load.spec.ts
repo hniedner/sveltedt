@@ -146,6 +146,37 @@ test.describe("A11Y-30", () => {
     });
 });
 
+// @spec("STATE-18")
+test.describe("STATE-18, one key press on Cancel or Try again emits its callback once", () => {
+  // Enter and Space, since an engine makes the click of each key itself; the click rows run in the component test
+  for (const key of ["Enter", "Space"])
+    for (const [button, status, own, other] of [
+      ["Cancel", "loading", "cancel", "retry"],
+      ["Try again", "stopped", "retry", "cancel"],
+    ] as const)
+      test(`${key} on a focused ${button} (status '${status}') emits ${own} once and not ${other}`, async ({
+        page,
+      }) => {
+        await open(page);
+        if (status === "loading") await page.clock.runFor(6000);
+        else {
+          await set(page, { status });
+          await drawn(page, status);
+        }
+        const control = named(page, button);
+        await expect(control).toBeVisible();
+        await focusIt(control);
+        await page.keyboard.press(key);
+        // A second call would come within these frames
+        await afterFrames(page);
+        await expect(readOnce(() => calls(page))).resolves.toEqual({
+          cancel: 0,
+          retry: 0,
+          [own]: 1,
+        });
+      });
+});
+
 // The focused element's text with its white space collapsed, or "body" when nothing is focused
 const focused = (page: Page) =>
   page.evaluate(() =>

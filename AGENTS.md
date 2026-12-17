@@ -9,8 +9,8 @@ site that uses it in `site/`. Its styling is one stylesheet with prefixed tokens
 - **The gate:** `pnpm gate` (`pnpm run static`, then `node scripts/check-repo.ts all`). Report its last line as it
   is; `COULD NOT CHECK` is not a pass.
 - **The package name** is `@coding_doc/sveltedt` (npm refused the bare name).
-- **Order of work:** product requirements ([docs/PRD.md](docs/PRD.md), approved), then specs (`spec/`; a test marks
-  its statement with `// @spec("ID")`, gates.md G6), then tests, then code (method section 2). Do not build
+- **Order of work:** product requirements ([docs/PRD.md](docs/PRD.md), approved), then specs (`spec/`; a test names
+  its statement in a `// @spec("ID")` comment), then tests, then code (method section 2). Do not build
   what no requirement asks for.
 - **Commits:** one statement per commit with its tests; never a failing test in a commit; never skip a hook; merge
   commits only (method sections 2 and 10).

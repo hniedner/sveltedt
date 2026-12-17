@@ -34,7 +34,6 @@ import {
   vitestTest,
   withAsync,
 } from "./check-repo.fixture.ts";
-import { PROVES } from "./trace.ts";
 
 test("dependencies: passes on exact development versions, esm-env and the svelte peer shipped", () => {
   expect("dependencies", repo(), 0);
@@ -191,7 +190,7 @@ test("all: passes when every step passes, and counts a step that was not applica
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 2 step\(s\) passed, 7 not applicable: site, size, consumer, test, trace, diff-coverage, browser$/m,
+    /^PASS check-repo: 2 step\(s\) passed, 6 not applicable: site, size, consumer, test, diff-coverage, browser$/m,
   );
 });
 test("all: the supply step runs right after dependencies", () => {
@@ -364,54 +363,7 @@ test("ci.yml and windows.yml: every upload keeps each attempt's results under a 
     assert.equal(w?.overwrite, undefined, `${String(w?.name)} overwrites`);
   }
 });
-// Two statements the fixture's passing steps prove (SUP-04: dependencies, REL-01: supply), one the size step proves
-// (SIZE-01: the step is not applicable here, nothing being under src/lib) and one no step proves
-const GATE_SPEC = ["SUP-04", "REL-01", "SIZE-01", "TST-01"]
-  .map((id) => `**${id}** It MUST hold.\n\n- Reason: r.\n- Layer: l.\n`)
-  .join("\n");
-const gateRepo = (change: (root: string) => void = () => {}) =>
-  repo((root) => {
-    put(root, "spec/a.md", GATE_SPEC);
-    change(root);
-  });
-test("trace: a statement no marker names is tested by a gate step when its step passed earlier in the same run", () => {
-  const out = expect("dependencies supply size trace", gateRepo(), 0);
-  assert.match(out, /^PASS dependencies:/m);
-  assert.match(out, /^PASS supply:/m);
-  assert.match(out, /^NOT APPLICABLE size:/m);
-  assert.match(out, /^ {2}not yet tested \(2\):\n {4}SIZE-01\n {4}TST-01$/m);
-  assert.match(
-    out,
-    /^PASS trace: .*; 0 of 4 statements tested by a marked test, 2 by a gate step \(dependencies, supply\)$/m,
-  );
-});
-test("trace: run alone or before the steps, it counts no gate step and lists the statements they prove", () => {
-  for (const steps of ["trace", "trace dependencies supply"]) {
-    const out = expect(steps, gateRepo(), 0);
-    assert.match(out, /^ {2}not yet tested \(4\):/m);
-    assert.match(out, /^PASS trace: .*; 0 of 4 statements tested$/m);
-  }
-});
-test("trace: a statement a marked test and a gate step both prove counts once, as marked", () => {
-  const marked = vitestTest(`// @spec("SUP-04")\n${PASSING_VITEST}`);
-  const out = expect("dependencies supply trace", gateRepo(marked), 0);
-  assert.match(
-    out,
-    /^PASS trace: .*; 1 of 4 statements tested by a marked test, 1 by a gate step \(supply\)$/m,
-  );
-});
-test("all: every step that proves statements runs before trace", () => {
-  const out = expect("all", repo(), 0);
-  const ran = [...out.matchAll(/^(?:PASS|NOT APPLICABLE) ([\w-]+):/gm)].map(
-    (m) => m[1],
-  );
-  const late = Object.keys(PROVES).filter(
-    (step) =>
-      !(ran.indexOf(step) >= 0 && ran.indexOf(step) < ran.indexOf("trace")),
-  );
-  assert.deepEqual(late, []);
-});
-test("all: test, trace and diff-coverage share one vitest run", () => {
+test("all: test and diff-coverage share one vitest run", () => {
   // A wrapper around the real vitest that counts its runs
   const calls = join(tempDir(), "calls");
   const wrapper = join(tempDir(), "vitest");
@@ -421,16 +373,9 @@ test("all: test, trace and diff-coverage share one vitest run", () => {
     `#!/bin/sh\necho run >> "${calls}"\nexec "${real}" "$@"\n`,
   );
   chmodSync(wrapper, 0o755);
-  const marked = (root: string): void => {
-    vitestTest(
-      '// @spec("TST-01")\ntest("adds", () => {\n  expect(1 + 1).toBe(2);\n});\n',
-    )(root);
-    put(
-      root,
-      "spec/a.md",
-      "# Spec\n\n**TST-01** A sum MUST add.\n\n- Reason: a sum is useful.\n- Layer: unit.\n- Traces: PRD-A1.\n",
-    );
-    commit(root, "chore: the spec");
+  const changed = (root: string): void => {
+    vitestTest('test("adds", () => {\n  expect(1 + 1).toBe(2);\n});\n')(root);
+    commit(root, "chore: the test");
     git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
     // The branch changes one module the test covers
     put(
@@ -444,10 +389,9 @@ test("all: test, trace and diff-coverage share one vitest run", () => {
       'import { expect, test } from "vitest";\nimport { sum } from "./sum.ts";\ntest("sums", () => {\n  expect(sum(1)).toBe(2);\n});\n',
     );
   };
-  const out = expect("all", repo(marked), 0, {
+  const out = expect("all", repo(changed), 0, {
     extraEnv: { VITEST_BIN: wrapper },
   });
-  assert.match(out, /^PASS trace: .*1 marker\(s\)/m);
   assert.match(out, /^PASS diff-coverage: 1\/1 changed lines covered/m);
   assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1);
 });
@@ -691,7 +635,7 @@ test("test: a vitest.async.config.ts that is not tracked does not run, and a tra
   assert.match(out, /tracked test files did not run/);
   assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1);
 });
-test("all: with vitest.async.config.ts, test, trace and diff-coverage make two vitest runs in all, one per config", () => {
+test("all: with vitest.async.config.ts, test and diff-coverage make two vitest runs in all, one per config", () => {
   const { bin, calls } = recordingVitest();
   const both = (root: string): void => {
     vitestTest(PASSING_VITEST)(root);

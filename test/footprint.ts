@@ -1,8 +1,6 @@
-import { render, within } from "@testing-library/svelte";
-import type { Component } from "svelte";
+import { within } from "@testing-library/svelte";
 import { expect, vi } from "vitest";
 import type { DataTableProps } from "../src/lib/types.ts";
-import ListenerControl from "./ListenerControl.svelte";
 
 // The footprint tests' table (FOOT-01, FOOT-02). Each of them lives in a test file of its own: every test file
 // gets a fresh document, so its first mount is the first in that document, and nothing an earlier mount left
@@ -71,19 +69,24 @@ export async function slowLoadRun(
   await stop(null);
 }
 
-// Wraps addEventListener and removeEventListener on document and window, then mounts and unmounts the control to
-// measure what Svelte itself delegates to the document; the control handles every event type the measured component
-// handles. Returns a reader of the listeners held beyond those, per target and event type. The caller restores the
-// wrapped methods (vi.restoreAllMocks). Stated limit: a document listener of a type the control handles counts as
-// Svelte's own, so one the component added would not show.
-export function watchListeners(
-  control: Component = ListenerControl,
-): () => string[] {
+// Wraps addEventListener and removeEventListener on document and window. Svelte's own listeners there are its
+// delegated handler (`handle_event_propagation`), one per event type any loaded component delegates, held while a
+// root is mounted. `added` lists every other listener added since the watch began ("<target> <type>"), removed or
+// not; `held` lists every target and type with a listener still held, Svelte's included, which after the last
+// unmount must be none. The caller restores the wrapped methods (vi.restoreAllMocks).
+export function watchListeners(): {
+  added: () => string[];
+  held: () => string[];
+} {
+  const added: string[] = [];
   // Listeners added minus removed, per target and event type
   const held = new Map<string, number>();
   const count = (key: string, step: number): void => {
     held.set(key, (held.get(key) ?? 0) + step);
   };
+  const svelte = (listener: unknown): boolean =>
+    typeof listener === "function" &&
+    listener.name === "handle_event_propagation";
   for (const [name, target] of [
     ["document", document],
     ["window", window],
@@ -93,6 +96,7 @@ export function watchListeners(
     vi.spyOn(target, "addEventListener").mockImplementation(
       (type, listener, options) => {
         count(`${name} ${type}`, 1);
+        if (!svelte(listener)) added.push(`${name} ${type}`);
         add(type, listener, options);
       },
     );
@@ -103,12 +107,10 @@ export function watchListeners(
       },
     );
   }
-  render(control).unmount();
-  const svelte = new Set(held.keys());
-  return () =>
-    [...held]
-      .filter(([key, n]) => n !== 0 && !svelte.has(key))
-      .map(([key]) => key);
+  return {
+    added: () => [...added],
+    held: () => [...held].filter(([, n]) => n !== 0).map(([key]) => key),
+  };
 }
 
 // A media query list the table watched: the event types a listener was added for, and those still held (added minus

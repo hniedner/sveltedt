@@ -128,10 +128,13 @@ the strict policy.
   | `index.html` | `text/html; charset=utf-8` |
   | `assets/app.js` | `text/javascript; charset=utf-8` |
   | `assets/app.css` | `text/css; charset=utf-8` |
+  | `previews/table.png` | `image/png` |
   | `assets/notes.xyz` (a kind not listed) | `application/octet-stream` |
 
 - Reason: browsers act on the content type, not the file name: a module script or a stylesheet of the wrong type is
-  refused or ignored, and the page shows blank while every status is 200.
+  refused or ignored, and the page shows blank while every status is 200. An image shows under a wrong type only
+  because the browser sniffs its bytes; a static host sends `image/png` by the extension (INFERRED), so the tests run
+  on the type visitors get.
 - Layer: HTTP.
 - Traces: PRD-W5.
 
