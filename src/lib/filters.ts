@@ -143,9 +143,9 @@ export function toggled(
 }
 
 // "Reset table" shows while `onreset` is given and a column is sortable or has a filter. The alert state keeps it for
-// a fault of SORT-15, FILT-32, COL-25, SEL-10, THEME-31 or THEME-61, where the columns have passed RND-05's checks
-// (their own sort, filter, class or alignment settings, the column state, the selection or a variant may be the
-// fault): it is the application's way back from a state the table cannot show (FILT-30).
+// every fault checked after RND-05's column rows (KEEPS_RESET: a row or answer fault, a fault of SORT-15, FILT-32 and
+// the later groups), where the columns have passed their checks: it is the way back from a state the table cannot
+// show, often a server answer (FILT-30).
 export function resetShown<Row>(
   fault: TableFault | null,
   columns: readonly DataTableColumn<Row>[],

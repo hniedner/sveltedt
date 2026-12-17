@@ -19,6 +19,7 @@ The data table. Its props are {@link DataTableProps}.
   import { defaultMessages, mergeMessages } from "./messages.js";
   import ColumnChooser from "./parts/ColumnChooser.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
+  import { keepFormOnEnter } from "./parts/popover.svelte.js";
   import Search from "./parts/Search.svelte";
   import Toolbar from "./parts/Toolbar.svelte";
   import { nextOrder, sortedRank, sortState } from "./sort.js";
@@ -1309,6 +1310,7 @@ The data table. Its props are {@link DataTableProps}.
                       : undefined}
                     checked={allSelected}
                     indeterminate={mixed}
+                    onkeydown={keepFormOnEnter}
                     onclick={selectPage}
                   />
                 </label>
@@ -1395,7 +1397,10 @@ The data table. Its props are {@link DataTableProps}.
                         aria-label={selection.name({ row })}
                         aria-disabled={selectable ? undefined : "true"}
                         checked={shown}
-                        onkeydown={holdBoxShift}
+                        onkeydown={(event) => {
+                          holdBoxShift(event);
+                          keepFormOnEnter(event);
+                        }}
                         onblur={() => (keyShift = null)}
                         onclick={(event) =>
                           selectRow(row, () => shown, selectable, event)}
