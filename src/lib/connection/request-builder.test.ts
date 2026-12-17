@@ -18,6 +18,10 @@ import type {
   ConnectionQuery,
   ConnectionRequest,
 } from "./index.ts";
+import { useConsoleErrors } from "../../../test/console-spy.ts";
+
+// The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
+useConsoleErrors({ faultsOnly: true });
 
 const FORMS = ["bracketed", "dotted", "json"] as const;
 const { columns: COLUMNS, states: STATES } = recorded();

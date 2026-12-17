@@ -1,7 +1,7 @@
 // A printable key other than Space acts only in a focused text field (spec/table.md A11Y-43), on site/full.html: the
 // second fixed list with every feature on, whose page logs each callback it passes in window.__calls. A text filter
 // on Name is applied first, so a badge shows.
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readOnce, waitForLateEffect } from "./exempt.ts";
 import { settled } from "./reads.ts";
 

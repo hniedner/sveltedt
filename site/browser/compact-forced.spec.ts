@@ -1,7 +1,7 @@
 // THEME-45 (spec/table.md section 18): the marks inside the table under forced colours in the compact view (every
 // variant on), on the full page with the light set, in Chromium's emulation alone (A11Y-11's stated limits), with
 // A11Y-11's checks, each of which also runs on its planted break and must fail it (forced.ts).
-import { expect, test, type Page, type TestInfo } from "./fixture.ts";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { open } from "./csp.ts";
 import {
   clipOf,

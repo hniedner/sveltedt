@@ -5,7 +5,7 @@
 // cell, not by its class, so a later sort mark of another shape keeps these rows; a column's separator, found by its
 // role, is no part. The sort button holds its label's text and its mark (THEME-30): the two are the parts, in the
 // button's place; it is found as the button holding text and an element hidden from assistive technology (SORT-13).
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { headerOf, set } from "./columns-page.ts";
 import { readOnce } from "./exempt.ts";
 import { settled } from "./reads.ts";

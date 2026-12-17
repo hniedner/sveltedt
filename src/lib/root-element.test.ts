@@ -7,6 +7,10 @@ import {
   slowLoadRun,
 } from "../../test/footprint.ts";
 import DataTable from "./DataTable.svelte";
+import { useConsoleErrors } from "../../test/console-spy.ts";
+
+// The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
+useConsoleErrors({ faultsOnly: true });
 
 // @spec("FOOT-01")
 describe("FOOT-01", () => {

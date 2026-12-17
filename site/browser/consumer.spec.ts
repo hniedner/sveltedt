@@ -14,7 +14,7 @@ import {
   type Page,
   type Response,
   type Route,
-} from "./fixture.ts";
+} from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";

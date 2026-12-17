@@ -4,7 +4,7 @@ export function watchAdditions(container: HTMLElement, words: string) {
   const region = container.querySelector('[role="status"]');
   if (!region) throw new Error("no status region");
   let added = 0;
-  const observer = new MutationObserver((records) => {
+  const count = (records: MutationRecord[]): void => {
     for (const record of records) {
       if (record.type === "childList") {
         for (const node of record.addedNodes) {
@@ -18,7 +18,8 @@ export function watchAdditions(container: HTMLElement, words: string) {
         added += 1;
       }
     }
-  });
+  };
+  const observer = new MutationObserver(count);
   observer.observe(region, {
     childList: true,
     characterData: true,
@@ -28,7 +29,8 @@ export function watchAdditions(container: HTMLElement, words: string) {
   return {
     inRegion: (): boolean => region.textContent?.includes(words) ?? false,
     added: (): number => {
-      observer.takeRecords();
+      // The records still queued are counted first, so a read in the task of the change holds the whole step
+      count(observer.takeRecords());
       return added;
     },
   };

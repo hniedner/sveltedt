@@ -2,7 +2,7 @@
 // it, in each engine of playwright.config.ts.
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { expect, test } from "./fixture.ts";
+import { expect, test } from "@playwright/test";
 import { expectNoPolicyBreak, listOf, open, STEPS } from "./csp.ts";
 
 const DIST = join(import.meta.dirname, "..", "dist");

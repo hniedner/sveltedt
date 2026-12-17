@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, onTestFinished, vi } from "vitest";
 import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
 import type {
@@ -731,8 +731,8 @@ describe("SORT-15", () => {
         const { render: renderAgain, cleanup } =
           await import("@testing-library/svelte");
         const { default: Table } = await import("./DataTable.svelte");
+        onTestFinished(cleanup);
         renderAgain(Table<Item>, mountProps(vi.fn(), props));
-        cleanup();
       });
       expect(errors()).toEqual([`SvelteDT: ${key}`]);
     },

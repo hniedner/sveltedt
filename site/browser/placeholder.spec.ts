@@ -1,7 +1,7 @@
 // The search field's placeholder (spec/table.md THEME-66) on the host pages of THEME-10 with the controls of THEME-51
 // and the message `searchPlaceholder` "Name or id" (?controls&placeholder): the controls' muted colour at full
 // opacity, legible against the page. The placeholder is read as the field's `::placeholder`.
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { sets } from "./tokens.ts";
 import {
   computed,

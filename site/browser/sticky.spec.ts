@@ -6,7 +6,7 @@
 // and "Set stickyTop to 250" sets the offset to 250 after it.
 // "Turn off stickyHeader" turns the prop off again.
 import { inflateSync } from "node:zlib";
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { channels } from "./colours.ts";
 import { open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";

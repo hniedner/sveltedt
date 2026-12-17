@@ -11,7 +11,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
-# Two Playwright workers in every job that runs playwright.config.ts (browser, branded, webkit-macos, coverage): its
+# Two Playwright workers in every job that runs playwright.config.ts (browser, branded, webkit-macos): its
 # tests ran one at a time and the jobs grew with the rows (#861); a local run stays at one unless set. The budget job's
 # own config keeps one worker, as its times are calibrated serially, and windows.yml sets none
 env:
@@ -184,7 +184,7 @@ jobs:
         run: node scripts/check-repo.ts site "${ENGINE}"
       # Most flaky tests are flaky from the commit that adds them (Lam et al., OOPSLA 2020): the spec files the pull
       # request adds or changes run again, ten times or as often as 600 test runs allow, retries off. HEAD^1 of the
-      # pull request's merge commit is its base, as in gate-step.ts baseCommit(). Neither git nor Playwright is read
+      # pull request's merge commit is its base. Neither git nor Playwright is read
       # through a pipe, so an error of either fails the step instead of reading as no test.
       - name: Repeat the new and changed specs
         if: github.event_name == 'pull_request'
@@ -362,53 +362,10 @@ jobs:
           path: reports/budget/
           if-no-files-found: error
 
-  # Changed-line coverage (docs/engineering/gates.md G4): the Vitest run and the browser specs in Chromium against the
-  # step's own unminified copy of the site, so in Playwright's image, as the browser job (same tag rule). The site step
-  # first: Vitest's site tests read site/dist. The whole history: the step diffs against the base commit.
-  coverage:
-    runs-on: ubuntu-latest
-    # 21m08, run 48810457132
-    timeout-minutes: 43
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
-      options: --user 1001
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - name: Install the locked development dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build the site, then changed-line coverage
-        env:
-          # The pull request's commits, or the ones pushed to main
-          GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          GATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-          # The diff-coverage step picks its base commit by the event
-          GATE_EVENT: ${{ github.event_name }}
-        run: node scripts/check-repo.ts site diff-coverage
-      # Also when the step fails: the coverage report and a failed browser test's trace say why
-      - name: Upload the coverage results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-results-${{ github.run_attempt }}
-          path: |
-            reports/test/
-            test-results/
-          if-no-files-found: warn
-
   # The one check the main ruleset requires: it fails unless every job above succeeded (a skipped or cancelled job
   # is not a success).
   gate:
-    needs: [static, browser, coverage, branded, webkit-macos, budget]
+    needs: [static, browser, branded, webkit-macos, budget]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

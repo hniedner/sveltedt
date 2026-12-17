@@ -2,7 +2,7 @@
 // check). No page: Playwright's loader runs the consumer's module, as for url-query.spec.ts, with the types its export
 // promises.
 import type { DataTableColumnState } from "@coding_doc/sveltedt";
-import { expect, test } from "./fixture.ts";
+import { expect, test } from "@playwright/test";
 
 const { read } = (await import(
   new URL("../../consumer/src/lib/column-state.ts", import.meta.url).href

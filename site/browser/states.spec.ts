@@ -1,7 +1,7 @@
 // The statements that hold in every state of the table (spec/table.md: A11Y-06, and THEME-44 in the compact view),
 // against site/table.html and site/table-plain.html. The states are the rows of A11Y-06's table; the real clock runs,
 // so "loading" is read before or after the progress indicator and the still-loading text, which A11Y-25 owns.
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Page } from "@playwright/test";
 import { open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
 import {

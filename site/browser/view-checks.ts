@@ -1,6 +1,6 @@
 // The views' shared reads (spec/site.md section 5, VIEW-02 on the full page and the table page) and the compact view of
 // spec/table.md section 18 (THEME-22 and THEME-42 to THEME-45): its URL, its token sets and its precondition.
-import { expect, type Locator, type Page } from "./fixture.ts";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { sets } from "./tokens.ts";
 import { computed } from "./colours.ts";
 

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { takesLinearTime } from "../../../test/growth.ts";
 import { createLocalQuery } from "./query.ts";
 import type { Snippet } from "svelte";
 import type {
@@ -797,30 +798,28 @@ describe("LOCAL-19: filterValue and searchable read once", () => {
   });
 });
 
-// A generous bound: the split of a text quadratic in its length took seconds at this size (MEASURED 2026-12-05,
-// 2.5 s and more on a laptop); a linear one takes milliseconds, so a slow runner stays far below it
-const BOUND_MS = 500;
-const timed = (answer: () => unknown): number => {
-  const start = performance.now();
-  answer();
-  return performance.now() - start;
-};
+// Linear time is shown by growth, not by an elapsed time: a text four times as long takes about four times as long
+// (the split of a text quadratic in its length took 2.5 s and more at 100,000 characters, MEASURED 2026-12-05)
 
 // @spec("LOCAL-44")
 describe("LOCAL-44", () => {
-  const long = "\u201C ".repeat(50_000);
+  const long = (pairs: number): string => "\u201C ".repeat(pairs);
   it.each([
     ["search", search, long],
     ["text filter", text, long],
-    ["search after a closed phrase", search, `"x" ${long}`],
+    ["search after a closed phrase", search, (n: number) => `"x" ${long(n)}`],
   ])(
-    "a %s of 50,000 opening curly quotes and spaces is answered within the bound, with no row",
-    (_kind, of, t) => {
+    "a %s of 50,000 opening curly quotes and spaces is answered with no row, in time that grows with the text",
+    (_kind, of, textOf) => {
       const run = build(rowsOf(["x"]));
-      let rows: Row[] = [];
-      const ms = timed(() => (rows = run(of(t)).rows));
-      expect(ids(rows)).toEqual([]);
-      expect(ms).toBeLessThan(BOUND_MS);
+      expect(ids(run(of(textOf(50_000))).rows)).toEqual([]);
+      const { small, large, linear } = takesLinearTime(
+        (pairs) => run(of(textOf(pairs))),
+        50_000,
+      );
+      expect(linear, `12,500 pairs: ${small} ms, 50,000: ${large} ms`).toBe(
+        true,
+      );
     },
   );
 });
