@@ -7940,7 +7940,7 @@ own pending, the live count's settle timer excepted, which ends 400 ms after its
 - Traces: PRD-P6.
 
 **ROWS-10** A change made in place to the list passed as `rows` (an application's own `$state` list: `push`, `unshift`,
-`splice`) MUST be drawn as a new list's would be, and the row count and the header box MUST speak for the same rows.
+`splice`) MUST be drawn as a new list's would be, the rows drawn before keeping their elements (ROWS-07).
 - Examples (the test runs every row; the application holds the list in `$state` and changes it in place; the rows drawn
   right after the change, and once the frames have run):
 
@@ -7951,9 +7951,11 @@ own pending, the live count's settle timer excepted, which ends 400 ms after its
   | no rows | `push` two rows | the 2 rows |
   | a page of 2 rows | `splice` replaces them with 5 other rows | the 5 rows |
   | 3 rows | `push` 300 rows | the first 100 new rows with the 3, then all 303 once the frames have run (ROWS-03) |
+  | 3 rows | `push` 300 rows, then one more before a frame runs | all 304 once the frames have run |
+  | 3 rows | `unshift` one row | the 3 rows are the same elements as before |
 
 - Reason: pushing onto a `$state` list is the usual Svelte 5 way to add rows; leaving the new ones out while the count
-  says they are there looks like lost data (PRD-B1). Rows drawn before keep their elements (ROWS-07).
+  says they are there looks like lost data (PRD-B1). The rows drawn before stay the same elements, as ROWS-07 asks of rows added in parts.
 - Layer: component.
 - Traces: PRD-P6, PRD-B1.
 

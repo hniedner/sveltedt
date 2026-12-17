@@ -36,7 +36,7 @@ function mount(rows: Item[]) {
     [...view.container.querySelectorAll("tbody td")]
       .map((td) => td.textContent.trim())
       .filter((text) => text.startsWith("n-"));
-  return { own: () => own, drawn };
+  return { own: () => own, drawn, view };
 }
 const names = (rows: Item[]): string[] => rows.map((row) => row.name);
 
@@ -76,5 +76,25 @@ describe("ROWS-10, rows changed in place", () => {
     expect(drawn()).toHaveLength(103);
     await vi.runAllTimersAsync();
     expect(drawn()).toEqual(names(own().rows));
+  });
+
+  it("brings a row pushed while the parts of 300 come, so all 304 are drawn at the end", async () => {
+    const { own, drawn } = mount(make("r", 3));
+    own().rows.push(...make("m", 300));
+    flushSync();
+    own().rows.push(item("late"));
+    flushSync();
+    await vi.runAllTimersAsync();
+    expect(drawn()).toEqual(names(own().rows));
+  });
+
+  it("keeps the rows drawn before as the same elements when a row is put at the front", () => {
+    const { own, view } = mount(make("r", 3));
+    const before = [...view.container.querySelectorAll("tbody tr")];
+    own().rows.unshift(item("new"));
+    flushSync();
+    const after = [...view.container.querySelectorAll("tbody tr")];
+    expect(after).toHaveLength(4);
+    expect(after.slice(1)).toEqual(before);
   });
 });
