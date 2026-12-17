@@ -163,8 +163,8 @@ gate step.
 **GATE-13** `CONTRIBUTING.md` MUST describe the gate, the test layers, red first, statement ids, the
 mutation rule and synthetic data only, citing only files in the repository.
 - Reason: a public contributor cannot read private documents (PRD-D7). Whether prose explains a rule is a judgment a
-  check of headings or words cannot make; its Markdown links and images are held to tracked files by REF-04 of
-  `spec/package.md`, and a file it names in prose by this review.
+  check of headings or words cannot make; its Markdown links and images are held to files by CI's link check (lychee),
+  and a file it names in prose by this review.
 - Layer: review.
 - Traces: PRD-D7.
 
