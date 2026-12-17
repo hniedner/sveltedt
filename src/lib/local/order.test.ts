@@ -125,24 +125,27 @@ describe("LOCAL-10", () => {
     expect(() => query(sortBy("desc"))).toThrow(Error);
   });
 
-  it("never carries a planted string into the message", () => {
-    // A seeded generator: the same strings on every run
-    let seed = 20261204;
-    const next = () => (seed = (seed * 1664525 + 1013904223) >>> 0);
-    const token = () => `zq${next().toString(36)}${next().toString(36)}`;
-    for (let i = 0; i < 25; i++) {
-      const s = token();
+  // The five shapes that carry a text: a key and value, a list, a toString, a symbol, a function's name and text. The
+  // refusal is built from the id, the kind, the row and the entry's type, never from the value's characters
+  it.each(["key and value", "list", "toString", "symbol", "function"])(
+    "never carries a planted string into the message: %s",
+    (shape) => {
+      const s = "zqplanted7";
       const fn = () => 0;
       fn.toString = () => s;
       Object.defineProperty(fn, "name", { value: s });
-      const planted = [{ [s]: s }, [s], { toString: () => s }, Symbol(s), fn];
-      for (const value of planted) {
-        const query = build(rowsOf([1, value, 2]));
-        const message = refusal(() => query(sortBy("asc"))).message;
-        expect(message).not.toContain(s);
-      }
-    }
-  });
+      const planted: Record<string, unknown> = {
+        "key and value": { [s]: s },
+        list: [s],
+        toString: { toString: () => s },
+        symbol: Symbol(s),
+        function: fn,
+      };
+      const query = build(rowsOf([1, planted[shape], 2]));
+      const message = refusal(() => query(sortBy("asc"))).message;
+      expect(message).not.toContain(s);
+    },
+  );
 });
 
 // @spec("LOCAL-11")
@@ -463,16 +466,21 @@ describe("LOCAL-18", () => {
     expect(ids(sorted.rows)).toEqual(ofIds("a c b"));
   });
 
+  // A sort reads sortValue, a search reads value: each function is called, and only with the given row objects
   it("gives the functions the row object itself", () => {
     const given = rows();
-    const seen: unknown[] = [];
+    const seen = { value: [] as unknown[], sortValue: [] as unknown[] };
     const entry: Entry = {
-      value: ({ row }) => (seen.push(row), row.v),
-      sortValue: ({ row }) => (seen.push(row), row.n),
+      value: ({ row }) => (seen.value.push(row), String(row.v)),
+      sortValue: ({ row }) => (seen.sortValue.push(row), row.n),
     };
-    build(given, entry)(sortBy("asc"));
-    expect(seen.length).toBeGreaterThan(0);
-    for (const row of seen) expect(given).toContain(row);
+    const query = build(given, entry);
+    query(sortBy("asc"));
+    query({ search: "x", limit: 10 });
+    for (const read of [seen.value, seen.sortValue]) {
+      expect(read.length).toBeGreaterThan(0);
+      for (const row of read) expect(given).toContain(row);
+    }
   });
 });
 

@@ -226,8 +226,8 @@ export function createLocalSource<Row = unknown>(
       let asked = ask();
       let answer = run(asked);
       const offset = place(asked.offset, answer.total, asked.limit);
-      // The disable below hides `false` with `true`: LOCAL-39's tests kill `false`, which never moves the offset
-      // Stryker disable next-line ConditionalExpression: `true` is equivalent, the same query again reads no row (LOCAL-30)
+      // Made false never moves the offset (LOCAL-39's tests kill it); made true copies a query whose offset stays, so
+      // `query` would be a new object and an effect reading it would run again (LOCAL-52's new-list row kills it)
       if (offset !== asked.offset) answer = run((asked = { ...asked, offset }));
       if (keep && answered(asked)) return;
       [held, page] = [asked, answer];
