@@ -244,7 +244,7 @@ The data table. Its props are {@link DataTableProps}.
   // still runs only once the checks before it pass
   const rowsFault = $derived(rowFault(rows, getRowId));
   const hooksFault = $derived(
-    hooksInvalid({ rows, columns, status, rowClass, cellClass, columnState }),
+    hooksInvalid({ rows, columns, status, rowClass, cellClass, hidden }),
   );
   const fault = $derived(validateTable(checked));
   // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states

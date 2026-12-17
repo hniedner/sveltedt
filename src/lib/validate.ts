@@ -285,8 +285,8 @@ const given = (value: unknown): boolean =>
 export function hooksInvalid<Row>(
   input: Pick<
     DataTableProps<Row>,
-    "rows" | "columns" | "status" | "rowClass" | "cellClass" | "columnState"
-  >,
+    "rows" | "columns" | "status" | "rowClass" | "cellClass"
+  > & { readonly hidden: readonly string[] },
 ): boolean {
   const hooks: unknown[] = [input.rowClass, input.cellClass];
   if (hooks.some((hook) => given(hook) && typeof hook !== "function"))
@@ -301,20 +301,18 @@ export function hooksInvalid<Row>(
 
 // A hook's call for a shown row or cell that throws or returns no class. `some` stops at the first bad call; the check
 // runs again when what that call read changes, and then reads the rest. A hidden column's cells are not drawn, so
-// `cellClass` is not called for them (THEME-28); a column state that hides every column hides none (COL-25), and one
-// of the wrong shape is COL-25's fault, found before this check
+// `cellClass` is not called for them (THEME-28): `hidden` is the table's own list of the hidden ids, as the markup
+// reads it
 function resultsInvalid<Row>({
   rows,
   columns,
   rowClass,
   cellClass,
-  columnState,
+  hidden,
 }: Parameters<typeof hooksInvalid<Row>>[0]): boolean {
   const notClass = (value: unknown): boolean =>
     given(value) && typeof value !== "string";
-  const hidden: readonly unknown[] = columnState?.hidden ?? [];
-  const shown = columns.filter((column) => !hidden.includes(column.id));
-  const drawn = shown.length > 0 ? shown : columns;
+  const drawn = columns.filter((column) => !hidden.includes(column.id));
   try {
     return rows.some(
       (row) =>

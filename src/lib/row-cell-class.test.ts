@@ -239,17 +239,27 @@ const throws = (): string => {
   throw new Error(BOOM);
 };
 
+// A cellClass that throws for one column's cells
+const throwsFor =
+  (id: string) =>
+  ({ column }: { column: DataTableColumn<Item> }): string => {
+    if (column.id === id) throw new Error(BOOM);
+    return "";
+  };
+
 // THEME-28: the hooks are called for the cells and rows the table draws; a change that only the selection reads (a
 // press on a row's box) calls neither again, for the check of THEME-56 or for the markup
 // @spec("THEME-28")
 describe("THEME-28, the hooks on a press of a row's box", () => {
-  it("calls neither cellClass nor rowClass", async () => {
+  it("calls neither cellClass nor rowClass, nor getRowId for every row", async () => {
     const selected = new SvelteSet<string>();
     const rowClass = vi.fn(() => "");
     const cellClass = vi.fn(() => "");
+    const getRowId = vi.fn(({ row }: { row: Item }) => row.id);
     mount(
       { rowClass, cellClass },
       {
+        getRowId,
         selection: {
           isSelected: ({ row }) => selected.has(row.id),
           name: ({ row }) => `Select ${row.name}`,
@@ -263,6 +273,7 @@ describe("THEME-28, the hooks on a press of a row's box", () => {
     );
     rowClass.mockClear();
     cellClass.mockClear();
+    getRowId.mockClear();
     await fireEvent.click(
       screen.getByRole("checkbox", { name: "Select Beta" }),
     );
@@ -270,6 +281,8 @@ describe("THEME-28, the hooks on a press of a row's box", () => {
     expect(selected.has("r1")).toBe(true);
     expect(cellClass).not.toHaveBeenCalled();
     expect(rowClass).not.toHaveBeenCalled();
+    // Not for every row: at most the pressed row's id is read
+    expect(getRowId.mock.calls.length).toBeLessThanOrEqual(1);
   });
 });
 
@@ -337,6 +350,43 @@ describe("THEME-56", () => {
     expect(
       cellClass.mock.calls.filter(([{ column }]) => column.id === "code"),
     ).toEqual([]);
+  });
+  // Where Code is drawn, its throwing cellClass is the fault: a state that hides every column hides none (COL-25), an
+  // id that names no column hides nothing, and a hidden Code shown again is checked before its cells are drawn
+  it.each([
+    ["every column hidden", ["name", "code"]],
+    ["an id that names no column hidden", ["nope"]],
+  ])(
+    "cellClass throwing for Code, %s: the fixed alert, no table",
+    (_row, hidden) => {
+      const { container } = mount(
+        { cellClass: throwsFor("code") },
+        { columnState: { hidden }, oncolumnstate: vi.fn() },
+      );
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(container.querySelector("table")).toBeNull();
+    },
+  );
+  it("cellClass throwing for a hidden Code shown again: the fixed alert, no table", async () => {
+    const props = (hidden: string[]) => ({
+      rows,
+      columns: [name, code],
+      getRowId: ({ row }: { row: Item }) => row.id,
+      caption: "Orders",
+      regionLabel: "Orders table",
+      cellClass: throwsFor("code"),
+      columnState: { hidden },
+      oncolumnstate: vi.fn(),
+    });
+    const { container, rerender } = render(DataTable<Item>, props(["code"]));
+    expect(container.querySelector("table")).not.toBeNull();
+    await rerender(props([]));
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual([FIXED]);
+    expect(container.querySelector("table")).toBeNull();
   });
   it("a hook that is not a function is a fault in every status, loading too, where no hook is called", () => {
     mount({ cellClass: "hot" }, { status: "loading" });
