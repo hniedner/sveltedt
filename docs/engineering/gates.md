@@ -119,9 +119,8 @@ $0 budget, no self-hosted runners.
 **Workflows in every repo.**
 - `ci.yml`, on `pull_request` and on `push` to main (main's run also fills the cache that pull requests may read
   *(fetched, caching)*). Jobs:
-  - `static`: the secret scan (G2) over the change's commits, `! git grep -n NPM_TOKEN -- .github` (REL-06),
-    actionlint and zizmor (pinned binaries,
-    installed by checksum; zizmor reads the whole repository, `--strict-collection` failing a file it cannot read, and
+  - `static`: the secret scan (G2) over the change's commits, the no-npm-token `git grep` (no `secrets.`,
+    `_authToken` or `NPM_TOKEN` under `.github/`, REL-06), actionlint and zizmor (pinned binaries, installed by checksum; zizmor reads the whole repository, `--strict-collection` failing a file it cannot read, and
     `.github/zizmor.yml` requires a hash pin for every action and a Dependabot cooldown of 7 days),
     `pnpm run static`, then `check-repo.ts` with every step of `all` but `browser`. The steps'
     reports (`reports/`) are uploaded as one artifact, also when the job fails.

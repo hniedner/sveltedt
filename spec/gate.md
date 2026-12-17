@@ -109,7 +109,7 @@ and WebKit (CI adds Google Chrome and WebKit on macOS) and the time
 budgets' step (`budget`, TIME-01 and TIME-02 of `spec/table.md`), and the `gate` job MUST need every job that runs a
 gate step.
 - Examples (read from `.github/workflows/ci.yml`): the `on` keys `pull_request` and `push` to `main`; the static job's
-  `gitleaks git`, `gitleaks stdin` and `git grep -n NPM_TOKEN` steps; the rows of `scripts/check-repo.test.ts` that compare the
+  `gitleaks git`, `gitleaks stdin` and no-npm-token `git grep` steps; the rows of `scripts/check-repo.test.ts` that compare the
   job's `check-repo` command with `all`, the browser job's engines and the `gate` job's needs.
 - Reason: the gate record that counts is the one GitHub writes (PRD-G3).
 - Layer: static check.

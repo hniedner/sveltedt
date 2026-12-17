@@ -29,7 +29,8 @@
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
 - **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `branded`, `webkit-macos`,
-  `budget`, `gate`. `mutation.yml`: `shards`, `mutation`. `dependency-review.yml`: `dependency-review`.
+  `budget`, `gate`. `mutation.yml`: `shards`, `mutation`. `windows.yml`: `site`, `nvda`, `contrast`.
+  `dependency-review.yml`: `dependency-review`.
   `scorecard.yml`: `analysis` (**the scorecard job**). `ci.yml` also has `release` (**the release job**: on a push
   to `main`, after `gate`, creates the version tag and the draft GitHub release, and starts the release run on the
   tag). `release.yml`: `build` (**the build job**: packs the
@@ -414,8 +415,9 @@ registry command (`publish`, `unpublish`, `dist-tag`, `dist-tags`, `deprecate`, 
 - Traces: PRD-S7.
 
 **REL-06** A workflow MUST NOT reference an npm token.
-- Examples: CI's static job runs `! git grep -n NPM_TOKEN -- .github`, so `NPM_TOKEN` under `.github/` fails it;
-  `NODE_AUTH_TOKEN`, `_authToken` or a `secrets.` name in a publish path is a review finding.
+- Examples: CI's static job runs `! git grep -nE 'secrets[.]|_auth[T]oken|NPM_[T]OKEN' -- .github`, so a
+  `secrets.` reference, an `_authToken` line or `NPM_TOKEN` under `.github/` fails it; a `NODE_AUTH_TOKEN` set from
+  anything else is a review finding.
 - Reason: PRD-S7 publishes by trusted publishing only; a stored token is a credential that outlives a run.
 - Layer: static check (the one `git grep` line) and review.
 - Traces: PRD-S7.

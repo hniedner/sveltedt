@@ -2,5 +2,6 @@
   "changelog": "@changesets/cli/changelog",
   "commit": false,
   "access": "public",
-  "baseBranch": "main"
+  "baseBranch": "main",
+  "privatePackages": { "version": false, "tag": false }
 }

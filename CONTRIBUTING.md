@@ -43,8 +43,7 @@ checks read tracked files: a new file counts once it is added with `git add`.
   - **dependencies:** what ships is `esm-env` (the range Svelte declares) and the `svelte` peer; development versions
     are exact (PRD-S5).
   - **supply:** the workflows, the Dependabot configuration and the package-manager settings keep the supply-chain
-    rules SUP-01, SUP-03 and SUP-06 to SUP-10, and the release workflows REL-01, REL-03, REL-05 to REL-07 and REL-12
-    (`spec/release.md`).
+    rules SUP-01, SUP-03 and SUP-06 to SUP-10 (`spec/release.md`); the release statements are held by review.
   - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
     so run `pnpm site:build` before running them on their own.
   - **package** (`sh scripts/pack.sh <dir>`, in CI's static job, not a check-repo step): builds and packs the package,
@@ -165,7 +164,8 @@ changeset (`pnpm changeset --empty`, then write the text).
 
 **The release list.** The `version` of `site/src/release.ts` (the "New in this release" page of the release preview)
 is the version being released: the release pull request sets it to the version `pnpm changeset version` wrote and
-rewrites the features, with the example views that show them. A feature pull request writes its draft entry for the
+rewrites the features, with the example views that show them. No CI step compares it with `package.json`'s version;
+the release preview refuses a mismatch (step 3 below). A feature pull request writes its draft entry for the
 list in its description, and the release pull request copies it. `main` stays releasable after every merge: a feature
 that needs several pull requests lives on a short `feat/<issue>` branch with one pull request to `main`, or each part
 is complete on its own.
