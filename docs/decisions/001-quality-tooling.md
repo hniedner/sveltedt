@@ -416,7 +416,8 @@ shows it. The earlier override (minimatch 11.0.8 under typescript-estree) came o
 - **zizmor runs online** (since 2026-12-17, agreed with the reviewer; before, `--offline`): CI passes the job's
   read-only workflow token, so its online audits run too: does a pinned SHA belong to the action's repository and to
   the tag its comment names (`impostor-commit`, `ref-version-mismatch`), and is the action known to be vulnerable
-  (`known-vulnerable-actions`).
+  (`known-vulnerable-actions`), among them. One run makes about 60 API requests (MEASURED 2026-12-17, zizmor 1.33.1
+  debug log), against the workflow token's 1,000 an hour per repository.
 - **The `scripts/<name>.version` pins** (actionlint, zizmor, gitleaks) are not watched by Dependabot. A maintainer
   moves one by hand, in a `build:` commit that changes the version and its sha256 lines together, when a release
   is at least 7 days old (the actions' cooldown) or at once for a security fix. A zizmor bump re-runs it over the real
