@@ -168,7 +168,7 @@ holds exactly five sections:
   - VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).
   ```
 
-  Take the run: the latest Windows run whose `nvda` jobs ran (the weekly run, or one started by hand: Actions,
+  Take the run: the latest Windows run whose `nvda` jobs all passed (the weekly run, or one started by hand: Actions,
   Windows, "Run workflow"). Replace `<id>` with that run's id. Copy from
   each `nvda` job's log, which prints every test's record: `nvda` is `<Guidepup build>-<NVDA version>`, and the line
   takes the NVDA version after the hyphen; `browser`, `windows` and `image` as they are. `rows not run` names every row
