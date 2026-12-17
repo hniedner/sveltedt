@@ -57,8 +57,7 @@
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
   the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports, and REF-05 and REF-06 its default
   words and its CSS section.
-  SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
-  runtime-external build, the stylesheet (PRD-P3) and each further export path (PRD-P5).
+  Section 5 points to the size budgets (PRD-P3, PRD-P5), which size-limit holds.
 
 ## Conventions
 
@@ -1974,124 +1973,11 @@ markup (`dist/**/*.svelte`) whose class attribute or `class:` directive writes i
 - Layer: pack.
 - Traces: PRD-K1, PRD-K3.
 
-## 5. The size budgets (SIZE)
+## 5. The size budgets
 
-The size step (`scripts/check-size.ts`) packs the package as PKG-01 does, lays the unpacked package out as a consumer's
-install (`node_modules/@coding_doc/sveltedt` in a folder of its own, with its own `package.json` and the repository's
-installs of the packed manifest's `dependencies` and `peerDependencies`), and builds probe entries there with the
-repository's Vite in production mode and the Svelte plugin. A probe's figure is the sum over every JavaScript file the
-build emits (the entry and every chunk, eager and lazy, the Svelte runtime included): its bytes as minified, gzip at
-level 9 and brotli. KB is 1,000 bytes (PRD-P3); figures are given in bytes. Each run empties `reports/size/` first; a
-run that builds the probes writes `reports/size/size.json` there (its verdict, the versions of Vite, Rolldown and
-Lightning CSS that measured and of Svelte and the Svelte plugin, every figure, each budget and its headroom), which CI
-keeps with the other reports, and prints one line per budget with its figure, budget and headroom, whether it passes or
-not. A run that stops before it builds (the package cannot be packed, or its manifest exports no file under `dist/` for
-a probed path) is could not check and writes no report. A figure over its budget stops the work and goes to the owner
-(PRD-P3, PRD-P5); a budget changes only by the owner's word.
-
-**SIZE-01** The probe that re-exports `DataTable` and `Pagination` from the package MUST measure at most 37,000 bytes
-gzip.
-- Examples (the probe is `export { DataTable, Pagination } from "@coding_doc/sveltedt";`, its entry's exports kept
-  as written; the canaries run with every check, in the same folder):
-
-  | Build | Result |
-  |---|---|
-  | the probe | passes at 37,000 bytes or less; one byte more is a finding naming figure, budget and headroom |
-  | the probe also re-exporting a planted module (40,000 characters from a seeded generator, which gzip cannot shrink much) | the figure rises by at least the planted module's own gzip less 1,000 bytes: found |
-  | the probe also exporting a function that imports the planted module with `import()` | likewise, from a lazy chunk |
-  | a file that is not JavaScript (a component's style as CSS) in the probe, the svelte-external build or a path's build | finding: neither figure would count it |
-
-  Could not check, unless the build read the package: the entry's exports are exactly `DataTable` and `Pagination`, and
-  the build's modules include the file the packed manifest exports for `.` (`dist/index.js`) of the laid-out package; or
-  when a canary row does not rise by its planted gzip less 1,000 bytes, or the dynamic one emits a single JavaScript
-  file (no lazy chunk). The verdict is could not check first, then every finding, then the canaries. Break that turns it
-  red: a statement holding the planted 40,000 characters added at module level to the packed `dist/index.js` (a side
-  effect, which the build keeps).
-- Reason: PRD-P3's budget, measured as libraries that enforce one do (size-limit's tree-shaken probe), on what a
-  consumer installs. Without its exports kept the probe keeps 1,918 bytes (MEASURED 2026-12-07), so the exports and the
-  package's modules are the proof that the figure is the table's; a canary that only goes over the budget would pass on
-  the dynamic loader's own bytes, so each must show its planted bytes counted. A probe that also mounts both components
-  measures 32,979 bytes at the tip of the branch `feat/selection` at bba88b92 (merge of #602), before selection merged
-  into main (MEASURED 2026-12-07): `mount` is the runtime every Svelte application pays once, not the table's (decision
-  record 014).
-- Layer: gate step `size`.
-- Traces: PRD-P3.
-
-**SIZE-02** The `vite` and `rolldown` that build the probes (the versions the running Vite reports) and the
-`lightningcss` that minifies the stylesheet MUST be the exact versions recorded beside the budgets in
-`scripts/check-size.ts`.
-- Examples:
-
-  | Installed | Result |
-  |---|---|
-  | all three as recorded | passes |
-  | `vite` another version | finding naming both versions and the re-base |
-  | `rolldown` another version, `vite` as recorded | likewise |
-  | `lightningcss` another version, the other two as recorded | likewise |
-
-  The report is written before the versions are judged, so a re-base has the new figures. Break that turns it red:
-  the recorded `rolldown` version changed, and likewise the recorded `lightningcss` version.
-- Reason: PRD-P3 pins the bundler and its minifiers so that an upgrade is a recorded re-base of the budget, never a
-  silent one. Vite 8 bundles with Rolldown, and its minifier (Oxc's) runs inside Rolldown; Vite asks for `~1.4.0`, so
-  Rolldown can move without Vite. Lightning CSS minifies the stylesheet SIZE-04 budgets; it is a development dependency
-  of its own, pinned exactly, since Vite and Tailwind 4 each ask for a range of it. A re-base happens in the pull request
-  that moves any of them: the new versions in `check-size.ts` and the old and new figures in its text; the budgets stay.
-- Layer: gate step `size`.
-- Traces: PRD-P3.
-
-**SIZE-03** The probe built with `svelte` and every `svelte/*` path external MUST hold no module of the `svelte`
-package.
-- Examples (its figures go into the report, not budgeted):
-
-  | Build | Result |
-  |---|---|
-  | the probe with `/^svelte($\|\/)/` external | passes: no module under `node_modules/svelte/` |
-  | the canary: only `svelte` and `svelte/internal/client` external | modules of `svelte` in the output, as it must find |
-
-  Could not check, unless the build read the package: its entry exports exactly `DataTable` and `Pagination` and its
-  modules include the laid-out package's; or when the canary finds no module of `svelte`. Break that turns it red: the
-  external list narrowed to the canary's.
-- Reason: PRD-P3's runtime-external build tells a change of the Svelte runtime apart from the component's own growth;
-  it says so only if no runtime module is left in it (29 are left with the canary's list, MEASURED 2026-12-07).
-- Layer: gate step `size`.
-- Traces: PRD-P3.
-
-**SIZE-04** The stylesheet the tarball holds (`dist/styles.css`), minified by Lightning CSS, MUST measure at most
-4,000 bytes gzip.
-- Examples (the report holds the packed file's raw, gzip and brotli bytes beside the minified file's):
-
-  | Stylesheet | Result |
-  |---|---|
-  | the packed file | its minified figure passes at 4,000 bytes or less; one byte more is a finding |
-  | the packed file and a planted comment of 9,000 characters | the minified figure is the packed file's: a comment is not measured; the shipped figure rises |
-  | the packed file and planted rules holding 9,000 characters from the seeded generator | the minified figure rises by at least the planted rules' own minified gzip less 1,000 bytes: found |
-
-  Could not check when the tarball holds no `dist/styles.css`, when Lightning CSS cannot parse it or it minifies to
-  nothing (an empty file, comments alone), or when the canary of planted rules falls short. Break that turns it red: the
-  planted rules added to the packed file.
-- Reason: PRD-P3's stylesheet budget is held on the minified file, as DataTables' figures are (its core and
-  extensions' minified CSS as one file: 6,491 bytes gzip, MEASURED 2026-11-18) and as an application's production
-  build serves an imported stylesheet; the shipped figures stay in the report for an application that links the file
-  without a build. The canary plants rules, not a comment, because minifying drops a comment.
-- Layer: gate step `size`.
-- Traces: PRD-P3.
-
-**SIZE-05** For each further export path, the probe with that path's exports also re-exported MUST measure at most
-8,000 bytes gzip more than the probe alone.
-- Examples (each path's standalone figure, the path's exports alone, goes into the report, not budgeted):
-
-  | Path | Budget of the difference |
-  |---|---|
-  | `./connection` | 8,000 bytes |
-  | `./local` | 8,000 bytes |
-  | `./query` | 8,000 bytes |
-
-  One byte over is a finding naming the path. Could not check, unless each build read the package: the entry's
-  exports hold `DataTable`, `Pagination` and more, and its modules (and those of the path alone) include the file the
-  packed manifest exports for the path (`dist/connection/index.js`, `dist/local/index.js`, `dist/local/query.js`).
-  Break that turns it red: the probe of `./local` also re-exporting the planted module.
-- Reason: importing a data source must not cost the table's budget (PRD-P5). P5 names 8 KB for the connection helper
-  and the local data source; `./query` takes the same figure, INFERRED from P5's "each further export path has a size
-  budget", the only figure it gives (decision record 014).
-- Layer: gate step `size`.
-- Traces: PRD-P5.
+PRD-P3's and PRD-P5's budgets are held by size-limit with `@size-limit/file` (`.size-limit.json`, `pnpm run size`, a
+step of CI's static job). `scripts/size-probes.ts` builds what it measures under `reports/size/`: the package built by
+svelte-package; each probe entry (`DataTable` and `Pagination`, and that probe with each further export path's exports)
+imported by the package's name, built by the repository's Vite in production mode with the Svelte plugin, every emitted
+JavaScript file counted; and `dist/styles.css` minified by Lightning CSS. Figures are gzip at level 9, KB is 1,000
+bytes. A figure over its budget stops the work and goes to the owner; a budget changes only by the owner's word.

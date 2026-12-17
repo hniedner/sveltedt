@@ -109,8 +109,11 @@ jobs:
         run: test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false
       - name: Format, lint, types, copies and the gate's own tests
         run: pnpm run static
-      - name: Build, package, size budgets, consumer, tests and trace
-        run: node scripts/check-repo.ts dependencies supply site inline stylesheet classes package size consumer test trace
+      - name: Build, package, consumer, tests and trace
+        run: node scripts/check-repo.ts dependencies supply site inline stylesheet classes package consumer test trace
+      # PRD-P3 and PRD-P5: the probes built as a consumer's production build, held to .size-limit.json by size-limit
+      - name: Size budgets
+        run: pnpm run size
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.
       - name: Upload the reports
         if: ${{ !cancelled() }}

@@ -143,6 +143,10 @@
   Amended by the owner on 2026-12-15 ("I apporve it", on #1027): release criterion 1 says how a must is met, by its
   statements' tests and the trace check; the hand-written trace tables of the spec files are removed (section 10);
   PRD-W2 and PRD-W5 state what the test site holds.
+  Amended on 2026-12-16, carrying out the owner's direction of that day to use vetted tooling ("use vetted tooling
+  leveraged by similar projects"), as agreed with the reviewer: size-limit holds PRD-P3's and PRD-P5's budgets; P3's
+  pinned-version check, runtime-external build and planted canaries go, and P5's budget is on the probe with the path
+  (P3's 37 KB plus 8 KB).
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1367,15 +1371,9 @@ Svelte's minor changes; budgets change only through that record. The pager does 
 
 Size (KB = 1,000 bytes): at most 37 KB min+gz for a probe entry importing the table and the pager, built by the repo's
 Vite in production mode, all emitted JS (every chunk, eager and lazy) gzipped at level 9, Svelte runtime share included.
-Vite, and its minifier when that is a separate package, are pinned to exact versions recorded beside the budget, and the
-check fails when the installed versions differ, so an upgrade is a recorded re-base of the budget, never a silent one.
-The check writes a size report, kept by CI, with the gzip figure, the minified bytes, the brotli size and the probe
-built with `svelte` and every `svelte/*` path external (asserting that this output holds no module of the `svelte`
-package), so a runtime change is told apart from the component's own growth; the gate is the gzip figure. Proven able to
-fail by a planted static import and by a planted dynamic `import()`. The stylesheet gets its own figures in the size
-report: the file exactly as it ships in the packed tarball (raw bytes, gzip level 9, brotli) and the same file minified
-by Lightning CSS, pinned as Vite is (raw bytes, gzip level 9, brotli). Its budget is on the minified file: at most 4,000
-bytes gzip; a breach stops work and goes to the owner, and a planted growth must turn the check red.
+The stylesheet, minified by Lightning CSS, is at most 4,000 bytes gzip. size-limit checks both in CI and prints each
+figure beside its budget; a breach stops work and goes to the owner. Vite and Lightning CSS are exact development
+dependencies, so an upgrade comes in a pull request whose size figures show its effect.
 
 - **Reason:** A prototype without chooser, order, resize and skip link measured 26.1 KB the same way (MEASURED); 32 KB
   was INFERRED to fit. Raised to 35 KB by the owner on 2026-12-07: the 0.5.0 candidate measured 31,573 B (427 B left;
@@ -1440,10 +1438,9 @@ megabytes; the table is for that dataset, and an application's own JSON size is 
 
 #### PRD-P5
 
-Each further export path has a size budget, measured as PRD-P3 measures its gate probe (Svelte runtime included), as the
-difference between the P3 probe with that path imported and the P3 probe alone: the connection helper and the local data
-source each at most 8 KB min+gz (INFERRED to fit; a breach stops work and goes to the owner); P3's size report also
-gives each path's standalone size, built as P3 (not budgeted).
+Each further export path has a size budget on the P3 probe with that path imported, measured as PRD-P3 measures its
+probe (Svelte runtime included): P3's budget plus 8 KB, so 45 KB min+gz, for the connection helper, the local data source
+and its query helpers (INFERRED to fit; a breach stops work and goes to the owner).
 
 - **Reason:** Importing a data source must not cost the table's budget.
 - **Priority:** must
