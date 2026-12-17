@@ -729,6 +729,9 @@ The data table. Its props are {@link DataTableProps}.
     let timer: ReturnType<typeof setTimeout>;
     let fallback: ReturnType<typeof setTimeout>;
     let live = true;
+    // The list's keys are read here, tracked: an application's own `$state` list changed in place (a push, a splice) is
+    // the same list, so only its content tells this effect to run again (ROWS-10)
+    list.forEach(keyOf);
     untrack(() => {
       const had = progress.shown;
       const fresh = list.filter((row) => !had.has(keyOf(row))).length;
