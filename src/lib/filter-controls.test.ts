@@ -311,6 +311,8 @@ describe("FILT-30", () => {
       { columns: [sortableCode, nameColumn], onfilters: undefined },
     ],
     ["filterStateInvalid", { filters: bad([]) }],
+    // The entry-level check of the same code: a filter naming no column
+    ["filterStateInvalid", { filters: { zzz: { kind: "text", text: "x" } } }],
     ["searchInvalid", { onsearch: vi.fn(), search: bad(5) }],
     ["searchDelayInvalid", { onsearch: vi.fn(), searchDelay: -1 }],
     ["maxLengthInvalid", { onsearch: vi.fn(), maxLength: 0 }],
@@ -328,7 +330,7 @@ describe("FILT-30", () => {
     ["stickyTopInvalid", { stickyHeader: true, stickyTop: -1 }],
   ];
   it("has one row per code KEEPS_RESET lists", () => {
-    expect(keptFaults.map(([code]) => code).sort()).toEqual(
+    expect([...new Set(keptFaults.map(([code]) => code))].sort()).toEqual(
       [...KEEPS_RESET].sort(),
     );
   });
