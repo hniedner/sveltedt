@@ -226,7 +226,7 @@ cannot be shown.") instead of the table.
   | `regionLabel` is empty | `regionLabelEmpty` | "Table region label must not be empty." |
   | `columns` is empty | `noColumns` | "Table has no columns." |
   | `columns` is not an array (left out) | `noColumns` | "Table has no columns." |
-  | a column is not an object (`null`, the text "name") | `columnIdEmpty` | "A column id is empty: columns[i]." |
+  | a column is not an object (`null`, the text "name", a hole in the list) | `columnIdEmpty` | "A column id is empty: columns[i]." |
   | a column id is empty | `columnIdEmpty` | "A column id is empty: columns[i]." |
   | a column id is not a string (the number 7) | `columnIdEmpty` | "A column id is empty: columns[i]." |
   | two columns share an id | `columnIdDuplicate` | "Two columns share an id: columns[i] and columns[j]." |
@@ -2431,7 +2431,7 @@ the code the examples below list.
   | a column's `sortable` names a direction twice (`['asc', 'asc']`) | `sortableInvalid` | "A column's sortable must be a list of directions such as ['asc', 'desc']: columns[i]." |
   | a column is sortable and `onsort` is not given | `sortHandlerMissing` | "A sortable column has no onsort handler: columns[i]." |
   | `sort` is given, is neither `undefined` nor `null`, and is not an array (the text "name", `{ id: 'name', direction: 'asc' }`) | `sortInvalid` | "The sort is not valid." |
-  | an entry of `sort` is `null`, an array or not an object (`[null]`, `[['name']]`, `["name"]`, a function holding an `id` and a `direction`) | `sortInvalid` | "The sort is not valid." |
+  | an entry of `sort` is `null`, an array or not an object (`[null]`, a hole in the list, `[['name']]`, `["name"]`, a function holding an `id` and a `direction`) | `sortInvalid` | "The sort is not valid." |
   | an entry's `id` is left out or is not a string (`[{ direction: 'asc' }]`, `[{ id: 5, direction: 'asc' }]`, `[{ id: null, direction: 'asc' }]`) | `sortInvalid` | "The sort is not valid." |
   | an entry's `direction` is left out or is neither `'asc'` nor `'desc'` (`[{ id: 'name' }]`, `[{ id: 'name', direction: undefined }]`, `[{ id: 'name', direction: null }]`, `[{ id: 'name', direction: 'up' }]`, `[{ id: 'name', direction: 'ASC' }]`, `[{ id: 'name', desc: false }]`) | `sortInvalid` | "The sort is not valid." |
   | `sort` names a column that is not configured | `sortColumnUnknown` | "The sort names an unknown column." |
@@ -4022,7 +4022,7 @@ for the code the examples below list.
   |---|---|---|
   | a column's `filter` has a `kind` other than `'text'` and `'categorical'` | `filterInvalid` | "A column filter is not valid: columns[i]." |
   | a categorical filter's `options` is not a list (the text "active", `''`, left out) | `filterInvalid` | "A column filter is not valid: columns[i]." |
-  | an option's value or label in `options` is empty (the option of FILT-53 is not in `options`) | `filterInvalid` | "A column filter is not valid: columns[i]." |
+  | an option in `options` is not an object (`null`, a hole in the list), or its value or label is empty (the option of FILT-53 is not in `options`) | `filterInvalid` | "A column filter is not valid: columns[i]." |
   | a categorical filter's `emptyOption` is `'yes'` or `1`, or a text filter's is `true` (`undefined` and `null` are not given) | `filterInvalid` | "A column filter is not valid: columns[i]." |
   | two options share a value, or labels equal after trimming, the option of FILT-53 with its shown label included (Status with an option `none` "(empty)" and `emptyOption: true`) | `filterInvalid` | "A column filter is not valid: columns[i]." |
   | a column has a filter and `onfilters` is not given | `filterHandlerMissing` | "A filter has no onfilters handler: columns[i]." |
@@ -4030,7 +4030,7 @@ for the code the examples below list.
   | `filters` names a column that is not configured or has no filter | `filterStateInvalid` | "An applied filter is not valid." |
   | `filters` names a column whose categorical filter's `options` is an empty list (Status with `emptyOption: true` and `selected: ['']`) | `filterStateInvalid` | "An applied filter is not valid." |
   | an entry of `filters` has another `kind` than its column's filter | `filterStateInvalid` | "An applied filter is not valid." |
-  | `selected` holds a value that is no option (`''` without `emptyOption: true` included), or a value twice | `filterStateInvalid` | "An applied filter is not valid." |
+  | `selected` holds a value that is no option (`''` without `emptyOption: true` included, a hole in the list), or a value twice | `filterStateInvalid` | "An applied filter is not valid." |
   | a text entry's `text` is not a string | `filterStateInvalid` | "An applied filter is not valid." |
   | `search` is not a string | `searchInvalid` | "The applied search is not valid." |
   | `searchDelay` is -1, 1.5, `NaN` or `Infinity` | `searchDelayInvalid` | "The search delay is not a valid number." |
@@ -4732,7 +4732,7 @@ the code the examples below list.
 
   | Invalid input | Code | Console text (development) |
   |---|---|---|
-  | `columnState.hidden` is not a list | `columnStateInvalid` | "The column state is not valid." |
+  | `columnState.hidden` is not a list, or has a hole (`[, 'code']`) | `columnStateInvalid` | "The column state is not valid." |
   | `columnState` is given and is not an object | `columnStateInvalid` | "The column state is not valid." |
   | `columnState.order` is given and is not a list | `columnStateInvalid` | "The column state is not valid." |
   | `columnState.widths` is given and is not an object | `columnStateInvalid` | "The column state is not valid." |
@@ -6495,7 +6495,7 @@ for the code below.
   | `detail` is given and is not a function | `detailInvalid` | "The row details are not valid." |
   | `detail` is given, and `detailName` or `onexpand` is not given or is not a function | `detailInvalid` | "The row details are not valid." |
   | `expanded` is given and is not a list | `detailInvalid` | "The row details are not valid." |
-  | `expanded` holds an entry that is neither a string nor a finite number (a row object, `null`, `NaN`) | `detailInvalid` | "The row details are not valid." |
+  | `expanded` holds an entry that is neither a string nor a finite number (a row object, `null`, `NaN`, a hole in the list) | `detailInvalid` | "The row details are not valid." |
   | `detail` is given, and `detailName` returns an empty text, a value that is not a text, or throws, for r1 | `detailInvalid` | "The row details are not valid." |
 
   With several faults at once, the console line names the faults of RND-05, SORT-15, FILT-32, COL-25 and SEL-10 first,

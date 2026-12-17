@@ -623,6 +623,17 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
         "columns[1]",
       ],
     ),
+    // A hole, which plain JavaScript can leave (`[, column]`), is no column, as null is
+    [
+      "the column list has a hole",
+      {
+        columns: Object.assign([], {
+          1: column("ok", "Ok"),
+        }),
+      },
+      "columnIdEmpty",
+      "columns[0]",
+    ],
     [
       "a column id is empty",
       { columns: [column("ok", "Ok"), column("", "Name")] },
