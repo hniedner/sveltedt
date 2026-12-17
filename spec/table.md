@@ -3965,12 +3965,16 @@ filters" gives `{}`. The `filters` object given is not changed.
   | neither sortable nor with a filter | given | not shown (RND-12) |
   | Code sortable, and `filters` names a column that is not configured (the alert of RND-05) | given | shown |
   | Code sortable, and `sort` names a column that is not configured (the alert of RND-05) | given | shown |
+  | Code sortable, and a fault of the rows or the answer (the alert of RND-05): `status` unknown, `rows` not a list, `pageInfo` not valid, a row id empty, two rows sharing an id, a row id that cannot be read | given | shown |
+  | two columns sharing the id `code`, Code sortable (the alert of RND-05, a fault of the columns) | given | not shown |
 
 - Reason: the reset is the application's intent and does nothing without its handler; a table built before this
   group, with sort and no `onreset`, keeps its look (PRD-B8; RND-12 is the negative half). It stays while the alert
-  shows a fault of `sort` or `filters` (SORT-15, FILT-32), the application's way back from a server answer the table
-  cannot show (RND-10); the columns have passed RND-05's checks there, so the rule reads them (their own sort or
-  filter settings may be the fault).
+  shows a fault checked after RND-05's column rows: of the rows or the answer (a server that repeats a row under one
+  filter or search), of `sort` or `filters` (SORT-15, FILT-32) and of the later groups. It is the user's way back from
+  a server answer the table cannot show (RND-10); the columns have passed their checks there, so the rule reads them
+  (their own sort or filter settings may be the fault). A fault of the columns themselves hides it, and the search
+  field stays hidden under every fault: "Reset table" clears the search too.
 - Layer: component.
 - Traces: PRD-B8, PRD-B3.
 

@@ -1,12 +1,19 @@
 import { DEV } from "esm-env";
 import type { PagerFault } from "./pager.ts";
 
-// The codes of SORT-15, FILT-32, COL-25, SEL-10, CHILD-09, THEME-31, FTR-06, THEME-38, THEME-61 and STK-11. When
-// one of these is the fault, the columns have passed RND-05's checks (id, label, content); their own sort, filter,
-// class, alignment or footer settings, the column state, the selection, the child rows, the density, a variant or the
-// sticky offset may be the fault. So the controls that read the columns (FILT-30) can still show.
-// A new code of these groups goes in this array, not in the union below.
+// The codes checked after RND-05's column rows: RND-05's own row and answer faults (the status, the rows, the page
+// position, the row ids), which a server answer most plausibly causes, then those of SORT-15, FILT-32, COL-25, SEL-10,
+// CHILD-09, THEME-31, FTR-06, THEME-38, THEME-61 and STK-11. When one of these is the fault, the columns have passed
+// RND-05's checks (id, label, content); the rows, their own sort, filter, class, alignment or footer settings, the
+// column state, the selection, the child rows, the density, a variant or the sticky offset may be the fault. So the
+// controls that read the columns (FILT-30) can still show. A new code of these groups goes in this array.
 export const KEEPS_RESET = [
+  "statusUnknown",
+  "rowsNotList",
+  "pageInfoInvalid",
+  "rowIdEmpty",
+  "rowIdDuplicate",
+  "rowIdUnreadable",
   "sortableInvalid",
   "sortHandlerMissing",
   "sortInvalid",
@@ -42,12 +49,6 @@ export type TableFault =
   | "columnLabelEmpty"
   | "columnLabelDuplicate"
   | "columnContentMissing"
-  | "statusUnknown"
-  | "rowsNotList"
-  | "pageInfoInvalid"
-  | "rowIdEmpty"
-  | "rowIdDuplicate"
-  | "rowIdUnreadable"
   | (typeof KEEPS_RESET)[number];
 
 // STK-10's warning, naming the ancestor whose overflow keeps the sticky header from sticking. For the developer, as the
