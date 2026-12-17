@@ -31,8 +31,8 @@ import {
   scriptMain,
 } from "./gate-step.ts";
 import type { Result, Row } from "./gate-step.ts";
-import { packed, planted, run } from "./check-package.ts";
-import type { Contents } from "./check-package.ts";
+import { packed, planted, run } from "./pack.ts";
+import type { Contents } from "./pack.ts";
 import { binaryOf, CANNOT, FINDING, PASS } from "./pinned.ts";
 
 // CON-02: the list page's caption; its column is sortable (CON-18), so the table's hidden sort sentence follows "Orders"

@@ -5,10 +5,11 @@ The data table. Its props are {@link DataTableProps}.
 <script lang="ts" generics="Row">
   import { BROWSER, DEV } from "esm-env";
   import { untrack } from "svelte";
-  import { columnOfCell, headerCellOf } from "./cells.js";
+  import { headerCellOf } from "./cells.js";
   import { isEmpty, rowKey } from "./checks.js";
   import { columnOrder, movedColumnState, stickyFirst } from "./columns.js";
-  import { placeLine, scrollStep, type Band } from "./drag.js";
+  import { ColumnDrag } from "./column-drag.svelte.js";
+  import { placeLine } from "./drag.js";
   import { clearFocus, clipper, offsetsOf, placeSticky } from "./sticky.js";
   import { detailRows } from "./detail-rows.js";
   import { stickyWarning } from "./faults.js";
@@ -28,7 +29,12 @@ The data table. Its props are {@link DataTableProps}.
     DataTableFilterState,
     DataTableProps,
   } from "./types.js";
-  import { tableFaultLine, validateTable } from "./validate.js";
+  import {
+    hooksInvalid,
+    rowFault,
+    tableFaultLine,
+    validateTable,
+  } from "./validate.js";
   import { LiveCount, TableView } from "./view.svelte.js";
   import {
     CONTROL_WIDTH,
@@ -232,7 +238,15 @@ The data table. Its props are {@link DataTableProps}.
     density,
     pageInfo,
     emptyOption: words.emptyOption,
+    cached: { rows: () => rowsFault, hooks: () => hooksFault },
   });
+  // The row-wise checks, each in a $derived of its own, so a change only another check reads (a press on a row's box)
+  // calls neither `getRowId` for every row nor a class hook again. A $derived is computed when first read, so each
+  // still runs only once the checks before it pass
+  const rowsFault = $derived(rowFault(rows, getRowId));
+  const hooksFault = $derived(
+    hooksInvalid({ rows, columns, status, rowClass, cellClass, hidden }),
+  );
   const fault = $derived(validateTable(checked));
   // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
   // (STATE-08), and the header box speaks for these rows only (SEL-02). None while there is a fault: selectPage reads
@@ -436,194 +450,15 @@ The data table. Its props are {@link DataTableProps}.
     // is given
     oncolumnstate?.(movedColumnState(columnState, orderIds, id, to));
   }
-  // The column whose grip holds a drag, one at a time, so a second pointer cannot start another (COL-14), and the
-  // column a release would place it at, for the marks (COL-39); with the drag's last point, from its press on, read
-  // again when the region scrolls under a still pointer
-  let drag = $state<{ id: string; over: string | null } | null>(null);
-  // Read only during a drag, and a drag's start sets it first
-  // Stryker disable next-line ObjectLiteral: equivalent, see above
-  let last = { x: 0, y: 0 };
-  // The column of the header cell, body cell or footer cell at a point of the viewport, null for anything else: outside
-  // the table, the caption, the cell that spans the row when there are no rows, or a footer cell of the box or details
-  // column, which names no column (FTR-09). The elements at the point include the cell's
-  // ancestors, so a cell of another table that a cell's snippet holds is passed over for the cell that holds it. They
-  // are read from the table's own root, which sees into a shadow root the table is in, where the document does not.
-  // A grip shows only with the table, so the table is there. A sticky column is no place to land: no drop places a
-  // column before or between the sticky ones, and none marks them (STK-07)
-  function columnAt(x: number, y: number): string | null {
-    const root = table?.getRootNode() as Document | ShadowRoot;
-    const cell = root
-      .elementsFromPoint(x, y)
-      .find(
-        (el) =>
-          el.matches(".sdt-th, .sdt-row > .sdt-cell, tfoot > tr > td") &&
-          el.closest("table") === table,
-      );
-    const id = cell instanceof HTMLTableCellElement ? columnOfCell(cell) : null;
-    // A drop on a sticky column is held by STK-07's drag rows in the browser (sticky-columns.spec.ts), which Stryker
-    // does not run; `id !== null` made true is equivalent, as `pinned` holds only ids
-    // Stryker disable next-line ConditionalExpression,EqualityOperator: see above
-    return id !== null && pinned.includes(id) ? null : id;
-  }
-  // What the header cells' grips report: a press, a move and a release at a point, and a drag ended with no drop
-  // (Escape, a cancelled pointer, the grip gone). A release over another column moves the dragged one to its place
-  // (COL-14); a move marks that column, as the release would place it (COL-39)
-  const grip = {
-    start(id: string, x: number, y: number): boolean {
-      if (drag !== null) return false;
-      drag = { id, over: null };
-      last = { x, y };
-      // A press outside the zones arms them at once, so a flick whose first move lands in one scrolls
-      armed = !inZone();
-      return true;
-    },
-    move(x: number, y: number): void {
-      if (drag === null) return;
-      last = { x, y };
-      // Over the dragged column itself, its own mark shows and no landing mark (markOf)
-      drag.over = columnAt(x, y);
-      armScroll();
-    },
-    drop(id: string, x: number, y: number): void {
-      stopScroll();
-      drag = null;
-      const target = columnAt(x, y);
-      if (target !== null && target !== id)
-        moveColumn(id, orderIds.indexOf(target));
-    },
-    cancel(): void {
-      stopScroll();
-      drag = null;
-    },
-  };
-  // A scroll of the region, or of the document in flow, under the pointer: the landing is read again and the line
-  // placed again (COL-39), as one held at the sticky columns' end does not scroll with the cells
-  function follow(): void {
-    grip.move(last.x, last.y);
-    // `--` is equivalent: the count is only the line effect's dependency (`void scrolled`); any change reruns it
-    // Stryker disable next-line UpdateOperator: see above
-    scrolled++;
-  }
-  // The auto-scroll of a drag held at an inline edge (COL-47): one frame loop while the pointer is in a zone, which
-  // arms once the pointer has been outside the zones since the press, so a grip grabbed near an edge does not run off.
-  // The scroller is the region, or the document in flow (STK-09), whose scroll the region's onscroll does not see, so
-  // the loop follows it itself. `entered` is the frame time the pointer came into the zone (the ramp), `carry` the
-  // fraction of a pixel not yet scrolled
-  // Equivalent as true: grip.start sets `armed` before anything reads it
-  // Stryker disable next-line BooleanLiteral: see above
-  let armed = false;
-  let scrollFrame = 0;
-  let entered: number | null = null;
-  let previous = 0;
-  let carry = 0;
-  function stopScroll(): void {
-    cancelAnimationFrame(scrollFrame);
-    scrollFrame = 0;
-    entered = null;
-    carry = 0;
-  }
-  // The band of COL-47 in viewport pixels: the scroller's visible box from the inline end of the sticky header cells,
-  // cut to the table's visible block extent. A grip shows only with the table and its region
-  function band(): Band {
-    const box = (table as HTMLTableElement).getBoundingClientRect();
-    const scroller = region as HTMLDivElement;
-    const view = flow
-      ? {
-          left: 0,
-          right: document.documentElement.clientWidth,
-          top: 0,
-          bottom: innerHeight,
-        }
-      : (() => {
-          // Cut to the viewport, so a region wider than it has its zones where the pointer can reach them
-          const outer = scroller.getBoundingClientRect();
-          const left = outer.left + scroller.clientLeft;
-          return {
-            left: Math.max(left, 0),
-            right: Math.min(
-              left + scroller.clientWidth,
-              document.documentElement.clientWidth,
-            ),
-            top: Math.max(outer.top, 0),
-            bottom: Math.min(outer.bottom, innerHeight),
-          };
-        })();
-    let left = Math.max(view.left, box.left);
-    let right = Math.min(view.right, box.right);
-    const rtl = getComputedStyle(table as HTMLTableElement).direction === "rtl";
-    for (const cell of (table as HTMLTableElement).querySelectorAll(
-      "thead .sdt-sticky",
-    )) {
-      const edge = cell.getBoundingClientRect();
-      if (rtl) right = Math.min(right, edge.left);
-      else left = Math.max(left, edge.right);
-    }
-    return {
-      left,
-      right,
-      top: Math.max(view.top, box.top),
-      bottom: Math.min(view.bottom, box.bottom),
-    };
-  }
-  // The pointer is in a zone or past its outer line: a step at full ramp would move
-  const inZone = (at = band()) => scrollStep(last.x, last.y, at, 400, 50) !== 0;
-  function position(): number {
-    return flow ? scrollX : (region as HTMLDivElement).scrollLeft;
-  }
-  // A pointer move: outside the zones it arms them; in one, armed, it starts the loop unless it runs
-  function armScroll(): void {
-    const zoned = inZone();
-    armed ||= !zoned;
-    if (armed && zoned && scrollFrame === 0)
-      scrollFrame = requestAnimationFrame(autoScroll);
-  }
-  // The next frame is asked for first, so a move the frame itself causes (follow) finds the loop running
-  function autoScroll(now: number): void {
-    if (drag === null) return stopScroll();
-    const at = band();
-    if (!inZone(at)) return stopScroll();
-    scrollFrame = requestAnimationFrame(autoScroll);
-    if (entered === null) entered = previous = now;
-    carry += scrollStep(last.x, last.y, at, now - entered, now - previous);
-    previous = now;
-    const whole = Math.trunc(carry);
-    carry -= whole;
-    if (whole !== 0) scrollOn(whole);
-  }
-  // Scrolls by whole pixels; at the scroller's end the scroll stops, and the next pointer move starts it again. The
-  // document scrolls only while the table reaches past the viewport on that side: a page wider for other content
-  // does not move under a table that is all in view
-  function scrollOn(by: number): void {
-    const before = position();
-    const step = { left: by, behavior: "instant" } as const;
-    if (!flow) (region as HTMLDivElement).scrollBy(step);
-    else if (beyond(by)) scrollBy(step);
-    if (position() === before) stopScroll();
-    else if (flow) follow();
-  }
-  function beyond(by: number): boolean {
-    const box = (table as HTMLTableElement).getBoundingClientRect();
-    // `>=` is equivalent: scrollOn is only called with `whole !== 0`, so `by` is never 0
-    // Stryker disable next-line EqualityOperator: see above
-    return by > 0
-      ? box.right > document.documentElement.clientWidth
-      : box.left < 0;
-  }
-  // Equivalent: the loop runs only during a drag, and a table that goes takes the dragged grip with it, whose
-  // pointerDrag cleanup cancels the drag, which stops the loop; this cleanup stays as the loop's own guard
-  // Stryker disable next-line ArrowFunction: see above
-  $effect(() => () => cancelAnimationFrame(scrollFrame));
-  // The mark of a header cell during a drag (COL-39): the dragged column's, and the landing edge of the column a release
-  // would place it at, its end when the column moves later, its start when earlier
-  function markOf(id: string): "dragged" | "start" | "end" | null {
-    if (drag === null) return null;
-    if (drag.id === id) return "dragged";
-    if (drag.over !== id) return null;
-    // Equal places are the dragged column's own, which returned above, so `>=` is equivalent. The directive also
-    // disables `<=`, which swaps the marks and COL-39's rows kill
-    // Stryker disable next-line EqualityOperator: equivalent, see above
-    return orderIds.indexOf(id) > orderIds.indexOf(drag.id) ? "end" : "start";
-  }
+  // The header grips' drag of a column, its marks and its auto-scroll at the inline edges (COL-14, COL-39, COL-47)
+  const drag = new ColumnDrag({
+    table: () => table,
+    region: () => region,
+    flow: () => flow,
+    pinned: () => pinned,
+    orderIds: () => orderIds,
+    move: moveColumn,
+  });
   // The first `columnState` after a move announces it if it shows it, and only then (COL-12); its `order` is read too,
   // so a state the application changes in place counts as well. "Shows it" is the column at the position the move gave
   // it, which is all the words say, whatever the application did with the other columns
@@ -920,25 +755,24 @@ The data table. Its props are {@link DataTableProps}.
   // The column whose header cell holds the landing mark (markOf), while one does: the drop line shows exactly then
   // (COL-39). A column the application hides during the drag has no header cell, so no mark and no line
   const landing = $derived.by(() => {
-    if (drag === null) return null;
-    const { id, over } = drag;
+    if (drag.current === null) return null;
+    const { id, over } = drag.current;
     return (
       shownColumns.find((column) => column.id === over && over !== id)?.id ??
       null
     );
   });
   let line = $state<HTMLDivElement | null>(null);
-  // A scroll of the region, counted: the line is placed again, as one held at the sticky columns' end does not scroll
-  // with the cells
-  let scrolled = $state(0);
+  // A scroll of the region (drag.scrolled): the line is placed again, as one held at the sticky columns' end does not
+  // scroll with the cells
   $effect(() => {
-    void scrolled;
+    void drag.scrolled;
     // `line` is bound exactly while `landing` is set (the template's {#if landing !== null}; no COL-39 row, a drag's
     // end included, saw one without the other: run 48925427607 and the run on #868), so the mutants that drop either
     // check are equivalent. The directive also masks those of `table` and the && chain, which COL-39's rows kill
     // Stryker disable next-line ConditionalExpression,LogicalOperator: see above
     if (line && landing !== null && table)
-      placeLine(line, table, markOf(landing) === "end");
+      placeLine(line, table, drag.markOf(landing) === "end");
   });
   let retryButton = $state<HTMLButtonElement | null>(null);
   // A focused button about to go hands focus to the table, which takes it without scrolling (A11Y-28, A11Y-30). The
@@ -1258,7 +1092,7 @@ The data table. Its props are {@link DataTableProps}.
         // Stryker disable next-line StringLiteral: see above
         tableRing && "sdt-table-ring",
       ]}
-      onscroll={follow}
+      onscroll={drag.follow}
       role="region"
       aria-label={regionLabel}
     >
@@ -1345,9 +1179,9 @@ The data table. Its props are {@link DataTableProps}.
                 // Held by STK-07 (sticky-columns.spec.ts)
                 // Stryker disable next-line ConditionalExpression,BooleanLiteral: see above
                 column.sticky !== true
-                  ? grip
+                  ? drag.grip
                   : undefined}
-                mark={markOf(column.id)}
+                mark={drag.markOf(column.id)}
                 width={widthOf(column.id)}
                 resizer={sizing ? resizer : undefined}
                 preview={previewOf(column.id)}
@@ -1378,12 +1212,14 @@ The data table. Its props are {@link DataTableProps}.
               {@const isOpen = shownOpen.current.has(rowKey(rowId))}
               {@const shown = selection?.isSelected({ row }) ?? false}
               {@const selectable = canSelect(row)}
+              <!-- Its own const, so a press on the row's box, which changes `shown`, does not call it again (THEME-28) -->
+              {@const ownClass = rowClass?.({ row })}
               <tr
                 class={[
                   "sdt-row",
                   // Stryker disable next-line StringLiteral: held by THEME-41 (order-column.spec.ts)
                   shown && "sdt-selected",
-                  rowClass?.({ row }),
+                  ownClass,
                 ]}
               >
                 {#if selection}<td

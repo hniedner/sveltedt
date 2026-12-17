@@ -48,7 +48,8 @@ hydrates.
 
 ### DataTableFilterOption
 
-One option of a categorical filter; neither its value nor its label is empty.
+One option of a categorical filter; neither its value nor its label is empty, and no two options share a value or a
+label (after trimming; the `emptyOption` label counts).
 
 #### Properties
 
@@ -71,7 +72,8 @@ What the filter state holds while the option is selected.
 Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
 words and the alert texts. The `messages` prop replaces any of the English defaults. `info` and `infoFiltered` are
 the pager's keys: the live count says the pager's line with them where the table is given `pageInfo` (without it,
-`rowCount`), so give them to both components (one object passed to both says the same line in both).
+`rowCount`), so give them to both components (one object passed to both says the same line in both). The English
+defaults are `defaultMessages` in `src/lib/messages.ts` (`dist/messages.js` in the installed package).
 
 #### Extends
 
@@ -184,6 +186,23 @@ The name of a column's separator, which resizes it, called with the column's lab
 ###### label
 
 `string`
+
+###### Returns
+
+`string`
+
+##### columnWidthValue
+
+> `readonly` **columnWidthValue**: (`width`) => `string`
+
+The value a column's separator announces (`aria-valuetext`), called with the column's drawn width in CSS px. Its
+bounds, 50 and 1000, stay plain numbers: ARIA gives them no text.
+
+###### Parameters
+
+###### width
+
+`number`
 
 ###### Returns
 
@@ -477,7 +496,7 @@ The link before the table's other controls that moves focus past the table, show
 
 > `readonly` **sortableHint**: `string`
 
-Added to the caption while any column is sortable: says that the column names that are buttons sort.
+Added to the caption while a shown column is sortable: says that the column names that are buttons sort.
 
 ##### sortDescription
 
@@ -655,7 +674,9 @@ but a boolean shows the invalid-input alert.
 > `optional` **cellClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
 
 Classes for a body cell (`td`, or `th` for a row header), after the column's `class`: a string, or undefined or
-null for none. `column` is the column definition given. Called, and held to the same rules, as `rowClass`.
+null for none. `column` is the column definition given. Called, and held to the same rules, as `rowClass`; not
+called for the cells of a hidden column, which are not drawn (a column state that hides every column hides
+none).
 
 ##### columns
 
@@ -667,8 +688,9 @@ The columns, in this order.
 
 > `optional` **columnState?**: [`DataTableColumnState`](#datatablecolumnstate) \| `null`
 
-The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
-state it is given and never changes it itself.
+The application's column state: the columns it hides, their order and their widths (`DataTableColumnState`). Null or
+absent: every column shows, in the given order, and none is resizable. The table shows the state it is given and
+never changes it itself.
 
 ##### criteria?
 
@@ -801,18 +823,19 @@ text shows, a busy refresh included; the table stops nothing itself and ignores 
 > `optional` **oncolumnstate?**: (`next`) => `void`
 
 Called with the whole next column state when the user changes it; the button "Columns", which opens the column
-chooser, shows while this is given and no invalid-input alert shows. While it is given, each header cell also holds
-a grip. A press on a column's checkbox in the chooser gives `columnState` with that column's id added to `hidden`,
+chooser, shows while this is given and no invalid-input alert shows. While it is given, each header cell of a column
+that is not `sticky` also holds a grip. A press on a column's checkbox in the chooser gives `columnState` with that column's id added to `hidden`,
 or every occurrence of it removed; the box of the last shown column calls nothing. The other keys of `columnState`,
 and ids that name no column, are passed on as given, the same objects, not copies. The table shows the change only
 once `columnState` changes, and a second press before that builds on `columnState` as the table applies it, not on
 the first press: set `columnState` at once, before any saving that takes time. While `hidden` names every column,
 which hides none, a press on a box builds on every column shown: only the ids that name no column are kept. A press
-on an entry's "Move earlier" or "Move later" gives `columnState` with `order` listing every given column once, in
-the order shown after the move, and no other id; `hidden` and the other keys are passed on as given. "Move earlier"
-of the first entry and "Move later" of the last call nothing. A drag of a header cell's grip, by mouse, pen or
-touch, released over another column's header cell or one of its cells, gives the same with the dragged column in
-that column's place; a release anywhere else, Escape during the drag or a cancelled pointer calls nothing. That
+on an entry's "Move to start", "Move earlier", "Move later" or "Move to end" gives `columnState` with `order`
+listing every given column once, in the order shown after the move, and no other id; `hidden` and the other keys
+are passed on as given. "Move to start" and "Move earlier" of the first entry, and "Move later" and "Move to end"
+of the last, call nothing. A drag of a header cell's grip, by mouse, pen or touch, released over another column's
+header cell or one of its cells, or a drag of an entry's grip released over another entry, gives the same with the
+dragged column in that column's place; a release anywhere else, Escape during the drag or a cancelled pointer calls nothing. That
 Escape goes no further than the grip: a `keydown` listener on the document or around the table does not see it,
 unless it listens in the capture phase. The grip is no Tab stop and hidden from assistive technology: the chooser's
 buttons are the keyboard and screen-reader way. While `columnState.widths` is given, Left, Right, Home and End on a
@@ -920,8 +943,8 @@ Called with the search text; the search field shows while this is given and the 
 
 > `optional` **onselectpage?**: (`selected`) => `void`
 
-Called once on a press of the header box: false while every row on the page is selected, true otherwise. With
-no rows on the page the box calls nothing.
+Called once on a press of the header box: false while every selectable row on the page is selected, true
+otherwise. With no selectable rows on the page the box calls nothing.
 
 ###### Parameters
 
@@ -938,7 +961,7 @@ no rows on the page the box calls nothing.
 > `optional` **onselectrow?**: (`event`) => `void`
 
 Called once on a press of a row's box, with the row's id and the box's next state, and `range: true` when Shift
-was held. A press on the row outside its box calls nothing.
+was held. A press on the box of a row that `isSelectable` refuses, or on the row outside its box, calls nothing.
 
 ###### Parameters
 
@@ -1051,10 +1074,11 @@ A text filter's field and the search field emit only on Enter, not after a pause
 > `optional` **selection?**: [`DataTableSelection`](#datatableselection)\<`Row`\> \| `null`
 
 The application's row selection; null or absent: no box column. While it is given the table shows a first column
-of boxes: one per row, and one in the header for the rows on the page, checked while all of them are selected,
-mixed while some are, and `aria-disabled` while there are none. `onselectrow` and `onselectpage` are required
-with it; a selection that is not an object or lacks either function shows the invalid-input alert. The types leave
-the set optional, so spreads and wrapping components compose; the alert and its console line find a half-given one.
+of boxes: one per row, and one in the header for the selectable rows on the page (`isSelectable`), checked while
+all of them are selected, mixed while some are, and `aria-disabled` while there are none. `onselectrow` and
+`onselectpage` are required with it; a selection that is not an object or lacks either function shows the
+invalid-input alert. The types leave the set optional, so spreads and wrapping components compose; the alert and
+its console line find a half-given one.
 
 ##### sort?
 
@@ -1459,7 +1483,8 @@ The column's label, as given.
 Every fixed word of `PageSize`. The keys are the pager's, so one object passed to both components shows the same
 label and options in both. `invalidInput` has its own default here, which names the select, not the page
 navigation; an `invalidInput` given replaces it, so one object passed to both shows the same alert text in both, as
-with [DataTableMessages](#datatablemessages): pass each its own text to tell them apart.
+with [DataTableMessages](#datatablemessages): pass each its own text to tell them apart. The English defaults are
+`defaultPageSizeMessages` in `src/lib/messages.ts` (`dist/messages.js` in the installed package).
 
 #### Extends
 
@@ -1555,7 +1580,8 @@ The page sizes offered; empty: no select (an invalid `limit` still shows the ale
 Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
 The keys are the pager's own: `invalidInput`, `info` and `infoFiltered` are also keys of [DataTableMessages](#datatablemessages)
 (the table's live count says this line where it is given `pageInfo`), so one object passed to both components shows
-the same alert text and line in both; pass each its own `invalidInput` to tell the alerts apart.
+the same alert text and line in both; pass each its own `invalidInput` to tell the alerts apart. The English
+defaults are `defaultPagerMessages` in `src/lib/messages.ts` (`dist/messages.js` in the installed package).
 
 #### Properties
 
@@ -1844,7 +1870,7 @@ The column's id, unique among the columns; sort entries and filters name the col
 
 > `readonly` **label**: `string`
 
-The column's name, shown in its header cell.
+The column's name, shown in its header cell; unique among the columns after trimming.
 
 ##### rowHeader?
 
@@ -1857,7 +1883,8 @@ other value: `td`. More than one column may be one.
 
 > `readonly` `optional` **sortable?**: readonly \[[`SortDirection`](#sortdirection), `...SortDirection[]`\]
 
-The directions a sort press steps through, in this order, at least one; absent: the column is not sortable.
+The directions a sort press steps through, in this order, at least one and each at most once; absent: the column
+is not sortable.
 
 ##### sticky?
 

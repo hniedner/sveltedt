@@ -44,7 +44,7 @@ const copyState = (state: unknown): unknown => {
  * A copy of a filters record, each filter state and selected list copied too (CONN-57, LOCAL-62). An entries copy
  * keeps an id such as `__proto__` an own key (FILT-31); a value that is no record (a list too) is kept as it is.
  */
-export const copyFilters = <T>(filters: T): T =>
+const copyFilters = <T>(filters: T): T =>
   (isObject(filters)
     ? Object.fromEntries(
         Object.entries(filters).map(([id, state]) => [id, copyState(state)]),

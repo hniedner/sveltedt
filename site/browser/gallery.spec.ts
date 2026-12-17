@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoPolicyBreak, open } from "./csp.ts";
-import { axeClean, tabKey } from "./reads.ts";
+import { axeNone, tabKey } from "./reads.ts";
 
 const STAFF = "/gallery/staff.html";
 const SITE = join(import.meta.dirname, "..");
@@ -196,7 +196,7 @@ test("GAL-06: the gallery's index lists the SvelteDT stylesheet and raises no ax
       .getByRole("navigation", { name: "Examples" })
       .getByRole("link", { name: /SvelteDT stylesheet/ }),
   ).toHaveAttribute("href", "staff.html");
-  await axeClean(page, testInfo, undefined, "main");
+  await axeNone(page, testInfo, undefined, "main");
 });
 
 // The staff page's states in the order the statement walks them, each reached from the one before: one row per state,
@@ -265,7 +265,7 @@ for (const [index, [state]] of STATES.entries())
   }, testInfo) => {
     await open(page, STAFF);
     for (const [, reach] of STATES.slice(0, index + 1)) await reach(page);
-    await axeClean(page, testInfo);
+    await axeNone(page, testInfo);
     // Nor did reaching it break the strict policy (POL-04 checks the page as loaded only)
     await expectNoPolicyBreak(page);
   });

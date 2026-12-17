@@ -6,13 +6,13 @@ import type { DataTableColumnState } from "./types.ts";
 // or a button moves it by one step of 10
 export const MIN_WIDTH = 50;
 export const MAX_WIDTH = 1000;
-export const STEP = 10;
+const STEP = 10;
 const DEFAULT_WIDTH = 150;
 // The width of the box column and of the details column while the columns are resizable, fixed, as neither holds data
 // the user resizes (SEL-12, CHILD-12)
 export const CONTROL_WIDTH = 40;
 
-export const clampWidth = (width: number): number =>
+const clampWidth = (width: number): number =>
   Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width));
 
 // The width one step narrower (-1) or wider (1), within the bounds: a key on a separator (COL-22) or a press on the
@@ -38,11 +38,7 @@ export function drawnWidth(
 
 // The width a key on a separator asks for, null for a key that is no resize (COL-22). The arrows move the column's end
 // edge the way they point, so in a right-to-left table, whose end edge is on the left, ArrowLeft widens
-export function keyedWidth(
-  width: number,
-  key: string,
-  rtl: boolean,
-): number | null {
+function keyedWidth(width: number, key: string, rtl: boolean): number | null {
   const next: Record<string, number> = {
     ArrowRight: steppedWidth(width, rtl ? -1 : 1),
     ArrowLeft: steppedWidth(width, rtl ? 1 : -1),
