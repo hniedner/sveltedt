@@ -693,6 +693,23 @@ describe("CONN-53", () => {
     ["a limit of 0", { limit: 0 }, "limit"],
     ["a limit that is not a number", { limit: Number.NaN }, "limit"],
     ["null", null, "not an object"],
+    // Two neighbouring fields broken at once: the first in the order sort, filters, search, offset, limit is named
+    [
+      "a sort and filters both broken",
+      { sort: "name", filters: 5, limit: 10 },
+      "sort",
+    ],
+    [
+      "filters and a search both broken",
+      { filters: 5, search: { $ne: "" }, limit: 10 },
+      "filters",
+    ],
+    [
+      "a search and an offset both broken",
+      { search: { $ne: "" }, offset: -1, limit: 10 },
+      "search",
+    ],
+    ["an offset and a limit both broken", { offset: -1, limit: 0 }, "offset"],
   ];
   it.each(rows)(
     "refuses %s: nothing sent, nothing changed, onerror once naming the field",

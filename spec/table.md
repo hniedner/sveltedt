@@ -479,8 +479,9 @@ cells MUST be rendered by the same element as before.
 - Traces: PRD-B3.
 
 **RND-12** The "Reset table" button MUST NOT be shown while no column is sortable or has a filter.
-- Example: two columns with neither: no button "Reset table" exists, in every state (STATE-01 to STATE-07 and the
-  alert). (The filter group states the positive half in its own statement.)
+- Example: two columns with neither, `onreset` passed: no button "Reset table" exists, in every state (STATE-01 to
+  STATE-07 and the alert); with Name sortable instead, the button exists. (The filter group states the positive half
+  in its own statement.)
 - Reason: read-only tables are a common use and should carry no dead controls.
 - Layer: component.
 - Traces: PRD-B3, PRD-B8.
@@ -1489,19 +1490,18 @@ unchanged.
 **FOOT-02** While mounted and after unmount, the table MUST hold no event listener on `document` or `window` beyond
 those Svelte adds for any component, and after unmount none on a media query list it watched (STK-04), and no
 `ResizeObserver` it made may still observe (STK-03).
-- Example: before the first mount, wrap `addEventListener` and `removeEventListener` on `document` and `window`; mount
-  and unmount a control component that handles every event type the table's own elements handle to measure the listeners Svelte itself
-  delegates to the document, which are excluded. Then mount the table through the states of FOOT-01: while it is
-  mounted, the listeners added minus those removed, per target and event type, are none; after unmount, likewise none.
+- Example: before the first mount, wrap `addEventListener` and `removeEventListener` on `document` and `window`;
+  Svelte's own listeners there are its delegated handler (`handle_event_propagation`), known by the function itself,
+  whatever its event type. Then mount the table through the states of FOOT-01: while it is mounted, no other listener
+  has been added; after unmount, none is held, Svelte's included.
   Then, with `matchMedia` replaced by one that records the lists it returns, mount the table with `stickyHeader`, turn
   it off and on, and unmount it: some list got a `change` listener, and after unmount every list holds none. With
   `ResizeObserver` replaced likewise, by one that reports when it observes, mount the table with Name `sticky`, turn
   Name's `sticky` off and on, and unmount it: while it is sticky, Name's header cell holds its offset, an observer having
   reported; while it is not, the cell holds none; after unmount no observer observes. Then, with a text filter and the
   column chooser, open both dialogs (the `beforetoggle` event a browser sends before it shows a popover), close them, open
-  them again and unmount: after each of the four steps the listeners added minus those removed are none, and every
-  listener added to `document` or `window` since the mount is Svelte's own delegated handler, whatever its event type
-  (the first measure alone counts a type Svelte delegates as Svelte's own). So the dialogs stay inside PRD-B19's
+  them again and unmount: after each of the four steps no listener but Svelte's delegated handler has been added to
+  `document` or `window`, and after unmount none is held. So the dialogs stay inside PRD-B19's
   allowance of one passive outside-press listener while open (they close by the browser's own light dismiss, which needs
   none).
 - Reason: a global listener outlives the component or fights the app's own handlers.
@@ -2552,11 +2552,9 @@ SORT-20.
 **SORT-24** While mounted and after unmount, a table with sortable columns MUST hold no event listener on `document`
 or `window` beyond those Svelte adds for any component.
 - Example (as FOOT-02, for the sort buttons): before the first mount, wrap `addEventListener` and
-  `removeEventListener` on `document` and `window`; mount and unmount a control component that handles every event
-  type the sort buttons handle to measure the listeners Svelte itself delegates to the
-  document, which are excluded. Then mount a table with three sortable columns and the order `[code asc, name desc]`,
-  press "Name" with and without Shift, rerender it with a new order, and unmount it: while it is mounted, the
-  listeners added minus those removed, per target and event type, are none; after unmount, likewise none.
+  `removeEventListener` on `document` and `window`. Then mount a table with three sortable columns and the order
+  `[code asc, name desc]`, press "Name" with and without Shift, rerender it with a new order, and unmount it: while it
+  is mounted, no listener but Svelte's delegated handler has been added; after unmount, none is held.
 - Reason: a global listener (for example one that tracks the Shift key) outlives the component or fights the app's own
   handlers.
 - Layer: component.
@@ -3032,10 +3030,8 @@ unchanged.
 **PAGE-32** While mounted and after unmount, the pager MUST hold no event listener on `document` or `window` beyond
 those Svelte adds for any component.
 - Example (as FOOT-02, for the pager): before the first mount, wrap `addEventListener` and `removeEventListener` on
-  `document` and `window`; mount and unmount a control component that handles every event type the pager's own
-  elements handle (`click` and `change`) to measure the listeners Svelte itself delegates to the document,
-  which are excluded. Then take a `Pagination` with `sizes` through the steps of PAGE-31: while it is mounted, the
-  listeners added minus those removed, per target and event type, are none; after unmount, likewise none.
+  `document` and `window`. Then take a `Pagination` with `sizes` through the steps of PAGE-31: while it is mounted, no
+  listener but Svelte's delegated handler has been added; after unmount, none is held.
 - Reason: a global listener outlives the component or fights the app's own handlers.
 - Layer: component.
 - Traces: PRD-B19.
