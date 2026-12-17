@@ -459,8 +459,8 @@ function dayExists(fields: RegExpExecArray): boolean {
 // 24 is only the end of a day: 24:00, 24:00:00 or 24:00:00.000
 const endsDay = (fields: RegExpExecArray): boolean =>
   // The check made true, or its "24" made empty, is equivalent in V8, which refuses every hour-24 text the check
-  // refuses (24:30, 24:00:01, 24:00:00.0001 are NaN; MEASURED 2026-12-17); LOCAL-16's browser test runs those texts in
-  // Firefox and WebKit
+  // refuses (24:30, 24:00:01, 24:00:00.0001 are NaN; MEASURED 2026-12-17). Whether Firefox or WebKit read any of them
+  // since the space became a T (d76d6bfa) is not measured: the check stays for them. Made false, vitest kills it
   // Stryker disable next-line ConditionalExpression,StringLiteral: see above
   fields[4] !== "24" ||
   // Without `^` equivalent: the one point follows the first four digits, so a match starts at 0. Without `$`
