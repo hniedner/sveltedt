@@ -77,14 +77,16 @@ export function createConnection<Row = unknown>(
           request: toParams(request, options.form === "dotted"),
           signal,
         });
-  // Set by the unmount: after it nothing is left to show an answer, so no request is sent (CONN-51)
-  let gone = false;
-  // A refused intent is reported while mounted; after unmount nothing is left to tell (CONN-51)
+  // Requests are sent only while mounted: before mount (in the script, or during a server render) the mount sends the
+  // query, and after unmount nothing is left to show an answer (CONN-51)
+  let mounted = false;
+  // A refused intent is reported as a refused write is: at mount when refused before it, at once while mounted, and
+  // not after unmount, when nothing is left to tell (CONN-51, CONN-53)
   const decline = (error: Error): void => {
-    if (!gone) options.onerror(error);
+    refuse(error);
   };
   const load = (): void => {
-    if (!gone) loadNow();
+    if (mounted) loadNow();
   };
   function loadNow(): void {
     const refused = refusalOf(options.columns, query);
@@ -136,8 +138,9 @@ export function createConnection<Row = unknown>(
   // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it
   function apply(intent: QueryIntent): void {
     const next = nextQuery(query, intent);
-    // An intent that changes no field keeps the object, so a reader of `query` sees no change (CONN-46)
-    if (!unchanged(next)) query = next;
+    // An intent that changes no field keeps the object, so a reader of `query` sees no change (CONN-46). While not
+    // mounted it is a write: it sets the query, and before mount drops a given first page it differs from (CONN-51)
+    if (!unchanged(next)) (mounted ? set : write)(next);
     load();
   }
   // A page or size the pager's numbers do not allow is refused before the query changes (CONN-53): written first, the
@@ -255,6 +258,7 @@ export function createConnection<Row = unknown>(
     unreported.push(error);
   };
   onMount(() => {
+    mounted = true;
     write = submit;
     refuse = (error) => options.onerror(error);
     for (const error of unreported) options.onerror(error);
@@ -267,7 +271,7 @@ export function createConnection<Row = unknown>(
       // After unmount a write only sets the query, and a refused one changes nothing
       write = set;
       refuse = () => {};
-      gone = true;
+      mounted = false;
       controller?.abort();
     };
   });

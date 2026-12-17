@@ -87,8 +87,9 @@ table cannot show makes it show its invalid-input alert, and your backend checks
 Before mount (in the component's script, or during a server render) a write only sets the query: the mount sends
 it, or reports its refusal then, so a server render never calls `onerror`. A different query written then drops a
 given `answer`, which no longer answers it: the table starts loading and the mount sends the query (an `answer`
-that could not be read is still reported at mount). After unmount a write only sets the query, a refused one
-changes nothing, and `reload()`, `table.onretry` and every intent send nothing and call no `onerror`. A query known
+that could not be read is still reported at mount). An intent then is a write of the query it gives, and
+`reload()` and `table.onretry` send nothing. After unmount a write only sets the query, a refused one changes
+nothing, and `reload()`, `table.onretry` and every intent send nothing and call no `onerror`. A query known
 only in the browser (saved in `localStorage`) is written in an `$effect`, so the server's HTML and the hydrated
 page agree, and that write, after the mount's own request, aborts it and sends the query written. A write never
 makes an `$effect` depend on the helper's state; read `query` inside `untrack` when the effect spreads it, or the
