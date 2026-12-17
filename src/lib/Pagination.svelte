@@ -19,10 +19,31 @@ The pager. Its props are {@link PaginationProps}.
   $effect(() => {
     if (fault !== null) console.error(faultLine(fault));
   });
-  const state = $derived(pagerState(props.offset, props.limit, props.total));
-  const items = $derived(pageNumbers(state.page - 1, state.pages));
+  const place = $derived(pagerState(props.offset, props.limit, props.total));
+  const items = $derived(pageNumbers(place.page - 1, place.pages));
   const sizes = $derived(props.sizes ?? []);
   const info = $derived(infoLine(words, props));
+
+  // Focus inside the pager when the next props are about to change it, and the pager's element: a page number the next
+  // props remove while it has focus drops focus to the page body, so focus goes to the button of the page the pager
+  // stands on, the last page's when none is current (PAGE-45, PRD-A3)
+  let pagerNav = $state<HTMLElement>();
+  let held = false;
+  $effect.pre(() => {
+    void items;
+    held = pagerNav?.contains(document.activeElement) ?? false;
+  });
+  $effect(() => {
+    void items;
+    // Used once: a later run (a change of the words) must not take back focus the user has moved on
+    const was = held;
+    held = false;
+    if (!was || !pagerNav || pagerNav.contains(document.activeElement)) return;
+    const label = words.pageLabel(place.page);
+    [...pagerNav.querySelectorAll("button")]
+      .find((button) => button.getAttribute("aria-label") === label)
+      ?.focus({ preventScroll: true });
+  });
 
   // A pressed button takes focus, without scrolling, also where a click does not give it (A11Y-19, A11Y-17), before the
   // callback so an application that moves focus itself keeps its choice. A step that cannot move stays a focusable
@@ -36,7 +57,7 @@ The pager. Its props are {@link PaginationProps}.
 {#if fault !== null}
   <div role="alert">{words.invalidInput}</div>
 {:else}
-  <nav class="sdt-pager" aria-label={props.label}>
+  <nav class="sdt-pager" aria-label={props.label} bind:this={pagerNav}>
     <!-- The select is PageSize's (PRD-B9), which renders nothing for no sizes; validatePager has checked its props,
          so it shows no alert of its own. `onsize` is given whenever sizes is not empty (sizeHandlerMissing); were it
          ever not, PageSize's own check would show its alert, not a select that does nothing -->
@@ -51,8 +72,8 @@ The pager. Its props are {@link PaginationProps}.
       class="sdt-button"
       type="button"
       aria-label={words.firstPage}
-      aria-disabled={!state.canPrevious}
-      onclick={(event) => step(event, state.canPrevious, 0)}
+      aria-disabled={!place.canPrevious}
+      onclick={(event) => step(event, place.canPrevious, 0)}
     >
       <span aria-hidden="true">«</span>
     </button>
@@ -60,8 +81,8 @@ The pager. Its props are {@link PaginationProps}.
       class="sdt-button"
       type="button"
       aria-label={words.previousPage}
-      aria-disabled={!state.canPrevious}
-      onclick={(event) => step(event, state.canPrevious, state.previous)}
+      aria-disabled={!place.canPrevious}
+      onclick={(event) => step(event, place.canPrevious, place.previous)}
     >
       <span aria-hidden="true">‹</span>
     </button>
@@ -72,7 +93,7 @@ The pager. Its props are {@link PaginationProps}.
           class="sdt-button"
           type="button"
           aria-label={words.pageLabel(item + 1)}
-          aria-current={item + 1 === state.current ? "page" : undefined}
+          aria-current={item + 1 === place.current ? "page" : undefined}
           onclick={(event) =>
             step(
               event,
@@ -90,8 +111,8 @@ The pager. Its props are {@link PaginationProps}.
       class="sdt-button"
       type="button"
       aria-label={words.nextPage}
-      aria-disabled={!state.canNext}
-      onclick={(event) => step(event, state.canNext, state.next)}
+      aria-disabled={!place.canNext}
+      onclick={(event) => step(event, place.canNext, place.next)}
     >
       <span aria-hidden="true">›</span>
     </button>
@@ -99,8 +120,8 @@ The pager. Its props are {@link PaginationProps}.
       class="sdt-button"
       type="button"
       aria-label={words.lastPage}
-      aria-disabled={!state.canNext}
-      onclick={(event) => step(event, state.canNext, state.last)}
+      aria-disabled={!place.canNext}
+      onclick={(event) => step(event, place.canNext, place.last)}
     >
       <span aria-hidden="true">»</span>
     </button>

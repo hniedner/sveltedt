@@ -2838,6 +2838,23 @@ same page number.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3, PRD-B9.
 
+**PAGE-45** When the next props remove the page number button that has focus, focus MUST go to the button of the
+current page, or, with no current page (PAGE-25), to the button of the last page, and MUST NOT fall to the page body.
+- Examples (the test runs every row; `limit 10`; `offset 180, total 200`; focus "Page 20" and press Enter, which emits
+  190; then the consumer passes the props below):
+
+  | Next props | "Page 20" | Focus |
+  |---|---|---|
+  | `offset 190, total 150` (rows deleted: PAGE-25's places, no current page) | gone | "Page 15" |
+  | `offset 140, total 150` (the consumer answers with the last page) | gone | "Page 15", the current page |
+
+  A pager inside a shadow root is outside this: there `document.activeElement` is the host, so the pager does not see
+  its focus leave. Focus the user has moved out of the pager since is not taken back by a later change of the words.
+- Reason: a keyboard user who pressed a page keeps a place in the pager whatever answer comes back (PRD-A3: after an
+  intent the focused element is not the page body); PAGE-06 holds the case where the page number stays.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A3, PRD-B9.
+
 **PAGE-08** With `total 0` and `offset 0` the pager MUST show exactly one page button, "Page 1", as the current page.
 - Example: `offset 0, limit 25, total 0` shows one page number button, "Page 1", with `aria-current="page"`; the
   pager's text and accessible names hold no "NaN", no "Infinity" and no "Page 0".
