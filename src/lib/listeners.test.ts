@@ -27,6 +27,10 @@ describe("FOOT-02", () => {
       );
       for (const props of footprintStates) {
         await rerender(footprintProps(props));
+        expect(
+          watch.seen(),
+          "could not check: the watch recorded no listener",
+        ).toBeGreaterThan(0);
         expect(watch.added()).toEqual([]);
       }
       unmount();
@@ -47,6 +51,10 @@ describe("FOOT-02", () => {
       const field = screen.getByRole("searchbox");
       await fireEvent.input(field, { target: { value: "beta" } });
       await fireEvent.keyDown(field, { key: "Enter" });
+      expect(
+        watch.seen(),
+        "could not check: the watch recorded no listener",
+      ).toBeGreaterThan(0);
       expect(watch.added()).toEqual([]);
       unmount();
       expect(watch.added()).toEqual([]);
@@ -70,6 +78,10 @@ describe("FOOT-02", () => {
           button.focus();
           await fireEvent.click(button);
         }
+        expect(
+          watch.seen(),
+          "could not check: the watch recorded no listener",
+        ).toBeGreaterThan(0);
         expect(watch.added()).toEqual([]);
       });
       unmount();
@@ -111,6 +123,10 @@ describe("FOOT-02", () => {
         return tick();
       };
       await toggle("open");
+      expect(
+        watch.seen(),
+        "could not check: the watch recorded no listener",
+      ).toBeGreaterThan(0);
       expect(watch.added()).toEqual([]);
       await toggle("closed");
       expect(watch.added()).toEqual([]);

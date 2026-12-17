@@ -101,6 +101,8 @@ describe("CONN-08", () => {
   ];
   it.each(rows)("sends the order of %s", (_row, columns, sort, order) => {
     const { send } = mount({ columns, query: { sort, limit: 10 } });
+    // `orderOf` reads `{}` for no request at all, so the row first needs the one request it describes
+    expect(send).toHaveBeenCalledTimes(1);
     expect(orderOf(send.mock.calls[0]?.[0]?.request)).toEqual(order);
   });
 });
