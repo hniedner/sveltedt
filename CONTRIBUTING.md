@@ -160,9 +160,8 @@ holds exactly five sections:
   - VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).
   ```
 
-  Take the run: the releasing pull request's latest Windows run when it has one (it runs on a pull request into `main`
-  or a `feat/` branch whose change touches a path in the `paths` of `.github/workflows/windows.yml`, again on each
-  push), otherwise the last run on `main` whose three `nvda` jobs passed. Replace `<id>` with that run's id. Copy from
+  Take the run: the latest Windows run whose `nvda` jobs all passed (the weekly run, or one started by hand: Actions,
+  Windows, "Run workflow"). Replace `<id>` with that run's id. Copy from
   each `nvda` job's log, which prints every test's record: `nvda` is `<Guidepup build>-<NVDA version>`, and the line
   takes the NVDA version after the hyphen; `browser`, `windows` and `image` as they are. `rows not run` names every row
   the [task script](docs/screen-reader-tasks.md) marks `not run: #N`, with its issue, in the table's order, and is left
@@ -224,11 +223,9 @@ pull request that changes how a gallery example or the table looks redoes them: 
    (Actions, Tag, "Run workflow" on `main`, kind `rehearsal` or `release`). While a release run is open or an earlier
    draft release exists, it releases nothing; once that release is published, a push to `main` with the list still
    at the next version releases the rest (or start the Tag workflow by hand).
-2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it, and its readers
-   job waits until the Windows workflow's run on the tag's commit has passed its NVDA jobs for Chrome and Edge
-   (`spec/release.md`, REL-13); only then does its publish job wait in the `npm` environment for the owner's approval.
-   A failed NVDA job is re-run in that Windows run, then the readers job; one that no re-run can pass makes a release
-   run that failed for good (below).
+2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; then its publish
+   job waits in the `npm` environment for the owner's approval. It does not wait for NVDA: the Windows workflow runs
+   the NVDA jobs weekly and by hand, and they must pass before 1.0.0 (PRD-A5).
 3. The owner reviews the preview of a release (the test site built from the release candidate, with its "New in
    this release" page) only when his review could change something: a decision that is not clear-cut, a fact that
    needs him, or a tiebreak (PRD-S7); then the approval waits for his acceptance. Approve only a run on the tag the
@@ -247,7 +244,7 @@ pull request that changes how a gallery example or the table looks redoes them: 
 A declined release is **rejected** in the environment, never left waiting, and its draft is deleted
 (`gh release delete v<version>`, which keeps the tag). Its tag stays (`v*` tags can be neither moved nor deleted),
 and its changes go into the next release's notes under the next free version. A release run that failed for good
-(say, a package check finding, or NVDA failing on the tag's commit) is handled the same way: delete its draft, fix,
+(say, a package check finding) is handled the same way: delete its draft, fix,
 and the next release takes its changes. If a run stops after the tag was
 created, re-run the Tag job while `main` is still at that commit (it resumes the tag), or start the release by hand:
 `gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on

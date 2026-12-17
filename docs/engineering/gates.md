@@ -312,7 +312,6 @@ other one is `none` *(fetched, syntax)*. Jobs add only:
 | `windows.yml` jobs `site`, `nvda` and `contrast` | `contents: read` |
 | `scorecard.yml` `analysis` | `contents: read`, `security-events: write`, `id-token: write`, `issues: read`, `pull-requests: read`, `checks: read` *(fetched, scorecard)* |
 | release `build`, `site` | `contents: read` |
-| release `readers` (the NVDA jobs of the release commit, REL-13) | `actions: read` |
 | release `publish` | `id-token: write` |
 | release `finish` (the tarball on the draft release, which it publishes, after `publish`) | `contents: write` |
 | release `deploy` (the gallery to Pages) | `pages: write`, `id-token: write` |

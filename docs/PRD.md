@@ -145,6 +145,9 @@
   PRD-W2 and PRD-W5 state what the test site holds.
   Amended by the owner on 2026-12-16 (the move to standard tooling): PRD-G4 dropped; the trace check retired, so
   PRD-G3, PRD-D7, release criterion 1, section 10 and R8 no longer name it, and R17 names the checks that remain.
+  Amended by the owner on 2026-12-16 ("on the windows check I agree with your recommendation - we can always run the
+  disabled workflows before the 1.0.0 release"): PRD-A5's NVDA runs in CI run weekly and by hand, no release waits for
+  them (PRD-S7), and release criterion 5 asks that they pass before 1.0.0.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -763,19 +766,19 @@ columns match." in one inside the column chooser while its find field matches no
 
 The release gate is Playwright with axe and accessibility-tree assertions in Chromium, Firefox and WebKit. Screen
 readers are driven in CI: NVDA with Chrome and Edge, and with Firefox once it resumes (below), on a GitHub-hosted
-Windows runner (#432; one job per browser), by Guidepup, against a written task script with expected key phrases
-([docs/screen-reader-tasks.md](screen-reader-tasks.md)), kept only if three runs agree. Where a reader route proves
-reliable it replaces a hand run; where not, the release statement says which reader runs are not yet done. In one spike
-run of three jobs each, NVDA agreed word for word with no retry, with Firefox (#179, decision 009) and with Chrome and
-Edge (#430, decision 010), each after the one fix of the test its spike allowed (MEASURED); whether these routes are
+Windows runner (#432; one job per browser), weekly and by hand, by Guidepup, against a written task script with expected
+key phrases ([docs/screen-reader-tasks.md](screen-reader-tasks.md)), kept only if three runs agree. Where a reader route
+proves reliable it replaces a hand run; where not, the release statement says which reader runs are not yet done. In one
+spike run of three jobs each, NVDA agreed word for word with no retry, with Firefox (#179, decision 009) and with Chrome
+and Edge (#430, decision 010), each after the one fix of the test its spike allowed (MEASURED); whether these routes are
 reliable is decided by their CI job. NVDA with Firefox is not driven in CI from 2026-12-09 to the last milestone before
 1.0.0, by the owner's decision of that day: three different environment failures in 25 pull-request runs, none a
 SvelteDT defect (#581); it stays runnable on a workflow dispatch with `firefox`, and the release statement names its run
 as not yet done unless such a dispatch ran it. VoiceOver with WebKit on a GitHub-hosted macOS runner started in one job
 of three (#429, decision 011, MEASURED), so it is not driven in CI, and the release statement names its run as not yet
 done. No screen reader is run by hand before 1.0; hand runs, with NVDA and with VoiceOver in Safari, come after the 1.0
-release. Versions are recorded per release; records live in the repo. A blocker is a task that cannot be done or an AA
-failure.
+release. No release waits for the NVDA runs; they pass before 1.0.0 (release criterion 5). Versions are recorded per
+release; records live in the repo. A blocker is a task that cannot be done or an AA failure.
 
 - **Reason:** Automated accessibility checks cannot hear what is announced; CI-driven readers can, where they are
   reliable.
@@ -1049,8 +1052,8 @@ then creates the version tag `v<version>` and the GitHub release with the releas
 `main`. The publish happens in a workflow run on that version tag, never in a run on `main`, and publishes the build of
 that tag. Its publish job runs in
 the `npm` environment, which admits only `v*` tags and has the owner as required reviewer, and waits for the owner's
-approval: a minor or major release only after the PRD-A5 checks for it are green, and a release whose preview the
-owner reviews (below) only after his acceptance. Versions stay at 0.x until the owner decides on 1.0. The tool that
+approval: a release whose preview the owner reviews (below) only after his acceptance. Versions stay at 0.x until the
+owner decides on 1.0. The tool that
 computes the version is chosen by a library-first evaluation that includes the owner's existing release workflow;
 whichever it is, it runs only `npm publish` (with `--tag` for a prerelease) and moves no dist-tag. The workflow files
 reference no npm token (static check); the npm setting is recorded in the release record.
@@ -1941,7 +1944,7 @@ module runs in the browser, since Pages has no server.
    docs test; the G2 mutation run on the release commit leaves no survivor without a recorded reason.
 4. Section 4.3 holds: AX 0 serious or critical, and S1 holds on every page of the site and the consumer project, in
    Chromium, Firefox and WebKit.
-5. The CI-driven screen-reader runs of PRD-A5 are green on the release commit.
+5. The CI-driven screen-reader runs of PRD-A5 pass before 1.0.0; they run weekly and by hand.
 6. The test site and the clean-install consumer project run in CI in Chromium, Firefox and WebKit, green.
 7. Docs D1-D8 complete; 1.0 is published by the release workflow with provenance (S7), with no exception. So is
    every later release, except a break-glass publish, which is listed in the release record with its reason.
