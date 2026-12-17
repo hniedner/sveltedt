@@ -23,6 +23,10 @@ describe("PAGE-32", () => {
     try {
       const watch = watchListeners();
       const { rerender, unmount } = render(Pagination, pager);
+      expect(
+        watch.seen(),
+        "could not check: the watch recorded no listener",
+      ).toBeGreaterThan(0);
       expect(watch.added()).toEqual([]);
       await rerender(nextOffset);
       expect(watch.added()).toEqual([]);

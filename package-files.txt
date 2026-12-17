@@ -11,6 +11,8 @@ package/dist/cells.d.ts
 package/dist/cells.js
 package/dist/checks.d.ts
 package/dist/checks.js
+package/dist/column-drag.svelte.d.ts
+package/dist/column-drag.svelte.js
 package/dist/columns.d.ts
 package/dist/columns.js
 package/dist/connection/answer.d.ts

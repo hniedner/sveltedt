@@ -476,8 +476,10 @@ export interface DataTableProps<Row> {
   onfilters?: (next: Readonly<Record<string, DataTableFilterState>>) => void;
   /**
    * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
-   * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about the sort, filter,
-   * search, column state, selection or class props.
+   * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about a prop checked
+   * after the columns: the status, the rows, their ids or `pageInfo`, or the sort, filters, search, search delay,
+   * maximum length, column state, selection, details, classes, alignment, footer, density, variants or sticky
+   * offset.
    */
   onreset?: () => void;
   /**
@@ -724,10 +726,11 @@ export interface DataTableQuery {
 /**
  * The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
  * for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and
- * `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four, the local
- * data source's `status`, `busy` and `searchDelay`). Spread the set onto the table (`{...source.table}`), or pass each
- * to the table's prop of the same name, beside the application's own (columns, caption and the rest). Write the spread
- * first: a prop after it overrides the set's value, and the spread overrides a prop before it.
+ * `searchDelay`, which a helper adds as fits its source (the connection helper's `table` adds the first four and
+ * `pageInfo`, the local data source's `status`, `busy`, `searchDelay` and `pageInfo`). Spread the set onto the table
+ * (`{...source.table}`), or pass each to the table's prop of the same name, beside the application's own (columns,
+ * caption and the rest). Write the spread first: a prop after it overrides the set's value, and the spread overrides
+ * a prop before it.
  */
 export interface DataTableQueryProps<Row> extends Readonly<
   Required<
