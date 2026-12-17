@@ -27,9 +27,7 @@
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
     "could not check", which blocks like a finding (PRD rule 4.0).
-  - **review**: held by the review of each change to the files the statement names; no gate step proves it, so the
-    trace lists it as held by review, which blocks nothing, and a marker that names it fails (gates.md G6, method
-    section 2 step 7).
+  - **review**: held by the review of each change to the files the statement names; no gate step proves it.
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
 - **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `branded`, `webkit-macos`,

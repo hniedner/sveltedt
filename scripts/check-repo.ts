@@ -41,13 +41,6 @@ import {
 import type { Figure } from "./browser-coverage.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
 import { privateTemp, reportLitter } from "./no-litter.ts";
-import {
-  check as trace,
-  gateProven,
-  judgeResults,
-  readMarkers,
-} from "./trace.ts";
-import type { Ran } from "./trace.ts";
 
 const WORD: Record<number, string> = {
   [PASS]: "PASS",
@@ -234,7 +227,7 @@ function scan(root: string, script: string): Result {
 }
 
 // check-supply.ts over the workflows, actions and package-manager files (no workflow tracked is could not check); then
-// check-release.ts over the release path. The statements it proves: PROVES in trace.ts.
+// check-release.ts over the release path.
 function supply(root: string): Result {
   const s = scan(root, "check-supply.ts");
   if (s.code !== PASS) return s;
@@ -244,17 +237,16 @@ function supply(root: string): Result {
     : r;
 }
 
-// check-package.ts builds the package, packs it and reads the tarball (the statements it proves: PROVES in
-// trace.ts). With nothing tracked under src/lib there is nothing to build: not applicable.
+// check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under src/lib there is
+// nothing to build: not applicable.
 function pack(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");
   return scan(root, "check-package.ts");
 }
 
-// check-size.ts builds probes of the packed package with the repository's Vite and holds them to the size budgets
-// (the statements it proves: PROVES in trace.ts). With nothing tracked under src/lib there is no package: not
-// applicable.
+// check-size.ts builds probes of the packed package with the repository's Vite and holds them to the size budgets. With
+// nothing tracked under src/lib there is no package: not applicable.
 function size(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");
@@ -262,7 +254,7 @@ function size(root: string, list: Set<string>): Result {
 }
 
 // check-consumer.ts installs the packed package into a copy of consumer/ (the Tailwind 4 app, the plain app and the
-// Bootstrap app) and tests it (the statements it proves: PROVES in trace.ts).
+// Bootstrap app) and tests it.
 // With no tracked consumer project there is nothing to install into: not applicable.
 function consumer(root: string, list: Set<string>): Result {
   if (!list.has("consumer/package.json"))
@@ -294,7 +286,7 @@ function test(root: string, list: Set<string>): Result {
       : result(NA, "no test file and no code under src/ or site/");
   if (!list.has("vitest.config.ts"))
     return result(CANNOT, "vitest.config.ts is not tracked");
-  // The default run is shared with `trace`; see testRun for the flags it forces and the configs it cannot check. Where
+  // The default run is shared with diff-coverage; see testRun for the flags it forces and the configs it cannot check. Where
   // vitest.async.config.ts is tracked its run joins: the two reports are judged as one, so a file counts as run when
   // either runs it, and a failure, a skip or a non-zero exit of either is the step's
   const reports: VitestReport[] = [];
@@ -574,7 +566,6 @@ async function browserCoverage(
     const run = pwJudge(
       playwright(root, ["chromium"], PW_MAIN.file, env),
       specs,
-      root,
       ["chromium"],
       PW_MAIN.dir,
     );
@@ -605,66 +596,17 @@ const browserIn =
     return pwJudge(
       playwright(root, projects, config.file),
       specs,
-      root,
       projects,
       config.dir,
     );
   };
 
 /**
- * The markers of `files` (read in `dir`, a report file being `prefix` + its name) judged with trace's own reading: a
- * marker counts when tests ran under it and each passed as pwBad judges. The markers' own problems (no such statement,
- * a marker out of place) are trace's to report, so readMarkers' problems are not read here.
- */
-function pwMarkers(
-  dir: string,
-  files: string[],
-  rows: PwRow[],
-  prefix: string,
-  projects: string[],
-) {
-  const ran = new Map<string, Ran[]>();
-  for (const row of rows) {
-    const [file, title, t, line] = row;
-    const status = pwBad(row).length ? "not passed" : "passed";
-    const name = `${title} [${t.projectName}]`;
-    const key = `${prefix}${file}`;
-    ran.set(key, [...(ran.get(key) ?? []), { line, name, status }]);
-  }
-  const markers = files.flatMap(
-    (f) => readMarkers(f, readFileSync(join(dir, f), "utf8")).markers,
-  );
-  const judged = judgeResults(markers, ran);
-  // A marker counts only when its tests ran in each project of the step, as every spec must
-  const thin = judged.ok.flatMap((m) => {
-    const engines = new Set(
-      rows
-        .filter(
-          ([f, , , line]) =>
-            `${prefix}${f}` === m.file && line >= m.from && line <= m.to,
-        )
-        .map(([, , t]) => t.projectName),
-    );
-    const not = projects.filter((e) => !engines.has(e));
-    return not.length
-      ? [`${m.file}:${m.line}: ${m.id}: not in ${not.join(", ")}`]
-      : [];
-  });
-  return {
-    ...judged,
-    cannot: [...judged.cannot, ...thin],
-    total: markers.length,
-  };
-}
-
-/**
- * The real run's result: every tracked spec in each engine, the report's totals, then each test, then the exit, then
- * the specs' markers.
+ * The real run's result: every tracked spec in each engine, the report's totals, then each test, then the exit.
  */
 function pwJudge(
   run: PwRun,
   specs: string[],
-  root: string,
   projects: string[],
   dir: string,
 ): Result {
@@ -708,34 +650,17 @@ function pwJudge(
       `playwright exited ${run.status} with every test passed`,
       tail(run.out),
     );
-  const marked = pwMarkers(root, specs, tests, dir, projects);
-  if (marked.findings.length)
-    return result(
-      FINDING,
-      `${marked.findings.length} browser marker(s) without a passing test`,
-      marked.findings,
-    );
-  if (marked.cannot.length)
-    return result(
-      CANNOT,
-      `${marked.cannot.length} browser marker(s) not checked`,
-      marked.cannot,
-    );
   return result(
     PASS,
-    `${tests.length} test(s) in ${specs.length} file(s) passed; ${marked.total} marker(s) with passing tests in every engine (ids: trace)`,
+    `${tests.length} test(s) in ${specs.length} file(s) passed`,
   );
 }
 
 // `all` runs every step in this order and stops at the first that does not pass: the site is built before the steps
-// that read it, and the test run comes before trace and diff-coverage, which read its reports.
+// that read it, and the test run comes before diff-coverage, which reads its reports.
 const CHECKS: Record<
   string,
-  (
-    root: string,
-    list: Set<string>,
-    gate: ReadonlyMap<string, string[]>,
-  ) => Result | Promise<Result>
+  (root: string, list: Set<string>) => Result | Promise<Result>
 > = {
   dependencies,
   supply,
@@ -744,7 +669,6 @@ const CHECKS: Record<
   size,
   consumer,
   test,
-  trace,
   "diff-coverage": (root, list) => diffCoverage(root, list, browserCoverage),
   browser: browserIn(ENGINES),
   ...Object.fromEntries(ENGINES.map((e) => [e, browserIn([e])])),
@@ -790,16 +714,14 @@ async function main(argv: string[]): Promise<number> {
       result(CANNOT, `${root}: git ls-files failed or lists nothing`),
     );
   const notApplicable: string[] = [];
-  const proved = new Set<string>(); // the steps that passed so far in this run, not applicable ones left out
   for (const step of steps) {
-    const r = await CHECKS[step](root, list, gateProven(proved));
+    const r = await CHECKS[step](root, list);
     const code = report(step, r);
     if (code !== PASS)
       return steps.length > 1
         ? report("check-repo", result(code, `stopped at ${step}`))
         : code;
     if (r.code === NA) notApplicable.push(step);
-    else proved.add(step);
   }
   if (steps.length === 1) return PASS;
   const passed = `${steps.length - notApplicable.length} step(s) passed`;

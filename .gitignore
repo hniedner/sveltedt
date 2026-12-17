@@ -1,5 +1,5 @@
 /tmp/
-# What the gate steps write: the test run's, the trace's and the mutation run's reports
+# What the gate steps write: the test run's and the mutation run's reports
 /reports/
 /coverage/
 # Every node_modules: the install and the site's workspace link

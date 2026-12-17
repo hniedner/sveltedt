@@ -21,7 +21,7 @@ const all = [
   .map((m) => m[1])
   .filter((s) => s !== "check-repo");
 const ALL =
-  "dependencies supply site package size consumer test trace diff-coverage browser".split(
+  "dependencies supply site package size consumer test diff-coverage browser".split(
     " ",
   );
 const { scripts } = JSON.parse(read("package.json")) as {
@@ -124,7 +124,7 @@ test("GATE-12: CONTRIBUTING.md names every step of all in a list item of its own
   const guide = read("CONTRIBUTING.md");
   assert.deepEqual(unnamed(guide), []);
   assert.deepEqual(
-    unnamed(guide.replace(/^([ \t]*)- \*\*trace:\*\*/m, "$1- trace:")),
-    ["trace"],
+    unnamed(guide.replace(/^([ \t]*)- \*\*test:\*\*/m, "$1- test:")),
+    ["test"],
   );
 });

@@ -20,9 +20,6 @@ Planned, in this order:
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
   and the answers it reads.
-- **The stylesheet's rule-by-rule proof** (PRD-G4): each rule of the stylesheet names, in a comment, the statement
-  whose test proves it, but since the tooling cut-back of 2026-12-16 no check reads those comments, and the
-  rule-deletion probe was never built; whether the requirement stays is open.
 
 After the 1.0 release (placed there in [#611]):
 

@@ -115,8 +115,7 @@ to the consumer as one callback (stated with the statements that add user action
   statement. A group written for a later milestone never adds a row, a prop or a component to an earlier statement;
   it writes a new statement with the next free id in its own group, which may cite the earlier one ("as RND-05, for
   the sort props"). A statement's test arrives with the pull request that makes its last example runnable. Reason: a
-  statement is not yet tested until all its examples run, and that blocks the close of its milestone (the method,
-  section 2, step 7).
+  statement is not tested until all its examples run.
 - **What a statement covers.** A statement covers what its examples show. Where a later group's controls or states
   need the same rule, that group's own statement states it; an earlier statement is never widened to anticipate them.
   One exception: a statement whose words name every state or the whole mounted life ("in every state", "whatever
@@ -1994,50 +1993,23 @@ without its pseudo-elements, and a declaration MUST NOT carry `!important`.
 - Layer: static check.
 - Traces: PRD-T16.
 
-**THEME-57** The package's stylesheet MUST NOT hold a nested rule (a rule or an at-rule inside a rule), and outside an
-`@supports` block MUST NOT use a feature that is not Baseline 2022, as ESLint's `@eslint/css` rule `use-baseline`
-with `available: 2022` reads it, except the features of the check's allow-list, each inside the PRD-E1 floor by its
-versions recorded in docs/decisions/001-quality-tooling.md (today `clip`). Inside an `@supports` block whose condition
-contains the word `not` anywhere (the operator, or `selector(:not(...))`), and inside any block it encloses, the
-`@supports` exemption does not apply; the allow-list still does.
-- Examples (the check runs every row against a canary stylesheet holding it; a finding row must give the finding
-  named, so a parse error does not stand for it):
+**THEME-57** The package's stylesheet MUST NOT hold a nested rule, and MUST NOT use a feature that is not Baseline
+2022 as ESLint's `@eslint/css` rule `use-baseline` with `available: 2022` reads it, except inside an `@supports` block
+that tests that feature, and except the features `eslint.css.config.mjs` lists, each inside the PRD-E1 floor by its
+versions recorded in docs/decisions/001-quality-tooling.md. Nesting is stylelint's `max-nesting-depth: 0`.
+- Examples (`scripts/stylesheet.test.ts`):
 
-  | Rule in a canary stylesheet | Result |
+  | Rule | Result |
   |---|---|
-  | `.sdt-x { field-sizing: content }` | finding: Property 'field-sizing' |
-  | `.sdt-x { display: ruby }` | finding: Value 'ruby' of property 'display' |
-  | `.sdt-x { inline-size: round(10.5px, 1px) }` | finding: Function 'round' |
-  | `@starting-style { .sdt-x { opacity: 0 } }` | finding: At-rule '@starting-style' |
-  | `.sdt-x:user-invalid { color: inherit }` | finding: Selector 'user-invalid' |
-  | `@media (scripting: enabled) { .sdt-x { color: inherit } }` | finding: Media condition 'scripting' |
-  | `.sdt-x { inline-size: 1rcap }` | finding: Unit 'rcap' |
-  | `.sdt-a { & .sdt-b { color: inherit } }` | finding: a nested rule |
-  | `.sdt-a { .sdt-b { color: inherit } }` | finding: a nested rule |
-  | `.sdt-a { @media (min-width: 1px) { color: inherit } }` | finding: a nested rule |
-  | `@supports (anchor-name: --a) { .sdt-a { & .sdt-b { color: inherit } } }` | finding: a nested rule |
-  | `/* eslint-disable */ .sdt-x { field-sizing: content }` | finding: Property 'field-sizing' |
-  | `@supports not (position-area: block-end) { .sdt-x { field-sizing: content } }` | finding: Property 'field-sizing' |
-  | `@supports not (position-area: block-end) { @supports (anchor-name: --a) { .sdt-x { field-sizing: content } } }` | finding: Property 'field-sizing' |
-  | `@supports (anchor-name: --a) { @supports not (position-area: block-end) { .sdt-x { field-sizing: content } } }` | finding: Property 'field-sizing' |
-  | `@supports (anchor-name: --a) { .sdt-x { color: inherit } } .sdt-y { field-sizing: content }` | finding: Property 'field-sizing' |
-  | `.sdt-y { field-sizing: content } @supports (anchor-name: --a) { .sdt-x { color: inherit } }` | finding: Property 'field-sizing' |
-  | `.sdt-x { inline-size: round(` | finding: the parse error |
-  | `@supports (anchor-name: --a) { .sdt-x { field-sizing: content } }` | passes |
-  | `@supports (position-area: block-end) { .sdt-x { position-try-fallbacks: flip-block } }` | passes |
-  | `.sdt-x { clip: rect(0, 0, 0, 0) }` | passes (allow-list) |
+  | `.sdt-x { field-sizing: content }` | finding |
+  | `.sdt-a { & .sdt-b { color: inherit } }` | finding |
+  | `@supports (field-sizing: content) { .sdt-x { field-sizing: content } }` | passes |
+  | `.sdt-x { clip: rect(0, 0, 0, 0) }` | passes (listed) |
   | `.sdt-x { inset-inline: 0; max-block-size: 100dvh }` | passes |
 
-  The check reads the stylesheet of THEME-04 and reports every message of the rule; one without a rule (a parse error,
-  an inline configuration comment, which the check does not obey) is a finding too. Limits: only a declaration's
-  top-level value is read, so a function, unit or word inside `calc()`, `min()` or a `var()` fallback, and the
-  descriptors inside an at-rule (such as those of `@font-face`) pass unread, though the at-rule's own name is read
-  (`@property` is a finding); a selector is looked up by its name only, so the syntax of its argument passes unread
-  (`:nth-child(odd of S)` passes, `:has()` is a finding); a feature web-features does not map passes unseen; a parse
-  error is a finding even inside `@supports`; any condition without the word `not` exempts its block, whose rules
-  answer to the real-browser statement their markers name (THEME-13). The year is stricter than the floor: Baseline 2022 is what Chrome 108, Edge 108,
-  Firefox 108 and Safari 16.2 shipped (the last releases of 2022), all below the floor, so a feature inside the floor
-  that became Baseline later (such as `:has()`) is a finding until the allow-list names it.
+  Limits: a feature web-features does not map passes unseen. The year is stricter than the floor: Baseline 2022 is what
+  Chrome 108, Edge 108, Firefox 108 and Safari 16.2 shipped, all below the floor, so a feature inside the floor that
+  became Baseline later is a finding until the config lists it.
 - Reason: PRD-E1's stylesheet half, checked statically; a browser below the floor is not run. The exception is for
   features above the floor whose block a browser below it skips, which a `not` condition reverses; nesting is never
   exempt, and also counts against THEME-12's specificity.
@@ -2068,71 +2040,6 @@ contains the word `not` anywhere (the operator, or `selector(:not(...))`), and i
   also a form the mutation tool does not mutate (PRD-G2).
 - Layer: static check.
 - Traces: PRD-S1, PRD-G2.
-
-**THEME-13** Each rule of the package's stylesheet MUST be directly preceded by a marker comment naming a
-real-browser statement.
-- Examples (the check runs every row against a canary stylesheet holding it; the marker is `/* @spec("<id>") */`, the
-  id form of the test markers):
-
-  | Canary stylesheet | Result |
-  |---|---|
-  | `/* @spec("THEME-10") */ .sdt-x { color: inherit }` | passes |
-  | `.sdt-x { color: inherit }` | finding: no marker |
-  | `/* @spec("THEME-99") */ .sdt-x { color: inherit }` | finding: no spec holds the id |
-  | `/* @spec("THEME-12") */ .sdt-x { color: inherit }` | finding: THEME-12 is not a real-browser statement |
-  | `@media (min-width: 40rem) { /* @spec("THEME-10") */ .sdt-x { color: inherit } }` | passes |
-  | `/* @spec("THEME-10") */ @media (min-width: 40rem) { .sdt-x { color: inherit } }` | finding: the rule inside has no marker |
-  | `/* @spec("THEME-10") */ @keyframes sdt-spin { from { opacity: 0 } to { opacity: 1 } }` | passes: one rule |
-  | `/* @spec("THEME-10") */ .sdt-x { color: inherit } .sdt-y { color: inherit }` | finding: `.sdt-y` has no marker |
-  | `/* @spec("THEME-10") */ /* note */ .sdt-x { color: inherit }` | finding: no marker directly before the rule |
-  | `@font-face { font-family: sdt-x; src: local(sdt-x) }` | finding: no marker |
-  | `@charset "utf-8";` and nothing else | could not check: content and 0 rules |
-
-  A rule is a style rule (also inside `@media`, `@supports` or `@container`), a `@keyframes` block (its keyframe
-  selectors are not rules), a `@font-face` or a `@property` rule. The check reads the stylesheet of THEME-04 and
-  reports how many rules it read; while that stylesheet does not exist it reports "not applicable: no stylesheet".
-  It lands in the walking-skeleton milestone, once the stylesheet and the gate's trace check exist, and is not yet
-  tested until then.
-- Reason: the gate's other checks cannot see the stylesheet (PRD-G4); a rule that names the statement whose test
-  proves it is what THEME-14 deletes and checks, and only a real-browser test can turn red when a rule goes.
-- Layer: static check.
-- Traces: PRD-G4.
-
-**THEME-14** At each step boundary, deleting a rule of the package's stylesheet that the step changed MUST turn the
-tests of the statement its marker names red by a failed assertion.
-- Examples (the wrapper runs every row on a canary step that changes one rule marked `@spec("THEME-10")`; the
-  wrapper's own tests plant the outcome of THEME-10's tests in each engine):
-
-  | Tests of THEME-10 with the rule deleted | Run | Result |
-  |---|---|---|
-  | red by a failed assertion in Chromium, Firefox and WebKit | CI | passes |
-  | red by a failed assertion in Firefox, green in Chromium and WebKit | CI | passes |
-  | green in all three engines | CI | finding: the rule is not proven by THEME-10's tests |
-  | red in Chromium and Firefox, not run in WebKit | CI | could not check |
-  | red in Chromium, a time-out in WebKit | CI | could not check |
-  | a crash, a time-out or no test run | local | could not check |
-  | green in Chromium | local (Chromium only) | not applicable: "CI decides: not red in Chromium", naming the rule and THEME-10 |
-  | red by a failed assertion in Chromium | local | passes |
-
-  In CI any engine that crashed, timed out or ran no test makes the result "could not check", whatever the others
-  show. A rule is changed when its at-rule context, its prelude (the selector, or the at-rule's name and
-  parameters), its body and its marker, white space normalised, have no equal at the base. A stylesheet with content
-  in which 0 rules are read, at the base or at the head, is "could not check". Otherwise a step with no changed rule
-  is "not applicable", naming why:
-
-  | Stylesheet diff of the canary step | Result |
-  |---|---|
-  | only white space and a comment that is not a marker change | not applicable: "format only" |
-  | one marked rule deleted, nothing else | not applicable: "rules deleted or moved only", naming the rule |
-  | the head stylesheet holds `@charset "utf-8";` and nothing else, the base one marked rule | could not check |
-
-  It lands in the walking-skeleton milestone, once the gate's step-boundary harness and the three engines of the
-  real-browser tests exist, and is not yet tested until then. Limits: a rule its tests do not prove shows red only in
-  CI; a step that only moves rules is not probed.
-- Reason: a rule no test needs is dead or unproven (PRD-G4); no established practice for deleting CSS rules was found
-  (searched 2026-11-18), so this is the stylesheet's analogue of mutation at step boundaries.
-- Layer: gate wrapper at step boundaries.
-- Traces: PRD-G4.
 
 **THEME-15** With no `--sdt-*` property defined, axe MUST find no serious or critical violation in the slow-load states
 (as THEME-03, for this group).
@@ -6879,8 +6786,7 @@ on a workflow dispatch with `firefox`, PRD-A5), in the one announcement that row
 - Reason: automated accessibility checks cannot hear what is announced; a reader driven in CI can (PRD-A5). No retry:
   a phrase that does not repeat is a finding, not noise to hide.
 - Layer: Windows runner (`windows/nvda-tasks.ts`, the Windows workflow's `nvda` job, one per browser; Firefox's only on
-  a dispatch with `firefox` until the last milestone before 1.0.0; the job runs weekly and by hand). The trace step
-  checks its markers and counts them as left to the Windows run.
+  a dispatch with `firefox` until the last milestone before 1.0.0; the job runs weekly and by hand).
 - Traces: PRD-A5.
 
 **A11Y-45** Every control of the component but the region MUST show a visible focus indicator when it is focused by

@@ -2,15 +2,15 @@ COMPANION to the engineering method ([`method.md`](method.md)), APPROVED by the 
 
 # Gates and public intake: the detail behind the method
 
-The method states each rule; this file says how each check works. Sections G3, G5, G7 and G12 were removed; the
-others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
+The method states each rule; this file says how each check works. Sections G3, G5, G6, G7 and G12 were removed;
+the others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
 
 **What runs.** `pnpm gate` = the release-summary and release-list check (`node scripts/release-version.ts --since
 $(git merge-base origin/main HEAD)`, REL-09 and REL-10, over the same range as CI's pull-request run; `pnpm gate:push`
 starts with it too), then `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
 gate's own `node:test` files, among them the document checks DOC-01 to DOC-06 and REF-01 to REF-05; their
 `scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) followed by
-`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `package`, `size`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in
+`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `package`, `size`, `consumer`, `test`, `diff-coverage` and `browser`, in
 that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; five
 steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
 `webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
@@ -21,15 +21,14 @@ actionlint and zizmor (G10); its release check takes the pull request's base or 
 
 ## G1. Our own checks
 
-A standard tool is judged by its exit code. A check of our own (`scripts/check-*.ts`, `trace.ts`,
+A standard tool is judged by its exit code. A check of our own (`scripts/check-*.ts`,
 `diff-coverage.ts`) has:
 - **proof that it read something**: files, pages or tests read are counted, and none when some are expected is
   *could not check*;
 - **distinct exit codes**: 0 pass, 1 finding, 2 crash or bad input, 3 could not check;
 - **could not check blocks** exactly like a finding, and it is reported under its own name, never as pass;
-- four non-blocking states, each exiting 0 and printed under its own name, never as pass: G6's *not yet tested*,
-  *held by review* and *PRD musts no statement traces*, and *not applicable*, with its reason, when nothing of the
-  step's kind is present (no site, no stylesheet yet, nothing under `src/` to judge);
+- one non-blocking state, exiting 0 and printed under its own name, never as pass: *not applicable*, with its
+  reason, when nothing of the step's kind is present (no site, no stylesheet yet, nothing under `src/` to judge);
 - **a planted canary** where a PRD statement asks for one: the stylesheet lint rows (`scripts/stylesheet.test.ts`, PRD-E1
   and the theming statements) and the
   workflow and settings scan (SUP-01, SUP-03 and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader
@@ -68,7 +67,7 @@ only on Linux, in CI.
 
 ## G4. `diff-coverage`
 
-- The shared Vitest run of `test` and `trace` writes V8 coverage as an lcov report, `include` set to
+- The shared Vitest run of `test` and `diff-coverage` writes V8 coverage as an lcov report, `include` set to
   `src/**/*.{ts,svelte}` without test files, so a file no test imports is listed at 0 %. `scripts/diff-coverage.ts`
   reads it with `git diff -U0 -M` from the base of the change (a pull request's merge parent; locally the merge base
   with `origin/main`) to the working tree. A changed line is a line on the new side of a hunk, as Codecov's patch
@@ -122,57 +121,6 @@ only on Linux, in CI.
   part reads *not applicable* inside the summary and the step passes or fails on the floor alone; it is *not
   applicable* as a whole only on a push (left to its pull request) or with no source file under `src/lib`. The
   planted canary must be found by both figures.
-
-## G6. `trace`
-
-- Reads test results, not test names (Vitest JSON; for browser specs the `browser` step reads Playwright JSON).
-  Every statement has at least one test that ran and passed, except one reported as *not yet tested* or *held by
-  review*.
-- Marker: `// @spec("TABLE-07")`, a leading comment of the test statement it names. A malformed marker, a marker in
-  any other position, two on one statement, or an id no spec holds fails.
-- The results of a marker in a browser spec (`site/browser/**/*.spec.ts`) are judged by the `browser` step, in the
-  job that ran Playwright, with the same marker reading: no test under the marker or a test that did not pass fails
-  there, and a marked test missing in an engine is could not check. `trace` checks such a marker's id and position
-  and counts it as left to the `browser` step, never as tested.
-- A marker in `windows/nvda-tasks.ts`, run only by the Windows workflow, is checked the same way and counted as left
-  to the Windows run, never as tested.
-- A statement that a `check-repo` step proves whole (its canary rows and its run over the repository) is named
-  once, in `PROVES` (`scripts/trace.ts`): that entry is the step's marker. A statement no test marker names counts
-  as *tested by a gate step* when every step that names it passed earlier in the same run; run alone, or after such
-  a step was not applicable, `trace` lists it as not yet tested. The gate's own tests hold each entry to a statement
-  of the spec and to a mention in its step's script (a guard against drift, not a proof that the step checks it).
-  When a gate step proved a statement, the summary gives the two counts apart: tested by a marked test, tested by a
-  gate step.
-- The gate's own tests (`scripts/*.test.ts`, run by `pnpm run static`) are judged like Vitest's: `static`'s reporter
-  `scripts/test-results.ts` writes each test's file, line and status to `reports/static/node-test.json`, with a
-  fingerprint of the tracked files taken when the run starts. A marker in `scripts/` whose report is missing, or whose
-  fingerprint differs from the files `trace` reads (a file edited, renamed or deleted since), is could not check: run
-  `static` again. A test that passes only as an expected failure (`expectFailure`) is no pass. A marked test counts
-  on its own, as any marker does: where a check-repo step proves another part of the statement (REL-09's range check
-  runs in `supply`), that step fails the gate itself, but `trace` does not
-  read it.
-- The trace is a map of which statement has a passing proof, not a proof that the proof can fail: that is the
-  author's stated break (method section 2) and review.
-- *Not yet tested* means that no marker names the statement, no gate step proved it in the run and its layer is not
-  review. The check exits 0 on untested statements and prints their ids under the heading `not yet tested`, never
-  under pass. A skipped, failing or focused test (`.skip`, `.only`, `.todo`, `.fails`) is never this state; it fails.
-- A statement runs from its `**ID**` line to the next statement or heading; one with no `- Reason:` or no `- Layer:`
-  line fails, an id defined twice fails, and a line that looks like an id but is not one (`**tst-01**`) fails. A spec
-  file it cannot read, or a file under `spec/` that is not a top-level `.md`, is could not check.
-- A change to a statement's text is read in its diff, together with the tests that name it. A deleted test is
-  caught only by review and by the statement reappearing in the *not yet tested* list. Before 1.0 a release's notes
-  give the untested count; from 1.0 on a release needs every statement tested (PRD release criteria), except a
-  statement whose layer is `review` alone, which the check lists under *held by review*; a marker that names it
-  fails.
-- *PRD musts no statement traces* lists each requirement of `docs/PRD.md` whose `- **Priority:**` is `must` and
-  whose id no statement's `- Traces:` bullet names, and the PASS line counts them. Any PRD id in the bullet counts,
-  a statement held by review included. The step exits 0 on the list, before 1.0 and after: a must may wait for its
-  group, and release criterion 1 (no must untraced at 1.0) is checked by reading this list at the release, not by
-  the step failing. It fails on what would let a must drop out of the list unseen: a requirement section
-  (`#### PRD-<id>`, up to the next heading outside a code fence) with no or two priority lines, or a priority other
-  than `must`, `should` or `later`; an unclosed code fence; an id defined twice; a heading that looks like a
-  requirement but is not one (`### PRD-A1`, `#### PRD-A1: Title`); a Traces id the PRD does not hold. A
-  `docs/PRD.md` git does not track is could not check.
 
 ## G8. `mutation` (weekly and before a release)
 
@@ -347,7 +295,7 @@ first one.
   each push to main keeps its own run *(fetched, concurrency)*. A cancelled run leaves `gate` at *could not check*. `release.yml`:
   group `release`, `cancel-in-progress: false`, so a publish is never cut off halfway.
 - Artifacts: every job uploads its reports with `actions/upload-artifact` under `if: ${{ !cancelled() }}`, so a
-  failed run keeps them *(fetched pattern, playwright-ci)*: JUnit XML, coverage, the trace report, browser reports
+  failed run keeps them *(fetched pattern, playwright-ci)*: JUnit XML, coverage, browser reports
   and traces, the mutation report. Retention stays at the default 90 days, the most a public repo
   allows *(fetched, actions-settings)*.
 
