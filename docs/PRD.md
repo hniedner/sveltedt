@@ -466,9 +466,9 @@ scope): one factory, called in a component's script, given the application's `se
 map giving, per backend column index, the `data` and `name` the backend reads, optionally `searchable` and `orderable`
 (default true) and the table column id it serves, independent of display order and hiding (a sort or filter on a column
 id that no entry serves sends nothing and reaches the application through `onerror`); it sends the request in the
-bracketed form (default), the dotted form or a JSON body (the nested object a 2.x client builds, without its `fixed`
-lists, its numbers and booleans as JSON values), chosen by the application, and it sends `order[i][name]` beside
-`order[i][column]`, as a 2.x client does; it returns the table's props, the pager's props, a readable and writable
+bracketed form (default), the dotted form or a JSON body (the nested object a 2.x or 3.x client builds, without its
+`fixed` and `groups` keys, its numbers and booleans as JSON values), chosen by the application, and it sends `order[i][name]` beside
+`order[i][column]`, as a 2.x or 3.x client does; it returns the table's props, the pager's props, a readable and writable
 query, and `reload()`; the query carries the global search text (PRD-B25), sent as `search[value]`; a sort, filter or
 search change returns to the first page, a page-size change to the page that holds the first row shown (as DataTables
 does), and "Reset table" restores the initial order, clears the column filters and the search, returns to the first page

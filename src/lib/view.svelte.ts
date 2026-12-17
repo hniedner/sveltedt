@@ -1,4 +1,5 @@
 import { untrack } from "svelte";
+import { SEARCH_DELAY_MS } from "./search.svelte.js";
 
 // A focus by script on a region that is no Tab stop: tabindex -1 for that focus, gone when the region loses it, unless
 // A11Y-12 has made it a stop (0) meanwhile. Once per focus: a region that already holds -1 has its blur listener
@@ -109,7 +110,7 @@ export class TableView {
 
 // The live count's delay after a change (A11Y-05): the table's own `searchDelay` default, so an answer from a local
 // source is spoken as late as one from a server at no latency
-const SETTLE_MS = 400;
+const SETTLE_MS = SEARCH_DELAY_MS;
 
 // The live count's settle rule (A11Y-05), one per table: `quiet` empties the count. After mount, a new `asked` (the
 // query props by value and whether the table is ready, see DataTable.svelte) empties it until SETTLE_MS pass with no

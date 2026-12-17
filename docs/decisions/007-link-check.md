@@ -1,5 +1,10 @@
 # 007: The relative-link check of the docs
 
+**Superseded, 2026-12-16:** lychee (`lycheeverse/lychee-action`, offline, fragments included) replaced
+`scripts/check-links.ts` and REF-04 in CI's static job (the tooling cut-back, agreed with the reviewer). Not carried
+over: links to this repository written as `https://github.com/hniedner/sveltedt/blob/main/...` (offline, lychee skips
+them) and the rule that a link names a tracked file (CI's checkout holds only tracked files).
+
 Library-first evaluation (method section 8) for PRD-D2's link part, issue #156. Facts were measured on 2026-12-03 on
 main 6954c65 (MEASURED), fetched that day from the registry (FETCHED), or reasoned (INFERRED).
 

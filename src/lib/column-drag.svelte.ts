@@ -82,8 +82,10 @@ export class ColumnDrag {
   };
 
   // A scroll of the region, or of the document in flow, under the pointer: the landing is read again and the line
-  // placed again (COL-39), as one held at the sticky columns' end does not scroll with the cells
+  // placed again (COL-39), as one held at the sticky columns' end does not scroll with the cells. With no drag there is
+  // no line, so a scroll writes no state and reruns no effect
   readonly follow = (): void => {
+    if (this.current === null) return;
     this.grip.move(this.#last.x, this.#last.y);
     // `--` is equivalent: the count is only the line effect's dependency (`void drag.scrolled`); any change reruns it
     // Stryker disable next-line UpdateOperator: see above
