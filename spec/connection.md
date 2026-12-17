@@ -1137,6 +1137,7 @@ the offset or the limit is refused the same way, before the query changes.
   | offset -1; offset `'10'` | `offset` |
   | limit 0; limit `NaN` | `limit` |
   | `null` | `not an object` |
+  | sort `'name'` and filters 5; filters 5 and search `{ $ne: '' }`; search `{ $ne: '' }` and offset -1; offset -1 and limit 0 | the first of the two: `sort`; `filters`; `search`; `offset` |
 
   In every row `query` is the object read before it, one `send` call in all, `'ready'`. Not refused: every field at
   its emptiest (sort `[]`, Status selected `[]`, Name's text `""`, search `""`, offset 0), and sort and search given

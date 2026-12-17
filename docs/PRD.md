@@ -444,8 +444,8 @@ and hydration.
 #### PRD-B19
 
 No global footprint. Oracle: before the first mount, a test wraps `addEventListener` and `removeEventListener` on
-`document` and `window`; a control mount of an empty Svelte component with the same event types measures Svelte's own
-delegated listeners, which are excluded. It snapshots the root element's attributes and inline style and the window
+`document` and `window`; Svelte's own delegated handler, known by the function itself, is excluded while mounted, and
+after unmount none is held. It snapshots the root element's attributes and inline style and the window
 scroll position; after mount and unmount all equal the snapshot; while a dialog is open the listener delta against the
 closed state is at most one passive outside-press listener. Escape: a consumer-side `document` keydown spy receives no
 Escape that closed a SvelteDT dialog and receives every other Escape.

@@ -2667,12 +2667,24 @@ describe("RND-12", () => {
     ...fiveStates,
     ["status 'ready', busy", { busy: true }],
   ])(
-    "shows no Reset table button with two plain columns in %s",
+    "shows no Reset table button with two plain columns and onreset passed in %s",
     (_state, props) => {
-      show({ columns: [nameColumn, noteColumn], ...props });
+      show({ columns: [nameColumn, noteColumn], onreset: () => {}, ...props });
       expect(screen.queryByRole("button", { name: "Reset table" })).toBeNull();
     },
   );
+
+  // The positive anchor: the same props with a sortable column show the button, so onreset alone is not what hides it
+  it("shows the Reset table button once a column is sortable, onreset passed", () => {
+    show({
+      columns: [{ ...nameColumn, sortable: ["asc", "desc"] }, noteColumn],
+      onsort: () => {},
+      onreset: () => {},
+    });
+    expect(
+      screen.queryByRole("button", { name: "Reset table" }),
+    ).not.toBeNull();
+  });
 });
 
 // @spec("A11Y-04")
