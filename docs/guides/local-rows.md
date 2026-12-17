@@ -170,10 +170,14 @@ column, which ranks every row, and the filter the first filter of the page; a sl
 
 **How much memory.** Beside your rows, the page and the query, the local source keeps only lists of 4-byte integers:
 one rank per row for each column sorted so far, the sorted order and the positions of the rows that pass the filters.
-So it adds at most 4 bytes per row times (the columns sorted so far + 2), however many sorts and filters have run, and
-keeps no copy of a row, a value or a text. CI's budget job holds it to that in Chromium
-([decision record 020](../decisions/020-recalibration-svelte-5-60.md)). For the test site's dataset, 16 columns of
-short texts and numbers, after three sorted columns, two filters and twelve changes of them:
+So what it adds grows by at most 4 bytes per row times (the columns sorted so far + 2), however many sorts and filters
+have run, beside a fixed part that does not grow with the rows (the page of 1,000, the query and the source's own
+objects; about 0.3 MB for the test site's dataset below), and it keeps no copy of a row, a value or a text. CI's
+budget job holds the growth per row between 10,000 and 100,000 rows to that in Chromium ([decision record
+020](../decisions/020-recalibration-svelte-5-60.md)): in the table below, 0.47 MB at 10,000 rows and 2.03 MB at
+100,000 rows are about 17 bytes more per row, under the limit of 20 (4 × (3 + 2)) for three sorted columns. For the
+test site's dataset, 16 columns of short texts and numbers, after three sorted columns, two filters and twelve changes
+of them:
 
 | Rows    | The rows' own memory | The rows as JSON | Cells     | Added by the source |
 | ------- | -------------------- | ---------------- | --------- | ------------------- |

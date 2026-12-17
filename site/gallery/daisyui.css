@@ -3,7 +3,7 @@
    application on daisyUI already has, and this file maps them onto the --sdt-* tokens and follows daisyUI's table
    (components/table.css: cells px-4 py-3, the head in base-content at 60% and weight 600, rows divided by
    base-content at 5%, .table-zebra's base-200 stripe and base-300 hover). It names no sdt- class but the public ones
-   (sdt-th, sdt-row, sdt-cell, sdt-pager) and the state attribute aria-current; the others can change in any release.
+   (sdt-th, sdt-pager) and the state attribute aria-current; the others can change in any release.
 
    The themes below are daisyUI's "light" and "dark" (packages/daisyui/src/themes at commit 42c76795), the variables
    this file reads, unchanged. In an application they follow daisyUI's data-theme attribute; here, as in the gallery's

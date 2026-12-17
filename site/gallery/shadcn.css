@@ -1,7 +1,7 @@
 /* SvelteDT styling example: shadcn-svelte's theme mapped onto the table's tokens, imported after
    "@coding_doc/sveltedt/styles.css". No shadcn-svelte or bits-ui code runs: the theme is CSS variables an application
    on shadcn-svelte already has, and this file maps them onto the --sdt-* tokens. It names no sdt- class but the public
-   ones (sdt-pager) and the state attribute aria-current; the others can change in any release.
+   ones (sdt-th, sdt-pager) and the state attribute aria-current; the others can change in any release.
 
    The theme below is shadcn-svelte's "Neutral" (docs/content/theming.md at commit 7da90a37), the variables this file
    reads, unchanged; an application has them already and keeps only the map. In an application its dark set follows

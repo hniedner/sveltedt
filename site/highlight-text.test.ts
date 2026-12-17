@@ -23,6 +23,8 @@ describe("SITEDOC-05: a code block shows its text as written, highlighted for Sv
     ["svelte", svelte],
     ["ts", 'const a: string = "<b>" + `&amp;`;\n'],
     ["typescript", "let b: Array<string> = [];\n"],
+    ["js", 'const a = "<b>" + `&amp;`;\n'],
+    ["javascript", "let b = new Array(2);\n"],
     ["css", '.a::after { content: "</style>"; }\n'],
   ])(
     "%s: the text as written, one pre, no element from the text, tokens in colour",
@@ -53,14 +55,17 @@ describe("SITEDOC-05: a code block shows its text as written, highlighted for Sv
     },
   );
 
-  it("each fence names its own grammar: ts and typescript alike, svelte, ts and css apart", async () => {
+  it("each fence names its own grammar: ts, typescript, js and javascript alike, svelte, ts and css apart", async () => {
     const text = '<style>a { color: red; }</style>\nconst a = "b";\n';
-    const [svelteHtml, ts, typescript, cssHtml] = await Promise.all(
-      ["svelte", "ts", "typescript", "css"].map(
-        async (lang) => (await highlightText(text, lang)).html,
-      ),
-    );
+    const [svelteHtml, ts, typescript, cssHtml, js, javascript] =
+      await Promise.all(
+        ["svelte", "ts", "typescript", "css", "js", "javascript"].map(
+          async (lang) => (await highlightText(text, lang)).html,
+        ),
+      );
     expect(typescript).toBe(ts);
+    expect(js).toBe(ts);
+    expect(javascript).toBe(ts);
     expect(new Set([svelteHtml, ts, cssHtml]).size).toBe(3);
   });
 });

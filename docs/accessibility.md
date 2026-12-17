@@ -110,15 +110,15 @@ application's, for that upstream defect ([sveltejs/kit#11747]). The consumer pro
   sent there, so leave it out if a `style` attribute of yours can carry user data.
 
 **Computing the hash.** It is the base64 SHA-256 of the announcer's `style` value, without the quotes. In SvelteKit
-3.4.1, the version the consumer project pins, the announcer is in `src/runtime/components/root.svelte` of the
-`@sveltejs/kit` package; from your app's folder:
+3.4.1 (measured on 2026-12-14; `consumer/package.json` names the version the consumer project pins now), the announcer
+is in `src/runtime/components/root.svelte` of the `@sveltejs/kit` package; from your app's folder:
 
 ```sh
 grep -o 'style="[^"]*"' node_modules/@sveltejs/kit/src/runtime/components/root.svelte \
   | sed 's/^style="//; s/"$//' | tr -d '\n' | openssl dgst -sha256 -binary | base64
 ```
 
-In SvelteKit 3.4.1 this prints `S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=` (measured 2026-12-14). Another version
+In SvelteKit 3.4.1 this prints `S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=` (measured 2026-12-14; CON-07 checks the hash on the pinned version). Another version
 may keep the announcer in another file: search the package for `svelte-announcer`. The recipe joins every `style`
 attribute of the file, so first check that its first stage, `grep -o 'style="[^"]*"' <file>`, prints exactly one
 line; if not, hash the announcer's value by hand.
