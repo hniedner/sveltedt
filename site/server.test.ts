@@ -156,6 +156,7 @@ describe("SRV-03", () => {
     ["index.html", "text/html; charset=utf-8"],
     ["assets/app.js", "text/javascript; charset=utf-8"],
     ["assets/app.css", "text/css; charset=utf-8"],
+    ["previews/table.png", "image/png"],
     ["assets/notes.xyz", "application/octet-stream"],
   ] as const;
   let server: Server;
