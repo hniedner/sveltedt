@@ -42,11 +42,15 @@ for app in . plain bootstrap; do
   got=$(field "$PWD/$app/node_modules/svelte/package.json" .version)
   [ "$got" = "$floor" ] || { echo "CON-16: $app installs svelte $got, not the peer floor $floor"; exit 1; }
 done
-# CON-11: pnpm reports no peer issue that names the package
-if ! peers=$(pnpm peers check 2>&1) && printf '%s\n' "$peers" | grep -F "$name"; then
-  echo "CON-11: pnpm peers check names $name"
-  exit 1
-fi
+# CON-11: pnpm reports no peer issue that names the package. Its exit is read through the report: an issue naming only
+# another package is not this statement's, and output with neither of pnpm's two verdicts is no report at all
+peers=$(pnpm peers check 2>&1) || :
+case $peers in
+  *"No peer dependency issues found"*) ;;
+  *"Issues with peer dependencies found"*)
+    if printf '%s\n' "$peers" | grep -F "$name"; then echo "CON-11: pnpm peers check names $name"; exit 1; fi ;;
+  *) printf '%s\n' "$peers"; echo "CON-11: pnpm peers check printed no peer report"; exit 1 ;;
+esac
 # CON-42: the Bootstrap app runs Bootstrap 5.3, the host PRD-T11 names
 case $(field "$PWD/bootstrap/node_modules/bootstrap/package.json" .version) in
   5.3.*) ;;
@@ -63,18 +67,19 @@ done
 # rules in another's (the Bootstrap app's compiled Bootstrap and `.app td`, the plain app's `.global-hook`). Each mark
 # is first found in its own app's build, Tailwind's two in the Tailwind 4 app's, so a mark that changed cannot pass
 css() { find "$1/.svelte-kit/output/client" -name '*.css' -exec cat {} +; }
-css . | grep -F -q '@layer theme'
-css . | grep -F -q -- '--tw-'
+found() { css "$1" | grep -F -q -- "$2" || { echo "consumer.sh: the $1 app's CSS lacks its own mark $2"; exit 1; }; }
+found . '@layer theme'
+found . '--tw-'
 for app in plain bootstrap; do
   if css "$app" | grep -E -q '@layer theme|--tw-'; then echo "CON-27/CON-38: $app's CSS holds Tailwind's output"; exit 1; fi
 done
 for mark in '--bs-blue:#0d6efd' '.app td'; do
-  css bootstrap | grep -F -q -- "$mark"
+  found bootstrap "$mark"
   for app in . plain; do
     if css "$app" | grep -F -q -- "$mark"; then echo "CON-44: $app's CSS holds the Bootstrap app's $mark"; exit 1; fi
   done
 done
-css plain | grep -F -q .global-hook
+found plain .global-hook
 for app in . bootstrap; do
   if css "$app" | grep -F -q .global-hook; then echo "CON-47: $app's CSS holds the plain app's .global-hook"; exit 1; fi
 done
