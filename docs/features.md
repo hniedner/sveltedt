@@ -82,7 +82,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   sort input gets the alert; the test site's list page sorts its Order column;
 - sort by keyboard: Enter and Space press the focused sort button, Shift+Enter and Shift+Space add a column, and
   focus stays on the button while the new order loads, proved in Chromium, Firefox and WebKit on the test site's
-  sort page (`/sort.html`) with an axe check of the sort controls; the focused sort button shows the browser's focus
+  sort page (`/sort.html`) with an axe check of the sort controls; the focused sort button shows the component's focus
   ring, and with no token defined (`/sort-plain.html`, the package stylesheet alone) axe still finds no serious or
   critical violation and the ring still shows;
 - the pager core, a separate `Pagination` component: a labelled `nav` with step buttons and at most seven page
@@ -157,7 +157,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   entries narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
   columns match." when none does (in a status region), and is empty again when the chooser reopens; a box or move
   pressed while it narrows acts on all columns, and a move is announced with the column's place among all of them.
-  Each header cell holds a grip that takes mouse, pen and touch drags to reorder, and so does each chooser entry of a
+  Each header cell of a column that is not sticky holds a grip that takes mouse, pen and touch drags to reorder, and so does each chooser entry of a
   column that is not sticky, a hidden column's included, dropped on another such entry; a touch drag does not scroll the
   chooser, so in a list longer than the chooser a touch user reaches a far place with the move buttons. With
   `widths` the columns are resizable: each header cell ends with a separator, a Tab stop that Left and Right move in
@@ -249,7 +249,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   a server loaded for the starting query, it shows that page from the start, in the server's HTML too, sends nothing on
   mount and counts on from `draw=2`; an `answer` it cannot read starts the failed state and reaches `onerror` once, in
   the browser. `createConnectionRequest` builds the request it sends for a query, as `draw=1`, for that server load,
-  and throws when the query names a column id no map entry serves. Its tests use answers written by hand; the
+  and throws when the query names a column id no map entry serves. Its tests use answers written by hand and the recorded answers of datatables-backend (CONN-38); the
   consumer project's first-page page loads its first page on the server.
   The test site's connection page (`/connection.html`) loads its orders through it from the site's own route
   `/api/orders`, pages them with `Pagination`, sorts them by the Order column and changes the page size, proved in
@@ -327,8 +327,8 @@ leaves the name out, unless every page has `csr: false`; a `trusted-types` direc
 compiled templates do, through that policy. Under `require-trusted-types-for 'script'; trusted-types
 svelte-trusted-html` the test site raises no violation (measured with Svelte 5.60.0 in Chromium, Firefox, WebKit and
 Google Chrome): the tests load a gallery example, sort the list page and open a filter dialog; every other page of the
-site was measured once, after it loaded (PRD-S6). The three consumer apps (measured with SvelteKit 3.4.1 and Svelte 5.57.1) raise no
-violation on the 20 pages the tests open (not every route of the Tailwind 4 app) either, after a first load and a
+site was measured once, after it loaded (PRD-S6). The three consumer apps (measured on 2026-12-14 with SvelteKit 3.4.1 and Svelte 5.57.1) raise no
+violation on every page the tests open (CON-57 of the package spec) either, after a first load and a
 client-side navigation to another page and back, in the same four engines, with those directives added to the header
 the app sends. They register no service worker, so SvelteKit creates no `sveltekit-trusted-url` policy and the list
 does not need its name (read in SvelteKit's source and in the apps' files, not measured). An app that sets the

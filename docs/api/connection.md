@@ -402,8 +402,8 @@ a missing promise is a failure, passed to `onerror` as it is.
 
 ### ConnectionRequest
 
-The request as the plain object of the JSON form (`form: "json"`) a DataTables 2.x client builds, without its
-`fixed` lists; the other forms receive the same fields as a `URLSearchParams`.
+The request as the plain object of the JSON form (`form: "json"`) a DataTables 2.x or 3.x client builds, without its
+`fixed` and `groups` keys; the other forms receive the same fields as a `URLSearchParams`.
 
 #### Properties
 

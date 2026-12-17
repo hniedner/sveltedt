@@ -48,7 +48,8 @@ Safari 17 or later. [What SvelteDT does](docs/features.md) lists each feature wi
 
 ## Servers
 
-The connection helper sends the request of DataTables 2.x server-side processing in the form its `form` option names,
+The connection helper sends the request of DataTables server-side processing (the fields of 2.x and 3.x, without the `fixed` and
+`groups` keys 3.1.6 adds) in the form its `form` option names,
 so a server that answers those requests can feed the table. "Tested" means a test in this repository checks the helper
 against that server. The others are expected to work but are not tested: four have a recorded test planned, and
 ajax-datatables-rails, which reads the bracketed form, has none.
