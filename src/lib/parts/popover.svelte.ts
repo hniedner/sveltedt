@@ -1,8 +1,9 @@
 import { on } from "svelte/events";
 
 // What the table's popover dialogs share, the filter dialogs and the column chooser: a button that opens a dialog that
-// follows it in the document, and how the two close. A component sets `button` and `dialog` by bind:this and passes
-// the handlers to its elements; the handlers are arrow functions, so they keep `this` when passed bare.
+// follows it in the document, and how the two close. A component sets `button` and `dialog` by bind:this, passes the
+// other handlers to its elements and calls `listen` from an $effect for their keys; the handlers are arrow functions,
+// so they keep `this` when passed bare.
 export class Popover {
   // The browser holds whether the dialog is open; this mirrors it from the event that precedes every change, so the
   // dialog's content exists only while it is open and goes with it, and the button's aria-expanded follows it (FILT-11)

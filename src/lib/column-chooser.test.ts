@@ -356,7 +356,6 @@ function stubHide(table: Table) {
   return hide;
 }
 
-// What a key press sends to `target`; returns the event and whether an application listener on `document` received it
 // What a key press sends to `target`; returns whether an application listener on `document` received it, and whether
 // one on the element around the table did (the container it is rendered in, as an application's own modal would listen)
 function press(target: Element, key: string) {
