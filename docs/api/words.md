@@ -25,6 +25,7 @@ clearFilters: "Clear column filters"
 columnMore: "More actions"
 columnMoved: ({ label, position, count }) => `${label} moved to position ${number.format(position)} of ${number.format(count)}`
 columnWidth: (label) => `${label} width`
+columnWidthValue: (width) => number.format(width)
 columns: "Columns"
 detailsColumn: "Details"
 empty: "No data."

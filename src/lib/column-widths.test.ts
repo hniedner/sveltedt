@@ -70,10 +70,15 @@ describe("COL-21", () => {
     ["name 'wide', not a number", { name: "wide", code: 120 }, "150"],
     ["name NaN, not finite", { name: NaN, code: 120 }, "150"],
     ["name Infinity, not finite", { name: Infinity, code: 120 }, "150"],
+    ["name 1500, above the maximum", { name: 1500 }, "1000"],
   ])("widths %s: Name's separator has aria-valuenow %s", (_, widths, now) => {
     mount({ columnState: stateOf(widths) });
     const separator = nameSeparator();
     expect(separator.getAttribute("aria-valuenow")).toBe(now);
+    // The same width as columnWidthValue's English default says it, grouped ("1,000") (I18N-01)
+    expect(separator.getAttribute("aria-valuetext")).toBe(
+      Number(now).toLocaleString("en-US"),
+    );
     expect(separator.getAttribute("aria-orientation")).toBe("vertical");
     expect(separator.getAttribute("aria-valuemin")).toBe("50");
     expect(separator.getAttribute("aria-valuemax")).toBe("1000");
