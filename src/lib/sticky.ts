@@ -287,13 +287,14 @@ function above(element: Element): Element | null {
 // keeps `body`'s own)
 function clips(element: Element, html: Element): boolean {
   // Stryker disable next-line StringLiteral,ArrayDeclaration: STK-10's body row (consumer.spec.ts)
-  if (element === element.ownerDocument.body && open(html, ["visible"]))
+  if (element === element.ownerDocument.body && overflowIs(html, ["visible"]))
     return false;
   // Survives Stryker made empty: STK-10's rows (consumer.spec.ts) kill it in the browser
-  return !open(element, ["visible", "clip"]);
+  return !overflowIs(element, ["visible", "clip"]);
 }
 
-const open = (element: Element, values: readonly string[]): boolean => {
+// Whether the element's overflow is one of the values on both axes
+const overflowIs = (element: Element, values: readonly string[]): boolean => {
   const style = getComputedStyle(element);
   // Stryker disable next-line MethodExpression: STK-10's html { overflow-x: clip } row (consumer.spec.ts)
   return [style.overflowX, style.overflowY].every((value) =>

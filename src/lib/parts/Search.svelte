@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SearchText } from "../search.svelte.js";
+  import { SEARCH_DELAY_MS, SearchText } from "../search.svelte.js";
   import type { DataTableMessages, DataTableProps } from "../types.js";
 
   type Props = Pick<
@@ -34,7 +34,7 @@
   const box = new SearchText(
     () => search ?? "",
     () => ({
-      delay: searchDelay ?? 400,
+      delay: searchDelay ?? SEARCH_DELAY_MS,
       onEnter: searchOnEnter ?? false,
       maxLength: limit,
     }),

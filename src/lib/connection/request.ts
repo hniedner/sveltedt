@@ -12,7 +12,7 @@ import type {
 const nameOf = (column: ConnectionColumn): string => column.name ?? "";
 
 // The index of the first map entry serving `id`, -1 when none does; an entry without an `id` is served by none
-export const servedIndex = (
+const servedIndex = (
   columns: readonly ConnectionColumn[],
   id: string,
 ): number => columns.findIndex((c) => c.id === id);

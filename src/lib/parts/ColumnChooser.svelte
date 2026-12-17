@@ -104,11 +104,11 @@
   };
   // The sticky columns come first and have no move buttons (STK-07). The four moves of an entry, in their order
   // (COL-08): each gives the index its column goes to, among all the columns
-  const pinned = $derived(
+  const stickyCount = $derived(
     columns.filter((column) => column.sticky === true).length,
   );
   const MOVES = [
-    { words: "moveToStart", to: () => pinned },
+    { words: "moveToStart", to: () => stickyCount },
     { words: "moveEarlier", to: (index: number) => index - 1 },
     { words: "moveLater", to: (index: number) => index + 1 },
     { words: "moveToEnd", to: () => columns.length - 1 },
@@ -119,7 +119,7 @@
   // A move that leaves the column where it is, or puts it among the sticky ones or past the last, cannot happen: the
   // first entry after the sticky ones cannot move to the start or earlier, the last later or to the end (COL-10)
   const atEnd = (index: number, to: number) =>
-    to === index || to < pinned || to >= columns.length;
+    to === index || to < stickyCount || to >= columns.length;
   // The move button whose move was emitted, or the grip whose drop was (COL-53), until the next columns, for the focus
   // of COL-11
   let pressed: HTMLElement | null = null;
