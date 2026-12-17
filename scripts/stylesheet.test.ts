@@ -22,6 +22,7 @@ const THEME_12: Row[] = [
   [".sdt-x { color: inherit !important }", true],
   [".sdt-x { color: inherit }", false],
   [".sdt-x::after { content: '' }", false],
+  [".sdt-x:before { content: '' }", false],
   [".sdt-row:where(:not(:last-child)) { color: inherit }", false],
   [":where(.sdt-table > tbody) > tr { color: inherit }", false],
 ];
@@ -32,6 +33,8 @@ const ROWS: Row[] = [
   // THEME-04: no cascade layer, no import
   ["@layer sdt { .sdt-x { color: inherit } }", true],
   ['@import "./more.css";', true],
+  ["@LAYER sdt { .sdt-x { color: inherit } }", true],
+  ['@IMPORT "./more.css";', true],
   // THEME-46: the stylesheet defines no token
   [".sdt { --sdt-cell-padding-block: 0.25rem }", true],
   ["@media (min-width: 1px) { .sdt { --sdt-a: 1px } }", true],
@@ -44,6 +47,7 @@ const ROWS: Row[] = [
   [".sdt-x { color: #333 }", true],
   [".sdt-x { border: 1px solid blue }", true],
   [".sdt-x { color: rgb(0 0 0) }", true],
+  [".sdt-x { color: RGB(0 0 0) }", true],
   [".sdt-x { color: var(--sdt-text, #333) }", true],
   [
     ".sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, Canvas)) }",
@@ -59,12 +63,18 @@ const ROWS: Row[] = [
   ["/* stylelint-disable */ .sdt-x { color: #333 }", true],
   // EXP-07: the stylesheet loads nothing
   [".sdt-x { background-image: url(x.png) }", true],
+  [".sdt-x { background-image: URL(x.png) }", true],
   [".sdt-x { background-image: image-set('x.png' 1x) }", true],
 ];
 
 async function holds(rows: Row[]): Promise<void> {
   for (const [code, flagged] of rows) {
     const { results } = await stylelint.lint({ code, configFile });
+    // A row that does not parse proves no rule
+    assert.ok(
+      !results[0].warnings.some((w) => w.rule === "CssSyntaxError"),
+      code,
+    );
     const warnings = results[0].warnings.map((w) => w.text);
     assert.equal(
       warnings.length > 0,

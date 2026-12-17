@@ -1,7 +1,6 @@
 // The list page's views by URL parameter (spec/site.md section 5): the token set by `tokens`, an unknown value, and no
-// policy violation on any of their URLs; and the table page's (VIEW-06). The expected values are read as the
-// stylesheet step reads them (THEME-34): the names from the styling guide's token table, the values from the example
-// token set.
+// policy violation on any of their URLs; and the table page's (VIEW-06). The expected values are read through
+// tokens.ts: the names from the styling guide's token table, the values from the example token set.
 import { expect, test } from "./fixture.ts";
 import { expectNoPolicyBreak, open } from "./csp.ts";
 import { tokensOn, values } from "./tokens.ts";
