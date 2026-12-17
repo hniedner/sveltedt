@@ -41,15 +41,6 @@ Vite, Rolldown or Lightning CSS shows its effect in that step's figures.
 
 Each check has its own tests showing it refuse every failure listed in its section.
 
-**No litter (#370).** `check-repo.ts` and the script tests in `static` (through `scripts/no-litter.ts`) run with
-`TMPDIR` set to a new folder of their own. An entry left in it when the run ends is a finding (`FINDING litter:`, the
-names listed), and the folder is removed either way, so even a killed child leaves nothing behind (a Ctrl-C of
-`check-repo.ts` itself leaves its `sdt-` folder; the wrapper waits for its command and still removes it). Two shared caches
-are not litter: Node's `node-compile-cache` and Playwright's `playwright-transform-cache-<uid>`; nor is `.ses`, which
-a branded browser writes there on Linux. Node code and every
-child see the folder; native code on macOS (the browsers) writes to its own temp folder, so browser files are judged
-only on Linux, in CI.
-
 ## G2. Secret scan
 
 - Pinned gitleaks (`scripts/gitleaks.version`, installed by checksum in CI), with `scripts/gitleaks.toml`. Gitleaks is
@@ -72,33 +63,25 @@ only on Linux, in CI.
 - The browser specs are not measured. Vitest alone covered 99.7 % of `src/`'s lines on 2026-12-17 (MEASURED,
   2,235 of 2,242).
 
-## G8. `mutation` (weekly and before a release)
+## G8. `mutation` (by hand)
 
 GATE-06 and GATE-07 of `spec/gate.md` state the run and the handling of its survivors.
 
 - StrykerJS with the Vitest runner (`stryker.config.mjs`) mutates `src/lib/**/*.ts` and `*.svelte`, tests excluded,
   in Stryker's sandbox copy. A mutant's tests may run 1.5 times their unmutated time plus 30 s (`timeoutMS`), so a
   test slowed by the run's load rarely runs past it: a timeout counts as detected, and one caused by load would hide a
-  survivor. A real infinite loop still ends as a timeout. The workflow `mutation.yml` runs it every Monday, and by
-  hand before a release: on the branch of the pull request whose merge tags the release
-  (`gh workflow run mutation.yml --ref <branch>`), after `main` was last merged into it, so the run tests the code of
-  the release commit. Its survivors in the issue below are read before that pull request merges; a run after the
-  merge comes after the tag.
-- It gates nothing. The survivors (`Survived` and `NoCoverage` mutants) are written into one open issue titled
-  "Mutation survivors", which each run updates and closes when none is left. Each survivor is killed by a test, or
-  named equivalent with its reason in the review of the fix.
+  survivor. A real infinite loop still ends as a timeout.
+- By hand only (owner, 2026-12-17): before 1.0.0 and when worthwhile, `gh workflow run mutation.yml --ref <branch>`.
+  It gates nothing. Each shard uploads its HTML and JSON report (`mutation-report-<shard>`); the person who started
+  the run reads the survived and uncovered mutants there, and each is killed by a test or named equivalent with its
+  reason in the review of the fix.
 - Shards: the run is split into shards of whole files (the list in `mutation.yml`'s `shards` job), each a job of
   its own, so the run takes about as long as its largest shard: `DataTable.svelte` alone, about 31% of the tests
   the 0.13.0 run's mutants ran (119 minutes unsplit). A line range cannot split a file: Stryker mutates only nodes
-  wholly inside a range, so a mutant across the cut would be in no shard. The survivors job merges the shards'
-  reports; the run counts as finished only when every shard finished.
+  wholly inside a range, so a mutant across the cut would be in no shard.
 - Limits: each shard's job may take 300 minutes, twice the longest finished run (140). Stryker runs under
   `timeout --foreground` for 280 and, on its SIGTERM, writes the mutants tested so far to its incremental file
-  (`--incremental`, absent on a fresh checkout, so each run still mutates everything). The survivors job then
-  comments that partial list on the issue (opening it if none is open), with the number of mutants whose tests ran,
-  and neither replaces its body nor closes it. A run whose `shards` job failed is red and touches no issue.
-- Why not per pull request: a run of the changed lines needed its own wrapper (220 lines and 390 of tests) and job;
-  the weekly run of the whole library finds the same survivors a few days later, at no cost to each change.
+  (`--incremental`, absent on a fresh checkout, so each run still mutates everything), which the shard uploads.
 
 ## G9. Git hooks (optional)
 
@@ -184,9 +167,8 @@ $0 budget, no self-hosted runners.
   - `gate`: `needs:` every job above, `if: always()`; a shell step fails unless every needed job's result is
     `success` (a `failure`, `cancelled` or `skipped` job fails it). `gate` is the one `ci.yml` check the ruleset
     requires, so adding or removing a job never touches the ruleset.
-- `mutation.yml`, weekly and by hand (G8): the `shards` job, with no permissions, lists the shards; each `mutation`
-  job runs Stryker on one with `contents: read` and uploads its report; the `survivors` job, with `issues: write`
-  only, files the survivors' issue from them and runs no dependency code.
+- `mutation.yml`, by hand only (G8): the `shards` job, with no permissions, lists the shards; each `mutation` job runs
+  Stryker on one with `contents: read` and uploads its report.
 - `dependency-review.yml`, on `pull_request`: `actions/dependency-review-action` v5, supported on public repos
   *(fetched, dep-review)*. `fail-on-severity: low` (its default); `fail-on-scopes: runtime, development`, because
   development packages run in CI and on our machines *(inferred)*; `allow-licenses` from the licence rule of method §8
@@ -256,7 +238,6 @@ other one is `none` *(fetched, syntax)*. Jobs add only:
 | `ci.yml` `gate`; `mutation.yml` `shards` | none |
 | `ci.yml` `release`, which calls `tag.yml`, and `tag.yml` `tag` (the tag and the release run's dispatch) | `contents: write`, `actions: write`, `checks: read` |
 | `mutation.yml` `mutation` | `contents: read` |
-| `mutation.yml` `survivors` (the survivors' issue) | `issues: write` |
 | `windows.yml` jobs `site`, `nvda` and `contrast` | `contents: read` |
 | `scorecard.yml` `analysis` | `contents: read`, `security-events: write`, `id-token: write`, `issues: read`, `pull-requests: read`, `checks: read` *(fetched, scorecard)* |
 | release `build`, `site` | `contents: read` |
@@ -348,10 +329,8 @@ Sources (2026-11-17): *dbot-ecosystems* docs.github.com/en/code-security/dependa
   maintainer joins *(inferred)*.
 - Workflows from **all external contributors** need approval. The default covers only first-time contributors
   *(fetched, actions-settings)*.
-- Contributed fixtures pass the synthetic-shape check: `scripts/check-synthetic.ts` reads every file git tracks under
-  `test/fixtures/` and allows only reserved email domains and URL hosts, documentation and loopback IP ranges, sequence
-  row ids and no absolute user path (`spec/site.md`, DATA-05 to DATA-07). `pnpm static` runs it on every change. Names
-  and host names standing alone cannot be checked; review keeps them synthetic.
+- Contributed fixtures keep the synthetic shapes (reserved email domains and URL hosts, documentation and loopback IP
+  ranges, sequence row ids, no absolute user path); review reads them.
 - Contributor sign-off (DCO or none) is the owner's decision. The default is none until outside contributions arrive.
 - Commits use the address the owner chose for the project; no other personal, employer or institutional address appears.
 - **Stays local only:**

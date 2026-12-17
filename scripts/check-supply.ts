@@ -82,7 +82,6 @@ const ALLOWED: Record<string, string[]> = {
   ],
   pages: ["release.yml deploy"],
   "security-events": ["scorecard.yml analysis"],
-  issues: ["mutation.yml survivors"],
 };
 
 /**
@@ -901,11 +900,6 @@ const SUP03: [string, boolean, Planted][] = [
       "security-events": "write",
       "id-token": "write",
     }),
-  ],
-  [
-    "issues: write in the survivors job",
-    false,
-    scoped("mutation.yml", "survivors", { issues: "write" }),
   ],
   ...[
     ["the tag job", "tag.yml", "tag"],

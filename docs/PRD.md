@@ -154,6 +154,11 @@
   (P3's 37 KB plus 8 KB).
   Amended on 2026-12-17, carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the
   reviewer: PRD-G1's floor is Vitest's own line threshold; the changed-lines wrapper and its browser figure are gone.
+  Amended by the owner on 2026-12-17 (mutation testing "By hand only": "Keep mutation.yml for manual runs with uploaded
+  reports; run before 1.0.0 and when worthwhile. PRD-G2 and release criterion 3 reworded; weekly run, survivors issue
+  and its test removed."): PRD-G2, PRD-G3 and release criterion 3 say so.
+  Amended on 2026-12-17, carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the
+  reviewer: PRD-W3's and PRD-W11's reserved shapes are held by review; the synthetic-shape check is gone.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1588,12 +1593,12 @@ and spread attributes are not mutated, and markup takes no disable comment.
 mutated attribute expressions; (c) each `{@render}` call site and `bind:this` has a component test whose named break
 (drop or swap the argument) is applied once at review and recorded; (d) every markup expression has a component test
 that kills its mutants; (e) class strings in `.ts` are either asserted by a component test or marked with a disable
-comment naming the real-browser test that proves the style, reviewed. Stryker mutates the whole library weekly and
-before each release; the run gates no pull request, and its survived or uncovered mutants are filed in one issue, each
-killed by a test or recorded as equivalent with its reason and reviewed (owner, 2026-12-01: a per-change mutation gate
-cost a wrapper and a CI job for findings a weekly run gives a few days later). Real-browser tests stay outside mutation (the Vitest runner has no browser mode, READ by that probe).
+comment naming the real-browser test that proves the style, reviewed. Stryker mutates the whole library when started
+by hand, before 1.0.0 and when worthwhile (owner, 2026-12-17); the run gates no pull request, uploads its reports, and
+each survived or uncovered mutant in them is killed by a test or recorded as equivalent with its reason and reviewed.
+Real-browser tests stay outside mutation (the Vitest runner has no browser mode, READ by that probe).
 
-- **Reason:** A test that cannot fail proves nothing; the survivors' issue claims only what is mutated.
+- **Reason:** A test that cannot fail proves nothing; the run's reports claim only what is mutated.
 - **Priority:** must
 
 #### PRD-G3
@@ -1602,7 +1607,7 @@ One local command, `pnpm gate`, runs format, lint, types, all tests (real-browse
 WebKit) and coverage; the size, API report and docs test checks join it when they are built (PRD-P3 to P5,
 PRD-K1, PRD-D2); the time budgets of PRD-P2, which hold only on CI's runner class, are a step of CI's gate, not of the
 local command. CI (GitHub Actions on every pull request and on main, required by the main ruleset) runs the same
-plus the secret scan and the commit-header check; mutation runs weekly and before a release (PRD-G2).
+plus the secret scan and the commit-header check; mutation runs by hand (PRD-G2).
 
 - **Reason:** The gate record that counts is the one GitHub writes.
 - **Priority:** must
@@ -1763,7 +1768,7 @@ the site (owner, 2026-12-15).
 
 A seeded synthetic dataset of 50,000 rows by 16 columns, generated at start from a fixed seed (the generator takes the
 row count, so PRD-P4 can use 10,000 and 100,000), with long unbroken values and markup-looking strings, using reserved
-shapes only (fixed synthetic word lists, RFC 2606 example domains, sequence ids), checked by the synthetic-shape check.
+shapes only (fixed synthetic word lists, RFC 2606 example domains, sequence ids), kept so by review.
 
 - **Reason:** 50 pages even at 1000 rows proves server paging; one page cannot fake it.
 - **Priority:** must
@@ -1866,7 +1871,7 @@ holds, per backend: a first page, a sort, a column search, a global search value
 as the body the backend returns together with its HTTP status, and the answer fields that backend adds; the request as
 sent (query string, form body, or the dotted or JSON form a backend needs) and the answer body as returned, with no
 headers, hosts or paths; each with its backend's licence notice (MIT for three, Apache-2.0 for
-spring-data-jpa-datatables); checked in after the synthetic-shape check; contract tests run the
+spring-data-jpa-datatables); checked in after a review of their shapes; contract tests run the
 helper's request serialiser and answer mapper against every set.
 
 - **Reason:** The switch is proven against what real backends send and expect, not against our own endpoint. The four
@@ -1941,7 +1946,8 @@ module runs in the browser, since Pages has no server.
    (rule 4.0).
 2. Q1-Q7 are answered and in the spec.
 3. `pnpm gate` and CI green at the release commit: G1 coverage, P2-P5 budgets, K1 API report reviewed, K2 checks, D2
-   docs test; the G2 mutation run on the release commit leaves no survivor without a recorded reason.
+   docs test; the G2 mutation run, started by hand on the release commit, leaves no survivor without a recorded
+   reason.
 4. Section 4.3 holds: AX 0 serious or critical, and S1 holds on every page of the site and the consumer project, in
    Chromium, Firefox and WebKit.
 5. The CI-driven screen-reader runs of PRD-A5 pass before 1.0.0; they run weekly and by hand.

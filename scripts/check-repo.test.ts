@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import {
   chmodSync,
   existsSync,
-  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -329,43 +328,6 @@ test("ci.yml and windows.yml: every upload keeps each attempt's results under a 
     assert.match(String(w?.name), /-\$\{\{ github\.run_attempt \}\}$/);
     assert.equal(w?.overwrite, undefined, `${String(w?.name)} overwrites`);
   }
-});
-test("a step whose tools leave an entry in the temp folder makes the run a litter finding, and the entry is gone (#370)", () => {
-  // A vitest that leaves a file in its TMPDIR, then runs the real one: the step itself passes
-  const own = tempDir();
-  const wrapper = join(tempDir(), "vitest");
-  const real = join(here, "..", "node_modules", ".bin", "vitest");
-  writeFileSync(
-    wrapper,
-    `#!/bin/sh\ntouch "$TMPDIR/left-1"\nexec "${real}" "$@"\n`,
-  );
-  chmodSync(wrapper, 0o755);
-  const r = run(["test", "--root", repo(vitestTest(PASSING_VITEST))], {
-    extraEnv: { VITEST_BIN: wrapper, TMPDIR: own },
-  });
-  assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /^PASS test: /m);
-  assert.match(r.out, /^ {2}left-1$/m);
-  assert.match(
-    r.out.trim().split("\n").at(-1)!,
-    /^FINDING litter: 1 temp entr\(ies\) left by check-repo$/,
-  );
-  assert.deepEqual(readdirSync(own), []);
-});
-test("a step that fails and litters keeps its own code, and the entry is still named and gone (#370)", () => {
-  const own = tempDir();
-  const wrapper = join(tempDir(), "vitest");
-  writeFileSync(wrapper, `#!/bin/sh\ntouch "$TMPDIR/left-2"\nexit 1\n`);
-  chmodSync(wrapper, 0o755);
-  const r = run(["test", "--root", repo(vitestTest(PASSING_VITEST))], {
-    extraEnv: { VITEST_BIN: wrapper, TMPDIR: own },
-  });
-  assert.equal(r.code, 3, r.out); // a vitest that wrote no report cannot be checked
-  assert.match(r.out, /^COULD NOT CHECK test: /m);
-  assert.match(r.out, /^ {2}left-2$/m);
-  assert.match(r.out, /^ {2}litter: 1 temp entr\(ies\) left by check-repo$/m);
-  assert.match(r.out.trim().split("\n").at(-1)!, /^COULD NOT CHECK test: /); // the run's verdict stays last
-  assert.deepEqual(readdirSync(own), []);
 });
 test("all: returns the failing step's finding and names the step", () => {
   const out = expect(
