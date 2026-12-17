@@ -24,6 +24,24 @@ The pager. Its props are {@link PaginationProps}.
   const sizes = $derived(props.sizes ?? []);
   const info = $derived(infoLine(words, props));
 
+  // Focus inside the pager when the next props are about to change it, and the pager's element: a page number the next
+  // props remove while it has focus drops focus to the page body, so focus goes to the button of the page the pager
+  // stands on, the last page's when none is current (PAGE-45, PRD-A3)
+  let pagerNav: HTMLElement | undefined;
+  let held = false;
+  $effect.pre(() => {
+    void items;
+    held = pagerNav?.contains(document.activeElement) ?? false;
+  });
+  $effect(() => {
+    void items;
+    if (!held || !pagerNav || pagerNav.contains(document.activeElement)) return;
+    const label = words.pageLabel(state.page);
+    [...pagerNav.querySelectorAll("button")]
+      .find((button) => button.getAttribute("aria-label") === label)
+      ?.focus({ preventScroll: true });
+  });
+
   // A pressed button takes focus, without scrolling, also where a click does not give it (A11Y-19, A11Y-17), before the
   // callback so an application that moves focus itself keeps its choice. A step that cannot move stays a focusable
   // button and emits nothing (PAGE-05, PAGE-13)
@@ -36,7 +54,7 @@ The pager. Its props are {@link PaginationProps}.
 {#if fault !== null}
   <div role="alert">{words.invalidInput}</div>
 {:else}
-  <nav class="sdt-pager" aria-label={props.label}>
+  <nav class="sdt-pager" aria-label={props.label} bind:this={pagerNav}>
     <!-- The select is PageSize's (PRD-B9), which renders nothing for no sizes; validatePager has checked its props,
          so it shows no alert of its own. `onsize` is given whenever sizes is not empty (sizeHandlerMissing); were it
          ever not, PageSize's own check would show its alert, not a select that does nothing -->
