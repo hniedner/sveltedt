@@ -23,7 +23,6 @@
   part).
   CON-18 and DOC-01 state the README quick start and the guides' code: the list page it shows sorts and pages, and
   its blocks and the guides' blocks equal the consumer project's files (PRD-D1, in part).
-  DOC-02 states the page `docs/not-yet.md` against the PRD's musts (PRD section 6.1, item 12).
   DOC-07 to DOC-09 state the migration guide from DataTables against a snapshot of DataTables' reference index (core and
   the extensions it holds) and against the departure list, and the snapshot's licence notice (PRD-D8, in part).
   CON-20 to CON-30, DOC-03 and DOC-04 state the plain app (no Tailwind) of PRD-W8: the earlier checks that apply to
@@ -1586,46 +1585,6 @@ line after the marker; and each block the table names MUST be present in its doc
   that is not among the scanned ones is a finding, and so is a marker's missing file).
 - Traces: PRD-D1, PRD-W8, PRD-D6, PRD-D4.
 
-**DOC-02** Every PRD requirement whose priority is must and none of whose statements is named by a test MUST have its
-id on the page `docs/not-yet.md`, and every `#### PRD-` heading of `docs/PRD.md` MUST be a bare id whose section has
-a `- **Priority:**` line of must, should or later.
-- Definitions: a requirement's statements are those whose `- Traces:` line in a `spec/*.md` file names its id; a
-  statement is named by a test when its id appears as a whole word in a tracked test file (`*.test.*` or `*.spec.*`
-  ending in `.js`, `.ts`, `.mjs`, `.mts`, `.cjs` or `.cts`) outside `scripts/canaries/`, other than DOC-02's own test,
-  or in a `/* @spec("ID") */` marker of `src/lib/styles.css`; a requirement's priority is the `**Priority:**` line of
-  its `#### PRD-...` section in `docs/PRD.md`; only `spec/*.md` files directly in `spec/` are read; the whole page
-  counts, and no other document does.
-- Examples. The canary rows run on a planted PRD with the musts `PRD-X1`, `PRD-X2` and `PRD-X4` and the should
-  `PRD-X5`, a planted spec whose `TST-01` traces `PRD-X1` and whose `TST-02` traces `PRD-X2` and `PRD-X5`, and a
-  planted test file naming `TST-01`:
-
-  | Planted page | Result |
-  |---|---|
-  | the page names `PRD-X2` and `PRD-X4` | passes |
-  | the page names `PRD-X4` only | finding: `PRD-X2` is a must with no test, not on the page |
-  | the page names `PRD-X2` only | finding: `PRD-X4` (no statement at all), likewise |
-  | an empty page | findings for `PRD-X2` and `PRD-X4` |
-  | `TST-01` named by a comment in the stylesheet, not a marker, and the test file empty; the page names `PRD-X2` and `PRD-X4` | finding for `PRD-X1` |
-  | `TST-01` in a stylesheet marker, the test file empty; the page names `PRD-X2` and `PRD-X4` | passes |
-  | a `- Traces:` line naming `PRD-X4` under a `## ` heading that follows `TST-01`; the page names `PRD-X2` | finding for `PRD-X4` |
-  | `PRD-X4` named in a heading of the page | passes |
-  | `PRD-X4` named in the body after the page's last heading | passes |
-  | the test file names `TST-010` and `XTST-01`, not `TST-01` | finding for `PRD-X1` |
-  | `PRD-X5` (should) holds `- **Priority:** must` inside a line of its text | passes |
-  | a section `PRD-X6` whose priority is `must-not`, and a heading `#### PRD-X7 (draft)` | a finding for each |
-
-  On a planted repository: an id named only in `README.md`, not on the page, does not count, and a missing page stops
-  the test with an error; an id named only by `scripts/canaries/`, by DOC-02's own test, by a `.svelte` test file, by
-  an untracked test file or under a spec in `spec/sub/` does not count; a tracked `*.spec.mjs` naming it does.
-  The should `PRD-X5` needs no entry. Break that turns it red: one id removed from the real page.
-- Reason: a first release tells its readers what is missing so they do not find it in production (PRD section 6.1,
-  item 12); a list kept by hand drifts as the PRD and the tests change, and this check catches a must that nobody
-  tested and nobody listed. Stated limits: "named by a test" is a text match, so an id in a test file's comment counts;
-  any mention of an id on the page counts, whatever the line says about it;
-  a must with one tested statement and an untested part passes without an entry, so those parts are listed by hand.
-- Layer: static check (the canary rows are its planted canaries; a missing document stops the test with an error).
-- Traces: PRD section 6.1, item 12 (no PRD requirement states the list).
-
 **DOC-03** As DOC-01, for the plain app's file: README.md and docs/styling.md MUST each hold
 `consumer/plain/src/routes/+layout.svelte` as the block after its marker.
 - Examples: DOC-01's rules and canary rows, with the table:
@@ -1756,7 +1715,7 @@ lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
   not the test's; the snapshot holds DataTables' core index and the extensions it names; StateRestore, CardView and
   Editor, with no MIT source for their current names, are answered once each, by name, in a guide section the test
   does not read (PRD-D8).
-- Layer: static check (node:test in `pnpm run static`, as DOC-02).
+- Layer: static check (node:test in `pnpm run static`).
 - Traces: PRD-D8.
 
 **DOC-08** Every departure of `docs/departures.md` MUST be given in the migration guide exactly once: in a row of its

@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -43,26 +42,6 @@ export function trackedFiles(root: string): string[] | Result {
 export const errorCode = (
   e: NodeJS.ErrnoException | undefined,
 ): string | undefined => e?.code;
-
-/**
- * The files' contents as one value (#508): sha256 over each path, its length and its bytes, in path order. A file the
- * working tree no longer holds is left out, as check-repo's own list leaves it out; an edit, a rename or a deletion
- * changes the value. The node:test report holds it, so `trace` can tell a report of other files.
- */
-export function fingerprint(root: string, files: Iterable<string>): string {
-  const hash = createHash("sha256");
-  for (const f of [...files].sort()) {
-    let bytes: Buffer;
-    try {
-      bytes = readFileSync(join(root, f));
-    } catch (e) {
-      if (errorCode(e as NodeJS.ErrnoException) === "ENOENT") continue;
-      throw e;
-    }
-    hash.update(`${f}\0${bytes.length}\0`).update(bytes);
-  }
-  return hash.digest("hex");
-}
 
 /**
  * The variables that change a step's context (`inCI()`, `canaries()`, the range, the browser step's specs:
@@ -144,7 +123,7 @@ export interface VitestReport {
 }
 
 export const BROWSER_DIR = "site/browser/";
-/** A spec the browser step runs and judges, markers included: one rule for that step and for trace's hand-off. */
+/** A spec the browser step runs and judges. */
 export const isBrowserSpec = (f: string): boolean =>
   f.startsWith(BROWSER_DIR) && f.endsWith(".spec.ts");
 
@@ -233,10 +212,10 @@ let shared:
 
 /**
  * A Vitest run of the gate process, one per root and config (the last root is kept). The default run is shared by
- * `test`, `trace` and `diff-coverage`, the async run is `test`'s alone; the first caller starts a run, the next gets
+ * `test` and `diff-coverage`, the async run is `test`'s alone; the first caller starts a run, the next gets
  * the same answer. Flags win over the config (measured): unhandled errors fail the run, a test without an assertion
  * fails, the tests run rather than only being type-checked, a snapshot with nothing stored fails instead of being
- * written (outside CI vitest writes it and passes), and every test carries its own line for the trace. The default
+ * written (outside CI vitest writes it and passes), and every test carries its own line. The default
  * run (`vitest.config.ts`) also writes V8 coverage, its lcov report under COVERAGE_DIR; the async run (`async`,
  * ASYNC_CONFIG) gets the same flags, no coverage, and its own reports folder, `reports/test-async/`. The config must
  * be tracked (the callers check). No flag overrides onUnhandledError, and two flags do not reach a project
@@ -302,8 +281,7 @@ export interface Base {
 const COMMIT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
 /**
- * The commit a step compares its answer with, one truth table for the steps that compare with a base (`trace` and
- * `diff-coverage`). A pull request is checked out as the merge of its head, so the base is that merge's first
+ * The commit a step compares its answer with, one truth table for the steps that compare with a base (`diff-coverage`). A pull request is checked out as the merge of its head, so the base is that merge's first
  * parent; else the merge base of GATE_BASE and GATE_HEAD. A push has GATE_BASE (the commits before it) or none. Locally
  * it is the merge base with origin/main. Anything else, in CI, has no base: the step says so, never guesses.
  */

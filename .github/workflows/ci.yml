@@ -109,8 +109,8 @@ jobs:
         run: test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false
       - name: Format, lint, types, copies and the gate's own tests
         run: pnpm run static
-      - name: Build, package, size budgets, consumer, tests and trace
-        run: node scripts/check-repo.ts dependencies supply site package size consumer test trace
+      - name: Build, package, size budgets, consumer and tests
+        run: node scripts/check-repo.ts dependencies supply site package size consumer test
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.
       - name: Upload the reports
         if: ${{ !cancelled() }}

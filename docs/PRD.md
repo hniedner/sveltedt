@@ -16,7 +16,7 @@
   Amended by the owner on 2026-11-18: the styling route: the component's own classes and one shipped, unlayered
   stylesheet reading `--sdt-*` tokens, with no Tailwind in the package and none required in the application, and a
   Tailwind 4 application importing the stylesheet into a layer below its utilities (PRD-T1 to PRD-T11, PRD-T13 to
-  PRD-T16; PRD-K1 to PRD-K3; PRD-P2 to PRD-P4; PRD-E1; PRD-S1; PRD-G1, PRD-G2, PRD-G4; PRD-W5 to PRD-W9; PRD-D1,
+  PRD-T16; PRD-K1 to PRD-K3; PRD-P2 to PRD-P4; PRD-E1; PRD-S1; PRD-G1, PRD-G2, PRD-G4 (dropped 2026-12-16); PRD-W5 to PRD-W9; PRD-D1,
   PRD-D3, PRD-D9; the product line, sections 1 to 3, section 4.3, section 7, R6, R17 and R18). Amended on
   2026-11-18 by the owner's decisions and under his rule of that day for a clear, vetted answer: the global search box
   and the information line (PRD-B25, PRD-B26); a search applies while typing by default (PRD-B6); child rows
@@ -143,6 +143,8 @@
   Amended by the owner on 2026-12-15 ("I apporve it", on #1027): release criterion 1 says how a must is met, by its
   statements' tests and the trace check; the hand-written trace tables of the spec files are removed (section 10);
   PRD-W2 and PRD-W5 state what the test site holds.
+  Amended by the owner on 2026-12-16 (the move to standard tooling): PRD-G4 dropped; the trace check retired, so
+  PRD-G3, PRD-D7, release criterion 1, section 10 and R8 no longer name it, and R17 names the checks that remain.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -232,7 +234,7 @@ consumer project that install the packed package.
 - **Visitor of the public site.** Reads the documentation, opens an example, tries the live table, and reads the
   component code and the server handler behind it before installing (PRD-W10).
 - **Contributor (public).** Clones, runs one gate command, and finds every rule in the repo (PRD-D7).
-- **Maintainer.** Changes code safely: every requirement traced to tests, every check able to fail.
+- **Maintainer.** Changes code safely: every requirement backed by tests, every check able to fail.
 
 ## 4. Requirements
 
@@ -1561,7 +1563,7 @@ Coverage by Vitest with the V8 provider over the component tests, read by the ga
 report: every change covers at least 95 % of its changed lines; at each release `src/lib` has at least 95 % line
 coverage. Branch coverage is reported but has no threshold until a probe shows the V8 mapping of `.svelte` branches is
 accurate; mutation (G2) is the stronger proof meanwhile. The first commit is the baseline. The stylesheet is not a
-coverage source; PRD-G4 is its proof.
+coverage source; its rules are held by the stylesheet's lint rules and the browser tests.
 
 - **Reason:** A whole-package figure needs a definition.
 - **Priority:** must
@@ -1594,22 +1596,12 @@ cost a wrapper and a CI job for findings a weekly run gives a few days later). R
 #### PRD-G3
 
 One local command, `pnpm gate`, runs format, lint, types, all tests (real-browser tests in Chromium, Firefox and
-WebKit), coverage and trace; the size, API report and docs test checks join it when they are built (PRD-P3 to P5,
+WebKit) and coverage; the size, API report and docs test checks join it when they are built (PRD-P3 to P5,
 PRD-K1, PRD-D2); the time budgets of PRD-P2, which hold only on CI's runner class, are a step of CI's gate, not of the
 local command. CI (GitHub Actions on every pull request and on main, required by the main ruleset) runs the same
 plus the secret scan and the commit-header check; mutation runs weekly and before a release (PRD-G2).
 
 - **Reason:** The gate record that counts is the one GitHub writes.
-- **Priority:** must
-
-#### PRD-G4
-
-Every rule of the stylesheet names the statement whose test proves it, as G2(e) asks of class strings; at step
-boundaries a rule-deletion probe removes each changed rule in turn and its named test must turn red.
-
-- **Reason:** G1 and G2 cannot see the stylesheet. No established practice for rule-deletion or mutation testing of CSS
-  was found (searched 2026-11-18; screenshot testing is practice for appearance, not for proving each rule), so this is
-  our analogue of PRD-G2.
 - **Priority:** must
 
 #### PRD-D1
@@ -1680,7 +1672,7 @@ the bracketed request (FETCHED 2026-11-18), named as expected to work but not re
 
 #### PRD-D7
 
-Contributor guide (`CONTRIBUTING.md`): the gate, the test layers, red first, statement ids and the trace, the mutation
+Contributor guide (`CONTRIBUTING.md`): the gate, the test layers, red first, statement ids, the mutation
 rule, synthetic data only. It cites only files in the repo.
 
 - **Reason:** Public contributors cannot read private documents.
@@ -1940,10 +1932,10 @@ module runs in the browser, since Pages has no server.
 
 ## 6. What "perfected" means: release criteria for 1.0
 
-1. Every must is met: it traces to at least one statement, every statement's tests ran and passed in every engine
-   they name, and the trace check is green with no statement not yet tested. What a must leaves out is named where an
-   adopter reads it, in `docs/not-yet.md` or as a stated limit of its statement (held by review). No skipped test and no
-   open check result (rule 4.0).
+1. Every must is met: its spec statements' tests pass in CI in every engine they name (the release review finds them by
+   searching `spec/` for the must's id). What a must leaves out is named where an adopter reads it, in
+   `docs/not-yet.md` or as a stated limit of its statement (held by review). No skipped test and no open check result
+   (rule 4.0).
 2. Q1-Q7 are answered and in the spec.
 3. `pnpm gate` and CI green at the release commit: G1 coverage, P2-P5 budgets, K1 API report reviewed, K2 checks, D2
    docs test; the G2 mutation run on the release commit leaves no survivor without a recorded reason.
@@ -2080,7 +2072,7 @@ an open question.
 | R5 | Tab cost of the table pattern (figures in A9). | Skip link (A9); revisit only if editing arrives (non-goal). |
 | R6 | Consumers forget the stylesheet import, or import it unlayered in a Tailwind app and cannot restyle with bare utilities. | T2 fallbacks; D1 shows both lines; the consumer apps test both (W8). |
 | R7 | Effort (excluding B20-B24, P4, P5, D8 and W11, added after this estimate): 109 statements plus about 40-70 for the uncovered musts (INFERRED), at the method's unmeasured 60-120 min each: about 150-360 hours. An earlier estimate, made before this PRD, was 12-18 plan-days. | Reported, never a reason to cut. The reuse decision lowers it: about 1,300 lines of table code and 1,700 lines of tests are ported instead of rewritten (READ, a count of the owner's earlier table); the plan re-prices after the spec. |
-| R8 | One maintainer for a public package. | Narrow support promise (Q4); full trace and mutation. |
+| R8 | One maintainer for a public package. | Narrow support promise (Q4); mutation. |
 | R9 | Scope creep toward a grid, or the site toward an app. | Non-goals; a new page or feature needs a requirement here. |
 | R10 | CI timing differs between runners and engines; a flaky browser test. | P2 calibrates on the runner class with a planted slowdown; a flake is a defect to find, never re-run away. |
 | R11 | The browser floor is not run, only checked statically; WebKit has no rendered forced-colours proof. | Stated in the support and accessibility statements (E1, D3). |
@@ -2089,12 +2081,11 @@ an open question.
 | R14 | The DataTables server-side protocol changes in a new major. | W11's fixtures name the major they record; the connection helper's spec names the major it covers; a new major is a new recording and a new spec part. |
 | R15 | Client-side processing of 100,000 rows blocks the main thread or holds too much memory on a modest device. | P4 budgets the time of a new sort or filter at 10,000 rows (500 ms) and bounds what the local data source adds per row (integer arrays only, no text cache, tested); 100,000 rows are measured and published (P4); the documentation publishes a table by data size (the rows' own and JSON megabytes beside the source's added megabytes) and advises server-side processing beyond the recommended size. |
 | R16 | A backend answers differently from the recorded fixtures (W11). | The helper reports what it cannot map as a failure (`onerror`) instead of showing wrong rows; a new backend or a backend upgrade is a new recording. |
-| R17 | Hand-written selectors drift from the markup. | A static cross-check (every class the markup writes has a rule or is a hook or public class; every selector names a class the markup writes), PRD-G4's rule-deletion probe, and the variant and state views. |
+| R17 | Hand-written selectors drift from the markup. | The stylesheet's lint rules (one class per selector, tokens only) and the variant and state views in three engines. |
 | R18 | Firefox does not paint borders on a sticky header cell under `border-collapse: collapse` (bug 1727594, FETCHED 2026-11-18); collapsed borders may not travel with sticky cells (INFERRED). | The stylesheet may use `separate` with zero spacing; header separators are proven by the 1.4.11 browser check in Firefox while scrolled. |
 
 ## 10. Trace
 
-The trace is each spec statement's `- Traces:` line, read by the trace check (`docs/engineering/gates.md`, G6): every
-statement traces to a requirement, and the check lists every must no statement traces. A must's statements are found
-by searching `spec/` for its id; the spec files keep no hand-written trace table (owner, 2026-12-15). This repository
+The trace is each spec statement's `- Traces:` line, naming its requirements. A must's statements are found by
+searching `spec/` for its id; the spec files keep no hand-written trace table (owner, 2026-12-15). This repository
 holds no earlier draft to trace against.
