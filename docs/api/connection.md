@@ -20,7 +20,7 @@ the application's claim about the rows of its answers, which the helper passes o
 
 ##### pager
 
-> `readonly` **pager**: `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](sveltedt.md#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\> \| `undefined`
+> `readonly` **pager**: [`PaginationQueryProps`](sveltedt.md#paginationqueryprops) \| `undefined`
 
 The props of `Pagination` once an answer is mapped; `undefined` before the first answer.
 

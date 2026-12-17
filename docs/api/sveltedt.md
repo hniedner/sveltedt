@@ -686,7 +686,7 @@ undefined is the default; any other value shows the invalid-input alert.
 The details of a row, rendered in a detail row under it while its id is in `expanded`; null or absent: no child
 rows. While it is given the table shows a leading column, after the box column, with one disclosure button per row,
 named by `detailName`; `detailName` and `onexpand` are required with it, and a `detail` that is not a snippet shows
-the invalid-input alert. The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
+the invalid-input alert; the types leave `detailName` and `onexpand` optional (see `selection`). The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
 holds its id. The table does not catch what `detail` throws: wrap the table in a `<svelte:boundary>` of your own.
 
 ##### detailName?
@@ -1046,7 +1046,8 @@ A text filter's field and the search field emit only on Enter, not after a pause
 The application's row selection; null or absent: no box column. While it is given the table shows a first column
 of boxes: one per row, and one in the header for the rows on the page, checked while all of them are selected,
 mixed while some are, and `aria-disabled` while there are none. `onselectrow` and `onselectpage` are required
-with it; a selection that is not an object or lacks either function shows the invalid-input alert.
+with it; a selection that is not an object or lacks either function shows the invalid-input alert. The types leave
+the set optional, so spreads and wrapping components compose; the alert and its console line find a half-given one.
 
 ##### sort?
 
@@ -1722,7 +1723,7 @@ Called with the offset of the page pressed.
 
 > `optional` **onsize?**: (`size`) => `void`
 
-Called with the size chosen; required while `sizes` is not empty.
+Called with the size chosen; required while `sizes` is not empty (the type leaves it optional; the pager's alert finds the miss).
 
 ###### Parameters
 
@@ -1987,11 +1988,19 @@ The pager. Its props are [PaginationProps](#paginationprops).
 
 ### PaginationQueryProps
 
-> **PaginationQueryProps** = `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\>
+> **PaginationQueryProps** = `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"onpage"` \| `"onsize"`\>\>\> & `object`
 
 The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
 holds the query. Spread the set onto the pager (`{...source.pager}`), or pass each to the pager's prop of the same
 name, beside the application's own (`label`, `sizes`). Write the spread first, as for [DataTableQueryProps](#datatablequeryprops).
+
+#### Type Declaration
+
+##### unfilteredTotal
+
+> `readonly` **unfilteredTotal**: `number`
+
+The row count before filtering, as the answer reports it.
 
 ***
 

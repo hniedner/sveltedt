@@ -289,7 +289,12 @@ export function createLocalSource<Row = unknown>(
     untrack(() => adopt(next));
   });
   // Where the page shown stands: the pager's numbers, which the table's `pageInfo` gives too (LOCAL-57)
-  const position = (): Required<DataTablePageInfo> | undefined =>
+  const position = ():
+    | Pick<
+        PaginationQueryProps,
+        "offset" | "limit" | "total" | "unfilteredTotal"
+      >
+    | undefined =>
     page && {
       offset: held.offset,
       limit: held.limit,
