@@ -14,9 +14,12 @@ import type { Snippet } from "svelte";
 export type DataTableColumn<Row> = {
   /** The column's id, unique among the columns; sort entries and filters name the column by it. */
   readonly id: string;
-  /** The column's name, shown in its header cell. */
+  /** The column's name, shown in its header cell; unique among the columns after trimming. */
   readonly label: string;
-  /** The directions a sort press steps through, in this order, at least one; absent: the column is not sortable. */
+  /**
+   * The directions a sort press steps through, in this order, at least one and each at most once; absent: the column
+   * is not sortable.
+   */
   readonly sortable?: readonly [SortDirection, ...SortDirection[]];
   /** The filter the column offers; absent or null: none. */
   readonly filter?: DataTableFilter | null;
@@ -94,7 +97,10 @@ export type DataTableColumn<Row> = {
 /** A sort direction: ascending or descending. */
 export type SortDirection = "asc" | "desc";
 
-/** One option of a categorical filter; neither its value nor its label is empty. */
+/**
+ * One option of a categorical filter; neither its value nor its label is empty, and no two options share a value or a
+ * label (after trimming; the `emptyOption` label counts).
+ */
 export interface DataTableFilterOption {
   /** What the filter state holds while the option is selected. */
   readonly value: string;
@@ -186,7 +192,7 @@ export interface DataTableMessages extends Pick<
   readonly rowCount: (count: number) => string;
   /** The one text of the alert for invalid input (props the table cannot show). */
   readonly invalidInput: string;
-  /** Added to the caption while any column is sortable: says that the column names that are buttons sort. */
+  /** Added to the caption while a shown column is sortable: says that the column names that are buttons sort. */
   readonly sortableHint: string;
   /** The label of a categorical filter's option for "no value". */
   readonly emptyOption: string;
@@ -565,24 +571,26 @@ export interface DataTableProps<Row> {
    */
   density?: DataTableDensity | null;
   /**
-   * The application's column state: the columns it hides. Null or absent: every column shows. The table shows the
-   * state it is given and never changes it itself.
+   * The application's column state: the columns it hides, their order and their widths (`DataTableColumnState`). Null or
+   * absent: every column shows, in the given order, and none is resizable. The table shows the state it is given and
+   * never changes it itself.
    */
   columnState?: DataTableColumnState | null;
   /**
    * Called with the whole next column state when the user changes it; the button "Columns", which opens the column
-   * chooser, shows while this is given and no invalid-input alert shows. While it is given, each header cell also holds
-   * a grip. A press on a column's checkbox in the chooser gives `columnState` with that column's id added to `hidden`,
+   * chooser, shows while this is given and no invalid-input alert shows. While it is given, each header cell of a column
+   * that is not `sticky` also holds a grip. A press on a column's checkbox in the chooser gives `columnState` with that column's id added to `hidden`,
    * or every occurrence of it removed; the box of the last shown column calls nothing. The other keys of `columnState`,
    * and ids that name no column, are passed on as given, the same objects, not copies. The table shows the change only
    * once `columnState` changes, and a second press before that builds on `columnState` as the table applies it, not on
    * the first press: set `columnState` at once, before any saving that takes time. While `hidden` names every column,
    * which hides none, a press on a box builds on every column shown: only the ids that name no column are kept. A press
-   * on an entry's "Move earlier" or "Move later" gives `columnState` with `order` listing every given column once, in
-   * the order shown after the move, and no other id; `hidden` and the other keys are passed on as given. "Move earlier"
-   * of the first entry and "Move later" of the last call nothing. A drag of a header cell's grip, by mouse, pen or
-   * touch, released over another column's header cell or one of its cells, gives the same with the dragged column in
-   * that column's place; a release anywhere else, Escape during the drag or a cancelled pointer calls nothing. That
+   * on an entry's "Move to start", "Move earlier", "Move later" or "Move to end" gives `columnState` with `order`
+   * listing every given column once, in the order shown after the move, and no other id; `hidden` and the other keys
+   * are passed on as given. "Move to start" and "Move earlier" of the first entry, and "Move later" and "Move to end"
+   * of the last, call nothing. A drag of a header cell's grip, by mouse, pen or touch, released over another column's
+   * header cell or one of its cells, or a drag of an entry's grip released over another entry, gives the same with the
+   * dragged column in that column's place; a release anywhere else, Escape during the drag or a cancelled pointer calls nothing. That
    * Escape goes no further than the grip: a `keydown` listener on the document or around the table does not see it,
    * unless it listens in the capture phase. The grip is no Tab stop and hidden from assistive technology: the chooser's
    * buttons are the keyboard and screen-reader way. While `columnState.widths` is given, Left, Right, Home and End on a
@@ -601,20 +609,21 @@ export interface DataTableProps<Row> {
   oncolumnstate?: (next: DataTableColumnState) => void;
   /**
    * The application's row selection; null or absent: no box column. While it is given the table shows a first column
-   * of boxes: one per row, and one in the header for the rows on the page, checked while all of them are selected,
-   * mixed while some are, and `aria-disabled` while there are none. `onselectrow` and `onselectpage` are required
-   * with it; a selection that is not an object or lacks either function shows the invalid-input alert. The types leave
-   * the set optional, so spreads and wrapping components compose; the alert and its console line find a half-given one.
+   * of boxes: one per row, and one in the header for the selectable rows on the page (`isSelectable`), checked while
+   * all of them are selected, mixed while some are, and `aria-disabled` while there are none. `onselectrow` and
+   * `onselectpage` are required with it; a selection that is not an object or lacks either function shows the
+   * invalid-input alert. The types leave the set optional, so spreads and wrapping components compose; the alert and
+   * its console line find a half-given one.
    */
   selection?: DataTableSelection<Row> | null;
   /**
    * Called once on a press of a row's box, with the row's id and the box's next state, and `range: true` when Shift
-   * was held. A press on the row outside its box calls nothing.
+   * was held. A press on the box of a row that `isSelectable` refuses, or on the row outside its box, calls nothing.
    */
   onselectrow?: (event: DataTableSelectRowEvent) => void;
   /**
-   * Called once on a press of the header box: false while every row on the page is selected, true otherwise. With
-   * no rows on the page the box calls nothing.
+   * Called once on a press of the header box: false while every selectable row on the page is selected, true
+   * otherwise. With no selectable rows on the page the box calls nothing.
    */
   onselectpage?: (selected: boolean) => void;
   /**
