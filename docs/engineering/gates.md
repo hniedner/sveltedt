@@ -5,9 +5,7 @@ COMPANION to the engineering method ([`method.md`](method.md)), APPROVED by the 
 The method states each rule; this file says how each check works. Sections G3, G5, G6, G7 and G12 were removed;
 the others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
 
-**What runs.** `pnpm gate` = the release-summary and release-list check (`node scripts/release-version.ts --since
-$(git merge-base origin/main HEAD)`, REL-09 and REL-10, over the same range as CI's pull-request run; `pnpm gate:push`
-starts with it too), then `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
+**What runs.** `pnpm gate` = `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
 gate's own `node:test` files, among them the document checks DOC-01 to DOC-06; their
 `scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) and `pnpm run
 consumer` (`scripts/consumer.sh`: the consumer project's copy, its checks, and the build `consumer.spec.ts` reads)
@@ -18,8 +16,8 @@ steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browse
 `webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
 maintainer's machine, which need not have Chrome; and `budget` (PRD-P2's and PRD-P4's time budgets and PRD-P4's memory
 test), the first with no local twin: its budgets hold only on CI's runner class (PRD-G3), so run on a laptop it
-informs, and a red there on a slow machine means nothing. CI runs the same commands plus the secret scan, commitlint,
-actionlint and zizmor (G10); its release check takes the pull request's base or main before the push as the range.
+informs, and a red there on a slow machine means nothing. CI runs the same commands plus the secret scan, the
+no-npm-token line (REL-06), actionlint and zizmor (G10).
 
 ## G1. Our own checks
 
@@ -86,8 +84,7 @@ GATE-06 and GATE-07 of `spec/gate.md` state the run and the handling of its surv
 ## G9. Git hooks (optional)
 
 `git config core.hooksPath .githooks` turns them on in a clone. `pre-commit` runs gitleaks over the staged change
-and Prettier over the staged files; `commit-msg` runs commitlint (`commitlint.config.mjs`, conventional headers of
-at most 100 characters) and gitleaks over the message. Both need `pnpm install` and gitleaks on `PATH`. CI runs the
+and Prettier over the staged files; `commit-msg` runs gitleaks over the message. Both need `pnpm install` and gitleaks on `PATH`. CI runs the
 same checks over every pull request, so a clone without hooks loses nothing but time.
 
 ## G10. CI: what "full use of Actions" means
@@ -122,8 +119,8 @@ $0 budget, no self-hosted runners.
 **Workflows in every repo.**
 - `ci.yml`, on `pull_request` and on `push` to main (main's run also fills the cache that pull requests may read
   *(fetched, caching)*). Jobs:
-  - `static`: the secret scan (G2), commitlint and the release-summary and release-list check
-    (`release-version.ts --since`, REL-09 and REL-10) over the change's commits, actionlint and zizmor (pinned binaries,
+  - `static`: the secret scan (G2) over the change's commits, `! git grep -n NPM_TOKEN -- .github` (REL-06),
+    actionlint and zizmor (pinned binaries,
     installed by checksum; zizmor reads the whole repository, `--strict-collection` failing a file it cannot read, and
     `.github/zizmor.yml` requires a hash pin for every action and a Dependabot cooldown of 7 days),
     `pnpm run static`, then `check-repo.ts` with every step of `all` but `browser`. The steps'
@@ -236,7 +233,7 @@ other one is `none` *(fetched, syntax)*. Jobs add only:
 |---|---|
 | every `ci.yml` job but `gate` and `release`; `dependency-review` | `contents: read` |
 | `ci.yml` `gate`; `mutation.yml` `shards` | none |
-| `ci.yml` `release`, which calls `tag.yml`, and `tag.yml` `tag` (the tag and the release run's dispatch) | `contents: write`, `actions: write`, `checks: read` |
+| `ci.yml` `release` (the tag, the draft release and the release run's dispatch) | `contents: write`, `actions: write` |
 | `mutation.yml` `mutation` | `contents: read` |
 | `windows.yml` jobs `site`, `nvda` and `contrast` | `contents: read` |
 | `scorecard.yml` `analysis` | `contents: read`, `security-events: write`, `id-token: write`, `issues: read`, `pull-requests: read`, `checks: read` *(fetched, scorecard)* |

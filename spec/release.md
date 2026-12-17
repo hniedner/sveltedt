@@ -8,8 +8,8 @@
 - **Scope:** part 1a: the supply-chain rules for the repository's files (PRD-S5); SUP-09 and SUP-10 extend two of
   them to the consumer project's own folder (`consumer/`, `spec/package.md`). Part 1b: the release workflow and the
   publishing path (PRD-S7), and the deploy of the public site from a release (REL-12, PRD-W10). The release record
-  (the rest of PRD-S5 and PRD-S7) is each release's summary, `docs/release-summary.md` (REL-09), whose Accessibility reviews
-  section holds the manual reviews of PRD section 4.3; the npm trusted-publisher configuration and the `main` ruleset
+  (the rest of PRD-S5 and PRD-S7) is each release's `CHANGELOG.md` section and its release pull request's description,
+  which holds the manual reviews of PRD section 4.3; the npm trusted-publisher configuration and the `main` ruleset
   are settings on npm and GitHub, which this repository does not copy.
 
 ## Conventions
@@ -19,10 +19,8 @@
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
   the method's rule (section 2, step 7). SUP-01, SUP-03, SUP-04 and SUP-06 to SUP-10 are checked by the gate
-  (steps `supply` and `dependencies`); SUP-02 and SUP-05 are retired (see the trace). REL-02 is tested by its
-  behaviour test and REL-08 by `scripts/pack.sh`; REL-09 by its behaviour test and the `supply` step, REL-10 by its
-  behaviour test; REL-04, REL-11 and REL-14 are held by review; the other REL statements are checked by the `supply` step
-  (`scripts/check-release.ts`).
+  (steps `supply` and `dependencies`); SUP-02 and SUP-05 are retired. REL-08 is checked by `scripts/pack.sh` and
+  REL-06 in part by CI's `No npm token` step; the other REL statements are held by review.
 - **Test layers.**
   - **static check**: a scan of the repository's files, run in the gate, behind a wrapper that must find a planted
     canary. Each scan reports how many files it read; when it reads none, or a file it needs is missing, it reports
@@ -32,14 +30,14 @@
   `.github/actions/`.
 - **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `branded`, `webkit-macos`,
   `budget`, `gate`. `mutation.yml`: `shards`, `mutation`. `dependency-review.yml`: `dependency-review`.
-  `scorecard.yml`: `analysis` (**the scorecard job**). `ci.yml` also has `release` (**the release caller**: on a push
-  to `main`, calls `tag.yml` after `gate`). `tag.yml`: `tag` (**the tag job**: creates the version tag and the draft
-  GitHub release, and starts the release run on the tag). `release.yml`: `build` (**the build job**: packs the
+  `scorecard.yml`: `analysis` (**the scorecard job**). `ci.yml` also has `release` (**the release job**: on a push
+  to `main`, after `gate`, creates the version tag and the draft GitHub release, and starts the release run on the
+  tag). `release.yml`: `build` (**the build job**: packs the
   tarball of the tag), `publish` (**the publish job**: runs `npm publish`), `finish` (**the finish job**: attaches
   the tarball and publishes the GitHub release), `site` (**the site job**: builds the public site's gallery),
   `deploy` (**the deploy job**: deploys the gallery to GitHub Pages).
 - **A stable version** is three numbers (`0.2.1`); **a prerelease** adds `-<identifier>.<number>`
-  (`0.1.0-rehearsal.0`). **A published release** is a GitHub release that is not a draft. **The shipped files** are
+  (`0.2.0-next.0`). **A published release** is a GitHub release that is not a draft. **The shipped files** are
   those the packed package is made of: `src/lib/`, `package.json`, `LICENSE`, `NOTICE` and `README.md`.
 - **The package manifest** is the `package.json` whose `name` is `@coding_doc/sveltedt`; **the lockfile** is
   `pnpm-lock.yaml` at the repository root; **the package manager's settings** are `pnpm-workspace.yaml` at the root.
@@ -84,16 +82,15 @@ allowed in no job. A job holds its own `permissions`, or, without them, the work
 
   | Scope | Allowed only in |
   |---|---|
-  | `contents: write` | the tag job, the release caller and the finish job |
-  | `actions: write` | the tag job and the release caller (it starts the release run on the tag) |
+  | `contents: write` | the release job and the finish job |
+  | `actions: write` | the release job (it starts the release run on the tag) |
   | `id-token: write` | the publish job, the deploy job (GitHub Pages needs it) and the scorecard job |
   | `pages: write` | the deploy job |
   | `security-events: write` | the scorecard job |
 
-  A job that calls a reusable workflow grants it every scope the called jobs use, so the release caller holds the tag
-  job's scopes. The scorecard job as it is on `main` (`security-events: write`, `id-token: write`) passes; the tag
-  job and the release caller with `contents: write`, `actions: write` and `checks: read` pass. Canaries:
-  `contents: write` in `ci.yml`'s `static` job is a finding; `id-token: write` in the tag job is a finding;
+  The scorecard job as it is on `main` (`security-events: write`, `id-token: write`) passes; the release job with
+  `contents: write` and `actions: write` passes. Canaries:
+  `contents: write` in `ci.yml`'s `static` job is a finding; `id-token: write` in the release job is a finding;
   `contents: write` in the publish job is a finding; `contents: write` in a `release.yml` job named `tag` is a
   finding; `pages: write` in the publish job is a finding; `issues: write`
   in the mutation job is a finding; `packages: write`, `pull-requests: write`, `actions: write` or
@@ -365,84 +362,30 @@ allowed to build.
 
 ## 2. Release workflow (REL)
 
-**REL-01** `tag.yml` MUST run only when the release caller calls it, after `gate` in the run of a push to `main`, or
-when it is started by hand with the kind `rehearsal` or `release` chosen (a required choice with no default and
-neither as its first entry); its one job, the tag job, MUST run its version and tag steps only after its `decide`
-step lets them, and that step MUST always run and read the run's own event, ref, commit and kind.
-- The `decide` step's guards, held by the review of each change to it: a run by hand releases only on `main` and only
-  after `gate` passed on the commit; nothing is released when `main` has moved past that commit, while a release run
-  is open, or while the draft release of an earlier commit exists, and an automatic run releases nothing while no
-  stable version has a published release. A run by hand that releases nothing fails; an automatic one says why and
-  passes, except for a summary finding (REL-09) or a release list at neither version (REL-10). No workflow starts
-  `tag.yml` by a dispatch (only the tag job and the release caller hold `actions: write`, SUP-03).
-- Examples: a merge to `main` before the first release tags nothing; the owner starts the rehearsal by hand with
-  the kind `rehearsal` and gets `v0.1.0-rehearsal.0`; a run started on another branch, or with no kind, fails before
-  any tag; a release pull request merged and another merge a minute later: the first run finds `main` moved and stops,
-  and the second releases both while the list is still at their next version (REL-10); a merge while `v0.2.0` waits
-  for approval tags nothing, and the next release pull request after it is published releases the rest.
-- Reason: the first release and the rehearsal are the owner's to start; the tag ruleset makes every `v*` tag
-  permanent, so a tag made by mistake can never be taken back; two releases waiting at once could be approved in the
-  wrong order and move `latest` back.
-- Layer: static check of the workflows' keys; the guards' shell is not read.
+**REL-01** CI's release job MUST run only in the run of a push to `main`, after `gate`, and MUST tag a release exactly
+when `package.json`'s version (`x.y.z`) has no tag `v<version>` yet: it then creates the tag on the run's commit,
+creates the draft GitHub release with that version's `CHANGELOG.md` section as its notes, and starts `release.yml` on
+the tag. It MUST release nothing while `main` has moved past the run's commit, a release run is open or a draft
+release exists, and it MUST stop when `CHANGELOG.md` has no section for the version.
+- Examples: a merge that leaves the version at `0.18.0`, which is tagged, tags nothing; the release pull request's
+  `pnpm changeset version` sets `0.19.0` and writes `## 0.19.0` into `CHANGELOG.md`, so its merge tags `v0.19.0`
+  with that section as the notes (owner, 2026-12-17); a merge while `v0.19.0` waits for approval releases nothing.
+- Reason: the tag ruleset makes every `v*` tag permanent, so a tag made by mistake can never be taken back; two
+  releases waiting at once could be approved in the wrong order and move `latest` back.
+- Layer: review of each change to the job.
 - Traces: PRD-S7.
 
-**REL-02** The next version MUST follow from the shipped commits since the newest published stable release on the
-commit's history, by this table; a commit that changes no shipped file (a `package.json` change counts only when it
-changes a field other than `scripts`, `devDependencies`, `packageManager` and `prettier`), or whose header is none
-of `feat`, `fix` and `perf` and marks no breaking change, releases nothing; the release notes list the released
-headers under Added, Changed (a breaking change of another type), Fixed and Performance, after the summary (REL-09).
-A published stable release whose tag is not on the commit's history, or a shallow clone, cannot be checked. A
-stable release from a published base counts its version from the newest stable tag on the commit's history, a declined
-one included (REL-10 counts the same way); its notes still hold every commit since the published base.
-- Examples (the test builds each history in a scratch repository):
-
-  | Base | Commits since it | Next version |
-  |---|---|---|
-  | none | `feat`, `fix` | `0.1.0` |
-  | none | `docs` only | no release |
-  | `0.1.0` | `fix` or `perf` | `0.1.1` |
-  | `0.1.0` | `feat` | `0.2.0` |
-  | `0.1.0` | `fix!`, or a `BREAKING CHANGE:` footer | `0.2.0` (below 1.0 a breaking change bumps the minor) |
-  | `1.0.0` | `feat!` | `2.0.0` |
-  | `1.0.0` | `feat` | `1.1.0` |
-  | `0.1.0` | `docs`, `test`, `chore`, `ci`, `style`, `build`, `refactor`, a revert, a `fixup!` | no release |
-  | `0.1.0` | `feat(gate)` changing only `scripts/`, `fix(docs)` changing only `spec/` | no release |
-  | `0.1.0` | `fix` changing only `README.md` | `0.1.1` |
-  | `0.1.0` | `feat(gate)` changing only `scripts` in `package.json` | no release |
-  | `0.1.0` | `fix` changing `peerDependencies` | `0.1.1` |
-  | `0.1.0` | `refactor(table)!`, or a `chore` with a `BREAKING CHANGE:` footer | `0.2.0`, under Changed |
-  | `0.1.0` and `0.2.0` | `fix` | `0.2.1` |
-  | `0.1.0`, a published `0.2.0-rehearsal.0` | `fix` | `0.2.0` (a prerelease is never the base) |
-  | `0.1.0`, `v0.2.0` tagged and declined | `feat` (in `0.2.0`), `fix` | `0.2.1`, its notes holding both |
-  | `0.1.0`, `v0.2.0` tagged and declined | `feat` (in `0.2.0`), `feat` | `0.3.0` |
-  | `0.1.0`, `v0.2.0` tagged at the commit, not published | `feat` | `0.2.0` (a re-run resumes) |
-  | none, kind `rehearsal` | `feat` | `0.1.0-rehearsal.0`; with that tag on an earlier commit, `0.1.0-rehearsal.1` |
-
-- Reason: PRD-S7 separates a fix release, approved at once, from a minor release, approved after the owner's preview;
-  a change to the gate or the docs is no new package; a declined release's changes must reach the next notes.
-- Layer: behaviour test of `scripts/release-version.ts` on scratch repositories.
-- Traces: PRD-S7.
-
-**REL-03** The tag job's tag step MUST run with the run's own commit and repository and the version step's version,
-and stop the job when it fails; its commands MUST create the tag (`git/refs`), then the draft GitHub release
-(`gh release create`), then start the release run (`gh workflow run`), in that order.
-- Held by the review of each change to the step: it pushes no commit; it creates the tag `v<version>` at the
-  validated commit and a draft release of it with the notes of REL-09, and starts the release run on that tag; it
-  starts no release run for a tag whose release is published. The repository's rulesets refuse a push to `main` that
-  is not a merged pull request and keep a `v*` tag from being moved or deleted.
-- Example: after `v0.1.1` is tagged, the Releases page shows a draft "v0.1.1" and the Actions page a Release run on
-  `v0.1.1`; `main` has no new commit.
-- Reason: PRD-S7 ("it pushes no commit to `main`"); immutable releases lock a tag only when its release is published,
-  so the draft keeps a declined release from locking anything more than its tag.
-- Layer: static check of the step's keys and the order of its command words; the rest of its shell is not read.
-- Traces: PRD-S7.
+REL-02, REL-03, REL-09, REL-10 and REL-14 (the version from conventional commits, the summary file and its sections,
+the release list's version) were removed on 2026-12-17 with `scripts/release-version.ts` and `tag.yml`: Changesets
+writes the version and the notes (owner, 2026-12-17). The release pull request's description holds the release's
+evidence (the accessibility reviews of PRD section 4.3, and the screen-reader runs when there are any).
 
 **REL-04** `release.yml` MUST run only when started by hand, and its publish job MUST need the build job and
 download the artifact the build job uploaded.
 - Held by the review of each change to `release.yml`. The build job first checks that the run is on a tag
-  `v<version>` whose commit is on `main` (its merge-base step), and packs that commit with the tag's version, checks
+  `v<version>` whose commit is on `main` (its merge-base step), checks that package.json's version is the tag's and packs that commit, checks
   the tarball with the package checks (`spec/package.md` section 1 and REL-08, `scripts/pack.sh`) and uploads that tarball. That the tag's
-  commit is on `main` rests on that step, the tags the tag job creates and the owner's approval in the `npm`
+  commit is on `main` rests on that step, the tags the release job creates and the owner's approval in the `npm`
   environment, which admits `v*` tags only; the tag ruleset keeps a `v*` tag from being moved or deleted, but does
   not restrict who creates one or on which commit. A run not started by hand, or a publish job that does not wait for
   the build job, still waits for that approval, and REL-05 holds what the publish job runs.
@@ -463,28 +406,28 @@ action's step (its `run:` or a text input) or of the package manifest's scripts 
 package manager (`pnpm`, `pn`, `pnpx`, `pnx`, `npm`, `npx`, `yarn`, `yarnpkg`, `corepack`, `bun`) together with a
 registry command (`publish`, `unpublish`, `dist-tag`, `dist-tags`, `deprecate`, `undeprecate`, `owner`, `author`,
 `access`, `team`, `org`, `star`, `unstar`, `token`, `adduser`, `add-user`, `login`, `logout`, `hook`, `trust`).
-- Examples: `0.1.0-rehearsal.0` publishes with `--tag rehearsal`; `0.1.1` without `--tag`, which sets `latest`. A
-  `pnpm publish` in a manifest script, or `npm dist-tag` in the finish job, is a finding, also in a comment.
+- Examples: a prerelease `0.2.0-next.0` publishes with `--tag next`; `0.1.1` without `--tag`, which sets `latest`. A
+  `pnpm publish` in a manifest script, or `npm dist-tag` in the finish job, is a review finding.
 - Reason: npm's trusted publishing conditions (PRD-S7 step 2); a prerelease must never move `latest`; the environment
   is where the owner's approval waits.
-- Layer: static check; a registry command split over two lines, or made by other means than a package manager (`curl`
-  to the registry, a third-party publish action), is not read.
+- Layer: review of each change to a workflow, an action or the manifest's scripts.
 - Traces: PRD-S7.
 
 **REL-06** A workflow MUST NOT reference an npm token.
-- Examples: `NPM_TOKEN`, `NODE_AUTH_TOKEN`, `_authToken` or a `secrets.` name in a publish path is a finding.
+- Examples: CI's static job runs `! git grep -n NPM_TOKEN -- .github`, so `NPM_TOKEN` under `.github/` fails it;
+  `NODE_AUTH_TOKEN`, `_authToken` or a `secrets.` name in a publish path is a review finding.
 - Reason: PRD-S7 publishes by trusted publishing only; a stored token is a credential that outlives a run.
-- Layer: static check.
+- Layer: static check (the one `git grep` line) and review.
 - Traces: PRD-S7.
 
 **REL-07** The finish job, which attaches the tarball to the draft release and then publishes it, MUST run only after
 the publish job succeeded (it needs that job, has no `if`, and nothing in the publish job continues on an error), and
 its commands MUST attach the tarball (`gh release upload`) before they publish the release (`gh release edit`).
-- Held by the review of each workflow change: every release is created as a draft (REL-03), only the finish job
+- Held by the review of each workflow change: every release is created as a draft (REL-01), only the finish job
   edits one, and it publishes a stable version as the latest release and a prerelease as a prerelease.
 - Example: the owner rejects the approval: `npm` is unchanged and the release stays a draft.
 - Reason: immutable releases: once published, a release's tag and assets are locked; a draft is not.
-- Layer: static check of the jobs' keys and the order of the finish job's command words.
+- Layer: review.
 - Traces: PRD-S7.
 
 **REL-08** The packed manifest MUST have `repository.url` exactly `git+https://github.com/hniedner/sveltedt.git`
@@ -495,138 +438,17 @@ and no `private` field.
 - Layer: static check of the packed tarball (`scripts/pack.sh`).
 - Traces: PRD-S7.
 
-**REL-09** When there is a release, its notes MUST open with the text of `docs/release-summary.md` (the summary),
-followed by `## All changes` and the list of REL-02 one heading level down; the summary MUST hold exactly the sections
-`## What changed for adopters`, `## Upgrade impact`, `## Security`, `## Screen readers` and `## Accessibility reviews`,
-in that order, each with text, except REL-14's upgrade note after them for a new major; the Security section MUST name a `GHSA-` or `CVE-` id or say `None`; the Screen readers
-section MUST open with a sentence (by convention, which run its versions come from), then hold one list line for each
-reader and browser pair of
-PRD-A5, in the order NVDA with Firefox, NVDA with Chrome, NVDA with Edge, VoiceOver with Safari, and nothing else (an
-indented line continues the item above it); a line MUST say either `not run, <reason>`, or, for an NVDA pair, `run, NVDA
-<version>, <browser> <version>, Windows <version>, image <name> <version>, <run link>` with the pair's own browser and a
-link `https://github.com/hniedner/sveltedt/actions/runs/<id>`, followed by `; rows not run: <id> (#N), ...` naming
-exactly the rows that `docs/screen-reader-tasks.md` at the commit marks `not run: #N`, in the table's order, or by
-nothing when it marks none (a task script that is missing or cannot be read when a run line is checked is "could not
-check", exit 3); VoiceOver's line MUST say `not run` (decision 011); the Accessibility reviews section MUST open with a
-sentence (by convention, where the axe items come from), then hold exactly two list lines, the two manual steps of PRD
-section 4.3: `Default words (WCAG 1.3.3): reviewed, pass, <text>.` and `axe incomplete items: reviewed, <n> elements,
-<run link>, pass, <text>.`, with `n` at least 1 and the run link in the shape above; a line that says `fail` in
-place of `pass` is a finding (PRD 4.0: a fail blocks), as is any other line; when a released commit is breaking and a stable
-version exists (the tag job: a base; the pull-request check: a stable `v*` tag on the history), the Upgrade impact
-section MUST have a sentence that says "breaking" without denying it ("not breaking", "non-breaking", "no breaking
-changes" deny it); and when there is a base, the file MUST differ between the base's tag and the commit. Otherwise the
-tag job MUST release nothing and fail (also an automatic run, the exception to REL-01's "passes"), with the reason in
-its log. For every pull request and push to `main`, REL-10 says when the `static` job holds the summary to this rule
-and from which commit it must differ; with no stable `v*` tag on the history, it is held when a commit of the range
-would release (REL-02), from the range's base.
-- Examples (the test builds each history in a scratch repository):
-
-  | Range | Summary | Result |
-  |---|---|---|
-  | no base, `feat` | shaped | `0.1.0`; the notes are the summary, `## All changes`, `### Added` |
-  | no base, `feat` | missing | finding (exit 1), no notes, no version |
-  | no base, `feat` | sections out of order, one empty, or an extra section | finding |
-  | no base, `feat` | Security says neither an id nor `None` | finding |
-  | base `v0.1.0`, `fix!` | Upgrade impact "None." or "Not breaking." | finding |
-  | no base, `refactor!` | Upgrade impact "Not breaking." | `0.1.0` (nothing released to break) |
-  | base `v0.1.0`, `fix` | unchanged since `v0.1.0` | finding: "not rewritten since v0.1.0" |
-  | base `v0.1.0`, `fix` | changed since `v0.1.0` | `0.1.1` with the summary |
-  | base `v0.1.0`, `docs` only | unchanged | no release, no finding |
-  | pull request with a `fix`, no stable tag | unchanged in its range | finding |
-  | pull request with a `fix`, no stable tag | changed in its range | pass |
-  | pull request with a `docs` commit only, no stable tag | unchanged | pass |
-  | no base, `feat` | no `## Screen readers` section | finding |
-  | no base, `feat` | Screen readers empty, without its opening sentence, without NVDA with Edge's line, with its pairs out of order or one twice, with a fifth list line, or with any other line after the list | finding |
-  | no base, `feat` | an NVDA line with a run's job link, with `NVDA 0.2.1-2026.3` (Guidepup's asset string), or naming another pair's browser | finding |
-  | no base, `feat` | VoiceOver's line `not run.` with no reason, or `run, ...`; an NVDA line `not run.` with no reason | finding |
-  | no base, `feat` | NVDA with Edge `not run, the job failed in <run link>.` | `0.1.0` |
-  | no base, `feat`, the task script marks N15 `not run: #753` | each NVDA line ends `; rows not run: N15 (#753).` | `0.1.0` |
-  | no base, `feat`, the task script marks N15 | the NVDA lines name no row, or one of them names N12 and N15 | finding |
-  | no base, `feat`, the task script marks no row | the NVDA lines name N15 | finding |
-  | no base, `feat`, the task script marks N12 and N15 | the NVDA lines name `N12 (#753), N15 (#753)` | `0.1.0`; in the other order, a finding |
-  | no base, `feat` | the task script removed, or unreadable | could not check (exit 3), naming the file |
-  | no base, `feat`, the task script removed | every pair `not run, <reason>` | `0.1.0` (no run line reads it) |
-  | no base, `feat` | an NVDA line wrapped onto an indented second line | `0.1.0` |
-  | no base, `feat` | no `## Accessibility reviews` section; or it empty, without its opening sentence, with its lines swapped or a third line | finding |
-  | no base, `feat` | `Default words (WCAG 1.3.3): not reviewed.` | finding |
-  | no base, `feat` | either review says `fail` | finding: "a review that failed blocks the release" |
-  | no base, `feat` | the axe line `none, <run link>.`, with `0 elements`, with no count, or with a job link | finding |
-  | no base, `feat` | the axe line `reviewed, 1 element, <run link>, pass, <text>.` | `0.1.0` |
-- Reason: PRD-S7 and PRD-K3: a release's notes say in words what changed, what an upgrade costs and which
-  vulnerabilities it fixes (OpenSSF `release_notes`, `release_notes_vulns`); a generated list alone does not. Checking
-  each pull request's own commits forces the change that ships to bring its words, and blames no pull request for the
-  state of `main`. PRD-D5: these notes are the changelog, and each one's Upgrade impact section is that release's
-  upgrade notes, so no `CHANGELOG.md` repeats them and none can drift from them. PRD-A5: the release statement says
-  which reader runs are not done, and the versions a release was checked with are recorded per release in the
-  repository: the summary at the release's tag is that record, and the notes carry it. The check holds the lines' shape
-  and the task script's marks, not that the versions and the link are those of the run the sentence names, that the run
-  tested the released code, or that it passed; the NVDA version is that of the build Guidepup installs (decision 010),
-  not one read from the running reader. The pull request's review reads them (#760 fills them from the run when a hand
-  copy goes wrong). PRD section 4.3 assigns WCAG 1.3.3 (no default word relies on shape or position) and every axe
-  *incomplete* item to a manual review in the release record, and rule 4.0 makes a review not recorded "could not
-  check": the summary's Accessibility reviews section is that record, so a release cannot go out without both lines,
-  nor with one that failed. The review reads the default-word maps of `src/lib/messages.ts` (or their change since the
-  base) and the `axe-incomplete-<n>.json` files the browser specs write to each test's output folder (`axeClean` in
-  `site/browser/reads.ts`), which CI uploads with the engine jobs' results; it judges each distinct rule and element,
-  not each node, as the same few elements recur in many tests. Here too the check holds the shape, not the review.
-- Layer: behaviour test of `scripts/release-version.ts`; static check that the `static` job runs it on its range.
-- Traces: PRD-S7, PRD-K3, PRD-D5, PRD-A5.
-
-**REL-10** The release list (`site/src/release.ts`, `spec/site.md` section 10) MUST decide when a release starts. T is
-the newest stable `v*` tag on the head's history (a tag at the head is the release's own, resumed, never T); N is the
-version REL-02 gives the shipped commits since T, with those tags taken as published. For every pull request and push to
-`main`, whenever the commits since T release or its own commits change the list or the summary, the `static` job MUST
-pass in two states only: the list at T (the changes accumulate; a breaking commit of the range MUST change the summary's
-Upgrade impact section in the range, to a sentence that says "breaking" as REL-09 asks), or the list at N (a release
-pull request: the summary meets REL-09 and differs from the range's base, or from T when the list was at N at the
-range's base already). Any other list, a missing one included, is a finding whose first log line names the list's
-version, T and N. With no stable tag on the history, a range with a commit that would release MUST have the list at N.
-The tag job MUST read the list for a release from a published base, not for a prerelease, with T and N counted as here:
-at N, when a commit since T releases, it releases; at T it releases nothing and says so in its log (an automatic run
-passes); at any other version, or with no list, it fails. While the list is at T the summary's shape is not checked:
-REL-09 holds it in the release pull request. A list that does not load or exports no version cannot be checked, nor one
-with uncommitted changes in the pull-request check (the tag job reads the committed list).
-- Examples (the test builds each history in a scratch repository; T is `v0.1.0` unless the row says otherwise):
-
-  | Commits | Release list | Summary | Result |
-  |---|---|---|---|
-  | a `feat` in the range | `0.1.0` | unchanged | pass: accumulating |
-  | a `fix!` in the range | `0.1.0` | Upgrade impact unchanged in the range | finding |
-  | a `feat` before the range | moved to `0.2.0` in the range | rewritten in the range | pass: merging it releases |
-  | a `feat` before the range | moved to `0.2.0` in the range | changed before the range only | finding |
-  | a `feat` before the range, a `fix` in it | `0.2.0` before the range | changed since `v0.1.0` | pass |
-  | a `fix` in the range | `0.2.0` | changed | finding: the list is for 0.2.0, T 0.1.0, N 0.1.1 |
-  | nothing since `v0.1.0` releases | moved to `0.1.1` in the range | - | finding |
-  | a `fix!` in the range | `0.1.0` | Upgrade impact removed, or only Security changed | finding |
-  | a `feat` after a declined `v0.2.0` | `0.3.0` | changed | pass (the tag job gives 0.3.0 too) |
-  | a `docs` commit only in the range | `0.1.0`, or none | unchanged | pass (the list is not read) |
-  | a `fix` in the range | none | changed | finding |
-  | no stable tag; a `feat` in the range | `0.1.0` | changed | pass |
-  | `v0.2.0` at the head too (a re-run) | `0.2.0` | changed | pass |
-  | a `feat` in the range | a syntax error, or uncommitted changes | - | could not check (exit 3) |
-  | tag job: a `feat` since `v0.1.0` | `0.1.0` | unchanged | no release, exit 0, the log names 0.1.0 and 0.2.0 |
-  | tag job: a `feat` since `v0.1.0` | `0.1.1` | changed | finding (exit 1) |
-- Reason: PRD-S7 (owner, 2026-12-11): shipped changes accumulate on `main` until a release pull request sets the list
-  to the next version, so features need no long-lived release branch, and the version a release starts at is a state
-  the machine checks, not prose. The preview of a release shows its "New in this release" page, and PREV-02 refuses a
-  tag whose version is not the list's; 0.2.0 was once tagged with the list still at 0.1.0. Both readers count from the
-  newest stable tag, a declined one included, so they agree on the version. Only the version is checked: that the
-  entries are the release's new features is the owner's reading of the preview.
-- Layer: behaviour test of `scripts/release-version.ts`; the `static` job's step is REL-09's.
-- Traces: PRD-S7.
-
-**REL-11** A commit that makes a change PRD-K3 calls breaking MUST mark it as breaking, with `!` before the colon of
-its header; a deprecation MUST follow PRD-K3: "Deprecation: in a minor, with a documented replacement and a
-development-only warning; removal only in the next major." A change to a token's fallback value MUST be released as
-PRD-K3 says: "A change to a token's fallback value is a minor, named in the release notes." `CONTRIBUTING.md` MUST
-list the changes PRD-K3 calls breaking.
-- Example: a `feat` commit that removes the message key `selectPage`, renames the public class `sdt-row` or moves
-  `aria-current="page"` to another element is a review finding without the `!`; as `feat!` it gives the next minor
-  below 1.0 (REL-02), and its release's Upgrade impact must say "breaking" (REL-09).
-- Reason: PRD-K3. Whether a change breaks an adopter cannot be read from a diff in general (a default role, a default
-  English accessible name, a variant's default, the element a hook lands on); the API report (PRD-K1), the token
-  table (THEME-02) and the public classes (THEME-09) show the change, the reviewer judges it, and the version (REL-02)
-  and the notes (REL-09) follow from the mark.
+**REL-11** A change PRD-K3 calls breaking MUST be marked so in its changeset: `major` from 1.0.0 (`minor` while the
+version is 0.x), with the sentence an adopter reads saying it is breaking and what an application changes; a
+deprecation MUST follow PRD-K3: "Deprecation: in a minor, with a documented replacement and a development-only
+warning; removal only in the next major." A change to a token's fallback value MUST be released as PRD-K3 says: "A
+change to a token's fallback value is a minor, named in the release notes." `CONTRIBUTING.md` MUST list the changes
+PRD-K3 calls breaking.
+- Example: a pull request that removes the message key `selectPage`, renames the public class `sdt-row` or moves
+  `aria-current="page"` to another element adds a changeset that says "Breaking:" and the edit an application makes;
+  without it, a review finding.
+- Reason: PRD-K3. Whether a change breaks an adopter cannot be read from a diff in general; the reviewer judges it,
+  and the changeset carries the judgment into the version and the notes.
 - Layer: review.
 - Traces: PRD-K3.
 
@@ -640,32 +462,13 @@ needs, permissions, runner, steps and timeout. Its one step MUST be `actions/dep
 with no key but `id`, `name` and `uses`.
 - Held by review: what the gallery holds (`spec/site.md` section 14). The `github-pages` environment admits `main`
   and `v*` tags, and Pages builds from GitHub Actions (repository settings).
-- Examples: `v0.9.0` deploys the gallery once its release is published; `v0.9.0-rehearsal.0` deploys nothing; a
-  declined release deploys nothing; a failed deploy re-run a week later still finds the artifact. Canary rows (one per
-  clause): the site job without `finish` or `build` in its needs, without its prerelease `if` or with `always()`; the
-  site build with `continue-on-error`, or in the build job; the upload without `retention-days`, kept one day, of
-  `site/dist` or with hidden files; the deploy job without `site` in its needs, in another environment, self-hosted,
-  with an `if`, `continue-on-error` or `contents: write`; a checkout or a `run` step in the deploy job; an `env` on its
-  step; `deploy-pages` by tag, or another action as its step.
+- Examples: `v0.9.0` deploys the gallery once its release is published; `v0.9.0-next.0` deploys nothing; a
+  declined release deploys nothing; a failed deploy re-run a week later still finds the artifact.
 - Reason: PRD-W10 deploys the public site from each release tag. After the finish job, the site never shows a version
   that is not on npm and on the release page, and the site's toolchain (Vite, Tailwind and their native binaries)
   never runs on the runner, or in the run, before the checked tarball is published. A prerelease would replace the
   stable site with a page nothing links to. The deploy job holds the Pages token, so, like the publish job (REL-05),
   it runs no repository code. Only the gallery is published, never the test site's canary or host pages. The upload's
   default retention of one day would leave a failed deploy only a day to be re-run.
-- Layer: static check.
+- Layer: review.
 - Traces: PRD-W10.
-
-**REL-14** The summary of a release of a new major version (`<n>.0.0`, n at least 1) MUST hold, as a sixth section
-after `## Accessibility reviews`, an upgrade note `## Upgrading to <n>.0.0` that lists each change PRD-K3 calls
-breaking in that major (REL-11) and, for each, what an application changes; so its notes open with it, before
-`## All changes` (REL-09).
-- Example: the release `1.0.0`, if a deprecated prop is removed in it: its summary holds `## Upgrading to 1.0.0` with
-  a line that names the prop, its replacement and the edit an application makes. A release of `0.18.0` or `1.2.3`
-  holds no such section: its Upgrade impact (REL-09) says what it needs to.
-- Reason: PRD-K3 asks for "a separate upgrade note per major"; the summary's Upgrade impact (REL-09) says whether a
-  release is breaking, and a major is where an application has the most to change, so its steps belong in one place
-  an adopter finds.
-- Layer: review. REL-09's check holds exactly five sections; it learns the sixth, with a check of this statement, at
-  the planning of 1.0.0, when there is a major to read it on.
-- Traces: PRD-K3.
