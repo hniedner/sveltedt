@@ -198,7 +198,7 @@ test("all: passes when every step passes, and counts a step that was not applica
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 2 step\(s\) passed, 7 not applicable: site, package, size, consumer, test, diff-coverage, browser$/m,
+    /^PASS check-repo: 2 step\(s\) passed, 6 not applicable: site, package, consumer, test, diff-coverage, browser$/m,
   );
 });
 test("all: the supply step runs right after dependencies", () => {

@@ -57,9 +57,8 @@ updates:
       typedoc:
         applies-to: version-updates
         patterns: ["typedoc", "typedoc-plugin-markdown"]
-      # A Vite, Rolldown or Lightning CSS bump fails the size step (SIZE-02 of spec/package.md) until its pull request
-      # re-bases the recorded versions in scripts/check-size.ts, so it carries nothing else and holds no other update
-      # back.
+      # A Vite, Rolldown or Lightning CSS bump moves the size figures (`pnpm run size`), so its pull request carries
+      # nothing else and holds no other update back.
       vite:
         applies-to: version-updates
         patterns: ["vite", "rolldown", "lightningcss"]
