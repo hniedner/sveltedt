@@ -1,5 +1,6 @@
 // The pure side of the table's drawing of rows in parts (DrawnRows, drawn-rows.svelte.ts): the sizes and the
-// progress of one list. Kept out of the .svelte.ts module, as its sets are snapshots, never changed in place
+// progress of one list. Kept out of the .svelte.ts module: there the lint asks for a SvelteSet for each `new Set`, and
+// inline lint exceptions are off, while these sets are snapshots, never changed in place
 
 // More than AT_ONCE new rows (rows whose ids no drawn row has; PRD-P6's threshold) come in parts: FIRST, then PART
 // each after a frame showed the last, or after 100 ms where no frame comes, as in a hidden page (ROWS-02, ROWS-03;
@@ -9,7 +10,7 @@ export const AT_ONCE = 250;
 export const FIRST = 100;
 export const PART = 250;
 
-// The list the effect below saw last, the keys drawn before its parts began (`had`), how many of its new rows are
+// The list DrawnRows' effect saw last, the keys drawn before its parts began (`had`), how many of its new rows are
 // drawn (`admitted`), and the keys of the rows drawn (`shown`), taken when they were drawn: a later `getRowId` is
 // read only on the rows given with it, never on rows drawn before, which it may not read (RND-05)
 export interface Progress<Row> {
