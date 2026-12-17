@@ -456,6 +456,29 @@ describe("STK-10 in jsdom: the warning at mount", () => {
     mount(props, shell);
     expect(warn.mock.calls.map(([line]): unknown => line)).toEqual(lines);
   });
+  // A web component's shadow root holds the table: the walk goes on from the root to its host and the host's ancestors
+  it.each<[string, "host" | "shell", string[]]>([
+    [
+      "names the clipping host",
+      "host",
+      [WARN.replace("div#shell", "div#host")],
+    ],
+    ["names a clipping ancestor of the host", "shell", [WARN]],
+  ])("inside a shadow root, %s", (_, clipping, lines) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const shell = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => {
+      shell.remove();
+      warn.mockRestore();
+    });
+    shell.id = "shell";
+    const host = shell.appendChild(document.createElement("div"));
+    host.id = "host";
+    (clipping === "host" ? host : shell).style.overflow = "hidden";
+    const root = host.attachShadow({ mode: "open" });
+    mount({ stickyHeader: true }, root as unknown as HTMLElement);
+    expect(warn.mock.calls.map(([line]): unknown => line)).toEqual(lines);
+  });
   // `html` is never named, and `body` is not while `html`'s overflow is visible: theirs goes to the viewport
   it.each([
     ["html", document.documentElement],

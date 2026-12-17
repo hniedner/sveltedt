@@ -4,7 +4,9 @@
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { readOnce } from "./exempt.ts";
 import {
+  aroundCount,
   edgesShown,
+  listenAround,
   openBy,
   settled,
   shiftTabKey,
@@ -145,6 +147,7 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
     before: (page: Page, browserName: string) => Promise<void>;
     open: boolean;
     counted: number;
+    around?: true;
   }[] = [
     {
       title: 'in "Filter Name text", "Name filter" open',
@@ -186,6 +189,25 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
       counted: 0,
     },
     {
+      title:
+        'in "Filter Name text", "Name filter" open, the listener on the element around the table',
+      before: async (page) => {
+        await nameButton(page).click();
+        await page.getByLabel("Filter Name text").focus();
+      },
+      open: true,
+      counted: 0,
+      around: true,
+    },
+    {
+      title:
+        'on "Filter Name", no dialog open, the listener on the element around the table',
+      before: (page) => nameButton(page).focus(),
+      open: false,
+      counted: 1,
+      around: true,
+    },
+    {
       title: 'on "Code", no dialog open',
       before: (page) =>
         page.getByRole("button", { name: "Code", exact: true }).focus(),
@@ -221,6 +243,8 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
   for (const row of rows)
     test(row.title, async ({ page, browserName }) => {
       await page.goto("/filter-dialog.html");
+      if (row.around) await listenAround(page);
+      const counted = row.around ? aroundCount : escapes;
       await row.before(page, browserName);
       await expect(
         openDialogs(page),
@@ -228,9 +252,9 @@ test.describe("FILT-36, an Escape that closes a filter dialog does not reach the
       ).toHaveCount(row.open ? 1 : 0);
       await page.keyboard.press("Escape");
       await expect(openDialogs(page)).toHaveCount(0);
-      await expect.poll(() => escapes(page)).toBe(row.counted);
+      await expect.poll(() => counted(page)).toBe(row.counted);
       await settled(page);
-      await expect(readOnce(() => escapes(page))).resolves.toBe(row.counted);
+      await expect(readOnce(() => counted(page))).resolves.toBe(row.counted);
     });
 });
 

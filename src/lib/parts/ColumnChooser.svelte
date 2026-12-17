@@ -77,6 +77,8 @@
     openId = null;
     find = "";
   });
+  // Escape and Enter on the button and in the dialog (COL-27, COL-28, FILT-65)
+  $effect(() => pop.listen());
   // A find field above the entries while there are more than 10 (COL-44). It hides the entries it does not match and
   // leaves the list whole, so every entry's index, its move's target and its line's id stay those of all the columns
   // (COL-45); with the field gone, its text hides nothing
@@ -296,7 +298,6 @@
   type="button"
   aria-expanded={pop.open}
   popovertarget={dialogId}
-  onkeydown={pop.closeOnEscape}
   onfocusout={pop.closeOnLeave}
   onclick={pop.keepFocusOnClose}
 >
@@ -310,7 +311,6 @@
   tabindex="-1"
   role="dialog"
   aria-label={words.columns}
-  onkeydown={pop.dialogKey}
   onfocusout={pop.closeOnLeave}
   onscroll={follow}
   onbeforetoggle={pop.beforeToggle}
