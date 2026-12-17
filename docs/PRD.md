@@ -162,7 +162,8 @@
   Amended by the owner on 2026-12-17 (Changesets, "Yes, Changesets (Recommended)": "Notes = the CHANGELOG section
   written from per-PR changesets (lead changeset when useful); release starts when package.json's version is untagged;
   evidence in the release PR description. S7 amended with your words."): PRD-S7's release start and release notes, and
-  PRD-K3's and PRD-D5's mentions of the notes, say so.
+  PRD-K3's and PRD-D5's mentions of the notes, say so; with the release script's checks gone, S7 (3)'s publish step
+  and registry commands (the rule of 2026-12-06) are held by review, and its no-token rule by one CI line.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1037,9 +1038,9 @@ repo exactly, the workflow file name recorded exactly (both case-sensitive).
 (3) The owner configures the trusted publisher on npmjs.com with "Allow npm dist-tag" left off (its default, READ): the
 workflow runs only `npm publish`, with `--tag rehearsal` for the rehearsal, and a publish without `--tag` sets `latest`
 itself (READ, docs.npmjs.com npm-dist-tag), which moves it off the placeholder. For the same reason the workflow passes
-`--tag` for every prerelease version, and a static check holds the publish step to its reviewed text (which passes
-`--tag` for a prerelease), and fails any other line of a workflow step or of the manifest's scripts that names npm, pnpm
-or yarn with a registry command. The npm docs do not say whether `--tag` at publish needs the dist-tag option (INFERRED
+`--tag` for every prerelease version, and the review of each workflow change holds the publish step to its reviewed
+text (which passes `--tag` for a prerelease) and refuses any other line of a workflow step or of the manifest's scripts
+that names npm, pnpm or yarn with a registry command. The npm docs do not say whether `--tag` at publish needs the dist-tag option (INFERRED
 that it does not). If the rehearsal publish is refused for lack of it, or because a value of the configuration does not
 match, the configuration is deleted and recreated with the option on or the value corrected (npm CLI 11.21.0+ for the
 option, READ), the 2-day window starts again (INFERRED: a refused publish does not bind the configuration), and the
@@ -1072,7 +1073,7 @@ approval: a release whose preview the owner reviews (below) only after his accep
 owner decides on 1.0. The tool that
 computes the version is chosen by a library-first evaluation that includes the owner's existing release workflow;
 whichever it is, it runs only `npm publish` (with `--tag` for a prerelease) and moves no dist-tag. The workflow files
-reference no npm token (static check); the npm setting is recorded in the release record.
+reference no npm token (a one-line CI check); the npm setting is recorded in the release record.
 
 **Release notes (owner, 2026-11-25; Changesets, owner, 2026-12-17):** every release's notes are its `CHANGELOG.md`
 section, written from the changesets of its pull requests: what changed for adopters, the upgrade impact (breaking or
