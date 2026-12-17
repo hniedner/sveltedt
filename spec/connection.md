@@ -919,8 +919,7 @@ id that no map entry serves; the `Error`'s message is the helper's (CONN-16, CON
   | sort `[{ direction: 'asc' }]` (no `id`; plain JavaScript) | an `Error` |
   | the map M; sort `[{ id: 'name', direction: 'asc,(select 1)' }]`, search `{ $ne: '' }`, and `null`, in each form | an `Error` whose message holds `sort`, `search`, and `object` (CONN-54) |
 
-  In every row but the last the message equals the one `onerror` receives from a probe mounted with the same map and
-  query.
+  In every row the message equals the one `onerror` receives from a probe mounted with the same map and query.
 
 - Reason: the function has no `onerror`; a request without the column would show rows that do not match the marks,
   so it fails loudly with the message the helper gives for the same query, never skipping the entry (PRD-B20).
@@ -1177,14 +1176,14 @@ at mount, with an `Error` naming the field, and `reload()` refuses it again.
   | sort `'name'`, limit 10 | `sort` |
   | filters `{ name: null }`, limit 10 | `filters` |
   | `{ limit: 0 }` | `limit` |
-  | `null` (held as `{}`, its limit missing) | `limit` |
+  | `null`, 5, `'limit=10'` (no object; `query` reads the empty query) | `not an object` |
 
   In every row `onerror` is not called in the probe's script, once after mount and once more after `reload()`, and
   `send` is never called. With A1 given and search `{ $ne: '' }`: `'failed'` in the script, `onerror` once at mount,
   no `send` call, no row, and `reload()` refuses it again; rendered by `svelte/server`, an alert and no row, neither
   `send` nor `onerror` called, and hydrated, the same alert element (`===`), `onerror` once, no `send` call. The table
   shows its invalid-input alert for the props of such a query (RND-05 of `spec/table.md`) where the refused field is
-  one of them (sort, filters, search), and its failed notice for the two limit rows, whose props are valid; `query`
+  one of them (sort, filters, search), and its failed notice for the limit row and the no-object row, whose props are valid; `query`
   reads it as given, its defaults filled. A valid query written over it is taken, with no `onerror` for the replaced
   one (as CONN-52):
   in the script with sort `'name'`, `{ limit: 25 }` gives one request at mount, `length=25`; with A1 given and search

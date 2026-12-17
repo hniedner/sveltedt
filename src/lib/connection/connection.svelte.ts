@@ -53,9 +53,23 @@ export function createConnection<Row = unknown>(
   // The current query, one object replaced as a whole, so a read gets the same object until it changes (CONN-46). Not
   // a `$derived` over five fields: on the server a derived created during the render is computed once, so a write in
   // the script would not reach it, and after unmount a derived is no longer recomputed
-  // A query that is not an object is held as the empty one, whose missing limit refuses every load (CONN-54)
-  const first = hold(Object(options.query) as DataTableQuery);
+  // A query that is not an object is held as the empty one, so nothing throws at creation, and refused with the
+  // message createConnectionRequest and a written query give it, while that held query stands (CONN-54)
+  const initial = options.query as unknown;
+  const notObject =
+    typeof initial === "object" && initial !== null
+      ? undefined
+      : misfit(initial);
+  const first = hold(
+    (notObject === undefined ? initial : {}) as DataTableQuery,
+  );
   let query = $state.raw<HeldQuery>(first);
+  // The refusal of the query held now: the initial value's own while it stands, so a query that is no object is
+  // named as such (CONN-54)
+  const refusalNow = (): Error | undefined =>
+    query === first && notObject instanceof Error
+      ? notObject
+      : refusalOf(options.columns, query);
   // The sort of the query, which a reset restores (CONN-14), a copy of its own so a change to the sort shown does not
   // reach it (CONN-57); none when it breaks its type, so a reset can recover from an initial query refused by CONN-54
   const initialSort =
@@ -85,7 +99,7 @@ export function createConnection<Row = unknown>(
     if (mounted) loadNow();
   };
   function loadNow(): void {
-    const refused = refusalOf(options.columns, query);
+    const refused = refusalNow();
     if (refused !== undefined) {
       status = "failed";
       options.onerror(refused);
@@ -199,7 +213,7 @@ export function createConnection<Row = unknown>(
   // then each write refused before mount (CONN-53); a refused initial query follows them
   const unreported: Error[] = [];
   // The refusal of a query a given answer cannot answer, reported at mount unless a write replaced the query (CONN-41)
-  const sendable = (): Error | undefined => refusalOf(options.columns, query);
+  const sendable = (): Error | undefined => refusalNow();
   // A given page that could not be read under a refused query, reported only if a write replaces that query
   let unreadable: Error | undefined;
   // Shows a given answer from creation, or the failed state when it cannot be read or its query cannot be sent

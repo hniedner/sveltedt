@@ -220,7 +220,12 @@ describe("CONN-45", () => {
       expect(build).toThrow(named);
     },
   );
-  it.each(rows.flatMap((row) => FORMS.map((form) => [form, ...row] as const)))(
+  // Every row, the misfits included: a query that is no object gives the same message (CONN-45, CONN-54)
+  it.each(
+    [...rows, ...misfits].flatMap((row) =>
+      FORMS.map((form) => [form, ...row] as const),
+    ),
+  )(
     "%s, %s: throws the message onerror gets from a probe mounted with the same map and query",
     (form, _, query, named) => {
       const probe = mount({ columns: MNoCode, query });
