@@ -28,7 +28,7 @@ decision (see Region order).
   spreads (in `src/lib` only, #467) and any `bind:` but `bind:this` (`docs/PRD.md:1297-1299`; ESLint,
   `eslint.config.mjs:38-84`). PRD-T15 bans a `<style>` block and classes other than `sdt`, `sdt-*` or from a hook
   (`docs/PRD.md:1021-1025`). Enforced: the `<style>` block, by ESLint (labelled PRD-T3, `eslint.config.mjs:60-63`) and
-  the stylesheet step (THEME-04, `scripts/check-stylesheet.ts:483-502`). The class-name rule is enforced by neither
+  the stylesheet step (THEME-04, a scan removed in the 2026-12-16 tooling cut-back; the ESLint ban remains). The class-name rule is enforced by neither
   (INFERRED from those reads): THEME-08's scan of every `class` attribute is specified (`spec/table.md:1370`,
   `spec/table.md:1385`) and not built (MEASURED: `git grep -n "THEME-08" b20d582 -- scripts src site` finds nothing).
 

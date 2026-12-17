@@ -8,10 +8,9 @@ others keep their numbers. Facts marked *(fetched)* were read from the named pag
 **What runs.** `pnpm gate` = the release-summary and release-list check (`node scripts/release-version.ts --since
 $(git merge-base origin/main HEAD)`, REL-09 and REL-10, over the same range as CI's pull-request run; `pnpm gate:push`
 starts with it too), then `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
-gate's own `node:test` files, among them the document checks DOC-01 to DOC-06 and REF-01 to REF-06; their
+gate's own `node:test` files, among them the document checks DOC-01 to DOC-06 and REF-01 to REF-05; their
 `scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) followed by
-`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `inline`, `stylesheet`,
-`classes`, `package`, `size`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in
+`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `package`, `size`, `consumer`, `test`, `trace`, `diff-coverage` and `browser`, in
 that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; five
 steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
 `webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
@@ -31,8 +30,8 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
 - four non-blocking states, each exiting 0 and printed under its own name, never as pass: G6's *not yet tested*,
   *held by review* and *PRD musts no statement traces*, and *not applicable*, with its reason, when nothing of the
   step's kind is present (no site, no stylesheet yet, nothing under `src/` to judge);
-- **a planted canary** where a PRD statement asks for one: the inline-script scan (PRD-W4), the stylesheet scans
-  (PRD-E1 and the theming statements), the class scan (THEME-08), the API report's CSS section (REF-06) and the
+- **a planted canary** where a PRD statement asks for one: the stylesheet lint rows (`scripts/stylesheet.test.ts`, PRD-E1
+  and the theming statements) and the
   workflow and settings scan (SUP-01, SUP-03 and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader
   also reads a planted report first, with a planted browser figure through the real converter, which must cover one
   of the two lines the report misses and leave the other; the size step (SIZE-01, SIZE-03 and SIZE-04 of

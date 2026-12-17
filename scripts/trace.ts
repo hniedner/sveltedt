@@ -488,15 +488,10 @@ export const PROVES: Record<string, string[]> = {
     ...["SUP-09", "SUP-10"],
     ...["REL-01", "REL-03", "REL-05", "REL-06", "REL-07", "REL-12", "REL-13"],
   ],
-  stylesheet: [
-    ...["THEME-01", "THEME-02", "THEME-04", "THEME-12", "THEME-13"],
-    ...["THEME-17", "THEME-33", "THEME-34", "THEME-46", "THEME-47"],
-    ...["THEME-57"],
-  ],
   package: [
     ...["PKG-01", "PKG-02", "PKG-03", "PKG-04", "PKG-07", "PKG-08"],
     ...["PKG-11", "PKG-12", "PKG-13"],
-    ...["REL-08", "THEME-01", "THEME-02", "THEME-04"],
+    ...["REL-08"],
   ],
   size: ["SIZE-01", "SIZE-02", "SIZE-03", "SIZE-04", "SIZE-05"],
   consumer: [

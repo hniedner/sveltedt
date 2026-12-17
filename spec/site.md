@@ -246,7 +246,7 @@ output when it listens, and MUST write nothing there when it refuses.
 
   These stay clean: `@coding_doc/sveltedt`, `@coding_doc/sveltedt/connection` and `@coding_doc/sveltedt/styles.css`;
   `./columns.ts` and a planted `../lib/rows.ts` from `site/src/`; `../src/release.ts` from `site/browser/` (the site's
-  own `src/`); `../../scripts/check-stylesheet.ts` and `../../test/date-texts.ts`. Every tracked site source file is
+  own `src/`); `../../scripts/contrast.ts` and `../../test/date-texts.ts`. Every tracked site source file is
   linted with both patterns.
 
   Stated limits: the lint reads no dynamic `import()` and no CSS `@import`, and it does not see a bundler alias or a

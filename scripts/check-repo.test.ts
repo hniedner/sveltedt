@@ -194,71 +194,12 @@ test("package: with nothing tracked under src/lib the step is not applicable", (
     /^NOT APPLICABLE package: nothing is tracked under src\/lib$/m,
   );
 });
-test("stylesheet: with nothing tracked under src/lib the step is not applicable", () => {
-  const r = run(["stylesheet", "--root", repo()]);
-  assert.equal(r.code, 0, r.out);
-  assert.match(
-    r.out,
-    /^NOT APPLICABLE stylesheet: nothing is tracked under src\/lib$/m,
-  );
-});
-test("classes: with nothing tracked under src/lib the step is not applicable", () => {
-  const r = run(["classes", "--root", repo()]);
-  assert.equal(r.code, 0, r.out);
-  assert.match(
-    r.out,
-    /^NOT APPLICABLE classes: nothing is tracked under src\/lib$/m,
-  );
-});
-test("classes: a class without the sdt prefix is a finding that names the statement", () => {
-  const out = expect(
-    "classes",
-    repo((root) =>
-      put(
-        root,
-        "src/lib/A.svelte",
-        '<script lang="ts"></script>\n<td class="app-x"></td>\n',
-      ),
-    ),
-    1,
-  );
-  assert.match(out, /THEME-08 src\/lib\/A\.svelte:2:/);
-});
-test("stylesheet: a stylesheet with a raw colour is a finding that names the statement", () => {
-  const out = expect(
-    "stylesheet",
-    repo((root) => {
-      put(
-        root,
-        "src/lib/styles.css",
-        '/* @spec("TST-01") */\n.sdt-x { color: #333 }\n',
-      );
-      put(
-        root,
-        "spec/a.md",
-        "# S\n\n**TST-01** A real-browser statement.\n- Reason: r.\n- Layer: real browser.\n- Traces: PRD-A1.\n",
-      );
-      put(
-        root,
-        "docs/styling.md",
-        "## Tokens\n\n| Token | Paints | Fallback |\n|---|---|---|\n| `--sdt-a` | x | `Canvas` |\n",
-      );
-      put(
-        root,
-        "site/src/example-tokens.css",
-        '[data-theme="light"] { --sdt-a: #fff }\n[data-theme="dark"] { --sdt-a: #000 }\n',
-      );
-    }),
-    1,
-  );
-  assert.match(out, /THEME-01 src\/lib\/styles\.css: color: #333/);
-});
 test("all: passes when every step passes, and counts a step that was not applicable apart", () => {
   // The fixture has no site, no component, no test file, no spec, no browser test and no change after origin/main
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 2 step\(s\) passed, 11 not applicable: site, inline, stylesheet, classes, package, size, consumer, test, trace, diff-coverage, browser$/m,
+    /^PASS check-repo: 2 step\(s\) passed, 8 not applicable: site, package, size, consumer, test, trace, diff-coverage, browser$/m,
   );
 });
 test("all: the supply step runs right after dependencies", () => {
@@ -566,8 +507,8 @@ test("all: returns the failing step's finding and names the step", () => {
 });
 test("several steps stop at the first that does not pass, and the later ones do not run", () => {
   const bad = pkg((p) => (p.dependencies = { other: "1.0.0" }));
-  const out = expect("stylesheet dependencies site", repo(bad), 1);
-  assert.match(out, /^NOT APPLICABLE stylesheet:/m);
+  const out = expect("package dependencies site", repo(bad), 1);
+  assert.match(out, /^NOT APPLICABLE package:/m);
   assert.match(out, /stopped at dependencies/);
   assert.doesNotMatch(out, / site:/);
 });
@@ -601,8 +542,8 @@ test("a tracked file deleted without git rm is left out, not read", () => {
   );
 });
 test("several steps run in the order given", () => {
-  const out = expect("stylesheet dependencies", repo(), 0);
-  assert.ok(out.indexOf(" stylesheet:") < out.indexOf(" dependencies:"), out);
+  const out = expect("package dependencies", repo(), 0);
+  assert.ok(out.indexOf(" package:") < out.indexOf(" dependencies:"), out);
 });
 test("a --root without a folder is a usage error", () => {
   const r = run(["dependencies", "--root"]);

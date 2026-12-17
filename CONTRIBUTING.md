@@ -32,7 +32,9 @@ checks read tracked files: a new file counts once it is added with `git add`.
   `origin/main` ref (`git fetch origin main`). The `$(...)` needs a POSIX shell: on Windows, pnpm runs scripts through
   `cmd`, so run the three parts by hand there.
 - `pnpm run static`: Prettier, ESLint (with the Vitest, Svelte and browser-floor rules in `eslint.config.mjs`; inline
-  configuration is ignored), a scan for comments that switch a check off (`pnpm run suppressions`), tsc over
+  configuration is ignored), stylelint over the package stylesheet (`stylelint.config.mjs`: the theming rules THEME-01,
+  04, 12, 46 and 57 and EXP-07) and `@eslint/css`'s Baseline rule over it (`eslint.css.config.mjs`, the PRD-E1 floor),
+  a scan for comments that switch a check off (`pnpm run suppressions`), tsc over
   `scripts/`, svelte-check over everything else, jscpd (`.jscpd.json`), and the gate's own tests
   (`scripts/*.test.ts`, run by `node --test`). The ESLint bans hold THEME-07 (no inline style): its test,
   `scripts/lint-bans.test.ts`, plants each banned form and checks that every file under `src/lib` carries the bans.
@@ -47,11 +49,6 @@ checks read tracked files: a new file counts once it is added with `git add`.
     (`spec/release.md`).
   - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
     so run `pnpm site:build` before running them on their own.
-  - **inline:** no inline script, event handler, `javascript:` URL or `style` element in the built pages (POL-03).
-  - **stylesheet:** the `src/lib` stylesheet keeps the theming rules THEME-01, 02, 04, 12, 13 and 46, and the example
-    token set defines every token (THEME-34).
-  - **classes:** every class a component writes is `sdt` or starts with `sdt-`, or comes from a hook prop, in the
-    forms THEME-08 lists.
   - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-04, PKG-07, PKG-08, PKG-12, a
     plain Node import of `./query` from it (PKG-11) and publint.
   - **size:** builds the size probes from the packed package and holds them and the stylesheet to their budgets

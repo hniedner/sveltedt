@@ -7,7 +7,7 @@
 - In Firefox, the centred filter dialog stays in view on a scrolled page when the page lays out again.
 - A sticky table's focus scroll lands on whole pixels, so WebKit keeps the focused control's ring whole, and the skip link no longer scrolls the region sideways.
 - The Svelte peer floor is 5.59.2 (see Upgrade impact and Security).
-- New documentation: an accessibility statement (WCAG 2.2 criteria, what proves each, known limits); the API reference's pages of the default words (`docs/api/words.md`) and of the stylesheet's tokens and public classes (`docs/api/css.md`); how Svelte's runtime meets a Trusted Types policy; and how a column whose value throws reaches your application's own error boundary.
+- New documentation: an accessibility statement (WCAG 2.2 criteria, what proves each, known limits); the API reference's page of the default words (`docs/api/words.md`); how Svelte's runtime meets a Trusted Types policy; and how a column whose value throws reaches your application's own error boundary.
 - Each release's notes now record two manual accessibility reviews, the default words (WCAG 1.3.3) and axe's undecidable items, under Accessibility reviews; a failed review stops the release.
 
 ## Upgrade impact
