@@ -497,6 +497,15 @@ describe("CONN-52", () => {
     ]);
     expect(probe.onerror).not.toHaveBeenCalled();
   });
+  it("keeps a given first page for a refused intent in the script, reports it at mount and sends nothing", () => {
+    const probe = mount({ ...withAnswer(A1()), columns: MNoCode }, undefined, {
+      inScript: (connection) => connection.table.onsort?.([codeAsc]),
+    });
+    expect(probe.errorsAtConnect()).toBe(0);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(probe.connection.table.status).toBe("ready");
+    expect(probe.send).not.toHaveBeenCalled();
+  });
   it("drops a given first page for an intent in the script that changes the query, as for a write", () => {
     const probe = mount(withAnswer(A1()), undefined, {
       inScript: (connection) => connection.table.onsearch?.("b"),
@@ -612,6 +621,24 @@ describe("CONN-52", () => {
       target.remove();
     },
   );
+  // An intent, reload() and a refused intent in the script on the server: neither send nor onerror (CONN-51)
+  it("renders on the server with an intent, reload() and a refused intent in the script, calling neither send nor onerror", async () => {
+    const send = vi.fn<ConnectionParamsOptions["send"]>();
+    const onerror = vi.fn<ConnectionParamsOptions["onerror"]>();
+    let read: unknown;
+    await serverBody("ConnectionProbe.svelte", {
+      options: { send, onerror, columns: MNoCode, query: Q0 },
+      onconnect: (connection: Connection<Row>) => {
+        connection.table.onsearch?.("b");
+        connection.reload();
+        connection.table.onsort?.([codeAsc]);
+        read = connection.query.search;
+      },
+    });
+    expect(read).toBe("b");
+    expect(send).not.toHaveBeenCalled();
+    expect(onerror).not.toHaveBeenCalled();
+  });
 });
 
 // @spec("CONN-53")
