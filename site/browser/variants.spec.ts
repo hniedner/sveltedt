@@ -324,7 +324,7 @@ test.describe("THEME-64", () => {
     });
 });
 
-// The alert, or the first row striped or not, and the second row's cells under the pointer showing the hover surface
+// The alert, or the first and third rows striped or not, and the second row's cells under the pointer showing the hover surface
 // or not
 async function expectVariants(
   page: Page,
@@ -342,6 +342,10 @@ async function expectVariants(
   const firstCell = async (row: number) => (await backgrounds(page))[row][0];
   await expect
     .poll(() => firstCell(0))
+    .toBe(shows.stripe ? s.stripe : s.surface);
+  // The stripe is on the first and the third row, so the third is read too
+  await expect
+    .poll(() => firstCell(2))
     .toBe(shows.stripe ? s.stripe : s.surface);
   await hoverRow(page, 1);
   // Without hover the row stays as it was: one read, after the pointer is over it

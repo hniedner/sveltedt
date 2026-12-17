@@ -262,6 +262,39 @@ test.describe("A11Y-31", () => {
   });
 });
 
+// A11Y-31's "before the region": a table of fourteen columns scrolls sideways, so its region is a Tab stop (A11Y-12)
+test("A11Y-31: Tab reaches Cancel before the region when the region is a Tab stop", async ({
+  page,
+  browserName,
+}) => {
+  await open(page, "/slow.html?status=ready&cols=14");
+  await set(page, {
+    rows: [
+      { id: "b", name: "Beta" },
+      { id: "g", name: "Gamma" },
+    ],
+  });
+  await expect(page.getByRole("link", { name: "Open Gamma" })).toBeVisible();
+  await setBusy(page, true);
+  await page.clock.runFor(6000);
+  await expect(named(page, "Cancel")).toBeVisible();
+  const region = page.getByRole("region", { name: "Orders table" });
+  await expect
+    .poll(() => region.evaluate((el) => el.tabIndex >= 0), {
+      message: "could not check: the region is no Tab stop",
+    })
+    .toBe(true);
+  await expect
+    .poll(() => focused(page), { message: "could not check: not at the start" })
+    .toBe("body");
+  for (const name of ["Skip past table", "All orders", "Export", "Cancel"]) {
+    await page.keyboard.press(tabKey(browserName));
+    await expect.poll(() => focused(page), { message: name }).toBe(name);
+  }
+  await page.keyboard.press(tabKey(browserName));
+  await expect(region).toBeFocused();
+});
+
 // @spec("A11Y-27")
 test.describe("A11Y-27", () => {
   test("Cancel takes no focus when it appears: Export focused at 5000 ms", async ({
