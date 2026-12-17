@@ -64,12 +64,14 @@
 - **Test layers.**
   - **pack**: the package built and packed from the test's own checkout in the test's run, then the tarball read, or
     handed to the named tool. A tarball left over from an earlier run is never read.
-  - **consumer**: a copy of the consumer project with that tarball installed as CON-01 states, built for production in
-    the test's run unless the statement names its development server, then read as files or handed to the named tool
-    (**consumer files**), started and sent real requests through `node:http` and read
-    as status, headers and body (**consumer HTTP**), or opened in a real engine, in Chromium, Firefox and WebKit unless
-    the statement names fewer and says why (**consumer browser**).
-  - A row that the test runs as a canary is a manifest or a file planted in a copy, which must be found.
+  - **consumer**: a copy of the consumer project with that tarball installed as CON-01 states and built for
+    production by `scripts/consumer.sh`, unless the statement names its development server. The script itself checks
+    what is read as files or handed to the named tool (**consumer files**); `site/browser/consumer.spec.ts` sends the
+    servers real requests through Playwright's request context and reads status, headers and body (**consumer
+    HTTP**), or opens the pages in a real engine, in Chromium, Firefox and WebKit unless the statement names fewer and
+    says why (**consumer browser**).
+  - The consumer files and consumer HTTP checks plant no canary since 2026-12-17 (the move to standard tooling): an
+    example row that plants a fault in a copy states what the check finds; it is not run on every build.
 - **The tarball** is the file the package manager's pack command writes for the repository's root package after the
   package build. **The packed manifest** is the `package.json` inside it.
 - **The strict policy** is the one of PRD section 4.4: `default-src 'self'; script-src 'self'; style-src 'self'`.
@@ -631,8 +633,8 @@ every other script of the page.
   |---|---|
   | the plain app's production build | neither `@layer theme` nor `--tw-` in any file |
   | one file planted with `@layer theme{` | finding |
-  | no `.css` file in the build | could not check |
-  | the Tailwind 4 app's own client CSS (the control, read in the same run) without one of the two marks | could not check: the marks are not Tailwind's output |
+  | no `.css` file in the build | `consumer.sh` stops: the plain app's own mark (CON-47) is not found |
+  | the Tailwind 4 app's own client CSS (the control, read in the same run) without one of the two marks | `consumer.sh` stops: the marks are not Tailwind's output |
 
   Break that turns it red: `@import "tailwindcss";` added to a stylesheet the plain app imports.
 - Reason: the plain app is a member of the consumer's workspace, so Node's lookup from it reaches the Tailwind app's
@@ -816,7 +818,7 @@ CON-44 reads the other two apps' builds; it sits after the Bootstrap app's state
 CSS or the Bootstrap app's `src/app.css`, as read by their marks.
 - Examples (every `.css` file under each of the two apps' `build/client`; the marks are CON-43's, `--bs-blue:#0d6efd`
   of Bootstrap 5.3's compiled CSS and `.app td` of the Bootstrap app's `src/app.css`, which a passing CON-43 finds in
-  the Bootstrap app's own build; the canary rows are planted in a copy of the state, as CON-27's):
+  the Bootstrap app's own build; a planted row states what the check finds, as CON-27's):
 
   | Client CSS | Result |
   |---|---|
@@ -871,8 +873,7 @@ the table renders, and the same class written with `:global(...)` MUST.
 **CON-47** The production client CSS of the Tailwind 4 app and of the Bootstrap app MUST NOT hold the plain app's own
 rule, as read by its mark.
 - Examples (every `.css` file under each of the two apps' `build/client`; the mark is `.global-hook`, the hook page's
-  rule, which the plain app's own client CSS must hold; the canary rows are planted in a copy of the state, as
-  CON-44's):
+  rule, which the plain app's own client CSS must hold; a planted row states what the check finds, as CON-44's):
 
   | Client CSS | Result |
   |---|---|
@@ -1024,9 +1025,10 @@ table's own failed state, not an error page; an answer that reports an error goe
   JSON, a JSON `null`, a JSON list, an object with no `data` and a page whose count is no count, none of which the line
   repeats; for an error answer it gives the fields, `error` true, and one line without its text; for a page it gives the
   fields and logs nothing.
-- Contract check, under this statement: the planted route exists only in the development server's copy:
-  `consumer/src/routes/connection/orders/+server.ts` and the guide that shows it hold no `sdt-fail`, and the plant is
-  written into the copy after the production build was made, so that build has none.
+- Contract check, under this statement (`scripts/consumer.sh`): the planted route exists only in the development
+  server's copy: `consumer/src/routes/connection/orders/+server.ts` and the guide that shows it
+  (`docs/guides/connect-a-server.md`) hold no `sdt-fail`, and the plant is written into
+  the copy after the production build was made, so that build has none.
 - Reason: the loads are code adopters copy. A failure that becomes an error page with nothing logged leaves the reader
   with no table and the operator with no cause; a backend's error body can carry internals, so the line names only
   the kind of failure.

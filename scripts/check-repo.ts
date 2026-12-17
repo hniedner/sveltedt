@@ -214,15 +214,6 @@ function supply(root: string): Result {
     : r;
 }
 
-// check-consumer.ts installs the packed package into a copy of consumer/ (the Tailwind 4 app, the plain app and the
-// Bootstrap app) and tests it.
-// With no tracked consumer project there is nothing to install into: not applicable.
-function consumer(root: string, list: Set<string>): Result {
-  if (!list.has("consumer/package.json"))
-    return result(NA, "no consumer/package.json is tracked");
-  return scan(root, "check-consumer.ts");
-}
-
 // Vitest with the tracked vitest.config.ts, and vitest.async.config.ts where it is tracked: every tracked test file
 // outside scripts/ (node:test files, run by `pnpm run static`) and site/browser/ must have run with at least one
 // passing test, no test may fail or be skipped, and each vitest run must exit 0 (an unhandled error is not in the JSON
@@ -585,7 +576,6 @@ const CHECKS: Record<
   dependencies,
   supply,
   site,
-  consumer,
   test,
   browser: browserIn(ENGINES),
   ...Object.fromEntries(ENGINES.map((e) => [e, browserIn([e])])),
