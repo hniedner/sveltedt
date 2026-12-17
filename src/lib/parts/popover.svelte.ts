@@ -1,3 +1,18 @@
+/**
+ * Enter on a checkbox, a field or a select does not submit a form the table sits in, as Enter in a text filter's field does not
+ * (FILT-65, SEL-18, PAGE-44): the dialogs' fields, the selection boxes and the page-size select use it. An Enter that ends a composition is the input
+ * method's (FILT-66).
+ */
+export function keepFormOnEnter(event: KeyboardEvent): void {
+  if (event.key !== "Enter" || event.isComposing || event.keyCode === 229)
+    return;
+  if (
+    event.target instanceof HTMLInputElement ||
+    event.target instanceof HTMLSelectElement
+  )
+    event.preventDefault();
+}
+
 // What the table's popover dialogs share, the filter dialogs and the column chooser: a button that opens a dialog that
 // follows it in the document, and how the two close. A component sets `button` and `dialog` by bind:this and passes
 // the handlers to its elements; the handlers are arrow functions, so they keep `this` when passed bare.
@@ -41,14 +56,6 @@ export class Popover {
     this.button.focus({ preventScroll: true });
   };
 
-  // Enter on a field of the dialog (a find field, a checkbox) does not submit a form the table sits in, as Enter in a
-  // text filter's field does not (FILT-65); an Enter that ends a composition is the input method's (FILT-66)
-  keepFormOnEnter = (event: KeyboardEvent): void => {
-    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229)
-      return;
-    if (event.target instanceof HTMLInputElement) event.preventDefault();
-  };
-
   // Focus that moves from the dialog or its button to another element closes the dialog (FILT-20); between the two it
   // stays open (FILT-21). Focus that goes to no element, as on a switch to another window, leaves it open: it returns
   // where it was
@@ -69,6 +76,6 @@ export class Popover {
   // The dialog's keys: Escape and Enter as above
   dialogKey = (event: KeyboardEvent): void => {
     this.closeOnEscape(event);
-    this.keepFormOnEnter(event);
+    keepFormOnEnter(event);
   };
 }

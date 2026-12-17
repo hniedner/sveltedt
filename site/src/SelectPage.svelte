@@ -3,6 +3,7 @@
     DataTable,
     type DataTableColumn,
     type DataTableColumnState,
+    PageSize,
     type DataTableSelectRowEvent,
   } from "@coding_doc/sveltedt";
 
@@ -11,7 +12,9 @@
   // with `selection`, a `detail` snippet (the paragraph "More about <name>" and the link "Open <name>"), a Name cell
   // holding the link "Go <name>" (CHILD-16) and `oncolumnstate`, so each column has a grip (COL-13). Every callback
   // records a copy of its argument in window.__calls and applies it, as an application does, unless `?still` is given,
-  // where the selection callbacks change nothing (SEL-05). `?nodetail` drops the details column (SEL-09).
+  // where the selection callbacks change nothing (SEL-05). `?nodetail` drops the details column (SEL-09). `?form` puts the
+  // table in a form with a text field "Note" and a submit button "Save", whose submits are counted in
+  // window.__calls.submits and go nowhere (SEL-18); a `PageSize` stands beside the field (PAGE-44).
   // `?refuse=r1` (ids joined by commas) gives `isSelectable`, which refuses those rows, and "select page" leaves them
   // out, as an application does (PRD-B34); without it there is no `isSelectable`. A test
   // replaces `rows`, `selected`, `expanded` and `columnState` through window.__table.set.
@@ -37,11 +40,13 @@
     onselectpage: boolean[];
     onexpand: (string | number)[][];
     oncolumnstate: DataTableColumnState[];
+    submits: number;
   } = {
     onselectrow: [],
     onselectpage: [],
     onexpand: [],
     oncolumnstate: [],
+    submits: 0,
   };
   Object.assign(window, {
     __calls: calls,
@@ -95,8 +100,7 @@
   <a href="#open-{row.id}">Open {row.name}</a>
 {/snippet}
 
-<main>
-  <h1>Selection and child rows</h1>
+{#snippet items()}
   <DataTable
     {rows}
     {columns}
@@ -138,4 +142,23 @@
       expanded = next;
     }}
   />
+{/snippet}
+
+<main>
+  <h1>Selection and child rows</h1>
+  {#if query.has("form")}
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        calls.submits += 1;
+      }}
+    >
+      <label>Note <input name="note" /></label>
+      <PageSize limit={10} sizes={[10, 25]} onsize={() => undefined} />
+      {@render items()}
+      <button>Save</button>
+    </form>
+  {:else}
+    {@render items()}
+  {/if}
 </main>

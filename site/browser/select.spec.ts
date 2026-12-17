@@ -27,6 +27,7 @@ type SelectWindow = Window & {
     onselectpage: unknown[];
     onexpand: unknown[];
     oncolumnstate: unknown[];
+    submits: number;
   };
 };
 type Calls = SelectWindow["__calls"];
@@ -1089,4 +1090,41 @@ test.describe("CHILD-19, an open detail row is divided as a body row is", () => 
           .toEqual(Array<string>(detail ? 1 : 5).fill(lines[border]));
       }
     });
+});
+
+// @spec("SEL-18")
+test.describe("SEL-18, Enter on a selection box does not submit the form the table sits in", () => {
+  for (const [box, name] of [
+    ["the header box", "Select all rows on this page"],
+    ["a row's box", "Select row Beta"],
+  ])
+    test(box, async ({ page }) => {
+      await page.goto("/select.html?form");
+      const target = page.getByRole("checkbox", { name, exact: true });
+      await target.focus();
+      await target.press("Enter");
+      const after = await calls(page);
+      expect(after.submits).toBe(0);
+      // Enter presses no box: nothing is selected
+      expect([after.onselectrow, after.onselectpage]).toEqual([[], []]);
+      await expect(target).not.toBeChecked();
+      // The engine submits this form on Enter in the application's own field: the row's proof that it submits at all
+      await page.getByLabel("Note").press("Enter");
+      await expect.poll(async () => (await calls(page)).submits).toBe(1);
+    });
+});
+
+// @spec("PAGE-44")
+test("PAGE-44, Enter on the page-size select does not submit the form it sits in", async ({
+  page,
+}) => {
+  await page.goto("/select.html?form");
+  const select = page.getByRole("combobox", { name: "rows per page" });
+  await select.focus();
+  await select.press("Enter");
+  const after = await calls(page);
+  expect(after.submits).toBe(0);
+  await expect(select).toHaveValue("10");
+  await page.getByLabel("Note").press("Enter");
+  await expect.poll(async () => (await calls(page)).submits).toBe(1);
 });
