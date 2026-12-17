@@ -676,19 +676,22 @@ The data table. Its props are {@link DataTableProps}.
     !BROWSER ||
     typeof document === "undefined" ||
     document.getElementById(rootId) !== null;
-  // The list the effect below saw last, the keys drawn before its parts began (`had`), and how many of its new rows
-  // are drawn (`admitted`). The first list is read only in a comparison by identity with the given lists and as drawn
-  // before the first: so it only has to be none of them, and drawing none of its rows, it gives no key
+  // The list the effect below saw last, the keys drawn before its parts began (`had`), how many of its new rows are
+  // drawn (`admitted`), and the keys of the rows drawn (`shown`), taken when they were drawn: a later `getRowId` is
+  // read only on the rows given with it, never on rows drawn before, which it may not read (RND-05). The first list is
+  // read only in a comparison by identity with the given lists: so it only has to be none of them
   interface Progress {
     readonly list: readonly Row[];
     readonly had: ReadonlySet<string>;
     readonly admitted: number;
+    readonly shown: ReadonlySet<string>;
   }
   let progress = $state.raw<Progress>({
     // Stryker disable next-line ArrayDeclaration: equivalent, see above
     list: [],
     had: new Set(),
     admitted: 0,
+    shown: new Set(),
   });
   // The rows of a list drawn under a progress: those drawn before its parts began and the first `admitted` new ones,
   // in the given order
@@ -700,8 +703,17 @@ The data table. Its props are {@link DataTableProps}.
     let n = 0;
     return list.filter((row) => had.has(keyOf(row)) || n++ < admitted);
   };
-  const keysDrawn = ({ list, had, admitted }: Progress): Set<string> =>
-    new Set(drawnOf(list, had, admitted).map(keyOf));
+  // The progress of a list, with the keys of its rows drawn taken now, while its `getRowId` is the one given with it
+  const advanced = (
+    list: readonly Row[],
+    had: ReadonlySet<string>,
+    admitted: number,
+  ): Progress => ({
+    list,
+    had,
+    admitted,
+    shown: new Set(drawnOf(list, had, admitted).map(keyOf)),
+  });
   // Keyed by the given list: one the effect has not seen yet gets its first part here, as the effect then writes it,
   // so the first part is right whether the blocks update before the effect (Svelte's experimental.async) or after
   const drawnRows = $derived(
@@ -709,7 +721,7 @@ The data table. Its props are {@link DataTableProps}.
       ? drawnOf(pageRows, progress.had, progress.admitted)
       : whole
         ? pageRows
-        : drawnOf(pageRows, keysDrawn(progress), FIRST),
+        : drawnOf(pageRows, progress.shown, FIRST),
   );
   $effect.pre(() => {
     const list = pageRows;
@@ -718,15 +730,15 @@ The data table. Its props are {@link DataTableProps}.
     let fallback: ReturnType<typeof setTimeout>;
     let live = true;
     untrack(() => {
-      const had = keysDrawn(progress);
+      const had = progress.shown;
       const fresh = list.filter((row) => !had.has(keyOf(row))).length;
       if (fresh <= AT_ONCE || whole) {
         whole = false;
-        progress = { list, had, admitted: fresh };
+        progress = advanced(list, had, fresh);
         return;
       }
       let admitted = FIRST;
-      progress = { list, had, admitted };
+      progress = advanced(list, had, admitted);
       // After the next frame, or a timer where no frame comes (a hidden document has none). The timer starts once the
       // part is written (a microtask after Svelte's update), so a slow part's own render never counts as a missing frame
       const next = (): void => {
@@ -740,7 +752,7 @@ The data table. Its props are {@link DataTableProps}.
         clearTimeout(timer);
         clearTimeout(fallback);
         admitted += PART;
-        progress = { list, had, admitted };
+        progress = advanced(list, had, admitted);
         if (admitted < fresh) next();
       };
       next();
