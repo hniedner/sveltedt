@@ -164,9 +164,9 @@ function imports(c: Contents): Finding[] {
   );
 }
 
-/** PKG-04: LICENSE and NOTICE are in the tarball with the repository's bytes. */
+/** PKG-04: LICENSE and NOTICE are in the tarball with the repository's bytes; the manifest says MIT and LICENSE has a copyright line. */
 function notices(c: Contents, repo: Repo): Finding[] {
-  return (
+  const found = (
     [
       ["LICENSE", repo.license],
       ["NOTICE", repo.notice],
@@ -180,6 +180,16 @@ function notices(c: Contents, repo: Repo): Finding[] {
         : `${name} differs from the repository's`;
     return message ? [{ id: "PKG-04", message }] : [];
   });
+  const m = manifest(c);
+  if (m && m.license !== "MIT")
+    found.push({
+      id: "PKG-04",
+      message: `package.json license is ${shown(m.license)}, not "MIT"`,
+    });
+  const license = c.get("LICENSE");
+  if (license && !/^Copyright \(c\) \d{4} \S/m.test(license.toString()))
+    found.push({ id: "PKG-04", message: "LICENSE holds no copyright line" });
+  return found;
 }
 
 // A path (relative, absolute, home, Windows drive or UNC), a local protocol, or a tarball's file name without a protocol
@@ -627,6 +637,12 @@ export const CANARIES: Canary[] = [
     plant: (c) => put(c, "NOTICE", "another notice"),
     found: true,
   },
+  ...[["ISC"], [undefined]].map(([value]): Canary => ({
+    id: "PKG-04",
+    row: `a manifest license of ${shown(value)}`,
+    plant: (c) => withField(c, "license", value),
+    found: true,
+  })),
   {
     id: "THEME-04",
     row: "a dist/styles.css with other bytes than src/lib/styles.css",
