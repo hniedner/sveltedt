@@ -54,9 +54,9 @@
   and a text and a categorical filter over the local data source (PRD-D4, in part).
   CON-56 states the guarded table the same guide shows: the application's own boundary around the table, whose
   fallback replaces it when a column throws while its rows are drawn (PRD-D4, in part).
-  REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions (PRD-D2, in
-  part; the docs' links are CI's lychee step); REF-01 is also PRD-K1's report of the exports, and REF-05 and REF-06 its default
-  words and its CSS section.
+  REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions (PRD-D2, in part;
+  the docs' links are CI's lychee step); REF-01 is also PRD-K1's report of the exports, and REF-05 and REF-06 its
+  default words and its CSS section.
   SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
   runtime-external build, the stylesheet (PRD-P3) and each further export path (PRD-P5).
 
