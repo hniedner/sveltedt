@@ -270,6 +270,11 @@ export interface DataTableMessages extends Pick<
   /** The name of a column's separator, which resizes it, called with the column's label. */
   readonly columnWidth: (label: string) => string;
   /**
+   * The value a column's separator announces (`aria-valuetext`), called with the column's drawn width in CSS px. Its
+   * bounds, 50 and 1000, stay plain numbers: ARIA gives them no text.
+   */
+  readonly columnWidthValue: (width: number) => string;
+  /**
    * The words of a chooser entry's icon button that makes its column one step narrower; with the label they are its
    * name and `title`.
    */

@@ -189,6 +189,23 @@ The name of a column's separator, which resizes it, called with the column's lab
 
 `string`
 
+##### columnWidthValue
+
+> `readonly` **columnWidthValue**: (`width`) => `string`
+
+The value a column's separator announces (`aria-valuetext`), called with the column's drawn width in CSS px. Its
+bounds, 50 and 1000, stay plain numbers: ARIA gives them no text.
+
+###### Parameters
+
+###### width
+
+`number`
+
+###### Returns
+
+`string`
+
 ##### detailsColumn
 
 > `readonly` **detailsColumn**: `string`
