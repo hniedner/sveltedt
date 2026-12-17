@@ -96,62 +96,63 @@ describe("LOCAL-03", () => {
   );
 });
 
+// LOCAL-04's queries, each refused naming the field: also LOCAL-64's
+const QUERIES_04: [string, unknown, string][] = [
+  ...[-1, 1.5, "0", NaN, Infinity].map((offset): [string, unknown, string] => [
+    `offset ${String(offset)}`,
+    { offset, limit: 10 },
+    "offset",
+  ]),
+  ...[{}, { limit: 0 }, { limit: -1 }, { limit: 2.5 }, { limit: "10" }].map(
+    (q): [string, unknown, string] => [JSON.stringify(q), q, "limit"],
+  ),
+  ["limit Infinity", { limit: Infinity }, "limit"],
+  ["sort 'id'", { sort: "id", limit: 10 }, "sort"],
+  [
+    "sort direction up",
+    { sort: [{ id: "id", direction: "up" }], limit: 10 },
+    "sort",
+  ],
+  ["sort without id", { sort: [{ direction: "asc" }], limit: 10 }, "sort"],
+  ["sort [null]", { sort: [null], limit: 10 }, "sort"],
+  // A hole, which only a JavaScript caller makes: every and map skip it
+  ["sort with a hole", { sort: new Array(1), limit: 10 }, "sort"],
+  [
+    "a hole after a good sort entry",
+    {
+      sort: Object.assign(new Array(2), {
+        0: { id: "id", direction: "asc" },
+      }),
+      limit: 10,
+    },
+    "sort",
+  ],
+  ["filters []", { filters: [], limit: 10 }, "filters"],
+  ["filters null", { filters: null, limit: 10 }, "filters"],
+  ["search 3", { search: 3, limit: 10 }, "search"],
+  ["null", null, "query"],
+  ["'q'", "q", "query"],
+  [
+    "a null sort entry after a good one",
+    { sort: [{ id: "id", direction: "asc" }, null], limit: 10 },
+    "sort",
+  ],
+  [
+    "a bad direction after a good entry",
+    {
+      sort: [
+        { id: "id", direction: "asc" },
+        { id: "name", direction: "up" },
+      ],
+      limit: 10,
+    },
+    "sort",
+  ],
+];
+
 // @spec("LOCAL-04")
 describe("LOCAL-04", () => {
-  const rows: [string, unknown, string][] = [
-    ...[-1, 1.5, "0", NaN, Infinity].map(
-      (offset): [string, unknown, string] => [
-        `offset ${String(offset)}`,
-        { offset, limit: 10 },
-        "offset",
-      ],
-    ),
-    ...[{}, { limit: 0 }, { limit: -1 }, { limit: 2.5 }, { limit: "10" }].map(
-      (q): [string, unknown, string] => [JSON.stringify(q), q, "limit"],
-    ),
-    ["limit Infinity", { limit: Infinity }, "limit"],
-    ["sort 'id'", { sort: "id", limit: 10 }, "sort"],
-    [
-      "sort direction up",
-      { sort: [{ id: "id", direction: "up" }], limit: 10 },
-      "sort",
-    ],
-    ["sort without id", { sort: [{ direction: "asc" }], limit: 10 }, "sort"],
-    ["sort [null]", { sort: [null], limit: 10 }, "sort"],
-    // A hole, which only a JavaScript caller makes: every and map skip it
-    ["sort with a hole", { sort: new Array(1), limit: 10 }, "sort"],
-    [
-      "a hole after a good sort entry",
-      {
-        sort: Object.assign(new Array(2), {
-          0: { id: "id", direction: "asc" },
-        }),
-        limit: 10,
-      },
-      "sort",
-    ],
-    ["filters []", { filters: [], limit: 10 }, "filters"],
-    ["filters null", { filters: null, limit: 10 }, "filters"],
-    ["search 3", { search: 3, limit: 10 }, "search"],
-    ["null", null, "query"],
-    ["'q'", "q", "query"],
-    [
-      "a null sort entry after a good one",
-      { sort: [{ id: "id", direction: "asc" }, null], limit: 10 },
-      "sort",
-    ],
-    [
-      "a bad direction after a good entry",
-      {
-        sort: [
-          { id: "id", direction: "asc" },
-          { id: "name", direction: "up" },
-        ],
-        limit: 10,
-      },
-      "sort",
-    ],
-  ];
+  const rows = QUERIES_04;
 
   it.each(rows.map(([row, q, named]) => [row, named, q] as const))(
     "refuses %s, naming %s",
@@ -184,67 +185,73 @@ describe("LOCAL-04", () => {
   });
 });
 
+// LOCAL-05's map and queries, each refused naming the id: also LOCAL-64's
+const MAP_05: Record<string, LocalColumn<Row>> = { id: {}, name: {} };
+const TEXT_05 = { kind: "text", text: "x" };
+const LONG_ID_05 = "<b>".repeat(25_000) + "x".repeat(25_000);
+const QUERIES_05: [string, unknown, string, string][] = [
+  [
+    "sort on city",
+    { sort: [{ id: "city", direction: "asc" }], limit: 10 },
+    '"city"',
+    "sort",
+  ],
+  [
+    "sort id then city",
+    {
+      sort: [
+        { id: "id", direction: "asc" },
+        { id: "city", direction: "desc" },
+      ],
+      limit: 10,
+    },
+    '"city"',
+    "sort",
+  ],
+  [
+    "filter on city",
+    { filters: { city: TEXT_05 }, limit: 10 },
+    '"city"',
+    "filter",
+  ],
+  [
+    "sort on toString",
+    { sort: [{ id: "toString", direction: "asc" }], limit: 10 },
+    '"toString"',
+    "sort",
+  ],
+  [
+    "filter on constructor",
+    { filters: { constructor: TEXT_05 }, limit: 10 },
+    '"constructor"',
+    "filter",
+  ],
+  [
+    "sort on a 64-character id",
+    { sort: [{ id: "x".repeat(64), direction: "asc" }], limit: 10 },
+    JSON.stringify("x".repeat(64)),
+    "sort",
+  ],
+  [
+    "sort on a 65-character id",
+    { sort: [{ id: "x".repeat(65), direction: "asc" }], limit: 10 },
+    "an id of 65 characters",
+    "sort",
+  ],
+  [
+    "filter on a 100,000-character id",
+    { filters: { [LONG_ID_05]: TEXT_05 }, limit: 10 },
+    "an id of 100000 characters",
+    "filter",
+  ],
+];
+
 // @spec("LOCAL-05")
 describe("LOCAL-05", () => {
-  const MAP: Record<string, LocalColumn<Row>> = { id: {}, name: {} };
-  const text = { kind: "text", text: "x" };
-  const LONG_ID = "<b>".repeat(25_000) + "x".repeat(25_000);
-  const rows: [string, unknown, string, string][] = [
-    [
-      "sort on city",
-      { sort: [{ id: "city", direction: "asc" }], limit: 10 },
-      '"city"',
-      "sort",
-    ],
-    [
-      "sort id then city",
-      {
-        sort: [
-          { id: "id", direction: "asc" },
-          { id: "city", direction: "desc" },
-        ],
-        limit: 10,
-      },
-      '"city"',
-      "sort",
-    ],
-    [
-      "filter on city",
-      { filters: { city: text }, limit: 10 },
-      '"city"',
-      "filter",
-    ],
-    [
-      "sort on toString",
-      { sort: [{ id: "toString", direction: "asc" }], limit: 10 },
-      '"toString"',
-      "sort",
-    ],
-    [
-      "filter on constructor",
-      { filters: { constructor: text }, limit: 10 },
-      '"constructor"',
-      "filter",
-    ],
-    [
-      "sort on a 64-character id",
-      { sort: [{ id: "x".repeat(64), direction: "asc" }], limit: 10 },
-      JSON.stringify("x".repeat(64)),
-      "sort",
-    ],
-    [
-      "sort on a 65-character id",
-      { sort: [{ id: "x".repeat(65), direction: "asc" }], limit: 10 },
-      "an id of 65 characters",
-      "sort",
-    ],
-    [
-      "filter on a 100,000-character id",
-      { filters: { [LONG_ID]: text }, limit: 10 },
-      "an id of 100000 characters",
-      "filter",
-    ],
-  ];
+  const MAP = MAP_05;
+  const text = TEXT_05;
+  const LONG_ID = LONG_ID_05;
+  const rows = QUERIES_05;
 
   it.each(rows)("refuses %s", (_row, q, id, kind) => {
     const run = createLocalQuery<Row>(options({ columns: MAP }));
@@ -374,33 +381,44 @@ describe("LOCAL-63", () => {
   });
 });
 
+// LOCAL-06's options, each refused naming what it names: also LOCAL-64's
+const OPTIONS_06: [string, Record<string, unknown>, string[]][] = [
+  ["rows {}", { rows: {} }, ["rows"]],
+  ["rows null", { rows: null }, ["rows"]],
+  ["a null row", { rows: [{ id: "r0" }, null] }, ["rows", "row 1"]],
+  ["a text row", { rows: [{ id: "r0" }, "r1"] }, ["rows", "row 1"]],
+  ["columns []", { columns: [] }, ["columns"]],
+  ["columns null", { columns: null }, ["columns"]],
+  ["columns 'id'", { columns: "id" }, ["columns"]],
+  ["entry null", { columns: { id: null } }, ['"id"']],
+  ["entry 'x'", { columns: { id: "x" } }, ['"id"']],
+  ["entry []", { columns: { id: [] } }, ['"id"']],
+  // ['en'] is a list Intl itself reads as the tag 'en': only a text is a tag
+  ...[undefined, 5, "", "x", "en_US", ["en"]].map(
+    (locale): [string, Record<string, unknown>, string[]] => [
+      `locale ${JSON.stringify(locale)}`,
+      { locale },
+      // The option's own sentence, not an engine's error that names the locale
+      ["locale must be a BCP 47 language tag"],
+    ],
+  ),
+];
+
 // @spec("LOCAL-06")
 describe("LOCAL-06", () => {
-  const rows: [string, Record<string, unknown>, string[]][] = [
-    ["rows {}", { rows: {} }, ["rows"]],
-    ["rows null", { rows: null }, ["rows"]],
-    ["a null row", { rows: [{ id: "r0" }, null] }, ["rows", "row 1"]],
-    ["a text row", { rows: [{ id: "r0" }, "r1"] }, ["rows", "row 1"]],
-    ["columns []", { columns: [] }, ["columns"]],
-    ["columns null", { columns: null }, ["columns"]],
-    ["columns 'id'", { columns: "id" }, ["columns"]],
-    ["entry null", { columns: { id: null } }, ['"id"']],
-    ["entry 'x'", { columns: { id: "x" } }, ['"id"']],
-    ["entry []", { columns: { id: [] } }, ['"id"']],
-    // ['en'] is a list Intl itself reads as the tag 'en': only a text is a tag
-    ...[undefined, 5, "", "x", "en_US", ["en"]].map(
-      (locale): [string, Record<string, unknown>, string[]] => [
-        `locale ${JSON.stringify(locale)}`,
-        { locale },
-        // The option's own sentence, not an engine's error that names the locale
-        ["locale must be a BCP 47 language tag"],
-      ],
-    ),
-  ];
+  const rows = OPTIONS_06;
 
   it.each(rows)("refuses %s", (_row, over, named) => {
     const error = refusal(() => createLocalQuery<Row>(options(over)));
     for (const word of named) expect(error.message).toContain(word);
+  });
+
+  // The first row that is not an object is named, not a later one
+  it("names the first of two rows that are not objects", () => {
+    const over = { rows: [{ id: "r0" }, null, "r2"] };
+    const error = refusal(() => createLocalQuery<Row>(options(over)));
+    expect(error.message).toContain("row 1");
+    expect(error.message).not.toContain("row 2");
   });
 
   const accepted: [string, Record<string, unknown>][] = [
@@ -535,35 +553,27 @@ describe("LOCAL-60", () => {
 
 // @spec("LOCAL-64")
 describe("LOCAL-64", () => {
-  const text = { kind: "text", text: "x" };
   const word = "x".repeat(40_000);
   const sortOf = (id: string) => ({
     sort: [{ id, direction: "asc" as const }],
   });
-  // One query of each family of LOCAL-04's and LOCAL-05's tables (their messages are proven there), LOCAL-27's and
-  // LOCAL-46's
-  const refused: [string, unknown][] = [
-    ["a bad offset (LOCAL-04)", { offset: -1, limit: 10 }],
-    ["a bad limit (LOCAL-04)", { limit: 0 }],
-    ["a sort that is a text (LOCAL-04)", { sort: "id", limit: 10 }],
+  // Every query of LOCAL-04's and LOCAL-05's tables (their messages are proven there; LOCAL-05's with its map),
+  // a sort naming a column twice, and LOCAL-27's and LOCAL-46's
+  const refused: [string, unknown, Record<string, LocalColumn<Row>>?][] = [
+    ...QUERIES_04.map(([row, q]): [string, unknown] => [`LOCAL-04: ${row}`, q]),
+    ...QUERIES_05.map(
+      ([row, q]): [string, unknown, Record<string, LocalColumn<Row>>] => [
+        `LOCAL-05: ${row}`,
+        q,
+        MAP_05,
+      ],
+    ),
     [
-      "a bad sort direction (LOCAL-04)",
-      { sort: [{ id: "id", direction: "up" }] },
-    ],
-    ["filters that are a list (LOCAL-04)", { filters: [], limit: 10 }],
-    ["a search that is a number (LOCAL-04)", { search: 3, limit: 10 }],
-    ["a query that is null (LOCAL-04)", null],
-    [
-      "a sort on an id the map lacks (LOCAL-05)",
-      { ...sortOf("city"), limit: 10 },
-    ],
-    [
-      "a filter on an id the map lacks (LOCAL-05)",
-      { filters: { city: text }, limit: 10 },
-    ],
-    [
-      "a sort on a 65-character id (LOCAL-05)",
-      { ...sortOf("x".repeat(65)), limit: 10 },
+      "a sort naming a column twice (LOCAL-04)",
+      {
+        sort: [sortOf("id").sort[0], { id: "id", direction: "desc" }],
+        limit: 10,
+      },
     ],
     [
       "the filter state { kind: 'x' } (LOCAL-27)",
@@ -571,8 +581,8 @@ describe("LOCAL-64", () => {
     ],
     ["a search word too long to match (LOCAL-46)", { search: word, limit: 10 }],
   ];
-  it.each(refused)("%s has the name QueryRefusal", (_row, q) => {
-    const run = createLocalQuery<Row>(options());
+  it.each(refused)("%s has the name QueryRefusal", (_row, q, columns) => {
+    const run = createLocalQuery<Row>(options(columns && { columns }));
     const error = refusal(() => run(bad<DataTableQuery>(q)));
     expect(error.name).toBe("QueryRefusal");
     expect(isQueryRefusal(error)).toBe(true);
@@ -604,11 +614,9 @@ describe("LOCAL-64", () => {
   const throws = (): never => {
     throw cause;
   };
-  // Each option that `createLocalQuery` refuses, one row per check (LOCAL-06, LOCAL-12, LOCAL-60)
+  // The options `createLocalQuery` refuses beyond LOCAL-06's table, one row per check (LOCAL-06's map entries,
+  // LOCAL-12, LOCAL-60)
   const badOptions: [string, Partial<Record<string, unknown>>][] = [
-    ["rows null", { rows: null }],
-    ["a row that is no object", { rows: [{ id: "r0" }, null] }],
-    ["columns null", { columns: null }],
     ["columns { id: 5 }", { columns: { id: 5 } }],
     ["a map entry of an unknown type", { columns: { id: { type: "x" } } }],
     ["tableColumns 5", { tableColumns: 5 }],
@@ -621,6 +629,11 @@ describe("LOCAL-64", () => {
     ["locale 'xx', which the host does not support", { locale: "xx" }],
   ];
   const faults: [string, () => unknown, unknown?][] = [
+    // Every option of LOCAL-06's table, then one row per check of LOCAL-12 and LOCAL-60
+    ...OPTIONS_06.map(([row, given]): [string, () => unknown] => [
+      `the LOCAL-06 option ${row}`,
+      () => createLocalQuery(options(given)),
+    ]),
     ...badOptions.map(([row, given]): [string, () => unknown] => [
       `the option ${row}`,
       () => createLocalQuery(options(given)),

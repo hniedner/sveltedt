@@ -104,6 +104,18 @@ describe("LOCAL-52", () => {
     await tick();
     expect(watch).toHaveBeenCalledTimes(2);
   });
+  // A new list that keeps the offset is answered with the held query itself: no copy, so no effect runs again
+  it("gives the same object after a new list that keeps the offset, and an effect that reads it does not run again", async () => {
+    const watch = vi.fn<(query: Required<DataTableQuery>) => void>();
+    const { probe } = mount({ watch });
+    await page(2);
+    const held = probe.source().query;
+    const calls = watch.mock.calls.length;
+    probe.setRows(R());
+    await tick();
+    expect(probe.source().query).toBe(held);
+    expect(watch).toHaveBeenCalledTimes(calls);
+  });
   it("gives the same object for a write whose offset past the total starts at the page held", async () => {
     const { probe, onerror } = mount();
     const before = probe.source().query;

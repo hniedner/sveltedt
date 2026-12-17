@@ -282,8 +282,14 @@ describe("LOCAL-24", () => {
     ["true", true, ["true"], ["yes"]],
     ["false", false, ["false"], ["yes"]],
     ["a date", date, ["2024", `"${String(date)}"`], ["2024-01-15"]],
-    ["NaN", NaN, ["!nan"], ["nan", "invalid"]],
-    ["an invalid date", new Date("x"), ["!nan"], ["nan", "invalid"]],
+    // Each by the words of its own text ("NaN", "Invalid Date"), so a value read by that text fails the row
+    ["NaN", NaN, ["!nan"], ["nan"]],
+    [
+      "an invalid date",
+      new Date("x"),
+      ["!invalid", "!date"],
+      ["invalid", "date"],
+    ],
   ];
   const foundBy = table.flatMap(([row, value, yes]) =>
     yes.map((t): [string, string, unknown] => [row, t, value]),

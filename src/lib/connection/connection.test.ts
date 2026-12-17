@@ -588,41 +588,6 @@ describe("CONN-16", () => {
       expect(probe.send).toHaveBeenCalledTimes(2);
     },
   );
-  it.each([null, undefined])(
-    "table.onfilters(%s), as written filters of that value, clears the filters and calls no onerror",
-    async (filters) => {
-      const probe = mount({
-        columns: MNoCode,
-        query: { ...Q0, filters: { name: { kind: "text", text: "B" } } },
-      });
-      await probe.answer(0, A1());
-      expect(probe.connection.table.filters).not.toEqual({});
-      probe.connection.table.onfilters(
-        filters as unknown as Record<string, DataTableFilterState>,
-      );
-      expect(probe.onerror).not.toHaveBeenCalled();
-      expect(probe.connection.table.filters).toEqual({});
-      expect(probe.send).toHaveBeenCalledTimes(2);
-    },
-  );
-  it.each([
-    ["given as null", null],
-    // A text, but no kind the type has
-    ["of kind range with a text", { kind: "range", text: "B" }],
-  ])(
-    "table.onfilters with a filter %s calls onerror once with the message of filters that break their type",
-    async (_, filter) => {
-      const probe = mount({ columns: MNoCode });
-      await probe.answer(0, A1());
-      probe.connection.table.onfilters({
-        name: filter,
-      } as unknown as Record<string, DataTableFilterState>);
-      expect(probe.send).toHaveBeenCalledTimes(1);
-      expect(messages(probe)).toEqual([
-        "The query has a filters its type does not allow.",
-      ]);
-    },
-  );
   it("sends nothing, keeps the sort, fails and names code once on a mount with sort [code asc]", () => {
     const probe = mount({
       columns: MNoCode,
@@ -908,7 +873,9 @@ describe("CONN-18", () => {
     await probe.answer(0, A1());
     probe.connection.pager?.onpage(10);
     expect(probe.send.mock.calls[1]?.[0].request.get("draw")).toBe("2");
-    await probe.answer(1, A1());
+    // Other rows in the refused answer, so taking them would show
+    const other = D.map((row) => ({ ...row }));
+    await probe.answer(1, A1({ data: other }));
     expect(outcome(probe)).toEqual(failed(D, "draw is not the one sent"));
     // The rows kept are the rows shown, not a copy
     expect(probe.connection.table.rows).toBe(D);
@@ -1338,12 +1305,16 @@ describe("CONN-22", () => {
   it("keeps the later answer when the superseded one settles after it", async () => {
     const probe = mount();
     probe.connection.table.onsort(desc);
-    await probe.answer(1, A1({ draw: 2, data: D2 }));
+    // Request 2's totals differ from request 1's, so the pager shows whose it took
+    await probe.answer(
+      1,
+      A1({ draw: 2, data: D2, recordsFiltered: 5, recordsTotal: 900 }),
+    );
     await probe.answer(0, A1());
     expect(probe.connection.table.rows).toBe(D2);
     expect(probe.connection.pager).toMatchObject({
-      total: 57,
-      unfilteredTotal: 1000,
+      total: 5,
+      unfilteredTotal: 900,
     });
     expect(probe.onerror).not.toHaveBeenCalled();
   });
@@ -1724,6 +1695,42 @@ describe("CONN-28", () => {
 describe("CONN-29", () => {
   const filters = { code: text("B") };
   const refused = () => mount({ columns: MNoCode, query: { ...Q0, filters } });
+  // The statement's closing paragraph: a null or undefined record clears, a null or kindless filter is refused
+  it.each([null, undefined])(
+    "table.onfilters(%s), as written filters of that value, clears the filters and calls no onerror",
+    async (filters) => {
+      const probe = mount({
+        columns: MNoCode,
+        query: { ...Q0, filters: { name: { kind: "text", text: "B" } } },
+      });
+      await probe.answer(0, A1());
+      expect(probe.connection.table.filters).not.toEqual({});
+      probe.connection.table.onfilters(
+        filters as unknown as Record<string, DataTableFilterState>,
+      );
+      expect(probe.onerror).not.toHaveBeenCalled();
+      expect(probe.connection.table.filters).toEqual({});
+      expect(probe.send).toHaveBeenCalledTimes(2);
+    },
+  );
+  it.each([
+    ["given as null", null],
+    // A text, but no kind the type has
+    ["of kind range with a text", { kind: "range", text: "B" }],
+  ])(
+    "table.onfilters with a filter %s calls onerror once with the message of filters that break their type",
+    async (_, filter) => {
+      const probe = mount({ columns: MNoCode });
+      await probe.answer(0, A1());
+      probe.connection.table.onfilters({
+        name: filter,
+      } as unknown as Record<string, DataTableFilterState>);
+      expect(probe.send).toHaveBeenCalledTimes(1);
+      expect(messages(probe)).toEqual([
+        "The query has a filters its type does not allow.",
+      ]);
+    },
+  );
   it("sends nothing, keeps the filters and names code once on table.onfilters with code", async () => {
     const probe = mount({ columns: MNoCode });
     await probe.answer(0, A1());
