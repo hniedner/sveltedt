@@ -523,6 +523,24 @@ describe("CONN-16", () => {
     expect(probe.connection.table.sort).toEqual([nameAsc]);
     expect(probe.connection.pager?.offset).toBe(20);
     expect(messages(probe)).toEqual([expect.stringContaining("code")]);
+    // The refusal leaves the state as it was: the answer on screen, not failed
+    expect(probe.connection.table).toMatchObject({
+      status: "ready",
+      busy: false,
+    });
+  });
+  it("leaves the running request running, and the table busy, on a refused table.onsort", async () => {
+    const probe = mount({ columns: MNoCode });
+    await probe.answer(0, A1());
+    probe.connection.table.onsort([{ id: "name", direction: "desc" }]);
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    probe.connection.table.onsort([codeAsc]);
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    expect(probe.connection.table).toMatchObject({
+      status: "ready",
+      busy: true,
+    });
+    expect(signalOf(probe, 1)?.aborted).toBe(false);
   });
   // A sort that breaks its type, which only plain JavaScript can pass, is refused as a written one is (CONN-53), never
   // thrown out of onsort, and names no id
@@ -547,6 +565,10 @@ describe("CONN-16", () => {
       probe.connection.table.onsort(sort as unknown as DataTableSortEntry[]);
       expect(probe.send).toHaveBeenCalledTimes(1);
       expect(probe.connection.table.sort).toEqual([nameAsc]);
+      expect(probe.connection.table).toMatchObject({
+        status: "ready",
+        busy: false,
+      });
       expect(messages(probe)).toEqual([
         "The query has a sort its type does not allow.",
       ]);
@@ -1690,6 +1712,22 @@ describe("CONN-29", () => {
     expect(probe.send).toHaveBeenCalledTimes(1);
     expect(probe.connection.table.filters).toEqual({});
     expect(messages(probe)).toEqual([expect.stringContaining("code")]);
+    expect(probe.connection.table).toMatchObject({
+      status: "ready",
+      busy: false,
+    });
+  });
+  it("leaves the running request running, and the table busy, on a refused table.onfilters", async () => {
+    const probe = mount({ columns: MNoCode });
+    await probe.answer(0, A1());
+    probe.connection.table.onsort([{ id: "name", direction: "desc" }]);
+    probe.connection.table.onfilters(filters);
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    expect(probe.connection.table).toMatchObject({
+      status: "ready",
+      busy: true,
+    });
+    expect(signalOf(probe, 1)?.aborted).toBe(false);
   });
   it("sends nothing, keeps the filters, fails and names code once on a mount with a filter on code", () => {
     const probe = refused();

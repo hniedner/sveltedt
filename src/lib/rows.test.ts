@@ -84,7 +84,8 @@ function watchAdded(root: Element) {
         if (!(node instanceof Element)) continue;
         const rows = node.matches("tr") ? [node] : [];
         for (const row of [...rows, ...node.querySelectorAll("tr")])
-          if (cellText(row) !== "No data.") added.push(cellText(row));
+          if (row.closest("tbody") && cellText(row) !== "No data.")
+            added.push(cellText(row));
       }
   };
   const observer = new MutationObserver(collect);
@@ -114,6 +115,8 @@ describe("ROWS-03", () => {
   it.each<{
     name: string;
     before: Item[];
+    // The rows are there at the mount, with the watch installed before it, not given to a mounted empty table
+    mount?: true;
     status?: DataTableStatus;
     then: Item[];
     right: string;
@@ -122,6 +125,7 @@ describe("ROWS-03", () => {
     {
       name: "a mount with 250 rows draws 250 at once",
       before: [],
+      mount: true,
       then: make("a", 250),
       right: ids(make("a", 250)),
       once: 250,
@@ -129,6 +133,7 @@ describe("ROWS-03", () => {
     {
       name: "a mount with 251 rows draws the first 100",
       before: [],
+      mount: true,
       then: make("a", 251),
       right: ids(make("a", 100)),
       once: 251,
@@ -162,11 +167,38 @@ describe("ROWS-03", () => {
       right: ids(make("a", 100)),
       once: 600,
     },
-  ])("draws $name", async ({ before, status, then, right, once }) => {
-    const { container, rerender } = mountSync(DataTable<Item>, {
-      ...base,
-      rows: before,
-    });
+  ])("draws $name", async ({ before, mount, status, then, right, once }) => {
+    // The first part is read at once; the parts that follow come with the frames, and each new row is added once
+    const parts = async (
+      container: Element,
+      watch: ReturnType<typeof watchAdded>,
+      seen: string[],
+    ): Promise<void> => {
+      // The change adds only the new rows among those drawn: not every new row, to remove all but the first part again
+      expect(drawn(container)).toBe(right);
+      expect(watch.ids()).toBe(newRows(seen, drawnIds(container)));
+      await frames();
+      expect(drawn(container)).toBe(ids(then));
+      expect(watch.ids()).toBe(newRows(seen, drawnIds(container)));
+      expect(drawnIds(container)).toHaveLength(once);
+    };
+    const target = document.body.appendChild(document.createElement("div"));
+    if (mount) {
+      // A mount, watched from before it: the table is added whole, as a browser does work for each row of it
+      const watch = watchAdded(target);
+      const { container } = mountSync(
+        DataTable<Item>,
+        { ...base, rows: then },
+        target,
+      );
+      await parts(container, watch, []);
+      return;
+    }
+    const { container, rerender } = mountSync(
+      DataTable<Item>,
+      { ...base, rows: before },
+      target,
+    );
     await frames();
     expect(drawn(container)).toBe(ids(before));
     if (status) {
@@ -174,17 +206,9 @@ describe("ROWS-03", () => {
       expect(drawn(container)).toBe(ids([]));
     }
     const seen = drawnIds(container);
-    const added = watchAdded(container);
+    const watch = watchAdded(container);
     rerender({ rows: then, status: "ready" });
-    // Right after the update, before any frame
-    expect(drawn(container)).toBe(right);
-    // The change adds only the new rows among those drawn: not every new row, to remove all but the first part again
-    expect(added.ids()).toBe(newRows(seen, drawnIds(container)));
-    await frames();
-    expect(drawn(container)).toBe(ids(then));
-    // and the parts that follow add each other new row once
-    expect(added.ids()).toBe(newRows(seen, drawnIds(container)));
-    expect(then).toHaveLength(once);
+    await parts(container, watch, seen);
   });
 
   // Each part after a frame, well before the 100 ms of a page that gives none: Vitest's fake frames come every 16 ms,

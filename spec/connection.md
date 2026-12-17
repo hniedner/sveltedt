@@ -369,6 +369,9 @@ id when it has one.
   | `reload()` after that mount | none | `[code asc]` | once more, message holds `code` |
   | mount with sort `[{ direction: 'asc' }]` (no `id`; plain JavaScript) | none | as given | once, "The query has a sort its type does not allow." (CONN-54; no id to name) |
 
+  A refused intent leaves `table.status` and `table.busy` as they were: `'ready'` and not busy after the first answer, and
+  with a request running (after `table.onsort([name desc])`) still busy, that request not aborted.
+
   After a refused mount, `table.status` is `'failed'`. A `table.onsort` entry whose `id` is null, a Symbol, a BigInt or
   a function, a null entry and a hole in the list are refused as the entry with no `id` is, with the same message;
   none is thrown out of `onsort`. `table.onsort(null)` and `table.onsort(undefined)` clear the sort, as a written sort
@@ -392,6 +395,7 @@ id (as CONN-16, for the filters).
   | mount with filters `{ code: { kind: 'text', text: 'B' } }` | none | as given | once, message holds `code` |
   | `reload()` after that mount | none | as given | once more, message holds `code` |
 
+  A refused `table.onfilters` leaves `table.status` and `table.busy` as they were, a running request running (as CONN-16).
   After the refused mount, `table.status` is `'failed'`. A filter given as null in a `table.onfilters` call, which only
   plain JavaScript can pass, is refused as written filters that break their type are (CONN-53), not thrown out of
   `onfilters`; `table.onfilters(null)` and `table.onfilters(undefined)` clear the filters, as written filters of that
