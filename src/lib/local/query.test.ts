@@ -118,6 +118,18 @@ describe("LOCAL-04", () => {
     ],
     ["sort without id", { sort: [{ direction: "asc" }], limit: 10 }, "sort"],
     ["sort [null]", { sort: [null], limit: 10 }, "sort"],
+    // A hole, which only a JavaScript caller makes: every and map skip it
+    ["sort with a hole", { sort: new Array(1), limit: 10 }, "sort"],
+    [
+      "a hole after a good sort entry",
+      {
+        sort: Object.assign(new Array(2), {
+          0: { id: "id", direction: "asc" },
+        }),
+        limit: 10,
+      },
+      "sort",
+    ],
     ["filters []", { filters: [], limit: 10 }, "filters"],
     ["filters null", { filters: null, limit: 10 }, "filters"],
     ["search 3", { search: 3, limit: 10 }, "search"],
