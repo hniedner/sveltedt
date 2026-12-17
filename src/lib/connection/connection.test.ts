@@ -1147,14 +1147,31 @@ describe("CONN-55", () => {
     ],
   ];
   const shown = () => document.querySelector("[aria-live=polite]")?.textContent;
-  it("holds the pager's four numbers after each answer, and is undefined before the first", async () => {
+  // `pageInfo` beside `pager`'s four numbers, read while a request runs (when the pager already shows the page asked
+  // for) and once it is answered, so a `pageInfo` built from the answered query stands apart
+  const beside = (p: Probe, step: string, when: string) => {
+    const pager = p.connection.pager;
+    expect({ step, when, pageInfo: p.connection.table.pageInfo }).toEqual({
+      step,
+      when,
+      pageInfo: pager && {
+        offset: pager.offset,
+        limit: pager.limit,
+        total: pager.total,
+        unfilteredTotal: pager.unfilteredTotal,
+      },
+    });
+  };
+  it("holds the pager's four numbers while each request runs and after each answer, and is undefined before the first", async () => {
     const probe = mount();
     expect(probe.connection.pager).toBeUndefined();
     expect(probe.connection.table.pageInfo).toBeUndefined();
     for (const [step, act, numbers] of steps) {
       act(probe);
+      beside(probe, step, "asked");
       const n = probe.send.mock.calls.length;
       await probe.answer(n - 1, A1({ draw: n }));
+      beside(probe, step, "answered");
       const { pageInfo } = probe.connection.table;
       expect({ step, pageInfo }).toEqual({ step, pageInfo: numbers });
     }

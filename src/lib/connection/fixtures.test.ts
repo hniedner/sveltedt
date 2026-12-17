@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../../test/console-spy.ts";
 import Probe from "../../../test/ConnectionProbe.svelte";
@@ -221,7 +222,10 @@ async function answered({ status, body }: Reply) {
     } as ConnectionOptions,
     onconnect: (c: Connection<unknown>) => (connection = c),
   });
-  await vi.waitFor(() => expect(connection?.table.busy).toBe(false));
+  // The answer is mapped once the first load ends (`busy` is false from the mount, so it would wait for nothing), and
+  // the table draws it at Svelte's next flush, before the console is read
+  await vi.waitFor(() => expect(connection?.table.status).not.toBe("loading"));
+  await tick();
   expect(errors()).toEqual([]);
   const { table, pager } = connection as Connection<unknown>;
   const seen = { table: { ...table }, pager: pager && { ...pager } };

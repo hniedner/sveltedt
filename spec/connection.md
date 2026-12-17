@@ -1183,8 +1183,9 @@ at mount, with an `Error` naming the field, and `reload()` refuses it again.
   `send` is never called. With A1 given and search `{ $ne: '' }`: `'failed'` in the script, `onerror` once at mount,
   no `send` call, no row, and `reload()` refuses it again; rendered by `svelte/server`, an alert and no row, neither
   `send` nor `onerror` called, and hydrated, the same alert element (`===`), `onerror` once, no `send` call. The table
-  shows its invalid-input alert for the props of such a query (RND-05 of `spec/table.md`), and `query` reads it as given,
-  its defaults filled. A valid query written over it is taken, with no `onerror` for the replaced one (as CONN-52):
+  shows its invalid-input alert for the props of such a query (RND-05 of `spec/table.md`) where the refused field is
+  one of them (sort, filters, search), and its failed notice for the two limit rows, whose props are valid; `query`
+  reads it as given, its defaults filled. A valid query written over it is taken, with no `onerror` for the replaced one (as CONN-52):
   in the script with sort `'name'`, `{ limit: 25 }` gives one request at mount, `length=25`; with A1 given and search
   `{ $ne: '' }`, `{ limit: 10 }` in the script gives one request, `draw=2`; after mount, filters `{ name: null }`
   refused, `{ limit: 10 }` gives one request and a page change after it the next; without that write, `table.onreset()` clears
@@ -1203,7 +1204,8 @@ while `pager` is.
 - Example (in order, each intent answered with A1; offset, limit, total, unfilteredTotal): mount `undefined`; A1 0, 10,
   57, 1000; `pager.onpage(10)` 10, 10, 57, 1000; `pager.onsize(25)` 0, 25; `table.onsort([code desc])`, then
   `pager.onpage(25)` and `table.onsearch('beta')`, then `pager.onpage(25)` and a text filter on Name: each 0, 25;
-  `query = { ...query, offset: 50 }` 50, 25. A1 shown, then `pager.onpage(10)` answered: the live count reads "Showing
+  `query = { ...query, offset: 50 }` 50, 25. After each intent and again after its answer, `pageInfo` equals `pager`'s
+  four numbers read beside it. A1 shown, then `pager.onpage(10)` answered: the live count reads "Showing
   11 to 20 of 57 rows (filtered from 1,000 total rows)" (A11Y-53).
 - Reason: a table spread from the helper's props says where its rows stand, as its pager does (A11Y-53).
 - Layer: component.

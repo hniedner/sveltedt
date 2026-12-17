@@ -224,7 +224,14 @@ describe("CONN-45", () => {
       const build = () =>
         createConnectionRequest({ columns: MNoCode, form }, query);
       expect(build).toThrow(Error);
-      expect(build).toThrow((error as Error).message);
+      // The same message, not one that holds it: toThrow with a text checks only that it is contained
+      let thrown: unknown;
+      try {
+        build();
+      } catch (caught) {
+        thrown = caught;
+      }
+      expect((thrown as Error).message).toBe((error as Error).message);
       if (named !== undefined) expect(build).toThrow(named);
     },
   );
