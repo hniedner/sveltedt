@@ -88,7 +88,7 @@ jobs:
       # REL-06: npm trusted publishing only; no workflow or action reads a stored secret or an npm token (the brackets
       # keep this line from matching itself)
       - name: No npm token
-        run: "! git grep -nE 'secrets[.]|_auth[T]oken|NPM_[T]OKEN' -- .github"
+        run: "! git grep -nE 'secrets([.]|[[])|_auth[T]oken|NPM_[T]OKEN' -- .github"
       - name: Workflows
         run: |
           actionlint

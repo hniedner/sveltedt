@@ -149,9 +149,9 @@ registry command (`publish`, `unpublish`, `dist-tag`, `dist-tags`, `deprecate`, 
 - Traces: PRD-S7.
 
 **REL-06** A workflow MUST NOT reference an npm token.
-- Examples: CI's static job runs `! git grep -nE 'secrets[.]|_auth[T]oken|NPM_[T]OKEN' -- .github`, so a
-  `secrets.` reference, an `_authToken` line or `NPM_TOKEN` under `.github/` fails it; a `NODE_AUTH_TOKEN` set from
-  anything else is a review finding.
+- Examples: CI's static job runs `! git grep -nE 'secrets([.]|[[])|_auth[T]oken|NPM_[T]OKEN' -- .github`, so a
+  `secrets.` or `secrets[` reference, an `_authToken` line or `NPM_TOKEN` under `.github/` fails it; a
+  `NODE_AUTH_TOKEN` set from anything else is a review finding.
 - Reason: PRD-S7 publishes by trusted publishing only; a stored token is a credential that outlives a run.
 - Layer: static check (the one `git grep` line) and review.
 - Traces: PRD-S7.
