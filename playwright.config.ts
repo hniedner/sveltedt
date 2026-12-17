@@ -36,12 +36,16 @@ const prod = (app: string, port: number, env: Record<string, string> = {}) => ({
 });
 // A development server's lines go to its own log under test-results/, which CON-53 reads
 const LOGS = JSON.stringify(resolve("test-results"));
+// Vite records each dev server in a lock file and refuses to start while the recorded process lives; a SIGKILL leaves the
+// record, and in CI's container the next run's processes can reuse its PID (run 50137080715, the repeat step). So vite
+// is the process Playwright stops (exec), with SIGTERM, on which vite removes its record.
 const dev = (app: string, port: number, log: string) => ({
-  command: `mkdir -p ${LOGS} && node_modules/.bin/vite dev --host 127.0.0.1 --port ${port} --strictPort > ${LOGS}/${log} 2>&1`,
+  command: `mkdir -p ${LOGS} && exec node_modules/.bin/vite dev --host 127.0.0.1 --port ${port} --strictPort > ${LOGS}/${log} 2>&1`,
   cwd: join(CONSUMER, app),
   url: `http://127.0.0.1:${port}/`,
   reuseExistingServer: false,
   timeout: 120_000,
+  gracefulShutdown: { signal: "SIGTERM" as const, timeout: 10_000 },
 });
 
 export default defineConfig({
