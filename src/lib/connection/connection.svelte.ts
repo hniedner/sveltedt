@@ -1,10 +1,10 @@
 import { onMount, untrack } from "svelte";
 import type {
   DataTableFilterState,
-  DataTablePageInfo,
   DataTableQuery,
   DataTableSortEntry,
   DataTableStatus,
+  PaginationQueryProps,
 } from "../types.ts";
 import {
   copySort,
@@ -272,7 +272,12 @@ export function createConnection<Row = unknown>(
     };
   });
   // Where the page shown stands: the pager's numbers, which the table's `pageInfo` gives too (CONN-55)
-  const position = (): Required<DataTablePageInfo> | undefined =>
+  const position = ():
+    | Pick<
+        PaginationQueryProps,
+        "offset" | "limit" | "total" | "unfilteredTotal"
+      >
+    | undefined =>
     answer && {
       offset: query.offset,
       limit: query.limit,

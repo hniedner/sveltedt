@@ -419,7 +419,7 @@ export interface DataTableProps<Row> {
    * undefined: not given. Not of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the
    * pager's own props object may be passed.
    */
-  pageInfo?: DataTablePageInfo | null;
+  pageInfo?: DataTablePageInfo | null | undefined;
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
    * keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
@@ -602,7 +602,8 @@ export interface DataTableProps<Row> {
    * The application's row selection; null or absent: no box column. While it is given the table shows a first column
    * of boxes: one per row, and one in the header for the rows on the page, checked while all of them are selected,
    * mixed while some are, and `aria-disabled` while there are none. `onselectrow` and `onselectpage` are required
-   * with it; a selection that is not an object or lacks either function shows the invalid-input alert.
+   * with it; a selection that is not an object or lacks either function shows the invalid-input alert. The types leave
+   * the set optional, so spreads and wrapping components compose; the alert and its console line find a half-given one.
    */
   selection?: DataTableSelection<Row> | null;
   /**
@@ -619,7 +620,7 @@ export interface DataTableProps<Row> {
    * The details of a row, rendered in a detail row under it while its id is in `expanded`; null or absent: no child
    * rows. While it is given the table shows a leading column, after the box column, with one disclosure button per row,
    * named by `detailName`; `detailName` and `onexpand` are required with it, and a `detail` that is not a snippet shows
-   * the invalid-input alert. The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
+   * the invalid-input alert; the types leave `detailName` and `onexpand` optional (see `selection`). The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
    * holds its id. The table does not catch what `detail` throws: wrap the table in a `<svelte:boundary>` of your own.
    */
   detail?: Snippet<
@@ -733,12 +734,13 @@ export interface DataTableQueryProps<Row> extends Readonly<
  */
 export type PaginationQueryProps = Readonly<
   Required<
-    Pick<
-      PaginationProps,
-      "offset" | "limit" | "total" | "unfilteredTotal" | "onpage" | "onsize"
-    >
+    Pick<PaginationProps, "offset" | "limit" | "total" | "onpage" | "onsize">
   >
->;
+> & {
+  // Written out, not picked: the prop's `null` is not a value a helper produces
+  /** The row count before filtering, as the answer reports it. */
+  readonly unfilteredTotal: number;
+};
 
 /**
  * Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
@@ -820,7 +822,7 @@ export interface DataTablePageInfo {
   /** The row count the pages cover. */
   readonly total: number;
   /** The row count before filtering; null (from a JSON answer) is taken as not given. */
-  readonly unfilteredTotal?: number;
+  readonly unfilteredTotal?: number | null;
 }
 
 /** The props of `Pagination`. */
@@ -837,13 +839,13 @@ export interface PaginationProps {
   sizes?: readonly number[];
   /** Called with the offset of the page pressed. */
   onpage: (offset: number) => void;
-  /** Called with the size chosen; required while `sizes` is not empty. */
+  /** Called with the size chosen; required while `sizes` is not empty (the type leaves it optional; the pager's alert finds the miss). */
   onsize?: (size: number) => void;
   /**
    * The row count before filtering, as the server reports it; the information line names it while it differs from
    * `total`; null (from a JSON answer) is taken as not given.
    */
-  unfilteredTotal?: number;
+  unfilteredTotal?: number | null;
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
    * keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an

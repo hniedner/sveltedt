@@ -632,6 +632,11 @@ export default [
       ],
     },
   },
+  // Type tests (`*.test-d.ts`, run by Vitest's typecheck mode) assert with expectTypeOf, which the rule does not know
+  {
+    files: ["**/*.test-d.ts"],
+    rules: { "vitest/expect-expect": "off" },
+  },
   // GATE-14 (spec/gate.md): Playwright's own rules (eslint-plugin-playwright) for every browser file, budget/ included.
   // Only site/browser/: the plugin knows test and expect by name, so it would read Vitest files too. Not enabled:
   // no-conditional-in-test (an engine limit returns early, as a test.skip would be a finding of CI's trace step, and
