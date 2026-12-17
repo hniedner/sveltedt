@@ -1185,7 +1185,8 @@ at mount, with an `Error` naming the field, and `reload()` refuses it again.
   `send` nor `onerror` called, and hydrated, the same alert element (`===`), `onerror` once, no `send` call. The table
   shows its invalid-input alert for the props of such a query (RND-05 of `spec/table.md`) where the refused field is
   one of them (sort, filters, search), and its failed notice for the two limit rows, whose props are valid; `query`
-  reads it as given, its defaults filled. A valid query written over it is taken, with no `onerror` for the replaced one (as CONN-52):
+  reads it as given, its defaults filled. A valid query written over it is taken, with no `onerror` for the replaced
+  one (as CONN-52):
   in the script with sort `'name'`, `{ limit: 25 }` gives one request at mount, `length=25`; with A1 given and search
   `{ $ne: '' }`, `{ limit: 10 }` in the script gives one request, `draw=2`; after mount, filters `{ name: null }`
   refused, `{ limit: 10 }` gives one request and a page change after it the next; without that write, `table.onreset()` clears
