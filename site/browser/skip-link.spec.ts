@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "./fixture.ts";
 import { open } from "./csp.ts";
 import { alike } from "./forced-checks.ts";
+import { readOnce } from "./exempt.ts";
 import { settled, tabKey } from "./reads.ts";
 
 const skip = (page: Page) =>
@@ -29,6 +30,34 @@ async function start(page: Page, address: string): Promise<void> {
   await page.mouse.move(0, 0);
 }
 const full = (page: Page) => start(page, "/full.html");
+
+// Where focus is: its tabindex, whether it lies inside the component, whether it follows the scrolling region without
+// being in it, and how many elements it holds
+const endTarget = (page: Page) =>
+  page.evaluate(() => {
+    const element = document.activeElement as HTMLElement;
+    const root = document.querySelector(".sdt");
+    const region = root?.querySelector('[role="region"]');
+    return {
+      tabindex: element.getAttribute("tabindex"),
+      inside: !!root?.contains(element) && element !== root,
+      afterRegion:
+        !!region &&
+        !!(
+          region.compareDocumentPosition(element) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+        ) &&
+        !region.contains(element),
+      holds: element.querySelectorAll("*").length,
+    };
+  });
+// The skip link's target: after the region, `tabindex="-1"`, inside the component, empty
+const AT_END = {
+  tabindex: "-1",
+  inside: true,
+  afterRegion: true,
+  holds: 0,
+};
 
 // @spec("A11Y-36")
 test.describe("A11Y-36, the skip link is the component's first focusable element", () => {
@@ -92,29 +121,7 @@ test.describe("A11Y-48, the skip link moves focus to a target at the end of the 
     await page.keyboard.press("Enter");
     // WebKit scrolls the focused target into view on a timer, which can run after the press returns
     await expect.poll(() => inView(page)).toBe(true);
-    const target = await page.evaluate(() => {
-      const element = document.activeElement as HTMLElement;
-      const root = document.querySelector(".sdt");
-      const region = root?.querySelector('[role="region"]');
-      return {
-        tabindex: element.getAttribute("tabindex"),
-        inside: !!root?.contains(element) && element !== root,
-        afterRegion:
-          !!region &&
-          !!(
-            region.compareDocumentPosition(element) &
-            Node.DOCUMENT_POSITION_FOLLOWING
-          ) &&
-          !region.contains(element),
-        holds: element.querySelectorAll("*").length,
-      };
-    });
-    expect(target).toEqual({
-      tabindex: "-1",
-      inside: true,
-      afterRegion: true,
-      holds: 0,
-    });
+    await expect(endTarget(page)).resolves.toEqual(AT_END);
     // Two frames for a late hash or history change, then the URL and history
     await settled(page);
     await expect
@@ -150,11 +157,15 @@ test.describe("A11Y-48, the skip link moves focus to a target at the end of the 
     await page.keyboard.press(tabKey(browserName));
     await expect(skip(page)).toBeFocused();
     await page.keyboard.press("Enter");
+    // The press moved focus to the target at the table's end: without it the Tab below would land on the next stop
+    await expect.poll(() => endTarget(page)).toEqual(AT_END);
     await page.keyboard.press(tabKey(browserName));
-    // Past the page's last stop the engines differ (the window's controls, or the page's first stop again)
-    await expect(
-      page.getByRole("button", { name: "Try again" }),
-    ).not.toBeFocused();
+    await settled(page);
+    // Past the page's last stop the engines differ (the window's controls, or the page's first stop again), but never a
+    // stop of the table's own after the link: its heading link, "Export" or "Try again"
+    await expect(readOnce(() => focused(page))).resolves.not.toMatch(
+      /^(All orders|Export|Try again)$/,
+    );
   });
 });
 
