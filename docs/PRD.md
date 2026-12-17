@@ -1566,9 +1566,10 @@ consumer project, PRD-W8).
 #### PRD-G1
 
 Coverage by Vitest with the V8 provider over the component tests: the run fails when `src/` has less than 95 % line
-coverage (Vitest's threshold), on every run and so at each release. Branch coverage is reported but has no threshold until a probe shows the V8 mapping of `.svelte` branches is
-accurate; mutation (G2) is the stronger proof meanwhile. The first commit is the baseline. The stylesheet is not a
-coverage source; its rules are held by the stylesheet's lint rules and the browser tests.
+coverage (Vitest's threshold), on every run and so at each release. Branch coverage is reported but has no threshold
+until a probe shows the V8 mapping of `.svelte` branches is accurate; mutation (G2) is the stronger proof meanwhile. The
+first commit is the baseline. The stylesheet is not a coverage source; its rules are held by the stylesheet's lint rules
+and the browser tests.
 
 - **Reason:** A whole-package figure needs a definition.
 - **Priority:** must
