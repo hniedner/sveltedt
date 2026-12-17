@@ -1,0 +1,32 @@
+[
+  {
+    "name": "DataTable and Pagination (PRD-P3)",
+    "path": "reports/size/probe/**/*.js",
+    "gzip": true,
+    "limit": "37000 B"
+  },
+  {
+    "name": "styles.css, minified (PRD-P3)",
+    "path": "reports/size/styles.min.css",
+    "gzip": true,
+    "limit": "4000 B"
+  },
+  {
+    "name": "with ./connection (PRD-P5)",
+    "path": "reports/size/connection/**/*.js",
+    "gzip": true,
+    "limit": "45000 B"
+  },
+  {
+    "name": "with ./local (PRD-P5)",
+    "path": "reports/size/local/**/*.js",
+    "gzip": true,
+    "limit": "45000 B"
+  },
+  {
+    "name": "with ./query (PRD-P5)",
+    "path": "reports/size/query/**/*.js",
+    "gzip": true,
+    "limit": "45000 B"
+  }
+]

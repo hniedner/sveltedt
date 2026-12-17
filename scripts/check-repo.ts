@@ -237,22 +237,6 @@ function supply(root: string): Result {
     : r;
 }
 
-// check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under src/lib there is
-// nothing to build: not applicable.
-function pack(root: string, list: Set<string>): Result {
-  if (![...list].some((f) => f.startsWith("src/lib/")))
-    return result(NA, "nothing is tracked under src/lib");
-  return scan(root, "check-package.ts");
-}
-
-// check-size.ts builds probes of the packed package with the repository's Vite and holds them to the size budgets. With
-// nothing tracked under src/lib there is no package: not applicable.
-function size(root: string, list: Set<string>): Result {
-  if (![...list].some((f) => f.startsWith("src/lib/")))
-    return result(NA, "nothing is tracked under src/lib");
-  return scan(root, "check-size.ts");
-}
-
 // check-consumer.ts installs the packed package into a copy of consumer/ (the Tailwind 4 app, the plain app and the
 // Bootstrap app) and tests it.
 // With no tracked consumer project there is nothing to install into: not applicable.
@@ -665,8 +649,6 @@ const CHECKS: Record<
   dependencies,
   supply,
   site,
-  package: pack,
-  size,
   consumer,
   test,
   "diff-coverage": (root, list) => diffCoverage(root, list, browserCoverage),

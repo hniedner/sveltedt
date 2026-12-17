@@ -173,7 +173,7 @@ test("consumer: with no tracked consumer/package.json the step is not applicable
   );
 });
 test("consumer: a tracked consumer project runs check-consumer.ts, which needs no LICENSE and cannot build here", () => {
-  // check-package.ts reads LICENSE first and would crash (exit 2) in this repository, so the exit 3 names the script
+  // packing reads LICENSE first and would crash (exit 2) in this repository, so the exit 3 names the script
   const out = expect(
     "consumer",
     repo((root) => {
@@ -185,20 +185,12 @@ test("consumer: a tracked consumer project runs check-consumer.ts, which needs n
   );
   assert.match(out, /svelte-package exited/);
 });
-test("package: with nothing tracked under src/lib the step is not applicable", () => {
-  const r = run(["package", "--root", repo()]);
-  assert.equal(r.code, 0, r.out);
-  assert.match(
-    r.out,
-    /^NOT APPLICABLE package: nothing is tracked under src\/lib$/m,
-  );
-});
 test("all: passes when every step passes, and counts a step that was not applicable apart", () => {
   // The fixture has no site, no component, no test file, no spec, no browser test and no change after origin/main
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 2 step\(s\) passed, 7 not applicable: site, package, size, consumer, test, diff-coverage, browser$/m,
+    /^PASS check-repo: 2 step\(s\) passed, 5 not applicable: site, consumer, test, diff-coverage, browser$/m,
   );
 });
 test("all: the supply step runs right after dependencies", () => {
@@ -451,8 +443,8 @@ test("all: returns the failing step's finding and names the step", () => {
 });
 test("several steps stop at the first that does not pass, and the later ones do not run", () => {
   const bad = pkg((p) => (p.dependencies = { other: "1.0.0" }));
-  const out = expect("package dependencies site", repo(bad), 1);
-  assert.match(out, /^NOT APPLICABLE package:/m);
+  const out = expect("consumer dependencies site", repo(bad), 1);
+  assert.match(out, /^NOT APPLICABLE consumer:/m);
   assert.match(out, /stopped at dependencies/);
   assert.doesNotMatch(out, / site:/);
 });
@@ -486,8 +478,8 @@ test("a tracked file deleted without git rm is left out, not read", () => {
   );
 });
 test("several steps run in the order given", () => {
-  const out = expect("package dependencies", repo(), 0);
-  assert.ok(out.indexOf(" package:") < out.indexOf(" dependencies:"), out);
+  const out = expect("consumer dependencies", repo(), 0);
+  assert.ok(out.indexOf(" consumer:") < out.indexOf(" dependencies:"), out);
 });
 test("a --root without a folder is a usage error", () => {
   const r = run(["dependencies", "--root"]);

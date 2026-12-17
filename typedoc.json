@@ -1,0 +1,21 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "plugin": ["typedoc-plugin-markdown"],
+  "tsconfig": "./tsconfig.api.json",
+  "entryPoints": [
+    "./dist/index.d.ts",
+    "./dist/connection/index.d.ts",
+    "./dist/local/index.d.ts",
+    "./dist/local/query.d.ts"
+  ],
+  "out": "./docs/api",
+  "cleanOutputDir": true,
+  "outputFileStrategy": "modules",
+  "readme": "none",
+  "disableSources": true,
+  "hidePageHeader": true,
+  "hideBreadcrumbs": true,
+  "intentionallyNotExported": ["$$IsomorphicComponent"],
+  "validation": { "notDocumented": true },
+  "treatWarningsAsErrors": true
+}

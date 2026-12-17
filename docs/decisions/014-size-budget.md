@@ -1,5 +1,12 @@
 # 014: How the size budgets are measured (PRD-P3, PRD-P5)
 
+**Superseded in part, 2026-12-16:** size-limit with `@size-limit/file` replaced `scripts/check-size.ts` (the tooling
+cut-back, agreed with the reviewer). The probes are built as below (`scripts/size-probes.ts`), and the budgets stay as
+they are. The pinned-version check (SIZE-02), the runtime-external build (SIZE-03) and the planted canaries are gone.
+Each further export path's budget is now on the probe with that path: 37 KB + 8 KB = 45 KB. On the day of the switch,
+both tools gave the same figures: probe 36,235 B, stylesheet 3,082 B, and the probe with `./connection` 38,867 B
+(36,235 + 2,632).
+
 The method behind SIZE-01 to SIZE-05 of `spec/package.md` and the gate step `size` (`scripts/check-size.ts`, #605),
 with the library-first evaluation of method section 8. Figures were measured on 2026-12-07 with Vite 8.4.1, Rolldown
 1.3.4, Svelte 5.59.2 and `@sveltejs/vite-plugin-svelte` 7.3.2, gzip at level 9; KB is 1,000 bytes (PRD-P3).

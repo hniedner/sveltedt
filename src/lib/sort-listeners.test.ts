@@ -40,6 +40,10 @@ describe("SORT-24", () => {
       );
       const button = () => screen.getByRole("button", { name: "Name" });
       await fireEvent.click(button());
+      expect(
+        watch.seen(),
+        "could not check: the watch recorded no listener",
+      ).toBeGreaterThan(0);
       expect(watch.added()).toEqual([]);
       await fireEvent.click(button(), { shiftKey: true });
       expect(watch.added()).toEqual([]);

@@ -790,6 +790,13 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
       "rowIdEmpty",
       "rows[0]",
     ],
+    // Rows that are no list are a fault only while ready, so an unknown status with `rows` left out holds the one fault
+    [
+      "an unknown status with rows left out: statusUnknown alone, nothing throws",
+      { status: "done" as unknown as DataTableStatus, rows: undefined },
+      "statusUnknown",
+      "",
+    ],
     // The pairs below are adjacent in RND-05's order of faults: each fails if its two checks swap order
     [
       "several faults: an empty caption and an empty region label",
@@ -841,12 +848,6 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
       },
       "columnContentMissing",
       "columns[0]",
-    ],
-    [
-      "several faults: status 'done' and rows that are not an array",
-      { status: "done" as unknown as DataTableStatus, rows: undefined },
-      "statusUnknown",
-      "",
     ],
     [
       "several faults: two rows sharing an id, then a row id that throws",
@@ -1053,6 +1054,24 @@ describe("RND-05", () => {
     },
   );
 
+  it.each(["loading", "failed", "stopped"] as const)(
+    "shows the one fixed alert and logs pageInfoInvalid for an invalid pageInfo with status '%s' too",
+    (status) => {
+      const component = show({
+        ...base,
+        status,
+        pageInfo: info(0, 0, 57),
+      });
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(component.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([
+        "SvelteDT: pageInfoInvalid: The page position is not valid.",
+      ]);
+    },
+  );
+
   it.each<[string, unknown]>([
     ["valid", info(10, 10, 57, 100)],
     ["the first page of an empty answer", info(0, 10, 0)],
@@ -1122,54 +1141,48 @@ describe("RND-05", () => {
 
 // @spec("RND-09")
 describe("RND-09", () => {
-  it.each<[string, Partial<DataTableProps<Item>>, FaultCode, string, string[]]>(
+  it.each<[string, Partial<DataTableProps<Item>>, FaultCode, string]>([
     [
-      [
-        "two rows with id r2, the second named Hidden-77",
-        {
-          rows: [
-            { id: "r2", name: "Alpha" },
-            { id: "r2", name: "Hidden-77" },
-          ],
-        },
-        "rowIdDuplicate",
-        "rows[0] and rows[1]",
-        ["r2", "Hidden-77"],
-      ],
-      [
-        "a getRowId that throws an error saying token-9",
-        {
-          getRowId: () => {
-            throw new Error("token-9");
-          },
-        },
-        "rowIdUnreadable",
-        "rows[0]",
-        ["token-9"],
-      ],
-      [
-        "two columns with id col-x9",
-        { columns: [column("col-x9", "Name"), column("col-x9", "Code")] },
-        "columnIdDuplicate",
-        "columns[0] and columns[1]",
-        ["col-x9"],
-      ],
-      [
-        "a column with id col-y7 and an empty label",
-        { columns: [column("col-y7", "")] },
-        "columnLabelEmpty",
-        "columns[0]",
-        ["col-y7"],
-      ],
+      "two rows with id r2, the second named Hidden-77",
+      {
+        rows: [
+          { id: "r2", name: "Alpha" },
+          { id: "r2", name: "Hidden-77" },
+        ],
+      },
+      "rowIdDuplicate",
+      "rows[0] and rows[1]",
     ],
-  )(
+    [
+      "a getRowId that throws an error saying token-9",
+      {
+        getRowId: () => {
+          throw new Error("token-9");
+        },
+      },
+      "rowIdUnreadable",
+      "rows[0]",
+    ],
+    [
+      "two columns with id col-x9",
+      { columns: [column("col-x9", "Name"), column("col-x9", "Code")] },
+      "columnIdDuplicate",
+      "columns[0] and columns[1]",
+    ],
+    [
+      "a column with id col-y7 and an empty label",
+      { columns: [column("col-y7", "")] },
+      "columnLabelEmpty",
+      "columns[0]",
+    ],
+  ])(
     "keeps the value out of the alert and the console line, which names the place, for %s",
-    (_input, props, code, place, forbidden) => {
+    (_input, props, code, place) => {
       show(props);
       const texts = [screen.getByRole("alert").textContent ?? "", ...errors()];
+      // The equality is the proof: the alert is the fixed text and the console line holds the code and the place, so
+      // no value the input holds (its id, name or error text) can be in either
       expect(texts).toEqual([FIXED, line(code, place)]);
-      for (const word of forbidden)
-        for (const text of texts) expect(text).not.toContain(word);
     },
   );
 });

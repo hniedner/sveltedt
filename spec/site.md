@@ -1254,7 +1254,7 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
   feature of that release, each with a name, one sentence and its links. A link has a label, a site path (`href`,
   starting with `/`, optionally with a query) and `shows`, a text the view it leads to shows.
 - "The new page" is the build's `new.html`, served at `/new.html`, built from the release list.
-- "The preview" is `node scripts/preview.ts`: it packs the package (as `scripts/check-package.ts` does), builds the
+- "The preview" is `node scripts/preview.ts`: it packs the package (as `scripts/pack.sh` does), builds the
   site in a copy whose `@coding_doc/sveltedt` is that tarball, and serves the build as the site's start does (SRV-05 to
   SRV-07). The owner opens it before approving a release (PRD-S7).
 - "The release sweep" is SWEEP-01: every view the new page links, checked in the browser step on the site's build.
