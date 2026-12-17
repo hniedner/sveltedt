@@ -440,3 +440,34 @@ describe("SITEDOC-02: every link resolves on the site or leads elsewhere, GitHub
     expect(planted(canary)).toEqual([`docs/index.html: ${finding}`]);
   });
 });
+
+// @spec("SITEDOC-06")
+describe("SITEDOC-06: README's page links the five styling example pages", () => {
+  const STYLING = ["plain", "tailwind", "shadcn", "daisyui", "bootstrap"];
+  const index = existsSync(join(GALLERY, "docs", "index.html"))
+    ? readFileSync(join(GALLERY, "docs", "index.html"), "utf8")
+    : "";
+  // The styling pages that `html` does not link
+  const unlinked = (html: string): string[] => {
+    const hrefs = [...parse(html).querySelectorAll("main a")].map((a) =>
+      a.getAttribute("href"),
+    );
+    return STYLING.filter((page) => !hrefs.includes(`../${page}.html`)).map(
+      (page) => `${page}.html`,
+    );
+  };
+
+  it("links each, and each is a page of the build (otherwise: could not check)", () => {
+    expect(index, "could not check: no docs/index.html").toContain("</body>");
+    expect(unlinked(index)).toEqual([]);
+    expect(
+      STYLING.filter((page) => !existsSync(join(GALLERY, `${page}.html`))),
+    ).toEqual([]);
+  });
+
+  it("finds a page whose link is removed", () => {
+    expect(unlinked(index.replaceAll('href="../daisyui.html"', ""))).toEqual([
+      "daisyui.html",
+    ]);
+  });
+});

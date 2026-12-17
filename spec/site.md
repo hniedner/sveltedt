@@ -2384,3 +2384,20 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
   the strict policy and show a reader the wrong code (PRD-S1, PRD-W10).
 - Layer: unit (vitest, jsdom).
 - Traces: PRD-W10, PRD-S1.
+
+**SITEDOC-06** The documentation page of `README.md` MUST link each of the gallery's five styling example pages
+(`plain.html`, `tailwind.html`, `shadcn.html`, `daisyui.html`, `bootstrap.html`), and each of them MUST be a page of
+the build.
+- Examples (the test runs every row over the build folder; the second row is a canary on a copy of the page, which must
+  be found):
+
+  | The page `docs/index.html` | Result |
+  |---|---|
+  | as built | links `../plain.html`, `../tailwind.html`, `../shadcn.html`, `../daisyui.html` and `../bootstrap.html`, each a file of the build |
+  | the link to `../daisyui.html` removed | found: "daisyui.html" is not linked |
+
+  - Break that turns it red: the sentence that holds the five links deleted from `README.md`.
+- Reason: PRD-W10 says the README links the styling examples, so a reader who comes from the package page finds the
+  table in their own application's look; SITEDOC-02 holds that each link resolves, this holds that they are there.
+- Layer: static check (vitest, Node, over the real build folder).
+- Traces: PRD-W10.

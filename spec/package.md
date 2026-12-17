@@ -210,8 +210,10 @@ target of the `./styles.css` export (PKG-01).
 - Layer: pack.
 - Traces: PRD-K2.
 
-**PKG-04** The tarball MUST hold `LICENSE` and `NOTICE`, each with the same bytes as the repository's file of that name.
-- Examples (the first row is the real tarball; the others are canaries, the tarball's contents planted in a copy):
+**PKG-04** The tarball MUST hold `LICENSE` and `NOTICE`, each with the same bytes as the repository's file of that name;
+the packed manifest's `license` MUST be `MIT`, and the tarball's `LICENSE` MUST hold a line `Copyright (c) <year> <holder>` (the year of four digits).
+- Examples (the first row is the real tarball; the last is a unit test; the others are canaries, the tarball's contents
+  planted in a copy):
 
   | Tarball | Result |
   |---|---|
@@ -219,6 +221,8 @@ target of the `./styles.css` export (PKG-01).
   | the real contents without `NOTICE` | finding |
   | the real contents without `LICENSE` | finding |
   | the real contents with a `NOTICE` that differs from the repository's | finding |
+  | the real contents with the manifest's `license` `ISC`, or without a `license` | finding |
+  | a repository whose `LICENSE` holds no copyright line, and a tarball with the same bytes (a unit test, not a canary: planting only the tarball's bytes would differ from the repository's too) | finding |
 
   Break that turns it red: the manifest's `files` field lists `dist` only, so the package manager adds `LICENSE` by
   itself but not `NOTICE`.
@@ -710,12 +714,12 @@ accepts.
 
   | Peer range | Installed Svelte | Result |
   |---|---|---|
-  | `^5.57.1` | 5.57.1 in each app | passes |
-  | `^5.99.0` (raised above the consumer's pin) | 5.57.1 | finding |
-  | `^5.57.1` | 5.99.0 in the Tailwind 4 app (the consumer moved on, the floor did not) | finding |
-  | `^5.57.1` | 5.0.0 in the plain app, 5.57.1 in the others (its pin left behind) | finding that names the plain app |
-  | `^5.57.1` | 5.0.0 in the Bootstrap app, 5.57.1 in the others | finding that names the Bootstrap app |
-  | `>=5.57.1` or `^5.57.1 \|\| ^6.0.0` | 5.57.1 | finding: not a caret range of one version |
+  | `^5.59.2` | 5.59.2 in each app | passes |
+  | `^5.99.0` (raised above the consumer's pin) | 5.59.2 | finding |
+  | `^5.59.2` | 5.99.0 in the Tailwind 4 app (the consumer moved on, the floor did not) | finding |
+  | `^5.59.2` | 5.57.0 in the plain app, 5.59.2 in the others (its pin left behind) | finding that names the plain app |
+  | `^5.59.2` | 5.99.0 in the Bootstrap app, 5.59.2 in the others (its pin moved on) | finding that names the Bootstrap app |
+  | `>=5.59.2` or `^5.59.2 \|\| ^6.0.0` | 5.59.2 | finding: not a caret range of one version |
 
   The consumer's CON-01 to CON-15 then run at the floor; the current Svelte runs in the repository's own tests and the
   test site (the root's pinned `svelte`). Below the floor the consumer does not build: SvelteKit 3.4.0 imports
@@ -1551,6 +1555,7 @@ line after the marker; and each block the table names MUST be present in its doc
   | `docs/guides/cells-and-filters.md` | `consumer/src/routes/cells/+page.svelte` |
   | `docs/guides/local-rows.md` | `consumer/src/routes/local/+page.svelte` |
   | `docs/guides/own-server.md` | `consumer/src/routes/transport/+page.svelte` |
+  | `docs/guides/panels.md` | `site/src/PanelsPage.svelte` |
   | `docs/styling.md` | `consumer/src/app.css` |
 
   | `D.md` | Result |
@@ -1832,7 +1837,10 @@ options `scripts/check-reference.ts` sets, and the two pages of REF-05 and REF-0
   `docs/engineering/gates.md`). Break that turns it red: a prop renamed in
   `src/lib/types.ts` with the reference left as it was.
 - Reason: one source for the reference (PRD-D2); a reference kept by hand drifts from the types a consumer compiles
-  against. It is read from the packed declarations, so it shows what the tarball ships, not the source.
+  against. It is read from the packed declarations, so it shows what the tarball ships, not the source. Stated limit
+  (PRD-K1): the check holds the reference equal to the types, not PRD-K1's two clauses. An `any` in `src/lib` is a
+  lint error (`@typescript-eslint/no-explicit-any`, the type-checked recommended preset); that the components stay
+  generic over the row type is held by the review of this reference's diff.
 - Layer: pack.
 - Traces: PRD-D2, PRD-K1.
 
