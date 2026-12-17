@@ -20,6 +20,10 @@ Planned, in this order:
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
   and the answers it reads.
+- **A header hover outline token** (PRD-T9, a should; [#1325]): PRD-T9 names a colour token for an outline on a header
+  cell under the pointer, among those that match DataTables'. The header has no such outline and the stylesheet has no
+  such token (`--sdt-selected`, `--sdt-selected-text` and `--sdt-progress`, the others PRD-T9 names, exist), so the
+  [styling guide's token table](styling.md) does not list one.
 
 After the 1.0 release (placed there in [#611]):
 
@@ -47,3 +51,4 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#753]: https://github.com/hniedner/sveltedt/issues/753
 [#760]: https://github.com/hniedner/sveltedt/issues/760
+[#1325]: https://github.com/hniedner/sveltedt/issues/1325
