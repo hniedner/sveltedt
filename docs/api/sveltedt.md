@@ -73,7 +73,9 @@ Every fixed word of the table: the state messages, the live count, the sort word
 words and the alert texts. The `messages` prop replaces any of the English defaults. `info` and `infoFiltered` are
 the pager's keys: the live count says the pager's line with them where the table is given `pageInfo` (without it,
 `rowCount`), so give them to both components (one object passed to both says the same line in both). The English
-defaults are `defaultMessages` in `src/lib/messages.ts` (`dist/messages.js` in the installed package).
+defaults are `defaultMessages` in `src/lib/messages.ts` (`dist/messages.js` in the installed package). A complete
+translation typed as `DataTableMessages` must give every key, including `endOfTable` and `columnWidthValue`, both
+added in 0.18.0; the `messages` prop takes a `Partial` of this type and needs neither.
 
 #### Extends
 
