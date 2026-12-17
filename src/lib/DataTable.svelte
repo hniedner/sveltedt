@@ -3,7 +3,7 @@
 The data table. Its props are {@link DataTableProps}.
 -->
 <script lang="ts" generics="Row">
-  import { BROWSER, DEV } from "esm-env";
+  import { DEV } from "esm-env";
   import { untrack } from "svelte";
   import { headerCellOf } from "./cells.js";
   import { isEmpty, rowKey } from "./checks.js";
@@ -12,6 +12,7 @@ The data table. Its props are {@link DataTableProps}.
   import { placeLine } from "./drag.js";
   import { clearFocus, clipper, offsetsOf, placeSticky } from "./sticky.js";
   import { detailRows } from "./detail-rows.js";
+  import { DrawnRows } from "./drawn-rows.svelte.js";
   import { stickyWarning } from "./faults.js";
   import { handOver } from "./hand-over.svelte.js";
   import { appliedFilter, applies } from "./filters.js";
@@ -495,115 +496,13 @@ The data table. Its props are {@link DataTableProps}.
   $effect(() => {
     if (faultText !== null) console.error(faultText);
   });
-  // More than AT_ONCE new rows (rows whose ids no drawn row has; PRD-P6's threshold) come in parts: FIRST, then PART
-  // each after a frame showed the last, or after 100 ms where no frame comes, as in a hidden page (ROWS-02, ROWS-03;
-  // decision record 015). The first part is the smaller, so a page swap's first frame is quick (PRD-P2), and the later
-  // ones larger, as each part costs more with every row already drawn. A table rendered on the server holds every row,
-  // and its first render in the browser keeps them: found by its root's id, equal after hydration (ID-03), as the
-  // server's table is in the document before its script runs (ROWS-04). A server is known by esm-env's BROWSER or by no
-  // document: a server bundle may resolve the `browser` condition (Cloudflare Workers), and a test's server render may
-  // run beside a simulated document
-  const AT_ONCE = 250;
-  const FIRST = 100;
-  const PART = 250;
-  const keyOf = (row: Row): string => rowKey(getRowId({ row }));
+  // The page's rows the table draws, all at once or in parts (ROWS-02 to ROWS-06, ROWS-10)
   const rootId = `${uid}-table`;
-  let whole =
-    !BROWSER ||
-    typeof document === "undefined" ||
-    document.getElementById(rootId) !== null;
-  // The list the effect below saw last, the keys drawn before its parts began (`had`), how many of its new rows are
-  // drawn (`admitted`), and the keys of the rows drawn (`shown`), taken when they were drawn: a later `getRowId` is
-  // read only on the rows given with it, never on rows drawn before, which it may not read (RND-05). The first list is
-  // read only in a comparison by identity with the given lists: so it only has to be none of them
-  interface Progress {
-    readonly list: readonly Row[];
-    readonly had: ReadonlySet<string>;
-    readonly admitted: number;
-    readonly shown: ReadonlySet<string>;
-  }
-  let progress = $state.raw<Progress>({
-    // Stryker disable next-line ArrayDeclaration: equivalent, see above
-    list: [],
-    had: new Set(),
-    admitted: 0,
-    shown: new Set(),
-  });
-  // The rows of a list drawn under a progress: those drawn before its parts began and the first `admitted` new ones,
-  // in the given order
-  const drawnOf = (
-    list: readonly Row[],
-    had: ReadonlySet<string>,
-    admitted: number,
-  ): readonly Row[] => {
-    let n = 0;
-    return list.filter((row) => had.has(keyOf(row)) || n++ < admitted);
-  };
-  // The progress of a list, with the keys of its rows drawn taken now, while its `getRowId` is the one given with it
-  const advanced = (
-    list: readonly Row[],
-    had: ReadonlySet<string>,
-    admitted: number,
-  ): Progress => ({
-    list,
-    had,
-    admitted,
-    shown: new Set(drawnOf(list, had, admitted).map(keyOf)),
-  });
-  // Keyed by the given list: one the effect has not seen yet gets its first part here, as the effect then writes it,
-  // so the first part is right whether the blocks update before the effect (Svelte's experimental.async) or after
-  const drawnRows = $derived(
-    progress.list === pageRows
-      ? drawnOf(pageRows, progress.had, progress.admitted)
-      : whole
-        ? pageRows
-        : drawnOf(pageRows, progress.shown, FIRST),
+  const drawn = new DrawnRows(
+    () => pageRows,
+    (row: Row): string => rowKey(getRowId({ row })),
+    rootId,
   );
-  $effect.pre(() => {
-    const list = pageRows;
-    let frame = 0;
-    let timer: ReturnType<typeof setTimeout>;
-    let fallback: ReturnType<typeof setTimeout>;
-    let live = true;
-    // The list's keys are read here, tracked: an application's own `$state` list changed in place (a push, a splice) is
-    // the same list, so only its content tells this effect to run again (ROWS-10)
-    list.forEach(keyOf);
-    untrack(() => {
-      const had = progress.shown;
-      const fresh = list.filter((row) => !had.has(keyOf(row))).length;
-      if (fresh <= AT_ONCE || whole) {
-        whole = false;
-        progress = advanced(list, had, fresh);
-        return;
-      }
-      let admitted = FIRST;
-      progress = advanced(list, had, admitted);
-      // After the next frame, or a timer where no frame comes (a hidden document has none). The timer starts once the
-      // part is written (a microtask after Svelte's update), so a slow part's own render never counts as a missing frame
-      const next = (): void => {
-        frame = requestAnimationFrame(() => (timer = setTimeout(step)));
-        queueMicrotask(() => {
-          if (live) fallback = setTimeout(step, 100);
-        });
-      };
-      const step = (): void => {
-        cancelAnimationFrame(frame);
-        clearTimeout(timer);
-        clearTimeout(fallback);
-        admitted += PART;
-        progress = advanced(list, had, admitted);
-        if (admitted < fresh) next();
-      };
-      next();
-    });
-    // A new `rows` or an unmount cancels the next part (ROWS-05, ROWS-06)
-    return () => {
-      live = false;
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      clearTimeout(fallback);
-    };
-  });
   // Counted only while the rows shown are the answer (A11Y-05): the pager's line where the table is given its page
   // (A11Y-53), else the row count
   const count = $derived(
@@ -871,7 +770,7 @@ The data table. Its props are {@link DataTableProps}.
   // change of the rows finds it anew; focus() on an element that has gone does nothing
   let held: HTMLElement | null = null;
   const shownRows = handOver(
-    () => drawnRows,
+    () => drawn.current,
     () => {
       held = null;
       if (!table) return;
