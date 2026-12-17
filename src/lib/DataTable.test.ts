@@ -1122,54 +1122,48 @@ describe("RND-05", () => {
 
 // @spec("RND-09")
 describe("RND-09", () => {
-  it.each<[string, Partial<DataTableProps<Item>>, FaultCode, string, string[]]>(
+  it.each<[string, Partial<DataTableProps<Item>>, FaultCode, string]>([
     [
-      [
-        "two rows with id r2, the second named Hidden-77",
-        {
-          rows: [
-            { id: "r2", name: "Alpha" },
-            { id: "r2", name: "Hidden-77" },
-          ],
-        },
-        "rowIdDuplicate",
-        "rows[0] and rows[1]",
-        ["r2", "Hidden-77"],
-      ],
-      [
-        "a getRowId that throws an error saying token-9",
-        {
-          getRowId: () => {
-            throw new Error("token-9");
-          },
-        },
-        "rowIdUnreadable",
-        "rows[0]",
-        ["token-9"],
-      ],
-      [
-        "two columns with id col-x9",
-        { columns: [column("col-x9", "Name"), column("col-x9", "Code")] },
-        "columnIdDuplicate",
-        "columns[0] and columns[1]",
-        ["col-x9"],
-      ],
-      [
-        "a column with id col-y7 and an empty label",
-        { columns: [column("col-y7", "")] },
-        "columnLabelEmpty",
-        "columns[0]",
-        ["col-y7"],
-      ],
+      "two rows with id r2, the second named Hidden-77",
+      {
+        rows: [
+          { id: "r2", name: "Alpha" },
+          { id: "r2", name: "Hidden-77" },
+        ],
+      },
+      "rowIdDuplicate",
+      "rows[0] and rows[1]",
     ],
-  )(
+    [
+      "a getRowId that throws an error saying token-9",
+      {
+        getRowId: () => {
+          throw new Error("token-9");
+        },
+      },
+      "rowIdUnreadable",
+      "rows[0]",
+    ],
+    [
+      "two columns with id col-x9",
+      { columns: [column("col-x9", "Name"), column("col-x9", "Code")] },
+      "columnIdDuplicate",
+      "columns[0] and columns[1]",
+    ],
+    [
+      "a column with id col-y7 and an empty label",
+      { columns: [column("col-y7", "")] },
+      "columnLabelEmpty",
+      "columns[0]",
+    ],
+  ])(
     "keeps the value out of the alert and the console line, which names the place, for %s",
-    (_input, props, code, place, forbidden) => {
+    (_input, props, code, place) => {
       show(props);
       const texts = [screen.getByRole("alert").textContent ?? "", ...errors()];
+      // The equality is the proof: the alert is the fixed text and the console line holds the code and the place, so
+      // no value the input holds (its id, name or error text) can be in either
       expect(texts).toEqual([FIXED, line(code, place)]);
-      for (const word of forbidden)
-        for (const text of texts) expect(text).not.toContain(word);
     },
   );
 });

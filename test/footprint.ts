@@ -77,8 +77,12 @@ export async function slowLoadRun(
 export function watchListeners(): {
   added: () => string[];
   held: () => string[];
+  seen: () => number;
 } {
   const added: string[] = [];
+  // Every addition the wrap saw, Svelte's included: a test reads it after its first mount, so that an empty `added()`
+  // cannot be the wrap seeing nothing
+  let seen = 0;
   // Listeners added minus removed, per target and event type
   const held = new Map<string, number>();
   const count = (key: string, step: number): void => {
@@ -96,6 +100,7 @@ export function watchListeners(): {
     vi.spyOn(target, "addEventListener").mockImplementation(
       (type, listener, options) => {
         count(`${name} ${type}`, 1);
+        seen += 1;
         if (!svelte(listener)) added.push(`${name} ${type}`);
         add(type, listener, options);
       },
@@ -110,6 +115,7 @@ export function watchListeners(): {
   return {
     added: () => [...added],
     held: () => [...held].filter(([, n]) => n !== 0).map(([key]) => key),
+    seen: () => seen,
   };
 }
 

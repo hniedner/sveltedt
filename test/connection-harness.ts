@@ -76,6 +76,16 @@ export function run<Send>(
   const send = makeSend(
     () => new Promise((resolve, reject) => settle.push({ resolve, reject })),
   );
+  // The settle of call `n`; a test that settles a call `send` never got has a wrong index, which must not pass as
+  // "the answer changed nothing"
+  const unsent = (n: number) => {
+    const call = settle[n];
+    if (call === undefined)
+      throw new Error(
+        `could not check: send was called ${settle.length} times, there is no call ${n}`,
+      );
+    return call;
+  };
   let connected: Connection<Row> | undefined;
   // How many times `onerror` had been called when the probe's script handed over the connection and ran `inScript`
   // (-1: not yet)
@@ -83,8 +93,9 @@ export function run<Send>(
   const onerror = vi.fn<ConnectionOptions["onerror"]>(() => {
     if (connected !== undefined) onError?.(connected);
   });
+  const options = make(send, onerror);
   const { unmount } = render(Probe, {
-    options: make(send, onerror),
+    options,
     onconnect: (connection: Connection<Row>) => {
       connected = connection;
       probe.inScript?.(connection);
@@ -93,19 +104,31 @@ export function run<Send>(
     follow: probe.follow,
     columnState: probe.columnState,
   });
+  // A test whose options replace `send` or `onerror` gets no spy of this harness for it: the helper never calls it
+  const own = <T>(name: "send" | "onerror", spy: T): T => {
+    if (options[name] !== spy)
+      throw new Error(
+        `could not check: the options replace ${name}, so the harness's spy is never called; read your own`,
+      );
+    return spy;
+  };
   return {
-    send,
-    onerror,
+    get send() {
+      return own("send", send);
+    },
+    get onerror() {
+      return own("onerror", onerror);
+    },
     unmount,
     errorsAtConnect: () => errorsAtConnect,
     // Settles the call of `send` with index `n` with `body`, then lets the probe update
     answer: async (n: number, body: unknown) => {
-      settle[n]?.resolve(body);
+      unsent(n).resolve(body);
       await tick();
     },
     // Rejects call `n` with `reason`, then lets the probe update
     fail: async (n: number, reason: unknown) => {
-      settle[n]?.reject(reason);
+      unsent(n).reject(reason);
       await tick();
     },
     get connection(): Connection<Row> {
