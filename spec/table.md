@@ -1434,6 +1434,9 @@ and before the status region, in document order.
   | `status 'stopped'`, `onretry` passed, Name's text "Beta" applied | as the first row |
   | `filters` names a column that is not configured (the alert of RND-05) | "Export", "Clear my criteria", "Reset table", "Apply search", the status region |
 
+  Each of `heading`, `actions`, `criteria` and `panels` given as null (a plain JavaScript caller, a conditional that
+  yields null) renders nothing, as when it is absent (the test: the first row's table with each null in turn).
+
 - Reason: a panel opened from the toolbar shows below it and above the status line, which stays next to the rows it
   reports on (PRD-B22); it stays in every state, the alert's included, because the `actions` snippet that opens it
   does (EXP-02) and a button whose panel the table removed would do nothing, as PRD-B3's reason does, as the `criteria`
@@ -3804,13 +3807,16 @@ while an option is shown.
 - Traces: PRD-B6, PRD-B7, PRD-A1.
 
 **FILT-36** An Escape that closes a filter dialog MUST NOT reach a `keydown` listener the application has on
-`document`, and every other Escape MUST reach it.
+`document` or on an element around the table, and every other Escape MUST reach it.
 - Examples (the test runs every row; the application's listener is added on `document` before mount and counts
-  Escape key events):
+  Escape key events; the listener around the table is added with `addEventListener` on the element that holds the
+  table, as in COL-16):
 
   | Escape pressed | Dialog | Escapes the listener counts |
   |---|---|---|
   | in "Filter Name text", "Name filter" open | closes | 0 |
+  | as the row above, the listener on the element around the table | closes | 0 |
+  | on "Filter Name", no dialog open, the listener on the element around the table | - | 1 |
   | on "Filter Name" after Shift+Tab from "Filter Name text" (FILT-21), "Name filter" open | closes | 0 |
   | after a mouse press on the checkbox "Inactive" in "Status filter", which stays open | closes | 0 |
   | on "Code", no dialog open | - | 1 |
@@ -3819,9 +3825,10 @@ while an option is shown.
 - Reason: an application that closes its own modal on Escape must not close it too when the user only closed the
   filter dialog (PRD-B19's Escape rule). The browser closes a popover on Escape only after the `keydown` event has
   been dispatched through the document, unless it was cancelled (HTML, close requests, FETCHED 2026-11-19), so the
-  dialog and its filter button stop that event themselves, and a press inside the open dialog must leave focus inside
-  it: WebKit does not focus a pressed button (MDN, FETCHED) and, INFERRED, a pressed checkbox, so focus would
-  otherwise fall to the body, where neither sees the key.
+  dialog and its filter button stop that event themselves, by listeners of their own: Svelte delegates a markup
+  handler to the root it mounted in, which every element around the table lies between (COL-16). A press inside the
+  open dialog must leave focus inside it: WebKit does not focus a pressed button (MDN, FETCHED) and, INFERRED, a
+  pressed checkbox, so focus would otherwise fall to the body, where neither sees the key.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B19, PRD-B6, PRD-B7.
 
@@ -4473,12 +4480,15 @@ FILT-63).
 - Traces: PRD-B10, PRD-A1.
 
 **COL-28** An Escape that closes the column chooser MUST NOT reach a `keydown` listener the application has on
-`document`, and every other Escape MUST reach it, as FILT-36 states for a filter dialog.
-- Examples (the test runs every row; the application's listener as in FILT-36):
+`document` or on an element around the table, and every other Escape MUST reach it, as FILT-36 states for a filter
+dialog.
+- Examples (the test runs every row; the application's listeners as in FILT-36):
 
   | Escape pressed | Chooser | Escapes the listener counts |
   |---|---|---|
   | on the checkbox "Name", the chooser open | closes | 0 |
+  | as the row above, the listener on the element around the table | closes | 0 |
+  | on "Columns", the chooser closed, the listener on the element around the table | - | 1 |
   | after a mouse press on the checkbox "Date" in the open chooser | closes | 0 |
   | on "Columns" after Shift+Tab from the checkbox "Name", the chooser open | closes | 0 |
   | on "Columns", the chooser closed | - | 1 |
@@ -6036,8 +6046,10 @@ without `stickyHeader`, it MUST NOT warn.
 
   The check runs when the table mounts with `stickyHeader` and when `stickyHeader` turns on, and at no other time: an
   ancestor whose style changes later is not seen, because the component adds no observer or listener for it
-  (PRD-B19). It is one check with one output, the warning or none. In a production build there is no warning (the test
-  runs `on`, `#wrap { overflow: hidden }` in the app's production server) and its text is absent (CON-14 of
+  (PRD-B19). A table in a shadow root is checked through the root's host and the host's ancestors (a web
+  component's; the simulated DOM's rows: the host clipping, named; an ancestor of the host clipping, named). It is one
+  check with one output, the warning or none. In a production build there is no warning (the test runs `on`,
+  `#wrap { overflow: hidden }` in the app's production server) and its text is absent (CON-14 of
   `spec/package.md`). The warning is for the developer, not a word the table shows: English only, no prop.
 - Reason: the application must keep every ancestor's `overflow` at `visible` or `clip` (PRD-D3, design D); a warning
   naming the element finds the cause of a header that does not stick. `html`'s overflow always goes to the viewport,
