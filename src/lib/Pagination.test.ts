@@ -669,6 +669,18 @@ describe("PAGE-19", () => {
       ).toBe(true);
     },
   );
+  // A page button's number is its only visible label: an empty or blank call takes the default too
+  it.each(["", "  "])(
+    "shows page 6's number by the English default when pageNumber returns %j",
+    (returned) => {
+      mount({ ...onShow, messages: { pageNumber: () => returned } });
+      expect(
+        within(nav())
+          .getByRole("button", { name: "Page 6" })
+          .textContent.trim(),
+      ).toBe("6");
+    },
+  );
   // Display text: a call that gives no text takes the default, an empty text is the consumer's choice and leaves no
   // space behind
   it("says the English unfiltered note when infoFiltered returns undefined, never the word undefined", () => {

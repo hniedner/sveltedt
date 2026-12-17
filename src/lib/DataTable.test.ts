@@ -2358,6 +2358,7 @@ describe("RND-06", () => {
     ["badgeText", defaultMessages, [{ label: "Name", text: "B" }]],
     ["badgeOptions", defaultMessages, [{ label: "Status", options: ["A"] }]],
     ["hiddenColumn", defaultMessages, ["Name"]],
+    ["textTooLong", defaultMessages, [100]],
     ["pageLabel", defaultPagerMessages, [6]],
     ["pageNumber", defaultPagerMessages, [6]],
     ["sizeOption", defaultPagerMessages, [1000]],

@@ -116,9 +116,9 @@ export function mergeMessages<Words extends object>(
   given: Partial<Words> | undefined,
 ): Words {
   // The message functions whose text becomes an accessible name (an aria-label, a field's label, an option's text) or
-  // a control's only visible label (a badge's, a page button's, the column a badge or the sort summary names): an
-  // empty name breaks WCAG 4.1.2 and an empty label 2.5.3, so for them an empty or blank call takes the default too
-  // (RND-06, PAGE-19)
+  // a control's or an alert's only text (a badge's, a page button's, the column a badge or the sort summary names, the
+  // too-long alert): an empty name breaks WCAG 4.1.2, an empty label 2.5.3 and an empty alert says nothing, so for
+  // them an empty or blank call takes the default too (RND-06, PAGE-19)
   const NAMES: ReadonlySet<string> = new Set([
     "filterButton",
     "filterDialog",
@@ -129,6 +129,7 @@ export function mergeMessages<Words extends object>(
     "badgeText",
     "badgeOptions",
     "hiddenColumn",
+    "textTooLong",
     "pageLabel",
     "pageNumber",
     "sizeOption",
