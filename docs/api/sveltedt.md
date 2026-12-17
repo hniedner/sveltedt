@@ -886,8 +886,8 @@ first (the presses in one categorical filter's open dialog excepted: each builds
 
 Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
 sortable or offers a filter (applied or not), and no invalid-input alert shows but one about a prop checked after the
-columns: the rows, their ids or `pageInfo`, or the sort, filters, search, column state, selection, details, classes,
-alignment, footer, density, variants or sticky offset.
+columns: the status, the rows, their ids or `pageInfo`, or the sort, filters, search, search delay, maximum length,
+column state, selection, details, classes, alignment, footer, density, variants or sticky offset.
 
 ###### Returns
 
@@ -1203,8 +1203,8 @@ first (the presses in one categorical filter's open dialog excepted: each builds
 
 Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
 sortable or offers a filter (applied or not), and no invalid-input alert shows but one about a prop checked after the
-columns: the rows, their ids or `pageInfo`, or the sort, filters, search, column state, selection, details, classes,
-alignment, footer, density, variants or sticky offset.
+columns: the status, the rows, their ids or `pageInfo`, or the sort, filters, search, search delay, maximum length,
+column state, selection, details, classes, alignment, footer, density, variants or sticky offset.
 
 ###### Returns
 

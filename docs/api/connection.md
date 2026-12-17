@@ -214,8 +214,8 @@ transport's errors carry a string `code` (axios does), tell them apart in `send`
 A rejection's value is passed as it is and may hold the request's headers: do not forward it to telemetry
 unredacted. `code` is the server's string, untrusted text: never render it as HTML.
 
-Stated limits: `onerror` must not throw; a refused `reload()` while a request runs (reachable by changing the
-column map's entries meanwhile, or after "Reset table" restored an initial sort that no map entry serves) sets `'failed'` and leaves `busy` and that request as they are, the request's
+Stated limits: `onerror` must not throw; a refused `reload()` while a request runs (reachable only by changing
+the column map's entries meanwhile) sets `'failed'` and leaves `busy` and that request as they are, the request's
 own end then applying; a `send` that throws synchronously, with an `onerror` that calls `reload()`, repeats
 without end, and so does a refused sort or filter on the load path with an `onerror` that calls `reload()`: both
 are synchronous recursion that ends in a stack overflow.
@@ -340,8 +340,8 @@ transport's errors carry a string `code` (axios does), tell them apart in `send`
 A rejection's value is passed as it is and may hold the request's headers: do not forward it to telemetry
 unredacted. `code` is the server's string, untrusted text: never render it as HTML.
 
-Stated limits: `onerror` must not throw; a refused `reload()` while a request runs (reachable by changing the
-column map's entries meanwhile, or after "Reset table" restored an initial sort that no map entry serves) sets `'failed'` and leaves `busy` and that request as they are, the request's
+Stated limits: `onerror` must not throw; a refused `reload()` while a request runs (reachable only by changing
+the column map's entries meanwhile) sets `'failed'` and leaves `busy` and that request as they are, the request's
 own end then applying; a `send` that throws synchronously, with an `onerror` that calls `reload()`, repeats
 without end, and so does a refused sort or filter on the load path with an `onerror` that calls `reload()`: both
 are synchronous recursion that ends in a stack overflow.

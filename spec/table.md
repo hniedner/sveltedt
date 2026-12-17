@@ -3273,7 +3273,7 @@ filter dialog test page, `site/filter-dialog.html`, whose columns are those of t
   The simulated DOM does not fold a nested button's name into a header's name as a browser does (MEASURED: a
   header with a filter button keeps the name "Name" there), so only a browser proves it. Stated limit: whether a screen
   reader reads the cell's `aria-label` for body cells is checked by no reader: the NVDA tasks of PRD-A5 hold no body cell
-  under a header with a filter button, and JAWS is PRD-A13 (after 1.0).
+  under a header with a filter button, and JAWS is PRD-A13, after 1.0 (`docs/not-yet.md`).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A2, PRD-A1.
 
