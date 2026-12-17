@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the report. A security problem goes through private vulnerability reporting, not here (see SECURITY.md).
+        Thank you for the report. A security problem goes through private vulnerability reporting, not here: see the [security policy](https://github.com/hniedner/sveltedt/security/policy).
   - type: input
     id: version
     attributes:
@@ -34,9 +34,8 @@ body:
     attributes:
       label: Minimal reproduction
       description: |
-        A link to a small project (a repository or a Svelte playground) or a short snippet: the table's props and the
-        steps that show the problem. Use made-up data only.
-      render: svelte
+        A link to a small project (a repository or a Svelte playground), or a short snippet in a ```svelte fence: the
+        table's props and the steps that show the problem. Use made-up data only.
     validations:
       required: true
   - type: textarea
