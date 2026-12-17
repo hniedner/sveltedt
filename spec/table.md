@@ -2100,9 +2100,9 @@ moved on one step and every other column keeps its relative order and direction.
   Also: after a Shift+Enter whose click was taken, a scripted click (`click()`, no key) emits as without Shift.
   Also: Shift held at the Enter or Space keydown decides, also when Shift is released before the key comes up.
 - Reason: a user adds or removes a tie-breaker without losing the primary order.
-- Layer: component; the Enter and Space rows in a real browser (Chromium, Firefox, WebKit), since an engine makes that
-  key's click itself, except the Date row, whose Enter and Space run at the component layer as a Shift keydown and a
-  click with no pointer: the site's sort page has no column that lists `desc` first.
+- Layer: component; the Enter and Space rows also in a real browser (Chromium, Firefox, WebKit), since an engine makes
+  that key's click itself, except the Date row, whose Enter and Space run only at the component layer (a Shift
+  keydown, then a click with no pointer), because the site's sort page has no column that lists `desc` first.
 - Traces: PRD-B4.
 
 **SORT-03** One press on a sort button without Shift MUST emit exactly one `onsort`.
