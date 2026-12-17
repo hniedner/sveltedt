@@ -126,6 +126,8 @@ describe("COL-25", () => {
     ["hidden a text", { hidden: "code" }],
     ["hidden an object", { hidden: {} }],
     ["hidden left out", {}],
+    // A hole (`[, 'code']`, plain JavaScript) names no column; a chooser press would pass it back as undefined
+    ["hidden with a hole", { hidden: Object.assign([], { 1: "code" }) }],
     ["columnState a text", "x"],
     ["columnState a list", []],
     ["columnState a number", 5],

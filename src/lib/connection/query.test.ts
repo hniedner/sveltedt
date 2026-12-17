@@ -570,6 +570,57 @@ describe("CONN-53", () => {
       expect(probe.connection.table.status).toBe("ready");
     },
   );
+  // A page or size the pager's numbers do not allow, which plain JavaScript or a caller's own arithmetic can pass, is
+  // refused as a written query with that offset or limit is
+  it.each([
+    ["pager.onpage(-1)", "offset", (c: Connection<Row>) => c.pager?.onpage(-1)],
+    [
+      "pager.onpage(1.5)",
+      "offset",
+      (c: Connection<Row>) => c.pager?.onpage(1.5),
+    ],
+    ["pager.onsize(0)", "limit", (c: Connection<Row>) => c.pager?.onsize(0)],
+    [
+      "pager.onsize(NaN)",
+      "limit",
+      (c: Connection<Row>) => c.pager?.onsize(Number.NaN),
+    ],
+    // No page given (plain JavaScript): not the first page
+    [
+      "pager.onpage(undefined)",
+      "offset",
+      (c: Connection<Row>) => c.pager?.onpage(undefined as unknown as number),
+    ],
+    [
+      "pager.onpage(null)",
+      "offset",
+      (c: Connection<Row>) => c.pager?.onpage(null as unknown as number),
+    ],
+    [
+      "pager.onsize(undefined)",
+      "limit",
+      (c: Connection<Row>) => c.pager?.onsize(undefined as unknown as number),
+    ],
+  ])(
+    "refuses %s as a written %s is: nothing sent, the query and the pager kept, no alert",
+    async (_row, field, act) => {
+      const probe = mount();
+      await probe.answer(0, A1());
+      const before = probe.connection.query;
+      const pager = { ...probe.connection.pager };
+      act(probe.connection);
+      await tick();
+      expect(probe.onerror).toHaveBeenCalledTimes(1);
+      expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toBe(
+        `The query has a ${field} its type does not allow.`,
+      );
+      expect(probe.connection.query).toBe(before);
+      expect({ ...probe.connection.pager }).toEqual(pager);
+      expect(probe.send).toHaveBeenCalledTimes(1);
+      expect(probe.connection.table.status).toBe("ready");
+      expect(document.querySelector('[role="alert"]')).toBeNull();
+    },
+  );
   it("takes a query with every field at its emptiest, and one with sort and search given as null", async () => {
     const probe = mount();
     await probe.answer(0, A1());

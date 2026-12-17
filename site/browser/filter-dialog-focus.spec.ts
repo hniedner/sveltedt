@@ -3,16 +3,14 @@
 // has no box.
 import { expect, test, type Locator, type Page } from "./fixture.ts";
 import { readOnce } from "./exempt.ts";
-import { edgesShown, openBy, settled, shiftTabKey, tabKey } from "./reads.ts";
-
-type DialogWindow = Window & {
-  __calls: {
-    onfilters: unknown[];
-    onsort: unknown[];
-    escapes: number;
-  };
-  __table: { set(props: object): void };
-};
+import {
+  edgesShown,
+  openBy,
+  settled,
+  shiftTabKey,
+  tabKey,
+  type DialogWindow,
+} from "./reads.ts";
 
 // What the page's application listener on `document` counted
 const escapes = (page: Page) =>

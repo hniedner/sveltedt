@@ -333,6 +333,34 @@ describe("LOCAL-36", () => {
         probe.source().table.onfilters({ nope: { kind: "text", text: "x" } }),
       "nope",
     ],
+    // A page or size the pager's numbers do not allow, which plain JavaScript or a caller's arithmetic can pass
+    ...(
+      [
+        ["page", -1, "offset"],
+        ["page", 1.5, "offset"],
+        ["page", undefined, "offset"],
+        ["page", null, "offset"],
+        ["size", 0, "limit"],
+        ["size", Number.NaN, "limit"],
+        ["size", undefined, "limit"],
+      ] as const
+    ).map(
+      ([kind, value, named]): [
+        string,
+        (probe: ProbeHandoff) => unknown,
+        string,
+      ] => [
+        `pager.on${kind}(${String(value)})`,
+        (probe) => {
+          const pager = probe.source().pager as unknown as Record<
+            string,
+            (value: unknown) => void
+          >;
+          pager[`on${kind}`](value);
+        },
+        named,
+      ],
+    ),
   ];
   it.each(rows)(
     "calls onerror once and changes nothing on %s",

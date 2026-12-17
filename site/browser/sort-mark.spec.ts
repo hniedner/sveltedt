@@ -3,14 +3,17 @@
 // and the rank in the place of the missing triangle in an order of more than one column. The mark is the one hidden
 // element of the header cell (SORT-13).
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { computed, contrast, MUTED, setMutedAndBorder } from "./colours.ts";
+import {
+  computed,
+  contrast,
+  EDGE,
+  MUTED,
+  setMutedAndBorder,
+} from "./colours.ts";
 import { readOnce } from "./exempt.ts";
 import { expectNoToken, settled, type TableWindow } from "./reads.ts";
 
 type Order = { id: string; direction: "asc" | "desc" }[];
-
-// The control border's fallback, which a muted triangle takes (as the grip's mark, COL-13)
-const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
 
 // "code asc, name desc" as the order the table takes
 const parse = (text: string): Order =>

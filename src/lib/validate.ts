@@ -10,7 +10,7 @@ import {
 } from "./checks.js";
 import { faultLine, type TableFault } from "./faults.js";
 import { pageInfoValid } from "./pager.js";
-import { filterOf } from "./filters.js";
+import { filterOf, offered } from "./filters.js";
 import type {
   DataTableColumn,
   DataTableProps,
@@ -99,7 +99,8 @@ export function validateTable<Row>(
       ["captionEmpty", () => isEmpty(caption)],
       ["regionLabelEmpty", () => isEmpty(regionLabel)],
       ["noColumns", () => !isList(columns) || columns.length === 0],
-      ["columnIdEmpty", () => columns.some(idEmpty)],
+      // Array.from reads a hole, which `some` skips, as undefined: no column, as null is
+      ["columnIdEmpty", () => Array.from(columns).some(idEmpty)],
       [
         "columnIdDuplicate",
         () => hasDuplicate(columns.map((column) => column.id)),
@@ -159,15 +160,24 @@ const stateFault = <Row>(
   rowSelectionFault(input) ??
   detailFault(input);
 
-// COL-25: the column state given and not an object, `hidden` not a list, `order` given and not a list, `widths` given
-// and not an object: a wrong shape. Null is no state, no order and no widths; content that no longer fits the columns
-// (an id that names no column, one named twice, every column hidden) is no fault, the table normalises it
+// Whether a list has a hole (`[, 'a']`, plain JavaScript): `filter` skips holes, so it keeps fewer entries
+const holed = (list: readonly unknown[]): boolean =>
+  list.filter(() => true).length !== list.length;
+
+// COL-25: the column state given and not an object, `hidden` not a list or holding a hole, `order` given and not a
+// list, `widths` given and not an object: a wrong shape (a hole in `hidden` names nothing, and a chooser press would
+// pass it back as undefined). Null is no state, no order and no widths; content that no longer fits the columns (an
+// id that names no column, one named twice, every column hidden) is no fault, the table normalises it
 function columnStateFault(columnState: unknown): TableFault | null {
   if (!given(columnState)) return null;
   const state = isObject(columnState) ? columnState : {};
   const { hidden, order, widths } = state;
   return firstFault<TableFault>([
-    ["columnStateInvalid", () => !isObject(columnState) || !isList(hidden)],
+    [
+      "columnStateInvalid",
+      () =>
+        !isObject(columnState) || !isList(hidden) || holed(hidden as unknown[]),
+    ],
     ["columnStateInvalid", () => given(order) && !isList(order)],
     ["columnStateInvalid", () => given(widths) && !isObject(widths)],
   ]);
@@ -216,7 +226,8 @@ function detailFault<Row>(
       "detailInvalid",
       () =>
         given(expanded) &&
-        !(isList(expanded) && (expanded as unknown[]).every(isRowId)),
+        // Array.from reads a hole, which `every` skips, as undefined: no row id
+        !(isList(expanded) && Array.from(expanded as unknown[]).every(isRowId)),
     ],
     [
       "detailInvalid",
@@ -420,7 +431,8 @@ function sortFault<Row>(
       "sortInvalid",
       () =>
         sort != null &&
-        (!isList(sort) || !(sort as unknown[]).every(isSortEntry)),
+        // Array.from reads a hole, which `every` skips, as undefined: no entry, as null is
+        (!isList(sort) || !Array.from(sort as unknown[]).every(isSortEntry)),
     ],
     ["sortColumnUnknown", () => order.some((entry) => !columnOf(entry.id))],
     // Stryker disable OptionalChaining: the row above leaves every entry a known column, the next row a sortable one
@@ -452,20 +464,24 @@ interface FilterInput {
   emptyOption: string;
 }
 
-// The values a categorical filter accepts as selected: its options' values, and '' with the option of FILT-53
-function optionValues(filter: Record<string, unknown>): string[] {
-  const values = (filter["options"] as { value: string }[]).map(
-    (option) => option.value,
+// The values a categorical filter accepts as selected: those of the options it offers, FILT-53's '' included. Read only
+// for a filter whose shape filterInvalid has passed
+const optionValues = (filter: Record<string, unknown>): string[] =>
+  offered(filter as unknown as Parameters<typeof offered>[0], "").map(
+    ({ value }) => value,
   );
-  return filter["emptyOption"] === true ? [...values, ""] : values;
-}
 
 // One filter as its type says (the filterInvalid rows of FILT-32); the label of FILT-53's option counts for the duplicate check
 function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
   // Not null here; a filter that is no object has no kind, and is refused with the kinds that are none of the two
   const { kind, emptyOption, options } = filter as Record<string, unknown>;
   if (kind === "text") return emptyOption === true;
-  const given = options as { value: unknown; label: unknown }[];
+  // Array.from reads a hole, which `some` and `map` skip, as undefined: no option, as null is. A non-list reads as
+  // none, refused by its own row before any row reads `given`
+  const given = (isList(options) ? Array.from(options as unknown[]) : []) as {
+    value: unknown;
+    label: unknown;
+  }[];
   return [
     // Neither a text nor a categorical filter
     () => kind !== "categorical",
@@ -495,11 +511,16 @@ function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
   ].some((holds) => holds());
 }
 
-// A categorical entry's selection as its filter allows: a list of its option values, none twice
-const selectionFault = (selected: unknown, allowed: string[]): boolean =>
-  !isList(selected) ||
-  (selected as string[]).some((value) => !allowed.includes(value)) ||
-  hasDuplicate(selected as string[]);
+// A categorical entry's selection as its filter allows: a list of its option values, none twice; Array.from reads a
+// hole, which `some` skips, as undefined, no option's value
+function selectionFault(selected: unknown, allowed: string[]): boolean {
+  if (!isList(selected)) return true;
+  const values = Array.from(selected as unknown[]);
+  return (
+    values.some((value) => !allowed.includes(value as string)) ||
+    hasDuplicate(values)
+  );
+}
 
 // An applied entry as its column's filter allows (FILT-32, filterStateInvalid)
 function entryFault(entry: unknown, filter: unknown): boolean {
