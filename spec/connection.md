@@ -838,6 +838,7 @@ and MUST call `onerror` once, at mount, with the failure's `Error`.
   | `{ error: 'SQL near WHERE', errorCode: 'E' }` | message `The answer reports an error.`, `code` `'E'` |
   | A1, the map M without entry 1's `id`, sort `[code asc]` | message holds `code` (CONN-16) |
   | A1, the map M without entry 1's `id`, filters `{ code: { kind: 'text', text: 'B' } }` | message holds `code` (CONN-29) |
+  | `null`, the map M without entry 1's `id`, sort `[code asc]` | once: message holds `code` (the refusal; the unreadable page is reported only if a write replaces the query, CONN-52) |
 
   In every row `onerror` has not been called when the probe's script runs, the document holds the failed message
   (`messages.failed`) and no text from the answer, and `send` is not called. Then `table.onretry()` sends one request,

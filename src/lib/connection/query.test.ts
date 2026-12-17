@@ -413,6 +413,21 @@ describe("CONN-51", () => {
       expect(probe.onerror).not.toHaveBeenCalled();
     },
   );
+  // A refused intent after unmount is not reported either: nothing is left to tell
+  it.each<[string, (c: Connection<Row>) => void]>([
+    [
+      "table.onsort([code asc]), code not served",
+      (c) => c.table.onsort?.([codeAsc]),
+    ],
+    ["pager.onpage(-1)", (c) => c.pager?.onpage(-1)],
+  ])("calls no onerror for a refused %s after unmount", async (_row, act) => {
+    const probe = mount({ columns: MNoCode });
+    await probe.answer(0, A1());
+    const connection = probe.connection;
+    probe.unmount();
+    act(connection);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
   it("only sets a query written after unmount", async () => {
     const probe = mount();
     await probe.answer(0, A1());
@@ -498,6 +513,18 @@ describe("CONN-52", () => {
       "not an object",
     );
     expect(sent(probe)).toEqual([expect.objectContaining({ draw: "2" })]);
+  });
+  it("reports one fault at mount for an unreadable page under a refused initial query nothing replaced: the refusal", () => {
+    const probe = mount({
+      ...withAnswer(null),
+      columns: MNoCode,
+      query: { sort: [codeAsc], limit: 10 },
+    });
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toContain(
+      "code",
+    );
+    expect(probe.send).not.toHaveBeenCalled();
   });
   it("keeps the given page for a copy of its query written in the script", () => {
     const probe = mount(withAnswer(A1()), undefined, {
