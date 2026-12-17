@@ -633,8 +633,8 @@ every other script of the page.
   |---|---|
   | the plain app's production build | neither `@layer theme` nor `--tw-` in any file |
   | one file planted with `@layer theme{` | finding |
-  | no `.css` file in the build | could not check |
-  | the Tailwind 4 app's own client CSS (the control, read in the same run) without one of the two marks | could not check: the marks are not Tailwind's output |
+  | no `.css` file in the build | `consumer.sh` stops: the plain app's own mark (CON-47) is not found |
+  | the Tailwind 4 app's own client CSS (the control, read in the same run) without one of the two marks | `consumer.sh` stops: the marks are not Tailwind's output |
 
   Break that turns it red: `@import "tailwindcss";` added to a stylesheet the plain app imports.
 - Reason: the plain app is a member of the consumer's workspace, so Node's lookup from it reaches the Tailwind app's
@@ -818,7 +818,7 @@ CON-44 reads the other two apps' builds; it sits after the Bootstrap app's state
 CSS or the Bootstrap app's `src/app.css`, as read by their marks.
 - Examples (every `.css` file under each of the two apps' `build/client`; the marks are CON-43's, `--bs-blue:#0d6efd`
   of Bootstrap 5.3's compiled CSS and `.app td` of the Bootstrap app's `src/app.css`, which a passing CON-43 finds in
-  the Bootstrap app's own build; the canary rows are planted in a copy of the state, as CON-27's):
+  the Bootstrap app's own build; a planted row states what the check finds, as CON-27's):
 
   | Client CSS | Result |
   |---|---|
@@ -873,8 +873,7 @@ the table renders, and the same class written with `:global(...)` MUST.
 **CON-47** The production client CSS of the Tailwind 4 app and of the Bootstrap app MUST NOT hold the plain app's own
 rule, as read by its mark.
 - Examples (every `.css` file under each of the two apps' `build/client`; the mark is `.global-hook`, the hook page's
-  rule, which the plain app's own client CSS must hold; the canary rows are planted in a copy of the state, as
-  CON-44's):
+  rule, which the plain app's own client CSS must hold; a planted row states what the check finds, as CON-44's):
 
   | Client CSS | Result |
   |---|---|

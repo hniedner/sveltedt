@@ -21,7 +21,11 @@ if grep -F -l "$name" consumer/package.json consumer/plain/package.json consumer
 fi
 rm -rf "$dir"
 mkdir -p "$dir"
-git ls-files -z consumer | xargs -0 tar -cf - | tar -xf - -C "$dir" --strip-components 1
+# The tracked files as they are in the working tree, each command's failure its own (no pipe hides one)
+git ls-files -z consumer > "$dir/.files"
+tar -cf "$dir/.tar" --null -T "$dir/.files"
+tar -xf "$dir/.tar" -C "$dir" --strip-components 1
+rm "$dir/.files" "$dir/.tar"
 cd "$dir"
 pnpm install --frozen-lockfile --prefer-offline
 pnpm add -D --prefer-offline -w "$tgz"
@@ -56,9 +60,11 @@ for app in . plain bootstrap; do
 done
 
 # CON-27 and CON-38: no Tailwind output in the plain and Bootstrap apps' client CSS; CON-44 and CON-47: no app's own
-# rules in another's (the Bootstrap app's compiled Bootstrap and `.app td`, the plain app's `.global-hook`), each mark
-# first found in its own app's build
+# rules in another's (the Bootstrap app's compiled Bootstrap and `.app td`, the plain app's `.global-hook`). Each mark
+# is first found in its own app's build, Tailwind's two in the Tailwind 4 app's, so a mark that changed cannot pass
 css() { find "$1/.svelte-kit/output/client" -name '*.css' -exec cat {} +; }
+css . | grep -F -q '@layer theme'
+css . | grep -F -q -- '--tw-'
 for app in plain bootstrap; do
   if css "$app" | grep -E -q '@layer theme|--tw-'; then echo "CON-27/CON-38: $app's CSS holds Tailwind's output"; exit 1; fi
 done
@@ -77,7 +83,7 @@ done
 mkdir plain-control
 cp -R plain/package.json plain/vite.config.js plain/tsconfig.json plain/src plain/static plain-control/
 perl -0pi -e 's/\n[ \t]*"style-src-attr": \[[^\]]*\],//' plain-control/vite.config.js
-! grep -q style-src-attr plain-control/vite.config.js
+if grep -q '"style-src-attr"' plain-control/vite.config.js; then echo "CON-30: the control keeps its allowance"; exit 1; fi
 mkdir plain-control/src/routes/second plain-control/src/routes/canary
 printf '<h1>Second</h1>\n' > plain-control/src/routes/second/+page.svelte
 printf '<h1>Canary</h1>\n<p style="color: red">A planted inline style</p>\n' > plain-control/src/routes/canary/+page.svelte
@@ -85,6 +91,7 @@ printf '<h1>Canary</h1>\n<p style="color: red">A planted inline style</p>\n' > p
 
 # The development servers' plants, after the production builds
 grep -q 'sveltedt/styles.css' src/app.css
+grep -q 'sveltedt/styles.css' plain/src/routes/+layout.svelte
 sed -i.bak '/@coding_doc\/sveltedt\/styles\.css/d' src/app.css plain/src/routes/+layout.svelte
 rm src/app.css.bak plain/src/routes/+layout.svelte.bak
 mkdir src/routes/mismatch
@@ -93,6 +100,7 @@ printf '<script lang="ts">\n  const src = typeof window === "undefined" ? "/a.pn
 # CON-53: the failures by cookie exist only in this copy: the committed route and the guide that shows it hold none
 # (the production build above, made before the plant, has none either, which consumer.spec.ts also asks its server)
 route=src/routes/connection/orders/+server.ts
+[ -f "$route" ] && [ -f "$repo/docs/guides/connect-a-server.md" ]
 if grep -l sdt-fail "$route" "$repo/docs/guides/connect-a-server.md"; then
   echo "CON-53: the file above holds sdt-fail"
   exit 1
@@ -106,4 +114,6 @@ perl -0pi -e 's/^export const GET: RequestHandler = \(\{ url \}\) => \{\n/export
   if (fail === "null") return json(null);
 /m' "$route"
 grep -q sdt-fail "$route"
+# The mark playwright.config.ts looks for: only a run that reached the end leaves it
+touch .ready
 echo "consumer.sh: $dir is ready"

@@ -16,11 +16,12 @@ const BRANDED = [
   { name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
 ];
 
-// The consumer's copy that scripts/consumer.sh prepared (`pnpm run consumer` writes reports/consumer/; CI names its own
-// in SDT_CONSUMER_DIR), served for consumer.spec.ts. Without a prepared copy a local run leaves that spec and its
+// The consumer's copy that scripts/consumer.sh prepared (`pnpm run consumer` writes reports/consumer/, which CI's jobs
+// use too; SDT_CONSUMER_DIR names another), served for consumer.spec.ts. Without a prepared copy a local run leaves that spec and its
 // servers out; CI fails instead, so a broken preparation never passes as a run without the spec.
 const CONSUMER = resolve(process.env.SDT_CONSUMER_DIR || "reports/consumer");
-const PREPARED = existsSync(join(CONSUMER, "build", "index.js"));
+// consumer.sh writes .ready last, so a copy whose preparation stopped part way is not served
+const PREPARED = existsSync(join(CONSUMER, ".ready"));
 if (!PREPARED && process.env.CI)
   throw new Error(
     `no prepared consumer copy in ${CONSUMER}: run scripts/consumer.sh first`,

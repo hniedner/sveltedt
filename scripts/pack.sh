@@ -15,7 +15,9 @@ pnpm exec publint run --strict "$tgz"
 tar -tzf "$tgz" | LC_ALL=C sort > package-files.txt
 git diff --exit-code package-files.txt ||
   { echo "package-files.txt differs from the tarball: run sh scripts/pack.sh <dir> and commit package-files.txt."; exit 1; }
-mkdir -p "$dir/unpacked"
+# A fresh folder: an earlier run's files must not stand in for this tarball's
+rm -rf "$dir/unpacked"
+mkdir "$dir/unpacked"
 tar -xzf "$tgz" -C "$dir/unpacked"
 # Node, not jq: Playwright's CI image, where the browser jobs run this, has no jq
 node --input-type=module -e '

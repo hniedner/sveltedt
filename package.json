@@ -81,7 +81,7 @@
     "site:build": "vite build --config site/vite.config.ts",
     "site:serve": "node site/server.ts",
     "size": "node scripts/size-probes.ts && size-limit",
-    "consumer": "sh scripts/pack.sh reports/pack && sh scripts/consumer.sh reports/pack/*.tgz reports/consumer"
+    "consumer": "rm -rf reports/pack && sh scripts/pack.sh reports/pack && sh scripts/consumer.sh reports/pack/*.tgz reports/consumer"
   },
   "prettier": {
     "plugins": [
