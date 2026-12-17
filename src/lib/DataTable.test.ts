@@ -970,6 +970,53 @@ expectTypeOf<OptionalKey<Checked>>().toBeNever();
 
 // @spec("RND-05")
 describe("RND-05", () => {
+  // After mount, a getRowId that changes is read only on the rows given with it: the rows drawn before are never read
+  // again, so a getRowId that throws or goes shows the alert, and one swapped with its rows draws the new rows
+  it("shows the alert, and throws nothing, when getRowId starts to throw after mount", async () => {
+    const { rerender } = render(DataTable<Item>, state({}));
+    expect(cellTexts()).toEqual([["Beta"]]);
+    await rerender(state({ getRowId: unreadable }));
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual([FIXED]);
+    expect(errors()).toEqual([line("rowIdUnreadable", "rows[0]")]);
+  });
+  it("shows the alert, and throws nothing, when getRowId is taken away after mount", async () => {
+    const { rerender } = render(DataTable<Item>, state({}));
+    await rerender(
+      state({
+        getRowId: undefined,
+      }),
+    );
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual([FIXED]);
+  });
+  it("draws the new rows when rows and a getRowId that cannot read the old rows change together", async () => {
+    interface Kind {
+      order?: { id: string };
+      customer?: { id: string };
+    }
+    const idOf = (row: Kind): string => (row.order ?? row.customer)?.id ?? "";
+    const orderId = ({ row }: { row: Kind }): string => row.order!.id;
+    const customerId = ({ row }: { row: Kind }): string => row.customer!.id;
+    const first: DataTableProps<Kind> = {
+      caption: base.caption,
+      regionLabel: base.regionLabel,
+      columns: [{ id: "id", label: "Id", value: ({ row }) => idOf(row) }],
+      rows: [{ order: { id: "o1" } }],
+      getRowId: orderId,
+    };
+    const { rerender } = render(DataTable<Kind>, first);
+    expect(cellTexts()).toEqual([["o1"]]);
+    await rerender({
+      ...first,
+      rows: [{ customer: { id: "c1" } }],
+      getRowId: customerId,
+    });
+    expect(cellTexts()).toEqual([["c1"]]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
   it.each(rnd05Rows)(
     "shows only the one fixed alert, no table, and logs the code, when %s",
     (_fault, props, code, place) => {
