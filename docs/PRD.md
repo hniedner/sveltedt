@@ -736,10 +736,10 @@ as a row header renders its body cells as `th scope="row"`, with a body cell's l
 Every function works by keyboard in reading order. After every intent the focused element is not the page body and is
 within the component or the control that acted; when focus has no control left to land on (a cleared badge of a hidden
 column), it goes to the table itself (focusable by script only) without scrolling. A new page moves no focus. No intent
-except the skip link scrolls the window: a BT records the window's scroll position before and after every intent and
-asserts it unchanged. Scenario, so that scroll anchoring and clamping cannot turn it red: the window starts mid-page
-(well away from both ends), the site's test switch keeps the row count constant across the intent, and the site's page
-sets `overflow-anchor: none`.
+except the skip link scrolls the window, apart from STK-08 bringing a focused control clear of the sticky header: a BT
+records the window's scroll position before and after every intent and asserts it unchanged. Scenario, so that scroll
+anchoring and clamping cannot turn it red: the window starts mid-page (well away from both ends), the site's test switch
+keeps the row count constant across the intent, and the site's page sets `overflow-anchor: none`.
 
 - **Reason:** WCAG 2.1.1, 2.4.3; users keep their place.
 - **Priority:** must

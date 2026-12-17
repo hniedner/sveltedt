@@ -6152,7 +6152,8 @@ sides win. It MUST NOT scroll for the `table` element or the region of any Svelt
 row too), for a control inside a sticky cell on the inline axis, for a control in a row without a sticky cell on the
 inline axis, for a control in no row of the table (the skip link and its target) without `stickyHeader`, where only
 the region would scroll, for a control inside a popover or a modal dialog that does not hold the table, or for focus
-that does not match `:focus-visible`.
+that does not match `:focus-visible`. A control the component itself moves focus to without a scroll (FILT-24's
+filter button after its badge is pressed) is scrolled clear too: A11Y-38's intent moves focus, this scroll follows it.
 - Examples (the test runs every row; `stickyHeader`, `stickyTop` 48 with the bar, Name and Code `sticky`, 30 columns,
   selection on, 50 rows (12 for a walk; the test first asserts that a walk's page scrolls more than 300 px) and
   Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk": Tab forward from
@@ -6188,6 +6189,7 @@ that does not match `:focus-visible`.
   | 1280 by 800, an application `popover` element in row 1's Date cell, shown at the viewport's top left, holding a button | a key press, then that button focused: the window's scroll position is unchanged |
   | 1280 by 800, an application `dialog` in row 1's Date cell opened with `showModal()` at the viewport's top left, holding a button | the same |
   | FILT-50's page, `stickyHeader`, `stickyTop` 48, 60 rows, `overflow-anchor: none` on the page's `html` element, Name hidden with its text filter applied; the window scrolled so that the region starts 20 px above the viewport | Enter on Name's badge, focused without a scroll (focus moves to the region, which matches `:focus-visible`): the window's scroll position is unchanged |
+  | FILT-50's page, `stickyHeader`, `stickyTop` 48, the table 3000 px wide, Kind's categorical filter applied, so that Kind's filter button ends past the viewport (the test first asserts it) | Enter on Kind's badge, focused with the window at its start (focus moves to Kind's filter button, FILT-24): the button's box lies inside the viewport, and the window has scrolled sideways |
   | a simulated DOM without layout (jsdom, where an adopter's unit tests run), Name `sticky`, no `stickyHeader` | a key, then Name's sort button focused, then two frames: no error is reported and nothing scrolls |
 
   A control the mouse focused that gains its focus ring on a later key press gets no focus event, so nothing scrolls;
@@ -6624,7 +6626,8 @@ page body.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3.
 
-**A11Y-38** The intents in the rows of A11Y-37 after its first MUST NOT scroll the window.
+**A11Y-38** The intents in the rows of A11Y-37 after its first MUST NOT scroll the window (with `stickyHeader`,
+STK-08's scroll of the control that takes focus aside).
 - Examples (the test runs every row of A11Y-37 but its first, which A11Y-17 states, as A11Y-17 does: the window starts
   mid-page, the row count stays the same, the page sets `overflow-anchor: none`, and the scroll position is read
   before the intent and after the new state is painted). Breaks that turn it red: the table calls `focus()` without
