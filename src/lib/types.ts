@@ -421,8 +421,8 @@ export interface DataTableProps<Row> {
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
    * keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
-   * empty text is kept as your choice, except where it would be an accessible name (a button's, a field's, an
-   * option's), which is never empty.
+   * empty text is kept as your choice, except where it would be an accessible name or a control's only visible label
+   * (a button's, a field's, an option's), which is never empty.
    */
   messages?: Partial<DataTableMessages>;
   /** The order the server applied, the lead first; null or absent: no order. */
@@ -799,8 +799,8 @@ export interface PageSizeProps {
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
    * keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
-   * empty text is kept as your choice, except where it would be an accessible name (a button's, a field's, an
-   * option's), which is never empty.
+   * empty text is kept as your choice, except where it would be an accessible name or a control's only visible label
+   * (a button's, a field's, an option's), which is never empty.
    */
   messages?: Partial<PageSizeMessages>;
 }
@@ -845,8 +845,8 @@ export interface PaginationProps {
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
    * keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
-   * empty text is kept as your choice, except where it would be an accessible name (a button's, a field's, an
-   * option's), which is never empty.
+   * empty text is kept as your choice, except where it would be an accessible name or a control's only visible label
+   * (a button's, a field's, an option's), which is never empty.
    */
   messages?: Partial<PaginationMessages>;
 }

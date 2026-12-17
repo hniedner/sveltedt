@@ -13,6 +13,11 @@ import CellSnippetTable from "../../test/CellSnippetTable.svelte";
 import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
 import SnippetsTable from "../../test/SnippetsTable.svelte";
 import { validateTable } from "./validate.js";
+import {
+  defaultMessages,
+  defaultPagerMessages,
+  mergeMessages,
+} from "./messages.js";
 import DataTable from "./DataTable.svelte";
 import Pagination from "./Pagination.svelte";
 import type {
@@ -2330,9 +2335,49 @@ describe("RND-06", () => {
     });
     expect(live()).toBe("Showing 1 to 1 of 1 row (filtered from 5 total rows)");
   });
-  it("says no unfiltered note and no trailing space when infoFiltered returns an empty text", () => {
-    show({ pageInfo, messages: { infoFiltered: () => "" } });
-    expect(live()).toBe("Showing 1 to 1 of 1 row");
+  it.each(["", "  "])(
+    "says no unfiltered note and no trailing space when infoFiltered returns %j",
+    (returned) => {
+      show({ pageInfo, messages: { infoFiltered: () => returned } });
+      expect(live()).toBe("Showing 1 to 1 of 1 row");
+    },
+  );
+  it("says the unfiltered note with no space before it when info returns an empty text", () => {
+    show({ pageInfo, messages: { info: () => "" } });
+    expect(live()).toBe("(filtered from 5 total rows)");
+  });
+  // Each function whose text is an accessible name or a control's only visible label, through the merge the three
+  // components share: an empty or blank call takes that call's default; a display function keeps it
+  const nameCalls: [string, object, unknown[]][] = [
+    ["filterButton", defaultMessages, ["Name"]],
+    ["filterDialog", defaultMessages, ["Name"]],
+    ["filterText", defaultMessages, ["Name"]],
+    ["findOptions", defaultMessages, ["Name"]],
+    ["clearFilter", defaultMessages, ["Name: B"]],
+    ["columnWidth", defaultMessages, ["Name"]],
+    ["badgeText", defaultMessages, [{ label: "Name", text: "B" }]],
+    ["badgeOptions", defaultMessages, [{ label: "Status", options: ["A"] }]],
+    ["hiddenColumn", defaultMessages, ["Name"]],
+    ["pageLabel", defaultPagerMessages, [6]],
+    ["pageNumber", defaultPagerMessages, [6]],
+    ["sizeOption", defaultPagerMessages, [1000]],
+  ];
+  const call = (words: object, key: string, args: unknown[]): unknown =>
+    (words as Record<string, (...a: unknown[]) => unknown>)[key]?.(...args);
+  it.each(
+    nameCalls.flatMap(([key, words, args]) =>
+      ["", "  "].map((given) => [key, given, words, args] as const),
+    ),
+  )(
+    "gives the English default of %s, a name, for a call that returns %j",
+    (key, given, words, args) => {
+      const merged = mergeMessages(words, { [key]: () => given });
+      expect(call(merged, key, args)).toBe(call(words, key, args));
+    },
+  );
+  it("keeps an empty call of a display function, the consumer's choice", () => {
+    const merged = mergeMessages(defaultMessages, { sortRank: () => "" });
+    expect(merged.sortRank(2)).toBe("");
   });
   // A name never ends up empty: the filter button's name takes the default for an empty or blank text too
   it.each(["", "  "])(
