@@ -21,6 +21,10 @@ import type {
   ConnectionParamsOptions,
   ConnectionQuery,
 } from "./index.ts";
+import { useConsoleErrors } from "../../../test/console-spy.ts";
+
+// The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
+useConsoleErrors({ faultsOnly: true });
 
 // @spec("CONN-01")
 describe("CONN-01", () => {
@@ -2188,7 +2192,8 @@ describe("CONN-57", () => {
   const edit = (target: object, change: object): void => {
     Object.assign(target, change);
   };
-  // The probe with A1 settled, then the request of the next intent, answered
+  // The probe with A1 settled; each later request is answered with the draw it carries (a draw that is not the one sent
+  // is refused, CONN-18), so the helper stays ready and no error is reported
   const settled = async (options: Partial<ConnectionParamsOptions>) => {
     const probe = mount(options);
     await probe.answer(0, A1());
@@ -2197,6 +2202,7 @@ describe("CONN-57", () => {
   // The request of the latest call of `send`
   const requestAfter = (probe: Awaited<ReturnType<typeof settled>>) => {
     const n = probe.send.mock.calls.length;
+    expect(probe.onerror).not.toHaveBeenCalled();
     return probe.send.mock.calls[n - 1]?.[0]?.request;
   };
   // The request `pager.onpage(10)` sends next
@@ -2229,7 +2235,7 @@ describe("CONN-57", () => {
       status: { kind: "categorical", selected },
     };
     probe.connection.query = { filters, limit: 10 };
-    await probe.answer(1, A1());
+    await probe.answer(1, A1({ draw: 2 }));
     selected.push("inactive");
     filters.name = text("x");
     const request = nextPage(probe);
@@ -2243,7 +2249,7 @@ describe("CONN-57", () => {
     const probe = await settled({ query: q0() });
     const list: DataTableSortEntry[] = [{ ...codeDesc }];
     probe.connection.table.onsort(list);
-    await probe.answer(1, A1());
+    await probe.answer(1, A1({ draw: 2 }));
     list.push({ id: "name", direction: "asc" });
     const request = nextPage(probe);
     expect(request?.get("order[0][column]")).toBe("1");
@@ -2253,7 +2259,7 @@ describe("CONN-57", () => {
     const probe = await settled({ query: q0() });
     const filters = { name: text("a") };
     probe.connection.table.onfilters(filters);
-    await probe.answer(1, A1());
+    await probe.answer(1, A1({ draw: 2 }));
     filters.name.text = "b";
     expect(nextPage(probe)?.get("columns[0][search][value]")).toBe("a");
   });
@@ -2261,7 +2267,7 @@ describe("CONN-57", () => {
     const options = q0();
     const probe = await settled({ query: options });
     probe.connection.table.onsort([codeDesc]);
-    await probe.answer(1, A1());
+    await probe.answer(1, A1({ draw: 2 }));
     edit(options.sort[0], { direction: "desc" });
     probe.connection.table.onreset();
     const request = requestAfter(probe);
@@ -2272,13 +2278,13 @@ describe("CONN-57", () => {
   it("restores the initial sort on table.onreset after the sort a reset showed is edited", async () => {
     const probe = await settled({ query: q0() });
     probe.connection.table.onsort([codeDesc]);
-    await probe.answer(1, A1());
+    await probe.answer(1, A1({ draw: 2 }));
     // The reset shows the initial sort again, now the sort the reset rule gave
     probe.connection.table.onreset();
-    await probe.answer(2, A1());
+    await probe.answer(2, A1({ draw: 3 }));
     edit(probe.connection.table.sort[0], { direction: "desc" });
     probe.connection.table.onsort([codeDesc]);
-    await probe.answer(3, A1());
+    await probe.answer(3, A1({ draw: 4 }));
     probe.connection.table.onreset();
     const request = requestAfter(probe);
     expect(probe.send).toHaveBeenCalledTimes(5);
@@ -2300,7 +2306,7 @@ describe("CONN-57", () => {
     const sorted = requestAfter(probe);
     expect(sorted?.get("order[0][column]")).toBe("1");
     expect(sorted?.get("order[0][dir]")).toBe("desc");
-    await probe.answer(1, A1());
+    await probe.answer(1, A1({ draw: 2 }));
     probe.connection.table.onfilters({
       name: Object.create(text("a")) as DataTableFilterState,
     });

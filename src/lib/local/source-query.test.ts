@@ -17,7 +17,8 @@ import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
 // (its defaults filled, or the page a write shows), so it is red while `query` is a plain property of the source.
 const R = (n = 25): Row[] =>
   Array.from({ length: n }, (_, i) => ({ id: `r${i}` }));
-useConsoleErrors();
+// The refused queries make the table write its fault line (RND-17); any other line fails the test
+useConsoleErrors({ faultsOnly: true });
 
 function mount(options: Options = {}, initial: Row[] = R()) {
   const onerror = vi.fn<(error: unknown) => void>();

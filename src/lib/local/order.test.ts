@@ -6,6 +6,7 @@ import {
   show,
 } from "../../../test/collation-pairs.ts";
 import { EMPTY, READS_AS } from "../../../test/date-texts.ts";
+import { takesLinearTime } from "../../../test/growth.ts";
 import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
@@ -531,15 +532,17 @@ describe("LOCAL-19", () => {
 
 // @spec("LOCAL-45")
 describe("LOCAL-45", () => {
-  // A generous bound: a number reading quadratic in the text's length took seconds at this size (MEASURED 2026-12-05,
-  // 2.3 s and more on a laptop); a linear one takes under a millisecond
-  it("reads 80,000 digits and an x as no number within the bound", () => {
-    const start = performance.now();
-    const query = build(rowsOf(["1".repeat(80_000) + "x", "2"]), {
-      type: "number",
-    });
-    const rows = query(sortBy("asc")).rows;
-    expect(performance.now() - start).toBeLessThan(500);
-    expect(ids(rows)).toEqual(ofIds("a b"));
+  // Linear time is shown by growth, not by an elapsed time: 80,000 digits take about four times what 20,000 take
+  // (a number reading quadratic in the text's length took 2.3 s and more at 80,000, MEASURED 2026-12-05)
+  it("reads 80,000 digits and an x as no number, in time that grows with the text", () => {
+    const query = (digits: number) =>
+      build(rowsOf(["1".repeat(digits) + "x", "2"]), { type: "number" })(
+        sortBy("asc"),
+      ).rows;
+    expect(ids(query(80_000))).toEqual(ofIds("a b"));
+    const { small, large, linear } = takesLinearTime(query, 80_000);
+    expect(linear, `20,000 digits: ${small} ms, 80,000: ${large} ms`).toBe(
+      true,
+    );
   });
 });

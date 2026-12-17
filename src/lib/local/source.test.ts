@@ -165,6 +165,7 @@ describe("LOCAL-34", () => {
         options: { query },
       });
       const target = document.body.appendChild(document.createElement("div"));
+      onTestFinished(() => target.remove());
       plant(target, body);
       const shown = (): unknown =>
         answered
@@ -186,12 +187,11 @@ describe("LOCAL-34", () => {
         target,
         props: { initial: R(), options: { query, onerror } },
       });
+      onTestFinished(() => unmount(app));
       await tick();
       expect(shown()).toEqual(expected);
       expect(onerror).toHaveBeenCalledTimes(answered ? 0 : 1);
       expect(node()).toBe(kept);
-      await unmount(app);
-      target.remove();
     },
   );
 });
