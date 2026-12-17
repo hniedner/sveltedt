@@ -309,10 +309,7 @@ const QUERY_FIELDS: readonly (readonly [
   [
     "sort",
     [],
-    (value) =>
-      Array.isArray(value) &&
-      value.every(isSortEntry) &&
-      new Set(value.map((entry) => entry.id)).size === value.length,
+    isSortList,
     "a list of { id, direction } entries, direction 'asc' or 'desc', each column at most once",
   ],
   [
@@ -330,6 +327,16 @@ const QUERY_FIELDS: readonly (readonly [
     "a text",
   ],
 ];
+
+// A sort list: entries only, each column once. Array.from reads a hole as undefined, which every and map would skip
+function isSortList(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  const entries: unknown[] = Array.from(value);
+  return (
+    entries.every(isSortEntry) &&
+    new Set(entries.map((entry) => entry.id)).size === entries.length
+  );
+}
 
 // The query with its defaults, or a refusal naming its first field that is not of its shape
 function readQuery(query: unknown): Required<DataTableQuery> {
@@ -457,8 +464,10 @@ const isIsoDate = (fields: RegExpExecArray | null): boolean =>
   inRanges(fields) &&
   dayExists(fields) &&
   endsDay(fields);
+// The space the pattern allows for the T is outside ECMAScript's format, so Date.parse would read that text with the
+// engine's own parser, which in V8 takes a year below 0100 as 1950 to 2049: it gets the T
 const parseIsoDate = (text: string): number =>
-  isIsoDate(ISO_DATE.exec(text)) ? Date.parse(text) : NaN;
+  isIsoDate(ISO_DATE.exec(text)) ? Date.parse(text.replace(" ", "T")) : NaN;
 
 // Decimal text of a finite number: a sign, digits, a point and an exponent; hexadecimal, Infinity, '1e999' and blank
 // text are no number here

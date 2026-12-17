@@ -104,6 +104,7 @@ most `limit` of them, in the given order, with `total` and `unfilteredTotal` bot
   | `{}`, `{ limit: 0 }`, `{ limit: -1 }`, `{ limit: 2.5 }`, `{ limit: '10' }`, `{ limit: Infinity }` | `limit` |
   | `{ sort: 'id', limit: 10 }`, `{ sort: [{ id: 'id', direction: 'up' }], limit: 10 }`, `{ sort: [{ direction: 'asc' }], limit: 10 }`, `{ sort: [null], limit: 10 }` | `sort` |
   | `{ sort: [{ id: 'id', direction: 'asc' }, null], limit: 10 }`, `{ sort: [{ id: 'id', direction: 'asc' }, { id: 'name', direction: 'up' }], limit: 10 }` | `sort` |
+  | `{ sort: new Array(1), limit: 10 }`, `{ sort: [{ id: 'id', direction: 'asc' }, <a hole>], limit: 10 }` (a list with a hole, as CONN-53) | `sort` |
   | `{ sort: [{ id: 'id', direction: 'asc' }, { id: 'id', direction: 'desc' }], limit: 10 }` (a column named twice) | `sort`, and "at most once" |
   | `{ filters: [], limit: 10 }`, `{ filters: null, limit: 10 }` | `filters` |
   | `{ search: 3, limit: 10 }` | `search` |
@@ -404,6 +405,7 @@ any other kind is refused as in LOCAL-10.
   | '2024-01-05 10:00:00.0019Z', '2024-01-05T10:00:00.0009Z' | 2024-01-05T10:00:00.001Z, 2024-01-05T10:00:00.000Z |
   | '2024-02-29', '2024-01-01T24:00:00Z', '2024-01-01 24:00:00.0000Z' | 2024-02-29, 2024-01-02, 2024-01-02, each at 00:00 UTC |
   | '2024-01-01T24:00:00+02:00' | 2024-01-01T22:00:00.000Z |
+  | '0001-01-01 00:00:00Z', '0099-12-31 23:59:59Z', '+000001-01-01 00:00:00Z' | 0001-01-01T00:00:00.000Z, 0099-12-31T23:59:59.000Z, 0001-01-01T00:00:00.000Z |
   | '2024-1-5', '2024-02-30', '2023-02-29', '2024-00-10', '2024-01-00', '2024-01-01T24:30:00Z', '2024-01-01T10:60:00Z', '2024-01-01T10:00:60Z', '2024-01-05T10:00:00+24:00', '-000000-01-01' | empty |
 
 - Reason: dates held as text need a declared type (DEP-20: as text, "2024-01-05" ties "2024-1-5"); only the ISO format
@@ -412,9 +414,12 @@ any other kind is refused as in LOCAL-10.
   Firefox 159 and WebKit 27.2 give the same time for each row above that is not empty). Outside the calendar or the
   clock the engines differ ('2024-02-30' is 1 March in Node, Chromium and Firefox and none in WebKit; Firefox alone
   reads '2024-00-10', and with a space for the `T` an hour past 24 and a minute, second or offset minute past 59;
-  WebKit alone a 60th second with the `T`; MEASURED the same day and 2026-12-06), so such text is empty. A date-only
-  text is UTC, a date and time without an offset is local time (ECMAScript), so text with and without an offset
-  compares by the host's time zone; giving every value an offset avoids it.
+  WebKit alone a 60th second with the `T`; MEASURED the same day and 2026-12-06), so such text is empty. Text with a
+  space for the `T` is outside ECMAScript's format, and V8 reads it with its own parser, which takes a year below
+  0100 as 1950 to 2049 ('0001-01-01 00:00:00Z' as 2001; MEASURED 2026-12-16, Node's V8 14.6), so the source reads it
+  with the `T` in place of the space: a database's "no date" of the year 1 sorts first. A date-only text is UTC, a
+  date and time without an offset is local time (ECMAScript), so text with and without an offset compares by the
+  host's time zone; giving every value an offset avoids it.
 - Layer: public interface, and in each browser of the site's browser tests, as LOCAL-42 loads the source, since Node's
   own parser already refuses most text outside the clock: the test reads each text of the table above, a text at the
   edge of each range, and the texts that an engine's own parser reads though they are outside the calendar or the
@@ -1169,8 +1174,12 @@ then the page starts at the first page, as at creation (LOCAL-39).
 
   The last row rendered on the server shows r0 to r4, and hydrating that body keeps the same rows, with no `onerror`.
   From sort id descending and search `r1`, `{ limit: 10 }` gives sort `[]`, search `''` and r0 to r9: a field left out
-  takes its default, not its current value. Created sorted by `obj` (failed), `{ offset: 10, limit: 10 }` gives
-  `query`, `status` `'ready'`, rows r10 to r19 and the pager's offset 10 before the assignment returns.
+  takes its default, not its current value. A sort, filters, search or offset given as `null`, written or at creation,
+  takes its default as one left out does, as the connection helper takes a written query's (CONN-53): written
+  `{ sort: null, filters: null, search: null, offset: null, limit: 10 }` gives `query` `{ limit: 10 }` with each
+  default and r0 to r9, no `onerror`; created from it, the same. The query function itself refuses such a field
+  (LOCAL-04): a source fills a query in before it asks. Created sorted by `obj` (failed), `{ offset: 10, limit: 10 }`
+  gives `query`, `status` `'ready'`, rows r10 to r19 and the pager's offset 10 before the assignment returns.
 - Reason: a written query is a whole query, as the initial one is, so the same value always gives the same page. An
   offset at or past the total starts at the first page, as DataTables does with an initial `displayStart` at or past
   the rows (`draw.ts` of DataTablesSrc at c0349d443603, l.904-912; its `page(n)` past the end does the same,
@@ -1195,9 +1204,9 @@ refused intent does (LOCAL-36): the rows, `query` (the same object), the pager a
   Each: rows r10 to r19, "Showing 11 to 20 of 25 rows", `'ready'`. Written in the probe's script after creation, sort
   `nope`: `onerror` once before the script ends, rows r0 to r9. From R, `{ limit: 0 }` refused, then
   `{ offset: 10, limit: 5 }` gives r10 to r14 with no further `onerror`.
-- Reason: the query function's checks (sections 1 and 2) hold for a written query as for every other, so a query
-  parsed from the address bar that breaks its type is refused, never answered; a refused change leaves the table as
-  the user saw it.
+- Reason: the query function's checks (sections 1 and 2) hold for a written query as for every other, once its
+  `null` fields have taken their defaults (LOCAL-53), so a query parsed from the address bar that breaks its type is
+  refused, never answered; a refused change leaves the table as the user saw it.
 - Layer: component.
 - Traces: PRD-B21.
 

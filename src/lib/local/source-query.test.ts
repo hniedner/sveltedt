@@ -162,6 +162,13 @@ describe("LOCAL-53", () => {
       "Showing 1 to 5 of 11 rows (filtered from 25 total rows)",
       { search: "r1", offset: 0, limit: 5 },
     ],
+    [
+      "sort, filters, search and offset each null",
+      { sort: null, filters: null, search: null, offset: null, limit: 10 },
+      range(0, 9),
+      "Showing 1 to 10 of 25 rows",
+      { limit: 10 },
+    ],
   ];
   it.each(rows)(
     "answers %s at once, the page 2 shown before replaced",
@@ -193,6 +200,22 @@ describe("LOCAL-53", () => {
       expect(onerror).toHaveBeenCalledTimes(1);
     },
   );
+  // As the connection helper takes a written query's (CONN-53); the query function refuses them (LOCAL-04)
+  it("creates from a query whose sort, filters, search and offset are each null, each taking its default", () => {
+    const { probe, onerror } = mount({
+      query: broken({
+        sort: null,
+        filters: null,
+        search: null,
+        offset: null,
+        limit: 10,
+      }),
+    });
+    expect(probe.source().query).toEqual(full({ limit: 10 }));
+    expect(ids()).toEqual(range(0, 9));
+    expect(probe.source().table.status).toBe("ready");
+    expect(onerror).not.toHaveBeenCalled();
+  });
   it("answers a query written in the probe's script at once, with no onerror", () => {
     const { probe, onerror } = mount({
       oncreate: (source) => {
