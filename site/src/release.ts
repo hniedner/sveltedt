@@ -23,18 +23,6 @@ export const release: Release = {
   version: "0.18.0",
   features: [
     {
-      name: "A table it cannot draw shows its alert, not a crash",
-      sentence:
-        'Input the table cannot draw (a hole in the columns, the sort list, expanded, the hidden columns or a filter\'s options, or a prop that is not valid) shows the one invalid-input alert and writes its code to the console, instead of throwing out of the render: on the full page with hover=yes, a value the table refuses, the table is replaced by "This table cannot be shown."',
-      views: [
-        {
-          label: "The full page with a prop the table refuses",
-          href: "/full.html?hover=yes",
-          shows: "This table cannot be shown.",
-        },
-      ],
-    },
-    {
       name: "Enter in a selection box or the page-size select keeps its form",
       sentence:
         "Enter on a focused selection box or on the page-size select no longer submits a form around the table: on the selection page's form view, focus a box or the page-size select and press Enter; the test page counts the submit it would have made (it posts nothing), and the count stays 0.",
@@ -66,7 +54,7 @@ export const release: Release = {
         {
           label: "The pager page",
           href: "/pager.html",
-          shows: "Showing 1 to 10 of 95 rows",
+          shows: "Pager",
         },
       ],
     },
