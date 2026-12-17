@@ -35,6 +35,9 @@ const FENCES: Record<string, string> = {
   svelte: "svelte",
   ts: "typescript",
   typescript: "typescript",
+  // The TypeScript grammar colours JavaScript as it is
+  js: "typescript",
+  javascript: "typescript",
 };
 
 // A text's Shiki tokens, each `[text, class]` (a line break `["\n"]`), and the stylesheet of their classes. Each class

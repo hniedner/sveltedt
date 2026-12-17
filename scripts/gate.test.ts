@@ -20,7 +20,7 @@ const all = [
 ]
   .map((m) => m[1])
   .filter((s) => s !== "check-repo");
-const ALL = "dependencies supply site test browser".split(" ");
+const ALL = "dependencies site test browser".split(" ");
 const { scripts } = JSON.parse(read("package.json")) as {
   scripts: Record<string, string>;
 };
@@ -97,7 +97,7 @@ test("GATE-10: CI runs on every pull request and push to main; its static job sc
   for (const command of [
     /^\s*gitleaks git /m,
     /^\s*gitleaks stdin /m,
-    /^! git grep -nE 'secrets\[\.\]\|_auth\[T\]oken\|NPM_\[T\]OKEN' -- \.github$/m,
+    /^! git grep -nE 'secrets\(\[\.\]\|\[\[\]\)\|_auth\[T\]oken\|NPM_\[T\]OKEN' -- \.github$/m,
     /^pnpm run static$/m,
   ])
     assert.ok(

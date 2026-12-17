@@ -5821,6 +5821,7 @@ column before it.
   | Steps | Result |
   |---|---|
   | press "Columns" | the chooser holds no checkbox for the box column |
+  | the box column's header cell | holds no grip |
   | drag Date's grip to the box column's header cell | no `oncolumnstate` call |
   | `columnState.order` `['date', 'name', 'code']` | the box column first, then Date, Name, Code |
   | press "Move earlier Date" twice, the state following each | `order` `['date', 'name', 'code']`; the box column still first |

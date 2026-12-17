@@ -66,6 +66,7 @@ const read = (mark: Locator) =>
           style.getPropertyValue(`border-block-${edge}-style`) === "solid" &&
           width > 0,
         height: width,
+        inline: parseFloat(style.inlineSize),
         color: style.color,
         content: style.content,
         image: style.backgroundImage,
@@ -202,6 +203,15 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
           down: look(found.down, found.header, edge),
           text: found.text,
         }).toEqual({ up: view.up, down: view.down, text: view.rank });
+        // Each shown triangle is a border box of 8 by 5 CSS px at the default size
+        for (const triangle of [found.up, found.down])
+          if (triangle.shown)
+            expect({ inline: triangle.inline, block: triangle.height }).toEqual(
+              {
+                inline: 8,
+                block: 5,
+              },
+            );
         if (view.rank === "") return;
         expect(found.rank, "could not check: the rank has no box").toBeTruthy();
         if (!found.rank) return;

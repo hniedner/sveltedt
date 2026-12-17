@@ -2246,7 +2246,7 @@ show the scheme chosen in the gallery.
 - Traces: PRD-W10, PRD-A1.
 
 **SITEDOC-05** A code block of a documentation page MUST show its text as written, its tokens coloured by the grammar
-its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plain for any other fence.
+its fence names (`svelte`; `ts`, `typescript`, `js` and `javascript` alike; `css`; lower case), plain for any other fence.
 - Examples (the test runs every row; "as written" is the text a browser shows after parsing the markup):
 
   | The fence, and its text | Result |
@@ -2254,9 +2254,10 @@ its fence names (`svelte`, `ts` and `typescript` alike, `css`; lower case), plai
   | `svelte`: `<script lang="ts">`, `&&`, `<`, `</script>` and `<img src=x onerror=alert(1)>` | as written, no `script` or `img` element, two or more token classes, each in the stylesheet |
   | `ts`: `"<b>"` and `&amp;` | the same |
   | `typescript`: `Array<string>` | the same |
+  | `js`: `"<b>"` and `&amp;`; `javascript`: `new Array(2)` | the same |
   | `css`: `content: "</style>"` | the same |
   | `sh`, `markdown`, none or `constructor`: `echo "<b>x</b>" &lt; && cat <a.md`, `</code></pre><img src=x>` | as written, no `b` or `img` element, no token class, no stylesheet |
-  | one text (a `<style>` element and a TypeScript line) under `svelte`, `ts`, `typescript` and `css` | the same markup under `ts` and `typescript`, three different ones under `svelte`, `ts` and `css` |
+  | one text (a `<style>` element and a TypeScript line) under `svelte`, `ts`, `typescript` and `css` | the same markup under `ts`, `typescript`, `js` and `javascript`, three different ones under `svelte`, `ts` and `css` |
 
   - Break that turns it red: a token's text not escaped (markdown-it inserts a highlighter's markup as it is).
   - Break that turns it red: `ts` mapped to the CSS grammar (the last row).

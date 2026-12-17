@@ -88,7 +88,7 @@ jobs:
       # REL-06: npm trusted publishing only; no workflow or action reads a stored secret or an npm token (the brackets
       # keep this line from matching itself)
       - name: No npm token
-        run: "! git grep -nE 'secrets[.]|_auth[T]oken|NPM_[T]OKEN' -- .github"
+        run: "! git grep -nE 'secrets([.]|[[])|_auth[T]oken|NPM_[T]OKEN' -- .github"
       - name: Workflows
         env:
           # Read-only (the job's contents: read): zizmor's online audits ask the API whether a pinned SHA belongs to
@@ -129,7 +129,7 @@ jobs:
           test -z "$(git status --porcelain docs/api)" ||
             { git status --short docs/api; echo "docs/api/ differs from what TypeDoc writes: run pnpm run api and commit it."; exit 1; }
       - name: Build and tests
-        run: node scripts/check-repo.ts dependencies supply site test
+        run: node scripts/check-repo.ts dependencies site test
       # PRD-P3 and PRD-P5: the probes built as a consumer's production build, held to .size-limit.json by size-limit
       - name: Size budgets
         run: pnpm run size

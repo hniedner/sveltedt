@@ -853,6 +853,13 @@ test.describe("PAGE-36", () => {
         control("block", "none", TRANSPARENT),
         4,
       );
+      // The two step buttons that cannot act have the same box and appearance; their grey text is the next test's
+      await expectEach(
+        pager.locator('button[aria-disabled="true"]'),
+        control("block", "none", TRANSPARENT),
+        2,
+        FILLED_FONT,
+      );
       await expectEach(
         pager.locator('button[aria-current="page"]'),
         control("block", "none", edge, {

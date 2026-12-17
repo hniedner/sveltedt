@@ -3,7 +3,7 @@
    variables are the ones an application on Bootstrap 5.3 already has, and this file maps them onto the --sdt-* tokens
    and follows Bootstrap's .table (cells padded 0.5rem, the head aligned to the bottom, .table-striped's emphasis
    colour at 5% and .table-hover's at 7.5%) and its .pagination (the active page white on the primary blue). It names
-   no sdt- class but the public ones (sdt-th, sdt-row, sdt-cell, sdt-pager) and the state attribute aria-current; the
+   no sdt- class but the public ones (sdt-pager) and the state attribute aria-current; the
    others can change in any release.
 
    The values below are Bootstrap 5.3.9's light and dark colour modes (its compiled CSS, :root and

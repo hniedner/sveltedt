@@ -138,7 +138,7 @@ consumer project, and leave the committed consumer project unchanged.
   | `@coding_doc/sveltedt` named in the committed `consumer/package.json` (any dependency field) | finding |
   | the copy's installed package resolving to a folder of the repository outside the copy | finding |
 
-  The copy includes the consumer's own tracked package-manager settings (SUP-10 of `spec/release.md`). When the copy
+  The copy includes the consumer's own tracked package-manager settings (`spec/release.md`, section 1). When the copy
   holds no installed `@coding_doc/sveltedt`, the check reports "could not check". Break that turns it red: the committed
   `consumer/package.json` given `"@coding_doc/sveltedt": "link:.."`.
 - Reason: a package is tested as a consumer gets it: packed, then installed by the package manager into a project of its

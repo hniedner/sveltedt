@@ -9,6 +9,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { more } from "./columns-page.ts";
+import { openPaused } from "./forced.ts";
 import { channels, computed, contrast } from "./colours.ts";
 import { tabKey } from "./reads.ts";
 import { walk, type Each } from "./tab-walk.ts";
@@ -435,6 +436,29 @@ test.describe("THEME-70", () => {
       expect(failures).toEqual([]);
     });
   }
+
+  // The buttons the status line shows: "Cancel" once a load has run 6 s, "Try again" in the stopped state, each in the
+  // light view with its tokens. They are Tab stops of the component, so they carry the ring like the other buttons
+  for (const [status, name] of [
+    ["loading", "Cancel"],
+    ["stopped", "Try again"],
+  ] as const)
+    test(`status '${status}': "${name}", focused after a key press, shows the ring`, async ({
+      page,
+      browserName,
+    }) => {
+      await openPaused(page, `/full.html?tokens=light&status=${status}`);
+      if (status === "loading") await page.clock.runFor(6000);
+      const button = page.getByRole("button", { name, exact: true });
+      await expect(button).toBeVisible();
+      const element = await button.elementHandle();
+      if (element === null) throw new Error(`could not check: no ${name}`);
+      await focusAfterKey(page, browserName, element);
+      const colour = await computed(page, SET_LIGHT);
+      await expect
+        .poll(() => ringFailures(page, name, element, { colour }))
+        .toEqual([]);
+    });
 
   // The grip sits in a header cell of the columns page (no tokens: CanvasText), under a light and a dark scheme
   for (const value of ["light", "dark"])

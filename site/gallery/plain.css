@@ -2,7 +2,7 @@
 
    It sets the stylesheet's colour and size tokens, in a light set and a dark set that follows the user's preference or
    the page's data-scheme attribute (the gallery's scheme switch), and restyles a few parts through the public classes
-   (sdt, sdt-table, sdt-head-row, sdt-th, sdt-row, sdt-cell, sdt-pager) and the state attributes (aria-sort,
+   (sdt-table, sdt-head-row, sdt-th, sdt-row, sdt-cell, sdt-pager) and the state attributes (aria-sort,
    aria-current). It names no other sdt- class: those can change in any release. Each rule names an element with its
    class, so it beats the stylesheet's own in any load order. Every token pair keeps the contrast ratio of the styling
    guide's token-pair table.
