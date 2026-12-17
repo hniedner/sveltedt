@@ -3,7 +3,7 @@
   // (so the same props also go through the server renderer) and the footer snippets declared in markup, as a consumer
   // writes them. `footers` is each column's `footer`, as given (a test passes what a plain JavaScript caller might);
   // `snippets` lists the columns whose footer is the snippet `total`, which renders <strong>2 codes</strong>; `identity`
-  // adds to it whether it got the given column itself; `extra` adds props to a column (class, align, headerClass);
+  // adds to it the id of the given column it got, or "another column" for an object not given; `extra` adds props to a column (class, align, headerClass);
   // `withBox` adds `selection` (the box column), `withDetails` adds `detail` (the details column); every other prop
   // passes through to the table (FTR-01)
   import DataTable from "../src/lib/DataTable.svelte";
@@ -65,7 +65,7 @@
   <strong>2 codes</strong>
   {#if identity}
     <span>
-      {columns.includes(column) ? "given column" : "another column"}
+      {columns.includes(column) ? column.id : "another column"}
     </span>
   {/if}
 {/snippet}

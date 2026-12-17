@@ -219,6 +219,10 @@ describe("THEME-50", () => {
         Object.assign(new Event("beforetoggle"), { newState: "open" }),
       );
     await tick();
+    expect(
+      document.querySelectorAll('input[type="search"]'),
+      "could not check: the dialogs' search fields are not rendered",
+    ).toHaveLength(3);
     expect(withClass("sdt-search")).toEqual([
       screen.getByRole("searchbox", { name: "Search" }).parentElement,
     ]);
@@ -304,6 +308,7 @@ describe("THEME-50", () => {
     expect(withClass("sdt-size")).toEqual([
       screen.getByRole("combobox").parentElement,
     ]);
+    expect(withClass("sdt-size")[0].tagName).toBe("LABEL");
   });
 
   it("classes PageSize's select and its label", () => {
@@ -312,6 +317,7 @@ describe("THEME-50", () => {
     const select = screen.getByRole("combobox", { name: "rows per page" });
     expect(withClass("sdt-field")).toEqual([select]);
     expect(withClass("sdt-size")).toEqual([select.parentElement]);
+    expect(withClass("sdt-size")[0].tagName).toBe("LABEL");
   });
 
   it("puts sdt-size on no element of a table with every control", () => {
