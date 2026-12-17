@@ -32,6 +32,12 @@ describe("A11Y-47", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Skip past table" })).toBeNull();
   });
+
+  it("messages.endOfTable names the skip link's target, and the English default is gone", () => {
+    mount({ endOfTable: "Tabellenende" });
+    expect(screen.getByRole("group", { name: "Tabellenende" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "End of table" })).toBeNull();
+  });
 });
 
 // The press itself; the engines' focus, Tab and URL are site/browser/skip-link.spec.ts's
@@ -42,7 +48,7 @@ describe("A11Y-48", () => {
     ["no rows", { rows: [] }],
     ["the invalid-input alert in place of the table", { caption: "" }],
   ])(
-    "%s: a press does not navigate and puts focus on the target its href names, inside the table, holding nothing",
+    "%s: a press does not navigate and puts focus on the target its href names, inside the table, with a name and no content",
     async (_, props) => {
       mount(undefined, props);
       const link = screen.getByRole("link", { name: "Skip past table" });
@@ -51,6 +57,9 @@ describe("A11Y-48", () => {
       const target = document.getElementById(href.slice(1));
       expect(target?.getAttribute("tabindex")).toBe("-1");
       expect(target?.closest(".sdt")).toBe(link.closest(".sdt"));
+      // A name for a screen reader to say, and no content: no text and no control
+      expect(target?.getAttribute("role")).toBe("group");
+      expect(target?.getAttribute("aria-label")).toBe("End of table");
       expect(target?.childNodes).toHaveLength(0);
       // fireEvent returns false when a handler called preventDefault
       expect(await fireEvent.click(link)).toBe(false);

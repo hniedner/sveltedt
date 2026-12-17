@@ -1,10 +1,10 @@
 import { onMount, untrack } from "svelte";
 import type {
   DataTableFilterState,
-  DataTablePageInfo,
   DataTableQuery,
   DataTableSortEntry,
   DataTableStatus,
+  PaginationQueryProps,
 } from "../types.ts";
 import {
   copySort,
@@ -77,7 +77,16 @@ export function createConnection<Row = unknown>(
           request: toParams(request, options.form === "dotted"),
           signal,
         });
-  function load(): void {
+  // Set by the unmount: after it nothing is left to show an answer, so no request is sent (CONN-51)
+  let gone = false;
+  // A refused intent is reported while mounted; after unmount nothing is left to tell (CONN-51)
+  const decline = (error: Error): void => {
+    if (!gone) options.onerror(error);
+  };
+  const load = (): void => {
+    if (!gone) loadNow();
+  };
+  function loadNow(): void {
     const refused = refusalOf(options.columns, query);
     if (refused !== undefined) {
       status = "failed";
@@ -89,7 +98,8 @@ export function createConnection<Row = unknown>(
     controller = new AbortController();
     if (status === "ready") busy = true;
     else {
-      // Not busy, even when a load refused while a busy request ran left it set (CONN-23)
+      // Not busy, even when a load refused while a busy request ran left it set (CONN-23): every intent and write is
+      // refused before the query changes, so that takes a column map changed in place (onerror's stated limit)
       status = "loading";
       busy = false;
     }
@@ -134,7 +144,7 @@ export function createConnection<Row = unknown>(
   // pager would show it and the table fault on its numbers
   function turn(intent: Extract<QueryIntent, { kind: "page" | "size" }>): void {
     const refused = pagerMisfit(intent);
-    if (refused !== undefined) return options.onerror(refused);
+    if (refused !== undefined) return decline(refused);
     apply(intent);
   }
   const onpage = (offset: number): void => turn({ kind: "page", offset });
@@ -143,24 +153,30 @@ export function createConnection<Row = unknown>(
   // initial query refused for another field (CONN-54) is still repaired by the intent and reported by load()
   function onsort(next: DataTableSortEntry[]): void {
     const held = misfit({ sort: next, limit: 1 });
-    if (held instanceof Error) return options.onerror(held);
+    if (held instanceof Error) return decline(held);
     const refused = refusal(options.columns, held.sort);
-    if (refused !== undefined) return options.onerror(refused);
+    if (refused !== undefined) return decline(refused);
     apply({ kind: "sort", sort: held.sort });
   }
   function onfilters(
     next: Readonly<Record<string, DataTableFilterState>>,
   ): void {
     const held = misfit({ filters: next, limit: 1 });
-    if (held instanceof Error) return options.onerror(held);
+    if (held instanceof Error) return decline(held);
     const refused = refusal(options.columns, [], Object.keys(held.filters));
-    if (refused !== undefined) return options.onerror(refused);
+    if (refused !== undefined) return decline(refused);
     apply({ kind: "filters", filters: held.filters });
   }
   const onsearch = (text: string): void =>
     apply({ kind: "search", search: text });
-  // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14)
-  const onreset = (): void => apply({ kind: "reset", sort: initialSort });
+  // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14). An initial sort
+  // no map entry serves is refused as a sort intent is (CONN-16), before the query changes, so a request still running
+  // answers under the query it was asked with
+  function onreset(): void {
+    const refused = refusal(options.columns, initialSort);
+    if (refused !== undefined) return decline(refused);
+    apply({ kind: "reset", sort: initialSort });
+  }
   const onsize = (limit: number): void => turn({ kind: "size", limit });
   // Ends the running request, whose outcome is then dropped as aborted: with an answer on screen the query returns to
   // the one that answer was asked with and no request is sent (CONN-33); with none, the load stops and keeps the query
@@ -185,15 +201,22 @@ export function createConnection<Row = unknown>(
   const unreported: Error[] = [];
   // The refusal of a query a given answer cannot answer, reported at mount unless a write replaced the query (CONN-41)
   const sendable = (): Error | undefined => refusalOf(options.columns, query);
+  // A given page that could not be read under a refused query, reported only if a write replaces that query
+  let unreadable: Error | undefined;
   // Shows a given answer from creation, or the failed state when it cannot be read or its query cannot be sent
   function showGiven(): void {
     const asked = query;
     const refused = sendable();
-    const read = refused ?? readAnswer<Row>(options.answer, undefined);
+    // Read whether or not the query is refused: a page that cannot be read is the server load's fault. Under a refused
+    // query the mount reports the refusal alone (CONN-41: once), unless a write replaces that query, which reports the
+    // page instead (CONN-52)
+    const read = readAnswer<Row>(options.answer, undefined);
     if (read instanceof Error) {
-      status = "failed";
       if (refused === undefined) unreported.push(read);
-    } else {
+      else unreadable = read;
+    }
+    if (refused !== undefined || read instanceof Error) status = "failed";
+    else {
       answer = { ...read, asked };
       status = "ready";
     }
@@ -214,13 +237,15 @@ export function createConnection<Row = unknown>(
       given = false;
       answer = undefined;
       status = "loading";
+      // The page's fault comes first at mount, before the writes refused in the script (CONN-41)
+      if (unreadable !== undefined) unreported.unshift(unreadable);
     }
     set(next);
   };
   // A write while mounted is refused as an intent is, or sets the query and sends it (CONN-47, CONN-48)
   function submit(next: HeldQuery): void {
     const refused = refusalOf(options.columns, next);
-    if (refused !== undefined) return options.onerror(refused);
+    if (refused !== undefined) return decline(refused);
     set(next);
     load();
   }
@@ -242,11 +267,17 @@ export function createConnection<Row = unknown>(
       // After unmount a write only sets the query, and a refused one changes nothing
       write = set;
       refuse = () => {};
+      gone = true;
       controller?.abort();
     };
   });
   // Where the page shown stands: the pager's numbers, which the table's `pageInfo` gives too (CONN-55)
-  const position = (): Required<DataTablePageInfo> | undefined =>
+  const position = ():
+    | Pick<
+        PaginationQueryProps,
+        "offset" | "limit" | "total" | "unfilteredTotal"
+      >
+    | undefined =>
     answer && {
       offset: query.offset,
       limit: query.limit,

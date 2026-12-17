@@ -1194,18 +1194,26 @@ describe("CONN-25", () => {
   });
 });
 
+// A column map whose entry for `code` loses its id once the first answer is on screen: the one way a load is refused
+// while a busy request runs, as every intent and write is refused before the query changes (onerror's stated limit)
+async function refusedWhileBusy() {
+  const columns = M.map((column) => ({ ...column }));
+  const probe = mount({ columns, query: { sort: [codeAsc], limit: 10 } });
+  await probe.answer(0, A1());
+  probe.connection.table.onsort([{ id: "code", direction: "desc" }]);
+  delete (columns[1] as { id?: string }).id;
+  probe.connection.reload();
+  expect(probe.connection.table).toMatchObject({
+    status: "failed",
+    busy: true,
+  });
+  return probe;
+}
+
 // @spec("CONN-23")
 describe("CONN-23", () => {
   it("runs as loading, not busy, after a load refused while a busy request ran", async () => {
-    const probe = mount({
-      columns: MNoCode,
-      query: { sort: [codeAsc], limit: 10 },
-    });
-    probe.connection.table.onsort([nameAsc]);
-    await probe.answer(0, A1());
-    probe.connection.table.onsort([{ id: "name", direction: "desc" }]);
-    // Refused (the initial sort names `code`): failed, while the sort's request runs busy
-    probe.connection.table.onreset();
+    const probe = await refusedWhileBusy();
     probe.connection.table.onsort([nameAsc]);
     expect(probe.connection.table).toMatchObject({
       status: "loading",
@@ -1756,6 +1764,34 @@ describe("CONN-14", () => {
       expect(probe.connection.pager).toMatchObject({ offset: 0, limit: 25 });
     },
   );
+  // An initial sort no map entry serves is refused by a reset as by a sort intent (CONN-16): nothing is sent, the
+  // query and the request running stay, and its answer shows under the query it was asked with
+  it("refuses a reset to an initial sort no map entry serves before the query changes", async () => {
+    const probe = mount({
+      columns: MNoCode,
+      query: { sort: [codeAsc], limit: 10 },
+    });
+    probe.connection.table.onsort([nameAsc]);
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(20);
+    probe.connection.table.onreset();
+    expect(probe.onerror).toHaveBeenCalledTimes(2);
+    expect((probe.onerror.mock.calls[1]?.[0] as Error).message).toContain(
+      "code",
+    );
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    expect(probe.connection.table).toMatchObject({
+      status: "ready",
+      busy: true,
+      sort: [nameAsc],
+    });
+    expect(probe.connection.pager?.offset).toBe(20);
+    const D2 = D.map((row) => ({ ...row, name: `Other ${row.id}` }));
+    await probe.answer(1, A1({ draw: 2, data: D2 }));
+    expect(probe.connection.table.rows).toEqual(D2);
+    expect(probe.connection.table.sort).toEqual([nameAsc]);
+    expect(probe.connection.pager?.offset).toBe(20);
+  });
 });
 
 type Mounted = ReturnType<typeof mount>;
@@ -1855,6 +1891,16 @@ describe("CONN-33", () => {
     expect(queryOf(probe)).toEqual({ ...Q0query, offset: 20 });
   });
   it("returns to ready when a load refused while the request ran had set failed", async () => {
+    const probe = await refusedWhileBusy();
+    probe.connection.table.oncancel();
+    await tick();
+    expect(probe.connection.table).toMatchObject({
+      status: "ready",
+      busy: false,
+      sort: [codeAsc],
+    });
+  });
+  it("returns to the answered query after a refused reset while the request ran", async () => {
     const probe = mount({
       columns: MNoCode,
       query: { sort: [codeAsc], limit: 10 },
@@ -1862,8 +1908,12 @@ describe("CONN-33", () => {
     probe.connection.table.onsort([nameAsc]);
     await probe.answer(0, A1());
     probe.connection.table.onsort([{ id: "name", direction: "desc" }]);
+    // Refused before the query changes (CONN-14, CONN-16): the sort's request runs on
     probe.connection.table.onreset();
-    expect(probe.connection.table.status).toBe("failed");
+    expect(probe.connection.table).toMatchObject({
+      status: "ready",
+      busy: true,
+    });
     probe.connection.table.oncancel();
     await tick();
     expect(probe.connection.table).toMatchObject({

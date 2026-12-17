@@ -7,6 +7,7 @@ The pager's page-size select on its own, for the start of the line above the tab
   import { faultLine } from "./faults.js";
   import { defaultPageSizeMessages, mergeMessages } from "./messages.js";
   import { validatePageSize } from "./pager.js";
+  import { keepFormOnEnter } from "./parts/popover.svelte.js";
   import type { PageSizeProps } from "./types.js";
 
   const props: PageSizeProps = $props();
@@ -35,7 +36,12 @@ The pager's page-size select on its own, for the start of the line above the tab
   <!-- sdt-size is internal: the stylesheet puts this label at the start of the line above the table (THEME-60) -->
   <label class="sdt-size">
     {words.sizeLabel}
-    <select class="sdt-field" value={props.limit} onchange={choose}>
+    <select
+      class="sdt-field"
+      value={props.limit}
+      onchange={choose}
+      onkeydown={keepFormOnEnter}
+    >
       {#each sizes as size (size)}
         <option value={size}>{words.sizeOption(size)}</option>
       {/each}

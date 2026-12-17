@@ -277,7 +277,10 @@ cannot be shown.") instead of the table.
   whenever a page renders on the server, the page then answers with the error's status (500 by default), and Svelte
   writes what the hook returns into the server's HTML; in the browser SvelteKit sets `page.error` and `page.status` from
   it. These are choices the table must not make for the application. `getRowId` differs: the check reads it before the
-  markup, so its throw is one of the faults above.
+  markup, so its throw is one of the faults above, after mount as at mount. The table reads `getRowId` only on the rows
+  given with it, never on rows drawn before, so a `getRowId` that starts to throw or is taken away shows the alert, and
+  one given with rows of another shape (rows `{ order: { id } }` and `row.order.id`, then rows `{ customer: { id } }`
+  and `row.customer.id`) draws the new rows.
 
   With several faults at once, the console line names the first row of this table that applies (for example an empty
   caption and two rows sharing an id: `captionEmpty`); the alert is the same for every fault. Later groups state the
@@ -1429,6 +1432,9 @@ and before the status region, in document order.
   | `status 'failed'`, `onretry` passed, Name's text "Beta" applied | as the first row |
   | `status 'stopped'`, `onretry` passed, Name's text "Beta" applied | as the first row |
   | `filters` names a column that is not configured (the alert of RND-05) | "Export", "Clear my criteria", "Reset table", "Apply search", the status region |
+
+  Each of `heading`, `actions`, `criteria` and `panels` given as null (a plain JavaScript caller, a conditional that
+  yields null) renders nothing, as when it is absent (the test: the first row's table with each null in turn).
 
 - Reason: a panel opened from the toolbar shows below it and above the status line, which stays next to the rows it
   reports on (PRD-B22); it stays in every state, the alert's included, because the `actions` snippet that opens it
@@ -2739,6 +2745,23 @@ same page number.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3, PRD-B9.
 
+**PAGE-45** When the next props remove the page number button that has focus, focus MUST go to the button of the
+current page, or, with no current page (PAGE-25), to the button of the last page, and MUST NOT fall to the page body.
+- Examples (the test runs every row; `limit 10`; `offset 180, total 200`; focus "Page 20" and press Enter, which emits
+  190; then the consumer passes the props below):
+
+  | Next props | "Page 20" | Focus |
+  |---|---|---|
+  | `offset 190, total 150` (rows deleted: PAGE-25's places, no current page) | gone | "Page 15" |
+  | `offset 140, total 150` (the consumer answers with the last page) | gone | "Page 15", the current page |
+
+  A pager inside a shadow root is outside this: there `document.activeElement` is the host, so the pager does not see
+  its focus leave. Focus the user has moved out of the pager since is not taken back by a later change of the words.
+- Reason: a keyboard user who pressed a page keeps a place in the pager whatever answer comes back (PRD-A3: after an
+  intent the focused element is not the page body); PAGE-06 holds the case where the page number stays.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A3, PRD-B9.
+
 **PAGE-08** With `total 0` and `offset 0` the pager MUST show exactly one page button, "Page 1", as the current page.
 - Example: `offset 0, limit 25, total 0` shows one page number button, "Page 1", with `aria-current="page"`; the
   pager's text and accessible names hold no "NaN", no "Infinity" and no "Page 0".
@@ -3089,6 +3112,22 @@ each change of the fault, in the browser only (as RND-17, for the pager).
   is what they search for (RND-17).
 - Layer: component; the server row is a component test in a Node environment.
 - Traces: PRD-B9, PRD-S4.
+
+**PAGE-44** Enter on the select of `PageSize` MUST NOT submit a form it sits in, and MUST NOT change the page size.
+- Examples (the test runs the row; `PageSize` sits in the application's `form` with a text field "Note" and a submit
+  button, whose `submit` handler counts calls; focus the select, press Enter; the counts right after):
+
+  | Control | Submits | `onsize` calls |
+  |---|---|---|
+  | "rows per page" | 0 | none |
+
+  Enter in the text field "Note" in the same form submits it once.
+- Reason: Chromium and WebKit submit a form on Enter in a closed select (MEASURED 2026-12-16, Firefox does not), as every
+  engine does in a checkbox (FILT-65); a keyboard user who presses Enter on the select would send the form or leave
+  the page. The select is changed by the arrow keys, which Enter does not replace.
+- Layer: real browser (Chromium, Firefox, WebKit): only an engine submits a form on Enter; Firefox does not on a
+  select, so there only the proof that the form submits at all and the page size's staying can fail.
+- Traces: PRD-B2.
 
 **PAGE-43** For invalid input `PageSize` MUST render one alert holding the fixed text `invalidInput` ("Rows per page
 cannot be shown.") instead of its select.
@@ -3692,13 +3731,16 @@ while an option is shown.
 - Traces: PRD-B6, PRD-B7, PRD-A1.
 
 **FILT-36** An Escape that closes a filter dialog MUST NOT reach a `keydown` listener the application has on
-`document`, and every other Escape MUST reach it.
+`document` or on an element around the table, and every other Escape MUST reach it.
 - Examples (the test runs every row; the application's listener is added on `document` before mount and counts
-  Escape key events):
+  Escape key events; the listener around the table is added with `addEventListener` on the element that holds the
+  table, as in COL-16):
 
   | Escape pressed | Dialog | Escapes the listener counts |
   |---|---|---|
   | in "Filter Name text", "Name filter" open | closes | 0 |
+  | as the row above, the listener on the element around the table | closes | 0 |
+  | on "Filter Name", no dialog open, the listener on the element around the table | - | 1 |
   | on "Filter Name" after Shift+Tab from "Filter Name text" (FILT-21), "Name filter" open | closes | 0 |
   | after a mouse press on the checkbox "Inactive" in "Status filter", which stays open | closes | 0 |
   | on "Code", no dialog open | - | 1 |
@@ -3707,9 +3749,10 @@ while an option is shown.
 - Reason: an application that closes its own modal on Escape must not close it too when the user only closed the
   filter dialog (PRD-B19's Escape rule). The browser closes a popover on Escape only after the `keydown` event has
   been dispatched through the document, unless it was cancelled (HTML, close requests, FETCHED 2026-11-19), so the
-  dialog and its filter button stop that event themselves, and a press inside the open dialog must leave focus inside
-  it: WebKit does not focus a pressed button (MDN, FETCHED) and, INFERRED, a pressed checkbox, so focus would
-  otherwise fall to the body, where neither sees the key.
+  dialog and its filter button stop that event themselves, by listeners of their own: Svelte delegates a markup
+  handler to the root it mounted in, which every element around the table lies between (COL-16). A press inside the
+  open dialog must leave focus inside it: WebKit does not focus a pressed button (MDN, FETCHED) and, INFERRED, a
+  pressed checkbox, so focus would otherwise fall to the body, where neither sees the key.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B19, PRD-B6, PRD-B7.
 
@@ -3872,12 +3915,16 @@ filters" gives `{}`. The `filters` object given is not changed.
   | neither sortable nor with a filter | given | not shown (RND-12) |
   | Code sortable, and `filters` names a column that is not configured (the alert of RND-05) | given | shown |
   | Code sortable, and `sort` names a column that is not configured (the alert of RND-05) | given | shown |
+  | Code sortable, and a fault of the rows or the answer (the alert of RND-05): `status` unknown, `rows` not a list, `pageInfo` not valid, a row id empty, two rows sharing an id, a row id that cannot be read | given | shown |
+  | two columns sharing the id `code`, Code sortable (the alert of RND-05, a fault of the columns) | given | not shown |
 
 - Reason: the reset is the application's intent and does nothing without its handler; a table built before this
   group, with sort and no `onreset`, keeps its look (PRD-B8; RND-12 is the negative half). It stays while the alert
-  shows a fault of `sort` or `filters` (SORT-15, FILT-32), the application's way back from a server answer the table
-  cannot show (RND-10); the columns have passed RND-05's checks there, so the rule reads them (their own sort or
-  filter settings may be the fault).
+  shows a fault checked after RND-05's column rows: of the rows or the answer (a server that repeats a row under one
+  filter or search), of `sort` or `filters` (SORT-15, FILT-32) and of the later groups. It is the user's way back from
+  a server answer the table cannot show (RND-10); the columns have passed their checks there, so the rule reads them
+  (their own sort or filter settings may be the fault). A fault of the columns themselves hides it, and the search
+  field stays hidden under every fault: "Reset table" clears the search too.
 - Layer: component.
 - Traces: PRD-B8, PRD-B3.
 
@@ -4357,12 +4404,15 @@ FILT-63).
 - Traces: PRD-B10, PRD-A1.
 
 **COL-28** An Escape that closes the column chooser MUST NOT reach a `keydown` listener the application has on
-`document`, and every other Escape MUST reach it, as FILT-36 states for a filter dialog.
-- Examples (the test runs every row; the application's listener as in FILT-36):
+`document` or on an element around the table, and every other Escape MUST reach it, as FILT-36 states for a filter
+dialog.
+- Examples (the test runs every row; the application's listeners as in FILT-36):
 
   | Escape pressed | Chooser | Escapes the listener counts |
   |---|---|---|
   | on the checkbox "Name", the chooser open | closes | 0 |
+  | as the row above, the listener on the element around the table | closes | 0 |
+  | on "Columns", the chooser closed, the listener on the element around the table | - | 1 |
   | after a mouse press on the checkbox "Date" in the open chooser | closes | 0 |
   | on "Columns" after Shift+Tab from the checkbox "Name", the chooser open | closes | 0 |
   | on "Columns", the chooser closed | - | 1 |
@@ -4909,6 +4959,9 @@ mark MUST be muted, at a contrast of at least 3 against the header, except while
   the mock of PRD-T17 (#452); its mark is a graphical object, so the controls' muted colour keeps 3:1 against the
   header (WCAG 1.4.11, section 4.3) and needs no exception. A device that cannot hover shows the grip muted. Focus does not
   make it full: the grip is no Tab stop, so it has focus only from a press, which leaves it focused after the release.
+  Stated limit (#1083): the grip holds `aria-hidden="true"` and `tabindex="-1"` and takes focus by script at a pointer press, so
+  that Escape reaches a drag (COL-16); what a screen reader says with focus there is not specified. The axe rule
+  `aria-hidden-focus` passes it (a `tabindex="-1"` element is not tabbable), and only a pointer press puts focus there.
 - Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
   (A11Y-11's stated limits); headed branded Chrome and Edge leave the paint unchanged under emulation (record 012).
 - Traces: PRD-B11, PRD-A1, PRD-T17.
@@ -5736,6 +5789,23 @@ not match `:focus-visible`, and at full opacity while it does.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B34.
 
+**SEL-18** Enter on the header box or on a row's box MUST NOT submit a form the table sits in, and MUST NOT change the
+selection (the Enter that ends a composition is the input method's, FILT-66).
+- Examples (the test runs every row; the table sits in the application's `form`, which holds a text field "Note" and a
+  submit button and whose `submit` handler counts calls; focus the box, press Enter; the counts right after):
+
+  | Box | Submits | `onselectpage` and `onselectrow` calls |
+  |---|---|---|
+  | "Select all rows on this page" | 0 | none |
+  | "Select row Beta" | 0 | none |
+
+  Enter in the text field "Note" in the same form submits it once: the engine submits on Enter there.
+- Reason: a box is a checkbox, and every engine submits a form on Enter in a checkbox (MEASURED 2026-12-01, FILT-65);
+  a keyboard user who presses Enter on a box in a form around the table, the natural place for a bulk action, would
+  send it or leave the page. Space presses a box (SEL-01, SEL-04); Enter presses none, as before.
+- Layer: real browser (Chromium, Firefox, WebKit): only an engine submits a form on Enter.
+- Traces: PRD-B13.
+
 **SEL-09** The box column MUST stay first: it is not in the column chooser, has no grip, and no move or drop places a
 column before it.
 - Examples (the test runs every row; `oncolumnstate` passed):
@@ -5903,8 +5973,10 @@ without `stickyHeader`, it MUST NOT warn.
 
   The check runs when the table mounts with `stickyHeader` and when `stickyHeader` turns on, and at no other time: an
   ancestor whose style changes later is not seen, because the component adds no observer or listener for it
-  (PRD-B19). It is one check with one output, the warning or none. In a production build there is no warning (the test
-  runs `on`, `#wrap { overflow: hidden }` in the app's production server) and its text is absent (CON-14 of
+  (PRD-B19). A table in a shadow root is checked through the root's host and the host's ancestors (a web
+  component's; the simulated DOM's rows: the host clipping, named; an ancestor of the host clipping, named). It is one
+  check with one output, the warning or none. In a production build there is no warning (the test runs `on`,
+  `#wrap { overflow: hidden }` in the app's production server) and its text is absent (CON-14 of
   `spec/package.md`). The warning is for the developer, not a word the table shows: English only, no prop.
 - Reason: the application must keep every ancestor's `overflow` at `visible` or `clip` (PRD-D3, design D); a warning
   naming the element finds the cause of a header that does not stick. `html`'s overflow always goes to the viewport,
@@ -6438,7 +6510,7 @@ page (`spec/site.md` FULL-01 and FULL-02).
 
 **A11Y-48** Activating the skip link MUST move focus to a target at the end of the table that only script can focus.
 - Example: Enter on "Skip past table": focus is on an element after the region, inside the component, with
-  `tabindex="-1"` and no control in it; the next Tab reaches the first focusable element after the component (a
+  `tabindex="-1"`, `role="group"`, the accessible name "End of table" (`endOfTable`, A11Y-47) and no content; the next Tab reaches the first focusable element after the component (a
   `Pagination` the application places after the table included); `location.hash` and `history.length` are unchanged;
   in a viewport too short for the table, the target is in the viewport after the press. Second example: with
   `status="stopped"` and `onretry`, the next Tab after the press does not reach "Try again".
@@ -6566,7 +6638,7 @@ element's own focus indicator and the skip link (A11Y-46).
 - Traces: PRD-A1.
 
 **A11Y-47** Every fixed word of this section MUST come from a prop with an English default.
-- Examples (as RND-06): `skipTable` "Skip past table" (A11Y-36).
+- Examples (as RND-06): `skipTable` "Skip past table" (A11Y-36); `endOfTable` "End of table" (A11Y-48).
 - Reason: consumers translate and reword without forking the component (PRD-I1).
 - Layer: component.
 - Traces: PRD-I1.
@@ -6622,9 +6694,10 @@ target is the `label` that wraps it, which every checkbox of the component has.
   and the cell's paddings (SEL-14).
   Stated limits: Firefox passes no press with a modifier from a label to its box, so a Shift press on a row box's
   label away from the box emits nothing there (Chromium and WebKit emit SEL-04's range event); a Shift press on the
-  box itself is a range in every engine. A browser without the unprefixed `user-select` (the stylesheet sets it in an
-  `@supports` block, THEME-57) may extend the text selection on a Shift press on a label, as a press beside the box
-  always did.
+  box itself is a range in every engine. The stylesheet sets `user-select` in one `@supports` block (THEME-57) and `-webkit-user-select` in
+  another, which Safari before 27.3 reads; a browser with neither may extend the text selection on a Shift press on a
+  label, as a press beside the box always did. CI's WebKit takes the unprefixed property, so the prefixed block is held
+  by a stylesheet row of the unit test (`src/lib/user-select.test.ts`), not by a browser run.
 - Reason: WCAG 2.5.8 (PRD-A6, section 4.3); its Understanding document defines a target as the "region of the display
   that will accept a pointer action", and a label passes its press to its box.
 - Layer: real browser (Chromium, Firefox, WebKit).
