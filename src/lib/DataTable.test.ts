@@ -13,6 +13,11 @@ import CellSnippetTable from "../../test/CellSnippetTable.svelte";
 import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
 import SnippetsTable from "../../test/SnippetsTable.svelte";
 import { validateTable } from "./validate.js";
+import {
+  defaultMessages,
+  defaultPagerMessages,
+  mergeMessages,
+} from "./messages.js";
 import DataTable from "./DataTable.svelte";
 import Pagination from "./Pagination.svelte";
 import type {
@@ -2304,6 +2309,100 @@ describe("RND-06", () => {
         messages: { [key]: entry } as unknown as Partial<DataTableMessages>,
       });
       expect(where().trim()).toBe(text);
+    },
+  );
+
+  // A function entry whose call gives no text (a translation lookup that misses inside it, untyped data): that call
+  // takes the English default, never "undefined"; an empty text is the consumer's choice for display text
+  it.each<[string, unknown]>([
+    ["undefined", undefined],
+    ["null", null],
+    ["the number 5", 5],
+  ])(
+    "says the English default of rowCount for a call that returns %s",
+    (_row, returned) => {
+      show({
+        messages: {
+          rowCount: () => returned,
+        } as unknown as Partial<DataTableMessages>,
+      });
+      expect(live().trim()).toBe("1 row displayed");
+    },
+  );
+  it.each(["", "  "])(
+    "says nothing for rowCount when a call returns %j, the consumer's choice",
+    (returned) => {
+      show({ messages: { rowCount: () => returned } });
+      expect(live().trim()).toBe("");
+    },
+  );
+  const pageInfo = { offset: 0, limit: 10, total: 1, unfilteredTotal: 5 };
+  it("says the English unfiltered note when infoFiltered returns undefined, never the word undefined", () => {
+    show({
+      pageInfo,
+      messages: {
+        infoFiltered: () => undefined,
+      } as unknown as Partial<DataTableMessages>,
+    });
+    expect(live()).toBe("Showing 1 to 1 of 1 row (filtered from 5 total rows)");
+  });
+  it.each(["", "  "])(
+    "says no unfiltered note and no trailing space when infoFiltered returns %j",
+    (returned) => {
+      show({ pageInfo, messages: { infoFiltered: () => returned } });
+      expect(live()).toBe("Showing 1 to 1 of 1 row");
+    },
+  );
+  it("says the unfiltered note with no space before it when info returns an empty text", () => {
+    show({ pageInfo, messages: { info: () => "" } });
+    expect(live()).toBe("(filtered from 5 total rows)");
+  });
+  // Each function whose text is an accessible name or a control's or an alert's only text, through the merge the three
+  // components share: an empty or blank call takes that call's default; a display function keeps it
+  const nameCalls: [string, object, unknown[]][] = [
+    ["filterButton", defaultMessages, ["Name"]],
+    ["filterDialog", defaultMessages, ["Name"]],
+    ["filterText", defaultMessages, ["Name"]],
+    ["findOptions", defaultMessages, ["Name"]],
+    ["clearFilter", defaultMessages, ["Name: B"]],
+    ["columnWidth", defaultMessages, ["Name"]],
+    ["badgeText", defaultMessages, [{ label: "Name", text: "B" }]],
+    ["badgeOptions", defaultMessages, [{ label: "Status", options: ["A"] }]],
+    ["hiddenColumn", defaultMessages, ["Name"]],
+    ["textTooLong", defaultMessages, [100]],
+    ["pageLabel", defaultPagerMessages, [6]],
+    ["pageNumber", defaultPagerMessages, [6]],
+    ["sizeOption", defaultPagerMessages, [1000]],
+  ];
+  const call = (words: object, key: string, args: unknown[]): unknown =>
+    (words as Record<string, (...a: unknown[]) => unknown>)[key]?.(...args);
+  it.each(
+    nameCalls.flatMap(([key, words, args]) =>
+      ["", "  "].map((given) => [key, given, words, args] as const),
+    ),
+  )(
+    "gives the English default of %s for a call that returns %j",
+    (key, given, words, args) => {
+      const merged = mergeMessages(words, { [key]: () => given });
+      expect(call(merged, key, args)).toBe(call(words, key, args));
+    },
+  );
+  it("keeps an empty call of a display function, the consumer's choice", () => {
+    const merged = mergeMessages(defaultMessages, { sortRank: () => "" });
+    expect(merged.sortRank(2)).toBe("");
+  });
+  // A name never ends up empty: the filter button's name takes the default for an empty or blank text too
+  it.each(["", "  "])(
+    "names the filter button by the English default when filterButton returns %j",
+    (returned) => {
+      show({
+        columns: [{ ...nameColumn, filter: { kind: "text" } }],
+        onfilters: () => {},
+        messages: { filterButton: () => returned },
+      });
+      expect(
+        screen.getByRole("button", { name: "Filter Name" }).isConnected,
+      ).toBe(true);
     },
   );
 });

@@ -94,9 +94,12 @@ export function infoLine(
 ): string {
   const { firstRow, lastRow } = pagerState(offset, limit, total);
   const line = words.info({ first: firstRow, last: lastRow, total });
-  return unfilteredTotal != null && unfilteredTotal !== total
-    ? `${line} ${words.infoFiltered(unfilteredTotal)}`
-    : line;
+  const note =
+    unfilteredTotal != null && unfilteredTotal !== total
+      ? words.infoFiltered(unfilteredTotal)
+      : "";
+  // An empty or blank part (the application's choice) leaves no space behind or before the other
+  return [line, note].filter((part) => part.trim() !== "").join(" ");
 }
 
 // The codes of PAGE-16, each the console line of PAGE-41

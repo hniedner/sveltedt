@@ -172,6 +172,21 @@ describe("PAGE-19, PageSize", () => {
     ["a blank sizeLabel", { sizeLabel: " " }],
     ["a sizeLabel of null", { sizeLabel: null as unknown as string }],
     ["a number for sizeOption", { sizeOption: 5 as unknown as () => string }],
+    // A call that gives no text: an option's text is its name, so even an empty text takes the default
+    ...(["undefined", "null", "an empty text", "a blank text"] as const).map(
+      (kind): [string, Partial<PageSizeMessages>] => [
+        `a sizeOption returning ${kind}`,
+        {
+          sizeOption: () =>
+            ({
+              undefined,
+              null: null,
+              "an empty text": "",
+              "a blank text": "  ",
+            })[kind] as unknown as string,
+        },
+      ],
+    ),
   ])("keeps the English label and options when given %s", (_case, messages) => {
     mount({ sizes: [1000], limit: 1000, messages });
     expect(select().options[0]?.text).toBe("1,000");

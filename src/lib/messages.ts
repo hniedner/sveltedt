@@ -105,20 +105,58 @@ export const defaultPageSizeMessages: PageSizeMessages = {
   invalidInput: "Rows per page cannot be shown.",
 };
 
-// The defaults with each given entry that is of its default's type and not a blank text; an undefined, null,
-// wrongly typed or blank entry keeps the default (RND-06, PAGE-19)
+type Call = (...args: unknown[]) => unknown;
+
+// The defaults with each given entry that is one of the defaults' own keys, of its default's type and not a blank
+// text; an undefined, null, wrongly typed or blank entry keeps the default (RND-06, PAGE-19). A given function's call
+// that returns no text (undefined, null, not a text) takes that call's default, so no "undefined" is shown; an empty
+// text is the consumer's choice for display text, never for a name (NAMES)
 export function mergeMessages<Words extends object>(
   defaults: Words,
   given: Partial<Words> | undefined,
 ): Words {
-  return {
-    ...defaults,
-    ...Object.fromEntries(
-      Object.entries(given ?? {}).filter(
-        ([key, word]) =>
-          typeof word === typeof defaults[key as keyof Words] &&
-          !(typeof word === "string" && word.trim() === ""),
-      ),
-    ),
-  };
+  // The message functions whose text becomes an accessible name (an aria-label, a field's label, an option's text) or
+  // a control's or an alert's only text (a badge's, a page button's, the column a badge or the sort summary names, the
+  // too-long alert): an empty name breaks WCAG 4.1.2, an empty label 2.5.3 and an empty alert says nothing, so for
+  // them an empty or blank call takes the default too (RND-06, PAGE-19)
+  const NAMES: ReadonlySet<string> = new Set([
+    "filterButton",
+    "filterDialog",
+    "filterText",
+    "findOptions",
+    "clearFilter",
+    "columnWidth",
+    "badgeText",
+    "badgeOptions",
+    "hiddenColumn",
+    "textTooLong",
+    "pageLabel",
+    "pageNumber",
+    "sizeOption",
+  ]);
+  // Whether a word is a text with something in it
+  const said = (word: unknown): word is string =>
+    typeof word === "string" && word.trim() !== "";
+  // A given message function whose call takes `english`'s text when it gives no text, or an empty one for a name
+  function guarded(key: string, own: Call, english: Call): Call {
+    const kept = NAMES.has(key)
+      ? said
+      : (text: unknown): text is string => typeof text === "string";
+    return (...args) => {
+      const text = own(...args);
+      return kept(text) ? text : english(...args);
+    };
+  }
+  const taken = Object.entries(given ?? {}).flatMap(([key, word]) => {
+    // A key the defaults lack (an inherited name such as __proto__ in untyped data) is not taken; nothing reads one,
+    // so dropping this line changes no output
+    // Stryker disable next-line ConditionalExpression,BooleanLiteral,ArrayDeclaration: equivalent, see above
+    if (!Object.hasOwn(defaults, key)) return [];
+    const fallback: unknown = defaults[key as keyof Words];
+    if (typeof word !== typeof fallback) return [];
+    if (typeof word === "string") return said(word) ? [[key, word]] : [];
+    // Every default is a text or a function, so a word of its type that is no text is a function
+    return [[key, guarded(key, word as Call, fallback as Call)]];
+  });
+  return { ...defaults, ...(Object.fromEntries(taken) as Partial<Words>) };
 }

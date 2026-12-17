@@ -450,6 +450,9 @@ cells MUST be rendered by the same element as before.
   | `rowCount` (a function of the count) | "2 rows displayed" for 2 rows; "1 row displayed" for 1 row | A11Y-05 |
   | `invalidInput` | "This table cannot be shown." | RND-05 |
   | any entry given as `undefined` (a translation lookup that misses) or `null`, or not of its type (the number 5 for a word; a text for `rowCount`), or an empty or blank text | that entry's English default | the statement that shows the entry |
+  | a call of a function entry that returns `undefined` (a lookup inside it that misses), `null` or not a text (the number 5) (`rowCount: () => undefined`; `infoFiltered: () => undefined` with `pageInfo`) | that call's English default ("1 row displayed"; "(filtered from 5 total rows)", never "undefined") | the statement that shows the entry |
+  | a call that returns an empty or blank text, from a function whose text becomes an accessible name or a control's or an alert's only text (`filterButton`, `filterDialog`, `filterText`, `findOptions`, `clearFilter`, `columnWidth`, `badgeText`, `badgeOptions`, `hiddenColumn`, `textTooLong`; each is run with `''` and a blank text; `filterButton: () => ''` on the page) | that call's English default ("Filter Name"): a name, or a control's or an alert's only text, is never empty | the statement that shows the entry |
+  | a call that returns an empty or blank text from a function of display text (`rowCount`, `info`, `infoFiltered`, `sortRank` and the rest) | that text, the application's choice: `rowCount: () => ''` says nothing; `sortRank: () => ''` gives `''`; with `pageInfo`, `infoFiltered` giving `''` or a blank text leaves no note and no space behind "Showing 1 to 1 of 1 row", and `info: () => ''` leaves the note alone, "(filtered from 5 total rows)" | the statement that shows the entry |
 
   For example `messages={{ loading: 'Laden…' }}` shows "Laden…" while `status` is `loading`, and
   `rowCount: (n) => n + ' Zeilen'` makes the live count say "2 Zeilen". Later groups state their own words in their own
@@ -2927,7 +2930,11 @@ cannot be shown.") instead of its controls.
   | any entry given as `undefined` or `null`, or not of its type (the number 5 for a word; a text for `pageLabel`), or an empty or blank text | that entry's English default | the statement that shows the entry |
 
   The last row is run apart from the full object: one entry of each kind given alone (`undefined`, `null`, a number
-  for a word, a text for a function, an empty and a blank text) shows that entry's English default.
+  for a word, a text for a function, an empty and a blank text) shows that entry's English default. A function entry
+  is held to RND-06's rule for its calls: a call that returns `undefined`, `null` or not a text gives that call's
+  default; `pageLabel`, `pageNumber` and `sizeOption` give a name or a control's only visible label (a button's, an
+  option's), so an empty or blank call gives the default too ("Page 6", "6", "1,000"); `infoFiltered: () => ''`
+  leaves no note and no space behind the line.
   The gap mark "…" is a symbol hidden from assistive technology (PAGE-11), not a word. The keys are the pager's own:
   `invalidInput` is also a key of the table's `messages` (RND-05), and each component reads only its own prop.
   `PageSize`'s `messages` holds `sizeLabel`, `sizeOption` and `invalidInput` only, so the pager's full object passed
