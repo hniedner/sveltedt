@@ -6953,8 +6953,12 @@ result MUST appear on that cell's `td`, after the column's `class`.
   `cellClass` receives one object holding one of the 4 pairs (r1 or r2, Name or Code; compared by `row.id` and
   `column.id`), each pair at least once. With
   `cellClass: ({ row, column }) => column.id === 'code' && row.code.startsWith('A') ? 'low' : undefined` the cells hold
-  the same classes, and no alert shows.
-- Reason: DataTables' `createdCell` marks cells by their value (PRD-T8).
+  the same classes, and no alert shows. A hidden column's cells are not drawn, so `cellClass` is not called for them,
+  and a result that is wrong only there shows no alert (THEME-56): with Code hidden and a `cellClass` that throws for
+  Code, the table shows and no call names Code. A change that only the selection reads calls neither hook again: a
+  press on r1's box, from a `selection` that reads a `SvelteSet`, calls neither `cellClass` nor `rowClass`.
+- Reason: DataTables' `createdCell` marks cells by their value (PRD-T8); a cell not drawn has nothing to mark, and a
+  press on a box must not run the application's functions for every cell of the page.
 - Layer: component.
 - Traces: PRD-T8.
 
