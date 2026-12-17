@@ -38,7 +38,8 @@ export interface LocalSourceOptions<Row> {
   /**
    * The table's columns, so the search and a text filter match the text a cell shows, as `createLocalQuery`'s; read
    * once, at creation. A column's `value` must read only its row: one that reads other state is read again at the
-   * next search, or at once when `rows` reads that state too and returns a new list (`() => data.rows.slice()`).
+   * next change of the filters or the search, or at once when `rows` reads that state too and returns a new list
+   * (`() => data.rows.slice()`).
    */
   readonly tableColumns?: readonly LocalTableColumn<Row>[];
   /** The initial query, read once, at creation, and then held. */
