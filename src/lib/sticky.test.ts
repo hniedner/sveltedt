@@ -325,7 +325,9 @@ describe("STK-04 in an engine that lacks one of the two APIs the fit needs", () 
     ["matchMedia", "ResizeObserver", observer],
   ] as const)(
     "without %s: the table shows, its header not stuck",
-    (_, name, stub) => {
+    (missing, name, stub) => {
+      // The absent one is taken away here, not left to the simulated DOM's gaps: jsdom 31.1 added `matchMedia`
+      vi.stubGlobal(missing, undefined);
       vi.stubGlobal(name, stub);
       onTestFinished(() => void vi.unstubAllGlobals());
       const { container } = mount({ stickyHeader: true, stickyTop: 48 });
