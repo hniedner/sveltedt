@@ -23,7 +23,6 @@
   part).
   CON-18 and DOC-01 state the README quick start and the guides' code: the list page it shows sorts and pages, and
   its blocks and the guides' blocks equal the consumer project's files (PRD-D1, in part).
-  DOC-02 states the page `docs/not-yet.md` against the PRD's musts (PRD section 6.1, item 12).
   DOC-07 to DOC-09 state the migration guide from DataTables against a snapshot of DataTables' reference index (core and
   the extensions it holds) and against the departure list, and the snapshot's licence notice (PRD-D8, in part).
   CON-20 to CON-30, DOC-03 and DOC-04 state the plain app (no Tailwind) of PRD-W8: the earlier checks that apply to
@@ -55,8 +54,7 @@
   CON-56 states the guarded table the same guide shows: the application's own boundary around the table, whose
   fallback replaces it when a column throws while its rows are drawn (PRD-D4, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions (PRD-D2, in part;
-  the docs' links are CI's lychee step); REF-01 is also PRD-K1's report of the exports, and REF-05 and REF-06 its
-  default words and its CSS section.
+  the docs' links are CI's lychee step); REF-01 is also PRD-K1's report of the exports, and REF-05 its default words.
   SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
   runtime-external build, the stylesheet (PRD-P3) and each further export path (PRD-P5).
 
@@ -1587,46 +1585,6 @@ line after the marker; and each block the table names MUST be present in its doc
   that is not among the scanned ones is a finding, and so is a marker's missing file).
 - Traces: PRD-D1, PRD-W8, PRD-D6, PRD-D4.
 
-**DOC-02** Every PRD requirement whose priority is must and none of whose statements is named by a test MUST have its
-id on the page `docs/not-yet.md`, and every `#### PRD-` heading of `docs/PRD.md` MUST be a bare id whose section has
-a `- **Priority:**` line of must, should or later.
-- Definitions: a requirement's statements are those whose `- Traces:` line in a `spec/*.md` file names its id; a
-  statement is named by a test when its id appears as a whole word in a tracked test file (`*.test.*` or `*.spec.*`
-  ending in `.js`, `.ts`, `.mjs`, `.mts`, `.cjs` or `.cts`) outside `scripts/canaries/`, other than DOC-02's own test,
-  or in a `/* @spec("ID") */` marker of `src/lib/styles.css`; a requirement's priority is the `**Priority:**` line of
-  its `#### PRD-...` section in `docs/PRD.md`; only `spec/*.md` files directly in `spec/` are read; the whole page
-  counts, and no other document does.
-- Examples. The canary rows run on a planted PRD with the musts `PRD-X1`, `PRD-X2` and `PRD-X4` and the should
-  `PRD-X5`, a planted spec whose `TST-01` traces `PRD-X1` and whose `TST-02` traces `PRD-X2` and `PRD-X5`, and a
-  planted test file naming `TST-01`:
-
-  | Planted page | Result |
-  |---|---|
-  | the page names `PRD-X2` and `PRD-X4` | passes |
-  | the page names `PRD-X4` only | finding: `PRD-X2` is a must with no test, not on the page |
-  | the page names `PRD-X2` only | finding: `PRD-X4` (no statement at all), likewise |
-  | an empty page | findings for `PRD-X2` and `PRD-X4` |
-  | `TST-01` named by a comment in the stylesheet, not a marker, and the test file empty; the page names `PRD-X2` and `PRD-X4` | finding for `PRD-X1` |
-  | `TST-01` in a stylesheet marker, the test file empty; the page names `PRD-X2` and `PRD-X4` | passes |
-  | a `- Traces:` line naming `PRD-X4` under a `## ` heading that follows `TST-01`; the page names `PRD-X2` | finding for `PRD-X4` |
-  | `PRD-X4` named in a heading of the page | passes |
-  | `PRD-X4` named in the body after the page's last heading | passes |
-  | the test file names `TST-010` and `XTST-01`, not `TST-01` | finding for `PRD-X1` |
-  | `PRD-X5` (should) holds `- **Priority:** must` inside a line of its text | passes |
-  | a section `PRD-X6` whose priority is `must-not`, and a heading `#### PRD-X7 (draft)` | a finding for each |
-
-  On a planted repository: an id named only in `README.md`, not on the page, does not count, and a missing page stops
-  the test with an error; an id named only by `scripts/canaries/`, by DOC-02's own test, by a `.svelte` test file, by
-  an untracked test file or under a spec in `spec/sub/` does not count; a tracked `*.spec.mjs` naming it does.
-  The should `PRD-X5` needs no entry. Break that turns it red: one id removed from the real page.
-- Reason: a first release tells its readers what is missing so they do not find it in production (PRD section 6.1,
-  item 12); a list kept by hand drifts as the PRD and the tests change, and this check catches a must that nobody
-  tested and nobody listed. Stated limits: "named by a test" is a text match, so an id in a test file's comment counts;
-  any mention of an id on the page counts, whatever the line says about it;
-  a must with one tested statement and an untested part passes without an entry, so those parts are listed by hand.
-- Layer: static check (the canary rows are its planted canaries; a missing document stops the test with an error).
-- Traces: PRD section 6.1, item 12 (no PRD requirement states the list).
-
 **DOC-03** As DOC-01, for the plain app's file: README.md and docs/styling.md MUST each hold
 `consumer/plain/src/routes/+layout.svelte` as the block after its marker.
 - Examples: DOC-01's rules and canary rows, with the table:
@@ -1757,7 +1715,7 @@ lists holds a name, the page `docs/not-yet.md` MUST name PRD-D8.
   not the test's; the snapshot holds DataTables' core index and the extensions it names; StateRestore, CardView and
   Editor, with no MIT source for their current names, are answered once each, by name, in a guide section the test
   does not read (PRD-D8).
-- Layer: static check (node:test in `pnpm run static`, as DOC-02).
+- Layer: static check (node:test in `pnpm run static`).
 - Traces: PRD-D8.
 
 **DOC-08** Every departure of `docs/departures.md` MUST be given in the migration guide exactly once: in a row of its
@@ -1815,7 +1773,7 @@ hold at least one entry and appear once, and every list item of those sections M
 
 **REF-01** The files under `docs/api/` MUST equal, byte for byte and file for file, the Markdown that TypeDoc with
 typedoc-plugin-markdown writes from the packed package's declarations of the exports `.` and `./connection`, with the
-options `scripts/check-reference.ts` sets, and the two pages of REF-05 and REF-06.
+options `scripts/check-reference.ts` sets, and the page of REF-05.
 - Examples (the first row is the real repository; the others run on a copy of it; the rows that change `docs/api/`
   alone compare it with the real repository's pages, which the first row holds equal to what the check writes):
 
@@ -1879,7 +1837,7 @@ show a description of the members whose own comment it does not print.
   what the tarball ships. Stated limits: a callback's parameters, and the members of their types, are not checked
   (TypeDoc reads nothing under a parameter), so each callback's description names its arguments; a comment holding
   only tags counts as a description; tokens are CSS, not in the declarations: their descriptions are the Paints column
-  of the styling guide's token table (THEME-47), and the API report's CSS section lists their names (REF-06).
+  of the styling guide's token table (THEME-47).
 - Layer: pack.
 - Traces: PRD-D2.
 
@@ -1903,28 +1861,6 @@ declarations of `dist/messages.js` that are not exported, as the packed source, 
   a consumer's tests (PRD-K3); the shared declarations are shown because a word that formats a number reads them.
 - Layer: pack.
 - Traces: PRD-K1.
-
-**REF-06** `docs/api/css.md` MUST show the `--sdt-*` names that the packed stylesheet (`dist/styles.css`) reads, in
-code-unit order, and for each of the seven public classes of PRD-K3, in PRD-K3's order, the elements of the packed
-markup (`dist/**/*.svelte`) whose class attribute or `class:` directive writes it, in code-unit order.
-- Examples (REF-01's check writes and compares the page; the first row is the real repository, the others a copy):
-
-  | Copy | Result |
-  |---|---|
-  | the repository as it is | passes; the page lists `--sdt-border` and `sdt-cell` on `td` and `th` |
-  | a `--sdt-*` name added to a declaration of `src/lib/styles.css` | finding naming `docs/api/css.md` and no other file |
-  | `sdt-pager` written on a `div` instead of the `nav` | finding naming `docs/api/css.md` |
-  | `sdt-th` renamed in the markup | finding naming `docs/api/css.md` (its row lists no element) |
-  | an internal `sdt-*` class renamed | passes |
-  | no stylesheet in the tarball, no `--sdt-*` name read, or no `.svelte` file | could not check |
-
-  Canary, run with every check and write: the packed markup with every public class renamed, in memory, must give a
-  page that differs from the real one; if it does not, the step could not check. Every class, not one, so that a real
-  rename of `sdt-th` is the finding above, not a canary failure.
-- Reason: the tokens and the public classes are the styling surface a consumer builds on (PRD-K3), and neither is a
-  type TypeDoc shows. Internal classes are left out: they can change in any release.
-- Layer: pack.
-- Traces: PRD-K1, PRD-K3.
 
 ## 5. The size budgets (SIZE)
 

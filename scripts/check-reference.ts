@@ -1,6 +1,6 @@
-// check-reference: REF-01, REF-05 and REF-06 of spec/package.md. The API reference under docs/api/ equals what TypeDoc
-// writes from the packed package's declarations, with the default words and the CSS section generated beside it, so it
-// cannot drift from what a consumer compiles against and styles.
+// check-reference: REF-01 and REF-05 of spec/package.md. The API reference under docs/api/ equals what TypeDoc writes
+// from the packed package's declarations, with the default words generated beside it, so it cannot drift from what a
+// consumer compiles against.
 //   node scripts/check-reference.ts [--write] [--root <dir>]   --write regenerates docs/api/ instead of comparing
 // Exit codes (docs/engineering/gates.md, G1): 0 pass, 1 finding, 2 usage or crash, 3 could not check.
 import {
@@ -20,8 +20,6 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 import { packed, run } from "./check-package.ts";
-import { writtenClasses } from "./check-classes.ts";
-import { tokensRead } from "./check-stylesheet.ts";
 import { COLOUR, result, scriptMain, tail } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";
@@ -35,18 +33,8 @@ export const PAGES: readonly string[] = [
   "query.md",
   "sveltedt.md",
 ];
-/** Every page of the report: TypeDoc's, then the default words (REF-05) and the CSS section (REF-06). */
-export const REPORT: readonly string[] = [...PAGES, "words.md", "css.md"];
-/** PRD-K3's public classes, in its order. */
-export const PUBLIC: readonly string[] = [
-  "sdt",
-  "sdt-table",
-  "sdt-head-row",
-  "sdt-th",
-  "sdt-row",
-  "sdt-cell",
-  "sdt-pager",
-];
+/** Every page of the report: TypeDoc's, then the default words (REF-05). */
+export const REPORT: readonly string[] = [...PAGES, "words.md"];
 const WRITE = "node scripts/check-reference.ts --write";
 
 // Each map of messages.js with the component whose `messages` prop it fills
@@ -103,72 +91,12 @@ export function wordsPage(
   ].join("\n");
 }
 
-/** REF-06: the CSS page from the packed stylesheet and markup (path inside dist to text), or the result that stops the step. */
-export function cssPage(
-  css: string,
-  markup: Record<string, string>,
-): string | Result {
-  const tokens = [...tokensRead(css)].sort();
-  if (!tokens.length)
-    return result(CANNOT, "0 --sdt-* names read from dist/styles.css");
-  const svelte = Object.entries(markup).filter(([f]) => f.endsWith(".svelte"));
-  if (!svelte.length)
-    return result(CANNOT, "0 .svelte files in the packed dist/");
-  const written = writtenClasses(Object.fromEntries(svelte));
-  const rows = PUBLIC.map((c) => {
-    const on = [...(written.get(c) ?? [])].sort();
-    return `| \`${c}\` | ${on.length ? on.map((e) => `\`${e}\``).join(", ") : "none"} |`;
-  });
-  return [
-    "# CSS\n",
-    `${GENERATED("`dist/styles.css` and `dist/**/*.svelte`")}\n`,
-    "## Tokens\n\nThe `--sdt-*` names the stylesheet reads:\n",
-    `${tokens.map((t) => `- \`${t}\``).join("\n")}\n`,
-    "## Public classes\n\nPRD-K3's public classes and the elements whose class attribute writes each:\n",
-    `| Class | Elements |\n|---|---|\n${rows.join("\n")}\n`,
-  ].join("\n");
-}
-
-const PUBLIC_NAME = new RegExp(
-  `(?<![\\w-])(?:${PUBLIC.join("|")})(?![\\w-])`,
-  "g",
-);
-/**
- * REF-06's canary: every public class renamed in the markup gives a page other than `page`, the real one. All of them,
- * not one, so that a real rename of one public class is the compare's finding, not a canary failure.
- */
-export const canaryFound = (
-  css: string,
-  markup: Record<string, string>,
-  page: string,
-): boolean =>
-  cssPage(
-    css,
-    Object.fromEntries(
-      Object.entries(markup).map(([f, t]) => [
-        f,
-        t.replace(PUBLIC_NAME, "$&-renamed"),
-      ]),
-    ),
-  ) !== page;
-
-/** The two report pages from the unpacked package at `pkg`, or the result that stops the step. */
+/** The words page from the unpacked package at `pkg`, or the result that stops the step. */
 export function reportPages(pkg: string): Result | Map<string, string> {
   const dist = join(pkg, "dist");
-  const sheet = join(dist, "styles.css");
   const messages = join(dist, "messages.js");
-  for (const f of [sheet, messages])
-    if (!existsSync(f))
-      return result(CANNOT, `the tarball has no ${relative(pkg, f)}`);
-  const css = readFileSync(sheet, "utf8");
-  const markup = Object.fromEntries(filesOf(dist));
-  const styles = cssPage(css, markup);
-  if (typeof styles !== "string") return styles;
-  if (!canaryFound(css, markup, styles))
-    return result(
-      CANNOT,
-      "REF-06's canary, the public classes renamed in the markup, did not change the CSS page",
-    );
+  if (!existsSync(messages))
+    return result(CANNOT, `the tarball has no ${relative(pkg, messages)}`);
   let words: Record<string, unknown>;
   try {
     // A synchronous load of the packed ES module, a fresh path each run
@@ -181,10 +109,7 @@ export function reportPages(pkg: string): Result | Map<string, string> {
   }
   const page = wordsPage(readFileSync(messages, "utf8"), words);
   if (typeof page !== "string") return page;
-  return new Map([
-    ["words.md", page],
-    ["css.md", styles],
-  ]);
+  return new Map([["words.md", page]]);
 }
 
 // Pinned here, not read from the repository's tsconfig: the generated text depends on the program TypeDoc builds

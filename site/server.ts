@@ -17,6 +17,8 @@ const TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
+  // The gallery's previews and the documentation's image
+  ".png": "image/png",
 };
 
 // The strict policy (PRD section 4.4), on every answer: the browser enforces it only where it is sent (SRV-02)

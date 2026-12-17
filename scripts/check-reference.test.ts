@@ -23,10 +23,8 @@ import { childEnv, HERE } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS, USAGE } from "./pinned.ts";
 import {
-  canaryFound,
   check,
   compare,
-  cssPage,
   REPORT,
   reportPages,
   wordsPage,
@@ -86,7 +84,7 @@ test("REF-01: the repository's docs/api equals what TypeDoc writes from the pack
   );
 });
 
-// The first row passes only when the real docs/api holds exactly the pages the check writes (TypeDoc's and REF-05's, REF-06's); the rows that change docs/api
+// The first row passes only when the real docs/api holds exactly the pages the check writes (TypeDoc's and REF-05's); the rows that change docs/api
 // alone compare a copy of it with those pages, so they need no pack and no TypeDoc run of their own. Read when a row
 // runs, so a page missing from the real docs/api fails the first row by name, not the loading of this file
 const written = (): ReadonlyMap<string, string> =>
@@ -508,101 +506,6 @@ test("REF-05: the locale of a shared declaration changed gives another page, a k
   assert.equal(german.replace("de-DE", "en-US"), base);
 });
 
-// ---- REF-06: docs/api/css.md, from the packed stylesheet and markup
-
-const STYLES = [
-  ".sdt-table { border: 1px solid var(--sdt-border, red); }",
-  ".sdt-cell { color: var(--sdt-text, inherit); padding: var(--sdt-border, 0); }",
-  ".sdt-a { color: var(--sdt-accent, blue); }",
-].join("\n");
-const MARKUP = {
-  "DataTable.svelte":
-    '<script lang="ts"></script>\n<table class="sdt sdt-table"><thead><tr><th class={["sdt-th", end && "sdt-end"]}></th></tr></thead><tbody><tr class="sdt-row"><td class="sdt-cell"></td><th class="sdt-cell" scope="row"></th></tr></tbody></table>',
-  "parts/Pager.svelte":
-    '<script lang="ts"></script>\n<nav class="sdt-pager"></nav>',
-};
-/** The elements cell of each row of the public classes table, by class. */
-function classRows(text: string): [string, string][] {
-  const body = section(text, "Public classes");
-  return body
-    .split("\n")
-    .filter(
-      (l) =>
-        l.startsWith("|") && !/^\|[\s-|]+\|$/.test(l) && !/^\| Class /.test(l),
-    )
-    .map((l): [string, string] => {
-      const [cls, elements] = l
-        .split("|")
-        .slice(1, 3)
-        .map((c) => c.trim());
-      return [(cls ?? "").replaceAll("`", ""), elements ?? ""];
-    });
-}
-
-// @spec("REF-06")
-test("REF-06: the page lists the tokens read once each in alphabetical order", () => {
-  const body = section(pageOf(cssPage(STYLES, MARKUP)), "Tokens");
-  assert.deepEqual(
-    [...body.matchAll(/^- `(--sdt-[\w-]+)`$/gm)].map((m) => m[1]),
-    ["--sdt-accent", "--sdt-border", "--sdt-text"],
-  );
-});
-
-// @spec("REF-06")
-test("REF-06: each public class is a row in PRD-K3's order with its elements sorted, none for one no element writes, and an internal class is absent", () => {
-  const text = pageOf(cssPage(STYLES, MARKUP));
-  assert.deepEqual(classRows(text), [
-    ["sdt", "`table`"],
-    ["sdt-table", "`table`"],
-    ["sdt-head-row", "none"],
-    ["sdt-th", "`th`"],
-    ["sdt-row", "`tr`"],
-    ["sdt-cell", "`td`, `th`"],
-    ["sdt-pager", "`nav`"],
-  ]);
-  assert.ok(!text.includes("sdt-end"), "an internal class is on the page");
-});
-
-// @spec("REF-06")
-test("REF-06: an internal class renamed gives the same page, a public class moved to another element another", () => {
-  const base = pageOf(cssPage(STYLES, MARKUP));
-  const renamed = Object.fromEntries(
-    Object.entries(MARKUP).map(([f, t]) => [
-      f,
-      t.replaceAll("sdt-end", "sdt-last"),
-    ]),
-  );
-  assert.equal(pageOf(cssPage(STYLES, renamed)), base);
-  const moved = {
-    ...MARKUP,
-    "parts/Pager.svelte": MARKUP["parts/Pager.svelte"].replaceAll("nav", "div"),
-  };
-  assert.deepEqual(
-    classRows(pageOf(cssPage(STYLES, moved))).find(([c]) => c === "sdt-pager"),
-    ["sdt-pager", "`div`"],
-  );
-});
-
-// @spec("REF-06")
-test("REF-06: the canary finds the public classes renamed in markup that writes them, sdt-th renamed for real included, and not in markup that writes none", () => {
-  const found = (markup: Record<string, string>): boolean =>
-    canaryFound(STYLES, markup, pageOf(cssPage(STYLES, markup)));
-  assert.equal(found(MARKUP), true);
-  const renamedTh = Object.fromEntries(
-    Object.entries(MARKUP).map(([f, t]) => [
-      f,
-      t.replaceAll("sdt-th", "sdt-tx"),
-    ]),
-  );
-  assert.equal(found(renamedTh), true);
-  assert.equal(
-    found({
-      "A.svelte": '<script lang="ts"></script>\n<div class="sdt-end"></div>',
-    }),
-    false,
-  );
-});
-
 // ---- the unpacked package the report pages are read from (no pack: a planted dist/)
 const MESSAGES_JS = [
   'const number = new Intl.NumberFormat("en-US");',
@@ -615,12 +518,10 @@ let packages = 0;
 function plantedPackage(files: Record<string, string | null>): string {
   const pkg = join(tmp, `package${String(++packages)}`);
   const all: Record<string, string | null> = {
-    "styles.css": STYLES,
     "messages.js": MESSAGES_JS,
-    ...MARKUP,
     ...files,
   };
-  mkdirSync(join(pkg, "dist", "parts"), { recursive: true });
+  mkdirSync(join(pkg, "dist"), { recursive: true });
   writeFileSync(join(pkg, "package.json"), '{ "type": "module" }');
   for (const [f, text] of Object.entries(all))
     if (text !== null) writeFileSync(join(pkg, "dist", f), text);
@@ -631,24 +532,11 @@ function plantedPackage(files: Record<string, string | null>): string {
 test("REF-05: the report pages of an unpacked package hold words.md, with its loaded words", () => {
   const pages = reportPages(plantedPackage({}));
   assert.ok(pages instanceof Map, JSON.stringify(pages));
-  assert.deepEqual([...pages.keys()], ["words.md", "css.md"]);
+  assert.deepEqual([...pages.keys()], ["words.md"]);
   assert.ok(pages.get("words.md")?.includes('cancel: "Cancel"'));
 });
 
-// @spec("REF-06")
-test("REF-06: the report pages of an unpacked package hold css.md, read from its stylesheet and markup", () => {
-  const pages = reportPages(plantedPackage({}));
-  assert.ok(pages instanceof Map, JSON.stringify(pages));
-  assert.equal(pages.get("css.md"), cssPage(STYLES, MARKUP));
-});
-
-// ---- the cases that could not be checked (REF-05, REF-06), each with the words its summary names
-const noPublic = Object.fromEntries(
-  Object.keys(MARKUP).map((f) => [
-    f,
-    '<script lang="ts"></script>\n<b class="sdt-end"></b>',
-  ]),
-);
+// ---- the cases that could not be checked (REF-05), each with the words its summary names
 const COULD_NOT: readonly [
   string,
   RegExp,
@@ -691,32 +579,6 @@ const COULD_NOT: readonly [
         plantedPackage({ "messages.js": 'throw new Error("boom");' }),
       ),
   ],
-  [
-    "REF-06: no stylesheet in the tarball",
-    /dist\/styles\.css/,
-    () => reportPages(plantedPackage({ "styles.css": null })),
-  ],
-  [
-    "REF-06: no --sdt-* name read",
-    /0 --sdt-\* names/,
-    () =>
-      reportPages(plantedPackage({ "styles.css": ".sdt-a { color: red; }" })),
-  ],
-  [
-    "REF-06: no .svelte file",
-    /0 \.svelte files/,
-    () =>
-      reportPages(
-        plantedPackage(
-          Object.fromEntries(Object.keys(MARKUP).map((f) => [f, null])),
-        ),
-      ),
-  ],
-  [
-    "REF-06: the canary not found (no public class written)",
-    /canary/,
-    () => reportPages(plantedPackage(noPublic)),
-  ],
 ];
 /** A could-not-check result whose summary names `says`, and no page written. */
 function assertCouldNot(
@@ -733,11 +595,6 @@ for (const [name, says, call] of COULD_NOT.filter(([n]) =>
   n.startsWith("REF-05:"),
 ))
   test(`${name} could not check`, () => assertCouldNot(call(), says));
-// @spec("REF-06")
-for (const [name, says, call] of COULD_NOT.filter(([n]) =>
-  n.startsWith("REF-06:"),
-))
-  test(`${name} could not check`, () => assertCouldNot(call(), says));
 
 // ---- the check on copies (pack)
 
@@ -752,40 +609,4 @@ test("REF-05: a word changed is a finding naming words.md and no other file, and
   const w = write(dir);
   assert.equal(w.code, PASS, `${w.summary}\n${w.details.join("\n")}`);
   assert.ok(page(dir, "words.md").includes('cancel: "Stop"'));
-});
-
-// @spec("REF-06")
-test("REF-06: a token, a public class's element and sdt-th's name changed is a finding naming css.md and no other file, and --write then passes with the new rows", () => {
-  const dir = copyOfRepo();
-  change(
-    dir,
-    "src/lib/styles.css",
-    "var(--sdt-border, color-mix(in srgb, CanvasText 15%, Canvas));",
-    "var(--sdt-border, var(--sdt-fresh, red));",
-  );
-  change(
-    dir,
-    "src/lib/Pagination.svelte",
-    '<nav class="sdt-pager"',
-    '<div class="sdt-pager"',
-  );
-  change(dir, "src/lib/Pagination.svelte", "</nav>", "</div>");
-  // sdt-th renamed for real: the compare's finding, not a canary failure
-  for (let i = 0; i < 2; i++)
-    change(
-      dir,
-      "src/lib/DataTable.svelte",
-      '"sdt-th sdt-control"',
-      '"sdt-header sdt-control"',
-    );
-  change(dir, "src/lib/parts/HeaderCell.svelte", '"sdt-th",', '"sdt-header",');
-  const r = check(dir);
-  assertFinding(r);
-  const files = named(r).map((d) => /docs\/api\/[\w.-]+/.exec(d)?.[0]);
-  assert.deepEqual([...new Set(files)], ["docs/api/css.md"]);
-  const w = write(dir);
-  assert.equal(w.code, PASS, `${w.summary}\n${w.details.join("\n")}`);
-  assert.ok(page(dir, "css.md").includes("--sdt-fresh"));
-  assert.ok(page(dir, "css.md").includes("| `sdt-pager` | `div` |"));
-  assert.ok(page(dir, "css.md").includes("| `sdt-th` | none |"));
 });

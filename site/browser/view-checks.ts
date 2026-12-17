@@ -1,14 +1,10 @@
 // The views' shared reads (spec/site.md section 5, VIEW-02 on the full page and the table page) and the compact view of
 // spec/table.md section 18 (THEME-22 and THEME-42 to THEME-45): its URL, its token sets and its precondition.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, type Locator, type Page } from "./fixture.ts";
-import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
+import { sets } from "./tokens.ts";
 import { computed } from "./colours.ts";
 
-const light = exampleSets(
-  readFileSync(join(import.meta.dirname, "..", "..", TOKEN_SET), "utf8"),
-).light;
+const light = sets.light;
 // A token's value in the example light set
 export const token = (name: string): string => {
   const found = light.get(name);

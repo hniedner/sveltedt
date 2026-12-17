@@ -2,8 +2,7 @@
 
 - **Name:** the engineering musts of the PRD: coverage (PRD-G1), the mutation rules (PRD-G2), the one gate command and
   CI (PRD-G3), and the contributor guide (PRD-D7).
-- **Status:** complete for those four musts; the stylesheet's own proof (PRD-G4) is THEME-13 and THEME-14 of
-  `spec/table.md`, and PRD-G2's rule (b) for `style:` is THEME-07 there.
+- **Status:** complete for those four musts; PRD-G2's rule (b) for `style:` is THEME-07 of `spec/table.md`.
 - **Scope:** GATE-01 and GATE-02 the coverage floors; GATE-03 to GATE-08 the mutation rules; GATE-09 to GATE-11 the
   gate command, CI and the main ruleset; GATE-12 and GATE-13 `CONTRIBUTING.md`. How each check works is
   `docs/engineering/gates.md`; this file states what they must hold.
@@ -15,8 +14,7 @@
 - **Layers.**
   - **static check**: a gate test over the repository's own files (`scripts/*.test.ts`, run by `pnpm run static`),
     which plants each example row and reads the real files.
-  - **review**: held by the review of each change to the files the statement names; the trace lists it as held by
-    review (gates.md G6). Each such statement's reason says why no check is practical.
+  - **review**: held by the review of each change to the files the statement names. Each such statement's reason says why no check is practical.
 - **The library** is `src/lib`, its test files excluded. **A line with data** is a line the lcov report of the gate's
   test run gives a hit count (gates.md G4). **Covered**: such a line that the test run or the browser figure (Chromium's
   coverage of the browser specs, gates.md G4) hits; a line only the browser figure has is not a line with data.
@@ -162,7 +160,7 @@ gate step.
 - Layer: static check.
 - Traces: PRD-D7.
 
-**GATE-13** `CONTRIBUTING.md` MUST describe the gate, the test layers, red first, statement ids and the trace, the
+**GATE-13** `CONTRIBUTING.md` MUST describe the gate, the test layers, red first, statement ids, the
 mutation rule and synthetic data only, citing only files in the repository.
 - Reason: a public contributor cannot read private documents (PRD-D7). Whether prose explains a rule is a judgment a
   check of headings or words cannot make; its Markdown links and images are held to files by CI's link check (lychee),

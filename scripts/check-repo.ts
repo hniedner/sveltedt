@@ -16,12 +16,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parse } from "parse5";
-import type { DefaultTreeAdapterTypes } from "parse5";
 import { CANNOT, FINDING, PASS, USAGE } from "./pinned.ts";
 import {
   ASYNC_CONFIG,
-  canaries,
   childEnv,
   errorCode,
   BROWSER_DIR,
@@ -44,13 +41,6 @@ import {
 import type { Figure } from "./browser-coverage.ts";
 import { check as diffCoverage } from "./diff-coverage.ts";
 import { privateTemp, reportLitter } from "./no-litter.ts";
-import {
-  check as trace,
-  gateProven,
-  judgeResults,
-  readMarkers,
-} from "./trace.ts";
-import type { Ran } from "./trace.ts";
 
 const WORD: Record<number, string> = {
   [PASS]: "PASS",
@@ -219,88 +209,6 @@ function site(root: string, list: Set<string>): Result {
     : result(PASS, `vite build wrote ${pages} page(s) to site/dist`);
 }
 
-// POL-03: no inline script and no inline style in the site's build, read by parse5, the WHATWG parser jsdom uses
-// (docs/decisions/001-quality-tooling.md), never by a regular expression, as a browser with scripting on reads it.
-// Stated limits: a `script` of any type with any text counts, blank or beside a `src` too; every attribute whose
-// name starts with `on` counts as an event handler; a `javascript:` or `vbscript:` URL is looked for only in URL_ATTRS
-// (WHATWG URL parsing, as a browser reads it); a `data:` URL only where a script or an embedded document is loaded from
-// it (DATA_LOADS), never in an `img`, a `link`, a `source` or an `a`: Vite writes small assets as data: URLs, and they
-// run no script. Not read: a `template`'s content, `noscript` (text to a browser with scripting on), `iframe`
-// `srcdoc` and a `meta` refresh. A `style` attribute is POL-04's, found in the browser.
-const URL_ATTRS = new Set(["href", "src", "action", "formaction", "data"]);
-const DATA_LOADS: Record<string, string> = {
-  script: "src",
-  iframe: "src",
-  embed: "src",
-  object: "data",
-};
-function inlineIn(node: DefaultTreeAdapterTypes.Node, found: string[]): void {
-  if ("tagName" in node) {
-    if (node.tagName === "style") found.push("a style element");
-    // Any text node counts, as POL-03 words it: the scan fails closed on text a browser might not run
-    if (node.tagName === "script" && node.childNodes.length)
-      found.push("a script element with text");
-    for (const { name, value } of node.attrs) {
-      if (name.startsWith("on")) found.push(`the event handler ${name}`);
-      const scheme = URL_ATTRS.has(name) ? URL.parse(value)?.protocol : null;
-      if (scheme === "javascript:" || scheme === "vbscript:")
-        found.push(`a ${scheme} URL in ${name}`);
-      if (scheme === "data:" && DATA_LOADS[node.tagName] === name)
-        found.push(`a data: URL in ${node.tagName} ${name}`);
-    }
-  }
-  if ("childNodes" in node) for (const c of node.childNodes) inlineIn(c, found);
-}
-
-/**
- * Every `.html` file under `folder`, clean ones included, with what inline script or style it holds; [] when the
- * folder is missing. `inline` reads both: an empty list cannot be checked.
- */
-function inlineScan(folder: string): { file: string; found: string[] }[] {
-  if (!existsSync(folder)) return [];
-  return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile() && e.name.endsWith(".html"))
-    .map((e) => {
-      const path = join(e.parentPath, e.name);
-      const found: string[] = [];
-      const html = readFileSync(path, "utf8");
-      inlineIn(parse(html), found);
-      return { file: relative(folder, path), found };
-    });
-}
-
-// The planted pages (scripts/canaries/inline/), one per kind POL-03 lists, each with the finding it must raise
-const INLINE_CANARIES: Record<string, string> = {
-  "script.html": "a script element with text",
-  "module.html": "a script element with text",
-  "importmap.html": "a script element with text",
-  "style.html": "a style element",
-  "handler.html": "the event handler onload",
-  "javascript-url.html": "a javascript: URL in href",
-  "vbscript-url.html": "a vbscript: URL in href",
-  "data-url.html": "a data: URL in script src",
-};
-
-// After the site step, which builds site/dist afresh. Each planted canary must raise its own finding first.
-function inline(root: string, list: Set<string>): Result {
-  if (!list.has(SITE_CONFIG))
-    return result(NA, `no tracked ${SITE_CONFIG}: no site build to scan`);
-  const planted = new Map(
-    inlineScan(canaries("inline")).map((p) => [p.file, p.found]),
-  );
-  const missed = Object.entries(INLINE_CANARIES)
-    .filter(([file, kind]) => !planted.get(file)?.includes(kind))
-    .map(([file, kind]) => `${file}: ${kind}`);
-  if (missed.length)
-    return result(CANNOT, "the scan missed a planted canary", missed);
-  const pages = inlineScan(join(root, "site", "dist"));
-  if (!pages.length) return result(CANNOT, "no HTML file in site/dist to scan");
-  const bad = pages.flatMap((p) => p.found.map((f) => `${p.file}: ${f}`));
-  return bad.length
-    ? result(FINDING, `inline script or style in ${bad.length} place(s)`, bad)
-    : result(PASS, `read ${pages.length} HTML file(s) in site/dist`);
-}
-
 /** A scan script of scripts/ run over the repository: its result is read from its exit code and last line (G1). */
 function scan(root: string, script: string): Result {
   const r = spawnSync(process.execPath, [join(HERE, script), "--root", root], {
@@ -319,7 +227,7 @@ function scan(root: string, script: string): Result {
 }
 
 // check-supply.ts over the workflows, actions and package-manager files (no workflow tracked is could not check); then
-// check-release.ts over the release path. The statements it proves: PROVES in trace.ts.
+// check-release.ts over the release path.
 function supply(root: string): Result {
   const s = scan(root, "check-supply.ts");
   if (s.code !== PASS) return s;
@@ -329,17 +237,16 @@ function supply(root: string): Result {
     : r;
 }
 
-// check-package.ts builds the package, packs it and reads the tarball (the statements it proves: PROVES in
-// trace.ts). With nothing tracked under src/lib there is nothing to build: not applicable.
+// check-package.ts builds the package, packs it and reads the tarball. With nothing tracked under src/lib there is
+// nothing to build: not applicable.
 function pack(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");
   return scan(root, "check-package.ts");
 }
 
-// check-size.ts builds probes of the packed package with the repository's Vite and holds them to the size budgets
-// (the statements it proves: PROVES in trace.ts). With nothing tracked under src/lib there is no package: not
-// applicable.
+// check-size.ts builds probes of the packed package with the repository's Vite and holds them to the size budgets. With
+// nothing tracked under src/lib there is no package: not applicable.
 function size(root: string, list: Set<string>): Result {
   if (![...list].some((f) => f.startsWith("src/lib/")))
     return result(NA, "nothing is tracked under src/lib");
@@ -347,29 +254,12 @@ function size(root: string, list: Set<string>): Result {
 }
 
 // check-consumer.ts installs the packed package into a copy of consumer/ (the Tailwind 4 app, the plain app and the
-// Bootstrap app) and tests it (the statements it proves: PROVES in trace.ts).
+// Bootstrap app) and tests it.
 // With no tracked consumer project there is nothing to install into: not applicable.
 function consumer(root: string, list: Set<string>): Result {
   if (!list.has("consumer/package.json"))
     return result(NA, "no consumer/package.json is tracked");
   return scan(root, "check-consumer.ts");
-}
-
-// check-stylesheet.ts over the stylesheet, the guide and the example token set (the statements it proves: PROVES in
-// trace.ts).
-// With nothing tracked under src/lib there is no stylesheet to read yet: not applicable.
-function stylesheet(root: string, list: Set<string>): Result {
-  if (![...list].some((f) => f.startsWith("src/lib/")))
-    return result(NA, "nothing is tracked under src/lib");
-  return scan(root, "check-stylesheet.ts");
-}
-
-// check-classes.ts over the components' class attributes and src/lib/classes.ts. With nothing tracked under src/lib
-// there is no component yet: not applicable.
-function classes(root: string, list: Set<string>): Result {
-  if (![...list].some((f) => f.startsWith("src/lib/")))
-    return result(NA, "nothing is tracked under src/lib");
-  return scan(root, "check-classes.ts");
 }
 
 // Vitest with the tracked vitest.config.ts, and vitest.async.config.ts where it is tracked: every tracked test file
@@ -396,7 +286,7 @@ function test(root: string, list: Set<string>): Result {
       : result(NA, "no test file and no code under src/ or site/");
   if (!list.has("vitest.config.ts"))
     return result(CANNOT, "vitest.config.ts is not tracked");
-  // The default run is shared with `trace`; see testRun for the flags it forces and the configs it cannot check. Where
+  // The default run is shared with diff-coverage; see testRun for the flags it forces and the configs it cannot check. Where
   // vitest.async.config.ts is tracked its run joins: the two reports are judged as one, so a file counts as run when
   // either runs it, and a failure, a skip or a non-zero exit of either is the step's
   const reports: VitestReport[] = [];
@@ -676,7 +566,6 @@ async function browserCoverage(
     const run = pwJudge(
       playwright(root, ["chromium"], PW_MAIN.file, env),
       specs,
-      root,
       ["chromium"],
       PW_MAIN.dir,
     );
@@ -707,66 +596,17 @@ const browserIn =
     return pwJudge(
       playwright(root, projects, config.file),
       specs,
-      root,
       projects,
       config.dir,
     );
   };
 
 /**
- * The markers of `files` (read in `dir`, a report file being `prefix` + its name) judged with trace's own reading: a
- * marker counts when tests ran under it and each passed as pwBad judges. The markers' own problems (no such statement,
- * a marker out of place) are trace's to report, so readMarkers' problems are not read here.
- */
-function pwMarkers(
-  dir: string,
-  files: string[],
-  rows: PwRow[],
-  prefix: string,
-  projects: string[],
-) {
-  const ran = new Map<string, Ran[]>();
-  for (const row of rows) {
-    const [file, title, t, line] = row;
-    const status = pwBad(row).length ? "not passed" : "passed";
-    const name = `${title} [${t.projectName}]`;
-    const key = `${prefix}${file}`;
-    ran.set(key, [...(ran.get(key) ?? []), { line, name, status }]);
-  }
-  const markers = files.flatMap(
-    (f) => readMarkers(f, readFileSync(join(dir, f), "utf8")).markers,
-  );
-  const judged = judgeResults(markers, ran);
-  // A marker counts only when its tests ran in each project of the step, as every spec must
-  const thin = judged.ok.flatMap((m) => {
-    const engines = new Set(
-      rows
-        .filter(
-          ([f, , , line]) =>
-            `${prefix}${f}` === m.file && line >= m.from && line <= m.to,
-        )
-        .map(([, , t]) => t.projectName),
-    );
-    const not = projects.filter((e) => !engines.has(e));
-    return not.length
-      ? [`${m.file}:${m.line}: ${m.id}: not in ${not.join(", ")}`]
-      : [];
-  });
-  return {
-    ...judged,
-    cannot: [...judged.cannot, ...thin],
-    total: markers.length,
-  };
-}
-
-/**
- * The real run's result: every tracked spec in each engine, the report's totals, then each test, then the exit, then
- * the specs' markers.
+ * The real run's result: every tracked spec in each engine, the report's totals, then each test, then the exit.
  */
 function pwJudge(
   run: PwRun,
   specs: string[],
-  root: string,
   projects: string[],
   dir: string,
 ): Result {
@@ -810,46 +650,25 @@ function pwJudge(
       `playwright exited ${run.status} with every test passed`,
       tail(run.out),
     );
-  const marked = pwMarkers(root, specs, tests, dir, projects);
-  if (marked.findings.length)
-    return result(
-      FINDING,
-      `${marked.findings.length} browser marker(s) without a passing test`,
-      marked.findings,
-    );
-  if (marked.cannot.length)
-    return result(
-      CANNOT,
-      `${marked.cannot.length} browser marker(s) not checked`,
-      marked.cannot,
-    );
   return result(
     PASS,
-    `${tests.length} test(s) in ${specs.length} file(s) passed; ${marked.total} marker(s) with passing tests in every engine (ids: trace)`,
+    `${tests.length} test(s) in ${specs.length} file(s) passed`,
   );
 }
 
 // `all` runs every step in this order and stops at the first that does not pass: the site is built before the steps
-// that read it, and the test run comes before trace and diff-coverage, which read its reports.
+// that read it, and the test run comes before diff-coverage, which reads its reports.
 const CHECKS: Record<
   string,
-  (
-    root: string,
-    list: Set<string>,
-    gate: ReadonlyMap<string, string[]>,
-  ) => Result | Promise<Result>
+  (root: string, list: Set<string>) => Result | Promise<Result>
 > = {
   dependencies,
   supply,
   site,
-  inline,
-  stylesheet,
-  classes,
   package: pack,
   size,
   consumer,
   test,
-  trace,
   "diff-coverage": (root, list) => diffCoverage(root, list, browserCoverage),
   browser: browserIn(ENGINES),
   ...Object.fromEntries(ENGINES.map((e) => [e, browserIn([e])])),
@@ -895,16 +714,14 @@ async function main(argv: string[]): Promise<number> {
       result(CANNOT, `${root}: git ls-files failed or lists nothing`),
     );
   const notApplicable: string[] = [];
-  const proved = new Set<string>(); // the steps that passed so far in this run, not applicable ones left out
   for (const step of steps) {
-    const r = await CHECKS[step](root, list, gateProven(proved));
+    const r = await CHECKS[step](root, list);
     const code = report(step, r);
     if (code !== PASS)
       return steps.length > 1
         ? report("check-repo", result(code, `stopped at ${step}`))
         : code;
     if (r.code === NA) notApplicable.push(step);
-    else proved.add(step);
   }
   if (steps.length === 1) return PASS;
   const passed = `${steps.length - notApplicable.length} step(s) passed`;

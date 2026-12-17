@@ -111,8 +111,7 @@ function shape(c: Contents): Finding[] {
 }
 
 /**
- * THEME-04: the tarball's stylesheet has the bytes of src/lib/styles.css, so every scan of the source holds for it: the
- * tarball half of THEME-01 and THEME-02, whose scans check-stylesheet.ts runs on the source.
+ * THEME-04: the tarball's stylesheet has the bytes of src/lib/styles.css, so the source's stylelint rules hold for it.
  */
 function sameSheet(c: Contents, repo: Repo): Finding[] {
   const got = c.get(STYLESHEET);

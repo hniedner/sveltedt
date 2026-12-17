@@ -20,7 +20,7 @@ What `createLocalSource` returns: the props of `DataTable` and, once a query is 
 
 ##### pager
 
-> `readonly` **pager**: `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](sveltedt.md#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\> \| `undefined`
+> `readonly` **pager**: [`PaginationQueryProps`](sveltedt.md#paginationqueryprops) \| `undefined`
 
 The props of `Pagination` once a query is answered; `undefined` while the source has failed, at any time (the
 connection helper's `pager` is `undefined` only before its first answer).

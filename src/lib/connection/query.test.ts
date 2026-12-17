@@ -393,6 +393,44 @@ describe("CONN-51", () => {
     expect(probe.connection.table.status).toBe("failed");
     expect(probe.send).not.toHaveBeenCalled();
   });
+  // Before mount (in the script, or during a server render) reload(), Try again and every intent send nothing: an
+  // intent only sets the query, as a write does, and the mount sends it
+  it.each<[string, (c: Connection<Row>) => void, Record<string, string>]>([
+    ["reload()", (c) => c.reload(), {}],
+    ["table.onretry()", (c) => c.table.onretry?.(), {}],
+    [
+      "table.onsort([code desc])",
+      (c) => c.table.onsort?.([codeDesc]),
+      { "order[0][column]": "1", "order[0][dir]": "desc" },
+    ],
+    [
+      "table.onsearch('b')",
+      (c) => c.table.onsearch?.("b"),
+      { "search[value]": "b" },
+    ],
+    ["table.onreset()", (c) => c.table.onreset?.(), {}],
+  ])(
+    "sends nothing for %s in the script, and mount sends the query it set",
+    (_row, act, fields) => {
+      const probe = mount({}, undefined, { inScript: act });
+      expect(sent(probe)).toEqual([
+        expect.objectContaining({ draw: "1", ...fields }),
+      ]);
+      expect(probe.onerror).not.toHaveBeenCalled();
+    },
+  );
+  it("reports a refused intent in the script at mount, not before, and mount sends the query unchanged", () => {
+    const probe = mount({ columns: MNoCode }, undefined, {
+      inScript: (connection) => connection.table.onsort?.([codeAsc]),
+    });
+    expect(probe.errorsAtConnect()).toBe(0);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toContain(
+      "code",
+    );
+    expect(sent(probe)).toEqual([expect.objectContaining({ draw: "1" })]);
+    expect(probe.connection.table.sort).not.toContainEqual(codeAsc);
+  });
   // After unmount nothing is left to show an answer: reload(), Try again and every intent send nothing too
   it.each<[string, (c: Connection<Row>) => void]>([
     ["reload()", (c) => c.reload()],
@@ -456,6 +494,24 @@ describe("CONN-52", () => {
     expect(atScript).toEqual(["loading", [], undefined]);
     expect(sent(probe)).toEqual([
       expect.objectContaining({ draw: "2", start: "10", length: "10" }),
+    ]);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
+  it("keeps a given first page for a refused intent in the script, reports it at mount and sends nothing", () => {
+    const probe = mount({ ...withAnswer(A1()), columns: MNoCode }, undefined, {
+      inScript: (connection) => connection.table.onsort?.([codeAsc]),
+    });
+    expect(probe.errorsAtConnect()).toBe(0);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(probe.connection.table.status).toBe("ready");
+    expect(probe.send).not.toHaveBeenCalled();
+  });
+  it("drops a given first page for an intent in the script that changes the query, as for a write", () => {
+    const probe = mount(withAnswer(A1()), undefined, {
+      inScript: (connection) => connection.table.onsearch?.("b"),
+    });
+    expect(sent(probe)).toEqual([
+      expect.objectContaining({ draw: "2", "search[value]": "b" }),
     ]);
     expect(probe.onerror).not.toHaveBeenCalled();
   });
@@ -565,6 +621,24 @@ describe("CONN-52", () => {
       target.remove();
     },
   );
+  // An intent, reload() and a refused intent in the script on the server: neither send nor onerror (CONN-51)
+  it("renders on the server with an intent, reload() and a refused intent in the script, calling neither send nor onerror", async () => {
+    const send = vi.fn<ConnectionParamsOptions["send"]>();
+    const onerror = vi.fn<ConnectionParamsOptions["onerror"]>();
+    let read: unknown;
+    await serverBody("ConnectionProbe.svelte", {
+      options: { send, onerror, columns: MNoCode, query: Q0 },
+      onconnect: (connection: Connection<Row>) => {
+        connection.table.onsearch?.("b");
+        connection.reload();
+        connection.table.onsort?.([codeAsc]);
+        read = connection.query.search;
+      },
+    });
+    expect(read).toBe("b");
+    expect(send).not.toHaveBeenCalled();
+    expect(onerror).not.toHaveBeenCalled();
+  });
 });
 
 // @spec("CONN-53")
@@ -619,6 +693,23 @@ describe("CONN-53", () => {
     ["a limit of 0", { limit: 0 }, "limit"],
     ["a limit that is not a number", { limit: Number.NaN }, "limit"],
     ["null", null, "not an object"],
+    // Two neighbouring fields broken at once: the first in the order sort, filters, search, offset, limit is named
+    [
+      "a sort and filters both broken",
+      { sort: "name", filters: 5, limit: 10 },
+      "sort",
+    ],
+    [
+      "filters and a search both broken",
+      { filters: 5, search: { $ne: "" }, limit: 10 },
+      "filters",
+    ],
+    [
+      "a search and an offset both broken",
+      { search: { $ne: "" }, offset: -1, limit: 10 },
+      "search",
+    ],
+    ["an offset and a limit both broken", { offset: -1, limit: 0 }, "offset"],
   ];
   it.each(rows)(
     "refuses %s: nothing sent, nothing changed, onerror once naming the field",

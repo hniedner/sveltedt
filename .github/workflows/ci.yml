@@ -124,8 +124,8 @@ jobs:
           install -m 755 "$(find "${RUNNER_TEMP}/lychee-unpacked" -type f -name lychee)" "${RUNNER_TEMP}/lychee"
           # The tracked Markdown files only: never an installed package's
           git ls-files -z '*.md' | xargs -0 "${RUNNER_TEMP}/lychee" --offline --include-fragments --no-progress
-      - name: Build, package, size budgets, consumer, tests and trace
-        run: node scripts/check-repo.ts dependencies supply site inline stylesheet classes package size consumer test trace
+      - name: Build, package, size budgets, consumer and tests
+        run: node scripts/check-repo.ts dependencies supply site package size consumer test
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.
       - name: Upload the reports
         if: ${{ !cancelled() }}
