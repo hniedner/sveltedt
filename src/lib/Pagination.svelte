@@ -35,7 +35,10 @@ The pager. Its props are {@link PaginationProps}.
   });
   $effect(() => {
     void items;
-    if (!held || !pagerNav || pagerNav.contains(document.activeElement)) return;
+    // Used once: a later run (a change of the words) must not take back focus the user has moved on
+    const was = held;
+    held = false;
+    if (!was || !pagerNav || pagerNav.contains(document.activeElement)) return;
     const label = words.pageLabel(state.page);
     [...pagerNav.querySelectorAll("button")]
       .find((button) => button.getAttribute("aria-label") === label)

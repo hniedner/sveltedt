@@ -181,6 +181,7 @@ test("PAGE-45: a hand-off already made does not take focus back after the user m
   await expect(button(page, "Page 15")).toBeFocused();
   // The user moves focus out of the pager; a later change of the words must not pull it back
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect(page.locator("body")).toBeFocused();
   await set(page, { messages: { firstPage: "Erste Seite" } });
   await expect(button(page, "Erste Seite")).toBeVisible();
   await settled(page);
