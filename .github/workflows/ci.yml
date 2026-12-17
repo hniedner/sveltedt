@@ -109,8 +109,17 @@ jobs:
         run: test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false
       - name: Format, lint, types, copies and the gate's own tests
         run: pnpm run static
+      # The tarball as it ships: publint, are-the-types-wrong, its file list (package-files.txt), REL-08, ./query in Node
+      - name: Package
+        run: sh scripts/pack.sh "${RUNNER_TEMP}/pack"
+      # docs/api/ as TypeDoc writes it from the built declarations; a change to the API shows in the pull request's diff
+      - name: API reference
+        run: |
+          pnpm run api
+          test -z "$(git status --porcelain docs/api)" ||
+            { git status --short docs/api; echo "docs/api/ differs from what TypeDoc writes: run pnpm run api and commit it."; exit 1; }
       - name: Build, package, size budgets, consumer, tests and trace
-        run: node scripts/check-repo.ts dependencies supply site package size consumer test trace
+        run: node scripts/check-repo.ts dependencies supply site size consumer test trace
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.
       - name: Upload the reports
         if: ${{ !cancelled() }}

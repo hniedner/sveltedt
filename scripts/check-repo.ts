@@ -244,14 +244,6 @@ function supply(root: string): Result {
     : r;
 }
 
-// check-package.ts builds the package, packs it and reads the tarball (the statements it proves: PROVES in
-// trace.ts). With nothing tracked under src/lib there is nothing to build: not applicable.
-function pack(root: string, list: Set<string>): Result {
-  if (![...list].some((f) => f.startsWith("src/lib/")))
-    return result(NA, "nothing is tracked under src/lib");
-  return scan(root, "check-package.ts");
-}
-
 // check-size.ts builds probes of the packed package with the repository's Vite and holds them to the size budgets
 // (the statements it proves: PROVES in trace.ts). With nothing tracked under src/lib there is no package: not
 // applicable.
@@ -740,7 +732,6 @@ const CHECKS: Record<
   dependencies,
   supply,
   site,
-  package: pack,
   size,
   consumer,
   test,

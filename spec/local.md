@@ -12,9 +12,9 @@
   the global search, the text they read and the map's `filterValue` and `searchable`. Part 4: which values of the rows
   a later query of the same function reads again. Part 5 (section 7): the reactive wrapper, which holds a query
   for `DataTable` and `Pagination`, and its readable and writable query. Part 6 (section 8): PRD-P4's time budgets
-  at 10,000 rows. Part 7 (section 9): PRD-P4's memory: what the source keeps between queries. The export paths, a
-  plain Node import of the packed query function and the wrapper in a consumer's build are PKG-01, PKG-11 and CON-48
-  of `spec/package.md`.
+  at 10,000 rows. Part 7 (section 9): PRD-P4's memory: what the source keeps between queries. The export paths and a
+  plain Node import of the packed query function are section 1 of `spec/package.md`, the wrapper in a consumer's build
+  CON-48.
   The decision to build the source rather than adopt a library is `docs/decisions/008-local-data-source.md`.
 
 ## Conventions

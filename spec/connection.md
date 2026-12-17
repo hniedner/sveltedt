@@ -1,7 +1,7 @@
 # The connection helper: spec
 
-- **Name:** `createConnection`, the connection helper of SvelteDT (`@coding_doc/sveltedt/connection`, PKG-01 of
-  `spec/package.md`), which connects `DataTable` and `Pagination` to a server that speaks the DataTables
+- **Name:** `createConnection`, the connection helper of SvelteDT (`@coding_doc/sveltedt/connection`, an export of
+  `package.json`), which connects `DataTable` and `Pagination` to a server that speaks the DataTables
   server-side protocol (PRD-B20).
 - **Status:** parts 1 to 4 of the helper's spec. Later parts add their statements to this file; each statement's
   `Traces:` line names the requirements it covers.

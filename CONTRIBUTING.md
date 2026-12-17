@@ -49,8 +49,11 @@ checks read tracked files: a new file counts once it is added with `git add`.
     (`spec/release.md`).
   - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
     so run `pnpm site:build` before running them on their own.
-  - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-04, PKG-07, PKG-08, PKG-12, a
-    plain Node import of `./query` from it (PKG-11) and publint.
+  - **package** (`sh scripts/pack.sh <dir>`, in CI's static job, not a check-repo step): builds and packs the package,
+    runs publint and are-the-types-wrong on the tarball, holds its file list to `package-files.txt` and imports
+    `./query`'s file in plain Node. After changing what the tarball holds, run it and commit `package-files.txt`.
+  - **api** (`pnpm run api`, in CI's static job): TypeDoc rewrites `docs/api/`; CI fails when the committed files
+    differ. After changing the public API or its descriptions, run it and commit `docs/api/`.
   - **size:** builds the size probes from the packed package and holds them and the stylesheet to their budgets
     (SIZE-01 to SIZE-05 of `spec/package.md`); a figure over its budget goes to the owner (gates.md G1).
   - **consumer:** installs the tarball into a copy of `consumer/` (a pnpm workspace: the SvelteKit app with Tailwind 4

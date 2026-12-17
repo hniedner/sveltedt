@@ -8,11 +8,9 @@
 - **Scope:** part 1: the packed package's `exports`, what the tarball holds and its licence files (PRD-K2,
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). CON-07 states that the
-  three apps' pages raise no policy violation with PRD-W8's allowance (PRD-S1, the server-rendered half); CON-57 states it under Trusted Types (PRD-S6). PKG-01 states
-  every `exports` path in one table: the root, `./connection`, `./local`, `./query` and `./styles.css` (PRD-K3, PRD-T3,
-  PRD-B20, PRD-B21, in part), PKG-11 a plain Node import of `./query` (PRD-B21, in part), and PKG-12 that the packed
-  manifest has no `sideEffects` field (PRD-K2). PKG-13 states that the tarball's code holds no `eval`, `new Function`
-  or string timer (PRD-S1, the build's part). The rule
+  three apps' pages raise no policy violation with PRD-W8's allowance (PRD-S1, the server-rendered half); CON-57 states it under Trusted Types (PRD-S6).
+  Section 1 says how the tarball is checked (publint, are-the-types-wrong, its file list, a plain Node import of
+  `./query`). The rule
   that `svelte` is the only peer dependency and that `esm-env` is the only runtime dependency is SUP-04 of
   `spec/release.md`, not restated here.
   CON-14 states that the components' development-only fault texts are absent from the consumer's production build,
@@ -54,8 +52,7 @@
   and a text and a categorical filter over the local data source (PRD-D4, in part).
   CON-56 states the guarded table the same guide shows: the application's own boundary around the table, whose
   fallback replaces it when a column throws while its rows are drawn (PRD-D4, in part).
-  REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
-  the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports, and REF-05 its default words.
+  Section 4 says how the API reference is generated and kept (PRD-D2, PRD-K1).
   SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
   runtime-external build, the stylesheet (PRD-P3) and each further export path (PRD-P5).
 
@@ -110,259 +107,15 @@
 - **What a statement covers.** A statement covers what its examples show; an earlier statement is never widened to
   anticipate a later part's paths or pages.
 
-## 1. The packed package (PKG)
+## 1. The packed package
 
-**PKG-01** The packed manifest's `exports` MUST equal this table: the same paths, in any order, and for each path the
-same conditions, naming the same files, in the same order.
-
-  | Path | Conditions, in order |
-  |---|---|
-  | `.` | `types` `./dist/index.d.ts`, `svelte` `./dist/index.js` |
-  | `./connection` | `types` `./dist/connection/index.d.ts`, `svelte` `./dist/connection/index.js` |
-  | `./local` | `types` `./dist/local/index.d.ts`, `svelte` `./dist/local/index.js` |
-  | `./query` | `types` `./dist/local/query.d.ts`, `default` `./dist/local/query.js` |
-  | `./styles.css` | `style` `./dist/styles.css`, `default` `./dist/styles.css` |
-
-- Examples (the first row is the real tarball; the others are canaries, each the real packed manifest with the one
-  change named, planted in a copy of the tarball's contents):
-
-  | Packed manifest | Result |
-  |---|---|
-  | the real tarball's | passes |
-  | the table's paths in another order | passes |
-  | `.` without `types` | finding |
-  | `.` as the repository's own `{ "types": "./src/lib/index.ts", "svelte": "./src/lib/index.ts" }` | finding |
-  | `.` as the string `"./dist/index.js"` (no conditions) | finding |
-  | `.` with `svelte` before `types` | finding |
-  | `./styles.css` without `default` | finding |
-  | `./styles.css` with `default` before `style` | finding |
-  | `./connection` with a third condition, `default` | finding |
-  | `./connection` with `default` in place of `svelte` | finding |
-  | `./local` with `types` `./dist/connection/index.d.ts`, the declarations of another file | finding |
-  | `./query` with `svelte` in place of `default` | finding |
-  | `./query` absent | finding |
-  | a path `./extra` the table does not hold | finding |
-  | no `exports` field | finding |
-
-  Each finding names the path, what the manifest holds there and what the table holds. That each file is in the
-  tarball is publint's check (PKG-02); that each path resolves in a consumer's build is the consumer project's
-  (CON-09, CON-10, CON-15, CON-48). Break that turns it red: the `types` condition left out of the root export.
-- Reason: the table is the package's public surface; removing a path or a condition is a breaking change (PRD-K3).
-  A resolver takes the first condition it knows, so the order is part of it: `types` first, for TypeScript. The
-  paths whose modules hold Svelte code (the components, and the runes of the connection helper and the local data
-  source's wrapper) carry `svelte`, which a Svelte-aware bundler resolves (PRD-K2, PRD-B20, PRD-B21). The query
-  function holds none and runs on a Node server, so `./query` carries `default`, which plain Node resolves (PKG-11
-  runs it), and maps straight to the module, which imports nothing at run time (LOCAL-07), not to an index. With
-  `style` and `default`, one import line of `./styles.css` serves every host (PRD-T3): MEASURED 2026-11-18 in a probe
-  (three packed stubs installed with pnpm 12.19.0, built with Vite 8.3.8 and, for Tailwind, `@tailwindcss/vite`
-  4.3.5), the specifier resolves from a JavaScript import, a CSS `@import` and a Tailwind 4 `@import ...
-  layer(components)`; with `style` alone the JavaScript import fails. A `types` file of another module passes publint
-  and a check that the file exists, while a consumer's type check fails on any name that module lacks; the table names
-  each file.
-  The repository's own `exports` point at `src/lib` for the site's workspace link, and only pnpm replaces them from
-  `publishConfig` when it packs, so the check reads the tarball's manifest and never the repository's.
-- Layer: pack.
-- Traces: PRD-K2, PRD-K3, PRD-T3, PRD-B20, PRD-B21.
-
-**PKG-02** publint MUST report no error and no warning on the tarball.
-- Examples (the first row is the real tarball; the second is a canary planted in a copy of its contents):
-
-  | Tarball | publint |
-  |---|---|
-  | the real tarball | 0 errors, 0 warnings |
-  | the real contents with the packed manifest's `svelte` condition pointing at `./dist/missing.js` | at least one error, found |
-  | the real contents with the packed manifest's `repository` field set to a value for which publint reports its rule `INVALID_REPOSITORY_VALUE` at the level warning | that rule at that level, found |
-
-  publint's suggestions are listed in the output and do not fail. When publint reads no package or exits without a
-  report, the check reports "could not check", which blocks like a finding. Break that turns it red: the manifest's
-  `files` field leaves out `dist`.
-- Reason: publint checks the published shape the way consumers' tools read it (READ, publint.dev); a warning there
-  marks a published shape that some consumers' tools read differently from ours.
-- Layer: pack.
-- Traces: PRD-K2.
-
-**PKG-03** The tarball MUST hold only `package.json`, `README.md`, `LICENSE`, `NOTICE` and, under `dist/`, files
-ending in `.js`, `.svelte` or `.d.ts` whose names contain no `.test.` and no `.spec.`, and one `.css` file, the
-target of the `./styles.css` export (PKG-01).
-- Examples (the first row is the real tarball; every other row is a canary: the file planted in a copy of its
-  contents):
-
-  | File in the tarball | Result |
-  |---|---|
-  | the real tarball's files | passes |
-  | `dist/index.js`, `dist/DataTable.svelte`, `dist/DataTable.svelte.d.ts`, `dist/styles.css` | passes |
-  | `dist/DataTable.test.js` | finding: a test file |
-  | `dist/sort.spec.d.ts` | finding: a test file |
-  | `src/lib/index.ts` | finding: source outside `dist/` |
-  | `site/server.ts` | finding: the site |
-  | `consumer/package.json` | finding: the consumer project |
-  | `dist/app.css` beside `dist/styles.css` | finding: a second stylesheet (THEME-04 of `spec/table.md`) |
-  | `.npmrc` | finding: not listed |
-
-  That a listed file is present is not this statement's (PKG-02, PKG-04 and the README's own part check that). When
-  the tarball cannot be listed, the check reports "could not check". Break that turns it red: the manifest's `files`
-  field removed, so the whole repository is packed.
-- Reason: what is not listed is either noise a consumer downloads or something that should never leave the
-  repository; the build of the component files from `src/lib` also copies test files beside them unless they are
-  kept out, so the list is checked on the tarball, not on the configuration. `LICENSE` and `NOTICE` travel with the
-  code, as the MIT licences of the adapted code ask; that they are there is PKG-04.
-- Layer: pack.
-- Traces: PRD-K2.
-
-**PKG-04** The tarball MUST hold `LICENSE` and `NOTICE`, each with the same bytes as the repository's file of that name;
-the packed manifest's `license` MUST be `MIT`, and the tarball's `LICENSE` MUST hold a line `Copyright (c) <year> <holder>` (the year of four digits).
-- Examples (the first row is the real tarball; the last is a unit test; the others are canaries, the tarball's contents
-  planted in a copy):
-
-  | Tarball | Result |
-  |---|---|
-  | the real tarball | passes |
-  | the real contents without `NOTICE` | finding |
-  | the real contents without `LICENSE` | finding |
-  | the real contents with a `NOTICE` that differs from the repository's | finding |
-  | the real contents with the manifest's `license` `ISC`, or without a `license` | finding |
-  | a repository whose `LICENSE` holds no copyright line, and a tarball with the same bytes (a unit test, not a canary: planting only the tarball's bytes would differ from the repository's too) | finding |
-
-  Break that turns it red: the manifest's `files` field lists `dist` only, so the package manager adds `LICENSE` by
-  itself but not `NOTICE`.
-- Reason: the MIT licences of the adapted code ask that their notice is kept with every copy, and the `NOTICE` file
-  holds it; the package manager packs `LICENSE` without being asked but never `NOTICE`.
-- Layer: pack.
-- Traces: PRD-L1, PRD-K2.
-
-**PKG-07** A `.svelte` or `.js` file in the tarball MUST NOT import a relative module whose path ends in `.ts`.
-- Examples (the check runs every row on a copy of the tarball's contents):
-
-  | File in the tarball | Result |
-  |---|---|
-  | the real tarball's files | passes |
-  | `import { x } from "./messages.ts";` planted in `dist/Pagination.svelte` | finding |
-  | the same line planted in `dist/index.js` | finding |
-  | `import type { T } from "./types.ts";` planted in a `.d.ts` file | passes (declaration files are not run) |
-
-  When no `.svelte` or `.js` file is read, the check reports "could not check". Breaks that turn it red: a `.ts`
-  specifier left in a `.svelte` file of `src/lib`, or a value import ending in `.ts` in a `.ts` module of `src/lib`,
-  including the inline-type import `import { type X } from "./x.ts"`, which TypeScript keeps as
-  `import {} from "./x.ts"`.
-- Reason: `svelte-package` leaves relative specifiers as written unless `rewriteRelativeImportExtensions` is set,
-  which this package does not set, and TypeScript erases only `import type` and `export type` (with
-  `verbatimModuleSyntax`, which this package sets); a `.ts` specifier in a built file fails a consumer's build with an
-  unresolved import, and publint does not see it (MEASURED 2026-11-24, svelte-package 3.0.3, TypeScript 6.0.3).
-- Layer: pack.
-- Traces: PRD-K2.
-
-**PKG-08** A dependency of the packed manifest MUST NOT use a local or workspace link.
-- Examples (the first row is the real tarball; the others are canaries, each a packed manifest planted in a copy of
-  the tarball's contents):
-
-  | In the packed manifest | Result |
-  |---|---|
-  | the real tarball's | passes |
-  | `dependencies` `{ "esm-env": "npm:esm-env@1.2.2" }` | passes |
-  | `dependencies` `{ "esm-env": "~1.2.1" }` | passes |
-  | `dependencies` `{ "esm-env": "workspace:^" }` | finding |
-  | `dependencies` `{ "esm-env": "link:../esm-env" }` | finding |
-  | `dependencies` `{ "esm-env": "file:../esm-env-1.2.1.tgz" }` | finding |
-  | `dependencies` `{ "esm-env": "./esm-env" }` | finding |
-  | `dependencies` `{ "esm-env": "catalog:" }` | finding |
-  | `dependencies` `{ "esm-env": "npm:esm-env@workspace:*" }` | finding |
-  | `optionalDependencies` `{ "x": "portal:../x" }` | finding |
-  | `peerDependencies` `{ "svelte": "workspace:*" }` | finding |
-  | `dependencies` `["esm-env"]` (not a mapping of names to strings) | finding |
-  | `devDependencies` `{ "x": "workspace:*" }` | passes: not read |
-
-  The fields read are `dependencies`, `optionalDependencies` and `peerDependencies`; a field that is absent passes.
-  A value is read with surrounding whitespace removed and an `npm:<name>@` alias unwrapped. It is a link when it
-  starts with `link:`, `file:`, `workspace:`, `portal:`, `catalog:` or `git+file:` (in any case), with `.`, `/`, `\`
-  or `~/`, or with a drive letter and `:\` or `:/`, or when it holds no `:` and ends in `.tgz`, `.tar.gz` or `.tar`
-  (a tarball's file name; a tarball URL is not a link). When the packed manifest cannot be read, the check reports
-  "could not check". Break that turns it red: a `link:` dependency in the repository's manifest, which pnpm packs as
-  written.
-- Reason: a consumer's package manager cannot resolve a path on our disk or a workspace or catalog of ours, so a
-  published package holding one cannot be installed. pnpm rewrites `workspace:` and `catalog:` when it packs but
-  leaves `link:`, `file:`, `portal:`, `git+file:` and a path as written (MEASURED 2026-12-03, pnpm 12.19.0), so the
-  check reads the tarball, not the repository's manifest (which SUP-04 of `spec/release.md` reads).
-  `devDependencies` are never installed by a consumer.
-- Layer: pack.
-- Traces: PRD-K2.
-
-**PKG-11** A plain `node` process MUST import `createLocalQuery` from `@coding_doc/sveltedt/query` of the packed
-package, resolved inside the packed package, and answer with it.
-- Examples (each row runs `node` with no loader and no flag in a new folder that holds a `package.json` named `probe`
-  and the tarball's contents under `node_modules/@coding_doc/sveltedt/`; the process imports the path, prints where
-  `import.meta.resolve` puts it and the answer of `createLocalQuery({ rows: R, columns: { id: {} }, locale: 'en' })`
-  to `{ limit: 2 }`, R being the 25 rows `{ id: 'r0' }` to `{ id: 'r24' }`):
-
-  | Tarball contents | Result |
-  |---|---|
-  | the real tarball's | passes: resolved to the folder's `node_modules/@coding_doc/sveltedt/dist/local/query.js`; rows r0, r1, total 25, unfilteredTotal 25 |
-  | the manifest with `exports["./query"]` `{ "types": "./dist/local/query.d.ts", "svelte": "./dist/local/query.js" }` (run for real) | finding: the import fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` |
-  | the real tarball's, the answer read as resolved outside the folder's `node_modules` | finding |
-
-  When `node` does not start or prints nothing the check can read, the check reports "could not check".
-- Reason: PRD-K2's `default` condition exists so that plain Node, which runs a SvelteKit app's server and the site's,
-  resolves the path; PKG-01 reads the manifest, this runs it. The folder's own `package.json` has another name because
-  Node resolves a package's own name to itself first (self-reference): run inside this repository without it, the
-  import resolves to `src/lib/local/query.ts` and passes on any tarball (MEASURED 2026-12-04); the resolved path
-  is checked for the same reason.
-- Layer: pack (a child process).
-- Traces: PRD-K2, PRD-B21.
-
-**PKG-12** The packed manifest MUST NOT have a `sideEffects` field.
-- Examples (the first row is the real tarball; the others are canaries, each a packed manifest planted in a copy of
-  the tarball's contents):
-
-  | `sideEffects` in the packed manifest | Result |
-  |---|---|
-  | absent (the real tarball's) | passes |
-  | `false` | finding |
-  | `["**/*.css"]` | finding |
-  | `["./dist/styles.css"]` | finding |
-  | `true` | finding |
-
-  When the packed manifest cannot be read, the check reports "could not check".
-- Reason: with no field, a bundler treats every module of the package as having side effects, so it keeps a bare
-  `import "@coding_doc/sveltedt/styles.css"` (PRD-K2). A field that marks modules free of side effects lets a bundler
-  drop one whose import matters: `false` drops the stylesheet, and a list of the stylesheet alone drops any script
-  that comes to rely on being imported. SvelteKit removed the field from its packaging guide and its library template
-  on 2026-12-02 for that reason (sveltejs/kit#17902, sveltejs/svelte#19491), and none of these packages sets it
-  (MEASURED 2026-12-05 with `npm view <name> sideEffects`): bits-ui, @melt-ui/svelte, flowbite-svelte,
-  @skeletonlabs/skeleton-svelte, svelte-headless-table, @tanstack/svelte-table, @tanstack/table-core, svelte-sonner,
-  @svar-ui/svelte-grid. `true` says what the absent field says, so it is refused too: one rule, no field. The cost
-  (INFERRED, not measured): a bundler keeps the root export's component the application does not import.
-- Layer: pack.
-- Traces: PRD-K2.
-
-**PKG-13** No `.js` or `.svelte` file in the tarball MUST call `eval`, `new Function`, or `setTimeout`,
-`setInterval` or `execScript` with a string, directly or through `window`, `self`, `global` or `globalThis`, as
-ESLint's `no-eval`, `no-new-func` and `no-implied-eval` find them.
-- Examples (the first row is the real tarball; the others are canaries planted in a copy of its contents):
-
-  | File in the tarball | Result |
-  |---|---|
-  | the real tarball | passes |
-  | `eval("1");` as `dist/index.js` | finding |
-  | `new Function("return 1");` as `dist/index.js` | finding |
-  | `window.setTimeout("f()", 1);` as `dist/index.js` | finding |
-  | `eval("1");` as `dist/view.svelte.js` | finding |
-  | `<p>{eval("1")}</p>` as `dist/A.svelte` | finding |
-  | `<script lang="ts">setTimeout("f()", 1 as number);</script>` as `dist/A.svelte` | finding |
-  | `setTimeout(() => {}, 1);` as `dist/index.js` | passes |
-  | `<script>setTimeout(() => {}, 1);</script>` as `dist/A.svelte` | passes |
-  | `<script lang="ts">setTimeout(() => {}, 1 as number);</script>` as `dist/A.svelte` | passes |
-
-  A `.svelte` file, its markup included, is read with the parser packages the repository's ESLint configuration uses
-  (eslint-plugin-svelte's, with typescript-eslint's in a `<script lang="ts">`). A file that cannot be parsed is a
-  finding, so the three rows that pass are what show each parser reads its files. An `eslint-disable` comment in the
-  tarball switches no rule off, as a line, block or HTML comment. Left to review: a constructor or timer reached
-  through a variable (`const F = Function; new F(s)`, `const t = setTimeout; t(s)`) and a string timer whose first
-  argument is a variable holding the string, which the source's typed lint finds and these untyped rules do not.
-  The gate's package step runs it; the release build skips it, as its output says, since the tag commit's gate ran
-  it on the same build and the job whose tarball is published loads no ESLint package.
-- Reason: PRD-S1 asks that the build holds none of them: the strict policy has no `'unsafe-eval'`, so each would throw
-  in an application that keeps it. The source lint holds the source; this holds what the package manager installs.
-- Layer: pack.
-- Traces: PRD-S1, PRD-K2.
+The tarball is checked as it ships by `scripts/pack.sh` in CI's static job and in the release workflow's build:
+svelte-package builds it, `pnpm pack` packs it, publint (`--strict`) and are-the-types-wrong (`--profile esm-only`, the
+stylesheet entry left out) read it, its file list must equal the committed `package-files.txt` (a file that joins or
+leaves the tarball shows in the pull request's diff), and a plain `node` process imports `./query`'s file from it
+(PRD-B21, in part). The `exports` map, the `files` list, the licence files and the absence of a `sideEffects` field
+are held by the review of `package.json` (PRD-K2, PRD-K3, PRD-L1); `eval`, `new Function` and string timers are
+ESLint errors in `src/lib` (PRD-S1, the build's part).
 
 ## 2. The consumer project (CON)
 
@@ -699,7 +452,7 @@ answers, and load the page a press of the pager asks for.
   reports "could not check"). How the helper maps the two counts is `spec/connection.md`'s; equal counts here do not
   tell them apart.
 - Reason: the helper's module holds runes (`connection.svelte.js`), which the consumer's bundler, not this package's
-  build, compiles; PKG-01 and PKG-02 prove the export names files the tarball holds, not that a consumer build compiles them into state that
+  build, compiles; publint and are-the-types-wrong prove the export names files the tarball holds, not that a consumer build compiles them into state that
   updates the page. The helper sends its first request on mount, which runs only in the browser, so the proof is
   there; the request's form is `spec/connection.md`'s.
 - Layer: consumer browser.
@@ -1156,7 +909,7 @@ same row elements; and answer a press of the pager and of the sort header.
   rows); `onpage` left off the page's `Pagination`; the `./local` entry removed from the packed manifest's `exports`
   (the consumer's build then cannot resolve the import, and the check reports "could not check"). The last row's first
   page is LOCAL-35's: a sort goes to the first page, so a kept offset would show "Order 06" to "Order 10".
-- Reason: the wrapper's module holds runes (`source.svelte.js`), which the consumer's bundler compiles; PKG-01 and PKG-02
+- Reason: the wrapper's module holds runes (`source.svelte.js`), which the consumer's bundler compiles; publint and are-the-types-wrong
   prove the export names files the tarball holds, and LOCAL-34 the server render and hydration with the repository's source, not that a
   consumer's production build of the packed package keeps them.
 - Layer: consumer browser.
@@ -1810,150 +1563,16 @@ hold at least one entry and appear once, and every list item of those sections M
 - Layer: static check, as DOC-07.
 - Traces: PRD-D8.
 
-## 4. The API reference (REF)
+## 4. The API reference
 
-**REF-01** The files under `docs/api/` MUST equal, byte for byte and file for file, the Markdown that TypeDoc with
-typedoc-plugin-markdown writes from the packed package's declarations of the exports `.` and `./connection`, with the
-options `scripts/check-reference.ts` sets, and the page of REF-05.
-- Examples (the first row is the real repository; the others run on a copy of it; the rows that change `docs/api/`
-  alone compare it with the real repository's pages, which the first row holds equal to what the check writes):
-
-  | Copy | Result |
-  |---|---|
-  | the repository as it is | passes, naming each file compared |
-  | a file added to `docs/api/` that the check does not write | finding naming that file and no other |
-  | one byte added to `docs/api/connection.md` | finding naming it and no other file |
-  | `docs/api/connection.md` deleted | finding naming it and no other file |
-  | `docs/api/` absent | finding naming each file the check writes |
-  | a `{@link}` in a comment of `src/lib` that resolves to nothing | finding with TypeDoc's message |
-  | no `node_modules` (TypeDoc not installed) | could not check |
-  | a prop renamed in `src/lib/types.ts`, a file added to `docs/api/` and `docs/api/connection.md` deleted | finding naming `docs/api/sveltedt.md` |
-  | the same, then `node scripts/check-reference.ts --write` | passes, and `docs/api/` holds the renamed prop, `connection.md` again and no file the check does not write |
-  | the broken `{@link}`, then `--write` | finding, and `docs/api/` is left as it was |
-
-  Every finding names the command that rewrites the reference. The command line checks and writes the `--root` it
-  is given, not the copy it runs from, and exits 1 for a finding, 0 for a pass and 2 for an unknown argument (G1 of
-  `docs/engineering/gates.md`). Break that turns it red: a prop renamed in
-  `src/lib/types.ts` with the reference left as it was.
-- Reason: one source for the reference (PRD-D2); a reference kept by hand drifts from the types a consumer compiles
-  against. It is read from the packed declarations, so it shows what the tarball ships, not the source. Stated limit
-  (PRD-K1): the check holds the reference equal to the types, not PRD-K1's two clauses. An `any` in `src/lib` is a
-  lint error (`@typescript-eslint/no-explicit-any`, the type-checked recommended preset); that the components stay
-  generic over the row type is held by the review of this reference's diff.
-- Layer: pack.
-- Traces: PRD-D2, PRD-K1.
-
-**REF-02** In `docs/api/sveltedt.md`, the entry of each component the root export names MUST hold a description with a
-link to the component's props type.
-- Examples:
-
-  | Component | Link |
-  |---|---|
-  | `DataTable` | `[DataTableProps](#datatableprops)` |
-  | `Pagination` | `[PaginationProps](#paginationprops)` |
-  | `PageSize` | `[PageSizeProps](#pagesizeprops)` |
-
-  A component's own declaration (`$$IsomorphicComponent`, `Component`) names no props, so this link is the reader's
-  route from the component to its props.
-- Reason: the reader looks a component up by its name and must reach its props from there (PRD-D2).
-- Layer: static check of the reference that REF-01 holds to the declarations.
-- Traces: PRD-D2.
-
-**REF-03** Every export of `.` and `./connection` in the packed declarations, and every member that TypeDoc's
-`validation.notDocumented` reads in them (each prop, callback prop, snippet prop and snippet argument member, message
-key and nested object member of an exported interface or type alias), MUST carry a description; and the reference MUST
-show a description of the members whose own comment it does not print.
-- Examples (the first row is the real repository; the others run on a copy of it; the check is REF-01's step):
-
-  | Copy | Result |
-  |---|---|
-  | the repository as it is | passes |
-  | ten members undescribed: among them `DataTableProps.caption`, `DataTableProps.onsort` written as a `//` comment, `DataTableMessages.loading`, `cell`'s argument member `row` in one arm of `DataTableColumn`, `ConnectionColumn.data` and the export `createConnection` | finding naming all ten and the count |
-
-  On the real reference: `docs/api/sveltedt.md`'s entry of `DataTableColumn` describes `value` and `cell`, and
-  `docs/api/connection.md`'s entry of `ConnectionRequest` describes a `columns` entry's `data` (the plugin prints no
-  comment of a member inside a union arm of an intersection or of an array's element type, so the enclosing comment
-  says it). Break that turns it red: the description of `DataTableProps.caption` removed.
-- Reason: a reference with undescribed props is worse than none (PRD-D2); the check makes the gap a failure, read from
-  what the tarball ships. Stated limits: a callback's parameters, and the members of their types, are not checked
-  (TypeDoc reads nothing under a parameter), so each callback's description names its arguments; a comment holding
-  only tags counts as a description; tokens are CSS, not in the declarations: their descriptions are the Paints column
-  of the styling guide's token table (THEME-47).
-- Layer: pack.
-- Traces: PRD-D2.
-
-**REF-04** Every link and image of a tracked Markdown file whose target is relative, or starts with
-`https://github.com/hniedner/sveltedt/blob/main/`, MUST name a tracked file or a directory holding one (the
-repository root included); when it has a `#fragment` and names a Markdown file (or none, for the same file), the
-fragment MUST be empty, `top`, one of that file's heading anchors, or an `id` or `name` of an `<a>` element in it.
-- Definitions: links, images and reference definitions as a CommonMark parser reads them, so code blocks and code
-  spans hold none, and table cells, lists and quotes hold them; a query string (`?...`) is not part of the path; a
-  percent-escape is decoded, and one that is not UTF-8 is a finding; a heading's anchor is GitHub's: the text it
-  shows (code spans as their text, emphasis and link markup dropped) in lower case, every character but letters,
-  digits, `-`, `_` and the space dropped, each space a `-`, and the second and later repeats of an anchor in a file
-  suffixed `-1`, `-2`; a fragment is compared as written, case included.
-- Examples (the first row is the real repository; the others on a planted repository with tracked `a.md` and `b.md`):
-
-  | Planted in `a.md` | Result |
-  |---|---|
-  | the real repository | passes, naming the count of relative links checked |
-  | `[x](b.md)` | passes |
-  | `[x](missing.md)` | finding `a.md:<line>: missing.md` |
-  | `[x](c.md)`, `c.md` present but not tracked | finding |
-  | `[x](sub/)`, `sub/` holding a tracked file; `[x](.)` | passes |
-  | `[x](../b.md)`, above the root | finding |
-  | `[x](b%20c.md)`, `b c.md` tracked | passes |
-  | `[x](b%FF.md)` | finding, not a crash |
-  | `[x](b.md?plain=1)` | passes |
-  | `[x](b.md#two-words)`, `b.md` has `## Two words`; `[x](b.md#the-foo-option)`, `b.md` has ``## The `foo` option`` | passes |
-  | `[x](b.md#gone)`, `[x](b.md#Two-words)` | finding |
-  | `[x](b.md#)`, `[x](#top)` | passes |
-  | `[x](#x-1)`, `a.md` has two `## X` headings | passes |
-  | `[x](#y)`, `a.md` has `<a id="y"></a>` or `<a id='y'></a>` | passes |
-  | `[x]: missing.md` and `[x][x]`; the definition inside a list item or a quote | one finding, at the definition's line |
-  | `[a](missing.md)`, a wrapped code span, `[b](missing.md)` on the next line | a finding at each link's line |
-  | `[x](#y)`, `a.md` has `<a data-id="y"></a>` | finding |
-  | `![i](missing.png)`; `[t](missing.md)` in a table cell | finding |
-  | `[x](https://github.com/hniedner/sveltedt/blob/main/missing.md)` | finding |
-  | `[x](missing.md)` in a code fence, or in a code span that wraps to the next line | passes |
-  | a link after a code span that wraps over three lines | its finding names the link's own line |
-  | `[x](https://example.com/)`, `[x](mailto:a@example.com)` | passes (not checked) |
-  | no tracked Markdown file; a folder that is no git repository | could not check |
-  | tracked Markdown files holding no link | could not check |
-
-  Break that turns it red: a link to a renamed file in the real `README.md`.
-- Reason: a broken link in the docs sends the reader nowhere (PRD-D2); a link check kept to the repository's own
-  files runs offline. Stated limits: HTML `href` and `src` attributes, autolinks (`<...>`) and remote links are not
-  checked; a fragment into a non-Markdown file is not checked; the same target twice on one line counts once, and a
-  link whose target a reference definition also names is checked once, at the definition's line; a definition whose
-  label spans lines is reported at line 1.
-- Layer: static check.
-- Traces: PRD-D2.
-
-**REF-05** `docs/api/words.md` MUST show the default words of the packed package: for each of its three maps
-(`defaultMessages`, `defaultPagerMessages` and `defaultPageSizeMessages` of `dist/messages.js`), every key with its
-value, a text as a JSON string and a function as its packed source, keys in code-unit order (a capital before a
-lowercase letter); and the top-level
-declarations of `dist/messages.js` that are not exported, as the packed source, since the words read them.
-- Examples (REF-01's check writes and compares the page; the first row is the real repository, the others a copy):
-
-  | Copy | Result |
-  |---|---|
-  | the repository as it is | passes; the page holds `cancel: "Cancel"` and `const number = new Intl.NumberFormat("en-US");` |
-  | `cancel` changed to `"Stop"` in `src/lib/messages.ts` | finding naming `docs/api/words.md` and no other file |
-  | the same, then `--write` | passes, and the page holds `cancel: "Stop"` |
-  | the locale of `number` changed | finding naming `docs/api/words.md` |
-  | a key moved inside its map | passes |
-  | no `dist/messages.js`, one that does not load, one of the three maps missing or empty, or a value neither a text nor a function | could not check |
-
-- Reason: the default words are not exported, so TypeDoc does not show them, yet a changed default English name breaks
-  a consumer's tests (PRD-K3); the shared declarations are shown because a word that formats a number reads them.
-- Layer: pack.
-- Traces: PRD-K1.
+`docs/api/` is what TypeDoc with typedoc-plugin-markdown writes from the built package's declarations
+(`typedoc.json`, `pnpm run api`), committed; CI regenerates it and fails when it differs from the committed files, and
+TypeDoc's warnings (an export or member without a description, a link that resolves to nothing) are errors (PRD-D2,
+PRD-K1). A change to the public API therefore shows in the pull request's diff of `docs/api/`.
 
 ## 5. The size budgets (SIZE)
 
-The size step (`scripts/check-size.ts`) packs the package as PKG-01 does, lays the unpacked package out as a consumer's
+The size step (`scripts/check-size.ts`) packs the package as `scripts/pack.sh` does, lays the unpacked package out as a consumer's
 install (`node_modules/@coding_doc/sveltedt` in a folder of its own, with its own `package.json` and the repository's
 installs of the packed manifest's `dependencies` and `peerDependencies`), and builds probe entries there with the
 repository's Vite in production mode and the Svelte plugin. A probe's figure is the sum over every JavaScript file the

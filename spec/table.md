@@ -1655,8 +1655,8 @@ table.
   | `<style>.x { color: inherit }</style>` at the top level of a `.svelte` file under `src/lib` | finding: a style block |
   | a tarball whose `dist/styles.css` differs from `src/lib/styles.css` by one byte | finding: other bytes |
 
-  The same holds for the tarball (PRD-K2): exactly one `.css` file, the target of the `./styles.css` export (PKG-01 of
-  `spec/package.md`), with the bytes of `src/lib/styles.css`, so every scan of the source stylesheet holds for it (the
+  The same holds for the tarball (PRD-K2): exactly one `.css` file, the target of the `./styles.css` export (listed in
+  `package-files.txt`), with the bytes of `src/lib/styles.css`, so every scan of the source stylesheet holds for it (the
   tarball half of THEME-01 and THEME-02 rests on this); a tarball with no `dist/styles.css` is a finding too. An added
   `<style>` element is FOOT-04's.
 - Reason: PRD-T3 asks for one static, unlayered file: an unlayered file held under Bootstrap 5.3's unlayered reboot

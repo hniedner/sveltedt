@@ -52,8 +52,8 @@ updates:
       playwright-security:
         applies-to: security-updates
         patterns: ["@playwright/test"]
-      # A TypeDoc bump can rewrite the generated reference (REF-01 of spec/package.md), so its pull request needs
-      # `node scripts/check-reference.ts --write` and holds no other update back.
+      # A TypeDoc bump can rewrite the generated reference (docs/api/), so its pull request needs `pnpm run api` and
+      # holds no other update back.
       typedoc:
         applies-to: version-updates
         patterns: ["typedoc", "typedoc-plugin-markdown"]

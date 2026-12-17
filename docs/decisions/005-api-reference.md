@@ -52,12 +52,15 @@ checked in under `docs/api/` and the check fails when it differs (Svelte's patte
   pages; half of API Extractor's packages.
 - Options are pinned in the script, with its own tsconfig, because the text depends on the program TypeDoc builds
   (union member order changed with `skipLibCheck`, MEASURED by the plan's adversary read).
-- Exit cost: `docs/api/` and one script; the descriptions stay in the source as TSDoc, which any replacement reads.
+- Exit cost: `docs/api/` and its TypeDoc configuration; the descriptions stay in the source as TSDoc, which any
+  replacement reads.
 - Upkeep: a TypeDoc, TypeScript, Svelte or `@sveltejs/package` bump can rewrite `docs/api/`; its pull request runs
-  `node scripts/check-reference.ts --write` and the diff is reviewed. TypeDoc and its plugin have their own Dependabot
+  `pnpm run api` and the diff is reviewed. TypeDoc and its plugin have their own Dependabot
   group so that such a pull request holds no other update back.
-- PRD-K1's API report is this reference (owner, 2026-12-03: one tool, not API Extractor beside it); its default words
-  ([`words.md`](../api/words.md)) are a page the same script generates beside TypeDoc's (#923). The CSS section
+- PRD-K1's API report is this reference (owner, 2026-12-03: one tool, not API Extractor beside it); the default words
+  page (`words.md`, #923) and `scripts/check-reference.ts` were dropped in the same cut-back: `typedoc.json` and
+  `pnpm run api` write the reference, CI fails when it differs from the committed files, and the default words are read
+  in `src/lib/messages.ts`. The CSS section
   (`css.md`) was dropped in the 2026-12-16 tooling cut-back: the styling guide's token table and public classes say
   the same for adopters.
 - **Reopens when** the rest of the toolchain supports TypeScript 7 and TypeDoc does not, or the plugin has had no

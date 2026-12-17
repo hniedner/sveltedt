@@ -174,7 +174,7 @@ test("consumer: with no tracked consumer/package.json the step is not applicable
   );
 });
 test("consumer: a tracked consumer project runs check-consumer.ts, which needs no LICENSE and cannot build here", () => {
-  // check-package.ts reads LICENSE first and would crash (exit 2) in this repository, so the exit 3 names the script
+  // packing reads LICENSE first and would crash (exit 2) in this repository, so the exit 3 names the script
   const out = expect(
     "consumer",
     repo((root) => {
@@ -186,20 +186,12 @@ test("consumer: a tracked consumer project runs check-consumer.ts, which needs n
   );
   assert.match(out, /svelte-package exited/);
 });
-test("package: with nothing tracked under src/lib the step is not applicable", () => {
-  const r = run(["package", "--root", repo()]);
-  assert.equal(r.code, 0, r.out);
-  assert.match(
-    r.out,
-    /^NOT APPLICABLE package: nothing is tracked under src\/lib$/m,
-  );
-});
 test("all: passes when every step passes, and counts a step that was not applicable apart", () => {
   // The fixture has no site, no component, no test file, no spec, no browser test and no change after origin/main
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 2 step\(s\) passed, 8 not applicable: site, package, size, consumer, test, trace, diff-coverage, browser$/m,
+    /^PASS check-repo: 2 step\(s\) passed, 7 not applicable: site, size, consumer, test, trace, diff-coverage, browser$/m,
   );
 });
 test("all: the supply step runs right after dependencies", () => {
@@ -372,9 +364,9 @@ test("ci.yml and windows.yml: every upload keeps each attempt's results under a 
     assert.equal(w?.overwrite, undefined, `${String(w?.name)} overwrites`);
   }
 });
-// Two statements the fixture's passing steps prove (SUP-04: dependencies, REL-01: supply), one the package step proves
-// (PKG-01: the step is not applicable here, nothing being under src/lib) and one no step proves
-const GATE_SPEC = ["SUP-04", "REL-01", "PKG-01", "TST-01"]
+// Two statements the fixture's passing steps prove (SUP-04: dependencies, REL-01: supply), one the size step proves
+// (SIZE-01: the step is not applicable here, nothing being under src/lib) and one no step proves
+const GATE_SPEC = ["SUP-04", "REL-01", "SIZE-01", "TST-01"]
   .map((id) => `**${id}** It MUST hold.\n\n- Reason: r.\n- Layer: l.\n`)
   .join("\n");
 const gateRepo = (change: (root: string) => void = () => {}) =>
@@ -383,11 +375,11 @@ const gateRepo = (change: (root: string) => void = () => {}) =>
     change(root);
   });
 test("trace: a statement no marker names is tested by a gate step when its step passed earlier in the same run", () => {
-  const out = expect("dependencies supply package trace", gateRepo(), 0);
+  const out = expect("dependencies supply size trace", gateRepo(), 0);
   assert.match(out, /^PASS dependencies:/m);
   assert.match(out, /^PASS supply:/m);
-  assert.match(out, /^NOT APPLICABLE package:/m);
-  assert.match(out, /^ {2}not yet tested \(2\):\n {4}PKG-01\n {4}TST-01$/m);
+  assert.match(out, /^NOT APPLICABLE size:/m);
+  assert.match(out, /^ {2}not yet tested \(2\):\n {4}SIZE-01\n {4}TST-01$/m);
   assert.match(
     out,
     /^PASS trace: .*; 0 of 4 statements tested by a marked test, 2 by a gate step \(dependencies, supply\)$/m,
@@ -507,8 +499,8 @@ test("all: returns the failing step's finding and names the step", () => {
 });
 test("several steps stop at the first that does not pass, and the later ones do not run", () => {
   const bad = pkg((p) => (p.dependencies = { other: "1.0.0" }));
-  const out = expect("package dependencies site", repo(bad), 1);
-  assert.match(out, /^NOT APPLICABLE package:/m);
+  const out = expect("size dependencies site", repo(bad), 1);
+  assert.match(out, /^NOT APPLICABLE size:/m);
   assert.match(out, /stopped at dependencies/);
   assert.doesNotMatch(out, / site:/);
 });
@@ -542,8 +534,8 @@ test("a tracked file deleted without git rm is left out, not read", () => {
   );
 });
 test("several steps run in the order given", () => {
-  const out = expect("package dependencies", repo(), 0);
-  assert.ok(out.indexOf(" package:") < out.indexOf(" dependencies:"), out);
+  const out = expect("size dependencies", repo(), 0);
+  assert.ok(out.indexOf(" size:") < out.indexOf(" dependencies:"), out);
 });
 test("a --root without a folder is a usage error", () => {
   const r = run(["dependencies", "--root"]);

@@ -20,7 +20,7 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 import { transform } from "lightningcss";
 import { build, rolldownVersion, version as viteVersion } from "vite";
 import type { Rolldown } from "vite";
-import { packed } from "./check-package.ts";
+import { packed } from "./pack.ts";
 import { freshReports, result, scriptMain } from "./gate-step.ts";
 import type { Result } from "./gate-step.ts";
 import { CANNOT, FINDING, PASS } from "./pinned.ts";

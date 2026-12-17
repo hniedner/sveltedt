@@ -47,8 +47,8 @@ jobs:
           package-manager-cache: false
       - name: Install the locked development dependencies
         run: pnpm install --frozen-lockfile
-      # check-package builds and packs the package, runs the package checks (PKG, REL-08, publint) on that tarball
-      # and keeps it: the tarball published is the one checked
+      # pack.sh builds and packs the package, checks that tarball (publint, are-the-types-wrong, its file list,
+      # REL-08) and keeps it: the tarball published is the one checked
       - name: Build, pack and check with the tag's version
         id: pack
         env:
@@ -58,8 +58,7 @@ jobs:
           version="${TAG#v}"
           jq --arg v "$version" '.version = $v' package.json > "$RUNNER_TEMP/package.json"
           mv "$RUNNER_TEMP/package.json" package.json
-          mkdir "$RUNNER_TEMP/pack"
-          PACKAGE_KEEP_DIR="$RUNNER_TEMP/pack" node scripts/check-package.ts
+          sh scripts/pack.sh "$RUNNER_TEMP/pack"
           tarball=$(cd "$RUNNER_TEMP/pack" && ls -- *.tgz)
           tar -xOzf "$RUNNER_TEMP/pack/$tarball" package/package.json | jq -e --arg v "$version" '.version == $v'
           {

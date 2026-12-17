@@ -382,7 +382,6 @@ test("trace: { skip: false } and an ordinary test carry no modifier", () => {
 const STEP_SCRIPTS: Record<string, string[]> = {
   dependencies: ["check-repo.ts"],
   supply: ["check-supply.ts", "check-release.ts"],
-  package: ["check-package.ts"],
   size: ["check-size.ts"],
   consumer: ["check-consumer.ts"],
 };

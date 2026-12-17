@@ -21,7 +21,7 @@ const all = [
   .map((m) => m[1])
   .filter((s) => s !== "check-repo");
 const ALL =
-  "dependencies supply site package size consumer test trace diff-coverage browser".split(
+  "dependencies supply site size consumer test trace diff-coverage browser".split(
     " ",
   );
 const { scripts } = JSON.parse(read("package.json")) as {
