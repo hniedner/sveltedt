@@ -25,6 +25,7 @@ type SelectWindow = Window & {
   __calls: {
     onselectrow: unknown[];
     onselectpage: unknown[];
+    onsize: number[];
     onexpand: unknown[];
     oncolumnstate: unknown[];
     submits: number;
@@ -1111,6 +1112,7 @@ test.describe("SEL-18, Enter on a selection box does not submit the form the tab
       // The engine submits this form on Enter in the application's own field: the row's proof that it submits at all
       await page.getByLabel("Note").press("Enter");
       await expect.poll(async () => (await calls(page)).submits).toBe(1);
+      expect((await calls(page)).submits).toBe(1);
     });
 });
 
@@ -1124,7 +1126,10 @@ test("PAGE-44, Enter on the page-size select does not submit the form it sits in
   await select.press("Enter");
   const after = await calls(page);
   expect(after.submits).toBe(0);
+  expect(after.onsize).toEqual([]);
   await expect(select).toHaveValue("10");
+  // Firefox does not submit on Enter in a select, so only Chromium and WebKit can fail the count above
   await page.getByLabel("Note").press("Enter");
   await expect.poll(async () => (await calls(page)).submits).toBe(1);
+  expect((await calls(page)).submits).toBe(1);
 });

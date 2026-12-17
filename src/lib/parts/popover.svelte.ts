@@ -1,15 +1,15 @@
+// An Enter that ends an input method's composition is the method's (FILT-66)
+const inComposition = (event: KeyboardEvent): boolean =>
+  event.isComposing || event.keyCode === 229;
+
 /**
- * Enter on a checkbox, a field or a select does not submit a form the table sits in, as Enter in a text filter's field does not
- * (FILT-65, SEL-18, PAGE-44): the dialogs' fields, the selection boxes and the page-size select use it. An Enter that ends a composition is the input
- * method's (FILT-66).
+ * Enter on a checkbox, a field or a select does not submit a form the table sits in, as Enter in a text filter's
+ * field does not (FILT-65, SEL-18, PAGE-44): the dialogs' fields, the selection boxes and the page-size select use it.
  */
 export function keepFormOnEnter(event: KeyboardEvent): void {
-  if (event.key !== "Enter" || event.isComposing || event.keyCode === 229)
-    return;
-  if (
-    event.target instanceof HTMLInputElement ||
-    event.target instanceof HTMLSelectElement
-  )
+  if (event.key !== "Enter" || inComposition(event)) return;
+  const { target } = event;
+  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement)
     event.preventDefault();
 }
 

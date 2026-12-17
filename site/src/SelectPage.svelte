@@ -40,12 +40,14 @@
     onselectpage: boolean[];
     onexpand: (string | number)[][];
     oncolumnstate: DataTableColumnState[];
+    onsize: number[];
     submits: number;
   } = {
     onselectrow: [],
     onselectpage: [],
     onexpand: [],
     oncolumnstate: [],
+    onsize: [],
     submits: 0,
   };
   Object.assign(window, {
@@ -154,7 +156,11 @@
       }}
     >
       <label>Note <input name="note" /></label>
-      <PageSize limit={10} sizes={[10, 25]} onsize={() => undefined} />
+      <PageSize
+        limit={10}
+        sizes={[10, 25]}
+        onsize={(size) => calls.onsize.push(size)}
+      />
       {@render items()}
       <button>Save</button>
     </form>

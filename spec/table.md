@@ -3195,7 +3195,8 @@ each change of the fault, in the browser only (as RND-17, for the pager).
 - Reason: Chromium and WebKit submit a form on Enter in a closed select (MEASURED 2026-12-16, Firefox does not), as every
   engine does in a checkbox (FILT-65); a keyboard user who presses Enter on the select would send the form or leave
   the page. The select is changed by the arrow keys, which Enter does not replace.
-- Layer: real browser (Chromium, Firefox, WebKit): only an engine submits a form on Enter.
+- Layer: real browser (Chromium, Firefox, WebKit): only an engine submits a form on Enter; Firefox does not on a
+  select, so there only the proof that the form submits at all and the page size's staying can fail.
 - Traces: PRD-B2.
 
 **PAGE-43** For invalid input `PageSize` MUST render one alert holding the fixed text `invalidInput` ("Rows per page
