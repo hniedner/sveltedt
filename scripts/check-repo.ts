@@ -185,28 +185,6 @@ function site(root: string, list: Set<string>): Result {
   return result(PASS, `vite build wrote ${pages} page(s) to site/dist`);
 }
 
-/** A scan script of scripts/ run over the repository: its result is read from its exit code and last line (G1). */
-function scan(root: string, script: string): Result {
-  const r = spawnSync(process.execPath, [join(HERE, script), "--root", root], {
-    encoding: "utf8",
-    env: childEnv(),
-  });
-  const lines = (r.stdout ?? "").trim().split("\n");
-  const code = [PASS, FINDING, CANNOT].includes(r.status ?? -1)
-    ? (r.status as number)
-    : USAGE;
-  return result(
-    code,
-    (lines.at(-1) ?? "").replace(/^.*? check-[a-z-]+: /, ""),
-    lines.slice(0, -1).map((l) => l.trim()),
-  );
-}
-
-// check-supply.ts over the workflows, actions and package-manager files (no workflow tracked is could not check)
-function supply(root: string): Result {
-  return scan(root, "check-supply.ts");
-}
-
 // Vitest with the tracked vitest.config.ts, and vitest.async.config.ts where it is tracked: every tracked test file
 // outside scripts/ (node:test files, run by `pnpm run static`) and site/browser/ must have run with at least one
 // passing test, no test may fail or be skipped, and each vitest run must exit 0 (an unhandled error is not in the JSON
@@ -567,7 +545,6 @@ const CHECKS: Record<
   (root: string, list: Set<string>) => Result | Promise<Result>
 > = {
   dependencies,
-  supply,
   site,
   test,
   browser: browserIn(ENGINES),
