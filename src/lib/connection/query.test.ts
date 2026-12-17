@@ -884,29 +884,36 @@ describe("CONN-53", () => {
 
 // @spec("CONN-54")
 describe("CONN-54", () => {
-  const rows: [string, unknown, string][] = [
+  // The table's alert tells the two apart by its text: the invalid-input alert where the refused field is one of the
+  // table's props (sort, search, filters), the failed notice where it is not (the limit)
+  const INVALID = "This table cannot be shown.";
+  const FAILED = "The data could not be loaded.";
+  const rows: [string, unknown, string, string][] = [
     [
       "a direction other than asc and desc",
       { sort: [{ id: "name", direction: "asc,(select 1)" }], limit: 10 },
       "sort",
+      INVALID,
     ],
     [
       "a search that is an object",
       { search: { $ne: "" }, limit: 10 },
       "search",
+      INVALID,
     ],
-    ["a sort that is not a list", { sort: "name", limit: 10 }, "sort"],
+    ["a sort that is not a list", { sort: "name", limit: 10 }, "sort", INVALID],
     [
       "a filter given as null",
       { filters: { name: null }, limit: 10 },
       "filters",
+      INVALID,
     ],
-    ["a limit of 0", { limit: 0 }, "limit"],
-    ["null", null, "limit"],
+    ["a limit of 0", { limit: 0 }, "limit", FAILED],
+    ["null", null, "limit", FAILED],
   ];
   it.each(rows)(
     "refuses an initial query with %s: nothing sent, failed, onerror once at mount, and again on reload()",
-    (_row, query, field) => {
+    (_row, query, field, alert) => {
       const probe = mount({ query: query as DataTableQuery });
       expect(probe.errorsAtConnect()).toBe(0);
       expect(probe.onerror).toHaveBeenCalledTimes(1);
@@ -915,7 +922,13 @@ describe("CONN-54", () => {
       );
       expect(probe.send).not.toHaveBeenCalled();
       expect(probe.connection.table.status).toBe("failed");
-      expect(document.querySelector('[role="alert"]')).not.toBeNull();
+      expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+        alert,
+      );
+      // Read as given, its defaults filled; `null` is held as the empty query, its limit missing
+      expect(probe.connection.query).toEqual(
+        full((query ?? {}) as DataTableQuery),
+      );
       probe.connection.reload();
       expect(probe.onerror).toHaveBeenCalledTimes(2);
       expect(probe.send).not.toHaveBeenCalled();
@@ -1010,17 +1023,27 @@ describe("CONN-54", () => {
     expect(sent(probe)[0]).not.toHaveProperty(["order[0][column]"]);
     expect(probe.onerror).toHaveBeenCalledTimes(1);
   });
-  it("clears a refused filter on a reset, which sends the initial sort", () => {
+  it("clears a refused filter on a reset, which sends the valid initial sort", () => {
+    const nameAsc: DataTableSortEntry = { id: "name", direction: "asc" };
     const probe = mount({
       query: {
+        sort: [nameAsc],
         filters: { name: null },
         limit: 10,
       } as unknown as DataTableQuery,
     });
     expect(probe.onerror).toHaveBeenCalledTimes(1);
     probe.connection.table.onreset();
-    expect(probe.connection.query).toEqual(full({ limit: 10 }));
-    expect(sent(probe)).toEqual([expect.objectContaining({ draw: "1" })]);
+    expect(probe.connection.query).toEqual(
+      full({ sort: [nameAsc], limit: 10 }),
+    );
+    expect(sent(probe)).toEqual([
+      expect.objectContaining({
+        draw: "1",
+        "order[0][column]": "0",
+        "order[0][dir]": "asc",
+      }),
+    ]);
     expect(probe.onerror).toHaveBeenCalledTimes(1);
   });
   it("starts failed with a given first page whose query breaks its type, and reports it at mount", () => {
@@ -1041,7 +1064,9 @@ describe("CONN-54", () => {
     expect(probe.errorsAtConnect()).toBe(0);
     expect(probe.onerror).toHaveBeenCalledTimes(1);
     expect(probe.send).not.toHaveBeenCalled();
-    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      INVALID,
+    );
     expect(document.body.textContent).not.toContain("Row 0");
     probe.connection.reload();
     expect(probe.onerror).toHaveBeenCalledTimes(2);
@@ -1065,7 +1090,7 @@ describe("CONN-54", () => {
     onTestFinished(() => target.remove());
     plant(target, body);
     const kept = target.querySelector('[role="alert"]');
-    expect(kept).not.toBeNull();
+    expect(kept?.textContent).toContain(INVALID);
     expect(target.textContent).not.toContain("Row 0");
     const browser = options();
     const app = hydrate(Probe, {
