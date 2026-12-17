@@ -26,12 +26,8 @@ to 4179 free (stop `pnpm site:serve` first; 4174 to 4179 are the consumer projec
 installs the consumer apps' packages from the npm registry or a warm pnpm store. The
 checks read tracked files: a new file counts once it is added with `git add`.
 
-`pnpm gate` runs four parts, in this order:
+`pnpm gate` runs three parts, in this order:
 
-- `node scripts/release-version.ts --since $(git merge-base origin/main HEAD)`: the release summary and the release
-  list (spec/release.md REL-09, REL-10) over your branch's commits, the range CI's pull-request run checks; it needs an
-  `origin/main` ref (`git fetch origin main`). The `$(...)` needs a POSIX shell: on Windows, pnpm runs scripts through
-  `cmd`, so run the four parts by hand there.
 - `pnpm run static`: Prettier, ESLint (with the Vitest, Svelte and browser-floor rules in `eslint.config.mjs`; inline
   configuration is ignored), stylelint over the package stylesheet (`stylelint.config.mjs`: the theming rules THEME-01,
   04, 12, 46 and 57 and EXP-07) and `@eslint/css`'s Baseline rule over it (`eslint.css.config.mjs`, the PRD-E1 floor),
@@ -47,8 +43,7 @@ checks read tracked files: a new file counts once it is added with `git add`.
   - **dependencies:** what ships is `esm-env` (the range Svelte declares) and the `svelte` peer; development versions
     are exact (PRD-S5).
   - **supply:** the workflows, the Dependabot configuration and the package-manager settings keep the supply-chain
-    rules SUP-01, SUP-03 and SUP-06 to SUP-10, and the release workflows REL-01, REL-03, REL-05 to REL-07 and REL-12
-    (`spec/release.md`).
+    rules SUP-01, SUP-03 and SUP-06 to SUP-10 (`spec/release.md`); the release statements are held by review.
   - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
     so run `pnpm site:build` before running them on their own.
   - **package** (`sh scripts/pack.sh <dir>`, in CI's static job, not a check-repo step): builds and packs the package,
@@ -82,8 +77,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
     servers out, so one spec in one engine needs only the site:
     `pnpm site:build && pnpm exec playwright test site/browser/sort.spec.ts --project=chromium`. CI fails instead.
 
-CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
-their headers, actionlint and zizmor, and the `budget` job: PRD-P2's time budgets in Chromium
+CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, a check that no
+workflow names an npm token, actionlint and zizmor, and the `budget` job: PRD-P2's time budgets in Chromium
 (`node scripts/check-repo.ts site budget`), which hold only on CI's runner, so a local run of it informs and proves
 nothing; its `gate` check is required on `main`. Mutation testing runs by hand, before 1.0.0 and when worthwhile
 (gates.md G8). Before a pull request, and before each later push that changes code, tests,
@@ -94,15 +89,12 @@ build.
 
 ## Git hooks and commit headers
 
-Optional: `git config core.hooksPath .githooks` runs gitleaks and Prettier on each commit's staged files, and
-commitlint and gitleaks on its message (they need gitleaks on `PATH`). CI checks the same, so a clone without hooks
-loses only time.
+Optional: `git config core.hooksPath .githooks` runs gitleaks and Prettier on each commit's staged files, and gitleaks
+on its message (it needs gitleaks on `PATH`). CI checks the same, so a clone without hooks loses only time.
 
-A commit header is conventional: `<type>(<scope>): <subject>`, at most 100 characters, with the types of
-`@commitlint/config-conventional` (`build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`,
-`style`, `test`); `!` before the colon marks a breaking change. The release version and the list of changes in
-the release notes come from these headers. Merge, revert and `fixup!` headers are left alone; squash fixups before
-the pull request.
+Commit headers use the conventional form, `<type>(<scope>): <subject>` (`build`, `chore`, `ci`, `docs`, `feat`, `fix`,
+`perf`, `refactor`, `revert`, `style`, `test`), as Dependabot's do. Nothing reads them: the version and the release
+notes come from changesets (below).
 
 ## How a change is made
 
@@ -137,44 +129,22 @@ are in the [styling guide](docs/styling.md#classes). "A change to a token's fall
 release notes." "Deprecation: in a minor, with a documented replacement and a development-only warning; removal only in
 the next major."
 
-**The release summary.** Every release's notes open with `docs/release-summary.md`, followed by the list of its
-commits. The release pull request rewrites that file, or CI's `static` job fails. A pull request with a breaking change
-or a vulnerability fix writes its sentence into Upgrade impact or Security itself (the review checks it); before the
-release pull request, a breaking commit that leaves Upgrade impact unchanged also fails the `static` job. The file
-holds exactly five sections:
+**Changesets.** A pull request that changes what adopters get (the package's code, types, styles or words) adds a
+changeset: `pnpm changeset`, the bump and the sentences an adopter reads (`.changeset/README.md`). A breaking change
+(the list above) says "Breaking:" and what an application changes; a fixed vulnerability names its `GHSA-` or `CVE-`
+id. The review asks for it; nothing in CI does. The release pull request runs `pnpm changeset version`, which sets
+`package.json`'s version, writes that version's section of `CHANGELOG.md` from the changesets and deletes them; that
+section is the release's notes. When a release needs a lead paragraph, the release pull request adds it as one more
+changeset (`pnpm changeset --empty`, then write the text).
 
-- `## What changed for adopters`: the props, snippets, events, messages, stylesheet tokens and connection-helper
-  changes an adopter sees, in words, not commit headers.
-- `## Upgrade impact`: breaking or not, and the steps an adopter takes. When a released commit is breaking, it says
-  "breaking" in a sentence that does not deny it ("not breaking", "non-breaking").
-- `## Security`: each fixed vulnerability with its `GHSA-` or `CVE-` id, or `None`.
-- `## Screen readers`: a sentence that says which Windows run the versions come from, then one line per reader and
-  browser pair, in this order and shape. The check holds the shape, not that the values are that run's. A made-up
-  example, while the task script marks N15 not run:
+**The release pull request's description** holds the release's evidence, which the owner reads before the merge:
 
-  ```markdown
-  - NVDA with Firefox: run, NVDA 2026.3, Firefox 159.0, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/<id>; rows not run: N15 (#753).
-  - NVDA with Chrome: run, NVDA 2026.3, Chrome 158.0.8127.108, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/<id>; rows not run: N15 (#753).
-  - NVDA with Edge: run, NVDA 2026.3, Edge 158.0.4370.61, Windows 10.0.26100, image win25-vs2026 20261129.326.1, https://github.com/hniedner/sveltedt/actions/runs/<id>; rows not run: N15 (#753).
-  - VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).
-  ```
-
-  Take the run: the latest Windows run whose `nvda` jobs all passed (the weekly run, or one started by hand: Actions,
-  Windows, "Run workflow"). Replace `<id>` with that run's id. Copy from
-  each `nvda` job's log, which prints every test's record: `nvda` is `<Guidepup build>-<NVDA version>`, and the line
-  takes the NVDA version after the hyphen; `browser`, `windows` and `image` as they are. `rows not run` names every row
-  the [task script](docs/screen-reader-tasks.md) marks `not run: #N`, with its issue, in the table's order, and is left
-  out when none is. A pair whose job failed is `not run, the job failed in <run link>`. Until the last milestone before
-  1.0.0, NVDA with Firefox is `not run, deferred to the last milestone before 1.0.0 (PRD-A5)` unless a workflow dispatch
-  with `firefox` ran it.
-
-- `## Accessibility reviews`: a sentence that says where the axe items come from, then the two manual reviews of PRD
-  section 4.3, done by the release pull request's author and read by the owner there; a `fail` stops the release. The
-  check holds the shape, not the review. For WCAG 1.3.3, read the default-word maps of `src/lib/messages.ts` (or their
-  change since the last release) for a word that relies on shape, size, position, orientation or sound. For the axe
-  items, which the browser specs write to `axe-incomplete-<n>.json` in each test's output folder, list each distinct
-  rule, element and reason of the pull request's finished CI run (latest attempt `<a>`; `repeat/` holds copies), judge
-  each in the page, and record how many lines the list has as `<n> elements`:
+- the accessibility reviews of PRD section 4.3, done by the pull request's author; a `fail` stops the release. For
+  WCAG 1.3.3, read the default-word maps of `src/lib/messages.ts` (or their change since the last release) for a word
+  that relies on shape, size, position, orientation or sound. For the axe items, which the browser specs write to
+  `axe-incomplete-<n>.json` in each test's output folder, list each distinct rule, element and reason of the pull
+  request's finished CI run (latest attempt `<a>`; `repeat/` holds copies), judge each in the page, and record how
+  many lines the list has as `<n> elements`:
 
   ```sh
   d=$(mktemp -d)
@@ -189,18 +159,16 @@ holds exactly five sections:
   - axe incomplete items: reviewed, 40 elements, https://github.com/hniedner/sveltedt/actions/runs/<id>, pass, each partly covered element's text meets 4.5:1 against what is behind it.
   ```
 
-**The release list.** Shipped changes accumulate on `main` while the `version` of `site/src/release.ts` (the "New in
-this release" page of the release preview) stays at the newest stable tag's (a declined release's counts). The release
-pull request sets it to the version the release will get, and its merge releases; any other version fails the `static`
-job with the list's, the tag's and the next version. A feature pull request writes its draft entry for the list in its
-description, and the release pull request copies it. `main` stays releasable after every merge: a feature that needs
-several pull requests lives on a short `feat/<issue>` branch with one pull request to `main`, or each part is complete
-on its own.
+- the screen-reader runs, when the Windows workflow's `nvda` jobs ran for the release: the run's link and, per reader
+  and browser, the versions from each job's log (they must pass before 1.0.0, PRD-A5).
 
-It describes everything since the last published release: after a declined release, extend the text rather than
-replace it. Write one line per paragraph or list item (a release body shows each line break), use absolute links,
-and leave version numbers out where the text can do without (a declined release moves the version on). CI checks
-that the file changed and has its shape, not that it is true: the pull request's review reads it.
+**The release list.** The `version` of `site/src/release.ts` (the "New in this release" page of the release preview)
+is the version being released: the release pull request sets it to the version `pnpm changeset version` wrote and
+rewrites the features, with the example views that show them. No CI step compares it with `package.json`'s version;
+the release preview refuses a mismatch (step 3 below). A feature pull request writes its draft entry for the
+list in its description, and the release pull request copies it. `main` stays releasable after every merge: a feature
+that needs several pull requests lives on a short `feat/<issue>` branch with one pull request to `main`, or each part
+is complete on its own.
 
 **The README's image.** `docs/images/table.png` is taken from the test site, and npm and GitHub both show the copy on
 `main`. A pull request that changes how the table looks redoes it: `pnpm site:build`, then
@@ -211,13 +179,11 @@ changed.
 pull request that changes how a gallery example or the table looks redoes them: `pnpm site:build`, then
 `node scripts/gallery-previews.ts`, and commit the images.
 
-1. After `gate` passes on a push to `main`, CI's `release` job (`.github/workflows/tag.yml`) works out the version
-   and, when the release list is at it (a merged release pull request), creates the tag `v<version>` and a draft GitHub
-   release with the notes, and starts the Release workflow on the tag. It pushes no commit. Until a first stable
-   version has a published release it does nothing: the owner starts the rehearsal and the first release by hand
-   (Actions, Tag, "Run workflow" on `main`, kind `rehearsal` or `release`). While a release run is open or an earlier
-   draft release exists, it releases nothing; once that release is published, a push to `main` with the list still
-   at the next version releases the rest (or start the Tag workflow by hand).
+1. After `gate` passes on a push to `main`, CI's `release` job (`.github/workflows/ci.yml`) reads `package.json`'s
+   version; when it has no tag yet (a merged release pull request), it creates the tag `v<version>` and a draft GitHub
+   release whose notes are that version's `CHANGELOG.md` section, and starts the Release workflow on the tag. It pushes
+   no commit. While a release run is open or a draft release exists, it releases nothing; once that is settled, re-run
+   the job on `main`'s latest run.
 2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; then its publish
    job waits in the `npm` environment for the owner's approval. It does not wait for NVDA: the Windows workflow runs
    the NVDA jobs weekly and by hand, and they must pass before 1.0.0 (PRD-A5).

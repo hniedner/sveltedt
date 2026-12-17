@@ -2,7 +2,7 @@ name: Release
 
 # Publishes the version of a tag v<version> to npm by trusted publishing (no token is stored) after the owner's approval
 # in the `npm` environment, then makes its draft GitHub release public (spec/release.md REL-04 to REL-07), then deploys
-# the gallery of a stable version to GitHub Pages (REL-12). tag.yml starts it by a dispatch on the tag it created;
+# the gallery of a stable version to GitHub Pages (REL-12). ci.yml's release job starts it by a dispatch on the tag it created;
 # npm's trusted publisher names this file. Before approving, the owner has accepted the release preview (PRD-S7); a
 # declined release is rejected in the environment, never left waiting.
 on:
@@ -56,8 +56,9 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          jq --arg v "$version" '.version = $v' package.json > "$RUNNER_TEMP/package.json"
-          mv "$RUNNER_TEMP/package.json" package.json
+          # The release pull request set the version (changeset version); the tag must name it
+          jq -e --arg v "$version" '.version == $v' package.json > /dev/null ||
+            { echo "package.json's version is not ${version}, the tag's."; exit 1; }
           sh scripts/pack.sh "$RUNNER_TEMP/pack"
           tarball=$(cd "$RUNNER_TEMP/pack" && ls -- *.tgz)
           tar -xOzf "$RUNNER_TEMP/pack/$tarball" package/package.json | jq -e --arg v "$version" '.version == $v'
@@ -104,7 +105,7 @@ jobs:
             echo "Trusted publishing needs version 11.5.1 or later, not $npm_version."
             exit 1
           fi
-          # A prerelease never moves `latest`: it goes under the dist-tag of its identifier (0.1.0-rehearsal.0: rehearsal)
+          # A prerelease never moves `latest`: it goes under the dist-tag of its identifier (0.2.0-next.0: next)
           flags=()
           if [[ "$VERSION" == *-* ]]; then
             id="${VERSION#*-}"

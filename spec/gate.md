@@ -89,14 +89,13 @@ comment that names the real-browser statement proving its style.
 - Layer: review.
 - Traces: PRD-G2.
 
-**GATE-09** `pnpm gate` MUST run the release-summary and release-list check (REL-09, REL-10) over the commits since
-HEAD's merge base with `origin/main`, then `pnpm run static`, `pnpm run consumer` and then
-`node scripts/check-repo.ts all`; `static` MUST
+**GATE-09** `pnpm gate` MUST run `pnpm run static`, `pnpm run consumer` and then `node scripts/check-repo.ts all`;
+`static` MUST
 run Prettier, ESLint, the suppression scan, tsc over `scripts/`, svelte-check, jscpd and the gate's own tests, and
 `all` MUST run, in this order, `dependencies`, `supply`, `site`, `test` and `browser`,
-whose engines are also steps of their own: `chromium`, `firefox` and `webkit`. `pnpm gate:push` MUST run the same
-release check, `pnpm run static` and then every step of `all` but `browser`, in the same order: the gate before a
-push, whose browser specs CI runs.
+whose engines are also steps of their own: `chromium`, `firefox` and `webkit`. `pnpm gate:push` MUST run
+`pnpm run static` and then every step of `all` but `browser`, in the same order: the gate before a push, whose
+browser specs CI runs.
 - Examples: each command of `static` is in `package.json`; a run of `all` over a fixture repository prints the steps
   in that order.
 - Reason: one command a contributor can run is the whole gate (PRD-G3).
@@ -104,13 +103,13 @@ push, whose browser specs CI runs.
 - Traces: PRD-G3.
 
 **GATE-10** CI MUST run on every pull request and on every push to `main`; its `static` job MUST run the secret scan
-of the commits and their messages, commitlint over their headers, `pnpm run static`, and every step of `all` but
+of the commits and their messages, the no-npm-token line (REL-06), `pnpm run static`, and every step of `all` but
 `browser`, those steps in `all`'s order; a job each MUST run the browser steps in Chromium, Firefox
 and WebKit (CI adds Google Chrome and WebKit on macOS) and the time
 budgets' step (`budget`, TIME-01 and TIME-02 of `spec/table.md`), and the `gate` job MUST need every job that runs a
 gate step.
 - Examples (read from `.github/workflows/ci.yml`): the `on` keys `pull_request` and `push` to `main`; the static job's
-  `gitleaks git`, `gitleaks stdin` and `commitlint` steps; the rows of `scripts/check-repo.test.ts` that compare the
+  `gitleaks git`, `gitleaks stdin` and no-npm-token `git grep` steps; the rows of `scripts/check-repo.test.ts` that compare the
   job's `check-repo` command with `all`, the browser job's engines and the `gate` job's needs.
 - Reason: the gate record that counts is the one GitHub writes (PRD-G3).
 - Layer: static check.

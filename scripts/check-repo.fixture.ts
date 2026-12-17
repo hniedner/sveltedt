@@ -67,7 +67,7 @@ export const PACKAGE: Pkg = {
 export const realFile = (path: string): string =>
   readFileSync(join(here, "..", path), "utf8");
 const REAL_CI = realFile(".github/workflows/ci.yml");
-/** ci.yml's `release` job, the last job of the real file: the caller of tag.yml (REL-01). */
+/** ci.yml's `release` job, the last job of the real file: it tags a release and starts its run (REL-01). */
 const RELEASE_JOB = REAL_CI.slice(REAL_CI.indexOf("\n  release:\n") + 1);
 
 const CLEAN_WORKFLOW = `name: CI
@@ -80,9 +80,6 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - run: node scripts/release-version.ts --since "$GATE_BASE"
-        env:
-          GATE_BASE: \${{ github.event.pull_request.base.sha || github.event.before }}
   dependency-review:
     runs-on: ubuntu-latest
     steps:
@@ -118,9 +115,7 @@ export function repo(change: (root: string) => void = () => {}): string {
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
     // Dependabot: npm for the root and GitHub Actions, each with a group for version updates (SUP-07)
     ".github/dependabot.yml": DEPENDABOT,
-    // The release workflows and the Node version, as the repository's (REL-01 to REL-07 and REL-12; REL-09's step is
-    // in ci.yml)
-    ".github/workflows/tag.yml": realFile(".github/workflows/tag.yml"),
+    // The release workflow and the Node version, as the repository's
     ".github/workflows/release.yml": realFile(".github/workflows/release.yml"),
     ".node-version": realFile(".node-version"),
     // The package manager's settings: no install script runs (SUP-06)

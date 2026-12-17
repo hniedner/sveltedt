@@ -159,6 +159,11 @@
   and its test removed."): PRD-G2, PRD-G3 and release criterion 3 say so.
   Amended on 2026-12-17, carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the
   reviewer: PRD-W3's and PRD-W11's reserved shapes are held by review; the synthetic-shape check is gone.
+  Amended by the owner on 2026-12-17 (Changesets, "Yes, Changesets (Recommended)": "Notes = the CHANGELOG section
+  written from per-PR changesets (lead changeset when useful); release starts when package.json's version is untagged;
+  evidence in the release PR description. S7 amended with your words."): PRD-S7's release start and release notes, and
+  PRD-K3's and PRD-D5's mentions of the notes, say so; with the release script's checks gone, S7 (3)'s publish step
+  and registry commands (the rule of 2026-12-06) are held by review, and its no-token rule by one CI line.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1033,9 +1038,9 @@ repo exactly, the workflow file name recorded exactly (both case-sensitive).
 (3) The owner configures the trusted publisher on npmjs.com with "Allow npm dist-tag" left off (its default, READ): the
 workflow runs only `npm publish`, with `--tag rehearsal` for the rehearsal, and a publish without `--tag` sets `latest`
 itself (READ, docs.npmjs.com npm-dist-tag), which moves it off the placeholder. For the same reason the workflow passes
-`--tag` for every prerelease version, and a static check holds the publish step to its reviewed text (which passes
-`--tag` for a prerelease), and fails any other line of a workflow step or of the manifest's scripts that names npm, pnpm
-or yarn with a registry command. The npm docs do not say whether `--tag` at publish needs the dist-tag option (INFERRED
+`--tag` for every prerelease version, and the review of each workflow change holds the publish step to its reviewed
+text (which passes `--tag` for a prerelease) and refuses any other line of a workflow step or of the manifest's scripts
+that names npm, pnpm or yarn with a registry command. The npm docs do not say whether `--tag` at publish needs the dist-tag option (INFERRED
 that it does not). If the rehearsal publish is refused for lack of it, or because a value of the configuration does not
 match, the configuration is deleted and recreated with the option on or the value corrected (npm CLI 11.21.0+ for the
 option, READ), the 2-day window starts again (INFERRED: a refused publish does not bind the configuration), and the
@@ -1056,25 +1061,27 @@ section 6) do not apply to it.
 no token exists. From then on every release, except a break-glass, is published only by the release workflow, with
 provenance (automatic for a public repo and package).
 
-**Releases start from a release pull request (owner, 2026-12-11, amending the rule of 2026-11-17):** shipped changes
-accumulate on `main`, which stays releasable after every merge. A release starts when, after CI has passed on a push to
-`main`, the version of the site's release list equals the next version worked out from the conventional commit messages
-and no tag of it exists; a release pull request sets that version and writes the release summary. The release workflow
-then creates the version tag `v<version>` and the GitHub release with the release notes below; it pushes no commit to
-`main`. The publish happens in a workflow run on that version tag, never in a run on `main`, and publishes the build of
+**Releases start from a release pull request (owner, 2026-12-11, amending the rule of 2026-11-17; Changesets, owner,
+2026-12-17):** shipped changes accumulate on `main`, which stays releasable after every merge. A release starts when,
+after CI has passed on a push to `main`, `package.json`'s version has no tag yet; a release pull request sets that
+version with Changesets (`changeset version`), which writes its `CHANGELOG.md` section from the pull requests'
+changesets. The release workflow then creates the version tag `v<version>` and the GitHub release with the release
+notes below; it pushes no commit to `main`. The publish happens in a workflow run on that version tag, never in a run on `main`, and publishes the build of
 that tag. Its publish job runs in
 the `npm` environment, which admits only `v*` tags and has the owner as required reviewer, and waits for the owner's
 approval: a release whose preview the owner reviews (below) only after his acceptance. Versions stay at 0.x until the
 owner decides on 1.0. The tool that
 computes the version is chosen by a library-first evaluation that includes the owner's existing release workflow;
 whichever it is, it runs only `npm publish` (with `--tag` for a prerelease) and moves no dist-tag. The workflow files
-reference no npm token (static check); the npm setting is recorded in the release record.
+reference no npm token (a one-line CI check); the npm setting is recorded in the release record.
 
-**Release notes (owner, 2026-11-25):** every release's notes open with a written summary: what changed for adopters,
-the upgrade impact (breaking or not, and the steps an adopter takes), and the fixed vulnerabilities with their advisory
-or CVE ids, or "none". The upgrade impact and the security sentences are written in the pull request that causes them,
-the rest in the release pull request. The list generated from the release's commits follows it. A release without a
-summary written for it is not tagged: the release workflow stops before it creates the tag.
+**Release notes (owner, 2026-11-25; Changesets, owner, 2026-12-17):** every release's notes are its `CHANGELOG.md`
+section, written from the changesets of its pull requests: what changed for adopters, the upgrade impact (breaking or
+not, and the steps an adopter takes) and the fixed vulnerabilities with their advisory or CVE ids, each written in the
+pull request that causes it; a lead changeset opens the section when one is useful. The release's evidence (the
+accessibility reviews of section 4.3, and the screen-reader runs when there are any) is in the release pull request's
+description, which the owner reads before the merge. A release whose version has no `CHANGELOG.md` section is not
+tagged: the release workflow stops before it creates the tag.
 
 **Break-glass:** if the workflow cannot publish and a security fix cannot wait, the owner publishes by hand with
 two-factor authentication (the setting "only affects traditional token authentication", and under it maintainers publish
@@ -1548,8 +1555,8 @@ attributes are documented as stable selectors instead of state classes: `aria-so
 (guaranteed by this row; PRD-B9). Every other `sdt-*` class is internal, and the docs say so. A change to a token's
 fallback value is a minor, named in the release notes. A consumer that passes its own words is untouched by a
 default-word change. Deprecation: in a minor, with a documented replacement and a development-only warning; removal
-only in the next major. Release notes: a written summary with the upgrade impact, then the list generated from commits
-(PRD-S7); a separate upgrade note per major.
+only in the next major. Release notes: the changesets' sentences, the upgrade impact among them (PRD-S7); a separate
+upgrade note per major.
 
 - **Reason:** Consumers' tests find controls by role and name. A small listed set of classes is documented API and
   everything else internal, with custom properties as the stable surface (Svelte Flow, DataTables, MUI X; AG Grid warns
@@ -1657,8 +1664,8 @@ Examples are the test site's pages, quoted from its source.
 
 #### PRD-D5
 
-`SECURITY.md` (private vulnerability reporting, the support promise), the release notes of each GitHub release
-(PRD-S7) as the changelog, upgrade notes.
+`SECURITY.md` (private vulnerability reporting, the support promise), `CHANGELOG.md`, whose section of each version is
+that GitHub release's notes (PRD-S7), upgrade notes.
 
 - **Reason:** Public-repo duties.
 - **Priority:** must

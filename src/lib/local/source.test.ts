@@ -605,10 +605,12 @@ describe("LOCAL-38", () => {
     expect(line()).toBe(
       "Showing 1 to 6 of 6 rows (filtered from 15 total rows)",
     );
-    // `rows` runs again and returns the list it returned last
+    // A new list with the same rows is answered (its rows read again); `rows` run again with that same list reads none
     const kept = [...list];
+    const beforeKept = reads;
     probe.setRows(kept);
     await tick();
+    expect(reads).toBeGreaterThan(beforeKept);
     const before = reads;
     probe.touch();
     await tick();
@@ -787,19 +789,22 @@ describe("LOCAL-43", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   };
   it("shows the loading state, then the first page once the rows arrive", async () => {
+    // Fake timers: the settle delay below is advanced, not waited for in real time
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { onerror, settle } = mountFetch();
     await tick();
     loadingShown();
     settle.resolve(R());
-    await vi.waitFor(() => {
-      expect(ids()).toEqual(range(0, 9));
-    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ids()).toEqual(range(0, 9));
     expect(screen.getByRole("navigation")).toBeTruthy();
     expect(line()).toBe("Showing 1 to 10 of 25 rows");
     // Spoken after A11Y-05's settle delay that follows the load's end
-    await vi.waitFor(() => {
-      expect(live()).toBe("Showing 1 to 10 of 25 rows");
-    });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(live()).toBe("Showing 1 to 10 of 25 rows");
     expect(screen.queryByText("Loading data…")).toBeNull();
     expect(onerror).not.toHaveBeenCalled();
   });
@@ -869,6 +874,19 @@ describe("LOCAL-61", () => {
     const { probe } = mountLen({ tableColumns: given });
     given[0] = { id: "len", value: () => "zzz" };
     given.push({ id: "other", value: () => "zzz" });
+    probe.setRows(R2());
+    await tick();
+    await search("cm");
+    expect(shown()).toEqual(["a", "b"]);
+    await search("zzz");
+    expect(shown()).toEqual([]);
+  });
+  // Each item is read once too: an item's `value` replaced in place, then a new rows list, searches as created.
+  // Planted break: the wrapper copies the list but keeps each item, so the new query function reads the new `value`
+  it("reads each item of `tableColumns` once, at creation, whatever is set on it later", async () => {
+    const item = { ...tableColumns[0] };
+    const { probe } = mountLen({ tableColumns: [item] });
+    item.value = () => "zzz";
     probe.setRows(R2());
     await tick();
     await search("cm");
@@ -956,6 +974,38 @@ describe("LOCAL-62", () => {
     edit(F.id, { text: "r2" });
     await nextPage();
     expect(ids()).toEqual(["r19"]);
+  });
+  // Read from the source itself: the probe's table gives Id a text filter, so it would show a categorical state's alert
+  it("keeps the selected list of a filter table.onfilters receives: a push into it changes neither the answer nor query.filters", async () => {
+    const S = ["r1", "r2"];
+    const { probe } = mount();
+    const answered = () => probe.source().table.rows.map((row) => row.id);
+    probe
+      .source()
+      .table.onfilters({ id: { kind: "categorical", selected: S } });
+    await tick();
+    expect(answered()).toEqual(["r1", "r2"]);
+    S.push("r3");
+    // A new list is answered with the held query (LOCAL-38), which must still select r1 and r2 only
+    probe.setRows(R());
+    await tick();
+    expect(answered()).toEqual(["r1", "r2"]);
+    expect(probe.source().query.filters).toEqual({
+      id: { kind: "categorical", selected: ["r1", "r2"] },
+    });
+  });
+  // The sort shown at creation edited in place, in the script; then a real change (the sort cleared), so the reset
+  // must bring back the creation sort, not the edited one
+  it("restores the creation sort on table.onreset after the sort shown at creation is changed in place", async () => {
+    const { probe } = mount({
+      query: { sort: desc(), limit: 10 },
+      oncreate: (source) => edit(source.table.sort[0], { direction: "asc" }),
+    });
+    probe.source().table.onsort([]);
+    await tick();
+    probe.source().table.onreset();
+    await tick();
+    expect(ids()).toEqual(range(24, 15));
   });
   it("restores the creation sort on table.onreset after the given list's entry is changed", async () => {
     const S = desc();

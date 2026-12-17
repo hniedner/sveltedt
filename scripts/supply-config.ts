@@ -197,6 +197,8 @@ export function projectProblems(
     found.push([dir + SETTINGS, "packages is not a list"]);
   else
     for (const p of list as unknown[]) {
+      // "." is the root itself, already read (Changesets finds the package through it)
+      if (p === ".") continue;
       const manifest = `${dir}${String(p)}/package.json`;
       // a glob, a negation or a `./` path never names a tracked file, so only a literal folder passes
       if (typeof p === "string" && files.has(manifest)) projects.push(manifest);
