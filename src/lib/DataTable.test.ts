@@ -790,6 +790,13 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
       "rowIdEmpty",
       "rows[0]",
     ],
+    // Rows that are no list are a fault only while ready, so an unknown status with `rows` left out holds the one fault
+    [
+      "an unknown status with rows left out: statusUnknown alone, nothing throws",
+      { status: "done" as unknown as DataTableStatus, rows: undefined },
+      "statusUnknown",
+      "",
+    ],
     // The pairs below are adjacent in RND-05's order of faults: each fails if its two checks swap order
     [
       "several faults: an empty caption and an empty region label",
@@ -841,12 +848,6 @@ const rnd05Rows: [string, Partial<DataTableProps<Item>>, FaultCode, string][] =
       },
       "columnContentMissing",
       "columns[0]",
-    ],
-    [
-      "several faults: status 'done' and rows that are not an array",
-      { status: "done" as unknown as DataTableStatus, rows: undefined },
-      "statusUnknown",
-      "",
     ],
     [
       "several faults: two rows sharing an id, then a row id that throws",
@@ -1042,6 +1043,24 @@ describe("RND-05", () => {
       const component = show({
         ...base,
         pageInfo: pageInfo as DataTablePageInfo,
+      });
+      expect(
+        screen.getAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual([FIXED]);
+      expect(component.querySelector("table")).toBeNull();
+      expect(errors()).toEqual([
+        "SvelteDT: pageInfoInvalid: The page position is not valid.",
+      ]);
+    },
+  );
+
+  it.each(["loading", "failed", "stopped"] as const)(
+    "shows the one fixed alert and logs pageInfoInvalid for an invalid pageInfo with status '%s' too",
+    (status) => {
+      const component = show({
+        ...base,
+        status,
+        pageInfo: info(0, 0, 57),
       });
       expect(
         screen.getAllByRole("alert").map((alert) => alert.textContent),
