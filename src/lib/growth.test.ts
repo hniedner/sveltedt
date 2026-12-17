@@ -1,27 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { takesLinearTime } from "../../test/growth.ts";
 
-// The helper the LOCAL-44 and LOCAL-45 rows prove linear time with: it tells a linear call from a quadratic one
+// The helper the LOCAL-44 and LOCAL-45 rows prove linear time with: it tells a linear call from a quadratic one. Both
+// workloads allocate nothing (a counting loop whose state depends on every step, so it is not folded away), so the
+// time is the loop's and not the allocator's or the collector's
 describe("takesLinearTime", () => {
-  // Every item is looked for in the list it is in: comparisons grow with the square of the list's length
-  const scan = (length: number): void => {
-    const list = Array.from({ length }, (_, item) => item);
-    for (const item of list)
-      if (list.indexOf(-item - 1) !== -1) throw new Error("unreachable");
+  let state = 1;
+  const step = (): void => {
+    state = (Math.imul(state, 31) + 7) | 0;
   };
-  const copy = (length: number): void => {
-    let sink = 0;
-    for (const item of Array.from({ length }, (_, at) => at)) sink += item;
-    if (sink < 0) throw new Error("unreachable");
+  // Steps grow with the size
+  const linear = (size: number): void => {
+    for (let at = 0; at < size * 250; at += 1) step();
+  };
+  // Steps grow with the square of the size
+  const quadratic = (size: number): void => {
+    const side = size / 20;
+    for (let row = 0; row < side; row += 1)
+      for (let column = 0; column < side; column += 1) step();
   };
   it("accepts a call whose time grows with its size", () => {
-    expect(takesLinearTime((size) => copy(size * 100), 100_000, 5).linear).toBe(
-      true,
-    );
+    expect(takesLinearTime(linear, 100_000, 5).linear).toBe(true);
   });
   it("refuses a call whose time grows with the square of its size", () => {
-    expect(takesLinearTime((size) => scan(size / 10), 100_000, 5).linear).toBe(
-      false,
-    );
+    expect(takesLinearTime(quadratic, 100_000, 5).linear).toBe(false);
   });
 });
