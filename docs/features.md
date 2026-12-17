@@ -171,12 +171,12 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   the markup, so a server-rendered table that gives `widths` shows equal columns until it hydrates;
 - row selection, driven by the application's `selection` (`isSelected({ row })` and `name({ row })`): a first column
   of boxes, its header cell a column header with no visible text. Each row's box is named by `name` and shows
-  `isSelected`; the header box, "Select all rows on this page" (the `selectPage` message), is checked while every row
-  on the page is selected, mixed while some are, and `aria-disabled` with none, also while loading, stopped or
-  failed. A press on a row's box calls `onselectrow({ rowId, selected, range })` once, with the opposite of what
+  `isSelected`; the header box, "Select all rows on this page" (the `selectPage` message), is checked while every selectable
+  row on the page is selected, mixed while some are, and `aria-disabled` with none, also while loading, stopped or
+  failed. A press on the box of a row that `isSelectable` allows calls `onselectrow({ rowId, selected, range })` once, with the opposite of what
   `isSelected` says, `rowId` as `getRowId` gave it, and `range: true` only while Shift is held; a press on the header
-  box calls `onselectpage(false)` while every row on the page is selected and `onselectpage(true)` otherwise, and
-  nothing with no rows; a press on the row outside its box calls nothing. Each box sits in a label (`sdt-box`) across
+  box calls `onselectpage(false)` while every selectable row on the page is selected and `onselectpage(true)` otherwise,
+  and nothing with no selectable rows; a press on the row outside its box calls nothing. Each box sits in a label (`sdt-box`) across
   its cell's width and at least 24 px tall, so a press anywhere on that band is the box's (WCAG 2.5.8); on a line of
   24 px or more the box keeps its place and no row grows, on a shorter line the box sits (24 - line) / 2 px higher.
   In Firefox, Shift-click the box itself: Firefox does not forward a Shift-click on the area around it, so there it
