@@ -5,7 +5,7 @@
 // row's middle, after a move through the middle of the scroller, so the zones are armed. Every wait is on the scroll
 // position, never on time; "stays" is an equal position over 10 frames.
 import { writeFileSync } from "node:fs";
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Page } from "@playwright/test";
 import {
   beginDrag,
   centreOf,

@@ -62,17 +62,12 @@ checks read tracked files: a new file counts once it is added with `git add`.
     (CON-16 finds an app's pin left behind) and their lockfile with it. The current Svelte runs in the tests and the
     site.
   - **test:** Vitest; every tracked test file must run with a passing test, none may fail or be skipped. The same run
-    writes the coverage `diff-coverage` reads. A second run, `vitest.async.config.ts` (`pnpm run test:async`), compiles
+    measures coverage, and fails below 95 % of `src/`'s lines (`vitest.config.ts`, gates.md G4). A second run, `vitest.async.config.ts` (`pnpm run test:async`), compiles
     the components with Svelte's `experimental.async`, as an adopter's own compiler options may: it runs
     `test/async/` and the files its `BOTH` list shares with the default run, with the same forced flags and no
     coverage, and a test file counts as run when either run runs it.
     A test names the spec statement it proves (`spec/*.md`) in a `// @spec("<id>")` comment above it, so a search for
     the id finds both; no check reads the comment.
-  - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered, and at least 95 % of all of
-    `src/lib`'s lines, on every run (gates.md G4). A line counts as covered when Vitest or the browser figure hits
-    it: the step builds its own unminified copy of the site and runs the browser specs in Chromium against it, so it
-    needs Playwright's Chromium and takes as long as that run. A spec under `site/browser/` takes `test` and `expect`
-    from `./fixture.ts`, which collects that coverage.
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site. A failed
     test keeps its Playwright trace in `test-results/`, beside the consumer servers' `consumer-serve.log`; never
     attach a local trace or log to an issue (they can hold local paths).
@@ -110,8 +105,8 @@ the pull request.
   statement and is shown failing for the right reason before the code is written; the commit message names the break
   that turned it red (method section 2, steps 4-6).
 - **One statement, one commit**, holding its tests and its code, so no commit holds a failing test.
-- **Coverage and mutation:** at least 95 % of changed lines covered, and of `src/lib` as a whole; the weekly
-  mutation run's survivors are killed by tests (method section 4).
+- **Coverage and mutation:** at least 95 % of `src/`'s lines covered by the Vitest run; the weekly mutation run's
+  survivors are killed by tests (method section 4).
 - **The connection helper's request fixtures.** A change of what the helper sends turns CONN-37 red: rewrite
   `test/fixtures/connection-requests.json` with `pnpm test src/lib/connection/fixtures.test.ts -u` and review its diff,
   since datatables-backend's tests read that file at a pinned commit, which its session then moves.

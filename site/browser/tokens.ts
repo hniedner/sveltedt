@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import postcss from "postcss";
-import type { Page } from "./fixture.ts";
+import type { Page } from "@playwright/test";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 
@@ -49,8 +49,8 @@ if (
 )
   throw new Error(`could not check: no token table name (${String(names)})`);
 
-// A minified build writes a number without its leading zero (0.5rem as .5rem), diff-coverage's unminified copy with
-// it: the same value, so both sides are compared in the short form
+// A minified build writes a number without its leading zero (0.5rem as .5rem): both sides are compared in the short
+// form
 const minified = (value: string): string =>
   value.replace(/(^|[^\d.])0\.(\d)/g, "$1.$2");
 export const values = (

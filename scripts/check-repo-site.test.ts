@@ -143,12 +143,30 @@ test("test: a config with projects cannot be checked (the step's flags do not re
   };
   assert.match(expect("test", repo(projects), 3), /names "projects"/);
 });
-test("test: a config that sets coverage options cannot be checked (they could take lines out of diff-coverage)", () => {
-  const options = (root: string): void => {
-    vitestTest(PASSING_VITEST)(root);
-    vitestConfig('coverage: { ignoreClassMethods: ["render"] }')(root);
+// @spec("GATE-02")
+test("test: a run under the config's line threshold is a finding, and the real config holds src/ to 95 % of its lines", () => {
+  const under = (root: string): void => {
+    put(
+      root,
+      "src/sum.ts",
+      "export const sum = (a: number): number => a + 1;\nexport const less = (a: number): number => {\n  return a - 1;\n};\n",
+    );
+    put(
+      root,
+      "src/sum.test.ts",
+      'import { expect, test } from "vitest";\nimport { sum } from "./sum.ts";\ntest("sums", () => {\n  expect(sum(1)).toBe(2);\n});\n',
+    );
+    vitestConfig(
+      'coverage: { include: ["src/**/*.ts"], thresholds: { lines: 95 } }',
+    )(root);
   };
-  assert.match(expect("test", repo(options), 3), /sets coverage options/);
+  const out = expect("test", repo(under), 1);
+  assert.match(out, /does not meet global threshold \(95%\)/);
+  assert.match(out, /^FINDING test: vitest exited 1 though no test failed/m);
+  assert.match(
+    readFileSync(join(import.meta.dirname, "..", "vitest.config.ts"), "utf8"),
+    /include: \["src\/\*\*\/\*\.\{ts,svelte\}"\],[^]*thresholds: \{ lines: 95 \}/,
+  );
 });
 test("test: a snapshot with nothing stored is a finding, and the run writes no file", () => {
   const root = repo(
@@ -757,21 +775,6 @@ test("site: a build that writes no HTML page cannot be checked", () => {
     expect("site", repo(scriptOnly), 3),
     /no HTML page in site\/dist/,
   );
-});
-
-test("site: a build that writes a source map is a finding that names it (every other step measures the minified build an adopter ships)", () => {
-  const mapped = (root: string): void => {
-    siteFiles(
-      "export default { root: import.meta.dirname, build: { sourcemap: true } };\n",
-    )(root);
-    put(
-      root,
-      "site/index.html",
-      '<!doctype html><title>site</title><script type="module" src="./main.js"></script>\n',
-    );
-    put(root, "site/main.js", "export const a = 1;\nconsole.log(a);\n");
-  };
-  assert.match(expect("site", repo(mapped), 1), /\.js\.map/);
 });
 
 test("site: a vite that cannot be started cannot be checked, and says why", () => {

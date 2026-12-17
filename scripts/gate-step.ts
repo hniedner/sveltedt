@@ -45,23 +45,16 @@ export const errorCode = (
 
 /**
  * The variables that change a step's context (`inCI()`, `canaries()`, the range, the browser step's specs:
- * SDT_SITE_ONLY in playwright.config.ts, and diff-coverage's own browser run: SDT_SITE_DIR in site/server.ts,
- * SDT_V8_DIR in site/browser/fixture.ts, SDT_CONSUMER_SOURCE in scripts/consumer-serve.ts, and the documentation
- * pages' root: SDT_SITE_DOCS in site/gallery/docs.ts, which the release preview sets). `childEnv()` strips
+ * SDT_SITE_ONLY in playwright.config.ts, and the documentation pages' root: SDT_SITE_DOCS in site/gallery/docs.ts, which the release preview sets). `childEnv()` strips
  * them, so a child started with `env: childEnv()` never sees them; a spawn that passes no `env` inherits them.
  * SDT_PW_WORKERS is deliberately not among them: the browser steps' Playwright must see CI's worker count (#861).
  */
 export const GATE_VARS: readonly string[] = [
   "CANARY_DIR",
   "GATE_BASE",
-  "GATE_EVENT",
-  "GATE_HEAD",
   "GITHUB_ACTIONS",
-  "SDT_CONSUMER_SOURCE",
-  "SDT_SITE_DIR",
   "SDT_SITE_DOCS",
   "SDT_SITE_ONLY",
-  "SDT_V8_DIR",
 ];
 
 /**
@@ -99,8 +92,11 @@ export function tail(text: string): string[] {
         !/^\s+(?:at |❯ |\d+\||\|)/.test(l) &&
         !l.includes("JSON report written"),
     );
+  // An error's line first, and Vitest's coverage threshold line (GATE-02), which it prints as "ERROR: Coverage for ..."
   const first = lines.filter((l) =>
-    /\w*(?:Error|Exception)\b.*:|originated in/.test(l),
+    /\w*(?:Error|Exception)\b.*:|originated in|does not meet .*threshold/.test(
+      l,
+    ),
   );
   return [...first, ...lines.filter((l) => !first.includes(l))].slice(0, 8);
 }
@@ -193,17 +189,6 @@ export function inCI(): boolean {
   return process.env.GITHUB_ACTIONS === "true";
 }
 
-/**
- * Where the shared test run writes its lcov report, and which files it measures: TypeScript and components under src/
- * (G4). The report leaves out the files the config's `test.include` runs as tests (measured with the
- * `.test.ts` files under src/); `isCovered` is the same rule for a path, so the report and the diff agree while tests
- * end in `.test.ts`.
- */
-export const COVERAGE_DIR = "reports/test/coverage";
-const COVERAGE_INCLUDE = "src/**/*.{ts,svelte}";
-export const isCovered = (f: string): boolean =>
-  /^src\/.+\.(?:ts|svelte)$/.test(f) && !f.endsWith(".test.ts");
-
 /** The second Vitest config, compiled with Svelte's `experimental.async` (#691); the gate runs it where it is tracked. */
 export const ASYNC_CONFIG = "vitest.async.config.ts";
 
@@ -211,12 +196,11 @@ let shared:
   { root: string; runs: Map<boolean, Result | VitestRun> } | undefined;
 
 /**
- * A Vitest run of the gate process, one per root and config (the last root is kept). The default run is shared by
- * `test` and `diff-coverage`, the async run is `test`'s alone; the first caller starts a run, the next gets
- * the same answer. Flags win over the config (measured): unhandled errors fail the run, a test without an assertion
+ * A Vitest run of the gate process, one per root and config (the last root is kept); a second call gets the same
+ * answer. Flags win over the config (measured): unhandled errors fail the run, a test without an assertion
  * fails, the tests run rather than only being type-checked, a snapshot with nothing stored fails instead of being
  * written (outside CI vitest writes it and passes), and every test carries its own line. The default run
- * (`vitest.config.ts`) also writes V8 coverage, its lcov report under COVERAGE_DIR; the async run (`async`,
+ * (`vitest.config.ts`) also measures coverage as the config says, under its line threshold; the async run (`async`,
  * ASYNC_CONFIG) gets the same flags, no coverage, and its own reports folder, `reports/test-async/`. The config must
  * be tracked (the callers check). No flag overrides onUnhandledError, and two flags do not reach a project
  * (measured): a config that names either cannot be checked. Read as text: a name in a module the config imports or
@@ -236,10 +220,6 @@ export function testRun(root: string, async = false): Result | VitestRun {
       "projects",
       `names "projects" (read as text), which two of the step's flags do not reach`,
     ],
-    [
-      "coverage",
-      "sets coverage options (read as text), which could take lines out of diff-coverage's count",
-    ],
   ].filter(([word]) => readFileSync(config, "utf8").includes(word));
   const run = unchecked.length
     ? result(
@@ -257,69 +237,13 @@ export function testRun(root: string, async = false): Result | VitestRun {
           "--typecheck.enabled=false",
           "--update=none",
           "--includeTaskLocation",
-          // The lcov report diff-coverage reads; a file of the include glob that no test imports is listed at 0 %
-          ...(async
-            ? []
-            : [
-                "--coverage.enabled",
-                "--coverage.provider=v8",
-                "--coverage.reporter=lcov",
-                `--coverage.include=${COVERAGE_INCLUDE}`,
-                `--coverage.reportsDirectory=${join(root, COVERAGE_DIR)}`,
-              ]),
+          // vitest.config.ts's coverage and its 95 % line threshold (PRD-G1); the async run measures none
+          ...(async ? [] : ["--coverage.enabled"]),
         ],
         reports,
       );
   shared.runs.set(async, run);
   return run;
-}
-
-export interface Base {
-  kind: "pull_request" | "push" | "local";
-  base: string | null; // null: a push with no usable GATE_BASE
-}
-const COMMIT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
-
-/**
- * The commit a step compares its answer with (`diff-coverage`). A pull request is checked out as the merge of its
- * head, so the base is that merge's first parent; else the merge base of GATE_BASE and GATE_HEAD. A push has GATE_BASE
- * (the commits before it) or none. Locally it is the merge base with origin/main. Anything else, in CI, has no base: the step says so, never guesses.
- */
-export function baseCommit(root: string): Result | Base {
-  const git = (...args: string[]): string | null => {
-    const r = spawnSync("git", ["-C", root, ...args], {
-      encoding: "utf8",
-      env: childEnv(),
-    });
-    return r.status === 0 ? r.stdout.trim() : null;
-  };
-  if (!inCI()) {
-    const base = git("merge-base", "refs/remotes/origin/main", "HEAD");
-    return base
-      ? { kind: "local", base }
-      : result(CANNOT, "no merge base with origin/main (fetch it first)");
-  }
-  const { GATE_EVENT: event, GATE_BASE: base, GATE_HEAD: head } = process.env;
-  if (event === "push")
-    return { kind: "push", base: base && !/^0+$/.test(base) ? base : null };
-  if (event !== "pull_request")
-    return result(
-      CANNOT,
-      `GATE_EVENT is ${event ? `"${event}"` : "not set"} in CI`,
-    );
-  // Commit ids only: the values reach git as revisions
-  if (!base || !head || !COMMIT_ID.test(base) || !COMMIT_ID.test(head))
-    return result(
-      CANNOT,
-      "GATE_BASE or GATE_HEAD is not a commit id on a pull request",
-    );
-  const merged =
-    git("rev-parse", "HEAD^2") === head
-      ? git("rev-parse", "HEAD^1")
-      : git("merge-base", base, head);
-  return merged
-    ? { kind: "pull_request", base: merged }
-    : result(CANNOT, `no merge base of ${base} and ${head}`);
 }
 
 const WORD: Record<number, string> = {

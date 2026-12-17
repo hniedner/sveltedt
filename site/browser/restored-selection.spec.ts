@@ -1,7 +1,7 @@
 // The guide's restoredSelection (spec/package.md CON-54, its contract check): a selection read back from the address
 // or from storage keeps only what the categorical filter offers now. No page, as for first-answer.spec.ts:
 // Playwright's loader runs the consumer's module, which the consumer's own check types (CON-09).
-import { expect, test } from "./fixture.ts";
+import { expect, test } from "@playwright/test";
 
 const { restoredSelection } = (await import(
   new URL("../../consumer/src/lib/restored-selection.ts", import.meta.url).href

@@ -1,6 +1,6 @@
 // THEME-59, THEME-60 and PAGE-42: the default look of the table, the line above it and the pager's line (PRD-T17),
 // measured on both host pages of THEME-10 (spec/table.md sections 6 and 8).
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { channels, computed, contrast, EDGE } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
 import { settled } from "./reads.ts";

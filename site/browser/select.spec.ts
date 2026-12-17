@@ -8,7 +8,7 @@ import {
   type Browser,
   type Locator,
   type Page,
-} from "./fixture.ts";
+} from "@playwright/test";
 import { pressDisabled, readOnce } from "./exempt.ts";
 import {
   beginDrag,

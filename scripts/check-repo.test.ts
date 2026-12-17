@@ -198,7 +198,7 @@ test("all: passes when every step passes, and counts a step that was not applica
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 2 step\(s\) passed, 7 not applicable: site, package, size, consumer, test, diff-coverage, browser$/m,
+    /^PASS check-repo: 2 step\(s\) passed, 6 not applicable: site, package, size, consumer, test, browser$/m,
   );
 });
 test("all: the supply step runs right after dependencies", () => {
@@ -251,7 +251,7 @@ test("supply: with no workflow tracked the step cannot check", () => {
   );
 });
 // @spec("GATE-10")
-test("all: every step of all except browser and diff-coverage is in the command of ci.yml's static job, in order", () => {
+test("all: every step of all except browser is in the command of ci.yml's static job, in order", () => {
   const steps = knownSteps();
   const ci = readFileSync(join(here, "..", ".github/workflows/ci.yml"), "utf8");
   const listed = /run: node scripts\/check-repo\.ts (dependencies [^\n]*)$/m
@@ -259,10 +259,9 @@ test("all: every step of all except browser and diff-coverage is in the command 
     .split(" ");
   assert.deepEqual(
     listed,
-    steps.filter((s) => !["browser", "diff-coverage", ...CI_STEPS].includes(s)),
+    steps.filter((s) => !["browser", ...CI_STEPS].includes(s)),
   );
   assert.ok(steps.includes("supply"), "supply is a step of all");
-  assert.ok(steps.includes("diff-coverage"), "diff-coverage is a step of all");
 });
 test("all: runs none of the steps CI runs in jobs of their own", () => {
   const out = expect("all", repo(), 0);
@@ -318,17 +317,6 @@ test("ci.yml: each step CI runs on its own has a job, and the gate job needs eve
   assert.deepEqual([...(jobs.gate.needs ?? [])].sort(), runners.sort());
 });
 // @spec("GATE-10")
-test("ci.yml: the coverage job runs diff-coverage on its own, and the gate job needs it", () => {
-  const jobs = ciJobs();
-  assert.deepEqual(gateCommand(jobs.coverage ?? {}), [
-    "node scripts/check-repo.ts site diff-coverage",
-  ]);
-  assert.ok(
-    jobs.gate.needs?.includes("coverage"),
-    "gate does not need coverage",
-  );
-});
-// @spec("GATE-10")
 test("ci.yml: the browser job runs each engine on Linux, each uploading its results under a name of its own", () => {
   const { browser } = ciJobs();
   assert.deepEqual(
@@ -365,43 +353,11 @@ test("ci.yml and windows.yml: every upload keeps each attempt's results under a 
     ),
   );
   const kept = uploads.filter((s) => s.with?.name !== "site-dist");
-  assert.equal(kept.length, 8, "could not check: not the eight uploads");
+  assert.equal(kept.length, 7, "could not check: not the seven uploads");
   for (const { with: w } of kept) {
     assert.match(String(w?.name), /-\$\{\{ github\.run_attempt \}\}$/);
     assert.equal(w?.overwrite, undefined, `${String(w?.name)} overwrites`);
   }
-});
-test("all: test and diff-coverage share one vitest run", () => {
-  // A wrapper around the real vitest that counts its runs
-  const calls = join(tempDir(), "calls");
-  const wrapper = join(tempDir(), "vitest");
-  const real = join(here, "..", "node_modules", ".bin", "vitest");
-  writeFileSync(
-    wrapper,
-    `#!/bin/sh\necho run >> "${calls}"\nexec "${real}" "$@"\n`,
-  );
-  chmodSync(wrapper, 0o755);
-  const changed = (root: string): void => {
-    vitestTest('test("adds", () => {\n  expect(1 + 1).toBe(2);\n});\n')(root);
-    commit(root, "chore: the test");
-    git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
-    // The branch changes one module the test covers
-    put(
-      root,
-      "src/sum.ts",
-      "export const sum = (a: number): number => a + 1;\n",
-    );
-    put(
-      root,
-      "src/sum.test.ts",
-      'import { expect, test } from "vitest";\nimport { sum } from "./sum.ts";\ntest("sums", () => {\n  expect(sum(1)).toBe(2);\n});\n',
-    );
-  };
-  const out = expect("all", repo(changed), 0, {
-    extraEnv: { VITEST_BIN: wrapper },
-  });
-  assert.match(out, /^PASS diff-coverage: 1\/1 changed lines covered/m);
-  assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1);
 });
 test("a step whose tools leave an entry in the temp folder makes the run a litter finding, and the entry is gone (#370)", () => {
   // A vitest that leaves a file in its TMPDIR, then runs the real one: the step itself passes
@@ -560,21 +516,7 @@ test("test: a tracked test/async file that no run runs is could not check, and o
   assert.match(out, /test\/async\/b\.test\.ts/);
   assert.doesNotMatch(out, /test\/async\/a\.test\.ts/);
 });
-// The refused words are one list for both configs (check-repo-site.test.ts holds the default one's rows); one word shows
-// that the async config is read and named
-test("test: a vitest.async.config.ts naming coverage cannot be checked, and the step names that config", () => {
-  const named = (root: string): void => {
-    withAsync({ [ASYNC_X]: ADDS })(root);
-    put(
-      root,
-      "vitest.async.config.ts",
-      `// coverage\nexport default { test: { include: ["test/async/**/*.test.ts"] } };\n`,
-    );
-  };
-  const out = expect("test", repo(named), 3);
-  assert.match(out, /vitest\.async\.config\.ts sets coverage options/);
-});
-test("test: the async run reports in reports/test-async, and the default run's lcov report stays", () => {
+test("test: the async run reports in reports/test-async", () => {
   const root = repo((r) => {
     withAsync({ [ASYNC_X]: ADDS })(r);
     put(r, "src/sum.ts", "export const sum = (a: number): number => a + 1;\n");
@@ -586,11 +528,6 @@ test("test: the async run reports in reports/test-async, and the default run's l
   });
   expect("test", root, 0);
   assert.ok(existsSync(join(root, "reports/test-async/vitest.json")));
-  assert.match(
-    readFileSync(join(root, "reports/test/coverage/lcov.info"), "utf8"),
-    // The default run's hits: an async run that wrote coverage there too would list sum.ts with none
-    /SF:src\/sum\.ts\nFN[^]*?DA:1,1\n/,
-  );
 });
 test("test: an unhandled rejection in the async run alone is a finding that names its config", () => {
   const late =
@@ -643,7 +580,7 @@ test("test: a vitest.async.config.ts that is not tracked does not run, and a tra
   assert.match(out, /tracked test files did not run/);
   assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1);
 });
-test("all: with vitest.async.config.ts, test and diff-coverage make two vitest runs in all, one per config", () => {
+test("all: with vitest.async.config.ts, test makes two vitest runs in all, one per config", () => {
   const { bin, calls } = recordingVitest();
   const both = (root: string): void => {
     vitestTest(PASSING_VITEST)(root);

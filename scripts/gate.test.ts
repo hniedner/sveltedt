@@ -20,10 +20,9 @@ const all = [
 ]
   .map((m) => m[1])
   .filter((s) => s !== "check-repo");
-const ALL =
-  "dependencies supply site package size consumer test diff-coverage browser".split(
-    " ",
-  );
+const ALL = "dependencies supply site package size consumer test browser".split(
+  " ",
+);
 const { scripts } = JSON.parse(read("package.json")) as {
   scripts: Record<string, string>;
 };
@@ -89,7 +88,7 @@ test("GATE-09: pnpm gate runs the release check, static and then all; static run
   assert.deepEqual(all, ALL);
   for (const engine of ["chromium", "firefox", "webkit"])
     assert.ok(known.includes(engine), `no step runs ${engine}`);
-  // The gate before a push: every step of all but browser, whose Chromium run diff-coverage holds
+  // The gate before a push: every step of all but browser, which CI runs
   assert.equal(
     scripts["gate:push"],
     `${release} && pnpm run static && node scripts/check-repo.ts ${ALL.filter((s) => s !== "browser").join(" ")}`,

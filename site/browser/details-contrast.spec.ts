@@ -1,6 +1,6 @@
 // THEME-69 (spec/table.md section 18): the details button's border and mark against the surface its cell shows, on
 // the full page (site/src/full.ts) with `striped` and `hover` on, in each theme view.
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { channels, contrast } from "./colours.ts";
 
 const bodyRows = (page: Page) => page.locator("table tbody tr");

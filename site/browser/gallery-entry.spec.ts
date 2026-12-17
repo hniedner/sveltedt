@@ -1,6 +1,6 @@
 // The gallery's entry page and the frame's centring (spec/site.md, section 14, GAL-20 to GAL-22), in each engine of
 // playwright.config.ts.
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Page } from "@playwright/test";
 import { expectNoPolicyBreak, open } from "./csp.ts";
 import { luminance } from "./gallery-look.ts";
 import { axeClean } from "./reads.ts";

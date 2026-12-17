@@ -148,6 +148,8 @@
   Amended by the owner on 2026-12-16 ("on the windows check I agree with your recommendation - we can always run the
   disabled workflows before the 1.0.0 release"): PRD-A5's NVDA runs in CI run weekly and by hand, no release waits for
   them (PRD-S7), and release criterion 5 asks that they pass before 1.0.0.
+  Amended on 2026-12-17, carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the
+  reviewer: PRD-G1's floor is Vitest's own line threshold; the changed-lines wrapper and its browser figure are gone.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1563,9 +1565,8 @@ consumer project, PRD-W8).
 
 #### PRD-G1
 
-Coverage by Vitest with the V8 provider over the component tests, read by the gate's changed-lines wrapper from the lcov
-report: every change covers at least 95 % of its changed lines; at each release `src/lib` has at least 95 % line
-coverage. Branch coverage is reported but has no threshold until a probe shows the V8 mapping of `.svelte` branches is
+Coverage by Vitest with the V8 provider over the component tests: the run fails when `src/` has less than 95 % line
+coverage (Vitest's threshold), on every run and so at each release. Branch coverage is reported but has no threshold until a probe shows the V8 mapping of `.svelte` branches is
 accurate; mutation (G2) is the stronger proof meanwhile. The first commit is the baseline. The stylesheet is not a
 coverage source; its rules are held by the stylesheet's lint rules and the browser tests.
 

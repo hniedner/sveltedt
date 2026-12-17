@@ -3,7 +3,7 @@
 // their ratios, the body cells in the scheme's lightness and the policy, in the light and the dark scheme; and a tab
 // that holds a file's exact text.
 import { readFileSync } from "node:fs";
-import { expect, type Page, type TestInfo } from "./fixture.ts";
+import { expect, type Page, type TestInfo } from "@playwright/test";
 import { channels, contrast } from "./colours.ts";
 import { luminance as relative } from "../../scripts/contrast.ts";
 import { expectNoPolicyBreak, open } from "./csp.ts";
