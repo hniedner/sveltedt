@@ -9,8 +9,10 @@ the others keep their numbers. Facts marked *(fetched)* were read from the named
 $(git merge-base origin/main HEAD)`, REL-09 and REL-10, over the same range as CI's pull-request run; `pnpm gate:push`
 starts with it too), then `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
 gate's own `node:test` files, among them the document checks DOC-01 to DOC-06; their
-`scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) followed by
-`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `consumer`, `test` and `browser`, in
+`scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) and `pnpm run
+consumer` (`scripts/consumer.sh`: the consumer project's copy, its checks, and the build `consumer.spec.ts` reads)
+followed by
+`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `test` and `browser`, in
 that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; five
 steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
 `webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a

@@ -1,5 +1,5 @@
 // The package as it ships: built with svelte-package from a private copy of its inputs, packed with pnpm and unpacked,
-// for the scripts that test the tarball (the consumer step, the release preview).
+// for the script that tests the tarball (the release preview).
 import { spawnSync } from "node:child_process";
 import {
   cpSync,

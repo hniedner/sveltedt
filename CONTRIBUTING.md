@@ -22,15 +22,16 @@ pnpm gate
 
 It needs Node (the major version in `.node-version`), pnpm (the version in `package.json`'s `packageManager`), the
 browsers of the pinned Playwright (`pnpm exec playwright install`; on Linux with `--with-deps`) and 127.0.0.1:4173
-to 4179 free (stop `pnpm site:serve` first; 4174 to 4179 are the consumer project's servers). The `consumer` step installs from the npm registry or a warm pnpm store. The
+to 4179 free (stop `pnpm site:serve` first; 4174 to 4179 are the consumer project's servers). `pnpm run consumer`
+installs the consumer apps' packages from the npm registry or a warm pnpm store. The
 checks read tracked files: a new file counts once it is added with `git add`.
 
-`pnpm gate` runs three parts, in this order:
+`pnpm gate` runs four parts, in this order:
 
 - `node scripts/release-version.ts --since $(git merge-base origin/main HEAD)`: the release summary and the release
   list (spec/release.md REL-09, REL-10) over your branch's commits, the range CI's pull-request run checks; it needs an
   `origin/main` ref (`git fetch origin main`). The `$(...)` needs a POSIX shell: on Windows, pnpm runs scripts through
-  `cmd`, so run the three parts by hand there.
+  `cmd`, so run the four parts by hand there.
 - `pnpm run static`: Prettier, ESLint (with the Vitest, Svelte and browser-floor rules in `eslint.config.mjs`; inline
   configuration is ignored), stylelint over the package stylesheet (`stylelint.config.mjs`: the theming rules THEME-01,
   04, 12, 46 and 57 and EXP-07) and `@eslint/css`'s Baseline rule over it (`eslint.css.config.mjs`, the PRD-E1 floor),
@@ -38,6 +39,7 @@ checks read tracked files: a new file counts once it is added with `git add`.
   `scripts/`, svelte-check over everything else, jscpd (`.jscpd.json`), and the gate's own tests
   (`scripts/*.test.ts`, run by `node --test`). The ESLint bans hold THEME-07 (no inline style): its test,
   `scripts/lint-bans.test.ts`, plants each banned form and checks that every file under `src/lib` carries the bans.
+- `pnpm run consumer`: the consumer project's copy for the browser step (**consumer** below).
 - `node scripts/check-repo.ts all`, the checks of our own (gates.md G1); `pnpm gate:push` runs every one of them but
   `browser` (see below). Each ends with one line: `PASS`, `FINDING`,
   `COULD NOT CHECK`, or `NOT APPLICABLE` when there is nothing of its kind to check. "Could not check" blocks exactly
@@ -54,13 +56,15 @@ checks read tracked files: a new file counts once it is added with `git add`.
     `./query`'s file in plain Node. After changing what the tarball holds, run it and commit `package-files.txt`.
   - **api** (`pnpm run api`, in CI's static job): TypeDoc rewrites `docs/api/`; CI fails when the committed files
     differ. After changing the public API or its descriptions, run it and commit `docs/api/`.
-  - **consumer:** installs the tarball into a copy of `consumer/` (a pnpm workspace: the SvelteKit app with Tailwind 4
+  - **consumer** (`pnpm run consumer`, before the browser step in `pnpm gate` and in each of CI's browser jobs, not a
+    check-repo step): `scripts/pack.sh` packs the package into `reports/pack/`, then `scripts/consumer.sh` installs
+    the tarball into a copy of `consumer/` in `reports/consumer/` (a pnpm workspace: the SvelteKit app with Tailwind 4
     at its root, the plain app without Tailwind in `consumer/plain/`, the Bootstrap 5.3 app in `consumer/bootstrap/`),
-    builds and serves the three: CON-01 to CON-05, CON-09, CON-11, CON-14, CON-16, CON-20 to CON-25, CON-27,
-    CON-31 to CON-36, CON-38, CON-42 and CON-43. The consumer pins `svelte` at the peer floor, the lowest version
+    builds the three with their type checks, peer check and stylesheet checks, and plants what the development
+    servers need; `playwright.config.ts` serves that copy for `consumer.spec.ts`. The consumer pins `svelte` at the peer floor, the lowest version
     `package.json`'s `peerDependencies.svelte` accepts (CON-16), so the floor is the Svelte CI runs it on; a raised
     floor moves the pin in `consumer/package.json`, `consumer/plain/package.json` and `consumer/bootstrap/package.json`
-    (CON-16 finds an app's pin left behind) and their lockfile with it. The current Svelte runs in the tests and the
+    (`consumer.sh` finds an app's pin left behind) and their lockfile with it. The current Svelte runs in the tests and the
     site.
   - **test:** Vitest; every tracked test file must run with a passing test, none may fail or be skipped. The same run
     measures coverage, and fails below 95 % of `src/`'s lines (`vitest.config.ts`, gates.md G4). A second run, `vitest.async.config.ts` (`pnpm run test:async`), compiles
@@ -70,12 +74,13 @@ checks read tracked files: a new file counts once it is added with `git add`.
     A test names the spec statement it proves (`spec/*.md`) in a `// @spec("<id>")` comment above it, so a search for
     the id finds both; no check reads the comment.
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site. A failed
-    test keeps its Playwright trace in `test-results/`, beside the consumer servers' `consumer-serve.log`; never
+    test keeps its Playwright trace in `test-results/`, beside the consumer's development servers' logs; never
     attach a local trace or log to an issue (they can hold local paths).
     On macOS, Playwright's Firefox has rarely failed to launch or to reach a running local server; CI on Linux has
     not shown it (#217). Rerun it; if a test fails any other way, keep `test-results/` and open an issue.
-    To run one spec in one engine while working on it, build the site and leave out the consumer's servers:
-    `pnpm site:build && SDT_SITE_ONLY=1 pnpm exec playwright test site/browser/sort.spec.ts --project=chromium`.
+    Without a prepared consumer copy (`reports/consumer/`) a local run leaves `consumer.spec.ts` and the consumer's
+    servers out, so one spec in one engine needs only the site:
+    `pnpm site:build && pnpm exec playwright test site/browser/sort.spec.ts --project=chromium`. CI fails instead.
 
 CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
 their headers, actionlint and zizmor, and the `budget` job: PRD-P2's time budgets in Chromium

@@ -133,8 +133,8 @@ jobs:
           pnpm run api
           test -z "$(git status --porcelain docs/api)" ||
             { git status --short docs/api; echo "docs/api/ differs from what TypeDoc writes: run pnpm run api and commit it."; exit 1; }
-      - name: Build, consumer and tests
-        run: node scripts/check-repo.ts dependencies supply site consumer test
+      - name: Build and tests
+        run: node scripts/check-repo.ts dependencies supply site test
       # PRD-P3 and PRD-P5: the probes built as a consumer's production build, held to .size-limit.json by size-limit
       - name: Size budgets
         run: pnpm run size
@@ -178,6 +178,10 @@ jobs:
           cache: pnpm
       - name: Install the locked development dependencies
         run: pnpm install --frozen-lockfile
+      # consumer.spec.ts's copy (spec/package.md, CON): the tarball installed into the three consumer apps and built,
+      # with their own checks on the way, in reports/consumer/, where playwright.config.ts serves it
+      - name: Prepare the consumer
+        run: pnpm run consumer
       - name: Build the site and run the engine's step
         env:
           ENGINE: ${{ matrix.engine }}
@@ -215,8 +219,8 @@ jobs:
           echo "- ${ENGINE}: ${n} test(s) in ${specs[*]}, each run ${reps} times" | tee -a "${GITHUB_STEP_SUMMARY}"
           pnpm exec playwright test --project="${ENGINE}" --repeat-each "${reps}" --retries=0 \
             --output test-results/repeat "${specs[@]}"
-      # Also when the browser step fails: a failed test's trace and the consumer servers' log (#217). The log is
-      # written on every run that reaches the web servers, so a folder without it is an error, not a warning.
+      # Also when the browser step fails: a failed test's trace and the consumer's development servers' logs (#217).
+      # They are written on every run that reaches the web servers, so a folder without them is an error.
       - name: Upload the engine's results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -247,6 +251,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Record the browser version
         run: echo "- $(google-chrome --version)" | tee -a "${GITHUB_STEP_SUMMARY}"
+      # consumer.spec.ts's copy (spec/package.md, CON): the tarball installed into the three consumer apps and built,
+      # with their own checks on the way, in reports/consumer/, where playwright.config.ts serves it
+      - name: Prepare the consumer
+        run: pnpm run consumer
       - name: Build the site and run the branded step
         run: node scripts/check-repo.ts site branded
       - name: Upload the branded step's results
@@ -281,6 +289,10 @@ jobs:
           pnpm exec playwright install webkit
       - name: Record the macOS version
         run: echo "- macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion))" | tee -a "${GITHUB_STEP_SUMMARY}"
+      # consumer.spec.ts's copy (spec/package.md, CON): the tarball installed into the three consumer apps and built,
+      # with their own checks on the way, in reports/consumer/, where playwright.config.ts serves it
+      - name: Prepare the consumer
+        run: pnpm run consumer
       - name: Build the site and run the webkit step
         run: node scripts/check-repo.ts site webkit
       - name: Upload the webkit step's results

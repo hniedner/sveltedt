@@ -97,9 +97,10 @@ comment that names the real-browser statement proving its style.
 - Traces: PRD-G2.
 
 **GATE-09** `pnpm gate` MUST run the release-summary and release-list check (REL-09, REL-10) over the commits since
-HEAD's merge base with `origin/main`, then `pnpm run static` and then `node scripts/check-repo.ts all`; `static` MUST
+HEAD's merge base with `origin/main`, then `pnpm run static`, `pnpm run consumer` and then
+`node scripts/check-repo.ts all`; `static` MUST
 run Prettier, ESLint, the suppression scan, tsc over `scripts/`, svelte-check, jscpd and the gate's own tests, and
-`all` MUST run, in this order, `dependencies`, `supply`, `site`, `package`, `size`, `consumer`, `test` and `browser`,
+`all` MUST run, in this order, `dependencies`, `supply`, `site`, `test` and `browser`,
 whose engines are also steps of their own: `chromium`, `firefox` and `webkit`. `pnpm gate:push` MUST run the same
 release check, `pnpm run static` and then every step of `all` but `browser`, in the same order: the gate before a
 push, whose browser specs CI runs.

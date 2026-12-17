@@ -44,9 +44,9 @@ export const errorCode = (
 ): string | undefined => e?.code;
 
 /**
- * The variables that change a step's context (`inCI()`, `canaries()`, the range, the browser step's specs:
- * SDT_SITE_ONLY in playwright.config.ts, and the documentation pages' root: SDT_SITE_DOCS in site/gallery/docs.ts,
- * which the release preview sets). `childEnv()` strips them, so a child started with `env: childEnv()` never sees them; a spawn that passes no `env` inherits them.
+ * The variables that change a step's context (`inCI()`, `canaries()`, the range, and the documentation pages' root:
+ * SDT_SITE_DOCS in site/gallery/docs.ts, which the release preview sets). `childEnv()` strips them, so a child started
+ * with `env: childEnv()` never sees them; a spawn that passes no `env` inherits them.
  * SDT_PW_WORKERS is deliberately not among them: the browser steps' Playwright must see CI's worker count (#861).
  */
 export const GATE_VARS: readonly string[] = [
@@ -54,7 +54,6 @@ export const GATE_VARS: readonly string[] = [
   "GATE_BASE",
   "GITHUB_ACTIONS",
   "SDT_SITE_DOCS",
-  "SDT_SITE_ONLY",
 ];
 
 /**

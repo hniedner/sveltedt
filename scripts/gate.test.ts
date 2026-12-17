@@ -20,7 +20,7 @@ const all = [
 ]
   .map((m) => m[1])
   .filter((s) => s !== "check-repo");
-const ALL = "dependencies supply site consumer test browser".split(" ");
+const ALL = "dependencies supply site test browser".split(" ");
 const { scripts } = JSON.parse(read("package.json")) as {
   scripts: Record<string, string>;
 };
@@ -70,7 +70,7 @@ test("GATE-09: pnpm gate runs the release check, static and then all; static run
     "node scripts/release-version.ts --since $(git merge-base origin/main HEAD)";
   assert.equal(
     scripts.gate,
-    `${release} && pnpm run static && node scripts/check-repo.ts all`,
+    `${release} && pnpm run static && pnpm run consumer && node scripts/check-repo.ts all`,
   );
   for (const tool of [
     "prettier --check .",
@@ -91,7 +91,7 @@ test("GATE-09: pnpm gate runs the release check, static and then all; static run
   assert.equal(
     scripts["gate:push"],
     `${release} && pnpm run static && node scripts/check-repo.ts ${ALL.filter((s) => s !== "browser").join(" ")}` +
-      ' && pnpm run size && sh scripts/pack.sh "$(mktemp -d)" && pnpm run api && test -z "$(git status --porcelain docs/api)"',
+      ' && pnpm run size && pnpm run consumer && pnpm run api && test -z "$(git status --porcelain docs/api)"',
   );
 });
 

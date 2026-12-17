@@ -1,5 +1,8 @@
 # 003: The gate's children run in their own process groups
 
+**2026-12-17:** `consumer-serve`, named below, is gone: the consumer's servers are Playwright's own `webServer`
+entries now (`playwright.config.ts`).
+
 Library-first evaluation (method section 8) for ending the child processes that tests and gate scripts start. Facts
 were read on 2026-11-24 from the pages named, or measured on Node 26.13.1 with the command named; each is marked
 fetched or measured.
