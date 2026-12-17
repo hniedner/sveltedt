@@ -159,7 +159,7 @@
       <PageSize
         limit={10}
         sizes={[10, 25]}
-        onsize={(size) => calls.onsize.push(size)}
+        onsize={(size: number) => calls.onsize.push(size)}
       />
       {@render items()}
       <button>Save</button>
