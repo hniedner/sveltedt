@@ -157,7 +157,7 @@ jobs:
         run: node scripts/check-repo.ts site "${ENGINE}"
       # Most flaky tests are flaky from the commit that adds them (Lam et al., OOPSLA 2020): the spec files the pull
       # request adds or changes run again, ten times or as often as 600 test runs allow, retries off. HEAD^1 of the
-      # pull request's merge commit is its base, as in gate-step.ts baseCommit(). Neither git nor Playwright is read
+      # pull request's merge commit is its base. Neither git nor Playwright is read
       # through a pipe, so an error of either fails the step instead of reading as no test.
       - name: Repeat the new and changed specs
         if: github.event_name == 'pull_request'
