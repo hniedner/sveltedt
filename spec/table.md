@@ -1654,8 +1654,8 @@ table.
   | `<style>.x { color: inherit }</style>` at the top level of a `.svelte` file under `src/lib` | finding: a style block |
   | a tarball whose `dist/styles.css` differs from `src/lib/styles.css` by one byte | finding: other bytes |
 
-  The same holds for the tarball (PRD-K2): exactly one `.css` file, the target of the `./styles.css` export (PKG-01 of
-  `spec/package.md`), with the bytes of `src/lib/styles.css`, so every scan of the source stylesheet holds for it (the
+  The same holds for the tarball (PRD-K2): exactly one `.css` file, the target of the `./styles.css` export (listed in
+  `package-files.txt`), with the bytes of `src/lib/styles.css`, so every scan of the source stylesheet holds for it (the
   tarball half of THEME-01 and THEME-02 rests on this); a tarball with no `dist/styles.css` is a finding too. An added
   `<style>` element is FOOT-04's.
 - Reason: PRD-T3 asks for one static, unlayered file: an unlayered file held under Bootstrap 5.3's unlayered reboot
@@ -3278,8 +3278,9 @@ filter dialog test page, `site/filter-dialog.html`, whose columns are those of t
   cell; a button named "Filter Link" in the cell would make the column "Link Filter Link" (the reason of SORT-09).
   The author's `aria-label` on the cell wins over its content (Accessible Name and Description Computation 1.2).
   The simulated DOM does not fold a nested button's name into a header's name as a browser does (MEASURED: a
-  header with a filter button keeps the name "Name" there), so only a browser proves it. Stated limit: whether NVDA
-  and JAWS read the cell's `aria-label` for body cells is checked with the harness of PRD-A5, not here.
+  header with a filter button keeps the name "Name" there), so only a browser proves it. Stated limit: whether a
+  screen reader reads the cell's `aria-label` for body cells is checked by no reader: the NVDA tasks of PRD-A5 hold no
+  body cell under a header with a filter button, and JAWS is PRD-A13, after 1.0 (`docs/not-yet.md`).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A2, PRD-A1.
 

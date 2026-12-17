@@ -11,8 +11,8 @@ const getRowId = ({ row }: { row: Item }): string => row.id;
 function mount(
   messages?: Partial<DataTableMessages>,
   props: Partial<DataTableProps<Item>> = {},
-): void {
-  render(DataTable<Item>, {
+): HTMLElement {
+  return render(DataTable<Item>, {
     rows: [{ id: "r1", name: "Beta" }],
     columns: [{ id: "name", label: "Name", value: ({ row }) => row.name }],
     getRowId,
@@ -20,7 +20,7 @@ function mount(
     regionLabel: "Orders table",
     messages,
     ...props,
-  } satisfies DataTableProps<Item>);
+  } satisfies DataTableProps<Item>).container;
 }
 
 // @spec("A11Y-47")
@@ -50,13 +50,15 @@ describe("A11Y-48", () => {
   ])(
     "%s: a press does not navigate and puts focus on the target its href names, inside the table, with a name and no content",
     async (_, props) => {
-      mount(undefined, props);
+      const container = mount(undefined, props);
       const link = screen.getByRole("link", { name: "Skip past table" });
       const href = link.getAttribute("href") ?? "";
       expect(href).toMatch(/^#./);
       const target = document.getElementById(href.slice(1));
       expect(target?.getAttribute("tabindex")).toBe("-1");
-      expect(target?.closest(".sdt")).toBe(link.closest(".sdt"));
+      // Inside the table's own element: the link is the first child of the root the render made
+      expect(container.contains(target ?? null)).toBe(true);
+      expect(target?.parentElement).toBe(link.parentElement);
       // A name for a screen reader to say, and no content: no text and no control
       expect(target?.getAttribute("role")).toBe("group");
       expect(target?.getAttribute("aria-label")).toBe("End of table");
