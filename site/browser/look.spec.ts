@@ -380,6 +380,31 @@ test.describe("PAGE-42", () => {
         false,
       ]);
     });
+    test(`on the ${host} host under forced colours: the current page's text is underlined and no other button's`, async ({
+      page,
+    }, testInfo) => {
+      // Chromium's emulation alone (A11Y-11's stated limits)
+      if (testInfo.project.name !== "chromium") return;
+      await page.emulateMedia({ forcedColors: "active" });
+      await page.goto(`/host-${host}.html?pager`);
+      await expect(
+        page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+        "could not check: forced colours is not on",
+      ).resolves.toBe(true);
+      const pager = page.getByRole("navigation", { name: "Pages" });
+      const lines = () =>
+        pager
+          .getByRole("button")
+          .evaluateAll((buttons) =>
+            buttons.map(
+              (button) => getComputedStyle(button).textDecorationLine,
+            ),
+          );
+      // First page, previous, pages 1 to 3, next, last: the current page is the third button
+      await expect
+        .poll(lines)
+        .toEqual(["none", "none", "underline", "none", "none", "none", "none"]);
+    });
     test(`on the ${host} host at 320 px: the pager's line wraps and does not overflow`, async ({
       page,
     }) => {

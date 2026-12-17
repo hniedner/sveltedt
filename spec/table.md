@@ -3004,10 +3004,13 @@ and only the current page's button with a visible border.
   | 1024, the pointer over page 2 | page 2's border | visible, `--sdt-control-border`'s fallback |
   | 1024, the pointer over "First page" (`aria-disabled="true"`) | its border | not visible |
   | 1024, a device without hover (`(hover: none)`; the test's touch context), the pointer over page 2 | page 2's border | not visible |
+  | 1024, forced colours (`forcedColors: 'active'`; Chromium's emulation) | each button's `text-decoration-line` | `underline` for the current page (page 1), `none` for every other |
   | 320 | the pager's parts | more than one line, each at least 12 px below the one before; the pager's `scrollWidth` is at most its `clientWidth` |
 
-  The current page keeps a mark that is more than colour: the only border on the line (PRD-A8). The 0.75em above the
-  pager sets it apart from the table it follows. The border under the pointer shows only where the pointer can hover:
+  The current page keeps a mark that is more than colour: the only border on the line (PRD-A8). Under forced colours
+  every button's border shows in a system colour and the fill is replaced, so there its text is underlined and no other
+  button's is (Chromium's emulation alone, as A11Y-11; the Windows contrast run does not read the pager's mark). The
+  0.75em above the pager sets it apart from the table it follows. The border under the pointer shows only where the pointer can hover:
   on a touch screen a tap would leave it on the tapped button.
 - Reason: PRD-T17's pager line, after DataTables' paging buttons (FETCHED 2026-12-05, DataTables 3.1.5: a transparent
   border, `min-width: 1.5em`, padding `0.5em 1em`, a visible border and a light surface on the current page only).

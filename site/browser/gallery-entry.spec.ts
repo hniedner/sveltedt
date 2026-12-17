@@ -3,7 +3,7 @@
 import { expect, test, type Page } from "./fixture.ts";
 import { expectNoPolicyBreak, open } from "./csp.ts";
 import { luminance } from "./gallery-look.ts";
-import { axeClean } from "./reads.ts";
+import { axeNone } from "./reads.ts";
 
 const ENTRY = "/gallery/index.html";
 
@@ -104,7 +104,7 @@ test.describe("GAL-21: the entry page follows the scheme switch, its previews to
       .poll(() => shownPreviews(page))
       .toEqual(EXAMPLES.map(([, , stem]) => `${stem}-light`));
     await expect.poll(() => bodyLightness(page)).toBe("light");
-    await axeClean(page, testInfo, undefined, "main");
+    await axeNone(page, testInfo, undefined, "main");
     await page
       .getByRole("combobox", { name: "Colour scheme", exact: true })
       .selectOption({ label: "Dark" });
@@ -112,7 +112,7 @@ test.describe("GAL-21: the entry page follows the scheme switch, its previews to
       .poll(() => shownPreviews(page))
       .toEqual(EXAMPLES.map(([, , stem]) => `${stem}-dark`));
     await expect.poll(() => bodyLightness(page)).toBe("dark");
-    await axeClean(page, testInfo, undefined, "main");
+    await axeNone(page, testInfo, undefined, "main");
     await expectNoPolicyBreak(page);
   });
 

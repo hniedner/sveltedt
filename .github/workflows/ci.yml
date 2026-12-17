@@ -124,8 +124,11 @@ jobs:
           install -m 755 "$(find "${RUNNER_TEMP}/lychee-unpacked" -type f -name lychee)" "${RUNNER_TEMP}/lychee"
           # The tracked Markdown files only: never an installed package's
           git ls-files -z '*.md' | xargs -0 "${RUNNER_TEMP}/lychee" --offline --include-fragments --no-progress
-      - name: Build, package, size budgets, consumer and tests
-        run: node scripts/check-repo.ts dependencies supply site package size consumer test
+      - name: Build, package, consumer and tests
+        run: node scripts/check-repo.ts dependencies supply site package consumer test
+      # PRD-P3 and PRD-P5: the probes built as a consumer's production build, held to .size-limit.json by size-limit
+      - name: Size budgets
+        run: pnpm run size
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.
       - name: Upload the reports
         if: ${{ !cancelled() }}
