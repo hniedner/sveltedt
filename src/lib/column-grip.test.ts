@@ -1,6 +1,7 @@
 import { render } from "@testing-library/svelte";
-import { createRawSnippet, flushSync, tick } from "svelte";
+import { flushSync, tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import DetailTable from "../../test/DetailTable.svelte";
 import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
 import type {
@@ -28,9 +29,10 @@ const columns: DataTableColumn<Item>[] = (
   ] as const
 ).map(([id, label]) => ({ id, label, value: ({ row }) => row[id] }));
 
-function mount(extra: Partial<DataTableProps<Item>> = {}) {
+// `withDetail` mounts the fixture whose `detail` snippet is declared in markup
+function mount(extra: Partial<DataTableProps<Item>> = {}, withDetail = false) {
   const oncolumnstate = vi.fn<(next: DataTableColumnState) => void>();
-  const view = render(DataTable<Item>, {
+  const props: DataTableProps<Item> = {
     rows: [{ id: "r1", name: "Alpha", code: "A-1", date: "2026-01-01" }],
     columns,
     getRowId: ({ row }: { row: Item }) => row.id,
@@ -39,7 +41,10 @@ function mount(extra: Partial<DataTableProps<Item>> = {}) {
     columnState: { hidden: [] },
     oncolumnstate,
     ...extra,
-  });
+  };
+  const view = withDetail
+    ? render(DetailTable<Item>, props)
+    : render(DataTable<Item>, props);
   return { ...view, oncolumnstate };
 }
 
@@ -263,7 +268,6 @@ describe("a drag of the grip (COL-14, COL-15)", () => {
     [
       "the details column",
       {
-        detail: createRawSnippet(() => ({ render: () => "<p>More</p>" })),
         detailName: () => "Details",
         expanded: [],
         onexpand: () => undefined,
@@ -281,7 +285,7 @@ describe("a drag of the grip (COL-14, COL-15)", () => {
   )(
     "released over %s behind %s moves Name to Code's place",
     (_at, _before, cell, props) => {
-      const table = mount(props);
+      const table = mount(props, "detailName" in props);
       // The leading column is there: its header cell comes before Name's
       expect(
         table.container.querySelector("thead tr")!.firstElementChild,

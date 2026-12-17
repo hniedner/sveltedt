@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
-import { createRawSnippet } from "svelte";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
+import PanelTable from "../../test/PanelTable.svelte";
 import FooterTable from "../../test/FooterTable.svelte";
 import DataTable from "./DataTable.svelte";
 import { clearance } from "./sticky.ts";
@@ -418,11 +418,12 @@ describe("STK-08's frame in jsdom, with a recorded requestAnimationFrame", () =>
   // finds no table and does nothing
   it("an application control in the root focused, then the input turned invalid before the frame: the frame throws nothing", async () => {
     const queue = frames();
-    const { rerender } = mount({
+    const { rerender } = render(PanelTable<Item>, {
+      rows: [r1, r2],
+      getRowId: ({ row }: { row: Item }) => row.id,
+      caption: "Orders",
+      regionLabel: "Orders table",
       ...sticky,
-      panels: createRawSnippet(() => ({
-        render: () => "<button>Own</button>",
-      })),
     });
     const own = screen.getByRole("button", { name: "Own" });
     own.focus();
