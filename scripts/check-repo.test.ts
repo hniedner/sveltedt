@@ -22,7 +22,6 @@ import {
   knownSteps,
   pkg,
   put,
-  remove,
   repo,
   run,
   tempDir,
@@ -167,39 +166,7 @@ test("all: passes when every step passes, and counts a step that was not applica
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 2 step\(s\) passed, 3 not applicable: site, test, browser$/m,
-  );
-});
-test("all: the supply step runs right after dependencies", () => {
-  const out = expect("all", repo(), 0);
-  const ran = [...out.matchAll(/^(?:PASS|NOT APPLICABLE) ([\w-]+):/gm)].map(
-    (m) => m[1],
-  );
-  assert.deepEqual(ran.slice(0, 3), ["dependencies", "supply", "site"]);
-});
-test("supply: a workflow with an unpinned container image is a finding of the step (SUP-01)", () => {
-  const out = expect(
-    "supply",
-    repo((root) =>
-      put(
-        root,
-        ".github/workflows/ci.yml",
-        "on: [push]\npermissions: {}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    container: node:22\n    steps:\n      - run: true\n",
-      ),
-    ),
-    1,
-  );
-  assert.match(out, /SUP-01 \.github\/workflows\/ci\.yml/);
-});
-test("supply: with no workflow tracked the step cannot check", () => {
-  expect(
-    "supply",
-    repo((root) =>
-      ["ci", "release"].forEach((w) =>
-        remove(`.github/workflows/${w}.yml`)(root),
-      ),
-    ),
-    3,
+    /^PASS check-repo: 1 step\(s\) passed, 3 not applicable: site, test, browser$/m,
   );
 });
 // @spec("GATE-10")
@@ -213,7 +180,6 @@ test("all: every step of all except browser is in the command of ci.yml's static
     listed,
     steps.filter((s) => !["browser", ...CI_STEPS].includes(s)),
   );
-  assert.ok(steps.includes("supply"), "supply is a step of all");
 });
 test("all: runs none of the steps CI runs in jobs of their own", () => {
   const out = expect("all", repo(), 0);

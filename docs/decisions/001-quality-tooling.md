@@ -137,7 +137,7 @@ each choice.
   - pnpm re-applies the age to every lockfile entry on each install (pnpm.io, settings, `trustLockfile`). It
     therefore equals Dependabot's shortest npm cooldown, so Dependabot never proposes a version pnpm refuses.
   - A security fix younger than that is listed under `minimumReleaseAgeExclude` with its GHSA id on the same line,
-    and the gate checks it. Decided in the review of this change: the cooldown guards against a poisoned release, and a security fix is
+    and review checks it (no script reads the list). Decided in the review of this change: the cooldown guards against a poisoned release, and a security fix is
     not held back by policy.
 
 ## Licences

@@ -57,7 +57,7 @@ export const PACKAGE: Pkg = {
   name: "@coding_doc/sveltedt",
   type: "module", // as the repository's
   license: "MIT",
-  packageManager: "pnpm@12.19.0", // SUP-06: an exact pnpm 12
+  packageManager: "pnpm@12.19.0",
   dependencies: { "esm-env": SVELTE_ESM_ENV },
   peerDependencies: { svelte: "^5.57.1" },
   devDependencies: { typescript: PINS.typescript, vitest: PINS.vitest },
@@ -90,7 +90,7 @@ jobs:
       - run: "true"
 ${RELEASE_JOB}`;
 
-/** Dependabot's configuration as JSON, which is YAML: the root's npm and the actions, no consumer folder (SUP-09 does not apply). */
+/** Dependabot's configuration as JSON, which is YAML: the root's npm and the actions, no consumer folder. */
 const DEPENDABOT = JSON.stringify({
   version: 2,
   updates: ["npm", "github-actions"].map((ecosystem) => ({
@@ -111,14 +111,14 @@ export function repo(change: (root: string) => void = () => {}): string {
     NOTICE: "Fixture\nadapted from vincjo/datatables\n",
     ".gitignore": "/tmp/\n/node_modules\n/reports/\n/coverage/\n",
     "package.json": `${JSON.stringify(PACKAGE, null, 2)}\n`,
-    // One clean workflow, so the supply step has a file to read, with the dependency review (SUP-08)
+    // One clean workflow
     ".github/workflows/ci.yml": CLEAN_WORKFLOW,
-    // Dependabot: npm for the root and GitHub Actions, each with a group for version updates (SUP-07)
+    // Dependabot: npm for the root and GitHub Actions, each with a group for version updates
     ".github/dependabot.yml": DEPENDABOT,
     // The release workflow and the Node version, as the repository's
     ".github/workflows/release.yml": realFile(".github/workflows/release.yml"),
     ".node-version": realFile(".node-version"),
-    // The package manager's settings: no install script runs (SUP-06)
+    // The package manager's settings: no install script runs
     "pnpm-workspace.yaml": "allowBuilds: {}\nstrictDepBuilds: true\n",
   };
   for (const [path, text] of Object.entries(files)) put(root, path, text);
@@ -210,9 +210,6 @@ export const CI_STEPS = ["chromium", "firefox", "webkit", "branded", "budget"];
 /** Every step check-repo.ts knows, in its order, read from its usage line. */
 export const knownSteps = (): string[] =>
   /one or more of (.+)$/m.exec(run(["no-such-step"]).out)![1].split(", ");
-
-export const remove = (path: string) => (root: string) =>
-  rmSync(join(root, path));
 
 export const pkg = (change: (p: Pkg) => unknown) => (root: string) => {
   const p = structuredClone(PACKAGE);

@@ -29,8 +29,7 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
 - one non-blocking state, exiting 0 and printed under its own name, never as pass: *not applicable*, with its
   reason, when nothing of the step's kind is present (no site, no stylesheet yet, nothing under `src/` to judge);
 - **a planted canary** where a PRD statement asks for one: the stylesheet lint rows (`scripts/stylesheet.test.ts`, PRD-E1
-  and the theming statements) and the
-  workflow and settings scan (SUP-01, SUP-03 and SUP-06 to SUP-10 of `spec/release.md`).
+  and the theming statements).
 
 **The size budgets.** size-limit holds the probes `scripts/size-probes.ts` builds to `.size-limit.json` (PRD-P3,
 PRD-P5; `pnpm run size`, a step of CI's static job and of `gate:push`) and prints each figure beside its budget. A

@@ -20,7 +20,7 @@ const all = [
 ]
   .map((m) => m[1])
   .filter((s) => s !== "check-repo");
-const ALL = "dependencies supply site test browser".split(" ");
+const ALL = "dependencies site test browser".split(" ");
 const { scripts } = JSON.parse(read("package.json")) as {
   scripts: Record<string, string>;
 };

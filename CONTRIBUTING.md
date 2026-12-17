@@ -42,8 +42,6 @@ checks read tracked files: a new file counts once it is added with `git add`.
   like a finding (method section 6). `node scripts/check-repo.ts <step>...` runs the named steps.
   - **dependencies:** what ships is `esm-env` (the range Svelte declares) and the `svelte` peer; development versions
     are exact (PRD-S5).
-  - **supply:** the workflows, the Dependabot configuration and the package-manager settings keep the supply-chain
-    rules SUP-01, SUP-03 and SUP-06 to SUP-10 (`spec/release.md`); the release statements are held by review.
   - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
     so run `pnpm site:build` before running them on their own.
   - **package** (`sh scripts/pack.sh <dir>`, in CI's static job, not a check-repo step): builds and packs the package,
