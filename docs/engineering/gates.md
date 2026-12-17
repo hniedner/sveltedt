@@ -2,8 +2,8 @@ COMPANION to the engineering method ([`method.md`](method.md)), APPROVED by the 
 
 # Gates and public intake: the detail behind the method
 
-The method states each rule; this file says how each check works. Sections G3, G5, G7 and G12 were removed; the
-others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
+The method states each rule; this file says how each check works. Sections G3, G5, G6, G7 and G12 were removed;
+the others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
 
 **What runs.** `pnpm gate` = the release-summary and release-list check (`node scripts/release-version.ts --since
 $(git merge-base origin/main HEAD)`, REL-09 and REL-10, over the same range as CI's pull-request run; `pnpm gate:push`

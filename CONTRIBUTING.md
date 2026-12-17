@@ -74,7 +74,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
     needs Playwright's Chromium and takes as long as that run. A spec under `site/browser/` takes `test` and `expect`
     from `./fixture.ts`, which collects that coverage.
   - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site. A failed
-    test keeps its Playwright trace in `test-results/`, beside the consumer servers' `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).
+    test keeps its Playwright trace in `test-results/`, beside the consumer servers' `consumer-serve.log`; never
+    attach a local trace or log to an issue (they can hold local paths).
     On macOS, Playwright's Firefox has rarely failed to launch or to reach a running local server; CI on Linux has
     not shown it (#217). Rerun it; if a test fails any other way, keep `test-results/` and open an issue.
     To run one spec in one engine while working on it, build the site and leave out the consumer's servers:
