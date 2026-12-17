@@ -101,6 +101,18 @@ export async function axeClean(
   return results;
 }
 
+// axeClean's bar and no violation of any impact: for the statements that say "no axe violation" and not "no serious or
+// critical" (the gallery's, NEW-03's)
+export async function axeNone(
+  page: Page,
+  testInfo: TestInfo,
+  mustPass?: string,
+  within = ".sdt",
+): Promise<void> {
+  const results = await axeClean(page, testInfo, mustPass, within);
+  expect(results.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
+}
+
 // An element's outline (the region's, a sort button's) as the browser computes it. The statement also accepts a box
 // shadow; no engine's own ring is one, so a rule that moves the indicator to a shadow extends this read
 export const ring = (target: Locator) =>

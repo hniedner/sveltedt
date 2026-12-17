@@ -124,6 +124,12 @@ list of columns your server holds, never by the name the request sends; never ru
 categorical filter sends one with `regex=true`) without a limit on its cost; cap the page size, as this route does at
 100; and check access as on every other route of your app.
 
+Two things a backend must do with that pattern. A server that ignores `regex` and matches by substring, as DataTables'
+`ssp.class.php` does, finds no row for a categorical filter, because the pattern is not a substring of any value:
+honour `regex=true` for the columns that have a categorical filter. A JavaScript backend that compiles the pattern with
+the `u` or `v` flag rejects the escaped hyphen `\-` the helper writes (the escapes are those of DataTables' own
+`escapeRegex`), so compile it without those flags, or unescape it first.
+
 A server refuses what it cannot answer, such as an invalid page or a filter it does not accept, in one of two ways: with
 an HTTP error status, as this route does, or with HTTP 200 and an answer whose `error` is set. The helper reports either
 once to `onerror`, and the table shows its failed state with "Try again"; no text from the server is shown. For words of

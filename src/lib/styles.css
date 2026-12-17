@@ -1290,6 +1290,15 @@
   color: var(--sdt-button-text, CanvasText);
 }
 
+/* Forced colours paint every button's border in a system colour and replace the fill, so neither marks the current
+   page there: its text is underlined, which the mode keeps (PRD-A8) */
+@media (forced-colors: active) {
+  /* @spec("PAGE-42") */
+  :where(.sdt-pager) > .sdt-button:where([aria-current="page"]) {
+    text-decoration: underline;
+  }
+}
+
 /* Only where the pointer can hover: a tap would leave the border on the tapped button */
 @media (hover: hover) {
   /* @spec("PAGE-42") */
