@@ -330,6 +330,7 @@ const QUERY_FIELDS: readonly (readonly [
 
 // A sort list: sort entries only, each column once. It reads each index, as the sort is read later, so a hole is no
 // entry (every and map would skip it) and the first one that is not stops the check. Its twin is checks.ts's
+// isSortList (LOCAL-07)
 function isSortList(value: unknown): boolean {
   if (!Array.isArray(value)) return false;
   for (let index = 0; index < value.length; index++)

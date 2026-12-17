@@ -33,10 +33,7 @@ export function isSortList(value: unknown): boolean {
   if (!Array.isArray(value)) return false;
   for (let index = 0; index < value.length; index++)
     if (!isSortEntry(value[index])) return false;
-  return (
-    new Set(value.map((entry: { id: string }) => entry.id)).size ===
-    value.length
-  );
+  return !hasDuplicate(value.map((entry: { id: string }) => entry.id));
 }
 
 // A row id as RND-05 allows it: a string or a finite number
