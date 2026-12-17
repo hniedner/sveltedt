@@ -649,7 +649,8 @@ but a boolean shows the invalid-input alert.
 > `optional` **cellClass?**: ((`context`) => `string` \| `null` \| `undefined`) \| `null`
 
 Classes for a body cell (`td`, or `th` for a row header), after the column's `class`: a string, or undefined or
-null for none. `column` is the column definition given. Called, and held to the same rules, as `rowClass`.
+null for none. `column` is the column definition given. Called, and held to the same rules, as `rowClass`; not
+called for the cells of a hidden column, which are not drawn.
 
 ##### columns
 
