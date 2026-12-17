@@ -124,10 +124,10 @@ export async function expectTheme10(page: Page, rows: number): Promise<void> {
       return [box?.width, box?.height];
     }),
   );
-  // Visually hidden: a box of at most 1 by 1 CSS px (A11Y-13, THEME-10)
-  expect(sizes.flat().every((side) => side !== undefined && side <= 1)).toBe(
-    true,
-  );
+  // Visually hidden: a box of at most 1 by 1 CSS px (A11Y-13, THEME-10), not a 0 by 0 one (`display: none`)
+  expect(
+    sizes.flat().every((side) => side !== undefined && side > 0 && side <= 1),
+  ).toBe(true);
 }
 
 // THEME-11's measure: the four paddings of each body cell of the table in the region `name`, top, right, bottom, left

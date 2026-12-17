@@ -315,9 +315,10 @@ const captionBox = (page: Page): Promise<number[]> =>
     const box = caption.getBoundingClientRect();
     return [box.width, box.height];
   });
-// Whether the caption is visually hidden: its box at most 1 by 1 CSS px (A11Y-13, THEME-10), as the statements say
+// Whether the caption is visually hidden: a box of at most 1 by 1 CSS px (A11Y-13, THEME-10), as the statements say,
+// and not none: a `display: none` caption has a 0 by 0 box and has left the accessibility tree
 const captionHidden = async (page: Page) =>
-  (await captionBox(page)).every((side) => side <= 1);
+  (await captionBox(page)).every((side) => side > 0 && side <= 1);
 const captionShown = async (page: Page) =>
   (await captionBox(page)).some((side) => side > 1);
 
