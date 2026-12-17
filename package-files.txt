@@ -75,6 +75,8 @@ package/dist/sort.d.ts
 package/dist/sort.js
 package/dist/sticky.d.ts
 package/dist/sticky.js
+package/dist/sticky.svelte.d.ts
+package/dist/sticky.svelte.js
 package/dist/styles.css
 package/dist/types.d.ts
 package/dist/types.js
