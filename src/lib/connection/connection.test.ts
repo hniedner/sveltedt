@@ -1698,7 +1698,7 @@ describe("CONN-29", () => {
   // The statement's closing paragraph: a null or undefined record clears, a null or kindless filter is refused
   it.each([null, undefined])(
     "table.onfilters(%s), as written filters of that value, clears the filters and calls no onerror",
-    async (filters) => {
+    async (given) => {
       const probe = mount({
         columns: MNoCode,
         query: { ...Q0, filters: { name: { kind: "text", text: "B" } } },
@@ -1706,7 +1706,7 @@ describe("CONN-29", () => {
       await probe.answer(0, A1());
       expect(probe.connection.table.filters).not.toEqual({});
       probe.connection.table.onfilters(
-        filters as unknown as Record<string, DataTableFilterState>,
+        given as unknown as Record<string, DataTableFilterState>,
       );
       expect(probe.onerror).not.toHaveBeenCalled();
       expect(probe.connection.table.filters).toEqual({});
@@ -2303,6 +2303,20 @@ describe("CONN-57", () => {
     probe.connection.table.onreset();
     const request = requestAfter(probe);
     expect(probe.send).toHaveBeenCalledTimes(5);
+    expect(request?.get("order[0][column]")).toBe("0");
+    expect(request?.get("order[0][dir]")).toBe("asc");
+  });
+  // The sort shown at creation edited in place in the script, before any answer; a real change, then the reset
+  it("restores the initial sort on table.onreset after the sort shown at creation is edited", async () => {
+    const probe = mount({ query: q0() }, undefined, {
+      inScript: (connection) =>
+        edit(connection.table.sort[0], { direction: "desc" }),
+    });
+    await probe.answer(0, A1());
+    probe.connection.table.onsort([codeDesc]);
+    await probe.answer(1, A1({ draw: 2 }));
+    probe.connection.table.onreset();
+    const request = requestAfter(probe);
     expect(request?.get("order[0][column]")).toBe("0");
     expect(request?.get("order[0][dir]")).toBe("asc");
   });

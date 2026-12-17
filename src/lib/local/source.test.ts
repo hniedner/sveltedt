@@ -994,6 +994,19 @@ describe("LOCAL-62", () => {
       id: { kind: "categorical", selected: ["r1", "r2"] },
     });
   });
+  // The sort shown at creation edited in place, in the script; then a real change (the sort cleared), so the reset
+  // must bring back the creation sort, not the edited one
+  it("restores the creation sort on table.onreset after the sort shown at creation is changed in place", async () => {
+    const { probe } = mount({
+      query: { sort: desc(), limit: 10 },
+      oncreate: (source) => edit(source.table.sort[0], { direction: "asc" }),
+    });
+    probe.source().table.onsort([]);
+    await tick();
+    probe.source().table.onreset();
+    await tick();
+    expect(ids()).toEqual(range(24, 15));
+  });
   it("restores the creation sort on table.onreset after the given list's entry is changed", async () => {
     const S = desc();
     const { probe } = mount({ query: { sort: S, limit: 10 } });
