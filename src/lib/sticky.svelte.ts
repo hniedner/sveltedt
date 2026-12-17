@@ -1,8 +1,8 @@
 import { clearFocus, offsetsOf, placeSticky } from "./sticky.js";
 
-// The table's sticky header (STK-01, STK-04, STK-09), one per table, built only while a component initialises (its
-// effects need that context). `flow` is whether the table asks for a sticky header with valid input, `stickyTop` the
-// prop. The markup binds `thead` and `headRow`; `stuck` and `top` are read by the markup and the focus scroll.
+// The table's sticky header (STK-01, STK-04), one per table, built only while a component initialises (its effects
+// need that context). `flow` is whether the table asks for a sticky header with valid input, `stickyTop` the prop.
+// The markup binds `thead` and `headRow` and reads `stuck`; the focus scroll reads `stuck` and `top`.
 //
 // The header sticks only while `stickyTop` plus its height is at most 30 % of the viewport's height (STK-04): an
 // observer of the header row reads its height, at once and on each change, and watches the viewport through a media
