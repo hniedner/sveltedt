@@ -3,7 +3,6 @@ import { render } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StateTable from "../../test/StateTable.svelte";
 
-// @spec("ROWS-10")
 // The application's own $state list, changed in place (push, unshift, splice): its rows stay one array, and the table
 // draws every row of it. Fake timers: rows past the first 100 of a change come in parts (ROWS-03)
 beforeEach(() => vi.useFakeTimers());
@@ -51,6 +50,7 @@ function mount(rows: Item[]) {
 }
 const names = (rows: Item[]): string[] => rows.map((row) => row.name);
 
+// @spec("ROWS-10")
 describe("ROWS-10, rows changed in place", () => {
   it("draws a row pushed onto the list", () => {
     const { own, drawn } = mount(make("r", 3));
