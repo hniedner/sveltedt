@@ -1,0 +1,53 @@
+name: Bug report
+description: The table does something wrong or something it should not.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. A security problem goes through private vulnerability reporting, not here: see the [security policy](https://github.com/hniedner/sveltedt/security/policy).
+  - type: input
+    id: version
+    attributes:
+      label: SvelteDT version
+      description: The version of @coding_doc/sveltedt, as in your lockfile.
+      placeholder: "0.18.0"
+    validations:
+      required: true
+  - type: input
+    id: svelte
+    attributes:
+      label: Svelte version
+      placeholder: "5.59.2"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      description: Where you saw it, with the operating system; or "server render" if it happens there.
+      placeholder: "Firefox 140 on macOS 15"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: |
+        A link to a small project (a repository or a Svelte playground), or a short snippet in a ```svelte fence: the
+        table's props and the steps that show the problem. Use made-up data only.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: What happened instead, with any console line that starts with "SvelteDT:".
+    validations:
+      required: true

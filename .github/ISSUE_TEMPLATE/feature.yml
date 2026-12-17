@@ -1,0 +1,27 @@
+name: Feature request
+description: Something the table should do that it does not do yet.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and what stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: What the table should do; a prop or snippet you have in mind is welcome but not needed.
+    validations:
+      required: true
+  - type: textarea
+    id: datatables
+    attributes:
+      label: How jQuery DataTables does it
+      description: If DataTables has this feature, a link to its documentation.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have tried
