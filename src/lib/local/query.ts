@@ -441,7 +441,9 @@ const inRanges = (fields: RegExpExecArray): boolean =>
   ISO_RANGES.every(
     ([at, lowest, highest]) =>
       fields[at] === undefined ||
-      // Survives Stryker made true (V8 refuses month 00 itself); LOCAL-16's browser test kills it in Firefox
+      // `>= lowest` made true is equivalent in V8, which refuses month 00 itself; LOCAL-16's browser test kills it in
+      // Firefox. Vitest kills the line's other ConditionalExpression mutants
+      // Stryker disable next-line ConditionalExpression: see above
       (Number(fields[at]) >= lowest && Number(fields[at]) <= highest),
   );
 function dayExists(fields: RegExpExecArray): boolean {
@@ -456,8 +458,14 @@ function dayExists(fields: RegExpExecArray): boolean {
 }
 // 24 is only the end of a day: 24:00, 24:00:00 or 24:00:00.000
 const endsDay = (fields: RegExpExecArray): boolean =>
+  // The check made true, or its "24" made empty, is equivalent in V8, which refuses every hour-24 text the check
+  // refuses (24:30, 24:00:01, 24:00:00.0001 are NaN; MEASURED 2026-12-17); LOCAL-16's browser test runs those texts in
+  // Firefox and WebKit
+  // Stryker disable next-line ConditionalExpression,StringLiteral: see above
   fields[4] !== "24" ||
-  // Survives Stryker without `^`, equivalent: the one point follows the first four digits, so a match starts at 0
+  // Without `^` equivalent: the one point follows the first four digits, so a match starts at 0. Without `$`
+  // equivalent in V8, which refuses a fraction past 24:00:00 itself (24:00:00.001 is NaN; MEASURED 2026-12-17)
+  // Stryker disable next-line Regex: see above
   /^0000\.0+$/.test(`${fields[5]}${fields[6] ?? "00"}${fields[7] ?? ".0"}`);
 // Engines differ on text outside the calendar or the clock (2024-02-30 is 1 March in V8 and Firefox, NaN in WebKit;
 // MEASURED 2026-12-04), so it is empty here; within them, every engine reads the format alike
@@ -500,8 +508,10 @@ const READERS: Readonly<Record<string, Reader>> = {
 };
 
 const order = (a: unknown, b: unknown): number =>
-  // Survives Stryker with `a > b` made false (0, not 1): V8's and WebKit's sorts give the right order without it, and
-  // the ranks compare in order; Firefox's does not, and LPAGE-02's browser rows (local.spec.ts) kill it there
+  // `a > b` made false (0, not 1) is equivalent in V8 and WebKit, whose sorts give the right order without it, as the
+  // ranks compare in order; Firefox's does not, and LPAGE-02's browser rows (local.spec.ts) kill it there. Vitest
+  // kills the line's other ConditionalExpression mutants
+  // Stryker disable next-line ConditionalExpression: see above
   (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;
 
 function compareKeys(a: Key, b: Key, collator: Intl.Collator): number {
@@ -604,9 +614,10 @@ function sortedPositions(
   const tie = entries[0].sign;
   const compare = (a: number, b: number): number => {
     for (const { rank, sign } of entries)
-      // Survives Stryker with `/` for `*`, equivalent: the sign is 1 or -1 and the difference not 0
+      // `/` for `*` is equivalent: the sign is 1 or -1 and the difference not 0
+      // Stryker disable next-line ArithmeticOperator: see above
       if (rank[a] !== rank[b]) return sign * (rank[a] - rank[b]);
-    // Survives Stryker with `/` for `*`, equivalent: a and b are distinct positions, so the sign is the same
+    // Stryker disable next-line ArithmeticOperator: `/` for `*` is equivalent, a and b are distinct positions
     return tie * (a - b);
   };
   return Int32Array.from({ length: count }, (_, index) => index).sort(compare);
@@ -658,10 +669,11 @@ const pattern = (escaped: string): RegExp => {
 };
 
 // A word in straight or curly double quotes is a phrase; a quote that closes nothing stays
-// Each survives Stryker without `^`, equivalent: a word is tried only when it starts with the quote, so a match
-// starts at 0
+// Each without `^` is equivalent: a word is tried only when it starts with the quote, so a match starts at 0
 const PHRASES: Readonly<Record<string, RegExp>> = {
+  // Stryker disable next-line Regex: see above
   '"': /^"(.*)"$/,
+  // Stryker disable next-line Regex: see above
   "\u201C": /^\u201C(.*)\u201D$/,
 };
 const unquote = (word: string): string =>
@@ -688,7 +700,7 @@ const PARTS = /!?["\u201C][^"\u201D]+["\u201D]|[^ ]+/g;
 function parts(text: string): string[] {
   const last = Math.max(text.lastIndexOf('"'), text.lastIndexOf("\u201D"));
   const cut = text.indexOf(" ", last);
-  // Survives Stryker made `<= 0`, equivalent: a cut at 0 means no closing quote, so no phrase either way
+  // Stryker disable next-line EqualityOperator: `<= 0` is equivalent, a cut at 0 means no closing quote, so no phrase
   if (cut < 0) return text.match(PARTS) ?? [];
   return [
     ...(text.substring(0, cut).match(PARTS) ?? []),
@@ -933,7 +945,7 @@ function inOrder(order: Int32Array, positions: Int32Array): Int32Array {
 
 // The kept positions in the given order, without testing a row again (LOCAL-31)
 function within(order: Int32Array, kept: Kept): Int32Array {
-  // Survives Stryker made false, equivalent: the kept positions are already in that order; only its time differs
+  // Stryker disable next-line ConditionalExpression: made false, equivalent: the kept positions are in that order
   if (order === kept.order) return kept.positions;
   if (kept.positions.length === order.length) return order;
   return inOrder(order, kept.positions);
@@ -1009,8 +1021,9 @@ export function createLocalQuery<Row>(
   // only for new filters or search (LOCAL-30 to LOCAL-32)
   const next = (read: Required<DataTableQuery>): Kept => {
     const [sort, filters] = [sortKey(read), filterKey(read)];
-    // Survives Stryker made false, equivalent: the ranks are kept per column, so sorting again reads no value
-    // (LOCAL-30) and gives the same order; only its time differs
+    // Made false, equivalent: the ranks are kept per column, so sorting again reads no value (LOCAL-30) and gives the
+    // same order; only its time differs
+    // Stryker disable next-line ConditionalExpression: see above
     const order = sort === kept.sort ? kept.order : ordered(read);
     const positions =
       filters === kept.filters
