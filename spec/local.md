@@ -955,12 +955,16 @@ holding the first row shown; a reset restores the initial sort and clears the fi
 
   Created sorted id descending: after a text filter, and the given query object's `sort` emptied, a reset shows r24
   to r15 again ("Showing 1 to 10 of 25 rows"): the initial sort is read once, at creation. Created with sort `'name'`,
-  and with a sort naming `id` twice (each failed, LOCAL-37), and `{ limit: 10 }` written: a reset shows r0 to r9,
-  with no `onerror` after creation's; the sort a reset restores is none when the initial sort breaks its type (here,
-  the query function's: each column at most once), as the connection helper's does for its own (CONN-54, which takes
-  a sort naming a column twice). An initial sort of its type that the rows cannot
-  answer (an id the map lacks, a column no sort orders) is refused by a reset, which changes nothing (LOCAL-36), as
-  the connection helper refuses it (CONN-14).
+  with a sort naming `id` twice, and with a sort list holding a hole (each failed, LOCAL-37), and `{ limit: 10 }`
+  written: a reset shows r0 to r9, with no `onerror` after creation's; the sort a reset restores is none when the
+  initial sort breaks its type (here, the query function's: each column at most once), as the connection helper's
+  does for its own (CONN-54, which takes a sort naming a column twice). An initial sort of its type that the rows
+  cannot answer (an id the map lacks, a column no sort orders) is refused by a reset, which changes nothing
+  (LOCAL-36), as the connection helper refuses it (CONN-14).
+  `table.onsort` and `table.onfilters` given `null` or `undefined`, which only plain JavaScript passes, clear the sort
+  or the filters and go to the first page, as the connection helper's do (CONN-16, CONN-29): created sorted id
+  descending with the text filter id "r1", offset 5 and limit 5, `table.onsort(null)` shows r1, r10 to r13 and
+  `table.onfilters(null)` shows r24 to r20, each with no `onerror`.
   On "page 2" the live count empties at once and reads "Showing 11 to 20 of 25 rows" 400 ms later: the probe spreads
   `table`, which gives `pageInfo` (LOCAL-57, A11Y-53), so a page change that keeps the count is announced too. From
   R's first page, `{ limit: 10 }`, the search "r1" and the text filter id "r1" (each: r1 and r10 to r18, "Showing 1

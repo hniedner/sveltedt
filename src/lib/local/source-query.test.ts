@@ -472,6 +472,11 @@ describe("LOCAL-35, a reset after a write over a failed creation", () => {
     ["a text", "name"],
     ["one naming a column twice", [idDesc, { id: "id", direction: "asc" }]],
     ["one with an entry of its type and one not", [idDesc, { id: "obj" }]],
+    ["a list with a hole", new Array(1)],
+    [
+      "an entry of its type, then a hole",
+      Object.assign(new Array(2), { 0: idDesc }),
+    ],
   ])(
     "shows the first page for an initial sort that is %s, the sort restored being none, with no onerror after creation's",
     async (_sort, sort) => {

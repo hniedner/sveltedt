@@ -7,7 +7,7 @@ import type {
   DataTableSortEntry,
   PaginationQueryProps,
 } from "../types.ts";
-import { isObject, isSortEntry } from "../checks.js";
+import { isObject, isSortList } from "../checks.js";
 import {
   copySort,
   hold,
@@ -108,12 +108,6 @@ type Read<Row> =
   { readonly list: readonly Row[] } | { readonly failure: unknown };
 // Where the page starts once the answer's total is known
 type Place = (offset: number, total: number, limit: number) => number;
-
-// A sort as its type says: a list of sort entries, each column at most once (LOCAL-35)
-const isSortList = (sort: unknown): boolean =>
-  Array.isArray(sort) &&
-  sort.every(isSortEntry) &&
-  new Set(sort.map((entry: { id: string }) => entry.id)).size === sort.length;
 
 // An initial offset at or past the total starts at the first page (DataTables' setStartPosition)
 const atStart: Place = (offset, total) => (offset < total ? offset : 0);
@@ -318,9 +312,14 @@ export function createLocalSource<Row = unknown>(
       get search() {
         return held.search;
       },
-      onsort: (sort: DataTableSortEntry[]) => apply({ kind: "sort", sort }),
-      onfilters: (filters: Readonly<Record<string, DataTableFilterState>>) =>
-        apply({ kind: "filters", filters }),
+      // A sort or filters given as null or undefined, which only plain JavaScript passes, clear them, as the
+      // connection helper's do (CONN-16, CONN-29)
+      onsort: (sort: DataTableSortEntry[] | null | undefined) =>
+        apply({ kind: "sort", sort: sort ?? [] }),
+      onfilters: (
+        filters:
+          Readonly<Record<string, DataTableFilterState>> | null | undefined,
+      ) => apply({ kind: "filters", filters: filters ?? {} }),
       onsearch: (search: string) => apply({ kind: "search", search }),
       // Restores the initial sort and clears the filters and the search; the page size is kept
       onreset: () => apply({ kind: "reset", sort: initialSort }),

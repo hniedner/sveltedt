@@ -27,6 +27,18 @@ export const isSortEntry = (entry: unknown): boolean =>
   typeof entry["id"] === "string" &&
   (entry["direction"] === "asc" || entry["direction"] === "desc");
 
+// A sort as its type says: sort entries only, each column at most once, read index by index, so a hole is no entry
+// (LOCAL-04, LOCAL-35); its twin is local/query.ts's isSortList (LOCAL-07)
+export function isSortList(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  for (let index = 0; index < value.length; index++)
+    if (!isSortEntry(value[index])) return false;
+  return (
+    new Set(value.map((entry: { id: string }) => entry.id)).size ===
+    value.length
+  );
+}
+
 // A row id as RND-05 allows it: a string or a finite number
 export const isRowId = (id: unknown): id is string | number =>
   typeof id === "string" || Number.isFinite(id);

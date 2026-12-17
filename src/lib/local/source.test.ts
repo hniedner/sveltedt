@@ -323,6 +323,45 @@ describe("LOCAL-35", () => {
   });
 });
 
+// @spec("LOCAL-35")
+describe("LOCAL-35, a sort or filters given as null or undefined", () => {
+  // As the connection helper's (CONN-16, CONN-29): only plain JavaScript passes them
+  it.each([
+    ["onsort", null],
+    ["onsort", undefined],
+    ["onfilters", null],
+    ["onfilters", undefined],
+  ] as const)(
+    "table.%s(%s) clears it and shows the first page",
+    async (name, value) => {
+      const { probe, onerror } = mount({
+        query: {
+          sort: [{ id: "id", direction: "desc" }],
+          filters: { id: { kind: "text", text: "r1" } },
+          offset: 5,
+          limit: 5,
+        },
+      });
+      const table = probe.source().table as unknown as Record<
+        string,
+        (value: unknown) => void
+      >;
+      table[name](value);
+      await tick();
+      const query = probe.source().query;
+      expect(onerror).not.toHaveBeenCalled();
+      expect(query.offset).toBe(0);
+      if (name === "onsort") {
+        expect(query.sort).toEqual([]);
+        expect(ids()).toEqual(["r1", ...range(10, 13)]);
+      } else {
+        expect(query.filters).toEqual({});
+        expect(ids()).toEqual(range(24, 20));
+      }
+    },
+  );
+});
+
 // @spec("LOCAL-36")
 describe("LOCAL-36", () => {
   const rows: [string, (probe: ProbeHandoff) => unknown, string][] = [

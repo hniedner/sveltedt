@@ -99,8 +99,8 @@ export interface LocalPage<Row> {
   readonly unfilteredTotal: number;
 }
 
-// isRecord, isCount and isSortEntry have twins in checks.ts (isObject, isSortEntry) and pager.ts (isCount), which this
-// file cannot import (LOCAL-07); a change to one is made to its twin
+// isRecord, isCount, isSortEntry and isSortList have twins in checks.ts (isObject, isSortEntry, isSortList) and
+// pager.ts (isCount), which this file cannot import (LOCAL-07); a change to one is made to its twin
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): boolean =>
@@ -328,13 +328,15 @@ const QUERY_FIELDS: readonly (readonly [
   ],
 ];
 
-// A sort list: entries only, each column once. Array.from reads a hole as undefined, which every and map would skip
+// A sort list: sort entries only, each column once. It reads each index, as the sort is read later, so a hole is no
+// entry (every and map would skip it) and the first one that is not stops the check. Its twin is checks.ts's
 function isSortList(value: unknown): boolean {
   if (!Array.isArray(value)) return false;
-  const entries: unknown[] = Array.from(value);
+  for (let index = 0; index < value.length; index++)
+    if (!isSortEntry(value[index])) return false;
   return (
-    entries.every(isSortEntry) &&
-    new Set(entries.map((entry) => entry.id)).size === entries.length
+    new Set(value.map((entry: { id: string }) => entry.id)).size ===
+    value.length
   );
 }
 
