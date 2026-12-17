@@ -15,7 +15,7 @@ export default defineConfig({
     // Type tests (`*.test-d.ts`) run under the strictest preset an adopter may use (exactOptionalPropertyTypes)
     typecheck: {
       enabled: true,
-      include: ["src/**/*.test-d.ts"],
+      include: ["test/**/*.test-d.ts"],
       tsconfig: "./tsconfig.types.json",
       // The package source is checked by svelte-check; here only the type tests, under the stricter preset
       ignoreSourceErrors: true,

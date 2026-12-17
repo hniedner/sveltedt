@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "exactOptionalPropertyTypes": true },
-  "include": ["src/**/*.test-d.ts"],
+  "include": ["test/**/*.test-d.ts"],
   "exclude": []
 }

@@ -1,11 +1,11 @@
 import { describe, expectTypeOf, it } from "vitest";
-import type { Connection } from "./connection/types.ts";
-import type { LocalSource } from "./local/source.svelte.ts";
+import type { Connection } from "../src/lib/connection/types.ts";
+import type { LocalSource } from "../src/lib/local/source.svelte.ts";
 import type {
   DataTableProps,
   PaginationProps,
   PaginationQueryProps,
-} from "./types.ts";
+} from "../src/lib/types.ts";
 
 // No marker: the public types' own properties, which no statement of the spec states by number. Vitest's typecheck
 // mode compiles this file under tsconfig.types.json, which sets `exactOptionalPropertyTypes`, the strictest preset an
