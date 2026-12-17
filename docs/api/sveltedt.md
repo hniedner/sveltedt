@@ -777,7 +777,7 @@ The longest text a filter field or the search field accepts, in code points; a w
 Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
 keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
 empty text is kept as your choice, except where it would be an accessible name or a control's or an alert's only
-text (a button's, a field's, an option's), which is never empty.
+text (a button's, a field's, an option's, an alert's), which is never empty.
 
 ##### oncancel?
 
@@ -1515,7 +1515,7 @@ The page size; one of `sizes`, or the alert shows.
 Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
 keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
 empty text is kept as your choice, except where it would be an accessible name or a control's or an alert's only
-text (a button's, a field's, an option's), which is never empty.
+text (a button's, a field's, an option's, an alert's), which is never empty.
 
 ##### onsize
 
@@ -1694,7 +1694,7 @@ The page size.
 Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
 keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
 empty text is kept as your choice, except where it would be an accessible name or a control's or an alert's only
-text (a button's, a field's, an option's), which is never empty.
+text (a button's, a field's, an option's, an alert's), which is never empty.
 
 ##### offset
 

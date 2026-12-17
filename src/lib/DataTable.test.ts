@@ -2346,7 +2346,7 @@ describe("RND-06", () => {
     show({ pageInfo, messages: { info: () => "" } });
     expect(live()).toBe("(filtered from 5 total rows)");
   });
-  // Each function whose text is an accessible name or a control's only visible label, through the merge the three
+  // Each function whose text is an accessible name or a control's or an alert's only text, through the merge the three
   // components share: an empty or blank call takes that call's default; a display function keeps it
   const nameCalls: [string, object, unknown[]][] = [
     ["filterButton", defaultMessages, ["Name"]],
@@ -2370,7 +2370,7 @@ describe("RND-06", () => {
       ["", "  "].map((given) => [key, given, words, args] as const),
     ),
   )(
-    "gives the English default of %s, a name, for a call that returns %j",
+    "gives the English default of %s for a call that returns %j",
     (key, given, words, args) => {
       const merged = mergeMessages(words, { [key]: () => given });
       expect(call(merged, key, args)).toBe(call(words, key, args));
