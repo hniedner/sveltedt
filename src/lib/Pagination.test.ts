@@ -646,6 +646,49 @@ describe("PAGE-19", () => {
       ).toBe(true);
     },
   );
+
+  // A function entry's call that gives no text: a name (a button's) takes the default for undefined, null, a non-text
+  // or a blank text, which would leave the button unnamed
+  it.each<[string, unknown]>([
+    ["undefined", undefined],
+    ["null", null],
+    ["the number 5", 5],
+    ["an empty text", ""],
+    ["a blank text", "  "],
+  ])(
+    "names page 6's button by the English default when pageLabel returns %s",
+    (_kind, returned) => {
+      mount({
+        ...onShow,
+        messages: {
+          pageLabel: () => returned,
+        } as unknown as Partial<PaginationMessages>,
+      });
+      expect(
+        within(nav()).getByRole("button", { name: "Page 6" }).isConnected,
+      ).toBe(true);
+    },
+  );
+  // Display text: a call that gives no text takes the default, an empty text is the consumer's choice and leaves no
+  // space behind
+  it("says the English unfiltered note when infoFiltered returns undefined, never the word undefined", () => {
+    mount({
+      ...onShow,
+      messages: {
+        infoFiltered: () => undefined,
+      } as unknown as Partial<PaginationMessages>,
+    });
+    expect(
+      lineElement(
+        "Showing 51 to 60 of 95 rows (filtered from 1,000 total rows)",
+      ).isConnected,
+    ).toBe(true);
+  });
+  it("shows no unfiltered note and no trailing space when infoFiltered returns an empty text", () => {
+    mount({ ...onShow, messages: { infoFiltered: () => "" } });
+    expect(lineElement("Showing 51 to 60 of 95 rows").isConnected).toBe(true);
+    expect(hasNote()).toBe(false);
+  });
 });
 
 // @spec("PAGE-20")

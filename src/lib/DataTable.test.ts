@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import type { Snippet } from "svelte";
 import {
   afterEach,
@@ -2297,12 +2297,10 @@ describe("RND-06", () => {
   );
 
   // A function entry whose call gives no text (a translation lookup that misses inside it, untyped data): that call
-  // takes the English default, never "undefined" or an empty live count
+  // takes the English default, never "undefined"; an empty text is the consumer's choice for display text
   it.each<[string, unknown]>([
     ["undefined", undefined],
     ["null", null],
-    ["an empty text", ""],
-    ["a blank text", "  "],
     ["the number 5", 5],
   ])(
     "says the English default of rowCount for a call that returns %s",
@@ -2315,20 +2313,41 @@ describe("RND-06", () => {
       expect(live().trim()).toBe("1 row displayed");
     },
   );
-  it("says the English default of infoFiltered for a call that returns undefined, never the word undefined", () => {
-    const pageInfo = { offset: 0, limit: 10, total: 1, unfilteredTotal: 5 };
-    show({ pageInfo });
-    const english = live().trim();
-    cleanup();
+  it.each(["", "  "])(
+    "says nothing for rowCount when a call returns %j, the consumer's choice",
+    (returned) => {
+      show({ messages: { rowCount: () => returned } });
+      expect(live().trim()).toBe("");
+    },
+  );
+  const pageInfo = { offset: 0, limit: 10, total: 1, unfilteredTotal: 5 };
+  it("says the English unfiltered note when infoFiltered returns undefined, never the word undefined", () => {
     show({
       pageInfo,
       messages: {
         infoFiltered: () => undefined,
       } as unknown as Partial<DataTableMessages>,
     });
-    expect(english).toContain("5");
-    expect(live().trim()).toBe(english);
+    expect(live()).toBe("Showing 1 to 1 of 1 row (filtered from 5 total rows)");
   });
+  it("says no unfiltered note and no trailing space when infoFiltered returns an empty text", () => {
+    show({ pageInfo, messages: { infoFiltered: () => "" } });
+    expect(live()).toBe("Showing 1 to 1 of 1 row");
+  });
+  // A name never ends up empty: the filter button's name takes the default for an empty or blank text too
+  it.each(["", "  "])(
+    "names the filter button by the English default when filterButton returns %j",
+    (returned) => {
+      show({
+        columns: [{ ...nameColumn, filter: { kind: "text" } }],
+        onfilters: () => {},
+        messages: { filterButton: () => returned },
+      });
+      expect(
+        screen.getByRole("button", { name: "Filter Name" }).isConnected,
+      ).toBe(true);
+    },
+  );
 });
 
 // @spec("RND-13")
