@@ -1396,6 +1396,7 @@ test("SUP-03: every scope of the table is a finding in every job of the base exc
     ],
     pages: ["release.yml deploy"],
     "security-events": ["scorecard.yml analysis"],
+    issues: [],
   };
   for (const [path, text] of BASE) {
     if (!path.startsWith(WF)) continue;
