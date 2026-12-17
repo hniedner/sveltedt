@@ -121,6 +121,11 @@ describe("CHILD-09", () => {
     ["expanded holding NaN", { expanded: cast([Number.NaN]) }],
     ["expanded holding Infinity", { expanded: cast([Infinity]) }],
     ["expanded holding true", { expanded: cast([true]) }],
+    // A hole (`[, 'r1']`, plain JavaScript) names no row; read as none, a press would emit the list without it
+    [
+      "expanded with a hole",
+      { expanded: cast(Object.assign([], { 1: "r1" })) },
+    ],
     [
       "detailName returning an empty text for r1",
       { detailName: cast(forRow("r1", () => "")) },

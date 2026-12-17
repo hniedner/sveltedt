@@ -153,6 +153,23 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
     "filterInvalid",
     "columns[0]",
   ],
+  // A hole, which plain JavaScript can leave (`[, option]`), is no option, as null is; with an entry applied too
+  ...[
+    {},
+    { filters: cast({ status: { kind: "categorical", selected: [] } }) },
+  ].map((extra): [string, Props, keyof typeof TEXTS, string] => [
+    `an option list with a hole${"filters" in extra ? ", an entry applied" : ""}`,
+    {
+      columns: [
+        withStatus({
+          options: Object.assign([], { 1: { value: "a", label: "A" } }),
+        }),
+      ],
+      ...extra,
+    },
+    "filterInvalid",
+    "columns[0]",
+  ]),
   // emptyOption of the wrong type
   [
     "emptyOption 'yes'",
@@ -278,6 +295,19 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
   [
     "selected a text",
     { filters: cast({ status: { kind: "categorical", selected: "active" } }) },
+    "filterStateInvalid",
+  ],
+  // A hole, which plain JavaScript can leave (`[, value]`), is no option's value; a request would send it as ''
+  [
+    "selected with a hole",
+    {
+      filters: cast({
+        status: {
+          kind: "categorical",
+          selected: Object.assign([], { 1: "active" }),
+        },
+      }),
+    },
     "filterStateInvalid",
   ],
   [

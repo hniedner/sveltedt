@@ -8,7 +8,14 @@ import type {
   PaginationQueryProps,
 } from "../types.ts";
 import { isObject, isSortEntry } from "../checks.js";
-import { copySort, hold, misfit, nextQuery, sameQuery } from "../intents.js";
+import {
+  copySort,
+  hold,
+  misfit,
+  nextQuery,
+  pagerMisfit,
+  sameQuery,
+} from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { createLocalQuery } from "./query.js";
 import type { LocalColumns, LocalPage, LocalTableColumn } from "./query.ts";
@@ -248,6 +255,13 @@ export function createLocalSource<Row = unknown>(
       () => {},
       true,
     );
+  // A page or size the pager's numbers do not allow is refused before the query changes, as by the connection helper
+  // (LOCAL-36): the size rule would otherwise derive an offset from it and name that
+  function turn(intent: Extract<QueryIntent, { kind: "page" | "size" }>): void {
+    const refused = pagerMisfit(intent);
+    if (refused === undefined) apply(intent);
+    else report(refused);
+  }
   // Whether a written query is the one held in value; a held query that breaks its type (here a sort names each column
   // at most once, as the query function's own check has it), an initial one refused, is the same as no other, so a
   // query written is answered over it (LOCAL-55)
@@ -332,8 +346,8 @@ export function createLocalSource<Row = unknown>(
       return (
         at && {
           ...at,
-          onpage: (offset: number) => apply({ kind: "page", offset }),
-          onsize: (limit: number) => apply({ kind: "size", limit }),
+          onpage: (offset: number) => turn({ kind: "page", offset }),
+          onsize: (limit: number) => turn({ kind: "size", limit }),
         }
       );
     },
