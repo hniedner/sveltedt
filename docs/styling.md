@@ -102,7 +102,8 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 | `--sdt-header-align`                | the header cells' vertical alignment (a `vertical-align` keyword)                                                                                                                                                                                                                                                                                                                                                                                  | `inherit` (the row's; `middle` by default)                    |
 | `--sdt-input-padding-inline`        | the inline padding of the fields (the search box, the filter fields and the page-size select)                                                                                                                                                                                                                                                                                                                                                      | `0.625rem`                                                    |
 
-Each colour token's fallback is a CSS system colour or a mix of two, which takes the page's `color-scheme` (set
+Each colour token's fallback is a CSS system colour, a mix of system colours (or of one with `transparent`), or
+another token that ends in one, which takes the page's `color-scheme` (set
 `color-scheme: light dark` to follow the user's light or dark preference) and the user's forced-colours palette, so the
 table is readable with no token set. The progress bar's default is the system text colour (`CanvasText`).
 
@@ -337,8 +338,9 @@ are equal at the region's width. The box and details cells drop their inline pad
 px details button keeps room for its focus ring (3 px on each side: its width and offset); a rule that gives them inline
 padding again, such as one on `.sdt-table .sdt-cell`, crowds the control out of its 40 px. Each data column's header
 cell ends with a separator (`sdt-separator`), a 24 by 24 px target over the cell's end padding, after the cell's last
-part; its `margin-inline-end` of `-0.625rem` matches the header cell's default padding, so a rule that changes that
-padding changes the separator's margin with it. The separator shows the `col-resize` cursor and takes touch drags for
+part; its `margin-inline-end` is the negative of the cell's inline padding token (`--sdt-cell-padding-inline`, or
+`--sdt-compact-cell-padding-inline` with `density 'compact'`), so set the token, not a padding rule, to keep the
+separator at the cell's edge. The separator shows the `col-resize` cursor and takes touch drags for
 itself (`touch-action: none`); during a drag its column is drawn at the dragged width through the same CSSOM route. Two
 limits: the separator shortens the line it ends by 14 px, so an end-aligned header sits 14 px (a centred one 7 px) off
 its data; and Chrome and Edge 114 to 117 place it by a `dir="rtl"` around the table, not by a direction set in CSS

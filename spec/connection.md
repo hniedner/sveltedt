@@ -145,8 +145,8 @@ keys that keep the list indexes in brackets and join object keys with a dot.
 - Layer: component.
 - Traces: PRD-B20.
 
-**CONN-06** With `form: 'json'`, `send` MUST receive the plain object a DataTables 2.x client builds, without its
-`fixed` lists, its numbers and booleans as such.
+**CONN-06** With `form: 'json'`, `send` MUST receive the plain object a DataTables 2.x or 3.x client builds, without
+its `fixed` and `groups` keys, its numbers and booleans as such.
 - Example: M, Q0: the request deep-equals `{ draw: 1, start: 0, length: 10, search: { value: '', regex: false },
   columns: [{ data: 'name', name: 'n', searchable: true, orderable: true, search: { value: '', regex: false } },
   { data: 'code', name: 'c', searchable: true, orderable: true, search: { value: '', regex: false } },

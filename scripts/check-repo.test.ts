@@ -190,7 +190,7 @@ test("all: passes when every step passes, and counts a step that was not applica
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 2 step\(s\) passed, 6 not applicable: site, size, consumer, test, diff-coverage, browser$/m,
+    /^PASS check-repo: 2 step\(s\) passed, 5 not applicable: site, consumer, test, diff-coverage, browser$/m,
   );
 });
 test("all: the supply step runs right after dependencies", () => {
@@ -443,8 +443,8 @@ test("all: returns the failing step's finding and names the step", () => {
 });
 test("several steps stop at the first that does not pass, and the later ones do not run", () => {
   const bad = pkg((p) => (p.dependencies = { other: "1.0.0" }));
-  const out = expect("size dependencies site", repo(bad), 1);
-  assert.match(out, /^NOT APPLICABLE size:/m);
+  const out = expect("consumer dependencies site", repo(bad), 1);
+  assert.match(out, /^NOT APPLICABLE consumer:/m);
   assert.match(out, /stopped at dependencies/);
   assert.doesNotMatch(out, / site:/);
 });
@@ -478,8 +478,8 @@ test("a tracked file deleted without git rm is left out, not read", () => {
   );
 });
 test("several steps run in the order given", () => {
-  const out = expect("size dependencies", repo(), 0);
-  assert.ok(out.indexOf(" size:") < out.indexOf(" dependencies:"), out);
+  const out = expect("consumer dependencies", repo(), 0);
+  assert.ok(out.indexOf(" consumer:") < out.indexOf(" dependencies:"), out);
 });
 test("a --root without a folder is a usage error", () => {
   const r = run(["dependencies", "--root"]);

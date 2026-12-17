@@ -10,7 +10,7 @@ $(git merge-base origin/main HEAD)`, REL-09 and REL-10, over the same range as C
 starts with it too), then `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
 gate's own `node:test` files, among them the document checks DOC-01 to DOC-06; their
 `scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) followed by
-`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `size`, `consumer`, `test`, `diff-coverage` and `browser`, in
+`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `consumer`, `test`, `diff-coverage` and `browser`, in
 that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; five
 steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
 `webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
@@ -33,14 +33,12 @@ A standard tool is judged by its exit code. A check of our own (`scripts/check-*
   and the theming statements) and the
   workflow and settings scan (SUP-01, SUP-03 and SUP-06 to SUP-10 of `spec/release.md`); the diff-coverage reader
   also reads a planted report first, with a planted browser figure through the real converter, which must cover one
-  of the two lines the report misses and leave the other; the size step (SIZE-01, SIZE-03 and SIZE-04 of
-  `spec/package.md`) builds its planted probes and measures its planted stylesheet rules with every run.
+  of the two lines the report misses and leave the other.
 
-**The size step.** `check-size.ts` holds the packed package to PRD-P3's and PRD-P5's budgets; a run that builds the
-probes writes `reports/size/size.json`, which CI keeps with the other reports, and prints each figure, its budget and
-its headroom. A figure over its budget stops the work and goes to the owner; no one raises a budget alone. A pull
-request that moves Vite, Rolldown or Lightning CSS fails SIZE-02 until it re-bases: it records the new versions in
-`check-size.ts` and writes the old and new figures in its text (decision record 014).
+**The size budgets.** size-limit holds the probes `scripts/size-probes.ts` builds to `.size-limit.json` (PRD-P3,
+PRD-P5; `pnpm run size`, a step of CI's static job and of `gate:push`) and prints each figure beside its budget. A
+figure over its budget stops the work and goes to the owner; no one raises a budget alone. A pull request that moves
+Vite, Rolldown or Lightning CSS shows its effect in that step's figures.
 
 Each check has its own tests showing it refuse every failure listed in its section.
 

@@ -2413,6 +2413,7 @@ describe("RND-06", () => {
     ["findOptions", defaultMessages, ["Name"]],
     ["clearFilter", defaultMessages, ["Name: B"]],
     ["columnWidth", defaultMessages, ["Name"]],
+    ["columnWidthValue", defaultMessages, [1000]],
     ["badgeText", defaultMessages, [{ label: "Name", text: "B" }]],
     ["badgeOptions", defaultMessages, [{ label: "Status", options: ["A"] }]],
     ["hiddenColumn", defaultMessages, ["Name"]],

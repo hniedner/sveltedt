@@ -28,7 +28,12 @@ The data table. Its props are {@link DataTableProps}.
     DataTableFilterState,
     DataTableProps,
   } from "./types.js";
-  import { tableFaultLine, validateTable } from "./validate.js";
+  import {
+    hooksInvalid,
+    rowFault,
+    tableFaultLine,
+    validateTable,
+  } from "./validate.js";
   import { LiveCount, TableView } from "./view.svelte.js";
   import {
     CONTROL_WIDTH,
@@ -232,7 +237,15 @@ The data table. Its props are {@link DataTableProps}.
     density,
     pageInfo,
     emptyOption: words.emptyOption,
+    cached: { rows: () => rowsFault, hooks: () => hooksFault },
   });
+  // The row-wise checks, each in a $derived of its own, so a change only another check reads (a press on a row's box)
+  // calls neither `getRowId` for every row nor a class hook again. A $derived is computed when first read, so each
+  // still runs only once the checks before it pass
+  const rowsFault = $derived(rowFault(rows, getRowId));
+  const hooksFault = $derived(
+    hooksInvalid({ rows, columns, status, rowClass, cellClass, hidden }),
+  );
   const fault = $derived(validateTable(checked));
   // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
   // (STATE-08), and the header box speaks for these rows only (SEL-02). None while there is a fault: selectPage reads
@@ -497,8 +510,10 @@ The data table. Its props are {@link DataTableProps}.
     },
   };
   // A scroll of the region, or of the document in flow, under the pointer: the landing is read again and the line
-  // placed again (COL-39), as one held at the sticky columns' end does not scroll with the cells
+  // placed again (COL-39), as one held at the sticky columns' end does not scroll with the cells. With no drag there is
+  // no line, so a scroll writes no state and reruns no effect
   function follow(): void {
+    if (drag === null) return;
     grip.move(last.x, last.y);
     // `--` is equivalent: the count is only the line effect's dependency (`void scrolled`); any change reruns it
     // Stryker disable next-line UpdateOperator: see above
@@ -1378,12 +1393,14 @@ The data table. Its props are {@link DataTableProps}.
               {@const isOpen = shownOpen.current.has(rowKey(rowId))}
               {@const shown = selection?.isSelected({ row }) ?? false}
               {@const selectable = canSelect(row)}
+              <!-- Its own const, so a press on the row's box, which changes `shown`, does not call it again (THEME-28) -->
+              {@const ownClass = rowClass?.({ row })}
               <tr
                 class={[
                   "sdt-row",
                   // Stryker disable next-line StringLiteral: held by THEME-41 (order-column.spec.ts)
                   shown && "sdt-selected",
-                  rowClass?.({ row }),
+                  ownClass,
                 ]}
               >
                 {#if selection}<td

@@ -273,8 +273,8 @@ itself answers a refusal with HTTP 400 instead. The request is as untrusted as o
 it as the section above says. When your server reads its own data store instead of a DataTables backend, give the page
 the same three fields, `data`, `recordsTotal` and `recordsFiltered`.
 
-Everything a load returns is written into the page's HTML, where anyone can read it: return only those fields and
-whether the answer reports an `error`, never the backend's error text, and rows holding only what the page may show.
+Everything a load returns is written into the page's HTML, where anyone can read it: return only those fields, whether
+the answer reports an `error` and its `errorCode` (a code your backend defines, never its error text), and rows holding only what the page may show.
 
 The page is the connection page above, with the map and query imported and one more option, `answer: data.answer`.
 The helper shows that answer from the start, in the server's HTML too, and sends nothing on mount; its first request,
@@ -655,7 +655,8 @@ export const POST: RequestHandler = async ({ cookies, request }) => {
 
 The page ([`src/routes/column-state/+page.svelte`](../../consumer/src/routes/column-state/+page.svelte)) is the
 first-page page with `columnState` from the load, held in `$state.raw`, and an `oncolumnstate` that sets it at once and
-then gives it to `saver`.
+then gives it to `saver`. It has two columns, Order, sortable in both directions, and Code, with no filter: a second
+column is what makes a column state visible.
 
 Compared with DataTables' `stateSave`:
 

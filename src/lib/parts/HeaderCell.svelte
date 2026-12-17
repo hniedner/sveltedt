@@ -205,6 +205,9 @@
       aria-label={words.columnWidth(column.label)}
       aria-orientation="vertical"
       aria-valuenow={drawn}
+      aria-valuetext={drawn === null
+        ? undefined
+        : words.columnWidthValue(drawn)}
       aria-valuemin={MIN_WIDTH}
       aria-valuemax={MAX_WIDTH}
       bind:this={separatorElement}
