@@ -2845,6 +2845,8 @@ current page, or, with no current page (PAGE-25), to the button of the last page
   | `offset 190, total 150` (rows deleted: PAGE-25's places, no current page) | gone | "Page 15" |
   | `offset 140, total 150` (the consumer answers with the last page) | gone | "Page 15", the current page |
 
+  A pager inside a shadow root is outside this: there `document.activeElement` is the host, so the pager does not see
+  its focus leave. Focus the user has moved out of the pager since is not taken back by a later change of the words.
 - Reason: a keyboard user who pressed a page keeps a place in the pager whatever answer comes back (PRD-A3: after an
   intent the focused element is not the page body); PAGE-06 holds the case where the page number stays.
 - Layer: real browser (Chromium, Firefox, WebKit).
