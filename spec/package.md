@@ -9,7 +9,7 @@
   PRD-L1), and the consumer project's install, peer check, type check, stylesheet import, server rendering,
   hydration, server HTML and policy header (PRD-K2, PRD-K4, PRD-T3, PRD-W8, part of PRD-S1). CON-07 states that the
   three apps' pages raise no policy violation with PRD-W8's allowance (PRD-S1, the server-rendered half); CON-57 states it under Trusted Types (PRD-S6).
-  Section 1 says how the tarball is checked (publint, are-the-types-wrong, its file list, a plain Node import of
+  Section 1 says how the tarball is checked (publint, its file list, its dependencies, a plain Node import of
   `./query`). The rule
   that `svelte` is the only peer dependency and that `esm-env` is the only runtime dependency is SUP-04 of
   `spec/release.md`, not restated here.
@@ -110,8 +110,8 @@
 ## 1. The packed package
 
 The tarball is checked as it ships by `scripts/pack.sh` in CI's static job and in the release workflow's build:
-svelte-package builds it, `pnpm pack` packs it, publint (`--strict`) and are-the-types-wrong (`--profile esm-only`, the
-stylesheet entry left out) read it, its file list must equal the committed `package-files.txt` (a file that joins or
+svelte-package builds it, `pnpm pack` packs it, publint (`--strict`) reads it, its dependencies use no local or
+workspace link, its file list must equal the committed `package-files.txt` (a file that joins or
 leaves the tarball shows in the pull request's diff), and a plain `node` process imports `./query`'s file from it
 (PRD-B21, in part). The `exports` map, the `files` list, the licence files and the absence of a `sideEffects` field
 are held by the review of `package.json` (PRD-K2, PRD-K3, PRD-L1); `eval`, `new Function` and string timers are
@@ -452,7 +452,7 @@ answers, and load the page a press of the pager asks for.
   reports "could not check"). How the helper maps the two counts is `spec/connection.md`'s; equal counts here do not
   tell them apart.
 - Reason: the helper's module holds runes (`connection.svelte.js`), which the consumer's bundler, not this package's
-  build, compiles; publint and are-the-types-wrong prove the export names files the tarball holds, not that a consumer build compiles them into state that
+  build, compiles; publint proves the export names files the tarball holds, not that a consumer build compiles them into state that
   updates the page. The helper sends its first request on mount, which runs only in the browser, so the proof is
   there; the request's form is `spec/connection.md`'s.
 - Layer: consumer browser.
@@ -909,8 +909,8 @@ same row elements; and answer a press of the pager and of the sort header.
   rows); `onpage` left off the page's `Pagination`; the `./local` entry removed from the packed manifest's `exports`
   (the consumer's build then cannot resolve the import, and the check reports "could not check"). The last row's first
   page is LOCAL-35's: a sort goes to the first page, so a kept offset would show "Order 06" to "Order 10".
-- Reason: the wrapper's module holds runes (`source.svelte.js`), which the consumer's bundler compiles; publint and are-the-types-wrong
-  prove the export names files the tarball holds, and LOCAL-34 the server render and hydration with the repository's source, not that a
+- Reason: the wrapper's module holds runes (`source.svelte.js`), which the consumer's bundler compiles; publint
+  proves the export names files the tarball holds, and LOCAL-34 the server render and hydration with the repository's source, not that a
   consumer's production build of the packed package keeps them.
 - Layer: consumer browser.
 - Traces: PRD-B21, PRD-W8.

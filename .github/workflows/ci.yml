@@ -109,7 +109,7 @@ jobs:
         run: test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false
       - name: Format, lint, types, copies and the gate's own tests
         run: pnpm run static
-      # The tarball as it ships: publint, are-the-types-wrong, its file list (package-files.txt), REL-08, ./query in Node
+      # The tarball as it ships: publint, its file list (package-files.txt), REL-08, its dependencies, ./query in Node
       - name: Package
         run: sh scripts/pack.sh "${RUNNER_TEMP}/pack"
       # docs/api/ as TypeDoc writes it from the built declarations; a change to the API shows in the pull request's diff

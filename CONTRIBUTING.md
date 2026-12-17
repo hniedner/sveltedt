@@ -50,7 +50,7 @@ checks read tracked files: a new file counts once it is added with `git add`.
   - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
     so run `pnpm site:build` before running them on their own.
   - **package** (`sh scripts/pack.sh <dir>`, in CI's static job, not a check-repo step): builds and packs the package,
-    runs publint and are-the-types-wrong on the tarball, holds its file list to `package-files.txt` and imports
+    runs publint on the tarball, holds its file list to `package-files.txt` and imports
     `./query`'s file in plain Node. After changing what the tarball holds, run it and commit `package-files.txt`.
   - **api** (`pnpm run api`, in CI's static job): TypeDoc rewrites `docs/api/`; CI fails when the committed files
     differ. After changing the public API or its descriptions, run it and commit `docs/api/`.
