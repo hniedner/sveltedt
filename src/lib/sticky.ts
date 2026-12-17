@@ -33,8 +33,9 @@ export function placeSticky(
 function placeRow(row: HTMLTableRowElement, offsets: readonly number[]): void {
   for (const [index, offset] of offsets.entries()) {
     const cell = row.cells.item(index);
-    // Survives Stryker made false: STK-03's rows (sticky-columns.spec.ts) kill it in the browser. Survives with
-    // `cell.matches`, equivalent: a row runs out of cells only after one without `sdt-sticky`, where the loop returned
+    // Made false: STK-03's rows (sticky-columns.spec.ts) kill it in the browser. With `cell.matches`, equivalent: a row
+    // runs out of cells only after one without `sdt-sticky`, where the loop returned
+    // Stryker disable next-line ConditionalExpression,OptionalChaining: see above
     if (!cell?.matches(".sdt-sticky")) return;
     cell.style.setProperty(PROPERTY, `${String(offset)}px`);
   }
@@ -101,8 +102,8 @@ export function clearFocus(target: Element, parts: FocusParts): void {
     bandOf(target, parts, rtl),
     rtl,
   );
-  // Survives Stryker made false: the walk, and the region's sideways walk kill it in the browser
-  // Stryker disable next-line LogicalOperator: the walk
+  // Either side or the whole made false: the walk, and the region's sideways walk kill it in the browser
+  // Stryker disable next-line LogicalOperator,ConditionalExpression: the walk
   if (x !== 0 || y !== 0)
     // Stryker disable next-line ObjectLiteral,CallExpression: the walk
     (parts.flow ? window : parts.region).scrollBy({
@@ -120,9 +121,10 @@ function withRing(target: Element, table: HTMLTableElement): Edges {
   // No layout (a simulated DOM): no ring is drawn, and nothing must scroll. The table's box tells, the control's
   // cannot (MEASURED 2026-12-14): jsdom gives every box 0 by 0 and no client rects; happy-dom 21.0.4 gives every box
   // 0 by 0 but one client rect, and with the stylesheet an outline of 2 px; in Chromium, Firefox and WebKit a focused
-  // button 0 by 0 px has a client rect and its ring drawn around it, so its reach counts. Survives Stryker made true:
-  // THEME-71's rows (focus-ring-clip.spec.ts) and STK-08's least distance rows (sticky-focus.spec.ts) kill it in the
-  // browser
+  // button 0 by 0 px has a client rect and its ring drawn around it, so its reach counts. Made true: THEME-71's rows
+  // (focus-ring-clip.spec.ts) and STK-08's least distance rows (sticky-focus.spec.ts) kill it in the browser; made
+  // false, vitest's rows kill it
+  // Stryker disable next-line ConditionalExpression: see above
   if (table.getBoundingClientRect().width === 0) return box;
   // Each mutant below is uncovered in Stryker's run, which has no layout, and killed in the browser (MEASURED by a
   // plant each, 2026-12-14): the reach made 0, any other or `{}` by THEME-71's rows (focus-ring-clip.spec.ts) and
