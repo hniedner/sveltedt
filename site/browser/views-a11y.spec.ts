@@ -2,7 +2,7 @@
 // no dialog open unless a test opens one. This part: the pointer targets' size (A11Y-39), the focus indicator of every
 // control (A11Y-45) and the clipping check in the zoom, 320 and spacing views, loading too (A11Y-40, A11Y-41, A11Y-42,
 // A11Y-49); the same in the compact view of section 18 (THEME-22, THEME-42, THEME-43). Right to left is rtl.spec.ts's.
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { clipping, type Clipping } from "./clipping.ts";
 import { more, pressMore } from "./columns-page.ts";
 import { readOnce } from "./exempt.ts";

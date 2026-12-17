@@ -6,7 +6,7 @@ import {
   type ElementHandle,
   type Locator,
   type Page,
-} from "./fixture.ts";
+} from "@playwright/test";
 import { alphaOf } from "./reads.ts";
 
 // One Tab press, then the wait for its effect: focus is on another element. The walk reads the stop after it (the

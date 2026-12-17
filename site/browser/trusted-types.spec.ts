@@ -1,6 +1,6 @@
 // POL-06: the site's pages under Trusted Types enforcement (PRD-S6), in each engine of playwright.config.ts. The test,
 // not the server, adds the Trusted Types directives to each page's document response (SRV-02's policy stays as is).
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Page } from "@playwright/test";
 import { listOf, open, STEPS, TRUSTED, trusted } from "./csp.ts";
 import { settled } from "./reads.ts";
 

@@ -591,28 +591,6 @@ export default [
       ],
     },
   },
-  // GATE-01 (gates.md G4): a browser spec takes `test` from site/browser/fixture.ts, whose page collects Chromium's
-  // coverage for diff-coverage's run; one from Playwright would run uncollected. budget/'s specs time a bare page and
-  // are not matched. The block replaces the site's for the specs, so it repeats both patterns.
-  {
-    files: ["site/browser/*.spec.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [outsideParts, siteExports],
-          paths: [
-            {
-              name: "@playwright/test",
-              importNames: ["test"],
-              message:
-                "a browser spec imports test (and expect) from ./fixture.ts, whose page collects the coverage diff-coverage reads (gates.md G4)",
-            },
-          ],
-        },
-      ],
-    },
-  },
   // GATE-14 (spec/gate.md): the read ban above for every browser file, budget/ included, with no exception
   {
     files: ["site/browser/**/*.ts"],

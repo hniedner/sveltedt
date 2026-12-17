@@ -9,7 +9,7 @@ import {
   type ElementHandle,
   type Locator,
   type Page,
-} from "./fixture.ts";
+} from "@playwright/test";
 import { pixels, shot } from "./forced-checks.ts";
 import { tabTo } from "./forced.ts";
 import { readOnce } from "./exempt.ts";

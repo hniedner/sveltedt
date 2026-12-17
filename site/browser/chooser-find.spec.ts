@@ -1,7 +1,7 @@
 // The column chooser's find field (spec/table.md, COL-44 to COL-46, #827) against site/columns.html, where `?many=<n>`
 // adds the columns "Extra 1" to "Extra n". A row presses "Columns" and waits for the chooser's own focus, which sits on
 // the find field while there is one (COL-26), and puts focus nowhere itself.
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   box,
   chooser,

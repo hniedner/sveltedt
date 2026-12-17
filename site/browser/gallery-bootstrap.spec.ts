@@ -1,7 +1,7 @@
 // The gallery's Bootstrap 5.3 page against the site's own server (spec/site.md, section 14, GAL-18 and GAL-19), in each
 // engine of playwright.config.ts, in the light and the dark scheme. The stylesheet is read from disk by the test.
 import { join } from "node:path";
-import { test } from "./fixture.ts";
+import { test } from "@playwright/test";
 import {
   expectStylesheetTab,
   lookAxe,

@@ -2,7 +2,7 @@
 // r1's Name cell, of font size f, its line height, letter spacing and word spacing; the same and the bottom margin on
 // a paragraph added to the page's main element; and whether a spacing stylesheet of the build is linked from the
 // page's origin. The paragraph is removed again before the read returns
-import { expect, type Page } from "./fixture.ts";
+import { expect, type Page } from "@playwright/test";
 
 export type Spacing = {
   f: number;

@@ -13,7 +13,8 @@ tgz=$(ls "$dir"/*.tgz)
 pnpm exec publint run --strict "$tgz"
 # A file that joins or leaves the tarball shows in the pull request's diff
 tar -tzf "$tgz" | LC_ALL=C sort > package-files.txt
-git diff --exit-code package-files.txt
+git diff --exit-code package-files.txt ||
+  { echo "package-files.txt differs from the tarball: run sh scripts/pack.sh <dir> and commit package-files.txt."; exit 1; }
 tar -xOzf "$tgz" package/package.json | jq -e '
   .repository.url == "git+https://github.com/hniedner/sveltedt.git" and (has("private") | not)
   and ([(.dependencies // {}) | .[] | test("^(file|link|workspace|portal):|^[./~]")] | any | not)' > /dev/null

@@ -4,7 +4,7 @@
 // the edge without counting it in the document's scrollWidth, so the boxes are read too: of every element in the root
 // outside the region, and of every visually hidden element wherever it is (the caption and the details column's header
 // words sit in the region, positioned against a block outside it, so the region does not clip them).
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Page } from "@playwright/test";
 import { open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
 import { settled } from "./reads.ts";

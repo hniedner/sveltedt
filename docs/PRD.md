@@ -152,6 +152,8 @@
   leveraged by similar projects"), as agreed with the reviewer: size-limit holds PRD-P3's and PRD-P5's budgets; P3's
   pinned-version check, runtime-external build and planted canaries go, and P5's budget is on the probe with the path
   (P3's 37 KB plus 8 KB).
+  Amended on 2026-12-17, carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the
+  reviewer: PRD-G1's floor is Vitest's own line threshold; the changed-lines wrapper and its browser figure are gone.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1560,11 +1562,11 @@ consumer project, PRD-W8).
 
 #### PRD-G1
 
-Coverage by Vitest with the V8 provider over the component tests, read by the gate's changed-lines wrapper from the lcov
-report: every change covers at least 95 % of its changed lines; at each release `src/lib` has at least 95 % line
-coverage. Branch coverage is reported but has no threshold until a probe shows the V8 mapping of `.svelte` branches is
-accurate; mutation (G2) is the stronger proof meanwhile. The first commit is the baseline. The stylesheet is not a
-coverage source; its rules are held by the stylesheet's lint rules and the browser tests.
+Coverage by Vitest with the V8 provider over the component tests: the run fails when `src/` has less than 95 % line
+coverage (Vitest's threshold), on every run and so at each release. Branch coverage is reported but has no threshold
+until a probe shows the V8 mapping of `.svelte` branches is accurate; mutation (G2) is the stronger proof meanwhile. The
+first commit is the baseline. The stylesheet is not a coverage source; its rules are held by the stylesheet's lint rules
+and the browser tests.
 
 - **Reason:** A whole-package figure needs a definition.
 - **Priority:** must

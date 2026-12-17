@@ -3,9 +3,9 @@
 - **Name:** the engineering musts of the PRD: coverage (PRD-G1), the mutation rules (PRD-G2), the one gate command and
   CI (PRD-G3), and the contributor guide (PRD-D7).
 - **Status:** complete for those four musts; PRD-G2's rule (b) for `style:` is THEME-07 of `spec/table.md`.
-- **Scope:** GATE-01 and GATE-02 the coverage floors; GATE-03 to GATE-08 the mutation rules; GATE-09 to GATE-11 the
-  gate command, CI and the main ruleset; GATE-12 and GATE-13 `CONTRIBUTING.md`. How each check works is
-  `docs/engineering/gates.md`; this file states what they must hold.
+- **Scope:** GATE-02 the coverage floor (GATE-01, the changed-line floor, removed 2026-12-17); GATE-03 to GATE-08 the
+  mutation rules; GATE-09 to GATE-11 the gate command, CI and the main ruleset; GATE-12 and GATE-13 `CONTRIBUTING.md`.
+  How each check works is `docs/engineering/gates.md`; this file states what they must hold.
 
 ## Conventions
 
@@ -15,37 +15,16 @@
   - **static check**: a gate test over the repository's own files (`scripts/*.test.ts`, run by `pnpm run static`),
     which plants each example row and reads the real files.
   - **review**: held by the review of each change to the files the statement names. Each such statement's reason says why no check is practical.
-- **The library** is `src/lib`, its test files excluded. **A line with data** is a line the lcov report of the gate's
-  test run gives a hit count (gates.md G4). **Covered**: such a line that the test run or the browser figure (Chromium's
-  coverage of the browser specs, gates.md G4) hits; a line only the browser figure has is not a line with data.
 - **Ids.** A statement keeps its id while its meaning stays; a new one takes the next free number.
 
 ## Statements
 
-**GATE-01** A change MUST cover at least 95 % of its changed lines with data under `src/`, test files excluded; the
-`diff-coverage` step names every uncovered changed line, and a changed file missing from the coverage report, or a
-report that lists no file, is could not check.
-- Examples (the rows of `scripts/diff-coverage.test.ts`, on planted diffs and reports and on fixture repositories with
-  the real Vitest): 19 of 20 changed lines covered passes, 18 of 20 is a finding naming the uncovered lines; a changed
-  file missing from the report cannot be checked; deleted lines and files outside `src/` never count; a line the test
-  run missed and the browser figure hit is covered, a line only the browser figure has is not counted; the reader must
-  first find the uncovered line of its planted canary, and so must GATE-02's floor, with the planted browser figure
-  covering the canary's other line.
-- Reason: a change whose new lines no test reaches is unproven where it is newest (method section 4).
-- Layer: static check.
-- Traces: PRD-G1.
-
-**GATE-02** At least 95 % of the library's lines with data MUST be covered, on every run of the `diff-coverage` step
-on a pull request or locally, whether or not the change touches `src/` (a push is left to its pull request); each
-library file with an uncovered line is named with its count, and a
-tracked library file missing from the report, or no line with data, is could not check.
-- Examples: 19 of 20 lines covered passes; 18 of 20 is a finding naming the file; a fixture whose change touches only
-  `README.md` reports the changed lines as not applicable and still checks the floor, which a library function no test
-  calls turns into a finding; with nothing under `src/lib` and no
-  changed line the step is not applicable. When written, the real repository had 1,392 of 1,394 lines covered
-  (MEASURED 2026-12-07).
-- Reason: PRD-G1 asks for the floor at each release; checking it on every run is stricter and costs nothing, since
-  the test run writes the report anyway, and a fall below it shows in the change that caused it, not at the release.
+**GATE-02** The gate's Vitest run MUST fail when its V8 coverage of `src/` (`src/**/*.{ts,svelte}`, test files
+excluded) is below 95 % of the lines: `vitest.config.ts` sets the include and the threshold, and the `test` step
+reports a run below it as a finding with Vitest's line.
+- Examples (`scripts/check-repo-site.test.ts`): a fixture whose one test leaves a function's body unrun, under the
+  same threshold, is a finding naming the threshold; the real `vitest.config.ts` holds the include and 95 %.
+- Reason: PRD-G1's floor, held by the test tool itself on every run.
 - Layer: static check.
 - Traces: PRD-G1.
 
@@ -120,11 +99,10 @@ comment that names the real-browser statement proving its style.
 **GATE-09** `pnpm gate` MUST run the release-summary and release-list check (REL-09, REL-10) over the commits since
 HEAD's merge base with `origin/main`, then `pnpm run static` and then `node scripts/check-repo.ts all`; `static` MUST
 run Prettier, ESLint, the suppression scan, tsc over `scripts/`, svelte-check, jscpd and the gate's own tests, and
-`all` MUST run, in this order, `dependencies`, `supply`, `site`, `inline`, `stylesheet`, `classes`, `package`, `size`,
-`consumer`, `test`, `trace`, `diff-coverage` and `browser`, whose engines are also steps of their own: `chromium`,
-`firefox` and `webkit`. `pnpm gate:push` MUST run the same release check, `pnpm run static` and then every step of
-`all` but `browser`, in the same order: the gate before a push, whose Chromium run of the browser specs is
-`diff-coverage`'s.
+`all` MUST run, in this order, `dependencies`, `supply`, `site`, `package`, `size`, `consumer`, `test` and `browser`,
+whose engines are also steps of their own: `chromium`, `firefox` and `webkit`. `pnpm gate:push` MUST run the same
+release check, `pnpm run static` and then every step of `all` but `browser`, in the same order: the gate before a
+push, whose browser specs CI runs.
 - Examples: each command of `static` is in `package.json`; a run of `all` over a fixture repository prints the steps
   in that order.
 - Reason: one command a contributor can run is the whole gate (PRD-G3).
@@ -133,14 +111,13 @@ run Prettier, ESLint, the suppression scan, tsc over `scripts/`, svelte-check, j
 
 **GATE-10** CI MUST run on every pull request and on every push to `main`; its `static` job MUST run the secret scan
 of the commits and their messages, commitlint over their headers, `pnpm run static`, and every step of `all` but
-`browser` and `diff-coverage`, those steps in `all`'s order; a job each MUST run the browser steps in Chromium, Firefox
-and WebKit (CI adds Google Chrome and WebKit on macOS), `diff-coverage` after `site` (the `coverage` job) and the time
+`browser`, those steps in `all`'s order; a job each MUST run the browser steps in Chromium, Firefox
+and WebKit (CI adds Google Chrome and WebKit on macOS) and the time
 budgets' step (`budget`, TIME-01 and TIME-02 of `spec/table.md`), and the `gate` job MUST need every job that runs a
 gate step.
 - Examples (read from `.github/workflows/ci.yml`): the `on` keys `pull_request` and `push` to `main`; the static job's
   `gitleaks git`, `gitleaks stdin` and `commitlint` steps; the rows of `scripts/check-repo.test.ts` that compare the
-  job's `check-repo` command with `all`, the browser job's engines, the coverage job's command and the `gate` job's
-  needs.
+  job's `check-repo` command with `all`, the browser job's engines and the `gate` job's needs.
 - Reason: the gate record that counts is the one GitHub writes (PRD-G3).
 - Layer: static check.
 - Traces: PRD-G3.

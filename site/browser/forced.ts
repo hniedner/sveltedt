@@ -6,7 +6,7 @@
 // The specs also read some of them in the page's own colours in every engine, without the planted break
 // (`expectPainted`, `focusDiffers`, `expectStatesDiffer` with `planted` false); windows/contrast.ts does not.
 //   "differ": two shots of the same box are not `alike` (forced-checks.ts)
-import { expect, type ElementHandle, type Page } from "./fixture.ts";
+import { expect, type ElementHandle, type Page } from "@playwright/test";
 import { open } from "./csp.ts";
 import { pressTab } from "./tab-walk.ts";
 import {

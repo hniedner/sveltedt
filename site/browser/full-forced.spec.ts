@@ -13,7 +13,7 @@
 // sort-mark.spec.ts); Firefox's emulation flips only the media query, headed Chrome's and Edge's paints nothing, and
 // WebKit has none (A11Y-11's reason). Under the Windows contrast theme windows/contrast.ts holds the rows the test
 // site serves.
-import { expect, test, type Page, type TestInfo } from "./fixture.ts";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { open } from "./csp.ts";
 import {
   expectDrawn,
