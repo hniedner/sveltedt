@@ -315,6 +315,9 @@ const captionBox = (page: Page): Promise<number[]> =>
     const box = caption.getBoundingClientRect();
     return [box.width, box.height];
   });
+// Whether the caption is visually hidden: its box at most 1 by 1 CSS px (A11Y-13, THEME-10), as the statements say
+const captionHidden = async (page: Page) =>
+  (await captionBox(page)).every((side) => side <= 1);
 const captionShown = async (page: Page) =>
   (await captionBox(page)).some((side) => side > 1);
 
@@ -324,7 +327,7 @@ test.describe("CON-10", () => {
     page,
   }) => {
     await openList(page, PROD);
-    await expect.poll(() => captionBox(page)).toEqual([1, 1]);
+    await expect.poll(() => captionHidden(page)).toBe(true);
   });
   test("a copy without that import shows the caption larger than 1 by 1 px", async ({
     page,
@@ -759,7 +762,16 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
     const hidden = saved(page);
     await chooserButton(page, "Code").uncheck();
     await expect(status(hidden)).resolves.toBe(204);
+    // One more post, for the one press, and no other: the third body, then none after it
+    await expect.poll(() => sent.length).toBe(3);
+    expect(sent[2]).toEqual({
+      hidden: ["code"],
+      order: ["code", "name"],
+      widths: { code: 160 },
+    });
     await openState(page, ["Order"]);
+    await settled(page);
+    await expect(readOnce(() => Promise.resolve(sent.length))).resolves.toBe(3);
   });
 
   test("a change made while a post is on its way waits, and only the latest is sent", async ({
@@ -1477,7 +1489,7 @@ test.describe("CON-29", () => {
     page,
   }) => {
     await openList(page, PLAIN);
-    await expect.poll(() => captionBox(page)).toEqual([1, 1]);
+    await expect.poll(() => captionHidden(page)).toBe(true);
   });
   test("a copy of the plain app without that import shows the caption larger than 1 by 1 px", async ({
     page,
@@ -1547,8 +1559,12 @@ test("CON-30: without the allowance, the plain app raises one style-src-attr vio
   await hydrated(page);
   await expect(
     readOnce(() => attrEntries(page, "first")),
-    "none: the allowance is no longer needed, remove it (PRD-D3, sveltejs/kit#11747); more: a PRD-S1 failure, more than the route announcer's one style-src-attr violation",
-  ).resolves.toBe(1);
+    "none: the allowance is no longer needed, remove it (PRD-D3, sveltejs/kit#11747)",
+  ).resolves.toBeGreaterThanOrEqual(1);
+  await expect(
+    readOnce(() => attrEntries(page, "first")),
+    "more than one: a PRD-S1 failure, more than the route announcer's one style-src-attr violation",
+  ).resolves.toBeLessThanOrEqual(1);
   // The one entry is an inline style (the list is complete: the sentinel above came after it), and the route
   // announcer carries the style attribute it came from
   await expect(
@@ -1915,6 +1931,30 @@ async function noEntries(
 
 // @spec("CON-07")
 test.describe("CON-07", () => {
+  // Each page route of the three apps has a row in APPS (CON-07 and CON-57 say "each page"): a route added without a row
+  // would otherwise be read by neither
+  for (const [dir, app] of [
+    ["consumer", "the Tailwind 4 app"],
+    ["consumer/plain", "the plain app"],
+    ["consumer/bootstrap", "the Bootstrap app"],
+  ])
+    test(`${app}: every page route is among its listed pages`, () => {
+      const routes = readdirSync(join(dir, "src/routes"), {
+        recursive: true,
+        encoding: "utf8",
+      })
+        .filter((file) => file.endsWith("+page.svelte"))
+        .map((file) => `/${file.replace(/\/?\+page\.svelte$/, "")}`);
+      expect(
+        routes.length,
+        "could not check: the app has no page route",
+      ).toBeGreaterThan(0);
+      const listed = APPS.find((entry) => entry.app === app)?.pages.map(
+        (path) => path.replace(/\?.*$/, ""),
+      );
+      expect(listed, `could not check: no row for ${app}`).toBeDefined();
+      expect(routes.filter((route) => !listed?.includes(route))).toEqual([]);
+    });
   for (const { app, base, other, pages } of APPS)
     for (const path of pages) {
       const away = path === "/" ? other : "/";
