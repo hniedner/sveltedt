@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/svelte";
+import { cleanup, render, screen, within } from "@testing-library/svelte";
 import type { Snippet } from "svelte";
 import {
   afterEach,
@@ -2295,6 +2295,40 @@ describe("RND-06", () => {
       expect(where().trim()).toBe(text);
     },
   );
+
+  // A function entry whose call gives no text (a translation lookup that misses inside it, untyped data): that call
+  // takes the English default, never "undefined" or an empty live count
+  it.each<[string, unknown]>([
+    ["undefined", undefined],
+    ["null", null],
+    ["an empty text", ""],
+    ["a blank text", "  "],
+    ["the number 5", 5],
+  ])(
+    "says the English default of rowCount for a call that returns %s",
+    (_row, returned) => {
+      show({
+        messages: {
+          rowCount: () => returned,
+        } as unknown as Partial<DataTableMessages>,
+      });
+      expect(live().trim()).toBe("1 row displayed");
+    },
+  );
+  it("says the English default of infoFiltered for a call that returns undefined, never the word undefined", () => {
+    const pageInfo = { offset: 0, limit: 10, total: 1, unfilteredTotal: 5 };
+    show({ pageInfo });
+    const english = live().trim();
+    cleanup();
+    show({
+      pageInfo,
+      messages: {
+        infoFiltered: () => undefined,
+      } as unknown as Partial<DataTableMessages>,
+    });
+    expect(english).toContain("5");
+    expect(live().trim()).toBe(english);
+  });
 });
 
 // @spec("RND-13")

@@ -106,19 +106,31 @@ export const defaultPageSizeMessages: PageSizeMessages = {
 };
 
 // The defaults with each given entry that is of its default's type and not a blank text; an undefined, null,
-// wrongly typed or blank entry keeps the default (RND-06, PAGE-19)
+// wrongly typed or blank entry keeps the default (RND-06, PAGE-19). A given function's call that returns no text
+// (undefined, null, not a text, blank) takes that call's default, so no "undefined" and no empty text is shown
 export function mergeMessages<Words extends object>(
   defaults: Words,
   given: Partial<Words> | undefined,
 ): Words {
-  return {
-    ...defaults,
-    ...Object.fromEntries(
-      Object.entries(given ?? {}).filter(
-        ([key, word]) =>
-          typeof word === typeof defaults[key as keyof Words] &&
-          !(typeof word === "string" && word.trim() === ""),
-      ),
-    ),
-  };
+  // Whether a word is a text with something in it
+  const said = (word: unknown): word is string =>
+    typeof word === "string" && word.trim() !== "";
+  const taken = Object.entries(given ?? {}).flatMap(([key, word]) => {
+    const fallback: unknown = defaults[key as keyof Words];
+    if (typeof word !== typeof fallback) return [];
+    if (typeof word === "string") return said(word) ? [[key, word]] : [];
+    // Every default is a text or a function, so a word of its type that is no text is a function
+    const own = word as (...args: unknown[]) => unknown;
+    const english = fallback as (...args: unknown[]) => string;
+    return [
+      [
+        key,
+        (...args: unknown[]) => {
+          const text = own(...args);
+          return said(text) ? text : english(...args);
+        },
+      ],
+    ];
+  });
+  return { ...defaults, ...(Object.fromEntries(taken) as Partial<Words>) };
 }

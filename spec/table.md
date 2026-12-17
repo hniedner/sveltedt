@@ -450,6 +450,7 @@ cells MUST be rendered by the same element as before.
   | `rowCount` (a function of the count) | "2 rows displayed" for 2 rows; "1 row displayed" for 1 row | A11Y-05 |
   | `invalidInput` | "This table cannot be shown." | RND-05 |
   | any entry given as `undefined` (a translation lookup that misses) or `null`, or not of its type (the number 5 for a word; a text for `rowCount`), or an empty or blank text | that entry's English default | the statement that shows the entry |
+  | a call of a function entry that returns `undefined` (a lookup inside it that misses), `null`, not a text (the number 5), or an empty or blank text (`rowCount: () => undefined`; `infoFiltered: () => undefined` with `pageInfo`) | that call's English default ("1 row displayed"; "(filtered from 5 total rows)", never "undefined") | the statement that shows the entry |
 
   For example `messages={{ loading: 'Laden…' }}` shows "Laden…" while `status` is `loading`, and
   `rowCount: (n) => n + ' Zeilen'` makes the live count say "2 Zeilen". Later groups state their own words in their own

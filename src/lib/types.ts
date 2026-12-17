@@ -420,7 +420,8 @@ export interface DataTableProps<Row> {
   pageInfo?: DataTablePageInfo | null;
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
-   * keeps the default.
+   * keeps the default, and a function's call that returns no text (undefined, null, not a text, a blank text) gives
+   * that call's default.
    */
   messages?: Partial<DataTableMessages>;
   /** The order the server applied, the lead first; null or absent: no order. */
@@ -796,7 +797,8 @@ export interface PageSizeProps {
   onsize: (size: number) => void;
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
-   * keeps the default.
+   * keeps the default, and a function's call that returns no text (undefined, null, not a text, a blank text) gives
+   * that call's default.
    */
   messages?: Partial<PageSizeMessages>;
 }
@@ -840,7 +842,8 @@ export interface PaginationProps {
   unfilteredTotal?: number;
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
-   * keeps the default.
+   * keeps the default, and a function's call that returns no text (undefined, null, not a text, a blank text) gives
+   * that call's default.
    */
   messages?: Partial<PaginationMessages>;
 }

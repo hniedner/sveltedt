@@ -775,7 +775,8 @@ The longest text a filter field or the search field accepts, in code points; a w
 > `optional` **messages?**: `Partial`\<[`DataTableMessages`](#datatablemessages)\>
 
 Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
-keeps the default.
+keeps the default, and a function's call that returns no text (undefined, null, not a text, a blank text) gives
+that call's default.
 
 ##### oncancel?
 
@@ -1511,7 +1512,8 @@ The page size; one of `sizes`, or the alert shows.
 > `optional` **messages?**: `Partial`\<[`PageSizeMessages`](#pagesizemessages)\>
 
 Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
-keeps the default.
+keeps the default, and a function's call that returns no text (undefined, null, not a text, a blank text) gives
+that call's default.
 
 ##### onsize
 
@@ -1688,7 +1690,8 @@ The page size.
 > `optional` **messages?**: `Partial`\<[`PaginationMessages`](#paginationmessages)\>
 
 Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
-keeps the default.
+keeps the default, and a function's call that returns no text (undefined, null, not a text, a blank text) gives
+that call's default.
 
 ##### offset
 
