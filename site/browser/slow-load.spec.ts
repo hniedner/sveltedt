@@ -279,10 +279,11 @@ test("A11Y-31: Tab reaches Cancel before the region when the region is a Tab sto
   await page.clock.runFor(6000);
   await expect(named(page, "Cancel")).toBeVisible();
   const region = page.getByRole("region", { name: "Orders table" });
-  await expect(
-    region.evaluate((el) => el.tabIndex >= 0),
-    "could not check: the region is no Tab stop",
-  ).resolves.toBe(true);
+  await expect
+    .poll(() => region.evaluate((el) => el.tabIndex >= 0), {
+      message: "could not check: the region is no Tab stop",
+    })
+    .toBe(true);
   await expect
     .poll(() => focused(page), { message: "could not check: not at the start" })
     .toBe("body");
