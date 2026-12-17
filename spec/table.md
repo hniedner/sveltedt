@@ -5025,6 +5025,9 @@ mark MUST be muted, at a contrast of at least 3 against the header, except while
   the mock of PRD-T17 (#452); its mark is a graphical object, so the controls' muted colour keeps 3:1 against the
   header (WCAG 1.4.11, section 4.3) and needs no exception. A device that cannot hover shows the grip muted. Focus does not
   make it full: the grip is no Tab stop, so it has focus only from a press, which leaves it focused after the release.
+  Stated limit (#1083): the grip holds `aria-hidden="true"` and `tabindex="-1"` and takes focus by script at a pointer press, so
+  that Escape reaches a drag (COL-16); what a screen reader says with focus there is not specified. The axe rule
+  `aria-hidden-focus` passes it (a `tabindex="-1"` element is not tabbable), and only a pointer press puts focus there.
 - Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
   (A11Y-11's stated limits); headed branded Chrome and Edge leave the paint unchanged under emulation (record 012).
 - Traces: PRD-B11, PRD-A1, PRD-T17.
@@ -6571,7 +6574,7 @@ page (`spec/site.md` FULL-01 and FULL-02).
 
 **A11Y-48** Activating the skip link MUST move focus to a target at the end of the table that only script can focus.
 - Example: Enter on "Skip past table": focus is on an element after the region, inside the component, with
-  `tabindex="-1"` and no control in it; the next Tab reaches the first focusable element after the component (a
+  `tabindex="-1"`, `role="group"`, the accessible name "End of table" (`endOfTable`, A11Y-47) and no content; the next Tab reaches the first focusable element after the component (a
   `Pagination` the application places after the table included); `location.hash` and `history.length` are unchanged;
   in a viewport too short for the table, the target is in the viewport after the press. Second example: with
   `status="stopped"` and `onretry`, the next Tab after the press does not reach "Try again".
@@ -6699,7 +6702,7 @@ element's own focus indicator and the skip link (A11Y-46).
 - Traces: PRD-A1.
 
 **A11Y-47** Every fixed word of this section MUST come from a prop with an English default.
-- Examples (as RND-06): `skipTable` "Skip past table" (A11Y-36).
+- Examples (as RND-06): `skipTable` "Skip past table" (A11Y-36); `endOfTable` "End of table" (A11Y-48).
 - Reason: consumers translate and reword without forking the component (PRD-I1).
 - Layer: component.
 - Traces: PRD-I1.
@@ -6755,9 +6758,10 @@ target is the `label` that wraps it, which every checkbox of the component has.
   and the cell's paddings (SEL-14).
   Stated limits: Firefox passes no press with a modifier from a label to its box, so a Shift press on a row box's
   label away from the box emits nothing there (Chromium and WebKit emit SEL-04's range event); a Shift press on the
-  box itself is a range in every engine. A browser without the unprefixed `user-select` (the stylesheet sets it in an
-  `@supports` block, THEME-57) may extend the text selection on a Shift press on a label, as a press beside the box
-  always did.
+  box itself is a range in every engine. The stylesheet sets `user-select` in one `@supports` block (THEME-57) and `-webkit-user-select` in
+  another, which Safari before 27.3 reads; a browser with neither may extend the text selection on a Shift press on a
+  label, as a press beside the box always did. CI's WebKit takes the unprefixed property, so the prefixed block is held
+  by a stylesheet row of the unit test (`src/lib/user-select.test.ts`), not by a browser run.
 - Reason: WCAG 2.5.8 (PRD-A6, section 4.3); its Understanding document defines a target as the "region of the display
   that will accept a pointer action", and a label passes its press to its box.
 - Layer: real browser (Chromium, Firefox, WebKit).

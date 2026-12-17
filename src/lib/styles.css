@@ -905,6 +905,14 @@
   }
 }
 
+/* Safari before 27.3 takes the property only prefixed, so the block above does not apply there (A11Y-39) */
+@supports (-webkit-user-select: none) {
+  /* @spec("A11Y-39") */
+  .sdt-box {
+    -webkit-user-select: none;
+  }
+}
+
 /* An open row's details icon points down where a closed one's points right, as DataTables' control does; at once,
    so there is no motion to reduce. Only a control cell's button: a filter button's aria-expanded leaves its icon */
 /* @spec("CHILD-18") */

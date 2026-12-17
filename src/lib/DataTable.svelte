@@ -1573,6 +1573,8 @@ The data table. Its props are {@link DataTableProps}.
     id="{rootId}-end"
     class="sdt-skip-end"
     tabindex="-1"
+    role="group"
+    aria-label={words.endOfTable}
     bind:this={skipTarget}
   ></div>
 </div>

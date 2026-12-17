@@ -207,6 +207,12 @@ The body's message when the table is ready with no rows and neither its search n
 
 The label of a categorical filter's option for "no value".
 
+##### endOfTable
+
+> `readonly` **endOfTable**: `string`
+
+The words of the skip link's target at the end of the table, hidden visually: what a screen reader says where focus lands.
+
 ##### failed
 
 > `readonly` **failed**: `string`
