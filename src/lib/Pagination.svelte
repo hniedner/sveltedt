@@ -19,15 +19,15 @@ The pager. Its props are {@link PaginationProps}.
   $effect(() => {
     if (fault !== null) console.error(faultLine(fault));
   });
-  const state = $derived(pagerState(props.offset, props.limit, props.total));
-  const items = $derived(pageNumbers(state.page - 1, state.pages));
+  const place = $derived(pagerState(props.offset, props.limit, props.total));
+  const items = $derived(pageNumbers(place.page - 1, place.pages));
   const sizes = $derived(props.sizes ?? []);
   const info = $derived(infoLine(words, props));
 
   // Focus inside the pager when the next props are about to change it, and the pager's element: a page number the next
   // props remove while it has focus drops focus to the page body, so focus goes to the button of the page the pager
   // stands on, the last page's when none is current (PAGE-45, PRD-A3)
-  let pagerNav: HTMLElement | undefined;
+  let pagerNav = $state<HTMLElement>();
   let held = false;
   $effect.pre(() => {
     void items;
@@ -39,7 +39,7 @@ The pager. Its props are {@link PaginationProps}.
     const was = held;
     held = false;
     if (!was || !pagerNav || pagerNav.contains(document.activeElement)) return;
-    const label = words.pageLabel(state.page);
+    const label = words.pageLabel(place.page);
     [...pagerNav.querySelectorAll("button")]
       .find((button) => button.getAttribute("aria-label") === label)
       ?.focus({ preventScroll: true });
@@ -72,8 +72,8 @@ The pager. Its props are {@link PaginationProps}.
       class="sdt-button"
       type="button"
       aria-label={words.firstPage}
-      aria-disabled={!state.canPrevious}
-      onclick={(event) => step(event, state.canPrevious, 0)}
+      aria-disabled={!place.canPrevious}
+      onclick={(event) => step(event, place.canPrevious, 0)}
     >
       <span aria-hidden="true">«</span>
     </button>
@@ -81,8 +81,8 @@ The pager. Its props are {@link PaginationProps}.
       class="sdt-button"
       type="button"
       aria-label={words.previousPage}
-      aria-disabled={!state.canPrevious}
-      onclick={(event) => step(event, state.canPrevious, state.previous)}
+      aria-disabled={!place.canPrevious}
+      onclick={(event) => step(event, place.canPrevious, place.previous)}
     >
       <span aria-hidden="true">‹</span>
     </button>
@@ -93,7 +93,7 @@ The pager. Its props are {@link PaginationProps}.
           class="sdt-button"
           type="button"
           aria-label={words.pageLabel(item + 1)}
-          aria-current={item + 1 === state.current ? "page" : undefined}
+          aria-current={item + 1 === place.current ? "page" : undefined}
           onclick={(event) =>
             step(
               event,
@@ -111,8 +111,8 @@ The pager. Its props are {@link PaginationProps}.
       class="sdt-button"
       type="button"
       aria-label={words.nextPage}
-      aria-disabled={!state.canNext}
-      onclick={(event) => step(event, state.canNext, state.next)}
+      aria-disabled={!place.canNext}
+      onclick={(event) => step(event, place.canNext, place.next)}
     >
       <span aria-hidden="true">›</span>
     </button>
@@ -120,8 +120,8 @@ The pager. Its props are {@link PaginationProps}.
       class="sdt-button"
       type="button"
       aria-label={words.lastPage}
-      aria-disabled={!state.canNext}
-      onclick={(event) => step(event, state.canNext, state.last)}
+      aria-disabled={!place.canNext}
+      onclick={(event) => step(event, place.canNext, place.last)}
     >
       <span aria-hidden="true">»</span>
     </button>
