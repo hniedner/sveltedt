@@ -128,7 +128,8 @@ Two things a backend must do with that pattern. A server that ignores `regex` an
 `ssp.class.php` does, finds no row for a categorical filter, because the pattern is not a substring of any value:
 honour `regex=true` for the columns that have a categorical filter. A JavaScript backend that compiles the pattern with
 the `u` or `v` flag rejects the escaped hyphen `\-` the helper writes (the escapes are those of DataTables' own
-`escapeRegex`), so compile it without those flags, or unescape it first.
+`escapeRegex`), so read the pattern into its listed values and match those exactly, rather than compiling it; if you
+compile it, do so without those flags and behind a limit on its cost.
 
 A server refuses what it cannot answer, such as an invalid page or a filter it does not accept, in one of two ways: with
 an HTTP error status, as this route does, or with HTTP 200 and an answer whose `error` is set. The helper reports either
