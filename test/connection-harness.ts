@@ -106,7 +106,7 @@ export function run<Send>(
   });
   // A test whose options replace `send` or `onerror` gets no spy of this harness for it: the helper never calls it
   const own = <T>(name: "send" | "onerror", spy: T): T => {
-    if ((options as Record<string, unknown>)[name] !== spy)
+    if (options[name] !== spy)
       throw new Error(
         `could not check: the options replace ${name}, so the harness's spy is never called; read your own`,
       );
