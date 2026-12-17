@@ -453,7 +453,7 @@ cells MUST be rendered by the same element as before.
   | `invalidInput` | "This table cannot be shown." | RND-05 |
   | any entry given as `undefined` (a translation lookup that misses) or `null`, or not of its type (the number 5 for a word; a text for `rowCount`), or an empty or blank text | that entry's English default | the statement that shows the entry |
   | a call of a function entry that returns `undefined` (a lookup inside it that misses), `null` or not a text (the number 5) (`rowCount: () => undefined`; `infoFiltered: () => undefined` with `pageInfo`) | that call's English default ("1 row displayed"; "(filtered from 5 total rows)", never "undefined") | the statement that shows the entry |
-  | a call that returns an empty or blank text, from a function whose text becomes an accessible name or a control's or an alert's only text (`filterButton`, `filterDialog`, `filterText`, `findOptions`, `clearFilter`, `columnWidth`, `badgeText`, `badgeOptions`, `hiddenColumn`, `textTooLong`; each is run with `''` and a blank text; `filterButton: () => ''` on the page) | that call's English default ("Filter Name"): a name, or a control's or an alert's only text, is never empty | the statement that shows the entry |
+  | a call that returns an empty or blank text, from a function whose text becomes an accessible name or a control's or an alert's only text (`filterButton`, `filterDialog`, `filterText`, `findOptions`, `clearFilter`, `columnWidth`, `columnWidthValue`, `badgeText`, `badgeOptions`, `hiddenColumn`, `textTooLong`; each is run with `''` and a blank text; `filterButton: () => ''` on the page) | that call's English default ("Filter Name"): a name, or a control's or an alert's only text, is never empty | the statement that shows the entry |
   | a call that returns an empty or blank text from a function of display text (`rowCount`, `info`, `infoFiltered`, `sortRank` and the rest) | that text, the application's choice: `rowCount: () => ''` says nothing; `sortRank: () => ''` gives `''`; with `pageInfo`, `infoFiltered` giving `''` or a blank text leaves no note and no space behind "Showing 1 to 1 of 1 row", and `info: () => ''` leaves the note alone, "(filtered from 5 total rows)" | the statement that shows the entry |
 
   For example `messages={{ loading: 'Laden…' }}` shows "Laden…" while `status` is `loading`, and
@@ -1654,8 +1654,8 @@ table.
   | `<style>.x { color: inherit }</style>` at the top level of a `.svelte` file under `src/lib` | finding: a style block |
   | a tarball whose `dist/styles.css` differs from `src/lib/styles.css` by one byte | finding: other bytes |
 
-  The same holds for the tarball (PRD-K2): exactly one `.css` file, the target of the `./styles.css` export (PKG-01 of
-  `spec/package.md`), with the bytes of `src/lib/styles.css`, so every scan of the source stylesheet holds for it (the
+  The same holds for the tarball (PRD-K2): exactly one `.css` file, the target of the `./styles.css` export (listed in
+  `package-files.txt`), with the bytes of `src/lib/styles.css`, so every scan of the source stylesheet holds for it (the
   tarball half of THEME-01 and THEME-02 rests on this); a tarball with no `dist/styles.css` is a finding too. An added
   `<style>` element is FOOT-04's.
 - Reason: PRD-T3 asks for one static, unlayered file: an unlayered file held under Bootstrap 5.3's unlayered reboot
@@ -3004,10 +3004,13 @@ and only the current page's button with a visible border.
   | 1024, the pointer over page 2 | page 2's border | visible, `--sdt-control-border`'s fallback |
   | 1024, the pointer over "First page" (`aria-disabled="true"`) | its border | not visible |
   | 1024, a device without hover (`(hover: none)`; the test's touch context), the pointer over page 2 | page 2's border | not visible |
+  | 1024, forced colours (`forcedColors: 'active'`; Chromium's emulation) | each button's `text-decoration-line` | `underline` for the current page (page 1), `none` for every other |
   | 320 | the pager's parts | more than one line, each at least 12 px below the one before; the pager's `scrollWidth` is at most its `clientWidth` |
 
-  The current page keeps a mark that is more than colour: the only border on the line (PRD-A8). The 0.75em above the
-  pager sets it apart from the table it follows. The border under the pointer shows only where the pointer can hover:
+  The current page keeps a mark that is more than colour: the only border on the line (PRD-A8). Under forced colours
+  every button's border shows in a system colour and the fill is replaced, so there its text is underlined and no other
+  button's is (Chromium's emulation alone, as A11Y-11; the Windows contrast run does not read the pager's mark). The
+  0.75em above the pager sets it apart from the table it follows. The border under the pointer shows only where the pointer can hover:
   on a touch screen a tap would leave it on the tapped button.
 - Reason: PRD-T17's pager line, after DataTables' paging buttons (FETCHED 2026-12-05, DataTables 3.1.5: a transparent
   border, `min-width: 1.5em`, padding `0.5em 1em`, a visible border and a light surface on the current page only).
@@ -3204,12 +3207,16 @@ receives that number.
   | `infoFiltered` | 1 | "(filtered from 1 total row)" | PAGE-38 |
   | `info` | `{ first: 1001, last: 1010, total: 12345 }` | "Showing 1,001 to 1,010 of 12,345 rows" | A11Y-53 (the table) |
   | `infoFiltered` | 1000 | "(filtered from 1,000 total rows)" | A11Y-53 (the table) |
+  | `columnWidthValue` | 1000 | "1,000", the `aria-valuetext` of Name's separator, drawn 1000 px wide | COL-21 |
 
   The defaults group digits the English way whatever the runtime's default locale: the test calls each row's default
   function once more, directly and without mounting, in a process started with a German default locale (`LANG` and
   `LC_ALL` `de_DE.UTF-8`) and expects the English column; that run first asserts that the runtime's own default
   formatting gives "1.000" and that `navigator.language` and `navigator.languages` are German, so a locale that did
   not take effect fails instead of passing.
+
+  A separator's bounds (`aria-valuemin` 50, `aria-valuemax` 1000) stay plain numbers, as its `aria-valuenow` does
+  beside its text: ARIA gives them no text (a stated limit).
 - Reason: digits, grouping and plural forms differ by language (PRD-I2).
 - Layer: component.
 - Traces: PRD-I2, PRD-I1, PRD-B26.
@@ -3271,8 +3278,9 @@ filter dialog test page, `site/filter-dialog.html`, whose columns are those of t
   cell; a button named "Filter Link" in the cell would make the column "Link Filter Link" (the reason of SORT-09).
   The author's `aria-label` on the cell wins over its content (Accessible Name and Description Computation 1.2).
   The simulated DOM does not fold a nested button's name into a header's name as a browser does (MEASURED: a
-  header with a filter button keeps the name "Name" there), so only a browser proves it. Stated limit: whether NVDA
-  and JAWS read the cell's `aria-label` for body cells is checked with the harness of PRD-A5, not here.
+  header with a filter button keeps the name "Name" there), so only a browser proves it. Stated limit: whether a
+  screen reader reads the cell's `aria-label` for body cells is checked by no reader: the NVDA tasks of PRD-A5 hold no
+  body cell under a header with a filter button, and JAWS is PRD-A13, after 1.0 (`docs/not-yet.md`).
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A2, PRD-A1.
 
@@ -5359,16 +5367,18 @@ the header cell at its end edge. The width model, from the practice check of 202
 The examples are those of section 12 with `widths` `{ name: 200, code: 120, date: 120 }` unless a row says otherwise.
 
 **COL-21** While columns are resizable, each column's separator MUST have the name "<label> width",
-`aria-orientation="vertical"`, the drawn width as `aria-valuenow`, 50 as `aria-valuemin` and 1000 as `aria-valuemax`.
+`aria-orientation="vertical"`, the drawn width as `aria-valuenow` and, through `columnWidthValue` (I18N-01), as
+`aria-valuetext`, 50 as `aria-valuemin` and 1000 as `aria-valuemax`.
 - Examples (the test runs every row; the separator "Name width"):
 
-  | `widths` | `aria-valuenow` |
-  |---|---|
-  | `{ name: 200, code: 120, date: 120 }` | "200" |
-  | `{}` | "150" |
-  | `{ code: 120 }` | "150" |
-  | `{ name: 30 }` | "50" |
-  | `{ name: 'wide', code: 120 }` | "150" |
+  | `widths` | `aria-valuenow` | `aria-valuetext` |
+  |---|---|---|
+  | `{ name: 200, code: 120, date: 120 }` | "200" | "200" |
+  | `{}` | "150" | "150" |
+  | `{ code: 120 }` | "150" | "150" |
+  | `{ name: 30 }` | "50" | "50" |
+  | `{ name: 'wide', code: 120 }` | "150" | "150" |
+  | `{ name: 1500 }` | "1000" | "1,000" |
   | not given, or `null` | no element with role `separator` in the table, and no "Narrower" or "Wider" in the chooser |
 
   Where it exists it has `aria-orientation="vertical"`, `aria-valuemin="50"` and `aria-valuemax="1000"`; Tab from
@@ -6947,8 +6957,12 @@ result MUST appear on that cell's `td`, after the column's `class`.
   `cellClass` receives one object holding one of the 4 pairs (r1 or r2, Name or Code; compared by `row.id` and
   `column.id`), each pair at least once. With
   `cellClass: ({ row, column }) => column.id === 'code' && row.code.startsWith('A') ? 'low' : undefined` the cells hold
-  the same classes, and no alert shows.
-- Reason: DataTables' `createdCell` marks cells by their value (PRD-T8).
+  the same classes, and no alert shows. A hidden column's cells are not drawn, so `cellClass` is not called for them,
+  and a result that is wrong only there shows no alert (THEME-56): with Code hidden and a `cellClass` that throws for
+  Code, the table shows and no call names Code. A change that only the selection reads calls neither hook again: a
+  press on r1's box, from a `selection` that reads a `SvelteSet`, calls neither `cellClass` nor `rowClass`.
+- Reason: DataTables' `createdCell` marks cells by their value (PRD-T8); a cell not drawn has nothing to mark, and a
+  press on a box must not run the application's functions for every cell of the page.
 - Layer: component.
 - Traces: PRD-T8.
 

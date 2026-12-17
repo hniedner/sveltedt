@@ -7,7 +7,7 @@ import {
   type Locator,
   type Page,
   type TestInfo,
-} from "./fixture.ts";
+} from "@playwright/test";
 import { readOnce } from "./exempt.ts";
 import {
   alphaOf,

@@ -33,18 +33,17 @@ updates:
       semver-minor-days: 7
       semver-patch-days: 3
     groups:
-      # First: a dependency goes to the first group it matches, so Vitest, its coverage provider, which pins the same
-      # version, and the provider's converter, which the diff-coverage step also imports, move in one pull request, a
-      # major included.
+      # First: a dependency goes to the first group it matches, so Vitest and its coverage provider, which pins the same
+      # version, move in one pull request, a major included.
       vitest:
         applies-to: version-updates
-        patterns: ["vitest", "@vitest/coverage-v8", "ast-v8-to-istanbul"]
+        patterns: ["vitest", "@vitest/coverage-v8"]
       # Core and its Vitest runner pin each other's version, so they move in one pull request.
       stryker:
         applies-to: version-updates
         patterns: ["@stryker-mutator/*"]
       # Before the two groups below, which would take it first: a Playwright bump moves the image of the CI jobs
-      # browser, coverage and budget by hand (docs/engineering/gates.md), so its pull request carries nothing else and
+      # browser and budget by hand (docs/engineering/gates.md), so its pull request carries nothing else and
       # holds no other update back.
       playwright:
         applies-to: version-updates
@@ -52,14 +51,13 @@ updates:
       playwright-security:
         applies-to: security-updates
         patterns: ["@playwright/test"]
-      # A TypeDoc bump can rewrite the generated reference (REF-01 of spec/package.md), so its pull request needs
-      # `node scripts/check-reference.ts --write` and holds no other update back.
+      # A TypeDoc bump can rewrite the generated reference (docs/api/), so its pull request needs `pnpm run api` and
+      # holds no other update back.
       typedoc:
         applies-to: version-updates
         patterns: ["typedoc", "typedoc-plugin-markdown"]
-      # A Vite, Rolldown or Lightning CSS bump fails the size step (SIZE-02 of spec/package.md) until its pull request
-      # re-bases the recorded versions in scripts/check-size.ts, so it carries nothing else and holds no other update
-      # back.
+      # A Vite, Rolldown or Lightning CSS bump moves the size figures (`pnpm run size`), so its pull request carries
+      # nothing else and holds no other update back.
       vite:
         applies-to: version-updates
         patterns: ["vite", "rolldown", "lightningcss"]

@@ -2,7 +2,7 @@
 // server, in each engine of playwright.config.ts; the forced-colours row in Chromium alone (A11Y-11's stated limits).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Page } from "@playwright/test";
 import { contrast } from "./colours.ts";
 import { expectNoPolicyBreak, open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";

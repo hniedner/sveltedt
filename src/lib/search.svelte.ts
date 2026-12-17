@@ -2,6 +2,9 @@
 // the owner's own project): the pause timer with its cancel and teardown, and the apply step that compares the text
 // with the applied one and emits.
 
+// The default of `searchDelay`: the pause after the last keystroke before the text is applied (PRD-B2)
+export const SEARCH_DELAY_MS = 400;
+
 // Unicode category Cc: U+0000-U+001F and U+007F-U+009F; U+0085 is one, although `trim` does not remove it
 const CONTROL = /\p{Cc}/u;
 

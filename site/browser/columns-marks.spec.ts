@@ -4,7 +4,7 @@
 // the drop line is the element `.sdt-drop-line` in the table's region, while a landing mark exists (it has no role or
 // name: it is hidden from assistive technology, so a class finds it).
 // `?many` gives 997 more columns ("Extra 1" ...), so the table's region scrolls sideways.
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   beginDrag,
   calls,

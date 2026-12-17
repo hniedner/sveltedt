@@ -492,13 +492,17 @@ describe("SORT-06", () => {
   // NVDA in Chrome and Edge keeps a description whose referenced element changed only its text (#477): a new order
   // gives the button a new reference
   it.each([
-    ["", "name asc"],
-    ["name asc", "name desc"],
-    ["name asc, code asc", "code asc, name asc"],
-    ["name asc, code asc", "name asc"],
+    ["", "name asc", `sorted ascending. ${HINT}`],
+    ["name asc", "name desc", `sorted descending. ${HINT}`],
+    [
+      "name asc, code asc",
+      "code asc, name asc",
+      `sorted ascending, priority 2. ${HINT}`,
+    ],
+    ["name asc, code asc", "name asc", `sorted ascending. ${HINT}`],
   ])(
-    "from the order [%s] to [%s], the Name button names a new description id, whose element holds the new text",
-    async (first, second) => {
+    "from the order [%s] to [%s], the Name button names a new description id, whose element holds the new text %j",
+    async (first, second, words) => {
       const { rerender } = mount({ sort: order(first) });
       const reference = (): string =>
         sortButton("Name").getAttribute("aria-describedby") ?? "";
@@ -506,10 +510,11 @@ describe("SORT-06", () => {
       await rerender({ sort: order(second) });
       expect(reference()).not.toBe(before);
       expect(document.getElementById(before)).toBeNull();
-      const text = document.getElementById(reference())?.textContent.trim();
-      expect(text).toBeTruthy();
+      expect(document.getElementById(reference())?.textContent.trim()).toBe(
+        words,
+      );
       expect(
-        screen.getByRole("button", { name: "Name", description: text })
+        screen.getByRole("button", { name: "Name", description: words })
           .isConnected,
       ).toBe(true);
     },
@@ -866,6 +871,14 @@ describe("SORT-23", () => {
       );
       // The caption's hint is its own span
       expect(container.querySelector("caption span")?.textContent).toBe(text);
+      // The two rank marks of the two sorted columns hold `sortRank`'s text as given
+      const marks = screen
+        .getAllByRole("columnheader")
+        .flatMap((header) => [
+          ...header.querySelectorAll('[aria-hidden="true"]'),
+        ])
+        .map((element) => element.textContent);
+      expect(marks.filter((mark) => mark === text)).toHaveLength(2);
       expect(container.querySelector("img, none")).toBeNull();
     },
   );

@@ -54,6 +54,16 @@ type Given<Props, Keys extends keyof Props> = {
   [Key in keyof Required<Pick<Props, Keys>>]: Props[Key];
 };
 
+/**
+ * The row-wise checks, `rowFault` and `hooksInvalid` of the same input, each kept by the table in a `$derived` of its
+ * own, so a change that only another check reads (a press on a row's box reads the selection) does not call
+ * `getRowId` or the class hooks for every row again.
+ */
+export interface CachedChecks {
+  readonly rows: () => TableFault | null;
+  readonly hooks: () => boolean;
+}
+
 // The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
 // THEME-31's, FTR-06's, THEME-61's and then STK-11's, or null when the input is valid
 export function validateTable<Row>(
@@ -90,9 +100,9 @@ export function validateTable<Row>(
     | "stickyTop"
     | "density"
     | "pageInfo"
-  > & { emptyOption: string },
+  > & { emptyOption: string; cached: CachedChecks },
 ): TableFault | null {
-  const { rows, columns, getRowId, caption, regionLabel, status } = input;
+  const { rows, columns, caption, regionLabel, status } = input;
   // The sort faults come after every fault of RND-05's table (SORT-15), the filter faults after those (FILT-32)
   return (
     firstFault<TableFault>([
@@ -122,7 +132,7 @@ export function validateTable<Row>(
         () => input.pageInfo != null && !pageInfoValid(input.pageInfo),
       ],
     ]) ??
-    rowFault(rows, getRowId) ??
+    input.cached.rows() ??
     propFault(input)
   );
 }
@@ -272,11 +282,11 @@ const given = (value: unknown): boolean =>
 // returns anything but a text, undefined or null. A hook that writes state throws too (Svelte's state_unsafe_mutation,
 // since the table runs this check in a $derived). Running before the markup, it keeps a hook that throws from reaching
 // it; a hook that answers differently on a second call is outside the contract ("must only read")
-function hooksInvalid<Row>(
+export function hooksInvalid<Row>(
   input: Pick<
     DataTableProps<Row>,
     "rows" | "columns" | "status" | "rowClass" | "cellClass"
-  >,
+  > & { readonly hidden: readonly string[] },
 ): boolean {
   const hooks: unknown[] = [input.rowClass, input.cellClass];
   if (hooks.some((hook) => given(hook) && typeof hook !== "function"))
@@ -290,20 +300,24 @@ function hooksInvalid<Row>(
 }
 
 // A hook's call for a shown row or cell that throws or returns no class. `some` stops at the first bad call; the check
-// runs again when what that call read changes, and then reads the rest
+// runs again when what that call read changes, and then reads the rest. A hidden column's cells are not drawn, so
+// `cellClass` is not called for them (THEME-28): `hidden` is the table's own list of the hidden ids, as the markup
+// reads it
 function resultsInvalid<Row>({
   rows,
   columns,
   rowClass,
   cellClass,
+  hidden,
 }: Parameters<typeof hooksInvalid<Row>>[0]): boolean {
   const notClass = (value: unknown): boolean =>
     given(value) && typeof value !== "string";
+  const drawn = columns.filter((column) => !hidden.includes(column.id));
   try {
     return rows.some(
       (row) =>
         notClass(rowClass?.({ row })) ||
-        columns.some((column) => notClass(cellClass?.({ row, column }))),
+        drawn.some((column) => notClass(cellClass?.({ row, column }))),
     );
   } catch {
     return true;
@@ -338,7 +352,7 @@ function styleFault<Row>(
       () =>
         columns.some(
           (column) => notText(column.class) || notText(column.headerClass),
-        ) || hooksInvalid(input),
+        ) || input.cached.hooks(),
     ],
     [
       "alignInvalid",
@@ -382,7 +396,7 @@ function readId<Row>(
 
 // An unreadable row id is reported last: an empty or shared id in another row comes first in RND-05's table. Rows
 // that are not a list have no ids to check.
-function rowFault<Row>(
+export function rowFault<Row>(
   rows: readonly Row[],
   getRowId: (context: { readonly row: Row }) => unknown,
 ): TableFault | null {

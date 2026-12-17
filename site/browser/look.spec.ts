@@ -1,6 +1,6 @@
 // THEME-59, THEME-60 and PAGE-42: the default look of the table, the line above it and the pager's line (PRD-T17),
 // measured on both host pages of THEME-10 (spec/table.md sections 6 and 8).
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { channels, computed, contrast, EDGE } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
 import { settled } from "./reads.ts";
@@ -379,6 +379,31 @@ test.describe("PAGE-42", () => {
       await expect(readOnce(() => visible(firstPage))).resolves.toEqual([
         false,
       ]);
+    });
+    test(`on the ${host} host under forced colours: the current page's text is underlined and no other button's`, async ({
+      page,
+    }, testInfo) => {
+      // Chromium's emulation alone (A11Y-11's stated limits)
+      if (testInfo.project.name !== "chromium") return;
+      await page.emulateMedia({ forcedColors: "active" });
+      await page.goto(`/host-${host}.html?pager`);
+      await expect(
+        page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+        "could not check: forced colours is not on",
+      ).resolves.toBe(true);
+      const pager = page.getByRole("navigation", { name: "Pages" });
+      const lines = () =>
+        pager
+          .getByRole("button")
+          .evaluateAll((buttons) =>
+            buttons.map(
+              (button) => getComputedStyle(button).textDecorationLine,
+            ),
+          );
+      // First page, previous, pages 1 to 3, next, last: the current page is the third button
+      await expect
+        .poll(lines)
+        .toEqual(["none", "none", "underline", "none", "none", "none", "none"]);
     });
     test(`on the ${host} host at 320 px: the pager's line wraps and does not overflow`, async ({
       page,

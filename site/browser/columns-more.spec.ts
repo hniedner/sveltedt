@@ -2,7 +2,7 @@
 // site/sticky.html for the sticky columns: the disclosure button's state, the line it opens ("Move to start", "Move to
 // end", then "Narrower" and "Wider" while the columns are resizable), one line open at a time, the line following its
 // column across a move, and every line closed in a chooser opened again. The words are the English defaults.
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Page } from "@playwright/test";
 import {
   chooser,
   columnsButton,

@@ -7,7 +7,7 @@ import {
   type ElementHandle,
   type Locator,
   type Page,
-} from "./fixture.ts";
+} from "@playwright/test";
 import { more } from "./columns-page.ts";
 import { channels, computed, contrast } from "./colours.ts";
 import { tabKey } from "./reads.ts";

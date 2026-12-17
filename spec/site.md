@@ -1254,7 +1254,7 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
   feature of that release, each with a name, one sentence and its links. A link has a label, a site path (`href`,
   starting with `/`, optionally with a query) and `shows`, a text the view it leads to shows.
 - "The new page" is the build's `new.html`, served at `/new.html`, built from the release list.
-- "The preview" is `node scripts/preview.ts`: it packs the package (as `scripts/check-package.ts` does), builds the
+- "The preview" is `node scripts/preview.ts`: it packs the package (as `scripts/pack.sh` does), builds the
   site in a copy whose `@coding_doc/sveltedt` is that tarball, and serves the build as the site's start does (SRV-05 to
   SRV-07). The owner opens it before approving a release (PRD-S7).
 - "The release sweep" is SWEEP-01: every view the new page links, checked in the browser step on the site's build.
@@ -2254,7 +2254,7 @@ not.
 - "The documents' root" is the folder `SDT_SITE_DOCS` names when it is set (the release preview's build), else the
   repository that holds the site; the published documents and their images are files git tracks there. "The build's
   commit" is the commit `HEAD` names in that root.
-- A heading's id on a page is its anchor on GitHub, by the link check's rule (REF-04 of `spec/package.md`).
+- A heading's id on a page is its anchor on GitHub (GitHub's rule, which CI's link check also reads).
 - A page path in this section's examples is a path in the gallery folder; a document's path is one in the repository.
 
 **SITEDOC-01** Each published document MUST have one page, at its path, titled "<its first heading's text>: SvelteDT

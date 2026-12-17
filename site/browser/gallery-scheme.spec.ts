@@ -1,9 +1,9 @@
 // The gallery's scheme switch (spec/site.md, section 14, GAL-11) on each example page, in each engine of
 // playwright.config.ts. The scheme is read from the table's first body cell, as the browser paints it.
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Page } from "@playwright/test";
 import { expectNoPolicyBreak, open } from "./csp.ts";
 import { luminance, schemeColours } from "./gallery-look.ts";
-import { axeClean } from "./reads.ts";
+import { axeNone } from "./reads.ts";
 
 const PAGES = [
   ["the staff page", "/gallery/staff.html"],
@@ -113,7 +113,7 @@ test.describe("GAL-11: the scheme switch sets the scheme each example page is pa
         await start(page, path);
         await choose(page, "Dark");
         await expect.poll(() => painted(page)).toBe("dark");
-        await axeClean(page, testInfo, "color-contrast");
+        await axeNone(page, testInfo, "color-contrast");
         await expectNoPolicyBreak(page);
       });
     });

@@ -12,6 +12,15 @@ export default defineConfig({
     setupFiles: ["./test/vitest-setup.ts"],
     // A test without an assertion fails in local runs too; the gate forces the same flag (decision 001)
     expect: { requireAssertions: true },
+    // PRD-G1: `vitest run --coverage` (the gate's test step) fails below 95 % of src/'s lines; a file no test imports
+    // counts at 0 %. The summary is printed, the lcov report kept for a reader
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,svelte}"],
+      reporter: ["text-summary", "lcov"],
+      reportsDirectory: "reports/test/coverage",
+      thresholds: { lines: 95 },
+    },
     // Type tests (`*.test-d.ts`) run under the strictest preset an adopter may use (exactOptionalPropertyTypes)
     typecheck: {
       enabled: true,

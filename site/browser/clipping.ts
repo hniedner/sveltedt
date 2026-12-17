@@ -4,7 +4,7 @@
 // controls among themselves and the page's among themselves, each dialog control drawn on top, and does not compare a
 // sticky column's control with one that scrolls under it, the sticky one drawn on top; an open dialog that scrolls
 // vertically by design is left out of (a)'s height half (A11Y-49).
-import type { Page } from "./fixture.ts";
+import type { Page } from "@playwright/test";
 
 /** What the check found: a pass has every list empty, `dialog` "" and each part's count above 0. */
 export type Clipping = {

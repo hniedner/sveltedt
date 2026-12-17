@@ -7,7 +7,7 @@ import {
   type BrowserContext,
   type Locator,
   type Page,
-} from "./fixture.ts";
+} from "@playwright/test";
 import {
   beginDrag,
   box,

@@ -3,11 +3,11 @@
 // their ratios, the body cells in the scheme's lightness and the policy, in the light and the dark scheme; and a tab
 // that holds a file's exact text.
 import { readFileSync } from "node:fs";
-import { expect, type Page, type TestInfo } from "./fixture.ts";
+import { expect, type Page, type TestInfo } from "@playwright/test";
 import { channels, contrast } from "./colours.ts";
 import { luminance as relative } from "../../scripts/contrast.ts";
 import { expectNoPolicyBreak, open } from "./csp.ts";
-import { axeClean } from "./reads.ts";
+import { axeNone } from "./reads.ts";
 
 // The styling guide's token-pair table (docs/styling.md, "Token pairs"; kept in step with it by hand): the row's
 // role, foreground, background ("page": what the table stands on, spec/site.md section 14), ratio
@@ -134,7 +134,7 @@ export const luminance = (colour: string) => {
 // the line of its own call)
 export const lookAxe = async (page: Page, testInfo: TestInfo, path: string) => {
   await startExample(page, path);
-  await axeClean(page, testInfo, "color-contrast");
+  await axeNone(page, testInfo, "color-contrast");
 };
 
 export async function lookPairs(

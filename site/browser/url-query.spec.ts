@@ -4,7 +4,7 @@
 // SvelteKit writes only in the consumer's install). The module is typed by the consumer's own check (CON-09), where
 // its import of the package resolves; here it is loaded by a computed path, with the types its exports promise.
 import type { ConnectionQuery } from "@coding_doc/sveltedt/connection";
-import { expect, test } from "./fixture.ts";
+import { expect, test } from "@playwright/test";
 
 const { format, LIMIT, parse } = (await import(
   new URL("../../consumer/src/lib/url-query.ts", import.meta.url).href

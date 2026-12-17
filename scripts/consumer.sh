@@ -12,6 +12,7 @@ set -eu
 tgz=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 dir=$2
 name=@coding_doc/sveltedt
+repo=$PWD
 # CON-01, CON-20 and CON-31: nothing committed names the package; only the copy installs it, from the tarball
 if grep -F -l "$name" consumer/package.json consumer/plain/package.json consumer/bootstrap/package.json \
   consumer/pnpm-lock.yaml; then
@@ -28,9 +29,13 @@ for app in plain bootstrap; do (cd "$app" && pnpm add -D --prefer-offline "$tgz"
 grep -F -q "$name@file:" pnpm-lock.yaml
 
 # CON-16: the peer range is a caret range of one version, which every app installs
-floor=$(tar -xOzf "$tgz" package/package.json | jq -er '.peerDependencies.svelte | capture("^\\^(?<v>[0-9]+\\.[0-9]+\\.[0-9]+)$").v')
+# Node, not jq: Playwright's CI image, where the browser jobs run this, has no jq
+field() { node -p "require(process.argv[1])$2" "$1"; }
+floor=$(tar -xOzf "$tgz" package/package.json | node -p '
+  /^\^(\d+\.\d+\.\d+)$/.exec(JSON.parse(require("fs").readFileSync(0, "utf8")).peerDependencies?.svelte ?? "")?.[1] ?? ""')
+[ -n "$floor" ] || { echo "CON-16: the packed peer range for svelte is not a caret range of one version"; exit 1; }
 for app in . plain bootstrap; do
-  got=$(jq -r .version "$app/node_modules/svelte/package.json")
+  got=$(field "$PWD/$app/node_modules/svelte/package.json" .version)
   [ "$got" = "$floor" ] || { echo "CON-16: $app installs svelte $got, not the peer floor $floor"; exit 1; }
 done
 # CON-11: pnpm reports no peer issue that names the package
@@ -39,7 +44,10 @@ if ! peers=$(pnpm peers check 2>&1) && printf '%s\n' "$peers" | grep -F "$name";
   exit 1
 fi
 # CON-42: the Bootstrap app runs Bootstrap 5.3, the host PRD-T11 names
-jq -er '.version | startswith("5.3.")' bootstrap/node_modules/bootstrap/package.json > /dev/null
+case $(field "$PWD/bootstrap/node_modules/bootstrap/package.json" .version) in
+  5.3.*) ;;
+  *) echo "CON-42: the Bootstrap app does not install a Bootstrap 5.3 release"; exit 1 ;;
+esac
 
 # Each app's production build (it also writes SvelteKit's generated tsconfig, which the type check extends), then its
 # type check (CON-09, CON-25, CON-36)
@@ -82,7 +90,13 @@ rm src/app.css.bak plain/src/routes/+layout.svelte.bak
 mkdir src/routes/mismatch
 printf '<script lang="ts">\n  const src = typeof window === "undefined" ? "/a.png" : "/b.png";\n</script>\n\n<img {src} alt="x" />\n' \
   > src/routes/mismatch/+page.svelte
+# CON-53: the failures by cookie exist only in this copy: the committed route and the guide that shows it hold none
+# (the production build above, made before the plant, has none either, which consumer.spec.ts also asks its server)
 route=src/routes/connection/orders/+server.ts
+if grep -l sdt-fail "$route" "$repo/docs/guides/connect-a-server.md"; then
+  echo "CON-53: the file above holds sdt-fail"
+  exit 1
+fi
 grep -q '^export const GET: RequestHandler = ({ url }) => {$' "$route"
 perl -0pi -e 's/^export const GET: RequestHandler = \(\{ url \}\) => \{\n/export const GET: RequestHandler = ({ url, request }) => {
   const fail = \/(?:^|;\\s*)sdt-fail=(\\w+)\/.exec(request.headers.get("cookie") ?? "")?.[1];

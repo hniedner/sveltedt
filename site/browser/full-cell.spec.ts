@@ -2,7 +2,7 @@
 // "Open rk" and the button "Actions for rk", which opens the page's own menu, a popover of two buttons. The menu is
 // read through its items: an open popover's buttons are visible, a closed one's are not. Each test ends with the policy
 // listener's list read empty (the statement's last row).
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { listOf, open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
 import { settled, tabKey } from "./reads.ts";

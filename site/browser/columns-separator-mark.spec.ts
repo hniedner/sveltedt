@@ -1,7 +1,7 @@
 // COL-48, the separator's mark (spec/table.md) against site/columns.html with `widths` `{}`: the separator's `::before`,
 // whose `border-inline-end-color` is the mark's colour; muted until its header cell is under the pointer (on a device
 // that can hover) or it has focus. "Full" is the header cell's `color`, "muted" the controls' muted colour of SORT-29.
-import { expect, test, type Page } from "./fixture.ts";
+import { expect, test, type Page } from "@playwright/test";
 import { headerOf, set } from "./columns-page.ts";
 import {
   computed,

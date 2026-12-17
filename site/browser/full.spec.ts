@@ -1,7 +1,7 @@
 // The full page's views by URL parameter, its rows, its sticky Name column, its states, its direction, its spacing
 // view, its policy and its sticky header (spec/site.md section 6: FULL-03 to FULL-09, FULL-16), on site/full.html:
 // the second fixed list (site/src/full-list.ts) with every feature on, a box and a details column before Name.
-import { expect, test, type Locator, type Page } from "./fixture.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { computed } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
@@ -283,10 +283,41 @@ test.describe("FULL-05, the full page's Name column is sticky", () => {
 
 // @spec("FULL-06")
 test.describe("FULL-06, no policy violation on the full page's URLs", () => {
-  const ROWS: [string, Drawn][] = [
+  // The row's last step, where the URL has one that makes the component draw something new (FULL-03's press on Name,
+  // FULL-16's scroll past the table's top, in the viewport FULL-16 uses)
+  const sortName = async (page: Page) => {
+    await page
+      .getByRole("columnheader", { name: /^Name/ })
+      .getByRole("button", { name: /^Name/ })
+      .click();
+    await expect(
+      page.getByRole("columnheader", { name: /^Name/ }),
+    ).toHaveAttribute("aria-sort", "ascending");
+  };
+  const scrollStuck = async (page: Page) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    const to = await page.evaluate(
+      () =>
+        Math.round(
+          document.querySelector("table")!.getBoundingClientRect().top +
+            scrollY,
+        ) + 200,
+    );
+    await page.evaluate((top) => scrollTo(0, top), to);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(to, 0);
+    await expect
+      .poll(() =>
+        page
+          .locator("table thead th")
+          .first()
+          .evaluate((cell) => Math.abs(cell.getBoundingClientRect().top)),
+      )
+      .toBeLessThanOrEqual(1);
+  };
+  const ROWS: [string, Drawn, ((page: Page) => Promise<void>)?][] = [
     ...TOKEN_ROWS.map(({ url }): [string, Drawn] => [url, "table"]),
     [VARIANTS, "table"],
-    [ORDER_COLUMN, "table"],
+    [ORDER_COLUMN, "table", sortName],
     ["/full.html?hover=yes", "alert"],
     ["/full.html?tokens=sepia", "text"],
     ["/full.html?rows=none", "empty"],
@@ -297,12 +328,14 @@ test.describe("FULL-06, no policy violation on the full page's URLs", () => {
     ["/full.html?dir=rtl", "table"],
     ["/full.html?dir=rlt", "text"],
     ["/full.html?spacing", "table"],
-    [STICKY, "table"],
+    [STICKY, "table", scrollStuck],
+    ["/full.html?stickyHeader=0", "table", scrollStuck],
   ];
-  for (const [url, what] of ROWS)
+  for (const [url, what, step] of ROWS)
     test(url, async ({ page }) => {
       await open(page, url);
       await drawn(page, what);
+      await step?.(page);
       const list = await listOf(page);
       expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
     });
