@@ -3204,7 +3204,7 @@ receives that number.
   | `infoFiltered` | 1 | "(filtered from 1 total row)" | PAGE-38 |
   | `info` | `{ first: 1001, last: 1010, total: 12345 }` | "Showing 1,001 to 1,010 of 12,345 rows" | A11Y-53 (the table) |
   | `infoFiltered` | 1000 | "(filtered from 1,000 total rows)" | A11Y-53 (the table) |
-  | `columnWidthValue` | 1000 | "1,000", the separator's `aria-valuetext` (Name 1000 px wide) | COL-21 |
+  | `columnWidthValue` | 1000 | "1,000", the `aria-valuetext` of Name's separator, drawn 1000 px wide | COL-21 |
 
   The defaults group digits the English way whatever the runtime's default locale: the test calls each row's default
   function once more, directly and without mounting, in a process started with a German default locale (`LANG` and
@@ -5363,16 +5363,18 @@ the header cell at its end edge. The width model, from the practice check of 202
 The examples are those of section 12 with `widths` `{ name: 200, code: 120, date: 120 }` unless a row says otherwise.
 
 **COL-21** While columns are resizable, each column's separator MUST have the name "<label> width",
-`aria-orientation="vertical"`, the drawn width as `aria-valuenow`, 50 as `aria-valuemin` and 1000 as `aria-valuemax`.
+`aria-orientation="vertical"`, the drawn width as `aria-valuenow` and, through `columnWidthValue` (I18N-01), as
+`aria-valuetext`, 50 as `aria-valuemin` and 1000 as `aria-valuemax`.
 - Examples (the test runs every row; the separator "Name width"):
 
-  | `widths` | `aria-valuenow` |
-  |---|---|
-  | `{ name: 200, code: 120, date: 120 }` | "200" |
-  | `{}` | "150" |
-  | `{ code: 120 }` | "150" |
-  | `{ name: 30 }` | "50" |
-  | `{ name: 'wide', code: 120 }` | "150" |
+  | `widths` | `aria-valuenow` | `aria-valuetext` |
+  |---|---|---|
+  | `{ name: 200, code: 120, date: 120 }` | "200" | "200" |
+  | `{}` | "150" | "150" |
+  | `{ code: 120 }` | "150" | "150" |
+  | `{ name: 30 }` | "50" | "50" |
+  | `{ name: 'wide', code: 120 }` | "150" | "150" |
+  | `{ name: 1500 }` | "1000" | "1,000" |
   | not given, or `null` | no element with role `separator` in the table, and no "Narrower" or "Wider" in the chooser |
 
   Where it exists it has `aria-orientation="vertical"`, `aria-valuemin="50"` and `aria-valuemax="1000"`; Tab from
