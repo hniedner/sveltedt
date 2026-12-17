@@ -317,7 +317,7 @@ export interface DataTableMessages extends Pick<
   readonly detailsColumn: string;
   /** The link before the table's other controls that moves focus past the table, shown only while focused. */
   readonly skipTable: string;
-  /** The words of the skip link's target at the end of the table, hidden visually: what a screen reader says where focus lands. */
+  /** The words of the skip link's target at the end of the table: its accessible name, which a screen reader says where focus lands (it has no visible text). */
   readonly endOfTable: string;
 }
 

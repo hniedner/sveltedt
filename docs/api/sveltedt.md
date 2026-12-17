@@ -211,7 +211,7 @@ The label of a categorical filter's option for "no value".
 
 > `readonly` **endOfTable**: `string`
 
-The words of the skip link's target at the end of the table, hidden visually: what a screen reader says where focus lands.
+The words of the skip link's target at the end of the table: its accessible name, which a screen reader says where focus lands (it has no visible text).
 
 ##### failed
 
