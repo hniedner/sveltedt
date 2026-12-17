@@ -72,7 +72,8 @@ What the filter state holds while the option is selected.
 Every fixed word of the table: the state messages, the live count, the sort words, the filter, search and column
 words and the alert texts. The `messages` prop replaces any of the English defaults. `info` and `infoFiltered` are
 the pager's keys: the live count says the pager's line with them where the table is given `pageInfo` (without it,
-`rowCount`), so give them to both components (one object passed to both says the same line in both).
+`rowCount`), so give them to both components (one object passed to both says the same line in both). The English
+defaults are `defaultMessages` in `src/lib/messages.ts` (`dist/messages.js` in the installed package).
 
 #### Extends
 
@@ -1482,7 +1483,8 @@ The column's label, as given.
 Every fixed word of `PageSize`. The keys are the pager's, so one object passed to both components shows the same
 label and options in both. `invalidInput` has its own default here, which names the select, not the page
 navigation; an `invalidInput` given replaces it, so one object passed to both shows the same alert text in both, as
-with [DataTableMessages](#datatablemessages): pass each its own text to tell them apart.
+with [DataTableMessages](#datatablemessages): pass each its own text to tell them apart. The English defaults are
+`defaultPageSizeMessages` in `src/lib/messages.ts` (`dist/messages.js` in the installed package).
 
 #### Extends
 
@@ -1578,7 +1580,8 @@ The page sizes offered; empty: no select (an invalid `limit` still shows the ale
 Every fixed word of the pager: the step names, the page and size words, the information line and the alert text.
 The keys are the pager's own: `invalidInput`, `info` and `infoFiltered` are also keys of [DataTableMessages](#datatablemessages)
 (the table's live count says this line where it is given `pageInfo`), so one object passed to both components shows
-the same alert text and line in both; pass each its own `invalidInput` to tell the alerts apart.
+the same alert text and line in both; pass each its own `invalidInput` to tell the alerts apart. The English
+defaults are `defaultPagerMessages` in `src/lib/messages.ts` (`dist/messages.js` in the installed package).
 
 #### Properties
 

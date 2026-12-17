@@ -8,9 +8,9 @@ the others keep their numbers. Facts marked *(fetched)* were read from the named
 **What runs.** `pnpm gate` = the release-summary and release-list check (`node scripts/release-version.ts --since
 $(git merge-base origin/main HEAD)`, REL-09 and REL-10, over the same range as CI's pull-request run; `pnpm gate:push`
 starts with it too), then `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
-gate's own `node:test` files, among them the document checks DOC-01 to DOC-06 and REF-01 to REF-05; their
+gate's own `node:test` files, among them the document checks DOC-01 to DOC-06; their
 `scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) followed by
-`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `package`, `size`, `consumer`, `test`, `diff-coverage` and `browser`, in
+`node scripts/check-repo.ts all`, whose steps are `dependencies`, `supply`, `site`, `consumer`, `test`, `diff-coverage` and `browser`, in
 that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; five
 steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
 `webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
@@ -326,7 +326,7 @@ adopted now: the workflow lockfile `.github/workflows/actions.lock`, which "supe
 lockfiles)*; the pages read did not show its release status or how Dependabot updates it. Reopen when they do.
 
 **Release workflows: trusted publishing, no stored tokens.** On a `v*` tag. Job `build` (no cache) builds, packs
-and checks the package (`check-package.ts`) and uploads it; the mutation run (G8) comes before the merge that tags.
+and checks the package (`scripts/pack.sh`) and uploads it; the mutation run (G8) comes before the merge that tags.
 Job `publish` runs in the environment `npm`, whose required reviewer is the owner (method §1: the owner decides
 releases); required reviewers are
 available on public repos on every plan *(fetched, environments)*.

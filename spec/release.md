@@ -20,7 +20,7 @@
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
   the method's rule (section 2, step 7). SUP-01, SUP-03, SUP-04 and SUP-06 to SUP-10 are checked by the gate
   (steps `supply` and `dependencies`); SUP-02 and SUP-05 are retired (see the trace). REL-02 is tested by its
-  behaviour test and REL-08 by the `package` step; REL-09 by its behaviour test and the `supply` step, REL-10 by its
+  behaviour test and REL-08 by `scripts/pack.sh`; REL-09 by its behaviour test and the `supply` step, REL-10 by its
   behaviour test; REL-04, REL-11 and REL-14 are held by review; the other REL statements are checked by the `supply` step
   (`scripts/check-release.ts`).
 - **Test layers.**
@@ -443,7 +443,7 @@ and stop the job when it fails; its commands MUST create the tag (`git/refs`), t
 download the artifact the build job uploaded.
 - Held by the review of each change to `release.yml`. The build job first checks that the run is on a tag
   `v<version>` whose commit is on `main` (its merge-base step), and packs that commit with the tag's version, checks
-  the tarball with the package checks (`spec/package.md` part 1 and REL-08) and uploads that tarball. That the tag's
+  the tarball with the package checks (`spec/package.md` section 1 and REL-08, `scripts/pack.sh`) and uploads that tarball. That the tag's
   commit is on `main` rests on that step, the tags the tag job creates and the owner's approval in the `npm`
   environment, which admits `v*` tags only; the tag ruleset keeps a `v*` tag from being moved or deleted, but does
   not restrict who creates one or on which commit. A run not started by hand, or a publish job that does not wait for
@@ -494,7 +494,7 @@ and no `private` field.
 - Examples: a missing `repository`, the URL in other case or without `git+`, or `"private": true` is a finding.
 - Reason: npm's provenance needs the repository URL to match the repository exactly, case included; a private package
   cannot be published.
-- Layer: static check of the packed tarball (the `package` step).
+- Layer: static check of the packed tarball (`scripts/pack.sh`).
 - Traces: PRD-S7.
 
 **REL-09** When there is a release, its notes MUST open with the text of `docs/release-summary.md` (the summary),
