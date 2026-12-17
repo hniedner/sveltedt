@@ -110,8 +110,8 @@ application's, for that upstream defect ([sveltejs/kit#11747]). The consumer pro
   sent there, so leave it out if a `style` attribute of yours can carry user data.
 
 **Computing the hash.** It is the base64 SHA-256 of the announcer's `style` value, without the quotes. In SvelteKit
-3.4.1, the version the consumer project pins, the announcer is in `src/runtime/components/root.svelte` of the
-`@sveltejs/kit` package; from your app's folder:
+3.4.1 (measured on 2026-12-14; `consumer/package.json` names the version the consumer project pins now), the announcer
+is in `src/runtime/components/root.svelte` of the `@sveltejs/kit` package; from your app's folder:
 
 ```sh
 grep -o 'style="[^"]*"' node_modules/@sveltejs/kit/src/runtime/components/root.svelte \

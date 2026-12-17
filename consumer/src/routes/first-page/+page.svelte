@@ -30,7 +30,7 @@
   }
 
   // The server's answer is shown from the start, in the server's HTML too, and no request goes out on mount; the
-  // first one, on a page or a filter change, sends draw 2. The helper reads its options once, at creation.
+  // first one, on a page or a filter change, sends draw 2. The helper reads `query` and `answer` once, at creation.
   const connection = createConnection<Order>({
     send,
     columns: map,
