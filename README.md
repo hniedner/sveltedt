@@ -245,11 +245,10 @@ names the region by its caption, and its update of 5 October 2026 says a focusab
 
 A unit test in a simulated DOM such as jsdom runs the table, with three browser APIs missing. Without `ResizeObserver`
 the scrolling region is never a Tab stop, and a sticky header does not stick without either `ResizeObserver` or
-`matchMedia`. Without the
-Popover API (`showPopover`, `hidePopover`) a press on a filter button or on "Columns" opens no dialog: open it as a
-browser does, by dispatching `Object.assign(new Event("beforetoggle"), { newState: "open" })` on the `[popover]`
-element, and give that element a `hidePopover` first if the test then presses Escape or moves focus away, which close
-it. Where focus goes, what lies in view and how the table looks need a real browser.
+`matchMedia`. Without the Popover API (`showPopover`, `hidePopover`) a press on a filter button or on "Columns" opens
+no dialog: open it as a browser does, by dispatching `Object.assign(new Event("beforetoggle"), { newState: "open" })`
+on the `[popover]` element, and give that element a `hidePopover` first if the test then presses Escape or moves focus
+away, which close it. Where focus goes, what lies in view and how the table looks need a real browser.
 
 ## Guides
 
