@@ -109,6 +109,21 @@ jobs:
         run: test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false
       - name: Format, lint, types, copies and the gate's own tests
         run: pnpm run static
+      # Every relative link of the tracked Markdown files names a file, and its fragment a heading or anchor there (PRD-D2).
+      # Offline: no request leaves the runner, so an outside site's outage cannot fail a pull request
+      - name: Links
+        run: |
+          version="$(sed -n 's/^version //p' scripts/lychee.version)"
+          sha="$(sed -n 's/^linux_x86_64_sha256 //p' scripts/lychee.version)"
+          archive="lychee-x86_64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/lycheeverse/lychee/releases/download/lychee-v${version}/${archive}"
+          echo "${sha}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          mkdir "${RUNNER_TEMP}/lychee-unpacked"
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/lychee-unpacked"
+          install -m 755 "$(find "${RUNNER_TEMP}/lychee-unpacked" -type f -name lychee)" "${RUNNER_TEMP}/lychee"
+          # The tracked Markdown files only: never an installed package's
+          git ls-files -z '*.md' | xargs -0 "${RUNNER_TEMP}/lychee" --offline --include-fragments --no-progress
       - name: Build, package, size budgets, consumer and tests
         run: node scripts/check-repo.ts dependencies supply site package size consumer test
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.

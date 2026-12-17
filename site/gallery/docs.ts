@@ -11,7 +11,7 @@ import { headingAnchors } from "./anchors.ts";
 import { highlightText } from "./highlight.ts";
 
 const REPO = "https://github.com/hniedner/sveltedt/";
-// The repository's own links that check-links reads as repository paths (REF-04)
+// The repository's own links, read as repository paths
 const OWN = /^https:\/\/github\.com\/hniedner\/sveltedt\/(?:blob|tree)\/main\//;
 const SITE = "https://hniedner.github.io/sveltedt/";
 const ABSOLUTE = /^[a-z][a-z\d+.-]*:|^\/\//i;
@@ -81,7 +81,7 @@ interface Build {
   readonly root: string;
   readonly commit: string;
   readonly tracked: ReadonlySet<string>;
-  // The folders that hold a tracked file, as REF-04 counts a folder
+  // The folders that hold a tracked file: a link to one names a folder of the repository
   readonly folders: ReadonlySet<string>;
   // Each copied image's repository path, by its file in the gallery folder
   readonly images: Map<string, string>;
