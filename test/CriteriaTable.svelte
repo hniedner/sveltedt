@@ -1,7 +1,7 @@
 <script lang="ts">
   // The fixture of FILT-31, FILT-45, EXP-04, EXP-06 and COL-29: the criteria snippet declared in markup, as a consumer
   // writes it. It holds the button "Clear my criteria". `withActions` adds an actions snippet ("Export") and
-  // `withPanels` a panels snippet (a block holding "Apply search"); the table's other props are passed on as given.
+  // `withPanels` a panels snippet (a block holding "Apply search"); every other prop is passed on as given.
   import DataTable from "../src/lib/DataTable.svelte";
   import type { DataTableProps } from "../src/lib/types.ts";
 
@@ -14,23 +14,9 @@
   }
 
   const {
-    rows,
-    columns,
-    getRowId,
-    caption,
-    regionLabel,
-    sort,
-    onsort,
-    filters,
-    status,
-    busy,
-    onfilters,
-    onreset,
-    oncolumnstate,
-    onsearch,
-    onretry,
     withActions = false,
     withPanels = false,
+    ...table
   }: Omit<DataTableProps<Item>, "criteria" | "actions" | "panels"> & {
     withActions?: boolean;
     withPanels?: boolean;
@@ -50,21 +36,7 @@
 {/snippet}
 
 <DataTable
-  {rows}
-  {columns}
-  {getRowId}
-  {caption}
-  {regionLabel}
-  {sort}
-  {onsort}
-  {filters}
-  {status}
-  {busy}
-  {onfilters}
-  {onreset}
-  {oncolumnstate}
-  {onsearch}
-  {onretry}
+  {...table}
   {criteria}
   actions={withActions ? actions : undefined}
   panels={withPanels ? panels : undefined}

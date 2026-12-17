@@ -1,6 +1,6 @@
 <script lang="ts">
   // The fixture of RND-10, RND-14 and the EXP statements: the heading and actions snippets declared in markup, as a
-  // consumer writes them. Each is passed only when its flag is set; the table's other props are passed on as given.
+  // consumer writes them. Each is passed only when its flag is set; every other prop is passed on as given.
   import DataTable from "../src/lib/DataTable.svelte";
   import type { DataTableProps } from "../src/lib/types.ts";
 
@@ -10,18 +10,10 @@
   }
 
   const {
-    rows,
-    columns,
-    getRowId,
-    caption,
-    regionLabel,
-    status,
-    busy,
-    messages,
-    onretry,
     withHeading = false,
     withActions = false,
     withQuietActions = false,
+    ...table
   }: Omit<DataTableProps<Item>, "heading" | "actions"> & {
     withHeading?: boolean;
     // An actions snippet holding the button "Export"
@@ -44,15 +36,7 @@
 {/snippet}
 
 <DataTable
-  {rows}
-  {columns}
-  {getRowId}
-  {caption}
-  {regionLabel}
-  {status}
-  {busy}
-  {messages}
-  {onretry}
+  {...table}
   heading={withHeading ? heading : undefined}
   actions={withActions ? actions : withQuietActions ? quietActions : undefined}
 />

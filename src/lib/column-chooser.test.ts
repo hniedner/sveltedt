@@ -1114,26 +1114,28 @@ describe("COL-44 to COL-46, the chooser's find field in the simulated DOM", () =
 
   it.each<[string, number, string[], boolean]>([
     ["10 entries: no find field", 10, [], false],
-    ["11 entries: a find field", 11, [], true],
     [
-      "11 entries, three hidden: a find field",
+      "11 entries: a find field, named Find columns, before the first box",
+      11,
+      [],
+      true,
+    ],
+    [
+      "11 entries, three hidden: a find field, named Find columns, before the first box",
       11,
       ["code", "date", "extra-1"],
       true,
     ],
-  ])(
-    "%s, named Find columns, before the first box",
-    async (_, count, hidden, present) => {
-      const table = withColumns(count, { columnState: { hidden } });
-      await beforeToggle(table, "open");
-      const find = findOf(table);
-      expect(find !== null).toBe(present);
-      if (find) {
-        expect(find.getAttribute("aria-label")).toBe("Find columns");
-        expect(dialogOf(table).querySelector("input")).toBe(find);
-      }
-    },
-  );
+  ])("%s", async (_, count, hidden, present) => {
+    const table = withColumns(count, { columnState: { hidden } });
+    await beforeToggle(table, "open");
+    const find = findOf(table);
+    expect(find !== null).toBe(present);
+    if (find) {
+      expect(find.getAttribute("aria-label")).toBe("Find columns");
+      expect(dialogOf(table).querySelector("input")).toBe(find);
+    }
+  });
 
   it("narrows by label, ignoring case, and emits nothing", async () => {
     const table = withColumns(11);
