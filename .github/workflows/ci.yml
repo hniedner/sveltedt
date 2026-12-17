@@ -109,6 +109,14 @@ jobs:
         run: test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false
       - name: Format, lint, types, copies and the gate's own tests
         run: pnpm run static
+      # Every relative link of the Markdown files names a file, and its fragment a heading or anchor there (PRD-D2).
+      # Offline: no request leaves the runner, so an outside site's outage cannot fail a pull request
+      - name: Links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --include-fragments --no-progress './**/*.md'
+          jobSummary: false
+          output: ${{ runner.temp }}/lychee.md
       - name: Build, package, size budgets, consumer, tests and trace
         run: node scripts/check-repo.ts dependencies supply site inline stylesheet classes package size consumer test trace
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.

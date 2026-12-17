@@ -2281,7 +2281,7 @@ not.
 - "The documents' root" is the folder `SDT_SITE_DOCS` names when it is set (the release preview's build), else the
   repository that holds the site; the published documents and their images are files git tracks there. "The build's
   commit" is the commit `HEAD` names in that root.
-- A heading's id on a page is its anchor on GitHub, by the link check's rule (REF-04 of `spec/package.md`).
+- A heading's id on a page is its anchor on GitHub (GitHub's rule, which CI's link check also reads).
 - A page path in this section's examples is a path in the gallery folder; a document's path is one in the repository.
 
 **SITEDOC-01** Each published document MUST have one page, at its path, titled "<its first heading's text>: SvelteDT
