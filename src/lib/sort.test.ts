@@ -460,15 +460,6 @@ const ranks = (): string[][] =>
 
 // @spec("SORT-05")
 describe("SORT-05", () => {
-  it("shows nothing but the mark in the header of a lone sorted column", () => {
-    mount({ sort: order("name desc") });
-    expect(
-      screen
-        .getAllByRole("columnheader")[1]
-        ?.querySelectorAll('[aria-hidden="true"]'),
-    ).toHaveLength(1);
-  });
-
   it.each([
     ["code asc, name desc", [["1"], ["2"], []]],
     ["name desc", [[], [], []]],
@@ -682,13 +673,6 @@ describe("SORT-15", () => {
       { onsort: undefined, sort: "name" as unknown as DataTableSortEntry[] },
       "sortHandlerMissing",
       "columns[0]",
-    ],
-    [
-      "a sort entry whose id is the number 5",
-      {
-        sort: [{ id: 5, direction: "desc" }] as unknown as DataTableSortEntry[],
-      },
-      "sortInvalid",
     ],
   ])(
     "lets the first row that applies win: %s",

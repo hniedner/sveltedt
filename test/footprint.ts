@@ -11,7 +11,8 @@ export interface FootprintRow {
   name: string;
 }
 
-// The props of a mount or rerender, in full, so no prop of an earlier state stays behind
+// The props of a mount or rerender: the base props and every prop these tests change. A rerender merges what it is
+// given into the props held, so a prop the helper does not name (a callback) stays as last given until a step names it
 export function footprintProps(
   props: Partial<DataTableProps<FootprintRow>> = {},
 ): DataTableProps<FootprintRow> {
