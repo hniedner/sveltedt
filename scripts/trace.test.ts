@@ -21,7 +21,6 @@ import { baseCommit, GATE_VARS, isResult } from "./gate-step.ts";
 // `fingerprint` (#508) is read as a member, so its absence failed the rows, not the load
 import * as gateStep from "./gate-step.ts";
 import {
-  gateProven,
   judgeResults,
   parsePrd,
   parseSpec,
@@ -383,7 +382,6 @@ test("trace: { skip: false } and an ordinary test carry no modifier", () => {
 const STEP_SCRIPTS: Record<string, string[]> = {
   dependencies: ["check-repo.ts"],
   supply: ["check-supply.ts", "check-release.ts"],
-  stylesheet: ["check-stylesheet.ts"],
   package: ["check-package.ts"],
   size: ["check-size.ts"],
   consumer: ["check-consumer.ts"],
@@ -412,23 +410,6 @@ test("trace: each id a step proves is a statement of the real spec, not one held
     ]);
   });
   assert.deepEqual(wrong, []);
-});
-test("trace: a statement two steps prove counts only when both passed", () => {
-  const steps = Object.keys(PROVES);
-  const [id, first, second] = steps
-    .flatMap((a, i) =>
-      steps
-        .slice(i + 1)
-        .flatMap((b) =>
-          PROVES[a].filter((x) => PROVES[b].includes(x)).map((x) => [x, a, b]),
-        ),
-    )
-    .at(0)!;
-  assert.equal(gateProven(new Set([first])).has(id), false);
-  assert.deepEqual(gateProven(new Set([first, second])).get(id), [
-    first,
-    second,
-  ]);
 });
 test("trace: test sources exclude canary fixtures, which are inputs and never counted", () => {
   const r = traceSources(

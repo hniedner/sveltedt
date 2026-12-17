@@ -2,13 +2,10 @@
 // in the light view (its one sortable column, LIST-01), with no variant on; its padding values are read from the
 // example token set, as VIEW-01 reads them. THEME-37 runs in the no-token view: the list page with `tokens=none`, and
 // the filter page, which loads no token set, for the filter field.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
+import { sets } from "./tokens.ts";
 
-const ROOT = join(import.meta.dirname, "..", "..");
-const light = exampleSets(readFileSync(join(ROOT, TOKEN_SET), "utf8")).light;
+const light = sets.light;
 const token = (name: string): string => {
   const found = light.get(name);
   if (found === undefined)

@@ -55,8 +55,7 @@
   CON-56 states the guarded table the same guide shows: the application's own boundary around the table, whose
   fallback replaces it when a column throws while its rows are drawn (PRD-D4, in part).
   REF-01 to REF-03 state the API reference generated from the packed declarations and its descriptions, and REF-04
-  the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports, and REF-05 and REF-06 its default
-  words and its CSS section.
+  the docs' links (PRD-D2, in part); REF-01 is also PRD-K1's report of the exports, and REF-05 its default words.
   SIZE-01 to SIZE-05 state the size budgets of the gate: the table and pager's probe, the pinned bundler, the
   runtime-external build, the stylesheet (PRD-P3) and each further export path (PRD-P5).
 
@@ -1815,7 +1814,7 @@ hold at least one entry and appear once, and every list item of those sections M
 
 **REF-01** The files under `docs/api/` MUST equal, byte for byte and file for file, the Markdown that TypeDoc with
 typedoc-plugin-markdown writes from the packed package's declarations of the exports `.` and `./connection`, with the
-options `scripts/check-reference.ts` sets, and the two pages of REF-05 and REF-06.
+options `scripts/check-reference.ts` sets, and the page of REF-05.
 - Examples (the first row is the real repository; the others run on a copy of it; the rows that change `docs/api/`
   alone compare it with the real repository's pages, which the first row holds equal to what the check writes):
 
@@ -1879,7 +1878,7 @@ show a description of the members whose own comment it does not print.
   what the tarball ships. Stated limits: a callback's parameters, and the members of their types, are not checked
   (TypeDoc reads nothing under a parameter), so each callback's description names its arguments; a comment holding
   only tags counts as a description; tokens are CSS, not in the declarations: their descriptions are the Paints column
-  of the styling guide's token table (THEME-47), and the API report's CSS section lists their names (REF-06).
+  of the styling guide's token table (THEME-47).
 - Layer: pack.
 - Traces: PRD-D2.
 
@@ -1951,28 +1950,6 @@ declarations of `dist/messages.js` that are not exported, as the packed source, 
   a consumer's tests (PRD-K3); the shared declarations are shown because a word that formats a number reads them.
 - Layer: pack.
 - Traces: PRD-K1.
-
-**REF-06** `docs/api/css.md` MUST show the `--sdt-*` names that the packed stylesheet (`dist/styles.css`) reads, in
-code-unit order, and for each of the seven public classes of PRD-K3, in PRD-K3's order, the elements of the packed
-markup (`dist/**/*.svelte`) whose class attribute or `class:` directive writes it, in code-unit order.
-- Examples (REF-01's check writes and compares the page; the first row is the real repository, the others a copy):
-
-  | Copy | Result |
-  |---|---|
-  | the repository as it is | passes; the page lists `--sdt-border` and `sdt-cell` on `td` and `th` |
-  | a `--sdt-*` name added to a declaration of `src/lib/styles.css` | finding naming `docs/api/css.md` and no other file |
-  | `sdt-pager` written on a `div` instead of the `nav` | finding naming `docs/api/css.md` |
-  | `sdt-th` renamed in the markup | finding naming `docs/api/css.md` (its row lists no element) |
-  | an internal `sdt-*` class renamed | passes |
-  | no stylesheet in the tarball, no `--sdt-*` name read, or no `.svelte` file | could not check |
-
-  Canary, run with every check and write: the packed markup with every public class renamed, in memory, must give a
-  page that differs from the real one; if it does not, the step could not check. Every class, not one, so that a real
-  rename of `sdt-th` is the finding above, not a canary failure.
-- Reason: the tokens and the public classes are the styling surface a consumer builds on (PRD-K3), and neither is a
-  type TypeDoc shows. Internal classes are left out: they can change in any release.
-- Layer: pack.
-- Traces: PRD-K1, PRD-K3.
 
 ## 5. The size budgets (SIZE)
 

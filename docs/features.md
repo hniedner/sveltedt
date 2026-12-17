@@ -344,6 +344,4 @@ WebKit on a macOS runner. Edge is not run on its own: it shares Chrome's engine.
 cannot drive it, so WebKit stands for it. The floor versions themselves are covered only by static checks, not by a test
 run in them: one flags some JavaScript APIs above them (eslint-plugin-compat); the other flags CSS nesting in the
 stylesheet, and CSS features newer than Baseline 2022 (the `use-baseline` rule of `@eslint/css`) except inside an
-`@supports` block whose condition has no `not` (each rule in such a block names a real-browser statement). It reads only
-a declaration's top-level value, so a feature inside `calc()`, `min()` or a `var()` fallback, or among an at-rule's
-descriptors, is not seen, nor is a feature the rule's data does not list.
+`@supports` block that tests them. A feature the rule's data does not list is not seen.

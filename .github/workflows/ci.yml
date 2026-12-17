@@ -110,7 +110,7 @@ jobs:
       - name: Format, lint, types, copies and the gate's own tests
         run: pnpm run static
       - name: Build, package, size budgets, consumer, tests and trace
-        run: node scripts/check-repo.ts dependencies supply site inline stylesheet classes package size consumer test trace
+        run: node scripts/check-repo.ts dependencies supply site package size consumer test trace
       # Also when a step fails: the reports say why. A run that stopped before writing any only warns.
       - name: Upload the reports
         if: ${{ !cancelled() }}

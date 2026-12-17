@@ -144,8 +144,8 @@ test("THEME-07: setting one property of el.style stays allowed", async () => {
   );
 });
 
-// THEME-08 (spec/table.md): the classes scan (scripts/check-classes.ts) reads markup only; a class handled from a
-// script is out of its sight, so the library's own source may not handle one there at all.
+// THEME-08 (spec/table.md): every class the library writes stays in its markup, so its own source may not handle one
+// from a script at all.
 const CLASS_WRITE =
   "classList, className or a class attribute set from a script (THEME-08";
 const CLASS_WRITES = [
@@ -1030,7 +1030,7 @@ const IMPORT_NEAR: [string, string][] = [
   ['import { x } from "@coding_doc/sveltedt/srcs";', SITE_TS],
   ['import { x } from "@coding_doc/sveltedt-extra/src/x";', SITE_TS],
   ['import { pages } from "../src/release.ts";', SITE_DEEP],
-  ['import { check } from "../../scripts/check-stylesheet.ts";', SITE_DEEP],
+  ['import { contrast } from "../../scripts/contrast.ts";', SITE_DEEP],
   ['import { texts } from "../../test/date-texts.ts";', SITE_TS],
 ];
 for (const [text, path] of IMPORT_NEAR)
