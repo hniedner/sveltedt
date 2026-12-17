@@ -208,6 +208,12 @@ The body's message when the table is ready with no rows and neither its search n
 
 The label of a categorical filter's option for "no value".
 
+##### endOfTable
+
+> `readonly` **endOfTable**: `string`
+
+The words of the skip link's target at the end of the table: its accessible name, which a screen reader says where focus lands (it has no visible text).
+
 ##### failed
 
 > `readonly` **failed**: `string`
@@ -599,7 +605,7 @@ The row count the pages cover.
 
 ##### unfilteredTotal?
 
-> `readonly` `optional` **unfilteredTotal?**: `number`
+> `readonly` `optional` **unfilteredTotal?**: `number` \| `null`
 
 The row count before filtering; null (from a JSON answer) is taken as not given.
 
@@ -688,7 +694,7 @@ undefined is the default; any other value shows the invalid-input alert.
 The details of a row, rendered in a detail row under it while its id is in `expanded`; null or absent: no child
 rows. While it is given the table shows a leading column, after the box column, with one disclosure button per row,
 named by `detailName`; `detailName` and `onexpand` are required with it, and a `detail` that is not a snippet shows
-the invalid-input alert. The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
+the invalid-input alert; the types leave `detailName` and `onexpand` optional (see `selection`). The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
 holds its id. The table does not catch what `detail` throws: wrap the table in a `<svelte:boundary>` of your own.
 
 ##### detailName?
@@ -1018,7 +1024,8 @@ alert.
 The rows to show, in this order; every row is drawn, with no virtualisation (proved up to 1000 rows). In the
 browser, more than 250 rows whose ids are not drawn yet (a mount or a new page) are added in parts: the first 100
 at once, then 250 more after each frame, or after 100 ms in a hidden page, which gets no frames. Rows already
-drawn keep their elements, and the row count, the header box and the detail rows speak for every row given. A
+drawn keep their elements, and the row count, the header box and the detail rows speak for every row given. A list
+changed in place (a `push`, `unshift` or `splice` on your own `$state` list) is drawn as a new list is. A
 table rendered on the server holds every row. Code that reads every row right after such a change waits for the
 parts: in a test with fake timers, run them with an async call (`await vi.runAllTimersAsync()`), as each part's
 timer starts in a microtask; otherwise wait until the last row is in the document (`waitFor`, `expect.poll`).
@@ -1047,9 +1054,11 @@ A text filter's field and the search field emit only on Enter, not after a pause
 > `optional` **selection?**: [`DataTableSelection`](#datatableselection)\<`Row`\> \| `null`
 
 The application's row selection; null or absent: no box column. While it is given the table shows a first column
-of boxes: one per row, and one in the header for the selectable rows on the page (`isSelectable`), checked while all of
-them are selected, mixed while some are, and `aria-disabled` while there are none. `onselectrow` and `onselectpage` are required
-with it; a selection that is not an object or lacks either function shows the invalid-input alert.
+of boxes: one per row, and one in the header for the selectable rows on the page (`isSelectable`), checked while
+all of them are selected, mixed while some are, and `aria-disabled` while there are none. `onselectrow` and
+`onselectpage` are required with it; a selection that is not an object or lacks either function shows the
+invalid-input alert. The types leave the set optional, so spreads and wrapping components compose; the alert and
+its console line find a half-given one.
 
 ##### sort?
 
@@ -1246,7 +1255,8 @@ Takes the next order.
 The rows to show, in this order; every row is drawn, with no virtualisation (proved up to 1000 rows). In the
 browser, more than 250 rows whose ids are not drawn yet (a mount or a new page) are added in parts: the first 100
 at once, then 250 more after each frame, or after 100 ms in a hidden page, which gets no frames. Rows already
-drawn keep their elements, and the row count, the header box and the detail rows speak for every row given. A
+drawn keep their elements, and the row count, the header box and the detail rows speak for every row given. A list
+changed in place (a `push`, `unshift` or `splice` on your own `$state` list) is drawn as a new list is. A
 table rendered on the server holds every row. Code that reads every row right after such a change waits for the
 parts: in a test with fake timers, run them with an async call (`await vi.runAllTimersAsync()`), as each part's
 timer starts in a microtask; otherwise wait until the last row is in the document (`waitFor`, `expect.poll`).
@@ -1725,7 +1735,7 @@ Called with the offset of the page pressed.
 
 > `optional` **onsize?**: (`size`) => `void`
 
-Called with the size chosen; required while `sizes` is not empty.
+Called with the size chosen; required while `sizes` is not empty (the type leaves it optional; the pager's alert finds the miss).
 
 ###### Parameters
 
@@ -1751,7 +1761,7 @@ The row count the pages cover.
 
 ##### unfilteredTotal?
 
-> `optional` **unfilteredTotal?**: `number`
+> `optional` **unfilteredTotal?**: `number` \| `null`
 
 The row count before filtering, as the server reports it; the information line names it while it differs from
 `total`; null (from a JSON answer) is taken as not given.
@@ -1991,11 +2001,19 @@ The pager. Its props are [PaginationProps](#paginationprops).
 
 ### PaginationQueryProps
 
-> **PaginationQueryProps** = `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\>
+> **PaginationQueryProps** = `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"onpage"` \| `"onsize"`\>\>\> & `object`
 
 The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
 holds the query. Spread the set onto the pager (`{...source.pager}`), or pass each to the pager's prop of the same
 name, beside the application's own (`label`, `sizes`). Write the spread first, as for [DataTableQueryProps](#datatablequeryprops).
+
+#### Type Declaration
+
+##### unfilteredTotal
+
+> `readonly` **unfilteredTotal**: `number`
+
+The row count before filtering, as the answer reports it.
 
 ***
 

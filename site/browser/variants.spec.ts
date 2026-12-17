@@ -1,15 +1,11 @@
 // THEME-62, THEME-63, THEME-64 and VIEW-05: the stripe and the hover surface (spec/table.md section 18, spec/site.md
 // section 5), on the list page (its first page of 25 data rows, LIST-01, one column), and the message rows on the
 // table page, which defines no token. The token values are read from the example token set, as VIEW-01 reads them.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test, type Page } from "./fixture.ts";
-import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
+import { sets } from "./tokens.ts";
 import { channels, computed, contrast, STRIPE } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
 
-const ROOT = join(import.meta.dirname, "..", "..");
-const sets = exampleSets(readFileSync(join(ROOT, TOKEN_SET), "utf8"));
 const value = (name: string, set: "light" | "dark" = "light"): string => {
   const found = sets[set].get(name);
   if (found === undefined)

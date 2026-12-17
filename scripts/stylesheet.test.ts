@@ -1,0 +1,113 @@
+// The package stylesheet's lint rules, each row a stylesheet the config must flag or pass: stylelint.config.mjs
+// (THEME-01, 04, 12, 46, 57 and EXP-07 of spec/table.md) and eslint.css.config.mjs (the PRD-E1 floor, THEME-57).
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import { ESLint } from "eslint";
+import stylelint from "stylelint";
+
+const ROOT = join(import.meta.dirname, "..");
+const configFile = join(ROOT, "stylelint.config.mjs");
+
+type Row = [css: string, flagged: boolean];
+
+// THEME-12: one class at most, pseudo-elements not counted; no !important
+const THEME_12: Row[] = [
+  [".sdt-a .sdt-b { color: inherit }", true],
+  [".sdt-row:not(:last-child) { color: inherit }", true],
+  ["#x { color: inherit }", true],
+  [":is(.sdt-a, .sdt-b .sdt-c) { color: inherit }", true],
+  [".sdt-a:has(.sdt-b) { color: inherit }", true],
+  [".sdt-a td { color: inherit }", true],
+  [".sdt-x { color: inherit !important }", true],
+  [".sdt-x { color: inherit }", false],
+  [".sdt-x::after { content: '' }", false],
+  [".sdt-x:before { content: '' }", false],
+  [".sdt-row:where(:not(:last-child)) { color: inherit }", false],
+  [":where(.sdt-table > tbody) > tr { color: inherit }", false],
+];
+
+const ROWS: Row[] = [
+  // THEME-57: no nested rule
+  [".sdt-a { & .sdt-b { color: inherit } }", true],
+  // THEME-04: no cascade layer, no import
+  ["@layer sdt { .sdt-x { color: inherit } }", true],
+  ['@import "./more.css";', true],
+  ["@LAYER sdt { .sdt-x { color: inherit } }", true],
+  ['@IMPORT "./more.css";', true],
+  // THEME-46: the stylesheet defines no token
+  [".sdt { --sdt-cell-padding-block: 0.25rem }", true],
+  ["@media (min-width: 1px) { .sdt { --sdt-a: 1px } }", true],
+  [
+    "@property --sdt-x { syntax: '*'; inherits: true; initial-value: 1px }",
+    true,
+  ],
+  [".sdt-x { padding-block: var(--sdt-cell-padding-block, 0.25rem) }", false],
+  // THEME-01: no colour of its own; tokens with system-colour fallbacks
+  [".sdt-x { color: #333 }", true],
+  [".sdt-x { border: 1px solid blue }", true],
+  [".sdt-x { color: rgb(0 0 0) }", true],
+  [".sdt-x { color: RGB(0 0 0) }", true],
+  [".sdt-x { color: var(--sdt-text, #333) }", true],
+  [
+    ".sdt-x { color: var(--sdt-a, color-mix(in srgb, #333 30%, Canvas)) }",
+    true,
+  ],
+  [".sdt-x { color: var(--sdt-text, CanvasText) }", false],
+  [
+    ".sdt-x { background: var(--sdt-a, color-mix(in oklab, CanvasText 4%, transparent)) }",
+    false,
+  ],
+  [".sdt-x { color: currentColor }", false],
+  // no comment switches a rule off
+  ["/* stylelint-disable */ .sdt-x { color: #333 }", true],
+  // EXP-07: the stylesheet loads nothing
+  [".sdt-x { background-image: url(x.png) }", true],
+  [".sdt-x { background-image: URL(x.png) }", true],
+  [".sdt-x { background-image: image-set('x.png' 1x) }", true],
+];
+
+async function holds(rows: Row[]): Promise<void> {
+  for (const [code, flagged] of rows) {
+    const { results } = await stylelint.lint({ code, configFile });
+    // A row that does not parse proves no rule
+    assert.ok(
+      !results[0].warnings.some((w) => w.rule === "CssSyntaxError"),
+      code,
+    );
+    const warnings = results[0].warnings.map((w) => w.text);
+    assert.equal(
+      warnings.length > 0,
+      flagged,
+      `${code}\n${warnings.join("\n")}`,
+    );
+  }
+}
+
+// @spec("THEME-12")
+test("THEME-12: a selector above one class, pseudo-elements not counted, or !important is flagged", () =>
+  holds(THEME_12));
+
+for (const [code, flagged] of ROWS)
+  test(`${flagged ? "flags" : "passes"} ${code}`, () =>
+    holds([[code, flagged]]));
+
+const eslint = new ESLint({
+  cwd: ROOT,
+  overrideConfigFile: join(ROOT, "eslint.css.config.mjs"),
+});
+const FLOOR: Row[] = [
+  [".sdt-x { field-sizing: content }", true],
+  [".sdt-a { & .sdt-b { color: inherit } }", true],
+  [
+    "@supports (field-sizing: content) { .sdt-x { field-sizing: content } }",
+    false,
+  ],
+  [".sdt-x { clip: rect(0, 0, 0, 0) }", false],
+  [".sdt-x { inset-inline: 0; max-block-size: 100dvh }", false],
+];
+for (const [code, flagged] of FLOOR)
+  test(`floor: ${flagged ? "flags" : "passes"} ${code}`, async () => {
+    const [r] = await eslint.lintText(code, { filePath: "styles.css" });
+    assert.equal(r.messages.length > 0, flagged, JSON.stringify(r.messages));
+  });

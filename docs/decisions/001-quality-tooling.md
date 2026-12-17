@@ -85,9 +85,10 @@ each choice.
   - @eslint/css 2.0.1, rule `use-baseline` (the ESLint team's; css-tree parser, web-features data): it caught all 7
     and one row of each kind (property, value, function, at-rule, selector, media condition, unit).
   - A walker of our own over @mdn/browser-compat-data: exact versions, about 200 lines of matching to maintain.
-- **Decision** (owner, 2026-12-04): @eslint/css with `available: 2022`, run by `scripts/check-stylesheet.ts` through
-  ESLint's `Linter` with inline configuration off; a message inside an `@supports` block is dropped unless a block
-  around it has `not` in its condition. Its dependency entry is under postcss below.
+- **Decision** (owner, 2026-12-04): @eslint/css with `available: 2022`, inline configuration off. Its dependency
+  entry is under postcss below. Since the tooling cut-back (2026-12-16) it runs as plain ESLint with its own
+  `eslint.css.config.mjs` in `pnpm run static`; the rule itself passes a feature inside an `@supports` block that tests
+  it, and the anchor-positioning parts that come with `position-area` inside its block are listed in the config.
 - **Why 2022:** the rule takes a Baseline year, not versions. Baseline 2022 is what the last releases of 2022 shipped
   (Chrome 108, Edge 108, Firefox 108, Safari 16.2, from MDN's browser data), all below the floor; 2023 would admit
   Chrome 120. A test ties the year's last releases to the eslint-plugin-compat floor. The year is stricter than the
@@ -157,8 +158,8 @@ each choice.
 Source: apache.org/legal/resolved.html. Category B "may be, under certain conditions, included".
 
 **The allowed list**, stated once here; `dependency-review.yml`'s `allow-licenses` is equal to it: 0BSD, Apache-2.0,
-BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MPL-2.0, PSF-2.0,
-Python-2.0. Another
+BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.0, ISC, MIT, MIT-0, MPL-2.0,
+PSF-2.0, Python-2.0. Another
 Category A licence or a listed Category B one
 joins both in one commit. Measured with `pnpm licenses list` on 2026-11-17: every development dependency is one of these.
 CI fails a licence pnpm cannot detect (ci.yml, since 2026-12-01; dependency-review only reports one). Known limit: a licence written
@@ -182,6 +183,10 @@ commitlint; development only), matching datatables-backend's list. The Python So
 Category A (FETCHED, apache.org/legal/resolved.html, 2026-12-01). PSF-2.0, the same licence under the SPDX id that
 argparse 3.0.4 declares (through markdown-it 15 under the link check; development only), joined by the owner's decision,
 2026-12-05.
+
+MIT-0 joined the list on 2026-12-16 under the rule above (Category A, FETCHED: apache.org/legal/resolved.html names
+"MIT No Attribution (MIT-0)"), for @csstools/css-syntax-patches-for-csstree, @csstools/selector-resolve-nested and
+@csstools/selector-specificity (through stylelint; development only).
 
 BSD-2-Clause-Views joined the list by the owner's decision, 2026-11-17, for uri-js 4.4.1 (through ajv under eslint;
 development only). It is BSD-2-Clause plus a disclaimer that the views are the authors' own. Category A as a variant
@@ -249,7 +254,7 @@ Development dependencies on the same terms as the test toolchain.
   alternative is none (Svelte's own compiler has no Vite integration of its own).
 - **@tailwindcss/vite 4.3.5:** Tailwind's own Vite integration for version 4 (the PostCSS route would add a PostCSS
   config, which the Svelte lint's settings keep out).
-- **parse5 8.1.1:** POL-03's scan reads the site's built HTML with the WHATWG parser that jsdom (already here)
+- **parse5 8.1.1:** the consumer step reads built HTML (first for POL-03's scan of the site, removed on 2026-12-16) with the WHATWG parser that jsdom (already here)
   uses; it was in the lockfile through jsdom, so the pin adds no package. jsdom from `scripts/` would need a
   second type package and a whole DOM; a regular expression does not parse HTML as a browser does. A jsdom bump
   that needs another parse5 moves this pin with it.
@@ -258,12 +263,17 @@ Development dependencies on the same terms as the test toolchain.
   2026-11-18). An early-development feature may change in a minor release: when the Node pin moves, the site
   server's start is checked against that release's notes.
 
-- **postcss 8.5.33 and postcss-selector-parser 7.2.1** (MIT, exact pins): the stylesheet checks (THEME-01, 02, 04,
-  12 and 13) read `src/lib/styles.css` with the parser Vite and the Svelte lint already use, and count specificity
-  with the selector parser. Both were in the lockfile (through eslint-plugin-svelte and vite), so the pins add no
+- **stylelint 18.2.0 and @csstools/selector-specificity 6.0.1** (MIT, exact pins, 2026-12-16): the theming rules of
+  the package stylesheet (THEME-01, 04, 12, 46, 57, EXP-07) as stylelint core rules in `stylelint.config.mjs`, in
+  place of the 1,900-line `scripts/check-stylesheet.ts`. THEME-12 counts specificity without pseudo-elements, which
+  the core rule `selector-max-specificity` cannot do since stylelint 17 dropped `ignoreSelectors`, so a 20-line rule in
+  the config counts it with stylelint's own specificity package (already in its tree: the pin adds no package).
+- **postcss 8.5.33 and postcss-selector-parser 7.2.1** (MIT, exact pins): the browser specs read the example token set
+  with postcss (`site/browser/tokens.ts`), and the THEME-12 rule of `stylelint.config.mjs` parses selectors with the
+  selector parser. Both were in the lockfile (through eslint-plugin-svelte and vite), so the pins add no
   package and change no resolved version (6 lockfile lines, the importer block). Checked 2026-11-23 against the
   registry: released 2026-11-13 and 2026-11-12, past the cooldown. lightningcss, also in the tree, drops comments
-  (THEME-13 reads them) and has no specificity; css-tree adds two packages and its colour data lags. Values are read
+  and has no specificity; css-tree adds two packages and its colour data lags. Values are read
   with postcss's own `list.space` and `list.comma`, so no value parser is added. Dependabot moves both in
   `npm-minor-and-patch`.
 
@@ -273,7 +283,7 @@ Development dependencies on the same terms as the test toolchain.
   released 2026-10-15, 2026-11-30 and 2026-11-20, past the cooldown; each carries npm provenance from its project's
   release workflow (eslint/css, eslint/csstree, mdn/data); none has an install script. The css-tree objection under
   postcss stands for the values THEME-01 reads: @eslint/css-tree is only the parser inside `use-baseline`, and every
-  other stylesheet check still reads postcss. Leaving it costs only `floorFindings` in `scripts/check-stylesheet.ts`.
+  other stylesheet check reads postcss. Leaving it costs only `eslint.css.config.mjs`.
   Dependabot moves it in `npm-minor-and-patch`.
 
 - **@sveltejs/package 3.0.3, publint 0.3.25 and @arethetypeswrong/cli 0.18.5** (MIT, exact pins): the package step

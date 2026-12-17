@@ -206,8 +206,8 @@ const classBans = [
 // banned as any identifier, so a global call, a member of window, globalThis, self, navigator or document and a
 // destructured name are all caught; the bracket form is the MemberExpression[computed=true] ban, the globals `open`
 // and `history` the no-restricted-globals block below. A name reached through a variable or built from strings is
-// left to review. The stylesheet's url(), src() and image-set() are EXP-07's finding in scripts/check-stylesheet.ts,
-// its @import THEME-04's.
+// left to review. The stylesheet's url(), src() and image-set() are EXP-07's finding in stylelint.config.mjs, its
+// @import THEME-04's.
 const S3 =
   "a request, a cookie, web storage or a download (PRD-S3, EXP-07): the table, the local data source and the connection helper start none; data comes in through the props and goes out through the application's send";
 const S3_NAMES =
@@ -477,9 +477,8 @@ export default [
       "no-restricted-syntax": ["error", ...scriptBans, ...markupBans],
     },
   },
-  // THEME-08 and EXP-07: the library's source (its tests aside) writes no class from a script, as the classes scan
-  // (scripts/check-classes.ts) reads only the classes in markup, and starts no request. The second block replaces the
-  // first for runes files.
+  // THEME-08 and EXP-07: the library's source (its tests aside) writes no class from a script, so every class it
+  // writes stays in its markup, and starts no request. The second block replaces the first for runes files.
   {
     files: ["src/lib/**/*.ts", "src/lib/**/*.js"],
     ignores: ["**/*.test.ts"],
@@ -632,9 +631,14 @@ export default [
       ],
     },
   },
+  // Type tests (`*.test-d.ts`, run by Vitest's typecheck mode) assert with expectTypeOf, which the rule does not know
+  {
+    files: ["**/*.test-d.ts"],
+    rules: { "vitest/expect-expect": "off" },
+  },
   // GATE-14 (spec/gate.md): Playwright's own rules (eslint-plugin-playwright) for every browser file, budget/ included.
   // Only site/browser/: the plugin knows test and expect by name, so it would read Vitest files too. Not enabled:
-  // no-conditional-in-test (an engine limit returns early, as a test.skip would be a finding of CI's trace step, and
+  // no-conditional-in-test (an engine limit returns early, as a test.skip would be a finding of the browser step, and
   // data rows branch) and expect-expect (rows assert through helpers; review holds it).
   {
     files: ["site/browser/**/*.ts"],

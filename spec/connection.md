@@ -1077,8 +1077,9 @@ object.
 - Traces: PRD-B20.
 
 **CONN-51** A write while the probe is not mounted (before mount, or after unmount) that CONN-53 does not refuse MUST
-set the query, send nothing and call no `onerror`; the mount then sends that query, or refuses it there. After unmount
-`reload()`, `table.onretry` and every intent MUST send nothing and call no `onerror` either.
+set the query, send nothing and call no `onerror`; the mount then sends that query, or refuses it there. While not
+mounted `reload()`, `table.onretry` and every intent MUST send nothing either: before mount an intent is a write of
+the query it gives (a refused one is reported at mount, as a refused write is), after unmount none calls `onerror`.
 - Examples (the test runs every row):
 
   | Write | Then |
@@ -1088,9 +1089,11 @@ set the query, send nothing and call no `onerror`; the mount then sends that que
   | `{ limit: 25 }` after A1 and an unmount | `query` has `limit` 25; one `send` call in all; `onerror` not called |
   | `{ limit: -5 }` (refused, CONN-53) after A1 and an unmount | `query` the object read before it; `onerror` not called |
   | `reload()`, `table.onretry()`, `table.onsort([code desc])`, `table.onsearch('b')`, `table.onreset()` or `pager.onpage(10)` after A1 and an unmount | one `send` call in all; `onerror` not called |
+  | `reload()`, `table.onretry()`, `table.onsort([code desc])`, `table.onsearch('b')` or `table.onreset()` in the script | one `send` call in all, the mount's, `draw=1`, with the sort or search the intent set; `onerror` not called |
+  | `table.onsort([code asc])` in the script, map M without entry 1's `id` | `onerror` not called in the script, then once at mount, message holds `code`; the mount sends the query without that sort |
 
 - Reason: a page may restore its query in its script, on the server too, where no effect runs and no request can be
-  sent; the mount is where the browser takes over (CONN-41 reports a refused initial query the same way). After
+  sent, whether it writes the query or calls an intent; the mount is where the browser takes over (CONN-41 reports a refused initial query the same way). After
   unmount nothing is left to show an answer.
 - Layer: component.
 - Traces: PRD-B20.
@@ -1106,6 +1109,7 @@ first page that could not be read is still reported at mount, and the refusal of
   | A1; `{ limit: 10, offset: 10 }` | in the script: `'loading'`, `rows` `[]`, `pager` `undefined`; after mount one request, `draw=2`, `start=10`, `length=10`; `onerror` not called |
   | `null`; `{ limit: 5 }` | after mount one request, `draw=2`, `length=5`; `onerror` not called in the script, then once at mount (CONN-41's message) |
   | A1; a copy of Q0 | the page kept: `rows === D`, no `send` call (CONN-49) |
+  | A1; `table.onsearch('b')` (an intent, a write of its query, CONN-51) | after mount one request, `draw=2`, `search[value]=b`; `onerror` not called |
   | A1 with sort `[code asc]`, map M without entry 1's `id` (failed at creation, CONN-41); `{ limit: 10 }` | after mount one request, `draw=2`; `onerror` not called: the refused query is gone |
   | `null` with sort `[code asc]`, map M without entry 1's `id`; `{ limit: 10 }` | after mount one request, `draw=2`; `onerror` once at mount, CONN-41's message for the page: the refused query is gone, the unreadable page is not |
   | A1, and `null`; `{ limit: 10, offset: 10 }`, rendered by `svelte/server` | the body holds the loading message (`messages.loading`), no row, no pager, not the failed message; `send` and `onerror` not called |
@@ -1137,6 +1141,7 @@ the offset or the limit is refused the same way, before the query changes.
   | offset -1; offset `'10'` | `offset` |
   | limit 0; limit `NaN` | `limit` |
   | `null` | `not an object` |
+  | sort `'name'` and filters 5; filters 5 and search `{ $ne: '' }`; search `{ $ne: '' }` and offset -1; offset -1 and limit 0 | the first of the two: `sort`; `filters`; `search`; `offset` |
 
   In every row `query` is the object read before it, one `send` call in all, `'ready'`. Not refused: every field at
   its emptiest (sort `[]`, Status selected `[]`, Name's text `""`, search `""`, offset 0), and sort and search given

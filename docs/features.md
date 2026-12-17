@@ -21,9 +21,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   makes it a stop); a height cap on the region is not supported (the region would scroll vertically without a stop);
   without `ResizeObserver` (a jsdom test) the region is never a stop;
 - the "Skip past table" link: the component's first Tab stop, hidden until it has focus and then shown over the
-  table's first corner, at least 24 by 24 CSS px; a press moves focus to an empty element at the component's end that
+  table's first corner, at least 24 by 24 CSS px; a press moves focus to an element with no content at the component's end, named "End of table", that
   only script can focus, so the next Tab reaches the first control after the table (a `Pagination` placed there
-  included), and leaves the URL and history alone. Its words come from `messages.skipTable`. Proved in Chromium,
+  included), and leaves the URL and history alone. Its words come from `messages.skipTable`, and the end element's name from `messages.endOfTable`. Proved in Chromium,
   Firefox and WebKit on the test site's table and full pages; in forced colours (Chromium's emulation) its focus ring
   shows;
 - the alert for invalid input (an empty caption, missing or duplicate column ids and labels, columns, or rows while
@@ -344,6 +344,4 @@ WebKit on a macOS runner. Edge is not run on its own: it shares Chrome's engine.
 cannot drive it, so WebKit stands for it. The floor versions themselves are covered only by static checks, not by a test
 run in them: one flags some JavaScript APIs above them (eslint-plugin-compat); the other flags CSS nesting in the
 stylesheet, and CSS features newer than Baseline 2022 (the `use-baseline` rule of `@eslint/css`) except inside an
-`@supports` block whose condition has no `not` (each rule in such a block names a real-browser statement). It reads only
-a declaration's top-level value, so a feature inside `calc()`, `min()` or a `var()` fallback, or among an at-rule's
-descriptors, is not seen, nor is a feature the rule's data does not list.
+`@supports` block that tests them. A feature the rule's data does not list is not seen.

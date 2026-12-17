@@ -57,7 +57,8 @@ checked in under `docs/api/` and the check fails when it differs (Svelte's patte
   `node scripts/check-reference.ts --write` and the diff is reviewed. TypeDoc and its plugin have their own Dependabot
   group so that such a pull request holds no other update back.
 - PRD-K1's API report is this reference (owner, 2026-12-03: one tool, not API Extractor beside it); its default words
-  ([`words.md`](../api/words.md)) and CSS section ([`css.md`](../api/css.md)) are pages the same script generates
-  beside TypeDoc's (#923).
+  ([`words.md`](../api/words.md)) are a page the same script generates beside TypeDoc's (#923). The CSS section
+  (`css.md`) was dropped in the 2026-12-16 tooling cut-back: the styling guide's token table and public classes say
+  the same for adopters.
 - **Reopens when** the rest of the toolchain supports TypeScript 7 and TypeDoc does not, or the plugin has had no
   release for 12 months; then API Extractor.
