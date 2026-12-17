@@ -1,3 +1,5 @@
+import { on } from "svelte/events";
+
 // What the table's popover dialogs share, the filter dialogs and the column chooser: a button that opens a dialog that
 // follows it in the document, and how the two close. A component sets `button` and `dialog` by bind:this and passes
 // the handlers to its elements; the handlers are arrow functions, so they keep `this` when passed bare.
@@ -28,10 +30,11 @@ export class Popover {
   };
 
   // Escape in the open dialog, or on its button, closes it and gives focus back to the button (FILT-07, COL-27); the
-  // key goes no further, so an application's Escape listener on `document` or `window` never acts on a press that only
-  // closed the dialog (FILT-36, COL-28). While the dialog is closed the key is left to the page, and so is an Escape
-  // that cancels text an input method is composing (WebKit sends that keydown after the composition ended, with
-  // keyCode 229 its only mark). The window stays where it is, also where the button lies outside it (A11Y-38)
+  // key goes no further, so an application's Escape listener on `document`, `window` or an element around the table
+  // never acts on a press that only closed the dialog (FILT-36, COL-28; the listeners: `listen` below). While the
+  // dialog is closed the key is left to the page, and so is an Escape that cancels text an input method is composing
+  // (WebKit sends that keydown after the composition ended, with keyCode 229 its only mark). The window stays where it
+  // is, also where the button lies outside it (A11Y-38)
   closeOnEscape = (event: KeyboardEvent): void => {
     if (!this.open || event.key !== "Escape") return;
     if (event.isComposing || event.keyCode === 229) return;
@@ -70,5 +73,18 @@ export class Popover {
   dialogKey = (event: KeyboardEvent): void => {
     this.closeOnEscape(event);
     this.keepFormOnEnter(event);
+  };
+
+  // The keys are heard by listeners of the button and the dialog themselves, added by the component's $effect, whose
+  // cleanup this returns. A markup handler would not do: Svelte delegates `keydown` to the root it mounted in, so every
+  // listener between the dialog and that root, as an application's own modal has on an element around the table, would
+  // hear the Escape that closed the dialog (FILT-36, COL-28, as COL-16 for a drag)
+  listen = (): (() => void) => {
+    const offButton = on(this.button, "keydown", this.closeOnEscape);
+    const offDialog = on(this.dialog, "keydown", this.dialogKey);
+    return () => {
+      offButton();
+      offDialog();
+    };
   };
 }

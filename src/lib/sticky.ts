@@ -268,12 +268,19 @@ function narrow(band: Edges, edge: DOMRect | undefined, rtl: boolean): void {
 export function clipper(table: Element): string | null {
   const html = table.ownerDocument.documentElement;
   for (
-    let element = table.parentElement;
+    let element = above(table);
     element && element !== html;
-    element = element.parentElement
+    element = above(element)
   )
     if (clips(element, html)) return nameOf(element);
   return null;
+}
+
+// The element around `element`: its parent, or for a shadow root's child the root's host, as a web component holds the
+// table (STK-10)
+function above(element: Element): Element | null {
+  const parent = element.parentNode;
+  return parent instanceof ShadowRoot ? parent.host : element.parentElement;
 }
 
 // `html`'s overflow goes to the viewport, and `body`'s does while `html`'s is `visible` on both axes (`clip` on `html`

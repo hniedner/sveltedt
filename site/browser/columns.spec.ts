@@ -13,7 +13,14 @@ import {
   openChooser,
   set,
 } from "./columns-page.ts";
-import { settled as frames, openBy, shiftTabKey, tabKey } from "./reads.ts";
+import {
+  aroundCount,
+  settled as frames,
+  listenAround,
+  openBy,
+  shiftTabKey,
+  tabKey,
+} from "./reads.ts";
 
 const sortButton = (page: Page, label: string) =>
   page.getByRole("button", { name: label, exact: true });
@@ -214,6 +221,7 @@ test.describe("COL-28, an Escape that closes the column chooser does not reach t
     before: (page: Page, browserName: string) => Promise<void>;
     open: boolean;
     counted: number;
+    around?: true;
   }[] = [
     {
       title: 'on the checkbox "Name", the chooser open',
@@ -246,6 +254,25 @@ test.describe("COL-28, an Escape that closes the column chooser does not reach t
       counted: 0,
     },
     {
+      title:
+        'on the checkbox "Name", the chooser open, the listener on the element around the table',
+      before: async (page) => {
+        await openChooser(page);
+        await box(page, "Name").focus();
+      },
+      open: true,
+      counted: 0,
+      around: true,
+    },
+    {
+      title:
+        'on "Columns", the chooser closed, the listener on the element around the table',
+      before: (page) => columnsButton(page).focus(),
+      open: false,
+      counted: 1,
+      around: true,
+    },
+    {
       title: 'on "Columns", the chooser closed',
       before: (page) => columnsButton(page).focus(),
       open: false,
@@ -255,6 +282,8 @@ test.describe("COL-28, an Escape that closes the column chooser does not reach t
   for (const row of rows)
     test(row.title, async ({ page, browserName }) => {
       await page.goto("/columns.html");
+      if (row.around) await listenAround(page);
+      const counted = row.around ? aroundCount : escapes;
       await row.before(page, browserName);
       await expect(
         chooser(page),
@@ -263,7 +292,7 @@ test.describe("COL-28, an Escape that closes the column chooser does not reach t
       await page.keyboard.press("Escape");
       await expect(chooser(page)).toHaveCount(0);
       await frames(page);
-      await expect(readOnce(() => escapes(page))).resolves.toBe(row.counted);
+      await expect(readOnce(() => counted(page))).resolves.toBe(row.counted);
     });
 });
 

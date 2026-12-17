@@ -514,6 +514,18 @@ describe("EXP-04", () => {
       expect(order(container)).toEqual(expected);
     },
   );
+  // A plain JavaScript caller, or a conditional that yields null: each of the four snippets that take nothing renders
+  // nothing for null, as for undefined
+  it.each(["heading", "actions", "criteria", "panels"])(
+    "renders nothing for %s null, the table as without it",
+    (name) => {
+      const { container } = render(DataTable<Item>, {
+        ...fixture({ filters: beta, onreset: vi.fn() }).all,
+        [name]: null,
+      });
+      expect(order(container)).toEqual([BETA, CLEAR_ALL, RESET, "status"]);
+    },
+  );
 });
 
 // @spec("EXP-06")

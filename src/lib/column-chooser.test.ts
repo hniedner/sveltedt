@@ -357,20 +357,30 @@ function stubHide(table: Table) {
 }
 
 // What a key press sends to `target`; returns the event and whether an application listener on `document` received it
+// What a key press sends to `target`; returns whether an application listener on `document` received it, and whether
+// one on the element around the table did (the container it is rendered in, as an application's own modal would listen)
 function press(target: Element, key: string) {
   const reached = vi.fn();
+  const around = vi.fn();
   const event = new KeyboardEvent("keydown", {
     key,
     bubbles: true,
     cancelable: true,
   });
+  const container = target.closest("body > div")!;
   document.addEventListener("keydown", reached);
+  container.addEventListener("keydown", around);
   try {
     target.dispatchEvent(event);
   } finally {
     document.removeEventListener("keydown", reached);
+    container.removeEventListener("keydown", around);
   }
-  return { event, reached: reached.mock.calls.length > 0 };
+  return {
+    event,
+    reached: reached.mock.calls.length > 0,
+    around: around.mock.calls.length > 0,
+  };
 }
 
 describe("COL-05, a press on a chooser box in the simulated DOM", () => {
@@ -498,10 +508,11 @@ describe("COL-27 and COL-28, Escape on the open chooser in the simulated DOM", (
       const table = mount();
       const hide = stubHide(table);
       await beforeToggle(table, "open");
-      const { event, reached } = press(row.target(table), "Escape");
+      const { event, reached, around } = press(row.target(table), "Escape");
       expect(hide).toHaveBeenCalledOnce();
       expect(event.defaultPrevented).toBe(true);
       expect(reached).toBe(false);
+      expect(around).toBe(false);
       expect(document.activeElement).toBe(button(table));
     },
   );
@@ -509,10 +520,11 @@ describe("COL-27 and COL-28, Escape on the open chooser in the simulated DOM", (
   it("Escape on the button of the closed chooser is left to the application", () => {
     const table = mount();
     const hide = stubHide(table);
-    const { event, reached } = press(button(table), "Escape");
+    const { event, reached, around } = press(button(table), "Escape");
     expect(hide).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
     expect(reached).toBe(true);
+    expect(around).toBe(true);
   });
 });
 

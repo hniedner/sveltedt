@@ -55,6 +55,8 @@
   let find = $state("");
   // The button and its dialog, and how they open and close; the find field's text goes with each change
   const pop = new Popover(() => (find = ""));
+  // Escape and Enter on the button and in the dialog (FILT-07, FILT-36, FILT-65)
+  $effect(() => pop.listen());
   // What the dialog shows and works from: the applied selection, or the last press `filters` has not answered (FILT-61)
   const picks = new Picks(
     // Stryker disable next-line ArrayDeclaration: a value that is no option is never shown or emitted (toggled keeps option values)
@@ -80,7 +82,6 @@
   aria-label={words.filterButton(label)}
   aria-expanded={pop.open}
   popovertarget={dialogId}
-  onkeydown={pop.closeOnEscape}
   onfocusout={pop.closeOnLeave}
   onclick={pop.keepFocusOnClose}
 >
@@ -103,7 +104,6 @@
   tabindex="-1"
   role="dialog"
   aria-label={words.filterDialog(label)}
-  onkeydown={pop.dialogKey}
   onfocusout={pop.closeOnLeave}
   onbeforetoggle={pop.beforeToggle}
   ontoggle={pop.focusFirst}
