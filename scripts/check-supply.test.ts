@@ -95,7 +95,6 @@ const BASE: Files = new Map([
     `${WF}/mutation.yml`,
     doc({
       mutation: job({ contents: "read" }),
-      survivors: { ...job({ issues: "write" }), needs: "mutation" },
     }),
   ],
   [
@@ -201,7 +200,6 @@ test("SUP-01 is images only: an action or reusable workflow by tag, branch or sh
 test("SUP-03: the row table holds the statement's rows and results", () => {
   assert.deepEqual(table("SUP-03"), [
     ["SUP-03", "the scorecard job as on main", false],
-    ["SUP-03", "issues: write in the survivors job", false],
     [
       "SUP-03",
       "the tag job with contents: write, actions: write and checks: read",
@@ -1398,7 +1396,7 @@ test("SUP-03: every scope of the table is a finding in every job of the base exc
     ],
     pages: ["release.yml deploy"],
     "security-events": ["scorecard.yml analysis"],
-    issues: ["mutation.yml survivors"],
+    issues: [],
   };
   for (const [path, text] of BASE) {
     if (!path.startsWith(WF)) continue;

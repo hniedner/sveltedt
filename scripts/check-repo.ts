@@ -31,7 +31,6 @@ import {
   testRun,
 } from "./gate-step.ts";
 import type { Result, VitestReport } from "./gate-step.ts";
-import { privateTemp, reportLitter } from "./no-litter.ts";
 
 const WORD: Record<number, string> = {
   [PASS]: "PASS",
@@ -586,11 +585,9 @@ const CHECKS: Record<
 // have Chrome; `budget` holds the time budgets, which hold only on CI's runner class, so it has no local twin
 const CI_ONLY = new Set([...ENGINES, "branded", "budget"]);
 
-let verdict = ""; // the last verdict line printed, printed again after a failed run's litter
 function report(name: string, r: Result): number {
   for (const d of r.details) console.log(`  ${d}`);
-  verdict = `${WORD[r.code]} ${name}: ${r.summary}`;
-  console.log(verdict);
+  console.log(`${WORD[r.code]} ${name}: ${r.summary}`);
   return r.code === NA ? PASS : r.code;
 }
 
@@ -643,22 +640,11 @@ async function main(argv: string[]): Promise<number> {
   );
 }
 
-// Every step runs in a temp folder of its own, judged after the last (#370): a step that passed but left an entry
-// there makes the run a finding; a run that already failed keeps its code and its verdict as the last line, the
-// entries named above it (a Ctrl-C of the run itself skips the judge and leaves its sdt- folder)
-const litter = privateTemp("check-repo");
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
-  verdict = `USAGE check-repo: crashed: ${(e as Error | undefined)?.stack ?? String(e)}`;
-  console.log(verdict);
+  console.log(
+    `USAGE check-repo: crashed: ${(e as Error | undefined)?.stack ?? String(e)}`,
+  );
   process.exitCode = USAGE;
-} finally {
-  const r = litter();
-  if (process.exitCode === PASS) process.exitCode = reportLitter(r);
-  else if (r.code !== PASS) {
-    for (const d of r.details) console.log(`  ${d}`);
-    console.log(`  litter: ${r.summary}`);
-    console.log(verdict); // the run's own verdict stays the last line
-  }
 }

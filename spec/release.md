@@ -31,8 +31,7 @@
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
 - **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `branded`, `webkit-macos`,
-  `budget`, `gate`. `mutation.yml`: `mutation`, `survivors`
-  (**the survivors job**: files the survivors in one issue). `dependency-review.yml`: `dependency-review`.
+  `budget`, `gate`. `mutation.yml`: `shards`, `mutation`. `dependency-review.yml`: `dependency-review`.
   `scorecard.yml`: `analysis` (**the scorecard job**). `ci.yml` also has `release` (**the release caller**: on a push
   to `main`, calls `tag.yml` after `gate`). `tag.yml`: `tag` (**the tag job**: creates the version tag and the draft
   GitHub release, and starts the release run on the tag). `release.yml`: `build` (**the build job**: packs the
@@ -90,7 +89,6 @@ allowed in no job. A job holds its own `permissions`, or, without them, the work
   | `id-token: write` | the publish job, the deploy job (GitHub Pages needs it) and the scorecard job |
   | `pages: write` | the deploy job |
   | `security-events: write` | the scorecard job |
-  | `issues: write` | the survivors job |
 
   A job that calls a reusable workflow grants it every scope the called jobs use, so the release caller holds the tag
   job's scopes. The scorecard job as it is on `main` (`security-events: write`, `id-token: write`) passes; the tag
@@ -99,7 +97,7 @@ allowed in no job. A job holds its own `permissions`, or, without them, the work
   `contents: write` in the publish job is a finding; `contents: write` in a `release.yml` job named `tag` is a
   finding; `pages: write` in the publish job is a finding; `issues: write`
   in the mutation job is a finding; `packages: write`, `pull-requests: write`, `actions: write` or
-  `attestations: write` in any other job, and `issues: write` in any job but the survivors job, is a finding; a job's
+  `attestations: write` in any other job, and `issues: write` in any job, is a finding; a job's
   `permissions: write-all` is a finding. A top-level `contents: write` over `ci.yml`'s `static` job without
   `permissions` of its own is a finding; a top-level `id-token: write` over the publish job without `permissions` of
   its own passes. A top-level write grant that every job overrides reaches no job and passes.

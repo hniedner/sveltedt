@@ -85,8 +85,8 @@ checks read tracked files: a new file counts once it is added with `git add`.
 CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, commitlint over
 their headers, actionlint and zizmor, and the `budget` job: PRD-P2's time budgets in Chromium
 (`node scripts/check-repo.ts site budget`), which hold only on CI's runner, so a local run of it informs and proves
-nothing; its `gate` check is required on `main`. Mutation testing runs weekly
-and before each release (gates.md G8). Before a pull request, and before each later push that changes code, tests,
+nothing; its `gate` check is required on `main`. Mutation testing runs by hand, before 1.0.0 and when worthwhile
+(gates.md G8). Before a pull request, and before each later push that changes code, tests,
 configuration or the site, run `pnpm gate:push`: the whole local gate but its Firefox and WebKit runs, so a failure CI
 finds in Chromium shows up first, a failed browser test naming the folder that keeps its trace where Playwright kept
 one; a text-only change needs `pnpm run static` only. Run the whole `pnpm gate` when the change touches the gate or the
@@ -111,16 +111,14 @@ the pull request.
   statement and is shown failing for the right reason before the code is written; the commit message names the break
   that turned it red (method section 2, steps 4-6).
 - **One statement, one commit**, holding its tests and its code, so no commit holds a failing test.
-- **Coverage and mutation:** at least 95 % of `src/`'s lines covered by the Vitest run; the weekly mutation run's
+- **Coverage and mutation:** at least 95 % of `src/`'s lines covered by the Vitest run; the mutation run's
   survivors are killed by tests (method section 4).
 - **The connection helper's request fixtures.** A change of what the helper sends turns CONN-37 red: rewrite
   `test/fixtures/connection-requests.json` with `pnpm test src/lib/connection/fixtures.test.ts -u` and review its diff,
   since datatables-backend's tests read that file at a pinned commit, which its session then moves.
-- **Synthetic data only.** No real data, names or hosts in code, tests or fixtures (method section 9). Every file
-  under `test/fixtures/` passes the synthetic-shape check (`scripts/check-synthetic.ts`, run by `pnpm static`):
-  emails and URLs on reserved domains such as example.com, IPs from the documentation or loopback ranges, row ids
-  such as "r01" or "row_1", no absolute user path. Names and host names standing alone (without a scheme or an `@`)
-  are not checked, so review reads them.
+- **Synthetic data only.** No real data, names or hosts in code, tests or fixtures (method section 9): emails and
+  URLs on reserved domains such as example.com, IPs from the documentation or loopback ranges, row ids such as "r01"
+  or "row_1", no absolute user path. Review reads them.
 - **Pull requests** merge with a merge commit after review against the method. Nothing merges automatically.
 
 ## How a release is made
@@ -190,10 +188,6 @@ holds exactly five sections:
   - Default words (WCAG 1.3.3): reviewed, pass, no word changed since v0.16.0, and none names a shape or position.
   - axe incomplete items: reviewed, 40 elements, https://github.com/hniedner/sveltedt/actions/runs/<id>, pass, each partly covered element's text meets 4.5:1 against what is behind it.
   ```
-
-**The mutation run.** Before the release pull request merges, and after `main` was last merged into it, start the
-mutation run on its branch with `gh workflow run mutation.yml --ref <branch>`, then read the
-survivors in the "Mutation survivors" issue it updates. A run after the merge comes after the tag (gates.md G8).
 
 **The release list.** Shipped changes accumulate on `main` while the `version` of `site/src/release.ts` (the "New in
 this release" page of the release preview) stays at the newest stable tag's (a declined release's counts). The release

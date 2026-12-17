@@ -26,13 +26,13 @@ const { scripts } = JSON.parse(read("package.json")) as {
 };
 interface Workflow {
   on: Record<string, unknown>;
-  jobs: Record<string, { steps?: { run?: string }[] }>;
+  jobs: Record<string, { steps?: { run?: string; uses?: string }[] }>;
 }
 const runs = (wf: Workflow, job: string): string[] =>
   (wf.jobs[job]?.steps ?? []).map((s) => s.run ?? "");
 
 // @spec("GATE-06")
-test("GATE-06: the mutation run mutates the whole library weekly and by hand, on no pull request, and files its survivors", async () => {
+test("GATE-06: the mutation run mutates the whole library when started by hand, on no pull request, and uploads its reports", async () => {
   const config = pathToFileURL(join(ROOT, "stryker.config.mjs")).href;
   const { default: stryker } = (await import(config)) as {
     default: { mutate: string[] };
@@ -43,18 +43,14 @@ test("GATE-06: the mutation run mutates the whole library weekly and by hand, on
     "!src/lib/**/*.test.ts",
   ]);
   const wf = parse(read(".github/workflows/mutation.yml")) as Workflow;
-  assert.deepEqual(Object.keys(wf.on).sort(), [
-    "schedule",
-    "workflow_dispatch",
-  ]);
-  const [weekly] = wf.on.schedule as { cron: string }[];
-  assert.match(weekly.cron, /^\S+ \S+ \* \* \d$/);
-  const filing = runs(wf, "survivors").join("\n");
-  assert.match(
-    filing,
-    /select\(\.status == "Survived" or \.status == "NoCoverage"\)/,
+  assert.deepEqual(Object.keys(wf.on), ["workflow_dispatch"]);
+  assert.deepEqual(Object.keys(wf.jobs).sort(), ["mutation", "shards"]);
+  assert.ok(
+    wf.jobs.mutation?.steps?.some((s) =>
+      s.uses?.startsWith("actions/upload-artifact@"),
+    ),
+    "the mutation job uploads no report",
   );
-  assert.match(filing, /^title="Mutation survivors"$/m);
   for (const gate of [
     scripts.gate,
     scripts.static,

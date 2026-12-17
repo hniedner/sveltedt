@@ -64,27 +64,20 @@ change that adds or alters the call site, and the review records it.
 - Layer: review.
 - Traces: PRD-G2.
 
-**GATE-06** The mutation workflow MUST run StrykerJS weekly and when started by hand, over every `.ts`, `.svelte.ts`
-and `.svelte` file of the library, and file each survived and each uncovered mutant in one issue; it gates no pull
-request.
+**GATE-06** The mutation workflow MUST run StrykerJS when started by hand, over every `.ts`, `.svelte.ts` and
+`.svelte` file of the library, and upload each shard's HTML and JSON report; it gates no pull request.
 - Examples (read from `stryker.config.mjs` and `.github/workflows/mutation.yml`): the mutate globs are
-  `src/lib/**/*.ts` and `src/lib/**/*.svelte` without `src/lib/**/*.test.ts`; the workflow runs on a weekly
-  `schedule` and on `workflow_dispatch`, and on no pull request; it runs in shards of whole files that together
-  cover the mutate set, each file in one shard; its survivors job reads the merged reports' `Survived` and
-  `NoCoverage` mutants into the issue titled "Mutation survivors"; a run in which a shard stopped before it finished
-  comments on that issue (opening it if none is open) with the survivors found so far, the shards that did not
-  finish and the number of mutants it ran, and closes nothing; a run whose list of shards failed is red and touches
-  no issue.
-- Reason: a test that cannot fail proves nothing, and a weekly run of the whole library finds the survivors a
-  per-change run would, at no cost to each change (owner, 2026-12-01).
+  `src/lib/**/*.ts` and `src/lib/**/*.svelte` without `src/lib/**/*.test.ts`; the workflow runs on
+  `workflow_dispatch` only; it runs in shards of whole files that together cover the mutate set, each file in one
+  shard, and each shard's job uploads its report; neither the gate commands nor CI name Stryker.
+- Reason: a test that cannot fail proves nothing; the run is started before 1.0.0 and when worthwhile (owner,
+  2026-12-17), so no change waits for it.
 - Layer: static check.
 - Traces: PRD-G2.
 
-**GATE-07** Each mutant in the "Mutation survivors" issue MUST be killed by a test or recorded as equivalent with its
-reason in the review of the fix, and before a release the run on its pull request's branch MUST be read before that
-pull request merges.
-- Reason: whether a mutant is equivalent is a judgment on the code's meaning; no tool decides it, and the run takes
-  most of an hour, so it starts by hand on the release branch (gates.md G8), not in the gate.
+**GATE-07** A survived or uncovered mutant of a run MUST be killed by a test or recorded as equivalent with its reason
+in the review of the fix.
+- Reason: whether a mutant is equivalent is a judgment on the code's meaning; no tool decides it.
 - Layer: review.
 - Traces: PRD-G2.
 
