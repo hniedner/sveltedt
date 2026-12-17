@@ -1568,11 +1568,13 @@ The data table. Its props are {@link DataTableProps}.
       {/each}
     </div>
   {/if}
-  <!-- The skip link's target: focusable by script only, and empty -->
+  <!-- The skip link's target: focusable by script only, with no content and a name for a screen reader -->
   <div
     id="{rootId}-end"
     class="sdt-skip-end"
     tabindex="-1"
+    role="group"
+    aria-label={words.endOfTable}
     bind:this={skipTarget}
   ></div>
 </div>
