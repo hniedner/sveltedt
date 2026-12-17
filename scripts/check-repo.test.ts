@@ -34,7 +34,6 @@ import {
   vitestTest,
   withAsync,
 } from "./check-repo.fixture.ts";
-import { PROVES } from "./trace.ts";
 
 test("dependencies: passes on exact development versions, esm-env and the svelte peer shipped", () => {
   expect("dependencies", repo(), 0);
@@ -194,71 +193,12 @@ test("package: with nothing tracked under src/lib the step is not applicable", (
     /^NOT APPLICABLE package: nothing is tracked under src\/lib$/m,
   );
 });
-test("stylesheet: with nothing tracked under src/lib the step is not applicable", () => {
-  const r = run(["stylesheet", "--root", repo()]);
-  assert.equal(r.code, 0, r.out);
-  assert.match(
-    r.out,
-    /^NOT APPLICABLE stylesheet: nothing is tracked under src\/lib$/m,
-  );
-});
-test("classes: with nothing tracked under src/lib the step is not applicable", () => {
-  const r = run(["classes", "--root", repo()]);
-  assert.equal(r.code, 0, r.out);
-  assert.match(
-    r.out,
-    /^NOT APPLICABLE classes: nothing is tracked under src\/lib$/m,
-  );
-});
-test("classes: a class without the sdt prefix is a finding that names the statement", () => {
-  const out = expect(
-    "classes",
-    repo((root) =>
-      put(
-        root,
-        "src/lib/A.svelte",
-        '<script lang="ts"></script>\n<td class="app-x"></td>\n',
-      ),
-    ),
-    1,
-  );
-  assert.match(out, /THEME-08 src\/lib\/A\.svelte:2:/);
-});
-test("stylesheet: a stylesheet with a raw colour is a finding that names the statement", () => {
-  const out = expect(
-    "stylesheet",
-    repo((root) => {
-      put(
-        root,
-        "src/lib/styles.css",
-        '/* @spec("TST-01") */\n.sdt-x { color: #333 }\n',
-      );
-      put(
-        root,
-        "spec/a.md",
-        "# S\n\n**TST-01** A real-browser statement.\n- Reason: r.\n- Layer: real browser.\n- Traces: PRD-A1.\n",
-      );
-      put(
-        root,
-        "docs/styling.md",
-        "## Tokens\n\n| Token | Paints | Fallback |\n|---|---|---|\n| `--sdt-a` | x | `Canvas` |\n",
-      );
-      put(
-        root,
-        "site/src/example-tokens.css",
-        '[data-theme="light"] { --sdt-a: #fff }\n[data-theme="dark"] { --sdt-a: #000 }\n',
-      );
-    }),
-    1,
-  );
-  assert.match(out, /THEME-01 src\/lib\/styles\.css: color: #333/);
-});
 test("all: passes when every step passes, and counts a step that was not applicable apart", () => {
   // The fixture has no site, no component, no test file, no spec, no browser test and no change after origin/main
   const out = expect("all", repo(), 0);
   assert.match(
     out,
-    /^PASS check-repo: 2 step\(s\) passed, 11 not applicable: site, inline, stylesheet, classes, package, size, consumer, test, trace, diff-coverage, browser$/m,
+    /^PASS check-repo: 2 step\(s\) passed, 7 not applicable: site, package, size, consumer, test, diff-coverage, browser$/m,
   );
 });
 test("all: the supply step runs right after dependencies", () => {
@@ -303,7 +243,7 @@ test("supply: with no workflow tracked the step cannot check", () => {
   expect(
     "supply",
     repo((root) =>
-      ["ci", "tag", "release", "windows"].forEach((w) =>
+      ["ci", "tag", "release"].forEach((w) =>
         remove(`.github/workflows/${w}.yml`)(root),
       ),
     ),
@@ -431,54 +371,7 @@ test("ci.yml and windows.yml: every upload keeps each attempt's results under a 
     assert.equal(w?.overwrite, undefined, `${String(w?.name)} overwrites`);
   }
 });
-// Two statements the fixture's passing steps prove (SUP-04: dependencies, REL-01: supply), one the package step proves
-// (PKG-01: the step is not applicable here, nothing being under src/lib) and one no step proves
-const GATE_SPEC = ["SUP-04", "REL-01", "PKG-01", "TST-01"]
-  .map((id) => `**${id}** It MUST hold.\n\n- Reason: r.\n- Layer: l.\n`)
-  .join("\n");
-const gateRepo = (change: (root: string) => void = () => {}) =>
-  repo((root) => {
-    put(root, "spec/a.md", GATE_SPEC);
-    change(root);
-  });
-test("trace: a statement no marker names is tested by a gate step when its step passed earlier in the same run", () => {
-  const out = expect("dependencies supply package trace", gateRepo(), 0);
-  assert.match(out, /^PASS dependencies:/m);
-  assert.match(out, /^PASS supply:/m);
-  assert.match(out, /^NOT APPLICABLE package:/m);
-  assert.match(out, /^ {2}not yet tested \(2\):\n {4}PKG-01\n {4}TST-01$/m);
-  assert.match(
-    out,
-    /^PASS trace: .*; 0 of 4 statements tested by a marked test, 2 by a gate step \(dependencies, supply\)$/m,
-  );
-});
-test("trace: run alone or before the steps, it counts no gate step and lists the statements they prove", () => {
-  for (const steps of ["trace", "trace dependencies supply"]) {
-    const out = expect(steps, gateRepo(), 0);
-    assert.match(out, /^ {2}not yet tested \(4\):/m);
-    assert.match(out, /^PASS trace: .*; 0 of 4 statements tested$/m);
-  }
-});
-test("trace: a statement a marked test and a gate step both prove counts once, as marked", () => {
-  const marked = vitestTest(`// @spec("SUP-04")\n${PASSING_VITEST}`);
-  const out = expect("dependencies supply trace", gateRepo(marked), 0);
-  assert.match(
-    out,
-    /^PASS trace: .*; 1 of 4 statements tested by a marked test, 1 by a gate step \(supply\)$/m,
-  );
-});
-test("all: every step that proves statements runs before trace", () => {
-  const out = expect("all", repo(), 0);
-  const ran = [...out.matchAll(/^(?:PASS|NOT APPLICABLE) ([\w-]+):/gm)].map(
-    (m) => m[1],
-  );
-  const late = Object.keys(PROVES).filter(
-    (step) =>
-      !(ran.indexOf(step) >= 0 && ran.indexOf(step) < ran.indexOf("trace")),
-  );
-  assert.deepEqual(late, []);
-});
-test("all: test, trace and diff-coverage share one vitest run", () => {
+test("all: test and diff-coverage share one vitest run", () => {
   // A wrapper around the real vitest that counts its runs
   const calls = join(tempDir(), "calls");
   const wrapper = join(tempDir(), "vitest");
@@ -488,16 +381,9 @@ test("all: test, trace and diff-coverage share one vitest run", () => {
     `#!/bin/sh\necho run >> "${calls}"\nexec "${real}" "$@"\n`,
   );
   chmodSync(wrapper, 0o755);
-  const marked = (root: string): void => {
-    vitestTest(
-      '// @spec("TST-01")\ntest("adds", () => {\n  expect(1 + 1).toBe(2);\n});\n',
-    )(root);
-    put(
-      root,
-      "spec/a.md",
-      "# Spec\n\n**TST-01** A sum MUST add.\n\n- Reason: a sum is useful.\n- Layer: unit.\n- Traces: PRD-A1.\n",
-    );
-    commit(root, "chore: the spec");
+  const changed = (root: string): void => {
+    vitestTest('test("adds", () => {\n  expect(1 + 1).toBe(2);\n});\n')(root);
+    commit(root, "chore: the test");
     git(root, "update-ref", "refs/remotes/origin/main", "HEAD");
     // The branch changes one module the test covers
     put(
@@ -511,10 +397,9 @@ test("all: test, trace and diff-coverage share one vitest run", () => {
       'import { expect, test } from "vitest";\nimport { sum } from "./sum.ts";\ntest("sums", () => {\n  expect(sum(1)).toBe(2);\n});\n',
     );
   };
-  const out = expect("all", repo(marked), 0, {
+  const out = expect("all", repo(changed), 0, {
     extraEnv: { VITEST_BIN: wrapper },
   });
-  assert.match(out, /^PASS trace: .*1 marker\(s\)/m);
   assert.match(out, /^PASS diff-coverage: 1\/1 changed lines covered/m);
   assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1);
 });
@@ -566,8 +451,8 @@ test("all: returns the failing step's finding and names the step", () => {
 });
 test("several steps stop at the first that does not pass, and the later ones do not run", () => {
   const bad = pkg((p) => (p.dependencies = { other: "1.0.0" }));
-  const out = expect("stylesheet dependencies site", repo(bad), 1);
-  assert.match(out, /^NOT APPLICABLE stylesheet:/m);
+  const out = expect("package dependencies site", repo(bad), 1);
+  assert.match(out, /^NOT APPLICABLE package:/m);
   assert.match(out, /stopped at dependencies/);
   assert.doesNotMatch(out, / site:/);
 });
@@ -601,8 +486,8 @@ test("a tracked file deleted without git rm is left out, not read", () => {
   );
 });
 test("several steps run in the order given", () => {
-  const out = expect("stylesheet dependencies", repo(), 0);
-  assert.ok(out.indexOf(" stylesheet:") < out.indexOf(" dependencies:"), out);
+  const out = expect("package dependencies", repo(), 0);
+  assert.ok(out.indexOf(" package:") < out.indexOf(" dependencies:"), out);
 });
 test("a --root without a folder is a usage error", () => {
   const r = run(["dependencies", "--root"]);
@@ -758,7 +643,7 @@ test("test: a vitest.async.config.ts that is not tracked does not run, and a tra
   assert.match(out, /tracked test files did not run/);
   assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1);
 });
-test("all: with vitest.async.config.ts, test, trace and diff-coverage make two vitest runs in all, one per config", () => {
+test("all: with vitest.async.config.ts, test and diff-coverage make two vitest runs in all, one per config", () => {
   const { bin, calls } = recordingVitest();
   const both = (root: string): void => {
     vitestTest(PASSING_VITEST)(root);

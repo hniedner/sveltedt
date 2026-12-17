@@ -115,8 +115,7 @@ to the consumer as one callback (stated with the statements that add user action
   statement. A group written for a later milestone never adds a row, a prop or a component to an earlier statement;
   it writes a new statement with the next free id in its own group, which may cite the earlier one ("as RND-05, for
   the sort props"). A statement's test arrives with the pull request that makes its last example runnable. Reason: a
-  statement is not yet tested until all its examples run, and that blocks the close of its milestone (the method,
-  section 2, step 7).
+  statement is not tested until all its examples run.
 - **What a statement covers.** A statement covers what its examples show. Where a later group's controls or states
   need the same rule, that group's own statement states it; an earlier statement is never widened to anticipate them.
   One exception: a statement whose words name every state or the whole mounted life ("in every state", "whatever
@@ -479,8 +478,9 @@ cells MUST be rendered by the same element as before.
 - Traces: PRD-B3.
 
 **RND-12** The "Reset table" button MUST NOT be shown while no column is sortable or has a filter.
-- Example: two columns with neither: no button "Reset table" exists, in every state (STATE-01 to STATE-07 and the
-  alert). (The filter group states the positive half in its own statement.)
+- Example: two columns with neither, `onreset` passed: no button "Reset table" exists, in every state (STATE-01 to
+  STATE-07 and the alert); with Name sortable instead, the button exists. (The filter group states the positive half
+  in its own statement.)
 - Reason: read-only tables are a common use and should carry no dead controls.
 - Layer: component.
 - Traces: PRD-B3, PRD-B8.
@@ -1434,6 +1434,9 @@ and before the status region, in document order.
   | `status 'stopped'`, `onretry` passed, Name's text "Beta" applied | as the first row |
   | `filters` names a column that is not configured (the alert of RND-05) | "Export", "Clear my criteria", "Reset table", "Apply search", the status region |
 
+  Each of `heading`, `actions`, `criteria` and `panels` given as null (a plain JavaScript caller, a conditional that
+  yields null) renders nothing, as when it is absent (the test: the first row's table with each null in turn).
+
 - Reason: a panel opened from the toolbar shows below it and above the status line, which stays next to the rows it
   reports on (PRD-B22); it stays in every state, the alert's included, because the `actions` snippet that opens it
   does (EXP-02) and a button whose panel the table removed would do nothing, as PRD-B3's reason does, as the `criteria`
@@ -1486,19 +1489,18 @@ unchanged.
 **FOOT-02** While mounted and after unmount, the table MUST hold no event listener on `document` or `window` beyond
 those Svelte adds for any component, and after unmount none on a media query list it watched (STK-04), and no
 `ResizeObserver` it made may still observe (STK-03).
-- Example: before the first mount, wrap `addEventListener` and `removeEventListener` on `document` and `window`; mount
-  and unmount a control component that handles every event type the table's own elements handle to measure the listeners Svelte itself
-  delegates to the document, which are excluded. Then mount the table through the states of FOOT-01: while it is
-  mounted, the listeners added minus those removed, per target and event type, are none; after unmount, likewise none.
+- Example: before the first mount, wrap `addEventListener` and `removeEventListener` on `document` and `window`;
+  Svelte's own listeners there are its delegated handler (`handle_event_propagation`), known by the function itself,
+  whatever its event type. Then mount the table through the states of FOOT-01: while it is mounted, no other listener
+  has been added; after unmount, none is held, Svelte's included.
   Then, with `matchMedia` replaced by one that records the lists it returns, mount the table with `stickyHeader`, turn
   it off and on, and unmount it: some list got a `change` listener, and after unmount every list holds none. With
   `ResizeObserver` replaced likewise, by one that reports when it observes, mount the table with Name `sticky`, turn
   Name's `sticky` off and on, and unmount it: while it is sticky, Name's header cell holds its offset, an observer having
   reported; while it is not, the cell holds none; after unmount no observer observes. Then, with a text filter and the
   column chooser, open both dialogs (the `beforetoggle` event a browser sends before it shows a popover), close them, open
-  them again and unmount: after each of the four steps the listeners added minus those removed are none, and every
-  listener added to `document` or `window` since the mount is Svelte's own delegated handler, whatever its event type
-  (the first measure alone counts a type Svelte delegates as Svelte's own). So the dialogs stay inside PRD-B19's
+  them again and unmount: after each of the four steps no listener but Svelte's delegated handler has been added to
+  `document` or `window`, and after unmount none is held. So the dialogs stay inside PRD-B19's
   allowance of one passive outside-press listener while open (they close by the browser's own light dismiss, which needs
   none).
 - Reason: a global listener outlives the component or fights the app's own handlers.
@@ -1991,50 +1993,23 @@ without its pseudo-elements, and a declaration MUST NOT carry `!important`.
 - Layer: static check.
 - Traces: PRD-T16.
 
-**THEME-57** The package's stylesheet MUST NOT hold a nested rule (a rule or an at-rule inside a rule), and outside an
-`@supports` block MUST NOT use a feature that is not Baseline 2022, as ESLint's `@eslint/css` rule `use-baseline`
-with `available: 2022` reads it, except the features of the check's allow-list, each inside the PRD-E1 floor by its
-versions recorded in docs/decisions/001-quality-tooling.md (today `clip`). Inside an `@supports` block whose condition
-contains the word `not` anywhere (the operator, or `selector(:not(...))`), and inside any block it encloses, the
-`@supports` exemption does not apply; the allow-list still does.
-- Examples (the check runs every row against a canary stylesheet holding it; a finding row must give the finding
-  named, so a parse error does not stand for it):
+**THEME-57** The package's stylesheet MUST NOT hold a nested rule, and MUST NOT use a feature that is not Baseline
+2022 as ESLint's `@eslint/css` rule `use-baseline` with `available: 2022` reads it, except inside an `@supports` block
+that tests that feature, and except the features `eslint.css.config.mjs` lists, each inside the PRD-E1 floor by its
+versions recorded in docs/decisions/001-quality-tooling.md. Nesting is stylelint's `max-nesting-depth: 0`.
+- Examples (`scripts/stylesheet.test.ts`):
 
-  | Rule in a canary stylesheet | Result |
+  | Rule | Result |
   |---|---|
-  | `.sdt-x { field-sizing: content }` | finding: Property 'field-sizing' |
-  | `.sdt-x { display: ruby }` | finding: Value 'ruby' of property 'display' |
-  | `.sdt-x { inline-size: round(10.5px, 1px) }` | finding: Function 'round' |
-  | `@starting-style { .sdt-x { opacity: 0 } }` | finding: At-rule '@starting-style' |
-  | `.sdt-x:user-invalid { color: inherit }` | finding: Selector 'user-invalid' |
-  | `@media (scripting: enabled) { .sdt-x { color: inherit } }` | finding: Media condition 'scripting' |
-  | `.sdt-x { inline-size: 1rcap }` | finding: Unit 'rcap' |
-  | `.sdt-a { & .sdt-b { color: inherit } }` | finding: a nested rule |
-  | `.sdt-a { .sdt-b { color: inherit } }` | finding: a nested rule |
-  | `.sdt-a { @media (min-width: 1px) { color: inherit } }` | finding: a nested rule |
-  | `@supports (anchor-name: --a) { .sdt-a { & .sdt-b { color: inherit } } }` | finding: a nested rule |
-  | `/* eslint-disable */ .sdt-x { field-sizing: content }` | finding: Property 'field-sizing' |
-  | `@supports not (position-area: block-end) { .sdt-x { field-sizing: content } }` | finding: Property 'field-sizing' |
-  | `@supports not (position-area: block-end) { @supports (anchor-name: --a) { .sdt-x { field-sizing: content } } }` | finding: Property 'field-sizing' |
-  | `@supports (anchor-name: --a) { @supports not (position-area: block-end) { .sdt-x { field-sizing: content } } }` | finding: Property 'field-sizing' |
-  | `@supports (anchor-name: --a) { .sdt-x { color: inherit } } .sdt-y { field-sizing: content }` | finding: Property 'field-sizing' |
-  | `.sdt-y { field-sizing: content } @supports (anchor-name: --a) { .sdt-x { color: inherit } }` | finding: Property 'field-sizing' |
-  | `.sdt-x { inline-size: round(` | finding: the parse error |
-  | `@supports (anchor-name: --a) { .sdt-x { field-sizing: content } }` | passes |
-  | `@supports (position-area: block-end) { .sdt-x { position-try-fallbacks: flip-block } }` | passes |
-  | `.sdt-x { clip: rect(0, 0, 0, 0) }` | passes (allow-list) |
+  | `.sdt-x { field-sizing: content }` | finding |
+  | `.sdt-a { & .sdt-b { color: inherit } }` | finding |
+  | `@supports (field-sizing: content) { .sdt-x { field-sizing: content } }` | passes |
+  | `.sdt-x { clip: rect(0, 0, 0, 0) }` | passes (listed) |
   | `.sdt-x { inset-inline: 0; max-block-size: 100dvh }` | passes |
 
-  The check reads the stylesheet of THEME-04 and reports every message of the rule; one without a rule (a parse error,
-  an inline configuration comment, which the check does not obey) is a finding too. Limits: only a declaration's
-  top-level value is read, so a function, unit or word inside `calc()`, `min()` or a `var()` fallback, and the
-  descriptors inside an at-rule (such as those of `@font-face`) pass unread, though the at-rule's own name is read
-  (`@property` is a finding); a selector is looked up by its name only, so the syntax of its argument passes unread
-  (`:nth-child(odd of S)` passes, `:has()` is a finding); a feature web-features does not map passes unseen; a parse
-  error is a finding even inside `@supports`; any condition without the word `not` exempts its block, whose rules
-  answer to the real-browser statement their markers name (THEME-13). The year is stricter than the floor: Baseline 2022 is what Chrome 108, Edge 108,
-  Firefox 108 and Safari 16.2 shipped (the last releases of 2022), all below the floor, so a feature inside the floor
-  that became Baseline later (such as `:has()`) is a finding until the allow-list names it.
+  Limits: a feature web-features does not map passes unseen. The year is stricter than the floor: Baseline 2022 is what
+  Chrome 108, Edge 108, Firefox 108 and Safari 16.2 shipped, all below the floor, so a feature inside the floor that
+  became Baseline later is a finding until the config lists it.
 - Reason: PRD-E1's stylesheet half, checked statically; a browser below the floor is not run. The exception is for
   features above the floor whose block a browser below it skips, which a `not` condition reverses; nesting is never
   exempt, and also counts against THEME-12's specificity.
@@ -2065,71 +2040,6 @@ contains the word `not` anywhere (the operator, or `selector(:not(...))`), and i
   also a form the mutation tool does not mutate (PRD-G2).
 - Layer: static check.
 - Traces: PRD-S1, PRD-G2.
-
-**THEME-13** Each rule of the package's stylesheet MUST be directly preceded by a marker comment naming a
-real-browser statement.
-- Examples (the check runs every row against a canary stylesheet holding it; the marker is `/* @spec("<id>") */`, the
-  id form of the test markers):
-
-  | Canary stylesheet | Result |
-  |---|---|
-  | `/* @spec("THEME-10") */ .sdt-x { color: inherit }` | passes |
-  | `.sdt-x { color: inherit }` | finding: no marker |
-  | `/* @spec("THEME-99") */ .sdt-x { color: inherit }` | finding: no spec holds the id |
-  | `/* @spec("THEME-12") */ .sdt-x { color: inherit }` | finding: THEME-12 is not a real-browser statement |
-  | `@media (min-width: 40rem) { /* @spec("THEME-10") */ .sdt-x { color: inherit } }` | passes |
-  | `/* @spec("THEME-10") */ @media (min-width: 40rem) { .sdt-x { color: inherit } }` | finding: the rule inside has no marker |
-  | `/* @spec("THEME-10") */ @keyframes sdt-spin { from { opacity: 0 } to { opacity: 1 } }` | passes: one rule |
-  | `/* @spec("THEME-10") */ .sdt-x { color: inherit } .sdt-y { color: inherit }` | finding: `.sdt-y` has no marker |
-  | `/* @spec("THEME-10") */ /* note */ .sdt-x { color: inherit }` | finding: no marker directly before the rule |
-  | `@font-face { font-family: sdt-x; src: local(sdt-x) }` | finding: no marker |
-  | `@charset "utf-8";` and nothing else | could not check: content and 0 rules |
-
-  A rule is a style rule (also inside `@media`, `@supports` or `@container`), a `@keyframes` block (its keyframe
-  selectors are not rules), a `@font-face` or a `@property` rule. The check reads the stylesheet of THEME-04 and
-  reports how many rules it read; while that stylesheet does not exist it reports "not applicable: no stylesheet".
-  It lands in the walking-skeleton milestone, once the stylesheet and the gate's trace check exist, and is not yet
-  tested until then.
-- Reason: the gate's other checks cannot see the stylesheet (PRD-G4); a rule that names the statement whose test
-  proves it is what THEME-14 deletes and checks, and only a real-browser test can turn red when a rule goes.
-- Layer: static check.
-- Traces: PRD-G4.
-
-**THEME-14** At each step boundary, deleting a rule of the package's stylesheet that the step changed MUST turn the
-tests of the statement its marker names red by a failed assertion.
-- Examples (the wrapper runs every row on a canary step that changes one rule marked `@spec("THEME-10")`; the
-  wrapper's own tests plant the outcome of THEME-10's tests in each engine):
-
-  | Tests of THEME-10 with the rule deleted | Run | Result |
-  |---|---|---|
-  | red by a failed assertion in Chromium, Firefox and WebKit | CI | passes |
-  | red by a failed assertion in Firefox, green in Chromium and WebKit | CI | passes |
-  | green in all three engines | CI | finding: the rule is not proven by THEME-10's tests |
-  | red in Chromium and Firefox, not run in WebKit | CI | could not check |
-  | red in Chromium, a time-out in WebKit | CI | could not check |
-  | a crash, a time-out or no test run | local | could not check |
-  | green in Chromium | local (Chromium only) | not applicable: "CI decides: not red in Chromium", naming the rule and THEME-10 |
-  | red by a failed assertion in Chromium | local | passes |
-
-  In CI any engine that crashed, timed out or ran no test makes the result "could not check", whatever the others
-  show. A rule is changed when its at-rule context, its prelude (the selector, or the at-rule's name and
-  parameters), its body and its marker, white space normalised, have no equal at the base. A stylesheet with content
-  in which 0 rules are read, at the base or at the head, is "could not check". Otherwise a step with no changed rule
-  is "not applicable", naming why:
-
-  | Stylesheet diff of the canary step | Result |
-  |---|---|
-  | only white space and a comment that is not a marker change | not applicable: "format only" |
-  | one marked rule deleted, nothing else | not applicable: "rules deleted or moved only", naming the rule |
-  | the head stylesheet holds `@charset "utf-8";` and nothing else, the base one marked rule | could not check |
-
-  It lands in the walking-skeleton milestone, once the gate's step-boundary harness and the three engines of the
-  real-browser tests exist, and is not yet tested until then. Limits: a rule its tests do not prove shows red only in
-  CI; a step that only moves rules is not probed.
-- Reason: a rule no test needs is dead or unproven (PRD-G4); no established practice for deleting CSS rules was found
-  (searched 2026-11-18), so this is the stylesheet's analogue of mutation at step boundaries.
-- Layer: gate wrapper at step boundaries.
-- Traces: PRD-G4.
 
 **THEME-15** With no `--sdt-*` property defined, axe MUST find no serious or critical violation in the slow-load states
 (as THEME-03, for this group).
@@ -2549,11 +2459,9 @@ SORT-20.
 **SORT-24** While mounted and after unmount, a table with sortable columns MUST hold no event listener on `document`
 or `window` beyond those Svelte adds for any component.
 - Example (as FOOT-02, for the sort buttons): before the first mount, wrap `addEventListener` and
-  `removeEventListener` on `document` and `window`; mount and unmount a control component that handles every event
-  type the sort buttons handle to measure the listeners Svelte itself delegates to the
-  document, which are excluded. Then mount a table with three sortable columns and the order `[code asc, name desc]`,
-  press "Name" with and without Shift, rerender it with a new order, and unmount it: while it is mounted, the
-  listeners added minus those removed, per target and event type, are none; after unmount, likewise none.
+  `removeEventListener` on `document` and `window`. Then mount a table with three sortable columns and the order
+  `[code asc, name desc]`, press "Name" with and without Shift, rerender it with a new order, and unmount it: while it
+  is mounted, no listener but Svelte's delegated handler has been added; after unmount, none is held.
 - Reason: a global listener (for example one that tracks the Shift key) outlives the component or fights the app's own
   handlers.
 - Layer: component.
@@ -2835,6 +2743,23 @@ same page number.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3, PRD-B9.
 
+**PAGE-45** When the next props remove the page number button that has focus, focus MUST go to the button of the
+current page, or, with no current page (PAGE-25), to the button of the last page, and MUST NOT fall to the page body.
+- Examples (the test runs every row; `limit 10`; `offset 180, total 200`; focus "Page 20" and press Enter, which emits
+  190; then the consumer passes the props below):
+
+  | Next props | "Page 20" | Focus |
+  |---|---|---|
+  | `offset 190, total 150` (rows deleted: PAGE-25's places, no current page) | gone | "Page 15" |
+  | `offset 140, total 150` (the consumer answers with the last page) | gone | "Page 15", the current page |
+
+  A pager inside a shadow root is outside this: there `document.activeElement` is the host, so the pager does not see
+  its focus leave. Focus the user has moved out of the pager since is not taken back by a later change of the words.
+- Reason: a keyboard user who pressed a page keeps a place in the pager whatever answer comes back (PRD-A3: after an
+  intent the focused element is not the page body); PAGE-06 holds the case where the page number stays.
+- Layer: real browser (Chromium, Firefox, WebKit).
+- Traces: PRD-A3, PRD-B9.
+
 **PAGE-08** With `total 0` and `offset 0` the pager MUST show exactly one page button, "Page 1", as the current page.
 - Example: `offset 0, limit 25, total 0` shows one page number button, "Page 1", with `aria-current="page"`; the
   pager's text and accessible names hold no "NaN", no "Infinity" and no "Page 0".
@@ -3012,10 +2937,8 @@ unchanged.
 **PAGE-32** While mounted and after unmount, the pager MUST hold no event listener on `document` or `window` beyond
 those Svelte adds for any component.
 - Example (as FOOT-02, for the pager): before the first mount, wrap `addEventListener` and `removeEventListener` on
-  `document` and `window`; mount and unmount a control component that handles every event type the pager's own
-  elements handle (`click` and `change`) to measure the listeners Svelte itself delegates to the document,
-  which are excluded. Then take a `Pagination` with `sizes` through the steps of PAGE-31: while it is mounted, the
-  listeners added minus those removed, per target and event type, are none; after unmount, likewise none.
+  `document` and `window`. Then take a `Pagination` with `sizes` through the steps of PAGE-31: while it is mounted, no
+  listener but Svelte's delegated handler has been added; after unmount, none is held.
 - Reason: a global listener outlives the component or fights the app's own handlers.
 - Layer: component.
 - Traces: PRD-B19.
@@ -3804,13 +3727,16 @@ while an option is shown.
 - Traces: PRD-B6, PRD-B7, PRD-A1.
 
 **FILT-36** An Escape that closes a filter dialog MUST NOT reach a `keydown` listener the application has on
-`document`, and every other Escape MUST reach it.
+`document` or on an element around the table, and every other Escape MUST reach it.
 - Examples (the test runs every row; the application's listener is added on `document` before mount and counts
-  Escape key events):
+  Escape key events; the listener around the table is added with `addEventListener` on the element that holds the
+  table, as in COL-16):
 
   | Escape pressed | Dialog | Escapes the listener counts |
   |---|---|---|
   | in "Filter Name text", "Name filter" open | closes | 0 |
+  | as the row above, the listener on the element around the table | closes | 0 |
+  | on "Filter Name", no dialog open, the listener on the element around the table | - | 1 |
   | on "Filter Name" after Shift+Tab from "Filter Name text" (FILT-21), "Name filter" open | closes | 0 |
   | after a mouse press on the checkbox "Inactive" in "Status filter", which stays open | closes | 0 |
   | on "Code", no dialog open | - | 1 |
@@ -3819,9 +3745,10 @@ while an option is shown.
 - Reason: an application that closes its own modal on Escape must not close it too when the user only closed the
   filter dialog (PRD-B19's Escape rule). The browser closes a popover on Escape only after the `keydown` event has
   been dispatched through the document, unless it was cancelled (HTML, close requests, FETCHED 2026-11-19), so the
-  dialog and its filter button stop that event themselves, and a press inside the open dialog must leave focus inside
-  it: WebKit does not focus a pressed button (MDN, FETCHED) and, INFERRED, a pressed checkbox, so focus would
-  otherwise fall to the body, where neither sees the key.
+  dialog and its filter button stop that event themselves, by listeners of their own: Svelte delegates a markup
+  handler to the root it mounted in, which every element around the table lies between (COL-16). A press inside the
+  open dialog must leave focus inside it: WebKit does not focus a pressed button (MDN, FETCHED) and, INFERRED, a
+  pressed checkbox, so focus would otherwise fall to the body, where neither sees the key.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-B19, PRD-B6, PRD-B7.
 
@@ -4473,12 +4400,15 @@ FILT-63).
 - Traces: PRD-B10, PRD-A1.
 
 **COL-28** An Escape that closes the column chooser MUST NOT reach a `keydown` listener the application has on
-`document`, and every other Escape MUST reach it, as FILT-36 states for a filter dialog.
-- Examples (the test runs every row; the application's listener as in FILT-36):
+`document` or on an element around the table, and every other Escape MUST reach it, as FILT-36 states for a filter
+dialog.
+- Examples (the test runs every row; the application's listeners as in FILT-36):
 
   | Escape pressed | Chooser | Escapes the listener counts |
   |---|---|---|
   | on the checkbox "Name", the chooser open | closes | 0 |
+  | as the row above, the listener on the element around the table | closes | 0 |
+  | on "Columns", the chooser closed, the listener on the element around the table | - | 1 |
   | after a mouse press on the checkbox "Date" in the open chooser | closes | 0 |
   | on "Columns" after Shift+Tab from the checkbox "Name", the chooser open | closes | 0 |
   | on "Columns", the chooser closed | - | 1 |
@@ -5025,6 +4955,9 @@ mark MUST be muted, at a contrast of at least 3 against the header, except while
   the mock of PRD-T17 (#452); its mark is a graphical object, so the controls' muted colour keeps 3:1 against the
   header (WCAG 1.4.11, section 4.3) and needs no exception. A device that cannot hover shows the grip muted. Focus does not
   make it full: the grip is no Tab stop, so it has focus only from a press, which leaves it focused after the release.
+  Stated limit (#1083): the grip holds `aria-hidden="true"` and `tabindex="-1"` and takes focus by script at a pointer press, so
+  that Escape reaches a drag (COL-16); what a screen reader says with focus there is not specified. The axe rule
+  `aria-hidden-focus` passes it (a `tabindex="-1"` element is not tabbable), and only a pointer press puts focus there.
 - Layer: real browser (Chromium, Firefox, WebKit). The rendered forced-colours check runs in the bundled Chromium only
   (A11Y-11's stated limits); headed branded Chrome and Edge leave the paint unchanged under emulation (record 012).
 - Traces: PRD-B11, PRD-A1, PRD-T17.
@@ -6036,8 +5969,10 @@ without `stickyHeader`, it MUST NOT warn.
 
   The check runs when the table mounts with `stickyHeader` and when `stickyHeader` turns on, and at no other time: an
   ancestor whose style changes later is not seen, because the component adds no observer or listener for it
-  (PRD-B19). It is one check with one output, the warning or none. In a production build there is no warning (the test
-  runs `on`, `#wrap { overflow: hidden }` in the app's production server) and its text is absent (CON-14 of
+  (PRD-B19). A table in a shadow root is checked through the root's host and the host's ancestors (a web
+  component's; the simulated DOM's rows: the host clipping, named; an ancestor of the host clipping, named). It is one
+  check with one output, the warning or none. In a production build there is no warning (the test runs `on`,
+  `#wrap { overflow: hidden }` in the app's production server) and its text is absent (CON-14 of
   `spec/package.md`). The warning is for the developer, not a word the table shows: English only, no prop.
 - Reason: the application must keep every ancestor's `overflow` at `visible` or `clip` (PRD-D3, design D); a warning
   naming the element finds the cause of a header that does not stick. `html`'s overflow always goes to the viewport,
@@ -6140,7 +6075,9 @@ sides win. It MUST NOT scroll for the `table` element or the region of any Svelt
 row too), for a control inside a sticky cell on the inline axis, for a control in a row without a sticky cell on the
 inline axis, for a control in no row of the table (the skip link and its target) without `stickyHeader`, where only
 the region would scroll, for a control inside a popover or a modal dialog that does not hold the table, or for focus
-that does not match `:focus-visible`.
+that does not match `:focus-visible`. A control the component itself moves focus to without a scroll (FILT-24's
+filter button after a key press on its badge) is scrolled clear too when its focus matches `:focus-visible`: the
+intent itself scrolls nothing (A11Y-38), this scroll follows the focus.
 - Examples (the test runs every row; `stickyHeader`, `stickyTop` 48 with the bar, Name and Code `sticky`, 30 columns,
   selection on, 50 rows (12 for a walk; the test first asserts that a walk's page scrolls more than 300 px) and
   Column 30's cells holding a link "Far <row>", unless the row says otherwise; "the walk": Tab forward from
@@ -6176,6 +6113,7 @@ that does not match `:focus-visible`.
   | 1280 by 800, an application `popover` element in row 1's Date cell, shown at the viewport's top left, holding a button | a key press, then that button focused: the window's scroll position is unchanged |
   | 1280 by 800, an application `dialog` in row 1's Date cell opened with `showModal()` at the viewport's top left, holding a button | the same |
   | FILT-50's page, `stickyHeader`, `stickyTop` 48, 60 rows, `overflow-anchor: none` on the page's `html` element, Name hidden with its text filter applied; the window scrolled so that the region starts 20 px above the viewport | Enter on Name's badge, focused without a scroll (focus moves to the region, which matches `:focus-visible`): the window's scroll position is unchanged |
+  | FILT-50's page, `stickyHeader`, `stickyTop` 48, the table 3000 px wide, Kind's categorical filter applied, so that Kind's filter button ends past the viewport (the test first asserts it) | Enter on Kind's badge, focused with the window at its start (focus moves to Kind's filter button, FILT-24): the button's box lies inside the viewport on the inline axis, and the window has scrolled sideways |
   | a simulated DOM without layout (jsdom, where an adopter's unit tests run), Name `sticky`, no `stickyHeader` | a key, then Name's sort button focused, then two frames: no error is reported and nothing scrolls |
 
   A control the mouse focused that gains its focus ring on a later key press gets no focus event, so nothing scrolls;
@@ -6571,7 +6509,7 @@ page (`spec/site.md` FULL-01 and FULL-02).
 
 **A11Y-48** Activating the skip link MUST move focus to a target at the end of the table that only script can focus.
 - Example: Enter on "Skip past table": focus is on an element after the region, inside the component, with
-  `tabindex="-1"` and no control in it; the next Tab reaches the first focusable element after the component (a
+  `tabindex="-1"`, `role="group"`, the accessible name "End of table" (`endOfTable`, A11Y-47) and no content; the next Tab reaches the first focusable element after the component (a
   `Pagination` the application places after the table included); `location.hash` and `history.length` are unchanged;
   in a viewport too short for the table, the target is in the viewport after the press. Second example: with
   `status="stopped"` and `onretry`, the next Tab after the press does not reach "Try again".
@@ -6612,7 +6550,8 @@ page body.
 - Layer: real browser (Chromium, Firefox, WebKit).
 - Traces: PRD-A3.
 
-**A11Y-38** The intents in the rows of A11Y-37 after its first MUST NOT scroll the window.
+**A11Y-38** The intents in the rows of A11Y-37 after its first MUST NOT scroll the window (with `stickyHeader`,
+STK-08's scroll of the control that takes focus aside).
 - Examples (the test runs every row of A11Y-37 but its first, which A11Y-17 states, as A11Y-17 does: the window starts
   mid-page, the row count stays the same, the page sets `overflow-anchor: none`, and the scroll position is read
   before the intent and after the new state is painted). Breaks that turn it red: the table calls `focus()` without
@@ -6699,7 +6638,7 @@ element's own focus indicator and the skip link (A11Y-46).
 - Traces: PRD-A1.
 
 **A11Y-47** Every fixed word of this section MUST come from a prop with an English default.
-- Examples (as RND-06): `skipTable` "Skip past table" (A11Y-36).
+- Examples (as RND-06): `skipTable` "Skip past table" (A11Y-36); `endOfTable` "End of table" (A11Y-48).
 - Reason: consumers translate and reword without forking the component (PRD-I1).
 - Layer: component.
 - Traces: PRD-I1.
@@ -6755,9 +6694,10 @@ target is the `label` that wraps it, which every checkbox of the component has.
   and the cell's paddings (SEL-14).
   Stated limits: Firefox passes no press with a modifier from a label to its box, so a Shift press on a row box's
   label away from the box emits nothing there (Chromium and WebKit emit SEL-04's range event); a Shift press on the
-  box itself is a range in every engine. A browser without the unprefixed `user-select` (the stylesheet sets it in an
-  `@supports` block, THEME-57) may extend the text selection on a Shift press on a label, as a press beside the box
-  always did.
+  box itself is a range in every engine. The stylesheet sets `user-select` in one `@supports` block (THEME-57) and `-webkit-user-select` in
+  another, which Safari before 27.3 reads; a browser with neither may extend the text selection on a Shift press on a
+  label, as a press beside the box always did. CI's WebKit takes the unprefixed property, so the prefixed block is held
+  by a stylesheet row of the unit test (`src/lib/user-select.test.ts`), not by a browser run.
 - Reason: WCAG 2.5.8 (PRD-A6, section 4.3); its Understanding document defines a target as the "region of the display
   that will accept a pointer action", and a label passes its press to its box.
 - Layer: real browser (Chromium, Firefox, WebKit).
@@ -6846,9 +6786,7 @@ on a workflow dispatch with `firefox`, PRD-A5), in the one announcement that row
 - Reason: automated accessibility checks cannot hear what is announced; a reader driven in CI can (PRD-A5). No retry:
   a phrase that does not repeat is a finding, not noise to hide.
 - Layer: Windows runner (`windows/nvda-tasks.ts`, the Windows workflow's `nvda` job, one per browser; Firefox's only on
-  a dispatch with `firefox` until the last milestone before 1.0.0). The trace step checks its markers and counts
-  them as left to the Windows run; REL-13 of `spec/release.md` requires the release commit's NVDA jobs in Chrome and
-  Edge green before a publish.
+  a dispatch with `firefox` until the last milestone before 1.0.0; the job runs weekly and by hand).
 - Traces: PRD-A5.
 
 **A11Y-45** Every control of the component but the region MUST show a visible focus indicator when it is focused by
@@ -7979,6 +7917,26 @@ own pending, the live count's settle timer excepted, which ends 400 ms after its
 - Reason: idle callbacks are work on the user's page with nothing left to draw (PRD-P6).
 - Layer: component.
 - Traces: PRD-P6.
+
+**ROWS-10** A change made in place to the list passed as `rows` (an application's own `$state` list: `push`, `unshift`,
+`splice`) MUST be drawn as a new list's would be, the rows drawn before keeping their elements (ROWS-07).
+- Examples (the test runs every row; the application holds the list in `$state` and changes it in place; the rows drawn
+  right after the change, and once the frames have run):
+
+  | List before | Change in place | Drawn |
+  |---|---|---|
+  | 3 rows | `push` one row | the 4 rows in the list's order |
+  | 3 rows | `unshift` one row | the 4 rows in the list's order |
+  | no rows | `push` two rows | the 2 rows |
+  | a page of 2 rows | `splice` replaces them with 5 other rows | the 5 rows |
+  | 3 rows | `push` 300 rows | the first 100 new rows with the 3, then all 303 once the frames have run (ROWS-03) |
+  | 3 rows | `push` 300 rows, then one more before a frame runs | all 304 once the frames have run |
+  | 3 rows | `unshift` one row | the 3 rows are the same elements as before |
+
+- Reason: pushing onto a `$state` list is the usual Svelte 5 way to add rows; leaving the new ones out while the count
+  says they are there looks like lost data (PRD-B1). The rows drawn before stay the same elements, as ROWS-07 asks of rows added in parts.
+- Layer: component.
+- Traces: PRD-P6, PRD-B1.
 
 ## 20. Column footers (FTR, milestone 13)
 

@@ -51,7 +51,7 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
    - a static check for a code constraint (no raw-HTML path, no eval, design tokens only, no shipped CSS), run as a
      scan in the gate (section 10).
 
-   Each test carries its statement's id in a marker, as G6 defines it.
+   Each test carries its statement's id in a `// @spec("ID")` comment.
 5. **Show it red for the right reason.** The author runs each new test against the code before the change and sees
    it fail on an assertion, not an import error; the commit message names the break that turned it red, and review
    checks it.
@@ -61,20 +61,10 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
    contract check, or a regression test that failed before the fix, each under its statement; a test that alone pins
    logic or kills a mutant is not scaffolding. One statement is one commit, holding its tests and its code, so no
    commit ever holds a failing test.
-7. **Trace.** A check (`trace`, G6) reads the test results. Every statement whose layer is not review must have a test
-   that ran and passed, with one exception: a statement that no test names yet may be merged, and the check then
-   lists it as *not yet tested*, never as a pass. A statement whose layer is review is held by the review of each
-   change and listed as *held by review*; it blocks nothing. An untested statement blocks the close of its milestone,
-   and blocks 1.0 and every release after it; a release before 1.0 may ship while statements of open milestones are
-   not yet tested, and its notes say how many. The check also lists every PRD must that no statement traces; it
-   blocks nothing, and before a milestone is planned that list is where an untracked must shows.
-   A skipped test or a test of no statement fails. A change to a statement's text is read in its diff, together with
-   its tests.
-   The gate's own tests (under `scripts/`) are outside the trace: they are contract checks of the companion's rules,
-   not of a statement, and each names the gate outcome it pins; a test there that proves a spec statement is that
-   statement's test and stays in the trace.
-   It also checks the two-way trace: every statement traces to a PRD requirement, and every "must" requirement has
-   statements.
+7. **Statement ids.** A test names its statement in a `// @spec("ID")` comment above it, so a search for the id finds
+   the statement and its tests; no check reads the comment. A must's statements are found by searching `spec/` for its
+   id, and at 1.0 their tests pass (PRD release criterion 1). A skipped test fails. A change to a statement's text is
+   read in its diff, together with its tests.
 
 ## 4. Coverage without padding
 

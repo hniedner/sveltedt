@@ -4,12 +4,13 @@ name: Windows
 # docs/screen-reader-tasks.md), and the forced-colours checks under a real Windows contrast theme in Firefox, Chrome and
 # Edge (PRD-A8, decision 012). NVDA with Firefox runs only on a dispatch with `firefox`: deferred to the last milestone
 # before 1.0.0 by the owner on 2026-12-09, after three different environment failures in 25 pull-request runs (#581).
-# Not required and not part of `gate`: a Windows job that every pull request needs could block every merge. It runs on
-# main, weekly (the runner image's browsers move between merges), by hand, and on pull requests into main or a feat/
-# integration branch that change the component, the test site, the root's dependencies, or this job: on a long-lived
-# integration branch whose pull requests skipped it, a red went unseen until a run by hand (#503). The site is built on
-# ubuntu (the repository is not built on Windows) and served on Windows by the site's own server. Guidepup comes from
-# windows/'s own lockfile, and the contrast checks' Playwright from the same; nothing of it enters the root's.
+# Not required and not part of `gate`: a Windows job that every pull request needs could block every merge. The NVDA
+# jobs run weekly (the runner image's browsers move between merges) and by hand only, and no release waits for them;
+# they must pass before 1.0.0 (owner, 2026-12-16). The contrast jobs also run on main and on pull requests into main or
+# a feat/ integration branch that change the component, the test site, the root's dependencies, or this job. The site is
+# built on ubuntu (the repository is not built on Windows) and served on Windows by the site's own server. Guidepup
+# comes from windows/'s own lockfile, and the contrast checks' Playwright from the same; nothing of it enters the
+# root's.
 # By hand: `jobs` picks nvda, contrast or both, `firefox` adds NVDA with Firefox, and `replicas` 3 runs each NVDA job
 # three times, each on a fresh runner (PRD-A5's three agreeing runs in one dispatch). A newer dispatch on the same
 # branch cancels the older, whatever its inputs.
@@ -21,7 +22,6 @@ on:
     paths:
       - .github/workflows/windows.yml
       - windows/**
-      - docs/screen-reader-tasks.md
       - scripts/screen-reader-tasks.ts
       - src/lib/**
       - site/**
@@ -92,7 +92,9 @@ jobs:
   # is the step's last command.
   nvda:
     needs: [site]
-    if: inputs.jobs != 'contrast'
+    if: >-
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      && inputs.jobs != 'contrast'
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:

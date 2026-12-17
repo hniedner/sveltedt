@@ -153,6 +153,41 @@ test("PAGE-06: a focused page number keeps focus when a new offset moves it", as
   await expect(button(page, "Page 5")).toBeFocused();
 });
 
+// @spec("PAGE-45")
+test.describe("PAGE-45, a focused page number the next props remove hands focus to a page button", () => {
+  for (const [name, next, focused] of [
+    ["the total ends before it", { offset: 190, total: 150 }, "Page 15"],
+    [
+      "the total ends before it and the offset lands on the last page",
+      { offset: 140, total: 150 },
+      "Page 15",
+    ],
+  ] as const)
+    test(name, async ({ page }) => {
+      await start(page, { offset: 180, limit: 10, total: 200 });
+      await enter(page, "Page 20", [190]);
+      await set(page, next);
+      await expect(button(page, "Page 20")).toHaveCount(0);
+      await expect(button(page, focused)).toBeFocused();
+    });
+});
+
+test("PAGE-45: a hand-off already made does not take focus back after the user moved on", async ({
+  page,
+}) => {
+  await start(page, { offset: 180, limit: 10, total: 200 });
+  await enter(page, "Page 20", [190]);
+  await set(page, { offset: 190, total: 150 });
+  await expect(button(page, "Page 15")).toBeFocused();
+  // The user moves focus out of the pager; a later change of the words must not pull it back
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await expect(page.locator("body")).toBeFocused();
+  await set(page, { messages: { firstPage: "Erste Seite" } });
+  await expect(button(page, "Erste Seite")).toBeVisible();
+  await settled(page);
+  await expect(button(page, "Page 15")).not.toBeFocused();
+});
+
 // @spec("PAGE-23")
 test("PAGE-23: the page-size select keeps focus once the consumer passes the new limit and offset", async ({
   page,

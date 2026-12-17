@@ -141,26 +141,35 @@ describe("FILT-12, the first field takes focus in the simulated DOM", () => {
   });
 });
 
-// What a key press sends to `target`; returns whether an application listener on `document` received it
+// What a key press sends to `target`; returns whether an application listener on `document` received it, and whether
+// one on the element around the table did (the container it is rendered in, as an application's own modal would listen)
 function press(
   target: Element,
   key: string,
   composing: { isComposing?: boolean; keyCode?: number } = {},
 ) {
   const reached = vi.fn();
+  const around = vi.fn();
   const event = new KeyboardEvent("keydown", {
     key,
     bubbles: true,
     cancelable: true,
     ...composing,
   });
+  const container = target.closest("body > div")!;
   document.addEventListener("keydown", reached);
+  container.addEventListener("keydown", around);
   try {
     target.dispatchEvent(event);
   } finally {
     document.removeEventListener("keydown", reached);
+    container.removeEventListener("keydown", around);
   }
-  return { event, reached: reached.mock.calls.length > 0 };
+  return {
+    event,
+    reached: reached.mock.calls.length > 0,
+    around: around.mock.calls.length > 0,
+  };
 }
 
 // The simulated DOM has no hidePopover, so each row gives the dialog one that records its calls
@@ -194,10 +203,11 @@ describe("FILT-07 and FILT-36, Escape on an open filter dialog in the simulated 
       });
       // Without scrolling the window (A11Y-38)
       const focus = vi.spyOn(button, "focus");
-      const { event, reached } = press(row.target(table), "Escape");
+      const { event, reached, around } = press(row.target(table), "Escape");
       expect(hide).toHaveBeenCalledOnce();
       expect(event.defaultPrevented).toBe(true);
       expect(reached).toBe(false);
+      expect(around).toBe(false);
       expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
       expect(document.activeElement).toBe(button);
     },
@@ -206,13 +216,14 @@ describe("FILT-07 and FILT-36, Escape on an open filter dialog in the simulated 
   it("Escape on the filter button of a closed dialog is left to the application", () => {
     const table = mount();
     const hide = stubHide(table, 0);
-    const { event, reached } = press(
+    const { event, reached, around } = press(
       within(table.container).getByRole("button", { name: "Filter Name" }),
       "Escape",
     );
     expect(hide).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
     expect(reached).toBe(true);
+    expect(around).toBe(true);
   });
 
   // An input method composing text takes Escape to cancel the composition, not to close the dialog; WebKit sends that

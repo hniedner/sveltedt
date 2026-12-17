@@ -745,6 +745,9 @@ The data table. Its props are {@link DataTableProps}.
     let timer: ReturnType<typeof setTimeout>;
     let fallback: ReturnType<typeof setTimeout>;
     let live = true;
+    // The list's keys are read here, tracked: an application's own `$state` list changed in place (a push, a splice) is
+    // the same list, so only its content tells this effect to run again (ROWS-10)
+    list.forEach(keyOf);
     untrack(() => {
       const had = progress.shown;
       const fresh = list.filter((row) => !had.has(keyOf(row))).length;
@@ -1219,7 +1222,7 @@ The data table. Its props are {@link DataTableProps}.
       onmove={moveColumn}
       {widthOf}
     />{/if}
-  {#if panels !== undefined}{@render panels()}{/if}
+  {@render panels?.()}
   <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room
      from the first load or refetch until unmount (STATE-15, STATE-29; `started` is set in view.svelte.ts). The status
      region and the live count stay in the document in every state, the invalid-input alert's included, so a change of
@@ -1585,11 +1588,13 @@ The data table. Its props are {@link DataTableProps}.
       {/each}
     </div>
   {/if}
-  <!-- The skip link's target: focusable by script only, and empty -->
+  <!-- The skip link's target: focusable by script only, with no content and a name for a screen reader -->
   <div
     id="{rootId}-end"
     class="sdt-skip-end"
     tabindex="-1"
+    role="group"
+    aria-label={words.endOfTable}
     bind:this={skipTarget}
   ></div>
 </div>

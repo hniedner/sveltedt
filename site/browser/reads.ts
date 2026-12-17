@@ -1,6 +1,6 @@
 // What the real-browser specs share: the key that moves focus on, A11Y-16's read, the axe run, the focus ring's read,
 // the check that no token is defined, the wait for two frames, a paste, the dialog edge check, a press on a box's
-// label and a dialog opened by its trigger.
+// label, a dialog opened by its trigger and an application's Escape listener around the table.
 import { writeFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import {
@@ -323,3 +323,18 @@ export async function openBy(trigger: Locator): Promise<Locator> {
   ).toHaveCount(1);
   return page.getByRole("dialog").and(page.locator(":popover-open"));
 }
+
+// The application's own listener on the element that holds the table (the page's `main`), as a modal of its own would
+// listen; it counts Escape key events, which `aroundCount` reads (FILT-36, COL-28)
+export const listenAround = (page: Page) =>
+  page.locator("main").evaluate((element) => {
+    element.addEventListener("keydown", (event) => {
+      if ((event as KeyboardEvent).key !== "Escape") return;
+      const counts = window as unknown as { __around?: number };
+      counts.__around = (counts.__around ?? 0) + 1;
+    });
+  });
+export const aroundCount = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __around?: number }).__around ?? 0,
+  );

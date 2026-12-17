@@ -21,6 +21,11 @@ export const READS_AS: readonly (readonly [string, string])[] = [
   ["2024-01-05 23:59:59Z", "2024-01-05T23:59:59.000Z"],
   ["2024-01-05T10:00+23:59", "2024-01-04T10:01:00.000Z"],
   ["2024-01-05 10:00:00-23:59", "2024-01-06T09:59:00.000Z"],
+  // A year below 0100 with a space for the T: V8's legacy parser, which reads such text, takes 0000 to 0049 as 2000 to
+  // 2049 and 0050 to 0099 as 1950 to 1999; the year written is the time (a database's "no date" 0001-01-01)
+  ["0001-01-01 00:00:00Z", "0001-01-01T00:00:00.000Z"],
+  ["0099-12-31 23:59:59Z", "0099-12-31T23:59:59.000Z"],
+  ["+000001-01-01 00:00:00Z", "0001-01-01T00:00:00.000Z"],
 ];
 
 /** Texts outside the format, the calendar or the clock, each empty. A comment names the engines whose own Date.parse

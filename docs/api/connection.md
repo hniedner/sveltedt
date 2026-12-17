@@ -20,7 +20,7 @@ the application's claim about the rows of its answers, which the helper passes o
 
 ##### pager
 
-> `readonly` **pager**: `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](sveltedt.md#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"unfilteredTotal"` \| `"onpage"` \| `"onsize"`\>\>\> \| `undefined`
+> `readonly` **pager**: [`PaginationQueryProps`](sveltedt.md#paginationqueryprops) \| `undefined`
 
 The props of `Pagination` once an answer is mapped; `undefined` before the first answer.
 
@@ -87,8 +87,9 @@ table cannot show makes it show its invalid-input alert, and your backend checks
 Before mount (in the component's script, or during a server render) a write only sets the query: the mount sends
 it, or reports its refusal then, so a server render never calls `onerror`. A different query written then drops a
 given `answer`, which no longer answers it: the table starts loading and the mount sends the query (an `answer`
-that could not be read is still reported at mount). After unmount a write only sets the query, a refused one
-changes nothing, and `reload()`, `table.onretry` and every intent send nothing and call no `onerror`. A query known
+that could not be read is still reported at mount). An intent then is a write of the query it gives, and
+`reload()` and `table.onretry` send nothing. After unmount a write only sets the query, a refused one changes
+nothing, and `reload()`, `table.onretry` and every intent send nothing and call no `onerror`. A query known
 only in the browser (saved in `localStorage`) is written in an `$effect`, so the server's HTML and the hydrated
 page agree, and that write, after the mount's own request, aborts it and sends the query written. A write never
 makes an `$effect` depend on the helper's state; read `query` inside `untrack` when the effect spreads it, or the
@@ -572,9 +573,10 @@ Connects `DataTable` and `Pagination` to a server that speaks the DataTables ser
 
 Call it in a component's script: it registers an `onMount`, which must run while that component initialises, and
 Svelte does not run it on the server. With `answer` given it shows that page from creation, on the server too, and
-sends nothing on mount; without it, it sends one request on mount. It sends one more for each `pager.onpage`,
-`pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
-`table.onretry` and `reload()` (none when a sort or a filter is refused), and maps each answer; a
+sends nothing on mount; without it, it sends one request on mount. While mounted it sends one more for each
+`pager.onpage`, `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
+`table.onretry` and `reload()` (none when a sort or a filter is refused; before mount an intent only sets the
+query, which the mount sends), and maps each answer; a
 later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each
 request, except the query: it is read once, at creation, and then held by the helper, which `query` reads and writes.
 
