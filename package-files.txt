@@ -29,6 +29,8 @@ package/dist/detail-rows.d.ts
 package/dist/detail-rows.js
 package/dist/drag.d.ts
 package/dist/drag.js
+package/dist/drawn-rows.svelte.d.ts
+package/dist/drawn-rows.svelte.js
 package/dist/faults.d.ts
 package/dist/faults.js
 package/dist/filters.d.ts
@@ -65,6 +67,8 @@ package/dist/parts/popover.svelte.d.ts
 package/dist/parts/popover.svelte.js
 package/dist/picks.svelte.d.ts
 package/dist/picks.svelte.js
+package/dist/row-parts.d.ts
+package/dist/row-parts.js
 package/dist/search.svelte.d.ts
 package/dist/search.svelte.js
 package/dist/sort.d.ts
