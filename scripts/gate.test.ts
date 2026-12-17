@@ -60,13 +60,10 @@ test("GATE-06: the mutation run mutates the whole library when started by hand, 
 });
 
 // @spec("GATE-09")
-test("GATE-09: pnpm gate runs the release check, static and then all; static runs each tool, and all holds the steps PRD-G3 names", () => {
-  // The range CI's pull-request run checks: the commits since HEAD's merge base with origin/main
-  const release =
-    "node scripts/release-version.ts --since $(git merge-base origin/main HEAD)";
+test("GATE-09: pnpm gate runs static, the consumer and then all; static runs each tool, and all holds the steps PRD-G3 names", () => {
   assert.equal(
     scripts.gate,
-    `${release} && pnpm run static && pnpm run consumer && node scripts/check-repo.ts all`,
+    "pnpm run static && pnpm run consumer && node scripts/check-repo.ts all",
   );
   for (const tool of [
     "prettier --check .",
@@ -86,13 +83,13 @@ test("GATE-09: pnpm gate runs the release check, static and then all; static run
   // checks CI's static job runs
   assert.equal(
     scripts["gate:push"],
-    `${release} && pnpm run static && node scripts/check-repo.ts ${ALL.filter((s) => s !== "browser").join(" ")}` +
+    `pnpm run static && node scripts/check-repo.ts ${ALL.filter((s) => s !== "browser").join(" ")}` +
       ' && pnpm run size && pnpm run consumer && pnpm run api && test -z "$(git status --porcelain docs/api)"',
   );
 });
 
 // @spec("GATE-10")
-test("GATE-10: CI runs on every pull request and push to main; its static job scans secrets, checks headers and runs static", () => {
+test("GATE-10: CI runs on every pull request and push to main; its static job scans secrets, refuses an npm token and runs static", () => {
   const ci = parse(read(".github/workflows/ci.yml")) as Workflow;
   assert.equal(ci.on.pull_request, null); // no filter: every pull request
   assert.deepEqual(ci.on.push, { branches: ["main"] });
@@ -100,7 +97,7 @@ test("GATE-10: CI runs on every pull request and push to main; its static job sc
   for (const command of [
     /^\s*gitleaks git /m,
     /^\s*gitleaks stdin /m,
-    /^pnpm exec commitlint --from /m,
+    /^! git grep -nE 'secrets\[\.\]\|_auth\[T\]oken\|NPM_\[T\]OKEN' -- \.github$/m,
     /^pnpm run static$/m,
   ])
     assert.ok(

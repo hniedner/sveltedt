@@ -619,7 +619,8 @@ search that applies reads it, naming the column id, the `typeof` word, the first
   | -0, 1e21, 2.50 | '0', '1e+21', '2.5' | '-0', '2.50' |
   | true, false | 'true', 'false' | 'yes' |
   | `new Date(Date.UTC(2024, 0, 15, 12))` | '2024', the quoted `String()` of that date | '2024-01-15' |
-  | NaN, `new Date('x')` | '!nan' | 'nan', 'invalid' |
+  | NaN | '!nan' | 'nan' |
+  | `new Date('x')` | '!invalid', '!date' | 'invalid', 'date' |
 
   With the entry `{ filterValue: ({ row }) => (row.v === 1 ? 'one' : '') }`, rows a, b holding 1, 2: 'one' finds a,
   '1' finds none. With `{ filterValue: ({ row }) => row.v }`, rows a, b holding 'Café', `'red\napple'`: 'cafe' and

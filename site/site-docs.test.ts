@@ -103,7 +103,6 @@ describe("SITEDOC-01: one page per published document, titled, its HTML as text"
 
   it.each([
     "docs/PRD.html",
-    "docs/release-summary.html",
     "docs/datatables-index.html",
     "docs/engineering/method.html",
   ])("builds no page %s", (page) => {

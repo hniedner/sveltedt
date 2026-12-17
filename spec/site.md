@@ -1258,7 +1258,7 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
   site in a copy whose `@coding_doc/sveltedt` is that tarball, and serves the build as the site's start does (SRV-05 to
   SRV-07). The owner opens it before approving a release (PRD-S7).
 - "The release sweep" is SWEEP-01: every view the new page links, checked in the browser step on the site's build.
-  The commit a release is tagged from has passed the gate (tag.yml), so the sweep has run on the release's views; the
+  The commit a release is tagged from has passed the gate (CI's release job runs after it), so the sweep has run on the release's views; the
   preview's own build differs only in taking the package from the tarball, which PREV-01 checks.
 
 **NEW-01** The new page MUST show the heading "New in this release" and, for each entry of the release list in order,
@@ -2154,8 +2154,8 @@ not.
   tag (PRD-W10). Each is a gallery page (section 14); GAL-01's and POL-04's rows take the documentation pages in the
   change that builds them ("What a statement covers").
 - "The published documents" are `README.md`, `SECURITY.md`, `CONTRIBUTING.md` and every `.md` file directly in
-  `docs/`, `docs/guides/` and `docs/api/`, except `docs/PRD.md`, `docs/datatables-index.md` (PRD-D8's licensed
-  snapshot) and `docs/release-summary.md` (a release's input).
+  `docs/`, `docs/guides/` and `docs/api/`, except `docs/PRD.md` and `docs/datatables-index.md` (PRD-D8's licensed
+  snapshot).
 - "A document's page": `README.md` is `docs/index.html`; another root file `X.md` is `docs/X.html`; `docs/<p>.md` is
   `docs/<p>.html`, except that a folder's `README.md` is that folder's `index.html`.
 - "The documents' root" is the folder `SDT_SITE_DOCS` names when it is set (the release preview's build), else the
@@ -2178,7 +2178,7 @@ AVIF file.
   | `docs/api/README.md` | `docs/api/index.html` |
   | `docs/guides/own-server.md`, `connect-a-server.md`, `local-rows.md`, `migrate-from-datatables.md` | each `docs/guides/<name>.html` |
   | `docs/departures.md`, `docs/styling.md` | `docs/departures.html`, `docs/styling.html` |
-  | `docs/PRD.md`, `docs/release-summary.md`, `docs/datatables-index.md`, `docs/engineering/method.md` | no page |
+  | `docs/PRD.md`, `docs/datatables-index.md`, `docs/engineering/method.md` | no page |
   | fixture: a line `<!-- quick start: begin -->`, and `x <!-- note --> y` in a paragraph | nothing shown for either comment |
   | fixture: `<!-- note -->` inside a code fence | shown as written |
   | fixture: `<script>alert(1)</script>` on lines of its own | the text shown, no `script` element |

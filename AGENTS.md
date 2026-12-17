@@ -6,8 +6,8 @@ site that uses it in `site/`. Its styling is one stylesheet with prefixed tokens
 
 - **The rules:** [the engineering method](docs/engineering/method.md) binds every change; [the companion](docs/engineering/gates.md)
   says how each check works. Read them before planning a change.
-- **The gate:** `pnpm gate` (`pnpm run static`, then `node scripts/check-repo.ts all`). Report its last line as it
-  is; `COULD NOT CHECK` is not a pass.
+- **The gate:** `pnpm gate` (`pnpm run static`, `pnpm run consumer`, then `node scripts/check-repo.ts all`). Report
+  its last line as it is; `COULD NOT CHECK` is not a pass.
 - **The package name** is `@coding_doc/sveltedt` (npm refused the bare name).
 - **Order of work:** product requirements ([docs/PRD.md](docs/PRD.md), approved), then specs (`spec/`; a test names
   its statement in a `// @spec("ID")` comment), then tests, then code (method section 2). Do not build

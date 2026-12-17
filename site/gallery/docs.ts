@@ -17,11 +17,7 @@ const SITE = "https://hniedner.github.io/sveltedt/";
 const ABSOLUTE = /^[a-z][a-z\d+.-]*:|^\/\//i;
 const POLICY = "default-src 'self'; script-src 'self'; style-src 'self'";
 const ROOT_FILES = new Set(["README.md", "SECURITY.md", "CONTRIBUTING.md"]);
-const EXCLUDED = new Set([
-  "docs/PRD.md",
-  "docs/datatables-index.md",
-  "docs/release-summary.md",
-]);
+const EXCLUDED = new Set(["docs/PRD.md", "docs/datatables-index.md"]);
 
 /** The published documents among the tracked files, sorted (spec/site.md, section 15). */
 export const publishedDocuments = (tracked: readonly string[]): string[] =>

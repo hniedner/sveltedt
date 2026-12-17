@@ -73,8 +73,8 @@ export const isMap = (x: unknown): x is Map_ =>
 
 // SUP-03's table: the workflow file and job id where each write scope is allowed
 const ALLOWED: Record<string, string[]> = {
-  contents: ["tag.yml tag", "ci.yml release", "release.yml finish"],
-  actions: ["tag.yml tag", "ci.yml release"],
+  contents: ["ci.yml release", "release.yml finish"],
+  actions: ["ci.yml release"],
   "id-token": [
     "release.yml publish",
     "release.yml deploy",
@@ -901,19 +901,16 @@ const SUP03: [string, boolean, Planted][] = [
       "id-token": "write",
     }),
   ],
-  ...[
-    ["the tag job", "tag.yml", "tag"],
-    ["the release caller", "ci.yml", "release"],
-  ].map(([who, file, id]): [string, boolean, Planted] => [
-    `${who} with contents: write, actions: write and checks: read`,
+  [
+    "the release job with contents: write and actions: write",
     false,
-    scoped(file, id, { contents: "write", actions: "write", checks: "read" }),
-  ]),
+    scoped("ci.yml", "release", { contents: "write", actions: "write" }),
+  ],
   inStatic("contents"),
   [
-    "id-token: write in the tag job",
+    "id-token: write in the release job",
     true,
-    scoped("tag.yml", "tag", { "id-token": "write" }),
+    scoped("ci.yml", "release", { "id-token": "write" }),
   ],
   [
     "contents: write in the publish job",
@@ -1241,7 +1238,7 @@ export interface Scan {
   summary: string;
 }
 /**
- * The shared frame of check-supply and check-release: reads the tracked files `isRead` names, scans them, and runs
+ * The scan frame of check-supply: reads the tracked files `isRead` names, scans them, and runs
  * `rows`, each planted in a copy (and `unproven` lists the rules no row proves). Could not check first (an unreadable
  * file, nothing read, a planting the scan cannot read, a row that misses its stated result), then a finding of the
  * real files.

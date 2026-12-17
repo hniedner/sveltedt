@@ -17,11 +17,12 @@ export async function serverBody(
   props: Record<string, unknown> = {},
   conditions?: string[],
 ): Promise<string> {
-  // Its own cache of pre-bundled dependencies, new for each call and removed after it: bundled under other conditions,
-  // they would replace the ones a server of another test file is loading at the same time, which Vite then refuses as
-  // outdated (measured with one shared cache); a new one is also the cold cache CI starts with
-  const cacheDir =
-    conditions && (await mkdtemp(join(tmpdir(), "sveltedt-conditions-")));
+  // Its own cache of pre-bundled dependencies, new for each call and removed after it: the shared one under
+  // node_modules/.vite is rewritten by whichever test file's server discovers a dependency last, and the servers of
+  // other files loading from it are then refused as outdated ("a new version of the pre-bundle", measured in CI and
+  // in about one of six cold local runs of the server-render files); with conditions the bundle differs as well. A new
+  // one is also the cold cache CI starts with
+  const cacheDir = await mkdtemp(join(tmpdir(), "sveltedt-ssr-"));
   const server = await createServer({
     configFile: false,
     // Vitest runs from the project root
@@ -35,12 +36,15 @@ export async function serverBody(
           })
         : svelte(),
     ],
+    cacheDir,
     ...(conditions && {
-      cacheDir,
       ssr: { noExternal: ["esm-env"], resolve: { conditions } },
     }),
     server: { middlewareMode: true, hmr: false, watch: null },
     appType: "custom",
+  }).catch(async (error: unknown) => {
+    await rm(cacheDir, { recursive: true, force: true });
+    throw error;
   });
   try {
     // The conditions reached the bundle: esm-env's BROWSER is what they say, else a render under them proves nothing
@@ -62,7 +66,7 @@ export async function serverBody(
     return render(component, { props }).body;
   } finally {
     await server.close();
-    if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
+    await rm(cacheDir, { recursive: true, force: true });
   }
 }
 

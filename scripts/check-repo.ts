@@ -202,15 +202,9 @@ function scan(root: string, script: string): Result {
   );
 }
 
-// check-supply.ts over the workflows, actions and package-manager files (no workflow tracked is could not check); then
-// check-release.ts over the release path.
+// check-supply.ts over the workflows, actions and package-manager files (no workflow tracked is could not check)
 function supply(root: string): Result {
-  const s = scan(root, "check-supply.ts");
-  if (s.code !== PASS) return s;
-  const r = scan(root, "check-release.ts");
-  return r.code === PASS
-    ? result(PASS, `${s.summary}; release path: ${r.summary}`)
-    : r;
+  return scan(root, "check-supply.ts");
 }
 
 // Vitest with the tracked vitest.config.ts, and vitest.async.config.ts where it is tracked: every tracked test file
