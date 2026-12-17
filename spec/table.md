@@ -278,7 +278,10 @@ cannot be shown.") instead of the table.
   whenever a page renders on the server, the page then answers with the error's status (500 by default), and Svelte
   writes what the hook returns into the server's HTML; in the browser SvelteKit sets `page.error` and `page.status` from
   it. These are choices the table must not make for the application. `getRowId` differs: the check reads it before the
-  markup, so its throw is one of the faults above.
+  markup, so its throw is one of the faults above, after mount as at mount. The table reads `getRowId` only on the rows
+  given with it, never on rows drawn before, so a `getRowId` that starts to throw or is taken away shows the alert, and
+  one given with rows of another shape (rows `{ order: { id } }` and `row.order.id`, then rows `{ customer: { id } }`
+  and `row.customer.id`) draws the new rows.
 
   With several faults at once, the console line names the first row of this table that applies (for example an empty
   caption and two rows sharing an id: `captionEmpty`); the alert is the same for every fault. Later groups state the
