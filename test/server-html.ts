@@ -22,46 +22,50 @@ export async function serverBody(
   // outdated (measured with one shared cache); a new one is also the cold cache CI starts with
   const cacheDir =
     conditions && (await mkdtemp(join(tmpdir(), "sveltedt-conditions-")));
-  const server = await createServer({
-    configFile: false,
-    // Vitest runs from the project root
-    root: process.cwd(),
-    logLevel: "silent",
-    plugins: [
-      process.env.SVELTEDT_ASYNC === "1"
-        ? svelte({
-            configFile: false,
-            compilerOptions: { runes: true, experimental: { async: true } },
-          })
-        : svelte(),
-    ],
-    ...(conditions && {
-      cacheDir,
-      ssr: { noExternal: ["esm-env"], resolve: { conditions } },
-    }),
-    server: { middlewareMode: true, hmr: false, watch: null },
-    appType: "custom",
-  });
+  // The folder goes in every case, a server that could not be created included
   try {
-    // The conditions reached the bundle: esm-env's BROWSER is what they say, else a render under them proves nothing
-    if (conditions) {
-      const { BROWSER } = (await server.ssrLoadModule(
-        "esm-env",
-      )) as typeof import("esm-env");
-      if (BROWSER !== conditions.includes("browser"))
-        throw new Error(
-          `could not check: esm-env's BROWSER is ${String(BROWSER)} under the conditions ${conditions.join(", ")}`,
-        );
+    const server = await createServer({
+      configFile: false,
+      // Vitest runs from the project root
+      root: process.cwd(),
+      logLevel: "silent",
+      plugins: [
+        process.env.SVELTEDT_ASYNC === "1"
+          ? svelte({
+              configFile: false,
+              compilerOptions: { runes: true, experimental: { async: true } },
+            })
+          : svelte(),
+      ],
+      ...(conditions && {
+        cacheDir,
+        ssr: { noExternal: ["esm-env"], resolve: { conditions } },
+      }),
+      server: { middlewareMode: true, hmr: false, watch: null },
+      appType: "custom",
+    });
+    try {
+      // The conditions reached the bundle: esm-env's BROWSER is what they say, else a render under them proves nothing
+      if (conditions) {
+        const { BROWSER } = (await server.ssrLoadModule(
+          "esm-env",
+        )) as typeof import("esm-env");
+        if (BROWSER !== conditions.includes("browser"))
+          throw new Error(
+            `could not check: esm-env's BROWSER is ${String(BROWSER)} under the conditions ${conditions.join(", ")}`,
+          );
+      }
+      const { render } = (await server.ssrLoadModule(
+        "svelte/server",
+      )) as typeof import("svelte/server");
+      const { default: component } = (await server.ssrLoadModule(
+        `/test/${fixture}`,
+      )) as { default: Component<Record<string, unknown>> };
+      return render(component, { props }).body;
+    } finally {
+      await server.close();
     }
-    const { render } = (await server.ssrLoadModule(
-      "svelte/server",
-    )) as typeof import("svelte/server");
-    const { default: component } = (await server.ssrLoadModule(
-      `/test/${fixture}`,
-    )) as { default: Component<Record<string, unknown>> };
-    return render(component, { props }).body;
   } finally {
-    await server.close();
     if (cacheDir) await rm(cacheDir, { recursive: true, force: true });
   }
 }

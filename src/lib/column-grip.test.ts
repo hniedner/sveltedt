@@ -1,5 +1,5 @@
 import { render } from "@testing-library/svelte";
-import { flushSync, tick } from "svelte";
+import { createRawSnippet, flushSync, tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
@@ -249,16 +249,43 @@ describe("a drag of the grip (COL-14, COL-15)", () => {
     expect(table.oncolumnstate).toHaveBeenCalledOnce();
   });
 
-  // #470: a cell before the data cells of every row, as a selection box column puts there (SEL-01), shifts no drop
-  it.each([
-    ["Code's header cell", (t: Table) => headerCell(t, "Code")],
-    ["a body cell of Code", (t: Table) => bodyCell(t, "Code")],
-  ])(
-    "released over %s behind a leading non-data cell moves Name to Code's place",
-    (_, cell) => {
-      const table = mount();
-      for (const row of table.container.querySelectorAll("tr"))
-        row.prepend(document.createElement(row.closest("thead") ? "th" : "td"));
+  // #470: the box column's or the details column's cell before the data cells of every row (SEL-01, CHILD-01) shifts
+  // no drop
+  const leading: [string, Partial<DataTableProps<Item>>][] = [
+    [
+      "the box column",
+      {
+        selection: { isSelected: () => false, name: () => "Select" },
+        onselectrow: () => undefined,
+        onselectpage: () => undefined,
+      },
+    ],
+    [
+      "the details column",
+      {
+        detail: createRawSnippet(() => ({ render: () => "<p>More</p>" })),
+        detailName: () => "Details",
+        expanded: [],
+        onexpand: () => undefined,
+      },
+    ],
+  ];
+  const targets: [string, (t: Table) => Element][] = [
+    ["Code's header cell", (t) => headerCell(t, "Code")],
+    ["a body cell of Code", (t) => bodyCell(t, "Code")],
+  ];
+  it.each(
+    targets.flatMap(([at, cell]) =>
+      leading.map(([before, props]) => [at, before, cell, props] as const),
+    ),
+  )(
+    "released over %s behind %s moves Name to Code's place",
+    (_at, _before, cell, props) => {
+      const table = mount(props);
+      // The leading column is there: its header cell comes before Name's
+      expect(
+        table.container.querySelector("thead tr")!.firstElementChild,
+      ).not.toBe(headerCell(table, "Name"));
       const name = gripOf(table, "Name");
       stubPoint();
       name.grip.dispatchEvent(pointer("pointerdown"));

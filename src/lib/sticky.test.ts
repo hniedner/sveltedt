@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
+import { createRawSnippet } from "svelte";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import FooterTable from "../../test/FooterTable.svelte";
@@ -417,9 +418,13 @@ describe("STK-08's frame in jsdom, with a recorded requestAnimationFrame", () =>
   // finds no table and does nothing
   it("an application control in the root focused, then the input turned invalid before the frame: the frame throws nothing", async () => {
     const queue = frames();
-    const { container, rerender } = mount(sticky);
-    const own = document.createElement("button");
-    container.querySelector(".sdt")!.append(own);
+    const { rerender } = mount({
+      ...sticky,
+      panels: createRawSnippet(() => ({
+        render: () => "<button>Own</button>",
+      })),
+    });
+    const own = screen.getByRole("button", { name: "Own" });
     own.focus();
     await rerender({ caption: "" });
     expect(queue.size).toBe(1);

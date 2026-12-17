@@ -996,7 +996,7 @@ after mount, 400 ms have passed since the last change of the query or the end of
   filling it, makes the same text a new announcement), while a page load says nothing. 400 ms is the table's own
   `searchDelay` default, so an answer from a local source is spoken as late as one from a server at no latency, and
   quick steps (typing, a sort pressed twice) are spoken once.
-- Layer: component.
+- Layer: component; the server row is a component test in a Node environment.
 - Traces: PRD-A4, PRD-B15.
 
 **A11Y-53** Where `pageInfo` is given, the live count of A11Y-05 MUST say the pager's information line for its four
