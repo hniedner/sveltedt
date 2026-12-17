@@ -77,7 +77,12 @@ export function createConnection<Row = unknown>(
           request: toParams(request, options.form === "dotted"),
           signal,
         });
-  function load(): void {
+  // Set by the unmount: after it nothing is left to show an answer, so no request is sent (CONN-51)
+  let gone = false;
+  const load = (): void => {
+    if (!gone) loadNow();
+  };
+  function loadNow(): void {
     const refused = refusalOf(options.columns, query);
     if (refused !== undefined) {
       status = "failed";
@@ -89,7 +94,8 @@ export function createConnection<Row = unknown>(
     controller = new AbortController();
     if (status === "ready") busy = true;
     else {
-      // Not busy, even when a load refused while a busy request ran left it set (CONN-23)
+      // Not busy, even when a load refused while a busy request ran left it set (CONN-23): every intent and write is
+      // refused before the query changes, so that takes a column map changed in place (onerror's stated limit)
       status = "loading";
       busy = false;
     }
@@ -159,8 +165,14 @@ export function createConnection<Row = unknown>(
   }
   const onsearch = (text: string): void =>
     apply({ kind: "search", search: text });
-  // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14)
-  const onreset = (): void => apply({ kind: "reset", sort: initialSort });
+  // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14). An initial sort
+  // no map entry serves is refused as a sort intent is (CONN-16), before the query changes, so a request still running
+  // answers under the query it was asked with
+  function onreset(): void {
+    const refused = refusal(options.columns, initialSort);
+    if (refused !== undefined) return options.onerror(refused);
+    apply({ kind: "reset", sort: initialSort });
+  }
   const onsize = (limit: number): void => turn({ kind: "size", limit });
   // Ends the running request, whose outcome is then dropped as aborted: with an answer on screen the query returns to
   // the one that answer was asked with and no request is sent (CONN-33); with none, the load stops and keeps the query
@@ -189,11 +201,12 @@ export function createConnection<Row = unknown>(
   function showGiven(): void {
     const asked = query;
     const refused = sendable();
-    const read = refused ?? readAnswer<Row>(options.answer, undefined);
-    if (read instanceof Error) {
-      status = "failed";
-      if (refused === undefined) unreported.push(read);
-    } else {
+    // Read whether or not the query is refused: a page that cannot be read is the server load's fault, reported at
+    // mount even when a written query replaces a refused initial one (CONN-41, CONN-52)
+    const read = readAnswer<Row>(options.answer, undefined);
+    if (read instanceof Error) unreported.push(read);
+    if (refused !== undefined || read instanceof Error) status = "failed";
+    else {
       answer = { ...read, asked };
       status = "ready";
     }
@@ -242,6 +255,7 @@ export function createConnection<Row = unknown>(
       // After unmount a write only sets the query, and a refused one changes nothing
       write = set;
       refuse = () => {};
+      gone = true;
       controller?.abort();
     };
   });

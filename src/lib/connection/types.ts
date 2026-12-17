@@ -122,7 +122,8 @@ interface ConnectionBaseOptions {
    * column id that no map entry serves, or a query breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
    * reads "QueryRefusal: ..." (`isQueryRefusal`). For a failure of a sent request, `table.busy` is false and
    * `table.status` is `'failed'` before the call; the same status holds for a refusal on the load path (which leaves
-   * `busy` as it was); a refused `onsort`, `onfilters`, `pager.onpage` or `pager.onsize` leaves both as they were.
+   * `busy` as it was); a refused `onsort`, `onfilters`, `onreset`, `pager.onpage` or `pager.onsize` leaves both as
+   * they were.
    *
    * An answer's failure carries `code`, a string or `null`; a rejection is your `send`'s own error: if your
    * transport's errors carry a string `code` (axios does), tell them apart in `send`.
@@ -252,8 +253,8 @@ export interface Connection<Row> {
    * Before mount (in the component's script, or during a server render) a write only sets the query: the mount sends
    * it, or reports its refusal then, so a server render never calls `onerror`. A different query written then drops a
    * given `answer`, which no longer answers it: the table starts loading and the mount sends the query (an `answer`
-   * that could not be read is still reported at mount). After unmount a write only sets the query, and a refused one
-   * changes nothing. A query known only in the browser (saved in `localStorage`) is written in an `$effect`, so the
+   * that could not be read is still reported at mount). After unmount a write only sets the query, a refused one
+   * changes nothing, and `reload()`, `table.onretry` and every intent send nothing. A query known only in the browser (saved in `localStorage`) is written in an `$effect`, so the
    * server's HTML and the hydrated page agree, and that write, after the mount's own request, aborts it and sends the
    * query written. A write never makes an `$effect` depend on the helper's state; read
    * `query` inside `untrack` when the effect spreads it, or the effect runs again on each change the user makes.
