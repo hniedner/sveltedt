@@ -4,7 +4,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Headers "ci(deps): ..." here and "build(deps-dev): ..." for npm: conventional, as commitlint requires.
+    # Headers "ci(deps): ..." here and "build(deps-dev): ..." for npm, the project's conventional form.
     # Origin: docs/decisions/001-quality-tooling.md.
     commit-message:
       prefix: ci

@@ -4,6 +4,8 @@
 pmOnFail: ignore
 # The test site, which depends on the package through a workspace link, as a consumer resolves it (spec/site.md).
 packages:
+  # The package itself, so Changesets finds it beside the site's workspace member
+  - "."
   - site
 # No dependency may run an install script (PRD-S5).
 allowBuilds: {}

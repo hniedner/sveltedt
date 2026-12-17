@@ -51,7 +51,7 @@ const axeRuns = new WeakMap<TestInfo, number>();
 // element matching `within` (a mustPass rule too, when named). Finding: the violations, printed with their rule ids,
 // checked first, so a rule that fails on every node inside reads as its violation. Could not check: no such pass.
 // Incomplete items never count as a pass: they go to the test's output folder as axe-incomplete-<n>.json, which CI
-// uploads, for the release's manual review (REL-09). The guard is weak by design: the node inside `within` may be a
+// uploads, for the release's manual review (CONTRIBUTING, the release pull request's description). The guard is weak by design: the node inside `within` may be a
 // heading or the status node, not the table itself; a test that needs a rule to have passed on a given control reads
 // `results.passes` itself
 export async function axeClean(

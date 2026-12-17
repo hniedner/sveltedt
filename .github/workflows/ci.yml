@@ -38,13 +38,6 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      # REL-10: site/src/release.ts stays at the newest stable tag's version (a breaking commit then says so in Upgrade
-      # impact in this change), or is at the next version with docs/release-summary.md rewritten (REL-09): a release PR
-      - name: Check the release summary of the range
-        run: node scripts/release-version.ts --since "$GATE_BASE"
-        env:
-          # The pull request's base, or main before the push
-          GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       - name: Install the pinned gitleaks
         run: |
           version="$(sed -n 's/^version //p' scripts/gitleaks.version)"
@@ -92,12 +85,10 @@ jobs:
             --config scripts/gitleaks.toml --redact --no-banner
           git log --format=%B "${GATE_BASE}..${GATE_HEAD}" |
             gitleaks stdin --ignore-gitleaks-allow --config scripts/gitleaks.toml --redact --no-banner
-      - name: Commit headers
-        env:
-          # The pull request's commits, or the ones pushed to main
-          GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          GATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: pnpm exec commitlint --from "${GATE_BASE}" --to "${GATE_HEAD}"
+      # REL-06: npm trusted publishing only; no workflow or action reads a stored secret or an npm token (the brackets
+      # keep this line from matching itself)
+      - name: No npm token
+        run: "! git grep -nE 'secrets[.]|_auth[T]oken|NPM_[T]OKEN' -- .github"
       - name: Workflows
         run: |
           actionlint
@@ -391,14 +382,52 @@ jobs:
           test "$(echo "${RESULTS}" | tr ' ' '\n' | grep -cvx success)" = 0
           test -n "${RESULTS}"
 
-  # On a push to main, after gate: tags a release when one is due and starts it (tag.yml; spec/release.md REL-01). The
-  # caller grants every scope the called job uses.
+  # On a push to main, after gate: tags a release when one is due and starts it (spec/release.md REL-01).
   release:
     needs: [gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
-      contents: write # tag.yml creates the tag and the draft release
-      actions: write # tag.yml starts release.yml on the tag
-      checks: read # tag.yml reads gate's result on a run by hand
-    # zizmor asks for the `$/...` form, which actionlint rejects (rhysd/actionlint#711)
-    uses: ./.github/workflows/tag.yml # zizmor: ignore[self-repository]
+      contents: write # creates the tag and the draft release
+      actions: write # starts release.yml on the tag
+    concurrency:
+      group: release-tag
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A release starts when package.json's version has no tag yet (owner, 2026-12-17): the release pull request's
+      # `changeset version` set it and wrote its CHANGELOG.md section, which becomes the release notes. The tag goes on
+      # this commit, only while it is still main's head and no release run or draft release is open.
+      - name: Tag, draft the release and start the release run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          version=$(jq -r .version package.json)
+          # x.y.z, or a prerelease x.y.z-<identifier>.<n> (Changesets' pre mode), which release.yml publishes under its tag
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$ ]] ||
+            { echo "package.json's version ${version} is not x.y.z or x.y.z-<identifier>.<n>."; exit 1; }
+          tag="v${version}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null; then
+            echo "${tag} is tagged already: no release." | tee -a "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "${SHA}" ] || { echo "main moved on: no tag."; exit 1; }
+          active=$(gh run list --workflow release.yml --limit 100 --json status --jq '[.[] | select(.status != "completed")] | length')
+          [ "${active}" = 0 ] || { echo "A release run is still open: approve or reject it first."; exit 1; }
+          drafts=$(gh release list --limit 100 --json isDraft --jq '[.[] | select(.isDraft)] | length')
+          [ "${drafts}" = 0 ] || { echo "A draft release is open: publish it, or delete it."; exit 1; }
+          # The notes: CHANGELOG.md's section of this version, from its heading to the next
+          awk -v h="## ${version}" '$0 == h { on = 1; next } /^## / && on { exit } on' CHANGELOG.md > "${RUNNER_TEMP}/notes.md"
+          [ -s "${RUNNER_TEMP}/notes.md" ] || { echo "CHANGELOG.md has no section ## ${version}."; exit 1; }
+          gh api -X POST "repos/${GH_REPO}/git/refs" -f ref="refs/tags/${tag}" -f sha="${SHA}" --jq .ref
+          flags=()
+          if [[ "${version}" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "${tag}" --draft --verify-tag --title "${tag}" --notes-file "${RUNNER_TEMP}/notes.md" "${flags[@]}"
+          gh workflow run release.yml --ref "${tag}"
+          echo "Tagged ${tag} on ${SHA}, drafted its release and started release.yml on it." | tee -a "${GITHUB_STEP_SUMMARY}"

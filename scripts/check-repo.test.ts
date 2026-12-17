@@ -22,7 +22,6 @@ import {
   knownSteps,
   pkg,
   put,
-  realFile,
   remove,
   repo,
   run,
@@ -192,28 +191,11 @@ test("supply: a workflow with an unpinned container image is a finding of the st
   );
   assert.match(out, /SUP-01 \.github\/workflows\/ci\.yml/);
 });
-test("supply: a release workflow that breaks a release statement is a finding of the step (REL-06)", () => {
-  const out = expect(
-    "supply",
-    repo((root) =>
-      put(
-        root,
-        ".github/workflows/release.yml",
-        realFile(".github/workflows/release.yml").replace(
-          "GH_TOKEN: ${{ github.token }}",
-          "GH_TOKEN: ${{ secrets.NPM_TOKEN }}",
-        ),
-      ),
-    ),
-    1,
-  );
-  assert.match(out, /REL-06 \.github\/workflows\/release\.yml/);
-});
 test("supply: with no workflow tracked the step cannot check", () => {
   expect(
     "supply",
     repo((root) =>
-      ["ci", "tag", "release"].forEach((w) =>
+      ["ci", "release"].forEach((w) =>
         remove(`.github/workflows/${w}.yml`)(root),
       ),
     ),
