@@ -350,7 +350,7 @@ export function readMarkers(
 
 /** A test source: `.test.` or `.spec.` JavaScript or TypeScript. */
 const TEST_SOURCE = /\.(?:test|spec)\.[cm]?[jt]s$/;
-/** The Windows workflow's NVDA tests (A11Y-50): their markers are read, their results are that run's (REL-13). */
+/** The Windows workflow's NVDA tests (A11Y-50): their markers are read, their results are that run's. */
 const WINDOWS_SOURCE = "windows/nvda-tasks.ts";
 /** The folders the gate expects Vitest to run; a marker in a test file there that the run misses cannot be checked. */
 const COVERED = /^(?:src|site|test)\//;
@@ -486,7 +486,7 @@ export const PROVES: Record<string, string[]> = {
   supply: [
     ...["SUP-01", "SUP-03", "SUP-06", "SUP-07", "SUP-08"],
     ...["SUP-09", "SUP-10"],
-    ...["REL-01", "REL-03", "REL-05", "REL-06", "REL-07", "REL-12", "REL-13"],
+    ...["REL-01", "REL-03", "REL-05", "REL-06", "REL-07", "REL-12"],
   ],
   package: [
     ...["PKG-01", "PKG-02", "PKG-03", "PKG-04", "PKG-07", "PKG-08"],
@@ -666,7 +666,7 @@ function trace(
   // A browser spec's results are the browser step's, from its own Playwright run (in CI, in its own job): its markers
   // are checked here like any other, but this step never counts them as tested, and reports/trace/ gets no file
   const left = markers.filter((m) => isBrowserSpec(m.file));
-  // Likewise the Windows run's: checked here, counted as left to that run, and the release run requires it (REL-13)
+  // Likewise the Windows run's: checked here, counted as left to that run
   const leftWindows = markers.filter((m) => m.file === WINDOWS_SOURCE);
   const read = markers.filter(
     (m) => src.read.includes(m.file) && !isBrowserSpec(m.file),

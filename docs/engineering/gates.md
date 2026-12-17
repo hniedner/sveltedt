@@ -135,7 +135,7 @@ only on Linux, in CI.
   there, and a marked test missing in an engine is could not check. `trace` checks such a marker's id and position
   and counts it as left to the `browser` step, never as tested.
 - A marker in `windows/nvda-tasks.ts`, run only by the Windows workflow, is checked the same way and counted as left
-  to the Windows run, never as tested; the release run's proof of that run is REL-13 (`spec/release.md`).
+  to the Windows run, never as tested.
 - A statement that a `check-repo` step proves whole (its canary rows and its run over the repository) is named
   once, in `PROVES` (`scripts/trace.ts`): that entry is the step's marker. A statement no test marker names counts
   as *tested by a gate step* when every step that names it passed earlier in the same run; run alone, or after such
@@ -364,7 +364,6 @@ other one is `none` *(fetched, syntax)*. Jobs add only:
 | `windows.yml` jobs `site`, `nvda` and `contrast` | `contents: read` |
 | `scorecard.yml` `analysis` | `contents: read`, `security-events: write`, `id-token: write`, `issues: read`, `pull-requests: read`, `checks: read` *(fetched, scorecard)* |
 | release `build`, `site` | `contents: read` |
-| release `readers` (the NVDA jobs of the release commit, REL-13) | `actions: read` |
 | release `publish` | `id-token: write` |
 | release `finish` (the tarball on the draft release, which it publishes, after `publish`) | `contents: write` |
 | release `deploy` (the gallery to Pages) | `pages: write`, `id-token: write` |

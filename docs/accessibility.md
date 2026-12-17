@@ -152,9 +152,9 @@ it raises no `style-src-attr` violation.
 
 ## Screen readers: the latest record
 
-NVDA reads the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in CI, and a release is published
-only after those runs passed on its commit (PRD-A5). Each release's notes hold a "Screen readers" section naming the
-reader runs, their versions and the rows not run (REL-09); the latest is in the [newest release's
+NVDA reads the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in CI, weekly and by hand; those
+runs must pass before 1.0.0, and a release does not wait for them (PRD-A5). Each release's notes hold a "Screen readers"
+section naming the reader runs, their versions and the rows not run (REL-09); the latest is in the [newest release's
 notes](https://github.com/hniedner/sveltedt/releases/latest). Not done yet: NVDA with Firefox runs only on a workflow
 dispatch until the last milestone before 1.0.0 ([#789]); one filter row is not run while Firefox says "expanded"
 ([#753]); VoiceOver is not driven in CI; no screen reader is run by hand before the 1.0 release.
