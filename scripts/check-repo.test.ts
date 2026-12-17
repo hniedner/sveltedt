@@ -303,7 +303,7 @@ test("supply: with no workflow tracked the step cannot check", () => {
   expect(
     "supply",
     repo((root) =>
-      ["ci", "tag", "release", "windows"].forEach((w) =>
+      ["ci", "tag", "release"].forEach((w) =>
         remove(`.github/workflows/${w}.yml`)(root),
       ),
     ),

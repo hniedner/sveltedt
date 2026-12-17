@@ -6846,9 +6846,8 @@ on a workflow dispatch with `firefox`, PRD-A5), in the one announcement that row
 - Reason: automated accessibility checks cannot hear what is announced; a reader driven in CI can (PRD-A5). No retry:
   a phrase that does not repeat is a finding, not noise to hide.
 - Layer: Windows runner (`windows/nvda-tasks.ts`, the Windows workflow's `nvda` job, one per browser; Firefox's only on
-  a dispatch with `firefox` until the last milestone before 1.0.0). The trace step checks its markers and counts
-  them as left to the Windows run; REL-13 of `spec/release.md` requires the release commit's NVDA jobs in Chrome and
-  Edge green before a publish.
+  a dispatch with `firefox` until the last milestone before 1.0.0; the job runs weekly and by hand). The trace step
+  checks its markers and counts them as left to the Windows run.
 - Traces: PRD-A5.
 
 **A11Y-45** Every control of the component but the region MUST show a visible focus indicator when it is focused by
