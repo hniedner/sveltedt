@@ -1,4 +1,4 @@
-// Tests for check-repo.ts: the site, inline, test and browser steps. Fixtures in check-repo.fixture.ts.
+// Tests for check-repo.ts: the site, test and browser steps. Fixtures in check-repo.fixture.ts.
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -334,10 +334,7 @@ test("browser: passes when every tracked spec ran and passed in each engine, and
     0,
     withPw(pwReport("expected")),
   );
-  assert.match(
-    out,
-    /3 test\(s\) in 1 file\(s\) passed; 0 marker\(s\) with passing tests in every engine \(ids: trace\)$/m,
-  );
+  assert.match(out, /3 test\(s\) in 1 file\(s\) passed$/m);
 });
 /** The `--project` names the step passed to the fake playwright, in order. */
 function projectsPassed(step: string, report: object, root: string): string[] {
@@ -457,13 +454,13 @@ test("budget: a spec under site/browser/budget/ must run in its step, and only t
     /3 test\(s\) in 1 file\(s\) passed/,
   );
 });
-test("budget: a marked test under site/browser/budget/ counts its marker when it passed in budget, and not otherwise", () => {
+test("budget: a test under site/browser/budget/ passes when it passed in budget, and is a finding otherwise", () => {
   const site = (root: string): void => {
     budgetSite(root);
     put(
       root,
       "site/browser/budget/t.spec.ts",
-      'import { expect, test } from "@playwright/test";\n// @spec("TST-01")\ntest("times", () => {\n  expect(1).toBe(1);\n});\n',
+      'import { expect, test } from "@playwright/test";\ntest("times", () => {\n  expect(1).toBe(1);\n});\n',
     );
   };
   assert.match(
@@ -473,9 +470,8 @@ test("budget: a marked test under site/browser/budget/ counts its marker when it
       0,
       withPw(pwReport("expected", [], "t.spec.ts", ["budget"])),
     ),
-    /1 test\(s\) in 1 file\(s\) passed; 1 marker\(s\) with passing tests in every engine/,
+    /1 test\(s\) in 1 file\(s\) passed$/m,
   );
-  // The marked test failed: a finding, so the step passes no marker
   assert.match(
     expect(
       "budget",
@@ -502,110 +498,14 @@ test("budget: without a budget spec it is not applicable; without its configurat
     /playwright\.budget\.config\.ts is not tracked/,
   );
 });
-// a.spec.ts with a marked test: the marker on line 2, its test( on line 3
-const markedSite = (root: string): void => {
-  browserSite()(root);
-  put(
-    root,
-    "site/browser/a.spec.ts",
-    'import { expect, test } from "@playwright/test";\n// @spec("TST-01")\ntest("opens", () => {\n  expect(1).toBe(1);\n});\n',
-  );
-};
-test("browser: a marked test that passed in every engine counts its marker", () => {
-  const out = expect(
-    "browser",
-    repo(markedSite),
-    0,
-    withPw(pwReport("expected")),
-  );
-  assert.match(
-    out,
-    /3 test\(s\) in 1 file\(s\) passed; 1 marker\(s\) with passing tests in every engine \(ids: trace\)$/m,
-  );
-});
 test("browser: a tracked helper under site/browser/ is not a spec, so it need not be in the report", () => {
   const site = (root: string): void => {
-    markedSite(root);
+    browserSite()(root);
     put(root, "site/browser/helper.ts", "export const one = 1;\n");
   };
   assert.match(
     expect("browser", repo(site), 0, withPw(pwReport("expected"))),
-    /3 test\(s\) in 1 file\(s\) passed; 1 marker\(s\)/,
-  );
-});
-test("browser: a marker with no test under it in the report is a finding", () => {
-  const report = pwReport("expected", [], "a.spec.ts", undefined, 9);
-  assert.match(
-    expect("browser", repo(markedSite), 1, withPw(report)),
-    /^ {2}site\/browser\/a\.spec\.ts:2: TST-01: no test ran under the marker \(lines 3-5\)$/m,
-  );
-});
-test("browser: a marker without a test is a finding even beside one whose tests missed an engine", () => {
-  const site = (root: string): void => {
-    markedSite(root);
-    put(
-      root,
-      "site/browser/a.spec.ts",
-      'import { expect, test } from "@playwright/test";\n// @spec("TST-01")\ntest("opens", () => {\n  expect(1).toBe(1);\n});\n// @spec("TST-02")\ntest("closes", () => {\n  expect(1).toBe(1);\n});\n',
-    );
-  };
-  // TST-01's test ran in chromium only; TST-02's not at all; a test on line 20 keeps the file in every engine
-  const marked = pwReport("expected", [], "a.spec.ts", ["chromium"]);
-  const other = pwReport("expected", [], "a.spec.ts", undefined, 20);
-  const report = {
-    ...marked,
-    stats: { expected: 4 },
-    suites: [
-      {
-        file: "a.spec.ts",
-        specs: [...marked.suites[0].specs, ...other.suites[0].specs],
-      },
-    ],
-  };
-  assert.match(
-    expect("browser", repo(site), 1, withPw(report)),
-    /^ {2}site\/browser\/a\.spec\.ts:6: TST-02: no test ran under the marker \(lines 7-9\)$/m,
-  );
-});
-test("browser: a marker whose tests did not run in every engine cannot be checked, though its file did", () => {
-  const marked = pwReport("expected", [], "a.spec.ts", ["chromium"]);
-  const other = pwReport("expected", [], "a.spec.ts", undefined, 9);
-  const report = {
-    ...marked,
-    stats: { expected: 4 },
-    suites: [
-      {
-        file: "a.spec.ts",
-        specs: [...marked.suites[0].specs, ...other.suites[0].specs],
-      },
-    ],
-  };
-  assert.match(
-    expect("browser", repo(markedSite), 3, withPw(report)),
-    /^ {2}site\/browser\/a\.spec\.ts:2: TST-01: not in firefox, webkit$/m,
-  );
-});
-test("chromium: a marker counts when its tests ran in chromium alone, and not when they ran only in firefox", () => {
-  const ran = pwReport("expected", [], "a.spec.ts", ["chromium"]);
-  assert.match(
-    expect("chromium", repo(markedSite), 0, withPw(ran)),
-    /1 marker\(s\) with passing tests in every engine/,
-  );
-  const marked = pwReport("expected", [], "a.spec.ts", ["firefox"]);
-  const other = pwReport("expected", [], "a.spec.ts", ["chromium"], 9);
-  const report = {
-    ...marked,
-    stats: { expected: 2 },
-    suites: [
-      {
-        file: "a.spec.ts",
-        specs: [...marked.suites[0].specs, ...other.suites[0].specs],
-      },
-    ],
-  };
-  assert.match(
-    expect("chromium", repo(markedSite), 3, withPw(report)),
-    /^ {2}site\/browser\/a\.spec\.ts:2: TST-01: not in chromium$/m,
+    /3 test\(s\) in 1 file\(s\) passed$/m,
   );
 });
 test("browser: a failed or skipped test is a finding that names it, its engine and its reason", () => {
@@ -874,60 +774,6 @@ test("site: a build that writes a source map is a finding that names it (every o
   assert.match(expect("site", repo(mapped), 1), /\.js\.map/);
 });
 
-// The inline step's own contract; POL-03's rows run in site/policy.test.ts against the real build
-const builtPage = (html: string) => (root: string) => {
-  put(root, "site/vite.config.ts", "export default {};\n");
-  put(root, "site/dist/index.html", html);
-};
-test("inline: without a tracked site/vite.config.ts the step is not applicable", () => {
-  const r = run(["inline", "--root", repo()]);
-  assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /^NOT APPLICABLE inline:/m);
-});
-test("inline: a site/dist with no HTML file cannot be checked", () => {
-  const none = (root: string) =>
-    put(root, "site/vite.config.ts", "export default {};\n");
-  assert.match(expect("inline", repo(none), 3), /no HTML file in site\/dist/);
-});
-test("inline: a planted canary the scan misses, or none planted, cannot be checked", () => {
-  const dir = tempDir();
-  const clean = "<!doctype html><title>c</title><script src=/a.js></script>\n";
-  const site = repo(builtPage(clean));
-  const none = expect("inline", site, 3, { canaries: dir });
-  assert.match(none, /missed a planted canary/);
-  assert.match(none, /^ {2}handler\.html: the event handler onload$/m);
-  // A canary that raises another kind than its own is missed too
-  put(dir, "inline/style.html", "<!doctype html><p onclick=x()>\n");
-  const other = expect("inline", site, 3, { canaries: dir });
-  assert.match(other, /^ {2}style\.html: a style element$/m);
-});
-test("inline: names each file and kind it finds", () => {
-  const two =
-    "<!doctype html><style>p{}</style><a href=' JAVASCRIPT:x()'>x</a><script src=/a.js>\n</script>\n";
-  const out = expect("inline", repo(builtPage(two)), 1);
-  assert.match(out, /^ {2}index\.html: a style element$/m);
-  assert.match(out, /^ {2}index\.html: a javascript: URL in href$/m);
-  assert.match(out, /^ {2}index\.html: a script element with text$/m);
-  assert.match(out, /in 3 place\(s\)/);
-});
-test("inline: looks for javascript: and vbscript: in each URL attribute it lists, in nested pages too", () => {
-  for (const [scheme, tag, attr] of [
-    ["javascript", "img", "src"],
-    ["vbscript", "form", "action"],
-    ["javascript", "button", "formaction"],
-    ["vbscript", "object", "data"],
-  ]) {
-    const page = (root: string) => {
-      put(root, "site/vite.config.ts", "export default {};\n");
-      put(root, "site/dist/sub/page.html", `<${tag} ${attr}="${scheme}:x()">`);
-    };
-    const out = expect("inline", repo(page), 1);
-    assert.match(
-      out,
-      new RegExp(`^ {2}sub/page\\.html: a ${scheme}: URL in ${attr}$`, "m"),
-    );
-  }
-});
 test("site: a vite that cannot be started cannot be checked, and says why", () => {
   assert.match(
     expect("site", repo(siteFiles()), 3, {

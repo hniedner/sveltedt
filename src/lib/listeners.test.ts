@@ -20,17 +20,18 @@ const sticky = (on: boolean): Partial<DataTableProps<FootprintRow>> => ({
 describe("FOOT-02", () => {
   it("holds no listener of its own on document or window while mounted or after unmount", async () => {
     try {
-      const own = watchListeners();
+      const watch = watchListeners();
       const { rerender, unmount } = render(
         DataTable<FootprintRow>,
         footprintProps(),
       );
       for (const props of footprintStates) {
         await rerender(footprintProps(props));
-        expect(own()).toEqual([]);
+        expect(watch.added()).toEqual([]);
       }
       unmount();
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
+      expect(watch.held()).toEqual([]);
     } finally {
       vi.restoreAllMocks();
     }
@@ -38,7 +39,7 @@ describe("FOOT-02", () => {
 
   it("holds no listener of its own for the search field, in use or after unmount", async () => {
     try {
-      const own = watchListeners();
+      const watch = watchListeners();
       const { unmount } = render(
         DataTable<FootprintRow>,
         footprintProps({ onsearch: vi.fn(), searchOnEnter: true }),
@@ -46,9 +47,10 @@ describe("FOOT-02", () => {
       const field = screen.getByRole("searchbox");
       await fireEvent.input(field, { target: { value: "beta" } });
       await fireEvent.keyDown(field, { key: "Enter" });
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
       unmount();
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
+      expect(watch.held()).toEqual([]);
     } finally {
       vi.restoreAllMocks();
     }
@@ -57,7 +59,7 @@ describe("FOOT-02", () => {
   it("holds no listener of its own through the slow-load run, with a press on Cancel and on each Try again", async () => {
     vi.useFakeTimers();
     try {
-      const own = watchListeners();
+      const watch = watchListeners();
       const { container, rerender, unmount } = render(
         DataTable<FootprintRow>,
         footprintProps(),
@@ -68,10 +70,11 @@ describe("FOOT-02", () => {
           button.focus();
           await fireEvent.click(button);
         }
-        expect(own()).toEqual([]);
+        expect(watch.added()).toEqual([]);
       });
       unmount();
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
+      expect(watch.held()).toEqual([]);
     } finally {
       vi.useRealTimers();
       vi.restoreAllMocks();
@@ -80,7 +83,7 @@ describe("FOOT-02", () => {
 
   it("holds no listener of its own on document or window while the filter dialog and the column chooser are open, after they close, or after unmount", async () => {
     try {
-      const own = watchListeners();
+      const watch = watchListeners();
       const { container, unmount } = render(
         DataTable<FootprintRow>,
         footprintProps({
@@ -107,34 +110,15 @@ describe("FOOT-02", () => {
           );
         return tick();
       };
-      // watchListeners counts a document listener of a type Svelte delegates as Svelte's own, so an outside-press
-      // listener of type click or pointerdown would hide in it: every listener added to document or window since the
-      // mount must be Svelte's own delegated handler
-      const added = (): string[] =>
-        [document, window].flatMap((target) =>
-          // watchListeners has spied on it already: this returns that spy
-          vi
-            .spyOn(target, "addEventListener")
-            .mock.calls.filter(([, listener]) => {
-              return (
-                (listener as { name?: string }).name !==
-                "handle_event_propagation"
-              );
-            })
-            .map(([type]) => type),
-        );
-      const quiet = (): void => {
-        expect(own()).toEqual([]);
-        expect(added()).toEqual([]);
-      };
       await toggle("open");
-      quiet();
+      expect(watch.added()).toEqual([]);
       await toggle("closed");
-      quiet();
+      expect(watch.added()).toEqual([]);
       await toggle("open");
-      quiet();
+      expect(watch.added()).toEqual([]);
       unmount();
-      quiet();
+      expect(watch.added()).toEqual([]);
+      expect(watch.held()).toEqual([]);
     } finally {
       vi.restoreAllMocks();
     }

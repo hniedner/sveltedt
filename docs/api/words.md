@@ -29,6 +29,7 @@ columns: "Columns"
 detailsColumn: "Details"
 empty: "No data."
 emptyOption: "(empty)"
+endOfTable: "End of table"
 failed: "The data could not be loaded."
 filterButton: (label) => `Filter ${label}`
 filterDialog: (label) => `${label} filter`

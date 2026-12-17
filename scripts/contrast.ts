@@ -1,5 +1,5 @@
-// WCAG 2's relative luminance and contrast ratio of opaque sRGB colours, as channels 0 to 1: one formula for the
-// stylesheet step's token pairs (THEME-17) and the browser tests that read painted colours
+// WCAG 2's relative luminance and contrast ratio of opaque sRGB colours, as channels 0 to 1, for the browser tests
+// that read painted colours
 
 /** WCAG 2's relative luminance of [r, g, b], each 0 to 1. */
 export function luminance([r = 0, g = 0, b = 0]: number[]): number {

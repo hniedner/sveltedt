@@ -1,8 +1,7 @@
-// PAGE-32 lives in a file of its own: its control's mount must be the first in the document (test/footprint.ts)
+// PAGE-32 lives in a file of its own, as FOOT-02: the listeners are wrapped before the first mount in this document
 import { render } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import { watchListeners } from "../../test/footprint.ts";
-import PagerListenerControl from "../../test/PagerListenerControl.svelte";
 import Pagination from "./Pagination.svelte";
 import type { PaginationProps } from "./types.ts";
 
@@ -22,13 +21,14 @@ const nextOffset = { offset: 50 };
 describe("PAGE-32", () => {
   it("holds no listener of its own on document or window while mounted or after unmount", async () => {
     try {
-      const own = watchListeners(PagerListenerControl);
+      const watch = watchListeners();
       const { rerender, unmount } = render(Pagination, pager);
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
       await rerender(nextOffset);
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
       unmount();
-      expect(own()).toEqual([]);
+      expect(watch.added()).toEqual([]);
+      expect(watch.held()).toEqual([]);
     } finally {
       vi.restoreAllMocks();
     }

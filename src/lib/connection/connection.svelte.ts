@@ -1,10 +1,10 @@
 import { onMount, untrack } from "svelte";
 import type {
   DataTableFilterState,
-  DataTablePageInfo,
   DataTableQuery,
   DataTableSortEntry,
   DataTableStatus,
+  PaginationQueryProps,
 } from "../types.ts";
 import {
   copySort,
@@ -30,9 +30,10 @@ import type {
  *
  * Call it in a component's script: it registers an `onMount`, which must run while that component initialises, and
  * Svelte does not run it on the server. With `answer` given it shows that page from creation, on the server too, and
- * sends nothing on mount; without it, it sends one request on mount. It sends one more for each `pager.onpage`,
- * `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
- * `table.onretry` and `reload()` (none when a sort or a filter is refused), and maps each answer; a
+ * sends nothing on mount; without it, it sends one request on mount. While mounted it sends one more for each
+ * `pager.onpage`, `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
+ * `table.onretry` and `reload()` (none when a sort or a filter is refused; before mount an intent only sets the
+ * query, which the mount sends), and maps each answer; a
  * later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each
  * request, except the query: it is read once, at creation, and then held by the helper, which `query` reads and writes.
  *
@@ -77,14 +78,11 @@ export function createConnection<Row = unknown>(
           request: toParams(request, options.form === "dotted"),
           signal,
         });
-  // Set by the unmount: after it nothing is left to show an answer, so no request is sent (CONN-51)
-  let gone = false;
-  // A refused intent is reported while mounted; after unmount nothing is left to tell (CONN-51)
-  const decline = (error: Error): void => {
-    if (!gone) options.onerror(error);
-  };
+  // Requests are sent only while mounted: before mount (in the script, or during a server render) the mount sends the
+  // query, and after unmount nothing is left to show an answer (CONN-51)
+  let mounted = false;
   const load = (): void => {
-    if (!gone) loadNow();
+    if (mounted) loadNow();
   };
   function loadNow(): void {
     const refused = refusalOf(options.columns, query);
@@ -136,15 +134,16 @@ export function createConnection<Row = unknown>(
   // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it
   function apply(intent: QueryIntent): void {
     const next = nextQuery(query, intent);
-    // An intent that changes no field keeps the object, so a reader of `query` sees no change (CONN-46)
-    if (!unchanged(next)) query = next;
+    // An intent that changes no field keeps the object, so a reader of `query` sees no change (CONN-46). While not
+    // mounted it is a write: it sets the query, and before mount drops a given first page it differs from (CONN-51)
+    if (!unchanged(next)) (mounted ? set : write)(next);
     load();
   }
   // A page or size the pager's numbers do not allow is refused before the query changes (CONN-53): written first, the
   // pager would show it and the table fault on its numbers
   function turn(intent: Extract<QueryIntent, { kind: "page" | "size" }>): void {
     const refused = pagerMisfit(intent);
-    if (refused !== undefined) return decline(refused);
+    if (refused !== undefined) return refuse(refused);
     apply(intent);
   }
   const onpage = (offset: number): void => turn({ kind: "page", offset });
@@ -153,18 +152,18 @@ export function createConnection<Row = unknown>(
   // initial query refused for another field (CONN-54) is still repaired by the intent and reported by load()
   function onsort(next: DataTableSortEntry[]): void {
     const held = misfit({ sort: next, limit: 1 });
-    if (held instanceof Error) return decline(held);
+    if (held instanceof Error) return refuse(held);
     const refused = refusal(options.columns, held.sort);
-    if (refused !== undefined) return decline(refused);
+    if (refused !== undefined) return refuse(refused);
     apply({ kind: "sort", sort: held.sort });
   }
   function onfilters(
     next: Readonly<Record<string, DataTableFilterState>>,
   ): void {
     const held = misfit({ filters: next, limit: 1 });
-    if (held instanceof Error) return decline(held);
+    if (held instanceof Error) return refuse(held);
     const refused = refusal(options.columns, [], Object.keys(held.filters));
-    if (refused !== undefined) return decline(refused);
+    if (refused !== undefined) return refuse(refused);
     apply({ kind: "filters", filters: held.filters });
   }
   const onsearch = (text: string): void =>
@@ -174,7 +173,7 @@ export function createConnection<Row = unknown>(
   // answers under the query it was asked with
   function onreset(): void {
     const refused = refusal(options.columns, initialSort);
-    if (refused !== undefined) return decline(refused);
+    if (refused !== undefined) return refuse(refused);
     apply({ kind: "reset", sort: initialSort });
   }
   const onsize = (limit: number): void => turn({ kind: "size", limit });
@@ -231,8 +230,8 @@ export function createConnection<Row = unknown>(
   // first page's drops that page, so the mount loads (CONN-51, CONN-52)
   let write = (next: HeldQuery): void => {
     // Stryker disable next-line ConditionalExpression: `true` is equivalent: with no given page, before mount the
-    // answer is none and the status "loading", the values this branch sets, unless an intent ran in the script, which
-    // would send a request there; even then the mount's load sets both again
+    // answer is none and the status "loading", the values this branch sets (an intent in the script only sets the
+    // query too)
     if (given) {
       given = false;
       answer = undefined;
@@ -245,16 +244,17 @@ export function createConnection<Row = unknown>(
   // A write while mounted is refused as an intent is, or sets the query and sends it (CONN-47, CONN-48)
   function submit(next: HeldQuery): void {
     const refused = refusalOf(options.columns, next);
-    if (refused !== undefined) return decline(refused);
+    if (refused !== undefined) return refuse(refused);
     set(next);
     load();
   }
-  // A refused write is reported at once while mounted, kept for the mount before it, and dropped after unmount
-  // (CONN-53, CONN-51)
+  // A refused write or intent is reported at once while mounted, kept for the mount before it, and dropped after
+  // unmount (CONN-53, CONN-51)
   let refuse = (error: Error): void => {
     unreported.push(error);
   };
   onMount(() => {
+    mounted = true;
     write = submit;
     refuse = (error) => options.onerror(error);
     for (const error of unreported) options.onerror(error);
@@ -267,12 +267,17 @@ export function createConnection<Row = unknown>(
       // After unmount a write only sets the query, and a refused one changes nothing
       write = set;
       refuse = () => {};
-      gone = true;
+      mounted = false;
       controller?.abort();
     };
   });
   // Where the page shown stands: the pager's numbers, which the table's `pageInfo` gives too (CONN-55)
-  const position = (): Required<DataTablePageInfo> | undefined =>
+  const position = ():
+    | Pick<
+        PaginationQueryProps,
+        "offset" | "limit" | "total" | "unfilteredTotal"
+      >
+    | undefined =>
     answer && {
       offset: query.offset,
       limit: query.limit,

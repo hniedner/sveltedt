@@ -99,8 +99,8 @@ export interface LocalPage<Row> {
   readonly unfilteredTotal: number;
 }
 
-// isRecord, isCount and isSortEntry have twins in checks.ts (isObject, isSortEntry) and pager.ts (isCount), which this
-// file cannot import (LOCAL-07); a change to one is made to its twin
+// isRecord, isCount, isSortEntry and isSortList have twins in checks.ts (isObject, isSortEntry, isSortList) and
+// pager.ts (isCount), which this file cannot import (LOCAL-07); a change to one is made to its twin
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): boolean =>
@@ -309,10 +309,7 @@ const QUERY_FIELDS: readonly (readonly [
   [
     "sort",
     [],
-    (value) =>
-      Array.isArray(value) &&
-      value.every(isSortEntry) &&
-      new Set(value.map((entry) => entry.id)).size === value.length,
+    isSortList,
     "a list of { id, direction } entries, direction 'asc' or 'desc', each column at most once",
   ],
   [
@@ -330,6 +327,19 @@ const QUERY_FIELDS: readonly (readonly [
     "a text",
   ],
 ];
+
+// A sort list: sort entries only, each column once. It reads each index, as the sort is read later, so a hole is no
+// entry (every and map would skip it) and the first one that is not stops the check. Its twin is checks.ts's
+// isSortList (LOCAL-07)
+function isSortList(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  for (let index = 0; index < value.length; index++)
+    if (!isSortEntry(value[index])) return false;
+  return (
+    new Set(value.map((entry: { id: string }) => entry.id)).size ===
+    value.length
+  );
+}
 
 // The query with its defaults, or a refusal naming its first field that is not of its shape
 function readQuery(query: unknown): Required<DataTableQuery> {
@@ -457,8 +467,10 @@ const isIsoDate = (fields: RegExpExecArray | null): boolean =>
   inRanges(fields) &&
   dayExists(fields) &&
   endsDay(fields);
+// The space the pattern allows for the T is outside ECMAScript's format, so Date.parse would read that text with the
+// engine's own parser, which in V8 takes a year below 0100 as 1950 to 2049: it gets the T
 const parseIsoDate = (text: string): number =>
-  isIsoDate(ISO_DATE.exec(text)) ? Date.parse(text) : NaN;
+  isIsoDate(ISO_DATE.exec(text)) ? Date.parse(text.replace(" ", "T")) : NaN;
 
 // Decimal text of a finite number: a sign, digits, a point and an exponent; hexadecimal, Infinity, '1e999' and blank
 // text are no number here

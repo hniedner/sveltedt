@@ -21,7 +21,7 @@ const all = [
   .map((m) => m[1])
   .filter((s) => s !== "check-repo");
 const ALL =
-  "dependencies supply site inline stylesheet classes package size consumer test trace diff-coverage browser".split(
+  "dependencies supply site package consumer test diff-coverage browser".split(
     " ",
   );
 const { scripts } = JSON.parse(read("package.json")) as {
@@ -92,7 +92,7 @@ test("GATE-09: pnpm gate runs the release check, static and then all; static run
   // The gate before a push: every step of all but browser, whose Chromium run diff-coverage holds
   assert.equal(
     scripts["gate:push"],
-    `${release} && pnpm run static && node scripts/check-repo.ts ${ALL.filter((s) => s !== "browser").join(" ")}`,
+    `${release} && pnpm run static && node scripts/check-repo.ts ${ALL.filter((s) => s !== "browser").join(" ")} && pnpm run size`,
   );
 });
 
@@ -124,7 +124,7 @@ test("GATE-12: CONTRIBUTING.md names every step of all in a list item of its own
   const guide = read("CONTRIBUTING.md");
   assert.deepEqual(unnamed(guide), []);
   assert.deepEqual(
-    unnamed(guide.replace(/^([ \t]*)- \*\*trace:\*\*/m, "$1- trace:")),
-    ["trace"],
+    unnamed(guide.replace(/^([ \t]*)- \*\*test:\*\*/m, "$1- test:")),
+    ["test"],
   );
 });

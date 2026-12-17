@@ -1,10 +1,8 @@
 // The search field's placeholder (spec/table.md THEME-66) on the host pages of THEME-10 with the controls of THEME-51
 // and the message `searchPlaceholder` "Name or id" (?controls&placeholder): the controls' muted colour at full
 // opacity, legible against the page. The placeholder is read as the field's `::placeholder`.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./fixture.ts";
-import { exampleSets, TOKEN_SET } from "../../scripts/check-stylesheet.ts";
+import { sets } from "./tokens.ts";
 import {
   computed,
   contrast,
@@ -13,8 +11,6 @@ import {
   setMutedAndBorder,
 } from "./colours.ts";
 
-const ROOT = join(import.meta.dirname, "..", "..");
-const sets = exampleSets(readFileSync(join(ROOT, TOKEN_SET), "utf8"));
 const value = (name: string, set: "light" | "dark"): string => {
   const found = sets[set].get(name);
   if (found === undefined)

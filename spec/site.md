@@ -128,10 +128,13 @@ the strict policy.
   | `index.html` | `text/html; charset=utf-8` |
   | `assets/app.js` | `text/javascript; charset=utf-8` |
   | `assets/app.css` | `text/css; charset=utf-8` |
+  | `previews/table.png` | `image/png` |
   | `assets/notes.xyz` (a kind not listed) | `application/octet-stream` |
 
 - Reason: browsers act on the content type, not the file name: a module script or a stylesheet of the wrong type is
-  refused or ignored, and the page shows blank while every status is 200.
+  refused or ignored, and the page shows blank while every status is 200. An image shows under a wrong type only
+  because the browser sniffs its bytes; a static host sends `image/png` by the extension (INFERRED), so the tests run
+  on the type visitors get.
 - Layer: HTTP.
 - Traces: PRD-W5.
 
@@ -246,7 +249,7 @@ output when it listens, and MUST write nothing there when it refuses.
 
   These stay clean: `@coding_doc/sveltedt`, `@coding_doc/sveltedt/connection` and `@coding_doc/sveltedt/styles.css`;
   `./columns.ts` and a planted `../lib/rows.ts` from `site/src/`; `../src/release.ts` from `site/browser/` (the site's
-  own `src/`); `../../scripts/check-stylesheet.ts` and `../../test/date-texts.ts`. Every tracked site source file is
+  own `src/`); `../../scripts/contrast.ts` and `../../test/date-texts.ts`. Every tracked site source file is
   linted with both patterns.
 
   Stated limits: the lint reads no dynamic `import()` and no CSS `@import`, and it does not see a bundler alias or a
@@ -359,36 +362,6 @@ before every other script of the page.
   meaningless.
 - Layer: real browser.
 - Traces: PRD-W4, PRD-S1.
-
-**POL-03** The HTML files of the site's build MUST NOT hold an inline script (a `script` element with text, an
-event-handler attribute, a `javascript:` or `vbscript:` URL, or a `data:` URL that a script or an embedded document is
-loaded from) or an inline `style` element.
-- Examples (the scan reads every `.html` file of the build folder; the test runs every row as a canary planted in a
-  copy of the built `index.html`, which must be found):
-
-  | Canary |
-  |---|
-  | `<script>window.start = 1</script>` |
-  | `<script type="module">import './assets/app.js'</script>` |
-  | `<script type="importmap">{"imports":{}}</script>` |
-  | `<style>body { margin: 0 }</style>` |
-  | `<body onload="start()">` (an event-handler attribute) |
-  | `<a href="javascript:start()">Start</a>` |
-  | `<a href="vbscript:start()">Start</a>` |
-  | `<script src="data:text/javascript,start()"></script>` |
-  | `<iframe src="data:text/html,start"></iframe>` |
-  | `<embed src="data:text/html,start">` |
-  | `<object data="data:text/html,start"></object>` |
-
-  A `script` element with a `src` and no text, a `link rel="stylesheet"` to a file of the build, and an `img` whose
-  `src` is a `data:` URL (Vite writes small assets so; an image runs no script), pass. A `style`
-  attribute is not this scan's: POL-04 finds it in the browser. The scan reports how many HTML files it read; when it
-  reads none, it reports "could not check", which blocks like a finding. Break that turns it red: the build writes
-  its entry script into `index.html` instead of a file.
-- Reason: the strict policy blocks inline script and style, so an inline bootstrap either leaves the page blank or
-  pushes someone to add `'unsafe-inline'`, which voids the policy; the scan names the file before a browser run does.
-- Layer: static check.
-- Traces: PRD-W4.
 
 **POL-04** Each HTML page the build folder holds, other than the canary page, MUST raise no policy violation by the
 time it has loaded and shows what its row below names.

@@ -32,7 +32,9 @@ checks read tracked files: a new file counts once it is added with `git add`.
   `origin/main` ref (`git fetch origin main`). The `$(...)` needs a POSIX shell: on Windows, pnpm runs scripts through
   `cmd`, so run the three parts by hand there.
 - `pnpm run static`: Prettier, ESLint (with the Vitest, Svelte and browser-floor rules in `eslint.config.mjs`; inline
-  configuration is ignored), a scan for comments that switch a check off (`pnpm run suppressions`), tsc over
+  configuration is ignored), stylelint over the package stylesheet (`stylelint.config.mjs`: the theming rules THEME-01,
+  04, 12, 46 and 57 and EXP-07) and `@eslint/css`'s Baseline rule over it (`eslint.css.config.mjs`, the PRD-E1 floor),
+  a scan for comments that switch a check off (`pnpm run suppressions`), tsc over
   `scripts/`, svelte-check over everything else, jscpd (`.jscpd.json`), and the gate's own tests
   (`scripts/*.test.ts`, run by `node --test`). The ESLint bans hold THEME-07 (no inline style): its test,
   `scripts/lint-bans.test.ts`, plants each banned form and checks that every file under `src/lib` carries the bans.
@@ -47,11 +49,6 @@ checks read tracked files: a new file counts once it is added with `git add`.
     (`spec/release.md`).
   - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
     so run `pnpm site:build` before running them on their own.
-  - **inline:** no inline script, event handler, `javascript:` URL or `style` element in the built pages (POL-03).
-  - **stylesheet:** the `src/lib` stylesheet keeps the theming rules THEME-01, 02, 04, 12, 13 and 46, and the example
-    token set defines every token (THEME-34).
-  - **classes:** every class a component writes is `sdt` or starts with `sdt-`, or comes from a hook prop, in the
-    forms THEME-08 lists.
   - **package:** builds and packs the package and reads the tarball: PKG-01 to PKG-04, PKG-07, PKG-08, PKG-12, a
     plain Node import of `./query` from it (PKG-11) and publint.
   - **consumer:** installs the tarball into a copy of `consumer/` (a pnpm workspace: the SvelteKit app with Tailwind 4
@@ -67,21 +64,16 @@ checks read tracked files: a new file counts once it is added with `git add`.
     the components with Svelte's `experimental.async`, as an adopter's own compiler options may: it runs
     `test/async/` and the files its `BOTH` list shares with the default run, with the same forced flags and no
     coverage, and a test file counts as run when either run runs it.
-    `trace` reads the default run only, so a `@spec` marker goes in a file that run runs.
-  - **trace:** ties each spec statement (`spec/*.md`) to the tests that prove it, through a `// @spec("<id>")`
-    marker leading a test; a marked test that is skipped or failing, a marker with no test under it, or an id no
-    spec holds is a finding; a statement no marker names counts as tested when the `check-repo` step that proves it
-    (`PROVES` in `scripts/trace.ts`) passed earlier in the same run, and is otherwise listed as not yet tested; a
-    statement whose layer is review is listed as held by review, and a marker that names it is a finding (gates.md
-    G6).
+    A test names the spec statement it proves (`spec/*.md`) in a `// @spec("<id>")` comment above it, so a search for
+    the id finds both; no check reads the comment.
   - **diff-coverage:** at least 95 % of the changed lines under `src/` are covered, and at least 95 % of all of
     `src/lib`'s lines, on every run (gates.md G4). A line counts as covered when Vitest or the browser figure hits
     it: the step builds its own unminified copy of the site and runs the browser specs in Chromium against it, so it
     needs Playwright's Chromium and takes as long as that run. A spec under `site/browser/` takes `test` and `expect`
     from `./fixture.ts`, which collects that coverage.
-  - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site, and judges
-    the specs' markers. A failed test keeps its Playwright trace in `test-results/`, beside the consumer
-    servers' `consumer-serve.log`; never attach a local trace or log to an issue (they can hold local paths).
+  - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site. A failed
+    test keeps its Playwright trace in `test-results/`, beside the consumer servers' `consumer-serve.log`; never
+    attach a local trace or log to an issue (they can hold local paths).
     On macOS, Playwright's Firefox has rarely failed to launch or to reach a running local server; CI on Linux has
     not shown it (#217). Rerun it; if a test fails any other way, keep `test-results/` and open an issue.
     To run one spec in one engine while working on it, build the site and leave out the consumer's servers:
@@ -166,9 +158,8 @@ holds exactly five sections:
   - VoiceOver with Safari: not run, VoiceOver is not driven in CI (decision 011).
   ```
 
-  Take the run: the releasing pull request's latest Windows run when it has one (it runs on a pull request into `main`
-  or a `feat/` branch whose change touches a path in the `paths` of `.github/workflows/windows.yml`, again on each
-  push), otherwise the last run on `main` whose three `nvda` jobs passed. Replace `<id>` with that run's id. Copy from
+  Take the run: the latest Windows run whose `nvda` jobs all passed (the weekly run, or one started by hand: Actions,
+  Windows, "Run workflow"). Replace `<id>` with that run's id. Copy from
   each `nvda` job's log, which prints every test's record: `nvda` is `<Guidepup build>-<NVDA version>`, and the line
   takes the NVDA version after the hyphen; `browser`, `windows` and `image` as they are. `rows not run` names every row
   the [task script](docs/screen-reader-tasks.md) marks `not run: #N`, with its issue, in the table's order, and is left
@@ -230,11 +221,9 @@ pull request that changes how a gallery example or the table looks redoes them: 
    (Actions, Tag, "Run workflow" on `main`, kind `rehearsal` or `release`). While a release run is open or an earlier
    draft release exists, it releases nothing; once that release is published, a push to `main` with the list still
    at the next version releases the rest (or start the Tag workflow by hand).
-2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it, and its readers
-   job waits until the Windows workflow's run on the tag's commit has passed its NVDA jobs for Chrome and Edge
-   (`spec/release.md`, REL-13); only then does its publish job wait in the `npm` environment for the owner's approval.
-   A failed NVDA job is re-run in that Windows run, then the readers job; one that no re-run can pass makes a release
-   run that failed for good (below).
+2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; then its publish
+   job waits in the `npm` environment for the owner's approval. It does not wait for NVDA: the Windows workflow runs
+   the NVDA jobs weekly and by hand, and they must pass before 1.0.0 (PRD-A5).
 3. The owner reviews the preview of a release (the test site built from the release candidate, with its "New in
    this release" page) only when his review could change something: a decision that is not clear-cut, a fact that
    needs him, or a tiebreak (PRD-S7); then the approval waits for his acceptance. Approve only a run on the tag the
@@ -253,7 +242,7 @@ pull request that changes how a gallery example or the table looks redoes them: 
 A declined release is **rejected** in the environment, never left waiting, and its draft is deleted
 (`gh release delete v<version>`, which keeps the tag). Its tag stays (`v*` tags can be neither moved nor deleted),
 and its changes go into the next release's notes under the next free version. A release run that failed for good
-(say, a package check finding, or NVDA failing on the tag's commit) is handled the same way: delete its draft, fix,
+(say, a package check finding) is handled the same way: delete its draft, fix,
 and the next release takes its changes. If a run stops after the tag was
 created, re-run the Tag job while `main` is still at that commit (it resumes the tag), or start the release by hand:
 `gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on
