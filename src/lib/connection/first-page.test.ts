@@ -1,5 +1,5 @@
 import { hydrate, tick, unmount } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import Probe from "../../../test/ConnectionProbe.svelte";
 import {
   A1,
@@ -11,6 +11,10 @@ import {
 } from "../../../test/connection-harness.ts";
 import { plant, serverBody } from "../../../test/server-html.ts";
 import type { ConnectionParamsOptions } from "./index.ts";
+import { useConsoleErrors } from "../../../test/console-spy.ts";
+
+// The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
+useConsoleErrors({ faultsOnly: true });
 
 // The options a test builds, with `answer` added (given as the value passed, `undefined` included)
 const withAnswer = <Options extends object>(
@@ -280,6 +284,7 @@ describe("CONN-42", () => {
         onconnect: () => undefined,
       });
       const target = document.body.appendChild(document.createElement("div"));
+      onTestFinished(() => target.remove());
       plant(target, body);
       expect(names(target)).toEqual(shown ? NAMES : []);
       expect(line(target)).toBe(shown ? PAGER_LINE : "");
@@ -288,7 +293,6 @@ describe("CONN-42", () => {
       if (leak !== "") expect(target.textContent).not.toContain(leak);
       expect(send).not.toHaveBeenCalled();
       expect(onerror).not.toHaveBeenCalled();
-      target.remove();
     },
   );
 });
@@ -307,6 +311,7 @@ describe("CONN-43", () => {
         onconnect: () => undefined,
       });
       const target = document.body.appendChild(document.createElement("div"));
+      onTestFinished(() => target.remove());
       plant(target, body);
       const node = (): Element | null =>
         target.querySelector(shown ? "tbody tr" : '[role="alert"]');
@@ -317,6 +322,7 @@ describe("CONN-43", () => {
         target,
         props: { options, onconnect: () => undefined },
       });
+      onTestFinished(() => unmount(app));
       await tick();
       expect(names(target)).toEqual(shown ? NAMES : []);
       expect(line(target)).toBe(shown ? PAGER_LINE : "");
@@ -324,8 +330,6 @@ describe("CONN-43", () => {
       expect(node()).toBe(kept);
       expect(send).not.toHaveBeenCalled();
       expect(onerror).toHaveBeenCalledTimes(shown ? 0 : 1);
-      await unmount(app);
-      target.remove();
     },
   );
 });

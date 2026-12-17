@@ -6,6 +6,10 @@ import DataTable from "./DataTable.svelte";
 import PageSize from "./PageSize.svelte";
 import Pagination from "./Pagination.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
+import { useConsoleErrors } from "../../test/console-spy.ts";
+
+// The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
+useConsoleErrors({ faultsOnly: true });
 
 interface Item {
   id: string;

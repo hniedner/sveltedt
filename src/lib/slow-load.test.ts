@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
 import type { DataTableProps } from "./types.ts";
+import { useConsoleErrors } from "../../test/console-spy.ts";
+
+// The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
+useConsoleErrors({ faultsOnly: true });
 
 interface Item {
   id: string;

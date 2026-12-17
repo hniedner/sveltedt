@@ -1,5 +1,5 @@
 import { hydrate, tick, unmount } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   A1,
   D,
@@ -14,6 +14,10 @@ import { plant, serverBody } from "../../../test/server-html.ts";
 import { failures, wanted } from "../../../test/wanted.svelte.ts";
 import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
 import type { Connection, ConnectionParamsOptions } from "./index.ts";
+import { useConsoleErrors } from "../../../test/console-spy.ts";
+
+// The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
+useConsoleErrors({ faultsOnly: true });
 
 // The tests of section 5 of spec/connection.md: the query, read and written. Each row first asserts what only the
 // helper's own `query` gives (its defaults filled), so it is red while `query` is no accessor of the helper.
@@ -610,6 +614,7 @@ describe("CONN-52", () => {
         },
       });
       const target = document.body.appendChild(document.createElement("div"));
+      onTestFinished(() => target.remove());
       plant(target, body);
       expect(read).toEqual(full({ limit: 10, offset: 10 }));
       expect(target.textContent).toContain(LOADING);
@@ -618,7 +623,6 @@ describe("CONN-52", () => {
       expect(target.textContent).not.toContain("Row 0");
       expect(send).not.toHaveBeenCalled();
       expect(onerror).not.toHaveBeenCalled();
-      target.remove();
     },
   );
   // An intent, reload() and a refused intent in the script on the server: neither send nor onerror (CONN-51)
@@ -1058,6 +1062,7 @@ describe("CONN-54", () => {
       onconnect: () => undefined,
     });
     const target = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => target.remove());
     plant(target, body);
     const kept = target.querySelector('[role="alert"]');
     expect(kept).not.toBeNull();
@@ -1067,14 +1072,13 @@ describe("CONN-54", () => {
       target,
       props: { options: browser, onconnect: () => undefined },
     });
+    onTestFinished(() => unmount(app));
     await tick();
     expect(target.querySelector('[role="alert"]')).toBe(kept);
     expect(browser.onerror).toHaveBeenCalledTimes(1);
     expect(browser.send).not.toHaveBeenCalled();
     expect(server.onerror).not.toHaveBeenCalled();
     expect(server.send).not.toHaveBeenCalled();
-    await unmount(app);
-    target.remove();
   });
 });
 
