@@ -106,12 +106,14 @@
 }
 
 /* The caption and the live count stay in the accessibility tree and take no room (A11Y-13); so do the stopped
-   message in the status region, which the table's cell shows (A11Y-32), and the move words, which the chooser's list
-   shows (COL-12) */
+   message in the status region, which the table's cell shows (A11Y-32), the move words, which the chooser's list
+   shows (COL-12), and the skip link while it has no focus (A11Y-46) */
 /* @spec("THEME-10") */
+/* @spec("A11Y-46") */
 .sdt-caption,
 .sdt-sr-only,
-.sdt-stopped {
+.sdt-stopped,
+.sdt-skip:where(:not(:focus)) {
   position: absolute;
   box-sizing: border-box;
   width: 1px;
@@ -126,26 +128,11 @@
   text-align: start;
 }
 
-/* The skip link: hidden as the caption is while it has no focus; focused, it lies over the root's first corner, so
-   the line above the region does not move, as large as a pointer target (A11Y-39) */
+/* The skip link: hidden as the caption is while it has no focus (above); focused, it lies over the root's first
+   corner, so the line above the region does not move, as large as a pointer target (A11Y-39) */
 /* @spec("A11Y-46") */
 .sdt {
   position: relative;
-}
-
-/* @spec("A11Y-46") */
-.sdt-skip:where(:not(:focus)) {
-  position: absolute;
-  box-sizing: border-box;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* The caption, the live count, the stopped and move words and the unfocused skip link at their containing block's

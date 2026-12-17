@@ -453,7 +453,7 @@ cells MUST be rendered by the same element as before.
   | `invalidInput` | "This table cannot be shown." | RND-05 |
   | any entry given as `undefined` (a translation lookup that misses) or `null`, or not of its type (the number 5 for a word; a text for `rowCount`), or an empty or blank text | that entry's English default | the statement that shows the entry |
   | a call of a function entry that returns `undefined` (a lookup inside it that misses), `null` or not a text (the number 5) (`rowCount: () => undefined`; `infoFiltered: () => undefined` with `pageInfo`) | that call's English default ("1 row displayed"; "(filtered from 5 total rows)", never "undefined") | the statement that shows the entry |
-  | a call that returns an empty or blank text, from a function whose text becomes an accessible name or a control's or an alert's only text (`filterButton`, `filterDialog`, `filterText`, `findOptions`, `clearFilter`, `columnWidth`, `badgeText`, `badgeOptions`, `hiddenColumn`, `textTooLong`; each is run with `''` and a blank text; `filterButton: () => ''` on the page) | that call's English default ("Filter Name"): a name, or a control's or an alert's only text, is never empty | the statement that shows the entry |
+  | a call that returns an empty or blank text, from a function whose text becomes an accessible name or a control's or an alert's only text (`filterButton`, `filterDialog`, `filterText`, `findOptions`, `clearFilter`, `columnWidth`, `columnWidthValue`, `badgeText`, `badgeOptions`, `hiddenColumn`, `textTooLong`; each is run with `''` and a blank text; `filterButton: () => ''` on the page) | that call's English default ("Filter Name"): a name, or a control's or an alert's only text, is never empty | the statement that shows the entry |
   | a call that returns an empty or blank text from a function of display text (`rowCount`, `info`, `infoFiltered`, `sortRank` and the rest) | that text, the application's choice: `rowCount: () => ''` says nothing; `sortRank: () => ''` gives `''`; with `pageInfo`, `infoFiltered` giving `''` or a blank text leaves no note and no space behind "Showing 1 to 1 of 1 row", and `info: () => ''` leaves the note alone, "(filtered from 5 total rows)" | the statement that shows the entry |
 
   For example `messages={{ loading: 'Laden…' }}` shows "Laden…" while `status` is `loading`, and
@@ -3204,12 +3204,16 @@ receives that number.
   | `infoFiltered` | 1 | "(filtered from 1 total row)" | PAGE-38 |
   | `info` | `{ first: 1001, last: 1010, total: 12345 }` | "Showing 1,001 to 1,010 of 12,345 rows" | A11Y-53 (the table) |
   | `infoFiltered` | 1000 | "(filtered from 1,000 total rows)" | A11Y-53 (the table) |
+  | `columnWidthValue` | 1000 | "1,000", the `aria-valuetext` of Name's separator, drawn 1000 px wide | COL-21 |
 
   The defaults group digits the English way whatever the runtime's default locale: the test calls each row's default
   function once more, directly and without mounting, in a process started with a German default locale (`LANG` and
   `LC_ALL` `de_DE.UTF-8`) and expects the English column; that run first asserts that the runtime's own default
   formatting gives "1.000" and that `navigator.language` and `navigator.languages` are German, so a locale that did
   not take effect fails instead of passing.
+
+  A separator's bounds (`aria-valuemin` 50, `aria-valuemax` 1000) stay plain numbers, as its `aria-valuenow` does
+  beside its text: ARIA gives them no text (a stated limit).
 - Reason: digits, grouping and plural forms differ by language (PRD-I2).
 - Layer: component.
 - Traces: PRD-I2, PRD-I1, PRD-B26.
@@ -5359,16 +5363,18 @@ the header cell at its end edge. The width model, from the practice check of 202
 The examples are those of section 12 with `widths` `{ name: 200, code: 120, date: 120 }` unless a row says otherwise.
 
 **COL-21** While columns are resizable, each column's separator MUST have the name "<label> width",
-`aria-orientation="vertical"`, the drawn width as `aria-valuenow`, 50 as `aria-valuemin` and 1000 as `aria-valuemax`.
+`aria-orientation="vertical"`, the drawn width as `aria-valuenow` and, through `columnWidthValue` (I18N-01), as
+`aria-valuetext`, 50 as `aria-valuemin` and 1000 as `aria-valuemax`.
 - Examples (the test runs every row; the separator "Name width"):
 
-  | `widths` | `aria-valuenow` |
-  |---|---|
-  | `{ name: 200, code: 120, date: 120 }` | "200" |
-  | `{}` | "150" |
-  | `{ code: 120 }` | "150" |
-  | `{ name: 30 }` | "50" |
-  | `{ name: 'wide', code: 120 }` | "150" |
+  | `widths` | `aria-valuenow` | `aria-valuetext` |
+  |---|---|---|
+  | `{ name: 200, code: 120, date: 120 }` | "200" | "200" |
+  | `{}` | "150" | "150" |
+  | `{ code: 120 }` | "150" | "150" |
+  | `{ name: 30 }` | "50" | "50" |
+  | `{ name: 'wide', code: 120 }` | "150" | "150" |
+  | `{ name: 1500 }` | "1000" | "1,000" |
   | not given, or `null` | no element with role `separator` in the table, and no "Narrower" or "Wider" in the chooser |
 
   Where it exists it has `aria-orientation="vertical"`, `aria-valuemin="50"` and `aria-valuemax="1000"`; Tab from

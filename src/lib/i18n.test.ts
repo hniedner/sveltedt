@@ -213,6 +213,25 @@ const ROWS: Row[] = [
       return liveText();
     },
   ],
+  [
+    "columnWidthValue",
+    1000,
+    "1,000",
+    (messages) => {
+      table(
+        {
+          columnState: { hidden: [], widths: { name: 1000 } },
+          oncolumnstate: () => undefined,
+        },
+        messages,
+      );
+      return (
+        screen
+          .getByRole("separator", { name: "Name width" })
+          .getAttribute("aria-valuetext") ?? ""
+      );
+    },
+  ],
 ];
 
 // Eastern Arabic digits for every Western digit of a number
@@ -229,6 +248,7 @@ const ARABIC: Words = {
   info: ({ first, last, total }) =>
     `${arabic(first)} - ${arabic(last)} / ${arabic(total)}`,
   infoFiltered: (total) => `(${arabic(total)})`,
+  columnWidthValue: (width) => arabic(width),
 };
 
 // The German run: a child process started with a German default locale calls each row's default function

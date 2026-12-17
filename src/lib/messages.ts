@@ -53,6 +53,7 @@ export const defaultMessages: DataTableMessages = {
   columnMoved: ({ label, position, count }) =>
     `${label} moved to position ${number.format(position)} of ${number.format(count)}`,
   columnWidth: (label) => `${label} width`,
+  columnWidthValue: (width) => number.format(width),
   narrower: "Narrower",
   wider: "Wider",
   searchLabel: "Search",
@@ -127,6 +128,7 @@ export function mergeMessages<Words extends object>(
     "findOptions",
     "clearFilter",
     "columnWidth",
+    "columnWidthValue",
     "badgeText",
     "badgeOptions",
     "hiddenColumn",
