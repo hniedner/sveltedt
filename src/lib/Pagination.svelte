@@ -33,26 +33,26 @@ The pager. Its props are {@link PaginationProps}.
   let pagerNav = $state<HTMLElement>();
   // Stryker disable next-line BooleanLiteral: equivalent, the $effect.pre below sets it before the $effect first reads it
   let held = false;
-  // Stryker disable next-line BlockStatement: see above
+  // Stryker disable next-line BlockStatement: held in the browser, see above
   $effect.pre(() => {
     void items;
-    // Stryker disable next-line LogicalOperator,BooleanLiteral: see above
+    // Stryker disable next-line LogicalOperator,BooleanLiteral: held in the browser, see above
     held = pagerNav?.contains(document.activeElement) ?? false;
   });
-  // Stryker disable next-line BlockStatement: see above
+  // Stryker disable next-line BlockStatement: held in the browser, see above
   $effect(() => {
     void items;
     // Used once: a later run (a change of the words) must not take back focus the user has moved on
     const was = held;
-    // Stryker disable next-line BooleanLiteral: see above
+    // Stryker disable next-line BooleanLiteral: held in the browser, see above
     held = false;
-    // Stryker disable next-line ConditionalExpression,BooleanLiteral: see above
+    // Stryker disable next-line ConditionalExpression,BooleanLiteral: held in the browser, see above
     if (!was || !pagerNav || pagerNav.contains(document.activeElement)) return;
     const label = words.pageLabel(place.page);
     // `?.` unreachable: the page the pager stands on always has its button, as pageNumbers keeps the current and the last
-    // Stryker disable next-line ArrayDeclaration,OptionalChaining: see above
+    // Stryker disable next-line ArrayDeclaration,OptionalChaining: held in the browser and unreachable, see above
     [...pagerNav.querySelectorAll("button")]
-      // Stryker disable next-line ArrowFunction,ConditionalExpression,EqualityOperator,StringLiteral: see above
+      // Stryker disable next-line ArrowFunction,ConditionalExpression,EqualityOperator,StringLiteral: held in the browser
       .find((button) => button.getAttribute("aria-label") === label)
       ?.focus({ preventScroll: true });
   });

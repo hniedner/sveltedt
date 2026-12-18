@@ -62,8 +62,8 @@ export class ColumnDrag {
       return true;
     },
     move: (x: number, y: number): void => {
-      // Unreachable made false: a grip's pointerDrag moves only after its start returned true, `follow` only during a
-      // drag, and a drop or cancel ends both the drag and the grip's pointer
+      // Made false, the mutant is unreachable: a grip's pointerDrag moves only after its start returned true, `follow`
+      // only during a drag, and a drop or cancel ends both the drag and the grip's pointer
       // Stryker disable next-line ConditionalExpression: see above
       if (this.current === null) return;
       this.#last = { x, y };

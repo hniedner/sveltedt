@@ -425,11 +425,10 @@ const ownKey: Reader = (value) =>
 const ISO_DATE =
   /^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))?)?$/;
 // Each captured field's lowest and highest value, the day's aside: dayExists refuses every day outside its month.
-// Date.parse gets the text with a T for the space (parseIsoDate), and with the T every engine refuses a text outside the
-// hour, minute and offset ranges itself, and every engine but WebKit one outside the second's (a 60th second): MEASURED
-// 2026-12-18 in Node 26.15 and Playwright 1.66's Chromium, Firefox and WebKit, each guard dropped in turn against
-// LOCAL-16's tables. So the hour, minute and offset guards are equivalent there and stay for an engine that reads such a
-// text; LOCAL-16's browser test kills the second's guard in WebKit
+// Date.parse gets the text with a T for the space (parseIsoDate). With the T, every engine refuses an hour, minute or
+// offset out of range itself, and only WebKit reads a 60th second (MEASURED 2026-12-18 in Node 26.15 and Playwright
+// 1.66's Chromium, Firefox and WebKit, each guard dropped in turn against LOCAL-16's tables). So the hour, minute and
+// offset guards are equivalent there and stay for an engine that reads such a text
 const ISO_RANGES: readonly (readonly [number, number, number])[] = [
   [2, 1, 12],
   // Stryker disable next-line ArrayDeclaration: equivalent in every engine measured, see above
