@@ -20,7 +20,7 @@ const SORTS: ConnectionQuery["sort"][] = [
   [{ id: "name", direction: "desc" }],
 ];
 // Text the address has to carry: spaces, the separators, the escape and fragment characters, non-ASCII letters, an
-// already percent-encoded look-alike, and 255 code points of which the first is an astral one (510 UTF-16 units)
+// already percent-encoded look-alike, and 255 code points of which the first is an astral one (256 UTF-16 units)
 const TEXTS = [
   " ",
   "Order 1",

@@ -53,7 +53,7 @@ export const A1without = (field: string): Body => {
 
 // Renders the probe with the options `make` builds around a `send` that records its calls, each settled only by
 // `answer`, and an `onerror` that records its calls; `connection` is what the helper returned
-export function run<Send>(
+function run<Send>(
   makeSend: (pending: () => Promise<unknown>) => Send,
   make: (
     send: Send,
@@ -171,22 +171,20 @@ export const FIXTURE = join(
   import.meta.dirname,
   "fixtures/connection-requests.json",
 );
-export interface RecordedParams {
+interface RecordedParams {
   pairs: [string, string][];
   body: string;
 }
-export interface RecordedState {
+interface RecordedState {
   name: string;
   query: ConnectionQuery;
   bracketed: RecordedParams;
   dotted: RecordedParams;
   json: ConnectionRequest;
 }
-export const recorded = (): {
+interface Recorded {
   columns: ConnectionColumn[];
   states: RecordedState[];
-} =>
-  JSON.parse(readFileSync(FIXTURE, "utf8")) as {
-    columns: ConnectionColumn[];
-    states: RecordedState[];
-  };
+}
+export const recorded = (): Recorded =>
+  JSON.parse(readFileSync(FIXTURE, "utf8")) as Recorded;

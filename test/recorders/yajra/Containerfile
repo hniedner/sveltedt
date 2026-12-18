@@ -4,7 +4,9 @@
 # regex search sends `LOWER(column) REGEXP ?`, which SQLite lacks; the application registers REGEXP through PHP's preg,
 # the usual Laravel-on-SQLite shim. composer.json pins the backend and the framework exactly; their other packages
 # resolve at build time (the build prints the lock), so a later rebuild may resolve other versions; /api/versions
-# answers those it used, and the recorder writes them into the set (`resolved`). The base images are pinned by digest;
+# answers those it used, and the recorder writes them into the set (`resolved`). This departs on purpose from the
+# method's lockfile rule (a lock of a Laravel application is thousands of lines for a recorder that never ships or runs
+# in CI); composer.json's cooldown policy instead withholds any version published less than 7 days before the build. The base images are pinned by digest;
 # test/recorders/record.ts writes the PHP one into the fixture. The apt package unzip, a tool Composer unpacks with, is
 # not pinned.
 FROM docker.io/library/php:8.4-cli@sha256:97629426f6d3c1ba775118d436d47081b91b2be1e78f5d2beddf379c845ab990
@@ -27,6 +29,8 @@ COPY load.php rows.json ./
 ENV APP_ENV=production APP_DEBUG=false DB_CONNECTION=sqlite DB_DATABASE=/srv/people.sqlite LOG_CHANNEL=stderr \
     CACHE_STORE=array SESSION_DRIVER=array DATATABLES_ERROR="The people could not be loaded."
 RUN mkdir -p storage/framework/cache storage/framework/views storage/framework/sessions storage/logs bootstrap/cache \
- && php load.php && test "$(php -r 'echo (new PDO("sqlite:/srv/people.sqlite"))->query("select count(*) from people")->fetchColumn();')" = 1000
+ && php load.php \
+ && test "$(php -r 'echo (new PDO("sqlite:/srv/people.sqlite"))->query("select count(*) from people")->fetchColumn();')" \
+      = 1000
 EXPOSE 8080
 CMD ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/index.php"]

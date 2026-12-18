@@ -40,9 +40,8 @@ const digest = (value: readonly object[]): string =>
   createHash("sha256").update(JSON.stringify(value, SIXTEEN)).digest("hex");
 
 const hasWhitespace = (text: string): boolean => /\s/.test(text);
-// Markup-looking, seen from outside: holds `<`, `&` or `{` and is not a plain letter word.
-const markupLooking = (text: string): boolean =>
-  /[<&{]/.test(text) && !/^[A-Za-z]+$/.test(text);
+// Markup-looking, seen from outside: holds `<`, `&` or `{`.
+const markupLooking = (text: string): boolean => /[<&{]/.test(text);
 
 // @spec("DATA-01")
 describe("DATA-01 the same rows for the same count", () => {
@@ -203,10 +202,11 @@ describe("DATA-03 sixteen fields of their kinds", () => {
 
   it("DATA-03: every email is the lower-case name with a dot, a dot, the row number and a reserved domain", () => {
     rows.forEach((row, i) => {
-      const local = row.name.toLowerCase().replace(" ", ".");
-      expect(row.email).toMatch(
-        new RegExp(`^${local}\\.${i + 1}@example\\.(com|org|net)$`),
-      );
+      // Whole addresses, not a pattern: an unescaped dot of the name would match any character
+      const local = `${row.name.toLowerCase().replace(" ", ".")}.${String(i + 1)}`;
+      expect(
+        ["com", "org", "net"].map((domain) => `${local}@example.${domain}`),
+      ).toContain(row.email);
     });
   });
 });

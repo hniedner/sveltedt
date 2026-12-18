@@ -10,6 +10,7 @@ import { pressDisabled, readOnce } from "./exempt.ts";
 import {
   beginDrag,
   calls,
+  cancelPointer,
   centreOf,
   chooser,
   expectEmitted,
@@ -17,10 +18,13 @@ import {
   headerOf,
   lineButton,
   openChooser,
+  separator,
   set,
+  touchDrag,
   type Point,
+  watchPress,
 } from "./columns-page.ts";
-import { settled as frames, openBy, tabKey } from "./reads.ts";
+import { settled, openBy, tabKey } from "./reads.ts";
 
 type Dir = "ltr" | "rtl";
 type Box = { x: number; y: number; width: number; height: number };
@@ -29,8 +33,6 @@ type Box = { x: number; y: number; width: number; height: number };
 const stateOf = (widths: object | null) => ({ hidden: [], widths });
 const WIDTHS = { name: 200, code: 120, date: 120 };
 
-const separator = (page: Page, label: string) =>
-  page.getByRole("separator", { name: `${label} width`, exact: true });
 const region = (page: Page) => page.getByRole("region");
 const table = (page: Page) => page.getByRole("table");
 
@@ -289,7 +291,7 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
       "could not check: the word did not wrap",
     ).toBeGreaterThan(1);
     expect(wrap.within).toBe(true);
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => cutCells(page))).resolves.toBe(0);
     await expect.poll(() => nameControlFaults(page)).toEqual([]);
   });
@@ -310,7 +312,7 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
     await expect
       .poll(async () => Math.abs((await boxOf(table(page))).width - 600))
       .toBeLessThanOrEqual(1);
-    await frames(page);
+    await settled(page);
     await expect
       .poll(
         () => region(page).evaluate((el) => el.scrollWidth <= el.clientWidth),
@@ -544,28 +546,6 @@ const ROWS: Row[] = [
   },
 ];
 
-// The id of the pointer that presses, read from the press itself, for a `pointercancel` of that pointer
-async function watchPress(target: Locator) {
-  await target.evaluate((el) => {
-    el.addEventListener("pointerdown", (event) => {
-      (window as unknown as { __pid: number }).__pid = (
-        event as PointerEvent
-      ).pointerId;
-    });
-  });
-}
-async function cancelPointer(page: Page, target: Locator) {
-  const id = await page.evaluate(
-    () => (window as unknown as { __pid?: number }).__pid,
-  );
-  expect(id, "could not check: no pointerdown was seen").toBeDefined();
-  await target.evaluate((el, pointerId) => {
-    el.dispatchEvent(
-      new PointerEvent("pointercancel", { pointerId, bubbles: true }),
-    );
-  }, id);
-}
-
 async function between(
   page: Page,
   mid: Mid | undefined,
@@ -749,21 +729,7 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     }
     if (testInfo.project.name !== "chromium") return;
     const from = await centreOf(separator(page, "Name"));
-    const cdp = await context.newCDPSession(page);
-    const at = (x: number) => [{ x, y: from.y }];
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: at(from.x),
-    });
-    for (let step = 1; step <= 6; step += 1)
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: at(from.x + step * 10),
-      });
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchEnd",
-      touchPoints: [],
-    });
+    await touchDrag(page, context, from, { x: from.x + 60, y: from.y });
     await expectEmitted(page, [nameState(260)]);
   });
 });

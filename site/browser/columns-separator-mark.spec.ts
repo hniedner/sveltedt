@@ -2,7 +2,7 @@
 // whose `border-inline-end-color` is the mark's colour; muted until its header cell is under the pointer (on a device
 // that can hover) or it has focus. "Full" is the header cell's `color`, "muted" the controls' muted colour of SORT-29.
 import { expect, test, type Page } from "@playwright/test";
-import { headerOf, set } from "./columns-page.ts";
+import { headerOf, set, separator } from "./columns-page.ts";
 import {
   computed,
   contrast,
@@ -12,9 +12,6 @@ import {
   setMutedAndBorder,
 } from "./colours.ts";
 import { canHover, settled, tabKey } from "./reads.ts";
-
-const separator = (page: Page, label: string) =>
-  page.getByRole("separator", { name: `${label} width`, exact: true });
 
 // The page with its separators and the pointer outside the table
 async function start(page: Page) {

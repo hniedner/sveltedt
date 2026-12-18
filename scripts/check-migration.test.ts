@@ -187,6 +187,11 @@ interface Row {
 }
 
 const DOC07: Row[] = [
+  {
+    row: "an entry listed twice under one kind of the snapshot",
+    edit: (p) => p.entries.Features.push("info"),
+    want: [["`info`", "listed 2 times"]],
+  },
   { row: "none", edit: () => {}, want: [] },
   {
     row: "an option's answer row removed",
@@ -465,7 +470,25 @@ const DOC08: Row[] = [
       p.departures.push("DEP-1");
       p.depAnswers.push("DEP-1");
     },
-    want: [["DEP-1 ", "no departure"]],
+    want: [
+      ["DEP-1 ", "no departure"],
+      ['row "DEP-1"', "no departure id"],
+    ],
+  },
+  {
+    row: "a departure row DEP-100, given nowhere in the guide",
+    edit: (p) => p.departures.push("DEP-100"),
+    want: [["DEP-100", "neither"]],
+  },
+  {
+    row: "a departure row whose first cell is DEP-5, given nowhere",
+    edit: (p) => p.departures.push("DEP-5"),
+    want: [['row "DEP-5"', "no departure id"]],
+  },
+  {
+    row: "DEP-01 on two rows of the departure list",
+    edit: (p) => p.departures.push("DEP-01"),
+    want: [["DEP-01", "listed 2 times"]],
   },
   {
     row: "the departure list's first cells padded with extra spaces, all given",

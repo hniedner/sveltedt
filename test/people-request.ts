@@ -1,9 +1,9 @@
 // P ("The people route"): the request the connection helper builds for the six people
 // columns, each mapped as `{ data, name, id }` with its column's name, the query `{ limit: 10 }` and draw 1, as the
-// pairs it sends. The helper's request builder is not in the package's exports (only `createConnection` is), so P is
-// written out as `buildRequest` and `toParams` of src/lib/connection/request.ts produce it: draw, start, length,
-// search, then for each column data, name, searchable, orderable and its empty search, and no order entry.
-const COLUMNS = ["name", "position", "office", "age", "start", "salary"];
+// pairs it sends. P is written out, as an oracle of its own: draw, start, length, search, then for each column data,
+// name, searchable, orderable and its empty search, and no order entry; people.test.ts checks that it equals what
+// `createConnectionRequest` of the package gives.
+export const COLUMNS = ["name", "position", "office", "age", "start", "salary"];
 
 export const P: readonly (readonly [string, string])[] = [
   ["draw", "1"],

@@ -173,7 +173,8 @@ describe("CONN-37", () => {
 const ANSWERS = "../../../test/fixtures/datatables-backend-answers.json";
 const PINNED_SHA256 =
   "bbf66c48e87fe958786f52cf5755a03a0e133ef218f690a488e34b762055537b";
-// PRD-E2's user-error codes, in the order of CONN-38's example table
+// datatables-backend's user-error codes (its own PRD-E2, not this repository's), in the order of CONN-38's example
+// table
 const CODES = [
   "invalid_filter",
   "invalid_character",
@@ -195,7 +196,12 @@ const sha256 = (path: string): string =>
 
 interface Reply {
   status: number;
-  body: { data?: unknown; recordsFiltered?: number; recordsTotal?: number };
+  body: {
+    data?: unknown;
+    recordsFiltered?: number;
+    recordsTotal?: number;
+    error?: unknown;
+  };
 }
 interface AnswerSet {
   requests: { sha256: string };

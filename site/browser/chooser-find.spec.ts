@@ -11,7 +11,8 @@ import {
   more,
   pressMore,
   set,
-  settled,
+  emittedAfterFrame,
+  announcements,
 } from "./columns-page.ts";
 import { axeClean } from "./reads.ts";
 
@@ -26,9 +27,6 @@ const farCode = (page: Page) =>
     name: "Move to start Code",
     exact: true,
   });
-// The table's announcement region (A11Y-14), not the chooser's own status element
-const announcements = (page: Page) =>
-  page.locator('[role="status"]:not([popover] *)');
 
 // `findable`: the row types in the field, so its absence is the failure, not a wait for it
 async function open(
@@ -218,7 +216,7 @@ test.describe("COL-45, typing in the find field narrows the entries shown and em
     ).not.toHaveAttribute("aria-disabled", /.*/);
     await button.click();
     await expect.poll(() => emitted(page)).toHaveLength(1);
-    const [next] = (await settled(page)) as { order: string[] }[];
+    const [next] = (await emittedAfterFrame(page)) as { order: string[] }[];
     expect(next.order.slice(0, 5)).toEqual([
       "name",
       "code",

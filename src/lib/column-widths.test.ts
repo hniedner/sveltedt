@@ -16,7 +16,7 @@ const errors = useConsoleErrors({ faultsOnly: true });
 // The column statements' examples: Name, Code and Date, over one row. The separators' statements are real-browser
 // ones for their Tab order, box and drawing (site/browser/columns-widths.spec.ts); these rows are the ones COL-21 and
 // COL-22 give at the component layer: the separator's name and values, and what each key emits. COL-21's "no Narrower
-// or Wider in the chooser" half comes with the chooser's buttons (COL-32), in a later issue.
+// or Wider in the chooser" half is run by column-chooser.test.ts, with the chooser's buttons (COL-32).
 interface Item {
   id: string;
   name: string;

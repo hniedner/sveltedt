@@ -18,12 +18,12 @@ import {
   lineButton,
   more,
   set,
-  settled,
+  emittedAfterFrame,
 } from "./columns-page.ts";
 import { channels, computed, STRIPE } from "./colours.ts";
 import { open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
-import { canHover, openBy, settled as frames } from "./reads.ts";
+import { canHover, openBy, settled } from "./reads.ts";
 
 const VIEW = { width: 1280, height: 800 };
 const STICKY = "?stickyHeader&cols=30&stickyCols=name,code";
@@ -449,7 +449,7 @@ async function expectCovered(
     })
     .toBeGreaterThan(0);
   // No offender: read once, two frames after the last precondition was seen
-  await frames(page);
+  await settled(page);
   await expect(
     readOnce(async () => (await underCode(page, extent)).offenders),
   ).resolves.toEqual([]);
@@ -543,7 +543,7 @@ test.describe("STK-17, a sticky column's cells paint over the cells that scroll 
       })
       .toBeGreaterThan(0);
     // No offender: read once, two frames after the last precondition was seen
-    await frames(page);
+    await settled(page);
     await expect(
       readOnce(async () => (await under()).offenders),
     ).resolves.toEqual([]);
@@ -848,7 +848,7 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
       .toEqual({ date: "sdt-dragged", column: undefined });
     await expect(page.locator(".sdt-drop-line")).toHaveCount(0);
     // No mark on Name: read once, two frames after the line was seen gone
-    await frames(page);
+    await settled(page);
     await expect(
       readOnce(async () => (await marks(page)).Name),
     ).resolves.toBeUndefined();
@@ -893,7 +893,7 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
     await openBy(columnsButton(page));
     await move(page, "Move later Date").click();
     await expect.poll(() => emitted(page)).toHaveLength(1);
-    const calls = await settled(page);
+    const calls = await emittedAfterFrame(page);
     expect(calls).toHaveLength(1);
     expect((calls[0] as { order: string[] }).order.slice(0, 4)).toEqual([
       "name",
@@ -924,7 +924,7 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
       await openBy(columnsButton(page));
       await (await lineButton(page, press)).click();
       await expect.poll(() => emitted(page)).toHaveLength(1);
-      const calls = await settled(page);
+      const calls = await emittedAfterFrame(page);
       expect(calls).toHaveLength(1);
       const { order } = calls[0] as { order: string[] };
       expect(order.slice(0, starts.length)).toEqual(starts);

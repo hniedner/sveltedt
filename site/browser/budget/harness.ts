@@ -6,6 +6,17 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const RUNS = 30;
+// The reference page's rows, the table's first part and the parts after it (ROWS-02, ROWS-03)
+export const ROWS = 1000;
+export const FIRST = 100;
+export const PART = 250;
+
+// Waits until the table has drawn all its rows
+export const allDrawn = (page: Page): Promise<unknown> =>
+  page.waitForFunction(
+    (rows) => document.querySelectorAll("tbody tr").length === rows,
+    ROWS,
+  );
 
 // The same pause before every run: two frames and 100 ms, so the run does not start in the wake of the last one
 export const idle = (page: Page): Promise<void> =>

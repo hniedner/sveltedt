@@ -8,15 +8,19 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   beginDrag,
   calls,
+  cancelPointer,
   centreOf,
+  exactHeaderOf,
   gripOf,
   headerOf,
   set,
+  watchPress,
 } from "./columns-page.ts";
 import { BORDER, computed, EDGE, MUTED } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
-import { settled as frames } from "./reads.ts";
+import { settled } from "./reads.ts";
+import { alike } from "./forced-checks.ts";
 
 const SOURCE = "sdt-dragged";
 const END = "sdt-drop-end";
@@ -152,7 +156,7 @@ async function expectDrawn(
   const shown = await page.screenshot({ clip: box, animations: "disabled" });
   await dropLine(page).evaluate((el) => el.remove());
   const without = await page.screenshot({ clip: box, animations: "disabled" });
-  expect(shown.equals(without), "the line is not drawn").toBe(false);
+  expect(alike(shown, without), "the line is not drawn").toBe(false);
 }
 
 // @spec("COL-39")
@@ -233,7 +237,7 @@ test.describe("COL-39, a drag shows the dragged column and where a release would
     page,
   }) => {
     await start(page, "?many");
-    const extra = page.getByRole("columnheader", { name: /^Extra 2(?!\d)/ });
+    const extra = exactHeaderOf(page, "Extra 2");
     const drag = await beginDrag(page, gripOf(page, "Name"));
     const point = await centreOf(extra);
     await expect
@@ -304,7 +308,7 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
     await start(page);
     const drag = await dragWithLine(page);
     await drag.release();
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => marks(page))).resolves.toEqual({});
     await expect(dropLine(page)).toHaveCount(0);
     const list = await listOf(page);
@@ -322,7 +326,7 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
       y: table.y + table.height + 40,
     });
     await drag.release();
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => marks(page))).resolves.toEqual({});
     await expect(dropLine(page)).toHaveCount(0);
   });
@@ -334,20 +338,14 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
     await expect.poll(() => marks(page)).toEqual({});
     await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => marks(page))).resolves.toEqual({});
   });
 
   test("a cancelled pointer: none", async ({ page }) => {
     await start(page);
     const grip = gripOf(page, "Name");
-    await grip.evaluate((el) => {
-      el.addEventListener("pointerdown", (event) => {
-        (window as unknown as { __pid: number }).__pid = (
-          event as PointerEvent
-        ).pointerId;
-      });
-    });
+    await watchPress(grip);
     const drag = await beginDrag(page, grip);
     await drag.moveTo(await centreOf(headerOf(page, "Date")));
     await expect
@@ -358,19 +356,11 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
     await expect(dropLine(page), "could not check: no drop line").toHaveCount(
       1,
     );
-    const pointerId = await page.evaluate(
-      () => (window as unknown as { __pid?: number }).__pid,
-    );
-    expect(pointerId, "could not check: no pointerdown was seen").toBeDefined();
-    await grip.evaluate((el, id) => {
-      el.dispatchEvent(
-        new PointerEvent("pointercancel", { pointerId: id, bubbles: true }),
-      );
-    }, pointerId);
+    await cancelPointer(page, grip);
     await expect.poll(() => marks(page)).toEqual({});
     await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => marks(page))).resolves.toEqual({});
   });
 
@@ -384,7 +374,7 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
     await expect.poll(() => marks(page)).toEqual({});
     await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => marks(page))).resolves.toEqual({});
   });
 });
@@ -455,15 +445,9 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
           document.documentElement.dir = "rtl";
         });
       const drag = await beginDrag(page, gripOf(page, "Name"));
-      const point = await centreOf(
-        page.getByRole("columnheader", { name: /^Extra 2(?!\d)/ }),
-      );
+      const point = await centreOf(exactHeaderOf(page, "Extra 2"));
       await drag.moveTo(point);
-      await expectLine(
-        page,
-        page.getByRole("columnheader", { name: /^Extra 2(?!\d)/ }),
-        side,
-      );
+      await expectLine(page, exactHeaderOf(page, "Extra 2"), side);
       await page.getByRole("region").evaluate(
         (el, by) => {
           el.scrollLeft += by;
@@ -478,11 +462,7 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
         );
       await expect.poll(under).not.toBe("Extra 2");
       const now = await under();
-      await expectLine(
-        page,
-        page.getByRole("columnheader", { name: new RegExp(`^${now}(?!\\d)`) }),
-        side,
-      );
+      await expectLine(page, exactHeaderOf(page, now), side);
     });
 
   test("the last column as the target: the line lies inside the table, so the region's scroll size does not grow", async ({
@@ -505,7 +485,7 @@ test.describe("COL-39, the drop line: one line along the landing edge at the tab
     await drag.moveTo(await centreOf(headerOf(page, "Date")));
     await expectLine(page, headerOf(page, "Date"), "right");
     // No growth: read once, two frames after the line was seen
-    await frames(page);
+    await settled(page);
     await expect(readOnce(size)).resolves.toEqual(before);
   });
 

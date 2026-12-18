@@ -71,6 +71,10 @@ describe("NEW-02: every entry links to a page of the build", () => {
       planted("Other host", ["//example.com/sort.html"]),
       ['"Other host" links //example.com/sort.html, no page'],
     ],
+    [
+      planted("Backslash host", ["/\\example.com/sort.html"]),
+      ['"Backslash host" links /\\example.com/sort.html, no page'],
+    ],
     [planted("Root", ["/?tokens=dark"]), []],
   ])("a planted entry %#: its finding", (feature, findings) => {
     expect(dangling([feature], built)).toEqual(findings);

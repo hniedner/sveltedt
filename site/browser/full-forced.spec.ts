@@ -31,6 +31,7 @@ import {
 } from "./forced.ts";
 import { tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
+import { alike } from "./forced-checks.ts";
 
 const DIALOGS = ["Filter Name", "Filter Code", "Columns"] as const;
 const NONE = { failures: [], missed: [] };
@@ -353,12 +354,12 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
         await press("desc");
         const desc = await shot(page, clip);
         const brokenDesc = await marked(clip, "3px");
-        expect(asc.equals(desc), "ascending and descending look the same").toBe(
+        expect(alike(asc, desc), "ascending and descending look the same").toBe(
           false,
         );
         if (forced)
           expect(
-            brokenAsc.equals(brokenDesc),
+            alike(brokenAsc, brokenDesc),
             "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
           ).toBe(true);
         // In the page's own colours the shadow is painted: the break with it differs from the break without, so the
@@ -369,7 +370,7 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
             [brokenDesc, await marked(clip, null)],
           ])
             expect(
-              broken.equals(bare),
+              alike(broken, bare),
               "could not check: the planted break's shadow is not inside the shots",
             ).toBe(false);
         await step();

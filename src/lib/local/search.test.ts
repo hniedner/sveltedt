@@ -665,19 +665,19 @@ describe("LOCAL-58", () => {
     expect(idsOf(search("12.50"), T, columns)).toEqual(["a"]);
     expect(idsOf(search("25"), T, columns)).toEqual([]);
   });
-  // The first half passes today. Planted breaks: `searchable: false` ignored with a table value (search finds a); a text
-  // filter on the mapped column reading no shown text (the filter finds none today)
+  // Planted breaks: `searchable: false` ignored with a table value (search finds a); a text filter on the mapped column
+  // reading no shown text (the filter finds none)
   it("a mapped searchable: false column is out of the search but its text filter reads the shown text", () => {
     const columns = { ...map, amount: { searchable: false } };
     expect(idsOf(search("12.50"), T, columns)).toEqual([]);
     expect(idsOf(filter("amount", "12.50"), T, columns)).toEqual(["a"]);
   });
-  // Passes today. Planted break: a column without a `value` searched by some invented text, or skipped
+  // Planted break: a column without a `value` searched by some invented text, or skipped
   it("a table column without a value is searched as LOCAL-24 reads the property", () => {
     const t: readonly LocalTableColumn<Shop>[] = [{ id: "amount" }, T[1]];
     expect(idsOf(search("12.5"), t)).toEqual(["a"]);
     expect(idsOf(search("12.50"), t)).toEqual([]);
-    // The other column's value is read in the same query: this half is red until `tableColumns` is read
+    // The other column's value is read in the same query: a query that ignores `tableColumns` finds none
     expect(idsOf(search("progress"), t)).toEqual(["a"]);
   });
   it("reads only the id and value of a table column: a `cell` and a `label` change nothing, and a DataTableColumn fits the type", () => {
@@ -740,8 +740,8 @@ describe("LOCAL-59", () => {
     return { run, idsOf, reads: () => n };
   }
 
-  // Red until `tableColumns` is read. Planted break: reading the row's property `status` for the column (reads > 0 and
-  // the text would be 'in_progress')
+  // A query that ignores `tableColumns` finds none. Planted break: reading the row's property `status` for the column
+  // (reads > 0 and the text would be 'in_progress')
   it.each([["progress", ["a"]]])(
     "the search %j finds the table column's text: %j",
     (t, rows) => {

@@ -2,7 +2,7 @@
 // the table the README shows, the staff in the order of their names under the light example token set.
 import { expect, test, type Page } from "@playwright/test";
 import { open } from "./csp.ts";
-import { axeClean } from "./reads.ts";
+import { axeClean, settled } from "./reads.ts";
 
 const FIRST_PAGE = [
   "Aiko Ashford",
@@ -53,6 +53,7 @@ test("EXPAGE-01: the example page shows the first 10 staff by name, under the li
       getComputedStyle(root).getPropertyValue("--sdt-surface").trim(),
     );
   expect(surface).toBe("#fff");
+  await settled(page);
   expect(requests).toEqual([]);
 });
 

@@ -56,9 +56,9 @@ installs the consumer apps' packages from the npm registry or a warm pnpm store.
   need; `playwright.config.ts` serves that copy for `consumer.spec.ts`. The consumer pins `svelte` at the peer floor,
   the lowest version `package.json`'s `peerDependencies.svelte` accepts (CON-16); a raised floor moves the pin in the
   three apps' `package.json` (`consumer.sh` finds one left behind) and their lockfile with it.
-- `pnpm run api`: TypeDoc rewrites `docs/api/`; `gate:push` and CI's static job then fail when it differs from the
-  committed files (`git status --porcelain docs/api`). After changing the public API or its descriptions, commit
-  `docs/api/`.
+- `pnpm run api`: TypeDoc rewrites `docs/api/`, the API report (PRD-K1); `gate:push` and CI's static job then fail
+  when it differs from the committed files (`git status --porcelain docs/api`). After changing the public API or its
+  descriptions, commit `docs/api/`.
 - `pnpm run test:browser`: Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site. A
   failed test keeps its trace in `test-results/`, beside the consumer's development servers' logs; never attach a
   local trace or log to an issue (they can hold local paths). On macOS, Playwright's Firefox has rarely failed to
@@ -103,6 +103,8 @@ notes come from changesets (below).
 - **Synthetic data only.** No real data, names or hosts in code, tests or fixtures (method section 9): emails and
   URLs on reserved domains such as example.com, IPs from the documentation or loopback ranges, row ids such as "r01"
   or "row_1", no absolute user path. Review reads them.
+- **Licence** (PRD-L1): the package is MIT (`LICENSE`, `package.json`'s `license`); third-party code that ships keeps
+  its notice in `NOTICE`.
 - **Pull requests** merge with a merge commit after review against the method. Nothing merges automatically.
 
 ## How a release is made
@@ -139,7 +141,7 @@ changeset out of `CHANGELOG.md`).
 
   ```sh
   d=$(mktemp -d)
-  gh run download <id> -p 'browser-results-*-<a>' -p 'webkit-macos-results-<a>' -D "$d"
+  gh run download <id> -p 'browser-results-*-<a>' -p 'webkit-macos-results-*-<a>' -D "$d"
   find "$d" -name 'axe-incomplete-*.json' -not -path '*/repeat/*' -exec jq -r '.[] | .id as $rule | .nodes[] |
     [$rule, (.target | tostring), ([(.any, .all, .none)[]? | .data.messageKey? // empty] | join(","))] | @tsv' {} + |
     sort | uniq -c
@@ -210,12 +212,12 @@ wait) is PRD-S7's.
 
 - A pull request can change its own gate: the workflow and the scripts it runs come from the pull request. Review
   and code ownership cover it; a check that the gate job runs the gate unchanged is planned.
-- Inline suppressions: `pnpm run suppressions` refuses `svelte-ignore`, `@ts-expect-error`, `@ts-nocheck`,
-  `jscpd:ignore`, `prettier-ignore` and the coverage hints the V8 provider reads in code files; typescript-eslint's
-  `ban-ts-comment` refuses `@ts-ignore`; ESLint ignores its inline configuration. The secret scan ignores gitleaks allow
-  comments and refuses a `.gitleaksignore`. A zizmor ignore comment for `unpinned-uses`, `excessive-permissions` or
-  `dependabot-cooldown` is refused, and so is a tracked file that `.gitignore` hides, which zizmor skips; another zizmor
-  ignore and a change to `.github/zizmor.yml` are covered by review.
+- Inline suppressions: `pnpm run suppressions` (`scripts/suppressions.sh`) refuses `svelte-ignore`,
+  `@ts-expect-error`, `@ts-nocheck`, `jscpd:ignore`, `prettier-ignore` and the coverage hints the V8 provider reads in
+  code files, Prettier's ignore comment in Markdown, HTML and YAML, every inline zizmor ignore comment, and a tracked
+  file that `.gitignore` hides, which zizmor skips; it also fails when git cannot run. typescript-eslint's
+  `ban-ts-comment` refuses `@ts-ignore`; ESLint ignores its inline configuration. The secret scan ignores gitleaks
+  allow comments and refuses a `.gitleaksignore`. A change to `.github/zizmor.yml` is covered by review.
 
 - CodeQL merge protection does not apply to Dependabot pull requests analysed by CodeQL default setup.
 - CodeQL default setup does not scan pull requests from forks.

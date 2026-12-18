@@ -2,15 +2,8 @@
 // of every body cell with the selected and sorted-column surfaces added, on the full page (site/src/full.ts, which
 // takes `orderColumn` from its URL). The token values are read from the example token set, as full.spec.ts reads them.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { sets } from "./tokens.ts";
+import { setValue as value } from "./tokens.ts";
 import { channels, computed, contrast, STRIPE } from "./colours.ts";
-
-const value = (name: string, set: "light" | "dark" = "light"): string => {
-  const found = sets[set].get(name);
-  if (found === undefined)
-    throw new Error(`could not check: ${name} not in the ${set} set`);
-  return found;
-};
 
 // The no-token fallbacks (PROVISIONAL percentages of CanvasText in Canvas for ranks 1, 2 and 3 or later; one place to
 // change them)

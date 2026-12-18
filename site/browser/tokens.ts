@@ -22,6 +22,38 @@ function tokenTable(guide: string): string[] | string {
   return rows.slice(2);
 }
 
+export interface TokenPair {
+  foregroundRole: string;
+  foreground: string;
+  backgroundRole: string;
+  background: string;
+  ratio: number;
+}
+
+// The rows of the table under "## Token pairs": the five cells of each, a token's backticks dropped
+export function pairTable(text: string): TokenPair[] {
+  const lines = text.split("\n");
+  const start = lines.findIndex((l) => l.trimEnd() === "## Token pairs");
+  const end = lines.findIndex((l, i) => i > start && l.startsWith("#"));
+  return lines
+    .slice(start + 1, end < 0 ? undefined : end)
+    .filter((l) => l.startsWith("|"))
+    .slice(2)
+    .map((l) => {
+      const [foregroundRole, foreground, backgroundRole, background, ratio] = l
+        .split("|")
+        .slice(1, 6)
+        .map((cell) => cell.trim().replace(/`/g, ""));
+      return {
+        foregroundRole,
+        foreground,
+        backgroundRole,
+        background,
+        ratio: Number(ratio),
+      };
+    });
+}
+
 export const names = tokenTable(
   readFileSync(join(ROOT, "docs/styling.md"), "utf8"),
 );
@@ -30,6 +62,16 @@ export const names = tokenTable(
 export const sets = {
   light: new Map<string, string>(),
   dark: new Map<string, string>(),
+};
+// A token's value in the example set (the light one unless named)
+export const setValue = (
+  name: string,
+  set: "light" | "dark" = "light",
+): string => {
+  const found = sets[set].get(name);
+  if (found === undefined)
+    throw new Error(`could not check: ${name} not in the ${set} set`);
+  return found;
 };
 for (const rule of postcss.parse(
   readFileSync(join(ROOT, "site/src/example-tokens.css"), "utf8"),

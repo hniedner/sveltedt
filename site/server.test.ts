@@ -227,6 +227,24 @@ const FIXED = "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08"
 const rowsOf = (ids: string[]) =>
   ids.map((id) => ({ id, name: `Order ${id.slice(1)}` }));
 
+// The routes read their request from the query string, whatever the method: a POST answers as the GET does
+describe("the data routes answer a POST as a GET", () => {
+  let server: Server;
+  beforeAll(async () => {
+    server = (await serve({ "index.html": INDEX })).server;
+  });
+
+  it.each([
+    ["orders", route({ start: "10" })],
+    ["people", `/api/people?${peopleQuery({ length: "5" }).toString()}`],
+  ])("%s: the same status, type and body", async (_, path) => {
+    const read = await get(server, path);
+    const post = await get(server, path, "POST");
+    expect(read.status).toBe(200);
+    expect(post).toEqual(read);
+  });
+});
+
 // @spec("API-01")
 describe("API-01", () => {
   let server: Server;

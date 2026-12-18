@@ -18,7 +18,7 @@ import {
   setMutedAndBorder,
 } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
-import { canHover, settled as frames, tabKey } from "./reads.ts";
+import { canHover, settled, tabKey } from "./reads.ts";
 
 const SEVEN = [
   "Move earlier",
@@ -342,7 +342,7 @@ test.describe("COL-43, the chooser's buttons show a glyph and no words, in a 24 
     // Move earlier Code's GrayText shows the forced colours applied; the rest is read once, two frames later, so a
     // late change would be there too (a poll would pass at its first read)
     const later = await lineButton(page, "Move later Code");
-    await frames(page);
+    await settled(page);
     await expect(
       readOnce(async () => (await styleOf(later)).color),
     ).resolves.not.toBe(grey);
