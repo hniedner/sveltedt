@@ -569,6 +569,68 @@ test("CON-48: the production local page shows the server's first page of the pac
   });
 });
 
+test.describe("PRD-D4: the production later page, the local-rows guide's rows that arrive later", () => {
+  const ORDERS = `${PROD}/orders.json`;
+  const rows = (page: Page) =>
+    page
+      .getByRole("table", { name: "Orders" })
+      .locator("tbody")
+      .getByRole("row");
+  const pager = (page: Page) =>
+    page.getByRole("navigation", { name: "Orders pages" });
+
+  test("while the route is held the table is loading with no pager; its answer shows the first page and the pager", async ({
+    page,
+  }) => {
+    const held: Route[] = [];
+    await page.route(ORDERS, (route) => {
+      held.push(route);
+    });
+    await page.goto(`${PROD}/later`);
+    await hydrated(page);
+    await expect.poll(() => held.length).toBe(1);
+    await expect(page.getByRole("table", { name: "Orders" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    await expect(page.getByText("Loading data…")).toBeVisible();
+    await expect(pager(page)).toHaveCount(0);
+    await held[0]?.continue();
+    await expect(rows(page)).toHaveText([
+      "Order 07",
+      "Order 03",
+      "Order 15",
+      "Order 01",
+      "Order 20",
+    ]);
+    await expect(pager(page)).toContainText("Showing 1 to 5 of 20 rows");
+  });
+
+  test("a route that answers HTTP 500: the failed state with no pager, and the page logs the status", async ({
+    page,
+  }) => {
+    // The message of each Error the page logs: Firefox's text of a logged Error does not hold its message
+    const logged: Promise<string>[] = [];
+    page.on("console", (message) => {
+      const [first] = message.args();
+      if (message.type() === "error" && first)
+        logged.push(
+          first.evaluate((value) =>
+            value instanceof Error ? value.message : "",
+          ),
+        );
+    });
+    await page.route(ORDERS, (route) => route.fulfill({ status: 500 }));
+    await page.goto(`${PROD}/later`);
+    await hydrated(page);
+    await expect(page.getByText("The data could not be loaded.")).toBeVisible();
+    await expect(pager(page)).toHaveCount(0);
+    await expect
+      .poll(async () => (await Promise.all(logged)).filter(Boolean))
+      .toEqual(["The route answered 500."]);
+  });
+});
+
 // @spec("CON-51")
 test("CON-51: the production first-page page shows the server load's first page, hydrates the same row elements without a request, and sends draw=2 on Page 2", async ({
   page,
@@ -1838,6 +1900,7 @@ const APPS = [
       "/connection",
       "/first-page",
       "/local",
+      "/later",
       "/slow",
       "/status",
       "/status?busy",

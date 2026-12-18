@@ -20,11 +20,11 @@
   // "Help", a span "Hint", a label "Size" around a select and an input "Note" (THEME-60); ?size, without
   // ?snippets, an actions snippet holding only a PageSize (sizes 10, 25 and 50), as the docs place it (THEME-60);
   // ?wide, 12 columns whose labels are 30 characters long (THEME-59); ?mark, the class app-mark on r1's row and on
-  // r2's Name cell, through rowClass and cellClass (THEME-11); ?resizable, the columns resizable (COL-21), Code 200 px
-  // wide, each next column state applied (THEME-58); ?chooser, the columns Id, Name and Code, all sortable and
-  // resizable, each next column state applied, so the chooser opens (THEME-16); ?placeholder, the message
-  // `searchPlaceholder` "Name or id", for the search field of ?controls (THEME-66); ?compact, the `density` `'compact'`
-  // (COL-13)
+  // r2's Name cell, through rowClass and cellClass (THEME-11); ?token, likewise the class app-token (PRD-D9);
+  // ?resizable, the columns resizable (COL-21), Code 200 px wide, each next column state applied (THEME-58); ?chooser,
+  // the columns Id, Name and Code, all sortable and resizable, each next column state applied, so the chooser opens
+  // (THEME-16); ?placeholder, the message `searchPlaceholder` "Name or id", for the search field of ?controls
+  // (THEME-66); ?compact, the `density` `'compact'` (COL-13)
   interface Item {
     id: string;
     name: string;
@@ -85,11 +85,15 @@
       ? "loading"
       : "ready";
   const getRowId = ({ row }: { row: Item }): string => row.id;
-  const mark = params.has("mark");
+  const hook = params.has("mark")
+    ? "app-mark"
+    : params.has("token")
+      ? "app-token"
+      : undefined;
   const rowClass = ({ row }: { row: Item }) =>
-    mark && row.id === "r1" ? "app-mark" : undefined;
+    row.id === "r1" ? hook : undefined;
   const cellClass = ({ row, column }: { row: Item; column: { id: string } }) =>
-    mark && row.id === "r2" && column.id === "name" ? "app-mark" : undefined;
+    row.id === "r2" && column.id === "name" ? hook : undefined;
   const align = params.get("align");
   const GIVEN: Record<string, object> = {
     absent: {},

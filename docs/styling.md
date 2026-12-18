@@ -63,6 +63,19 @@ components layer, so a table inside `<div class="prose">` takes the plugin's cel
 stylesheet's. To keep the table's own look inside prose content, put it in a `not-prose` block:
 `<div class="prose"> ... <div class="not-prose"><DataTable ... /></div> </div>`.
 
+Tailwind writes a rule only for a class name it finds, whole, in a file its build scans. A utility you give the table
+as a hook class (a column's `class` or `headerClass`, `rowClass` or `cellClass`) must be written out as a complete
+literal: `row.overdue ? "bg-amber-200" : undefined` gets its rule, while a name put together at run time, such as
+`` `bg-${tone}-100` ``, gets none, and the class does nothing. A name that is in no scanned file, such as one your data
+picks, is forced with `@source inline(...)` in your main CSS file: `@source inline("bg-lime-300");` (Tailwind's
+[detecting classes in source files](https://tailwindcss.com/docs/detecting-classes-in-source-files)).
+
+If your application's own CSS sits in cascade layers, import the stylesheet into a layer declared before yours (the
+Tailwind import above does this with the components layer): `@layer reset, sdt, app;` first, then
+`@import "@coding_doc/sveltedt/styles.css" layer(sdt);`. A rule in a later layer then wins over the stylesheet in any
+load order, a single class included, and so does an unlayered rule of yours. Imported without a layer, the stylesheet
+wins over every rule of yours that sits in a layer, whatever its selector.
+
 ## Tokens
 
 Set a token on any ancestor of the table and the pager (or on `:root`) to change what it paints.
@@ -312,12 +325,27 @@ on that row (a selected row then shows its state by its box alone). It does not 
 Make it opaque (a translucent one will show what lies under a sticky cell), and set the text colour with it if it
 needs one. With Tailwind, import the stylesheet in the components layer (see "Import"), so the utility wins.
 
+A hook class can set tokens instead of properties, and that is the safe route: the stylesheet sets no token, so a
+token rule wins in any load order. A token set by a row class reaches the row and its cells (the surface, the stripe,
+the text and the cell padding among them). One set by a cell class reaches only what the stylesheet reads on the cell
+itself, such as the cell padding: the surface and text tokens are read on the row, so a cell class that sets them
+changes nothing; set the cell's `background-color` and `color` instead.
+
 Return class names your application picks, as above, not values taken from the data: a value such as a status text
 lands as classes and can name any class on the page.
 
 A hook must only read the row and state, never change them, and it runs where the table renders, on the server too.
 One that is not a function, throws or returns anything else (a number, `false`) shows the invalid-input alert and logs
 `classInvalid`.
+
+## Properties set inline
+
+The table sets a few properties on its elements through the CSSOM, which a strict content-security policy allows, and
+keeps them in step with its props: a sticky column's cells' `inset-inline-start` (their offset), the sticky header's
+`top` (`stickyTop`), and, while the columns are resizable, the `width` of the header cells and the table
+(`columnState.widths`, and 40 px for the box and details columns). Such a value beats every rule of a class or an
+element; only `!important` overrides it, and the table then no longer follows its props there. Change these through the
+props, and restyle a hook class through tokens.
 
 ## Layout
 

@@ -154,6 +154,10 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   filter, `search`, `searchDelay` or `maxLength` prop gets the alert. Every filter change, a badge press and "Clear
   column filters" included, calls `onfilters` once with the whole next `filters` record: the other entries as given,
   and no key for a column whose next state applies nothing (proved by component tests and in the three engines);
+- state of its own, held only while it is mounted: besides its props, the table keeps only search and filter text
+  not yet sent and its pause, an open filter dialog or column chooser, a categorical selection not yet answered, and
+  the rows drawn so far while a long page is added in parts; all of it is dropped when the table unmounts, so the next
+  mount starts from its props alone;
 - the columns, driven by the application's `columnState` (`hidden`, `order`, `widths`), which it keeps and stores: with
   `oncolumnstate`, the button "Columns" opens the column chooser, a dialog with a checkbox per column (the last shown
   column cannot be hidden) and, on each entry's line, icon buttons named "Move earlier", "Move later" and "More
@@ -351,4 +355,9 @@ stands for Chrome. Edge is not run on its own: it shares Chrome's engine. Real S
 cannot drive it, so WebKit stands for it. The floor versions themselves are covered only by static checks, not by a test
 run in them: one flags some JavaScript APIs above them (eslint-plugin-compat); the other flags CSS nesting in the
 stylesheet, and CSS features newer than Baseline 2022 (the `use-baseline` rule of `@eslint/css`) except inside an
-`@supports` block that tests them. A feature the rule's data does not list is not seen.
+`@supports` block that tests them. It reads only a declaration's top-level value, so a feature inside `calc()`, `min()`
+or a `var()` fallback is not seen, nor is a feature the rule's data does not list.
+
+The accessibility statement names the limits of its proof ([Known limits](accessibility.md#known-limits) and its
+2.1.1 row), among them three that this page does not: forced colours are not proved in WebKit, the row selection box's
+contrast was measured by hand, and the keyboard test makes the page-size choice by script.

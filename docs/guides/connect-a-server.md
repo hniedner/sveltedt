@@ -232,40 +232,17 @@ backend's source shows and no recording does is marked "not recorded".
   serve a categorical filter with a custom search on the server that reads the column's search value as the
   alternation the helper sends and matches its values.
 
-With `form: "json"`, `send` receives the request as an object and posts it as the body:
+With `form: "json"`, `send` receives the request as an object, of the type `ConnectionRequest` that
+`@coding_doc/sveltedt/connection` exports, in place of `URLSearchParams`. In the connection page quoted at the top, add
+`form: "json"` to `createConnection`'s options, give `request` that type, and post the object as the body in `send`,
+to a route that reads it from a JSON body:
 
 ```ts
-import { createConnection } from "@coding_doc/sveltedt/connection";
-import type { ConnectionRequest } from "@coding_doc/sveltedt/connection";
-import type { Order } from "../../lib/orders.ts";
-
-async function send({
-  request,
+const answer = await fetch("/connection/orders", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(request),
   signal,
-}: {
-  request: ConnectionRequest;
-  signal: AbortSignal;
-}): Promise<unknown> {
-  const answer = await fetch("/api/orders", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-    signal,
-  });
-  if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
-  return answer.json();
-}
-
-// The server's columns and the first query, as at the top of this page
-const connection = createConnection<Order>({
-  form: "json",
-  send,
-  columns: [
-    { data: "id", name: "id" },
-    { data: "name", name: "name", id: "name" },
-  ],
-  query: { limit: 5 },
-  onerror: (error) => console.error(error),
 });
 ```
 
