@@ -18,6 +18,7 @@ import { BORDER, computed, EDGE, MUTED } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
 import { settled } from "./reads.ts";
+import { alike } from "./forced-checks.ts";
 
 const SOURCE = "sdt-dragged";
 const END = "sdt-drop-end";
@@ -153,7 +154,7 @@ async function expectDrawn(
   const shown = await page.screenshot({ clip: box, animations: "disabled" });
   await dropLine(page).evaluate((el) => el.remove());
   const without = await page.screenshot({ clip: box, animations: "disabled" });
-  expect(shown.equals(without), "the line is not drawn").toBe(false);
+  expect(alike(shown, without), "the line is not drawn").toBe(false);
 }
 
 // @spec("COL-39")

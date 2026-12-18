@@ -29,6 +29,7 @@ import {
   tabKey,
   watchAdditions,
 } from "./reads.ts";
+import { alike } from "./forced-checks.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
 // A point below the chooser, over the page: the dialog opens under "Columns" and is shorter than the viewport
@@ -674,10 +675,10 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     const [end, start] = [found.y + found.height, found.y];
     const shown = [await shot(end), await shot(start)];
     await date.evaluate((el) => el.classList.remove("sdt-drop-end"));
-    await expect.poll(async () => shown[0].equals(await shot(end))).toBe(false);
+    await expect.poll(async () => alike(shown[0], await shot(end))).toBe(false);
     await settled(page);
     await expect(
-      readOnce(async () => shown[1].equals(await shot(start))),
+      readOnce(async () => alike(shown[1], await shot(start))),
     ).resolves.toBe(true);
     await page.keyboard.press("Escape");
     await drag.release();

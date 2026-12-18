@@ -1,8 +1,8 @@
 // The connection page against the site's own server, in each engine of playwright.config.ts:
 // the page loads its rows through the helper of `@coding_doc/sveltedt/connection`.
 import { expect, test, type Page } from "@playwright/test";
-import { listOf, open } from "./csp.ts";
-import { axeClean } from "./reads.ts";
+import { expectNoPolicyBreak, open } from "./csp.ts";
+import { axeClean, settled } from "./reads.ts";
 
 const FIRST_PAGE = [
   "Order 07",
@@ -47,6 +47,7 @@ test("CPAGE-01: the connection page shows the first page, loaded with one route 
   const requests = routeRequests(page);
   await open(page, "/connection.html");
   await expect(rowsOf(page)).toHaveText(FIRST_PAGE);
+  await settled(page);
   expect(requests).toHaveLength(1);
   const query = requests[0]?.searchParams;
   expect([
@@ -67,10 +68,12 @@ test("CPAGE-02: pressing a page of the pager loads that page with one more route
   const pager = page.getByRole("navigation", { name: "Orders pages" });
   await expect(pager).toContainText("Showing 1 to 10 of 20 rows");
   await expect(rowsOf(page)).toHaveText(FIRST_PAGE);
+  await settled(page);
   expect(requests).toHaveLength(1);
   await next.click();
   await expect(rowsOf(page)).toHaveText(SECOND_PAGE);
   await expect(pager).toContainText("Showing 11 to 20 of 20 rows");
+  await settled(page);
   expect(requests).toHaveLength(2);
   const query = requests[1]?.searchParams;
   expect([
@@ -86,8 +89,7 @@ test("CPAGE-03: the connection page raises no violation once its first page of r
 }) => {
   await open(page, "/connection.html");
   await expect(rowsOf(page)).toHaveCount(10);
-  const list = await listOf(page);
-  expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+  await expectNoPolicyBreak(page);
 });
 
 // @spec("CPAGE-04")
@@ -99,6 +101,7 @@ test("CPAGE-04: pressing the Order header loads the first page in that order wit
   await expect(rowsOf(page)).toHaveText(FIRST_PAGE);
   await page.getByRole("button", { name: "Page 2" }).click();
   await expect(rowsOf(page)).toHaveText(SECOND_PAGE);
+  await settled(page);
   expect(requests).toHaveLength(2);
   await page.getByRole("button", { name: "Order", exact: true }).click();
   const pager = page.getByRole("navigation", { name: "Orders pages" });
@@ -109,6 +112,7 @@ test("CPAGE-04: pressing the Order header loads the first page in that order wit
       (_, index) => `Order ${String(index + 1).padStart(2, "0")}`,
     ),
   );
+  await settled(page);
   expect(requests).toHaveLength(3);
   const query = requests[2]?.searchParams;
   expect([
@@ -130,6 +134,7 @@ test("CPAGE-05: choosing a size loads the page of that size that holds the first
   const size = page.getByRole("combobox", { name: "rows per page" });
   await size.selectOption("5");
   await expect(rowsOf(page)).toHaveCount(5);
+  await settled(page);
   expect(requests).toHaveLength(2);
   expect([
     requests[1]?.searchParams.get("start"),
@@ -137,6 +142,7 @@ test("CPAGE-05: choosing a size loads the page of that size that holds the first
   ]).toEqual(["0", "5"]);
   await page.getByRole("button", { name: "Page 4" }).click();
   await expect(rowsOf(page).first()).toHaveText("Order 19");
+  await settled(page);
   expect(requests).toHaveLength(3);
   expect([
     requests[2]?.searchParams.get("start"),
@@ -147,6 +153,7 @@ test("CPAGE-05: choosing a size loads the page of that size that holds the first
   await expect(
     page.getByRole("navigation", { name: "Orders pages" }),
   ).toContainText("Showing 11 to 20 of 20 rows");
+  await settled(page);
   expect(requests).toHaveLength(4);
   const query = requests[3]?.searchParams;
   expect([
@@ -172,12 +179,14 @@ test("CPAGE-06: with ?fail the page shows the failed state, and Try again loads 
   const retry = page.getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(0);
+  await settled(page);
   expect(requests).toHaveLength(0);
   expect(errors, "the page's onerror logs the rejection once").toHaveLength(1);
   const results = await axeClean(page, testInfo);
   expect(results.violations.map((v) => `${v.id} (${v.impact})`)).toEqual([]);
   await retry.click();
   await expect(rowsOf(page)).toHaveText(FIRST_PAGE);
+  await settled(page);
   expect(requests).toHaveLength(1);
   const query = requests[0]?.searchParams;
   expect([
