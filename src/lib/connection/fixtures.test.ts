@@ -316,7 +316,7 @@ interface BackendSet {
   reads: string;
   form?: "json";
   states?: { state: string }[];
-  departures?: Record<string, string>;
+  limits?: Record<string, string>;
   columns: ConnectionColumn[];
   exchanges: Exchange[];
 }
@@ -371,7 +371,7 @@ describe("PRD-W11", () => {
   });
 
   describe.each(sets)("%s", (_, set) => {
-    const { reads, states = [], departures = {}, columns, exchanges } = set;
+    const { reads, states = [], limits = {}, columns, exchanges } = set;
     it("holds PRD-W11's states, only the error state as an error answer", () => {
       expect(exchanges.map((e) => e.state)).toEqual([
         ...W11_STATES,
@@ -384,7 +384,7 @@ describe("PRD-W11", () => {
 
     // A backend that reads a column search's regex flag is asked a regular expression (the categorical filter's
     // anchored alternation, CONN-10) and must answer it as one: some rows match, not all, where a text match finds
-    // none; unless the set lists the state as a departure from the helper's statements
+    // none; unless the set lists the state among the backend's limits
     it.runIf(
       new RegExp(reads).test(
         set.form === "json"
@@ -399,7 +399,7 @@ describe("PRD-W11", () => {
       );
       expect(regex).not.toEqual([]);
       const found = regex
-        .filter((e) => !(e.state in departures))
+        .filter((e) => !(e.state in limits))
         .map(({ state, body }) => ({
           state,
           some: (body.recordsFiltered ?? 0) > 0,
@@ -408,11 +408,9 @@ describe("PRD-W11", () => {
       expect(found.filter((a) => !a.some || !a.notAll)).toEqual([]);
     });
 
-    it("lists departures only for states it holds", () => {
+    it("lists limits only for states it holds", () => {
       const held = exchanges.map((e) => e.state);
-      expect(Object.keys(departures).filter((s) => !held.includes(s))).toEqual(
-        [],
-      );
+      expect(Object.keys(limits).filter((s) => !held.includes(s))).toEqual([]);
     });
 
     it.each(exchanges.map((e) => [e.state, e] as const))(

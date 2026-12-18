@@ -10,12 +10,13 @@
 //   pnpm exec prettier --write test/fixtures/backends/<backend>.json
 // The backend's test/recorders/<backend>/backend.json describes it: its name, version (which its build must pin),
 // licence and notice, the keys it reads (in its form's key syntax), `ajax` (its route), `form` ("json" for a backend
-// that reads only a JSON body), the error state and any states of its own, the states where it departs from the
-// helper's statements (`departures`), and for a build that pins only some packages `versions`, the route that answers
-// what it resolved. Each state opens the page afresh with the client's initial options in the address's fragment, so
-// every request is the client's first (draw 1) and its answer can be replayed alone. The request is kept as sent (the
-// query string, or the body of a POST) less jQuery's `_` cache-buster, a time stamp; no request or answer headers,
-// hosts or paths are kept (the set's `runtime` is the answer's `X-Powered-By` or `Server`, the pinned image's server).
+// that reads only a JSON body), the error state and any states of its own, its limits (`limits`: by state, what of the
+// helper's request it does not read and what an adopter does about it), and for a build that pins only some packages
+// `versions`, the route that answers what it resolved. Each state opens the page afresh with the client's initial
+// options in the address's fragment, so every request is the client's first (draw 1) and its answer can be replayed
+// alone. The request is kept as sent (the query string, or the body of a POST) less jQuery's `_` cache-buster, a time
+// stamp; no request or answer headers, hosts or paths are kept (the set's `runtime` is the answer's `X-Powered-By` or
+// `Server`, the pinned image's server).
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,8 +38,8 @@ const described = JSON.parse(
   form?: "json";
   // The route that answers the version of each package the build resolved, for a backend whose build pins only some
   versions?: string;
-  // The states where the backend departs from the helper's statements, each with what it does instead
-  departures?: Record<string, string>;
+  // By state, what of the helper's request the backend does not read and what an adopter does about it
+  limits?: Record<string, string>;
   error: { client: object; query?: Partial<ConnectionQuery> };
   states?: { state: string; client: object; query: Partial<ConnectionQuery> }[];
 };
