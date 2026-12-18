@@ -13,6 +13,7 @@ import {
   gripOf,
   headerOf,
   set,
+  announcements as status,
 } from "./columns-page.ts";
 import {
   computed,
@@ -26,15 +27,13 @@ import { readOnce } from "./exempt.ts";
 import {
   canHover,
   hoverSettled,
-  settled as frames,
+  settled,
   tabKey,
   watchAdditions,
 } from "./reads.ts";
 import { pressTab } from "./tab-walk.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
-// The status region of A11Y-14: outside the filter dialogs, which hold their own
-const status = (page: Page) => page.locator('[role="status"]:not([popover] *)');
 // A cell of Date, in the first body row (the default order shows Name, Code, Date)
 const dateCell = (page: Page) =>
   page.getByRole("row").nth(1).getByRole("cell").nth(2);
@@ -494,7 +493,7 @@ test.describe("COL-15, a press on a header cell anywhere but its grip keeps its 
     await expect
       .poll(async () => (await calls(page)).onsort)
       .toEqual([[{ id: "code", direction: "asc" }]]);
-    await frames(page);
+    await settled(page);
     const { onsort, oncolumnstate, onfilters } = await calls(page);
     expect({ onsort: onsort.length, oncolumnstate, onfilters }).toEqual({
       onsort: 1,
@@ -696,7 +695,7 @@ test.describe("COL-18, a drop is announced once as a move", () => {
       await drag.moveTo(await centreOf(headerOf(page, row.to)));
       await drag.release();
       await expect(region).toContainText(row.words);
-      await frames(page);
+      await settled(page);
       await expect(readOnce(() => seen.added())).resolves.toBe(1);
     });
 });

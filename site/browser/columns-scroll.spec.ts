@@ -10,6 +10,7 @@ import {
   beginDrag,
   centreOf,
   emitted,
+  exactHeaderOf,
   expectEmitted,
   gripOf,
   headerOf,
@@ -17,13 +18,12 @@ import {
   type Point,
 } from "./columns-page.ts";
 import { readOnce } from "./exempt.ts";
-import { settled as frames } from "./reads.ts";
+import { settled } from "./reads.ts";
 
 type Drag = Awaited<ReturnType<typeof beginDrag>>;
 type Scroller = "region" | "document";
 
-const extra = (page: Page, n: number) =>
-  page.getByRole("columnheader", { name: new RegExp(`^Extra ${n}(?!\\d)`) });
+const extra = (page: Page, n: number) => exactHeaderOf(page, `Extra ${n}`);
 
 // Every header cell that holds a mark, by its label, with its marks (as columns-marks.spec.ts reads them)
 const marks = (page: Page) =>
@@ -395,7 +395,7 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     const drag = await beginDrag(page, gripOf(page, "Date"));
     await holdIn(page, drag, "region", "left", after);
     await expectReaches(page, "region", 0);
-    await frames(page);
+    await settled(page);
     await expect(
       readOnce(() =>
         page.evaluate(
@@ -421,13 +421,13 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     );
     await expectReaches(page, "region", 0);
     // No landing mark: read once, two frames after the scroll reached the start
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => marks(page))).resolves.toEqual({
       Date: "sdt-dragged",
     });
     await expect(dropLine(page)).toHaveCount(0);
     await drag.release();
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => fullCalls(page))).resolves.not.toContain(
       "oncolumnstate",
     );
@@ -450,7 +450,7 @@ test.describe("COL-47, a grip held near an inline edge of the scroller scrolls i
     await holdAt(page, drag, "region", right + 40);
     await expectScrolling(page, "region", 0, await furthest(page, "region"));
     // No landing past the end: read once, two frames after the scroll was seen
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => marks(page))).resolves.toEqual({
       Name: "sdt-dragged",
     });

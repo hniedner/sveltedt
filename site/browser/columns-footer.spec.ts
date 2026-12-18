@@ -9,6 +9,7 @@ import {
   gripOf,
   headerOf,
   set,
+  separator,
 } from "./columns-page.ts";
 import { listOf, open } from "./csp.ts";
 import { axeClean } from "./reads.ts";
@@ -30,8 +31,6 @@ test.afterEach(async ({ page }) => {
 // A footer cell, found as a user's tools find it: by its role `cell` and its text
 const footerOf = (page: Page, label: Label) =>
   page.getByRole("cell", { name: FOOTERS[label], exact: true });
-const separator = (page: Page, label: Label) =>
-  page.getByRole("separator", { name: `${label} width`, exact: true });
 
 // The page, with its grip there (so a page that did not load fails on that), then its three footers
 async function start(page: Page, query: string) {
