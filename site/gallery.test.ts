@@ -204,6 +204,12 @@ describe("GAL-01", () => {
     expect(asBuilt().filter((line) => line.startsWith(`${page}:`))).toEqual([]);
   });
 
+  it("holds no data: URL in any HTML, script or stylesheet of the build", () => {
+    expect(asBuilt().filter((line) => line.endsWith(": a data: URL"))).toEqual(
+      [],
+    );
+  });
+
   it("holds exactly the pages its configuration builds and the documentation pages", () => {
     expect(expected).toContain("docs/index.html");
     expect(htmlFiles(GALLERY)).toEqual(expected);
