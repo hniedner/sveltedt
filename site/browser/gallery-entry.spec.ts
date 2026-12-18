@@ -145,8 +145,7 @@ test.describe("GAL-22: each gallery page's main is centred", () => {
     });
 });
 
-// @spec("GAL-20")
-test("GAL-20: what the entry page's introduction says each example shows, each example's page has as a tab", async ({
+test("what the entry page's introduction says each example shows, each example's page has as a tab", async ({
   page,
 }) => {
   await open(page, ENTRY);
