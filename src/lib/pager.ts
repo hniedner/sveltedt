@@ -43,7 +43,7 @@ export interface PagerState {
   lastRow: number;
 }
 
-// Where the pager stands, from the section 8 preamble: every target is on the page grid (PAGE-27)
+// Where the pager stands, from the pager statements' preamble: every target is on the page grid (PAGE-27)
 export function pagerState(
   offset: number,
   limit: number,

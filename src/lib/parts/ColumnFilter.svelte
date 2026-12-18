@@ -68,7 +68,7 @@
 
 <!-- Adapted from ontoprism, frontend/src/lib/components/data-table/DataTableFilterPopover.svelte (Apache License 2.0,
      the owner's own project): the dialog named "<label> filter" (FILT-02). The button and its dialog, which follows it
-     in the document (the intro of the filter dialog section). The dialog is a popover: the browser
+     in the document (the filter dialog statements' intro). The dialog is a popover: the browser
      opens it on a press of the button and holds whether it is open. The text filter's field is the search field's part
      and class, given this column's applied text (FILT-01). A categorical filter's options are one checkbox each,
      checked while its value is selected, or while a press `filters` has not answered selects it (FILT-17, FILT-62),

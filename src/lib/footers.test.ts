@@ -7,7 +7,7 @@ import FooterTable from "../../test/FooterTable.svelte";
 import { plant, serverBody } from "../../test/server-html.ts";
 import type { DataTableStatus } from "./types.ts";
 
-// Section 20: the columns Name, Code and Date over r1 and r2. The fixture test/FooterTable.svelte takes
+// The footer statements: the columns Name, Code and Date over r1 and r2. The fixture test/FooterTable.svelte takes
 // each column's footer as plain data (so the server renderer gets the same props) and declares the footer snippet in
 // markup. `·` of the spec's tables is an empty cell, written "" here.
 type Props = Record<string, unknown>;

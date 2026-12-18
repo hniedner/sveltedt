@@ -1,7 +1,8 @@
 # What SvelteDT does
 
-What SvelteDT does, part by part, with what proves it and its limits. Below 1.0 a minor release may break; the release notes say when. What it does not do yet
-is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
+What SvelteDT does, part by part, with what proves it and its limits. An id such as FILT-07 names the tests that carry
+it: search the repository for the id to find them. Below 1.0 a minor release may break; the release notes say when.
+What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 
 - the read-only table: rows in the order given, text or snippet cells, a caption and a labelled region; every
   function and snippet it calls for a row or a cell takes one object (`value({ row })`, `getRowId({ row })`, a

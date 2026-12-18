@@ -9,7 +9,7 @@ import type {
   DataTableSortEntry,
 } from "./types.ts";
 
-// Section 12's examples: Name, Code and Date, in that order, all three sortable, `onsort` passed
+// The column statements' examples: Name, Code and Date, in that order, all three sortable, `onsort` passed
 interface Item {
   id: string;
   name: string;

@@ -4,7 +4,7 @@ import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
-// Section 17: r1 and r2, and the columns Name and Code
+// The class-hook statements: r1 and r2, and the columns Name and Code
 interface Item {
   id: string;
   name: string;

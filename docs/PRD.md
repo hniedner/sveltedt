@@ -173,8 +173,9 @@
   Amended by the owner on 2026-12-17 ("run this by the advisor with your rationale - I will apporve your consensus -
   always consider unforeseen negative consequences - but at the end of the day - the spec will not help adoption (or
   is this wrong) - the impplemented code/features does/do."): the spec files are retired, kept at commit a2edb7ac;
-  release criteria 1 and 2, section 10, PRD-G3, PRD-D7, R3, R4 and R14 and the lines that named a spec file no longer
-  rely on them, and a test written since names its requirement's id.
+  release criteria 1 and 2, section 10, PRD-D7, R3, R4 and R14 and the lines that named a spec file no longer rely on
+  them, and a test written since names its requirement's id; PRD-G3 no longer names the commit-header check, retired
+  with commitlint (#1647).
   Order: PRD (approved) -> issue -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1380,13 +1381,13 @@ about 2 ms of script and 8 ms of paint, the rest is the frame wait, which no com
 replaced 50 ms, RAIL's "process input within 50 ms"); mount 500 ms (INP's "needs improvement" upper bound, used as an
 INFERRED target since no standard covers a component mount).
 
-**Budgets (test-first exception, owner-visible):** no SvelteDT table exists when the P2 statements are written, so the
-statements carry the targets, and the budgets are fixed once, from SvelteDT's own first implementation that can run the
-full scenario on that runner class: the median of 30 runs x 1.5, rounded up to 50 ms (mount, page swap) or 10 ms
+**Budgets (test-first exception, owner-visible):** no SvelteDT table existed when the P2 statements were written, so the
+statements carried the targets, and the budgets are fixed once, from SvelteDT's own first implementation that can run
+the full scenario on that runner class: the median of 30 runs x 1.5, rounded up to 50 ms (mount, page swap) or 10 ms
 (selection change), recorded with the runner image and Chromium versions in `docs/decisions/`. The P2 tests assert the
 targets until that record exists and the budgets from then on. The budgets are calibrated on no table other than
-SvelteDT's own. If a budget exceeds its target (mount 500 ms, page swap 200 ms, selection change 70 ms), work stops and
-goes to the owner.
+SvelteDT's own. If a budget exceeds its target (mount 500 ms, page swap 200 ms, selection change 70 ms), work stops
+and goes to the owner.
 
 **Planted slowdowns, one per measured action:** site views add busy work equal to that action's budget to the first
 render of the cells (mount), to the rendering of new rows (page swap) and to the selection callback that reruns on a

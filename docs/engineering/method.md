@@ -108,7 +108,7 @@ extracted in the change that creates the second copy, not before.
 A standard tool (Prettier, ESLint, stylelint, tsc, svelte-check, jscpd, Vitest, Playwright, size-limit, publint,
 TypeDoc, gitleaks, actionlint, zizmor) is called directly from a `package.json` script or a CI step and judged by its
 exit code; the gate stops at the first that fails. A script of our own (`scripts/`, G1) exits non-zero when it finds a
-problem and when it cannot read what it checks, so nothing read never passes; where a PRD statement asks for a
+problem and when it cannot read what it checks, so nothing read never passes; where a requirement asks for a
 planted canary, its test plants it.
 
 ## 7. Component repositories
