@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DetailTable from "../../test/DetailTable.svelte";
+import KeyedDetailTable from "../../test/KeyedDetailTable.svelte";
 import RowsEffectTable from "../../test/RowsEffectTable.svelte";
 import StateTable from "../../test/StateTable.svelte";
 import type { DataTableProps } from "./types.ts";
@@ -505,5 +506,22 @@ describe("a callback replaced while its button stays", () => {
     await fireEvent.click(button("Cancel"));
     expect(second).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();
+  });
+});
+
+// A stated limit (docs/features.md): focus on an element the application's snippet draws anew falls to the page body,
+// and the table moves it nowhere
+describe("focus on an element the detail snippet draws anew", () => {
+  it("falls to the page body, and nothing in the table takes it", async () => {
+    const view = render(KeyedDetailTable<Item>, {
+      ...state({ expanded: ["r1"] }),
+      stamp: 1,
+    });
+    link("Open Beta").focus();
+    expect(focused()).toBe(link("Open Beta"));
+    const seen = watchFocusIn(view.container);
+    await view.rerender({ ...state({ expanded: ["r1"] }), stamp: 2 });
+    expect(focused()).toBe(document.body);
+    expect(seen).toEqual([]);
   });
 });
