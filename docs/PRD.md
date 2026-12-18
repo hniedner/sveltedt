@@ -176,6 +176,17 @@
   release criteria 1 and 2, section 10, PRD-D7, R3, R4 and R14 and the lines that named a spec file no longer rely on
   them, and a test written since names its requirement's id; PRD-G3 no longer names the commit-header check, retired
   with commitlint (#1647).
+  Amended on 2026-12-17, wording that carries out decisions already made, as agreed with the reviewer (the owner reads
+  the diff): the fact labels define FETCHED and dated facts; PRD-B2's list names the chooser's open "More actions" line
+  and find text, and drops "Next page", which never vanishes; PRD-B21's empty values include NaN and an invalid date;
+  PRD-B26 reads the limit, not rows; section 4.3's 2.4.6 measure is A11Y-44's; PRD-T14 aligns the footer cell; PRD-T17
+  and PRD-W10 hold to a preview review only when the owner reviews one (PRD-S7, 2026-12-08); D1-D9 in PRD-W10 and
+  criterion 7; section 4.7 names the column-state page's cookie (PRD-B33); R13 follows PRD-G2's by-hand run (owner,
+  2026-12-17), so no check fails an upgrade that drops mutants and the run's reports show it; "the release record"
+  is the release pull request's description (Changesets, 2026-12-17); and finished work is written as done.
+  Amended by the owner on 2026-12-17 ("unless there is a reason for it to stay private sdt-control becomes public";
+  "okay make sdt-box public", relayed through the advisor; confirmed in the reviewer's session: "Yes, both public"):
+  PRD-K3's public classes are nine, `sdt-control` and `sdt-box` joining the seven (#1448).
   Order: PRD (approved) -> issue -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -190,8 +201,10 @@
   repo `hniedner/sveltedt` (public, under a personal account: GitHub-hosted standard runners are free for public repos
   and draw on no organisation's minutes); CI on: GitHub Actions in full and every Dependabot option; releases through a
   CI workflow with npm provenance (PRD-S7 gives the one-time first-publish order and the break-glass).
-- **Fact labels:** READ (a document read on 2026-11-17), MEASURED (a command or browser run on 2026-11-17, in an
-  evaluation of candidate libraries or a mutation-testing probe done before this document), INFERRED (reasoning or estimate; to be checked before relying on it).
+- **Fact labels:** READ (a document or source file read), FETCHED (a web page fetched and read, with its address),
+  MEASURED (a command or browser run), INFERRED (reasoning or estimate; to be checked before relying on it). Dates are
+  given where known; the facts of the first approved text are of 2026-11-17, from an evaluation of candidate libraries
+  or a mutation-testing probe done before this document.
 
 ## 1. The problem and who has it
 
@@ -275,7 +288,8 @@ Priority: **must** (in 1.0), **should** (in 1.0 unless the owner moves it), **la
 one of *pass*, *fail* or *could not check*. *Could not check* blocks like *fail* and never shows as a pass; that
 includes a check that cannot run, finds nothing to scan, or returns axe *incomplete* results. Where an engine or tool
 cannot decide a criterion, the check does not run there; the criterion is assigned by name to a manual step instead,
-and the release record holds that step's pass or fail. A manual step not recorded is *could not check*.
+and the release pull request's description holds that step's pass or fail. A manual step not recorded is *could not
+check*.
 
 ### 4.1 Behaviour (B)
 
@@ -298,12 +312,13 @@ Each user action emits exactly one callback, and the table shows only what its p
 open dialog and its trigger; unsent filter and search text, its error and its pause timer (PRD-B6); a categorical
 filter's selection its dialog sent and `filters` has not answered yet, shown on its checkboxes until `filters`
 answers or the dialog closes (PRD-B7); the find text of an
-open filter dialog (PRD-B29); which rows of the page are added so far (PRD-P6); whether the chooser is open; an active
+open filter dialog (PRD-B29); which rows of the page are added so far (PRD-P6); whether the chooser is open, which
+entry's "More actions" line is open and the chooser's find text, both dropped when it closes; an active
 drag and its preview; the measured header height and sticky offsets, whether the header is sticky now (B14) and whether
 the region overflows; the text of the last column-move announcement; whether the progress indicator is shown, its delay
 timer, its minimum display time and whether it shows the still-loading text (B22); whether a load or a refetch has
 started since mount, from which the status line keeps its room until unmount (B22); the focus target pending after any
-intent whose control can vanish (a cleared badge, "Clear column filters", "Next page" on the new last page) and after a
+intent whose control can vanish (a cleared badge, "Clear column filters") and after a
 control goes while focused (Cancel when the answer or a cancel removes it, Try again, a detail row that closes while
 focus is inside it; PRD-B23, PRD-B24, PRD-B27). It resets on remount and is documented.
 
@@ -534,26 +549,26 @@ the table's and the pager's total, and the total is the pager's unfiltered total
 column id an optional type and optional sort and filter values. Order and search follow DataTables (READ, DataTables
 3.1.5): a column's text filter matches that column's search text as DataTables' smart search (words in any order, quoted
 phrases, a leading `!` excludes; case-insensitive, diacritics removed); a categorical filter matches only its given
-values (PRD-B7), and, with the empty option selected, the rows whose value is empty (`''`, null or undefined); the
-global search (PRD-B25) matches a row by the same smart search over the search text of all its columns; descending order
-is the exact reverse of ascending, ties within one column included, and empty values sort first ascending. Four
-differences, each listed with its reason in the departure list of PRD-D8 (`docs/departures.md`): (1) text in every
-column is compared by a collator for an explicitly given locale that orders digit groups by value and ignores case,
-width and kana differences (as the collator for that locale defines them) (DataTables
-uses a collator only for columns holding non-ASCII text, with the browser's locale, `numeric: true` and
+values (PRD-B7), and, with the empty option selected, the rows whose value is empty (`''`, null or undefined, and NaN
+or an invalid date, which have no value); the global search (PRD-B25) matches a row by the same smart search over the
+search text of all its columns; descending order is the exact reverse of ascending, ties within one column included,
+and empty values sort first ascending. Four differences, each listed with its reason in the departure list of PRD-D8
+(`docs/departures.md`): (1) text in every column is compared by a collator for an explicitly given locale that orders
+digit groups by value and ignores case, width and kana differences (as the collator for that locale defines them)
+(DataTables uses a collator only for columns holding non-ASCII text, with the browser's locale, `numeric: true` and
 `ignorePunctuation: true`, and plain lowercased order otherwise; READ, DataTables 3.1.5), so ASCII text also orders by
-digit groups while spaces, punctuation and accents still count ("item2" before "item10", where DataTables puts "item10"
-first; "a b" before "ab", where DataTables' non-ASCII rule ties them; "e" before "é"), and values differing in case,
-width or kana tie in that locale ("Apple" and "apple"; "１０" and "10"; in Turkish "IŞIK"
-and "ışık", while "Istanbul" and "istanbul" differ, because a capital I pairs with the dotless ı), all MEASURED
-2026-11-18, and server and browser order alike where their ICU data agree (INFERRED); (2) nothing is detected from
-strings: a column without a declared type is compared by each value's own type (numbers and bigints by value, dates by
-time, booleans, strings by that collator), and a declared type or a sort value is needed only where the value to sort by
-is not the value held; a string is compared as text whatever it holds, so a column of numbers held as text needs a
-declared type or a sort value; (3) search treats the dotted and the dotless i alike in every locale, so "ışık" finds
-"IŞIK" and "DIYARBAKIR" finds "Diyarbakır" (MEASURED 2026-11-18 on the probe's search); (4) newlines and the Unicode
-line and paragraph separators become spaces in search text (in DataTables 3.1.5 a row holding U+2029 never matches,
-MEASURED 2026-11-17). The exact rules (the types, the order between values of different types, ties across several sort
+digit groups while spaces, punctuation and accents still count ("item2" before "item10", where DataTables puts
+"item10" first; "a b" before "ab", where DataTables' non-ASCII rule ties them; "e" before "é"), and values differing
+in case, width or kana tie in that locale ("Apple" and "apple"; "１０" and "10"; in Turkish "IŞIK" and "ışık", while
+"Istanbul" and "istanbul" differ, because a capital I pairs with the dotless ı), all MEASURED 2026-11-18, and server
+and browser order alike where their ICU data agree (INFERRED); (2) nothing is detected from strings: a column without
+a declared type is compared by each value's own type (numbers and bigints by value, dates by time, booleans, strings
+by that collator), and a declared type or a sort value is needed only where the value to sort by is not the value
+held; a string is compared as text whatever it holds, so a column of numbers held as text needs a declared type or a
+sort value; (3) search treats the dotted and the dotless i alike in every locale, so "ışık" finds "IŞIK" and
+"DIYARBAKIR" finds "Diyarbakır" (MEASURED 2026-11-18 on the probe's search); (4) newlines and the Unicode line and
+paragraph separators become spaces in search text (in DataTables 3.1.5 a row holding U+2029 never matches, MEASURED
+2026-11-17). The exact rules (the types, the order between values of different types, ties across several sort
 columns, empty values in search) are held by B21's tests; the source keeps the order of its sorted and filtered rows
 (positions, not rows; PRD-P4's memory sentence) between page changes and recomputes what depends on a changed input (a
 change of the rows: all of it; of the sort: the order, the ranks of a newly sorted column, and the positions; of the
@@ -628,7 +643,7 @@ source's (PRD-B21). A placeholder text for the field is a prop too, with none by
 
 #### PRD-B26
 
-The pager shows an information line from the offset, the number of rows given, the total (the filtered count) and, when
+The pager shows an information line from the offset, the limit, the total (the filtered count) and, when
 given, the unfiltered total: "Showing 1 to 10 of 57 rows", "Showing 0 to 0 of 0 rows" for a total of 0, and, when the
 application also passes the unfiltered total and it differs, "(filtered from 1,000 total rows)" after it; its words are
 props (PRD-I1) and its numbers go through PRD-I2. The pager's line is visible text and no live region; the table
@@ -895,15 +910,15 @@ The protocol also runs with VoiceOver on iOS and TalkBack on Android.
 CT = component test (simulated DOM); BT = component in a real browser, Chromium, Firefox and WebKit unless marked;
 AX = axe inside BT, 0 serious or critical, run at scroll 0 with the header opaque so contrast is decidable; any
 remaining *incomplete* item goes to the named manual step "contrast review of the listed nodes" by the maintainer in
-the release record; MP = the CI-driven screen-reader runs of PRD-A5; until a route is reliable, the release statement
-names MP as not yet done for that reader. Rule 4.0 applies to every row.
+the release pull request's description; MP = the CI-driven screen-reader runs of PRD-A5; until a route is reliable,
+the release statement names MP as not yet done for that reader. Rule 4.0 applies to every row.
 
 | Criterion | What it means here | Proof |
 |---|---|---|
 | 1.1.1 Non-text content | Sort arrows, rank marks and gaps are hidden; icon-only controls are named | CT, AX |
 | 1.3.1 Info and relationships | Native table, header scope, caption, labelled fields | CT, AX, MP |
 | 1.3.2 Meaningful sequence | DOM order is visual order, right-to-left included | CT, BT (rtl view) |
-| 1.3.3 Sensory characteristics | No default word relies on shape or position | manual review of the default-word list, in the release record |
+| 1.3.3 Sensory characteristics | No default word relies on shape or position | manual review of the default-word list, in the release pull request's description |
 | 1.4.1 Use of colour | Sort, selection, current page and errors carry text or attributes too | CT |
 | 1.4.3 Contrast (minimum) | Example tokens light and dark; the no-token fallbacks (text on the surface and on the mixed stripe, hover and sorted-column colours); text on stripe, hover, selected-over-stripe and the sorted-column surface | AX in both variant views, W5 and W6 |
 | 1.4.4 Resize text | 200 % zoom | BT (zoom view) |
@@ -914,7 +929,7 @@ names MP as not yet done for that reader. Rule 4.0 applies to every row.
 | 2.2.2 Pause, stop, hide | The progress indicator moves at most 5 seconds after it appears and not at all under reduced motion (B22) | BT (fake clock, reduced-motion emulation) |
 | 2.1.1 Keyboard / 2.1.2 No trap | Every function; Tab leaves dialogs and the region | CT |
 | 2.1.4 Character key shortcuts | None defined; arrows act only on a focused separator or region | CT |
-| 2.4.3 Focus order / 2.4.6 Labels | Reading order; names unique per column; Cancel beside the still-loading text and Try again take no focus by themselves, and when either goes while focused focus goes to the table (B23, B24) | CT |
+| 2.4.3 Focus order / 2.4.6 Labels | Reading order; names unique within the component; Cancel beside the still-loading text and Try again take no focus by themselves, and when either goes while focused focus goes to the table (B23, B24) | CT |
 | 2.4.7 Focus visible | Every control, on plain, striped, selected and hovered rows | BT (named pointer steps) |
 | 2.4.11 Focus not obscured (min.) | Tab forward through a 200-row table under a 48 px app bar, then Shift+Tab back from the last control (moving up brings a control in under the header; moving toward the inline start, which forward Tab also does at each new row, brings it in under sticky columns), on a table that overflows horizontally with sticky columns, in left-to-right and in `dir=rtl`: no focused control fully under the bar, the header (while sticky) or sticky columns; run in the default view, where the test first asserts that the header is sticky, and in the 320 view, where it first asserts that the header is not sticky (30 % rule of B14), and in the zoom view, where it reads the state and applies the matching rule; the Cancel button, when Tab reaches it, is not hidden by the sticky header or the app bar in any of the three views | BT |
 | 2.5.1 Pointer gestures / 2.5.7 Dragging | Every drag has buttons | CT |
@@ -1019,7 +1034,7 @@ manager's own settings refuse unlisted install scripts and frozen-lockfile drift
 on every pull request; container images by digest, the write scopes each job holds, Dependabot's folders and groups
 and the review's conditions are held by the review of each change. That installs are frozen is held by the review of
 each workflow change; repository settings need an admin credential, which is never stored, so the owner records them
-in the release record (rule 4.0).
+in the release pull request's description (rule 4.0).
 
 - **Reason:** Every dependency and workflow is exposure for every consumer.
 - **Priority:** must
@@ -1057,12 +1072,13 @@ that names npm, pnpm or yarn with a registry command. The npm docs do not say wh
 that it does not). If the rehearsal publish is refused for lack of it, or because a value of the configuration does not
 match, the configuration is deleted and recreated with the option on or the value corrected (npm CLI 11.21.0+ for the
 option, READ), the 2-day window starts again (INFERRED: a refused publish does not bind the configuration), and the
-release record says so. npm does not validate the configuration on save. Its "Environment name" is set to `npm`, the
-`environment` of the workflow's publish job (READ: "All fields are case-sensitive and must be exact"): npm lists the
-field as optional for deployment protection and recommends environments for approval requirements (READ, docs.npmjs.com
-trusted-publishers, 2026-12-03), but does not say what a blank field allows. INFERRED: blank, npm would accept a run of
-a workflow file of that name that declares no environment, on any branch or tag; the owner's approval and the `v*` rule
-bind only a job that declares the `npm` environment, so that run would publish past both.
+release pull request's description says so. npm does not validate the configuration on save. Its "Environment name" is
+set to `npm`, the `environment` of the workflow's publish job (READ: "All fields are case-sensitive and must be
+exact"): npm lists the field as optional for deployment protection and recommends environments for approval
+requirements (READ, docs.npmjs.com trusted-publishers, 2026-12-03), but does not say what a blank field allows.
+INFERRED: blank, npm would accept a run of a workflow file of that name that declares no environment, on any branch or
+tag; the owner's approval and the `v*` rule bind only a job that declares the `npm` environment, so that run would
+publish past both.
 
 (4) Within 2 days the workflow publishes the rehearsal `0.1.0-rehearsal.0` under the dist-tag `rehearsal`; that first
 publish validates and binds the configuration, which otherwise expires, cannot be edited, and must be deleted and
@@ -1083,10 +1099,9 @@ notes below; it pushes no commit to `main`. The publish happens in a workflow ru
 that tag. Its publish job runs in
 the `npm` environment, which admits only `v*` tags and has the owner as required reviewer, and waits for the owner's
 approval: a release whose preview the owner reviews (below) only after his acceptance. Versions stay at 0.x until the
-owner decides on 1.0. The tool that
-computes the version is chosen by a library-first evaluation that includes the owner's existing release workflow;
-whichever it is, it runs only `npm publish` (with `--tag` for a prerelease) and moves no dist-tag. The workflow files
-reference no npm token (a one-line CI check); the npm setting is recorded in the release record.
+owner decides on 1.0. Changesets computes the version (owner, 2026-12-17); the release workflow runs only `npm publish`
+(with `--tag` for a prerelease) and moves no dist-tag. The workflow files
+reference no npm token (a one-line CI check); the npm setting is recorded in the release pull request's description.
 
 **Release notes (owner, 2026-11-25; Changesets, owner, 2026-12-17):** every release's notes are its `CHANGELOG.md`
 section, written from the changesets of its pull requests: what changed for adopters, the upgrade impact (breaking or
@@ -1099,9 +1114,9 @@ tagged: the release workflow stops before it creates the tag.
 **Break-glass:** if the workflow cannot publish and a security fix cannot wait, the owner publishes by hand with
 two-factor authentication (the setting "only affects traditional token authentication", and under it maintainers publish
 interactively with a two-factor prompt; READ by a review of an earlier draft, docs.npmjs.com trusted-publishers and
-requiring-2fa-for-package-publishing-and-settings-modification). That version has no provenance; its release record says
-"manual, no provenance" and why; it is the one exception criterion 7 names, and the next version goes through the
-workflow.
+requiring-2fa-for-package-publishing-and-settings-modification). That version has no provenance; its release pull
+request's description says "manual, no provenance" and why; it is the one exception criterion 7 names, and the next
+version goes through the workflow.
 
 **Owner review of a release (owner, 2026-11-22; amended 2026-12-08):** the test site built from the release candidate
 runs as a preview with a "New in this release" page that lists each new feature and links to its example. The owner
@@ -1267,9 +1282,9 @@ and later) from tokens.
 
 #### PRD-T14
 
-A column definition takes `align`, `"start"` (default), `"center"` or `"end"`, applied to its header and body cells, the
-sort mark sitting at the same inline edge as the header text; and `headerClass`, a string landing on its header cell
-only, after `class`.
+A column definition takes `align`, `"start"` (default), `"center"` or `"end"`, applied to its header, body and footer
+cells, the sort mark sitting at the same inline edge as the header text; and `headerClass`, a string landing on its
+header cell only, after `class`.
 
 - **Reason:** DataTables' `dt-left/center/right` and `dt-head-*` / `dt-body-*` (FETCHED 2026-11-18, the DataTables 3.1.5
   styling classes). Logical values keep right-to-left (PRD-I3).
@@ -1327,7 +1342,7 @@ its literal table, equal on its three hosts), PRD-T16 and PRD-A1. The README's i
 `scripts/readme-screenshot.ts` with the example token set (PRD-T4), not with a test page's class hooks.
 
 Proof: each point has a measured value, tested in a real browser in three engines; the owner approved the
-look on a mock on 2026-12-05 and accepts it as a whole at each release preview.
+look on a mock on 2026-12-05 and accepts it as a whole when he reviews a release preview (PRD-S7).
 
 - **Reason:** The owner, 2026-12-05: "I would expect that we have some default styling that could be used out of the
   box." A DataTables user gets a finished look from its default stylesheet (FETCHED 2026-12-05, DataTables 3.1.5
@@ -1384,10 +1399,10 @@ INFERRED target since no standard covers a component mount).
 **Budgets (test-first exception, owner-visible):** no SvelteDT table existed when the P2 statements were written, so the
 statements carried the targets, and the budgets are fixed once, from SvelteDT's own first implementation that can run
 the full scenario on that runner class: the median of 30 runs x 1.5, rounded up to 50 ms (mount, page swap) or 10 ms
-(selection change), recorded with the runner image and Chromium versions in `docs/decisions/`. The P2 tests assert the
-targets until that record exists and the budgets from then on. The budgets are calibrated on no table other than
-SvelteDT's own. If a budget exceeds its target (mount 500 ms, page swap 200 ms, selection change 70 ms), work stops
-and goes to the owner.
+(selection change), recorded with the runner image and Chromium versions in `docs/decisions/`. The P2 tests asserted the
+targets until that record existed (decision 016) and assert the budgets since. The budgets are calibrated on no table
+other than SvelteDT's own. If a budget exceeds its target (mount 500 ms, page swap 200 ms, selection change 70 ms),
+work stops and goes to the owner.
 
 **Planted slowdowns, one per measured action:** site views add busy work equal to that action's budget to the first
 render of the cells (mount), to the rendering of new rows (page swap) and to the selection callback that reruns on a
@@ -1423,7 +1438,7 @@ dependencies, so an upgrade comes in a pull request whose size figures show its 
   as shipped, about 72 % of it comments and whitespace, and 2,127 B minified (MEASURED), so the old budget grew with the
   comments rather than the rules. 4,000 B is set with the token surface unfinished: the stylesheet at 1.0 is estimated
   at 2,600 to 3,200 B minified (INFERRED from PRD-T9's size tokens, the tokens the styling examples of PRD-W10 add, and
-  the forced-colours, right-to-left and sticky rules still to come); it may be tightened once 1.0's stylesheet is
+  the forced-colours, right-to-left and sticky rules then still to come); it may be tightened once 1.0's stylesheet is
   measured, without a stop. For comparison, DataTables 2.3.2 core plus Select, FixedHeader, FixedColumns, ColReorder and
   Buttons, each minified file gzipped at level 9 and summed: 7,685 B; the same CSS as one file: 6,491 B (MEASURED
   2026-11-18); size-limit's `@size-limit/file` checks a CSS file with gzip (FETCHED 2026-11-18). The method follows the
@@ -1487,7 +1502,7 @@ given row is present (PRD-P1); 250 or fewer new rows show at once; a page render
 - **Reason:** Owner, 2026-11-17: progressive population for larger pages on slow devices. MEASURED 2026-11-17 in a probe
   (plain table, 15 columns, Svelte 5.57.3, Chromium, 4x CPU throttle): 1000 rows at once took 215 ms to the first
   painted frame with a 175 ms long task in every run; 250 rows at once 53 ms; 1000 rows in parts showed the first part
-  in 22 to 52 ms. The part size and the scheduling are chosen at spec time by a probe.
+  in 22 to 52 ms. The part size and the scheduling were chosen at spec time by a probe (decision 015).
 - **Priority:** must
 
 #### PRD-E1
@@ -1499,9 +1514,9 @@ WebKit stands for Safari, which Playwright cannot drive; the support statement s
 that floor flags JavaScript APIs above it. The stylesheet uses no CSS nesting and
 no feature above the floor, except inside an `@supports` block whose behaviour below it is stated and tested in a real
 browser (owner, 2026-12-03, for the filter dialog's placement by anchor positioning), checked statically; a canary file
-using a feature above the floor outside `@supports` and a nested rule must turn the check red (the tool is chosen at
-spec time; the candidate doiuse calls its own detection "quite naive", FETCHED 2026-11-18, so the canary is what proves
-it). The support statement says the floor versions are covered by those checks
+using a feature above the floor outside `@supports` and a nested rule must turn the check red (the check is
+`@eslint/css`'s `use-baseline` rule in `eslint.css.config.mjs`; `scripts/stylesheet.test.ts`'s floor rows are the
+canary that proves it). The support statement says the floor versions are covered by those checks
 only. Raising the floor is a major release.
 
 - **Reason:** Claim only what is proven, and say how. The floor is the Popover API's, which the filter dialogs and the
@@ -1560,9 +1575,11 @@ import of the stylesheet (READ 2026-12-05); `publint` passes, and the consumer p
 Semver. Breaking: removing an `exports` path or condition (READ); removing or renaming a prop, callback, snippet,
 message key or token; changing a payload shape, a default role or a default English accessible name; raising the Svelte
 or browser floor; removing or renaming a public class or moving it to another element; removing a documented ARIA state
-selector; changing a variant's default or the element a hook lands on. The public classes are seven: `sdt` (the
+selector; changing a variant's default or the element a hook lands on. The public classes are nine: `sdt` (the
 component's root element), `sdt-table` (the `table`), `sdt-head-row` (the header row), `sdt-th` (every header cell),
-`sdt-row` (every body data row), `sdt-cell` (every body cell), `sdt-pager` (the pager's `nav`). For state, these ARIA
+`sdt-row` (every body data row), `sdt-cell` (every body cell), `sdt-pager` (the pager's `nav`), `sdt-control` (the
+header and body cells of the selection column and the details column) and `sdt-box` (the label around each row's
+selection box and around the header box). For state, these ARIA
 attributes are documented as stable selectors instead of state classes: `aria-sort` on the lead sorted header (PRD-A2),
 `aria-busy` on the table while loading (PRD-B15), and `aria-current="page"` on the pager's current numbered place
 (guaranteed by this row; PRD-B9). Every other `sdt-*` class is internal, and the docs say so. A change to a token's
@@ -1601,7 +1618,7 @@ and the browser tests.
 Mutation by StrykerJS 10.1.1 with the Vitest runner, pinned (MEASURED by a mutation-testing probe done before this
 document: mutants in `.ts`, `.svelte.ts` and `.svelte` files under Svelte 5.57.3 and Vitest 5.1.0; the forms it
 exercised were a script block, a `class` attribute ternary, an `onclick` arrow and a `{call(...)}` expression; a
-spec-time probe adds `{#snippet}` bodies and component children, which its node list does not name).
+spec-time probe added `{#snippet}` bodies and component children, which its node list does not name).
 
 **What it does not mutate (READ, its Svelte parser source, 2026-11-17):** it parses `.svelte` with the legacy AST and
 takes markup expressions only from mustache tags (attribute values included), `{#if}`, `{#each}`, `{#await}`, `{#key}`,
@@ -1624,10 +1641,10 @@ Real-browser tests stay outside mutation (the Vitest runner has no browser mode,
 #### PRD-G3
 
 One local command, `pnpm gate`, runs format, lint, types, all tests (real-browser tests in Chromium, Firefox and
-WebKit) and coverage; the size, API report and docs test checks join it when they are built (PRD-P3 to P5,
-PRD-K1, PRD-D2); the time budgets of PRD-P2, which hold only on CI's runner class, are a step of CI's gate, not of the
-local command. CI (GitHub Actions on every pull request and on main, required by the main ruleset) runs the same
-plus the secret scan; mutation runs by hand (PRD-G2).
+WebKit) and coverage, and the size, API report and docs test checks (PRD-P3 to P5, PRD-K1, PRD-D2); the time budgets
+of PRD-P2, which hold only on CI's runner class, are a step of CI's gate, not of the local command. CI (GitHub Actions
+on every pull request and on main, required by the main ruleset) runs the same plus the secret scan; mutation runs by
+hand (PRD-G2).
 
 - **Reason:** The gate record that counts is the one GitHub writes.
 - **Priority:** must
@@ -1761,8 +1778,9 @@ MIT: `LICENSE` with the full text and the line "Copyright (c) 2026 R. Hannes Nie
 W1-W9 are the minimum needed to prove the musts; the test pages stay very simple beyond that, and the public site (W10) is built from them. They are (a) where the
 real-browser tests run, (b) the consumer smoke test from the **packed** package, (c) the docs' live examples.
 Where and in what language: section 5.3. What they are not: no users, sign-in, roles or tiers; no real or realistic
-personal data; no application code (the ported table is component code, section 7); no persistence (state lives in the URL); no export; not a template for a
-production server.
+personal data; no application code (the ported table is component code, section 7); no persistence (state lives in the
+URL), except the consumer project's column-state page, which keeps each visitor's column state on its server under a
+cookie (PRD-B33); no export; not a template for a production server.
 
 #### PRD-W1
 
@@ -1857,17 +1875,17 @@ run, in CI in Chromium, Firefox and WebKit on every pull request; P2 is measured
 
 #### PRD-W10
 
-One public site on GitHub Pages, deployed by CI from each release tag: the documentation (D1-D8) and the examples
+One public site on GitHub Pages, deployed by CI from each release tag: the documentation (D1-D9) and the examples
 gallery with live tables in a static data mode, shaped as section 8 Q5 describes. Each example page shows the live table
 and, in tabs, the component code, the server handler and the last request and response.
 
 With 1.0.0 the gallery also holds the styling examples, and the README links to them: one page per way of styling,
 each a very attractive, professional table in light and dark, with its styling source shown. The five ways are plain
 CSS, Tailwind 4 utilities, and the themes of shadcn-svelte, daisyUI and Bootstrap 5.3, each library's theme mapped onto
-the `--sdt-*` tokens. Each page styles the table only through what PRD-K3 guarantees (the tokens, the seven public
+the `--sdt-*` tokens. Each page styles the table only through what PRD-K3 guarantees (the tokens, the nine public
 classes, the documented ARIA state selectors and the class hooks), never through an internal `sdt-*` class, and loads
 only its own styling, so no page changes another's look. Each page meets PRD-A1 and PRD-S1. Whether the pages are very
-attractive and professional is judged by the owner's acceptance of the release preview (PRD-S7).
+attractive and professional is judged by the owner when he reviews a release preview (PRD-S7).
 
 - **Reason:** A visitor can read, see and try the table before installing; tested pages cannot drift from the code
   (owner, 2026-11-17, Q5). The styling examples show an adopter the table in their own application's look, made by
@@ -1972,8 +1990,9 @@ module runs in the browser, since Pages has no server.
    Chromium, Firefox and WebKit.
 5. The CI-driven screen-reader runs of PRD-A5 pass before 1.0.0; they run weekly and by hand.
 6. The test site and the clean-install consumer project run in CI in Chromium, Firefox and WebKit, green.
-7. Docs D1-D8 complete; 1.0 is published by the release workflow with provenance (S7), with no exception. So is
-   every later release, except a break-glass publish, which is listed in the release record with its reason.
+7. Docs D1-D9 complete; 1.0 is published by the release workflow with provenance (S7), with no exception. So is
+   every later release, except a break-glass publish, which is listed in its release pull request's description with
+   its reason.
 
 The first app starts on 1.0; production use by it is not a criterion.
 
@@ -2022,7 +2041,7 @@ statement "verified by automated checks in Chromium, Firefox and WebKit; screen-
   library decision's adversarial re-run: TanStack Table 9 given the same comparator re-sorted 100,000 rows descending
   after an ascending sort, the rank reused, in 117.9 ms against 17.5 ms for the evaluation's own rank-cache probe
   engine, and by two columns in 268.6 ms against 71.7 ms, in the same order, with 120.7 MB of heap above the data
-  against 9.6 MB), to be recorded in `docs/decisions/008-local-data-source.md` before B21's spec. The component is built
+  against 9.6 MB), recorded in `docs/decisions/008-local-data-source.md`. The component is built
   test-first, and it starts from the owner's own earlier Svelte 5 table (server-driven, native table, no runtime
   dependency), ported through the method: its tests first, then its code, with its inline styles replaced to meet the
   strict policy (owner, 2026-11-17: reuse instead of rebuilding to an equivalent result). What that table lacks is
@@ -2106,7 +2125,7 @@ an open question.
 | R10 | CI timing differs between runners and engines; a flaky browser test. | P2 calibrates on the runner class with a planted slowdown; a flake is a defect to find, never re-run away. |
 | R11 | The browser floor is not run, only checked statically; WebKit has no rendered forced-colours proof. | Stated in the support and accessibility statements (E1, D3). |
 | R12 | Guidepup on hosted runners proves unreliable. | The release statement names the reader runs not yet done; the automated checks in three engines stand. |
-| R13 | A StrykerJS move to Svelte's modern AST, or Svelte 6, changes what is mutated. | Pinned version; the recorded per-file mutant counts of G2 fail an upgrade that drops mutants. |
+| R13 | A StrykerJS move to Svelte's modern AST, or Svelte 6, changes what is mutated. | Pinned version, moved only by a reviewed pull request; the by-hand run's reports (PRD-G2) show what is mutated. |
 | R14 | The DataTables server-side protocol changes in a new major. | W11's fixtures name the major they record; the connection guide names the majors it covers; a new major is a new recording and new tests. |
 | R15 | Client-side processing of 100,000 rows blocks the main thread or holds too much memory on a modest device. | P4 budgets the time of a new sort or filter at 10,000 rows (500 ms) and bounds what the local data source adds per row (integer arrays only, no text cache, tested); 100,000 rows are measured and published (P4); the documentation publishes a table by data size (the rows' own and JSON megabytes beside the source's added megabytes) and advises server-side processing beyond the recommended size. |
 | R16 | A backend answers differently from the recorded fixtures (W11). | The helper reports what it cannot map as a failure (`onerror`) instead of showing wrong rows; a new backend or a backend upgrade is a new recording. |

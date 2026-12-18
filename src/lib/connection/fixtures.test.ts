@@ -1,6 +1,6 @@
 import { render } from "@testing-library/svelte";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tick } from "svelte";
@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../../test/console-spy.ts";
 import Probe from "../../../test/ConnectionProbe.svelte";
 import { FIXTURE } from "../../../test/connection-harness.ts";
+import { createConnectionRequest } from "./index.ts";
 import type {
   Connection,
   ConnectionColumn,
@@ -203,9 +204,13 @@ interface AnswerSet {
   refusals: (Reply & { refusal: string })[];
 }
 
-// The connection after its first request was answered by `reply` through a transport that, as the spec's `send`
-// does, resolves with the body of a 2xx status and rejects for any other
-async function answered({ status, body }: Reply) {
+// The connection after its first request, over the map `columns` (CONN-38's by default), was answered by `reply`
+// through a transport that, as a real `send` does, resolves with the body of a 2xx status and rejects for any
+// other. The request is CONN-38's first state, sorted by `name`: the answer is read the same for any request with draw 1
+async function answered(
+  { status, body }: Reply,
+  columns: readonly ConnectionColumn[] = COLUMNS,
+) {
   const rejection = new Error(`HTTP ${status}`);
   const send = vi.fn(() =>
     status >= 200 && status < 300
@@ -219,7 +224,7 @@ async function answered({ status, body }: Reply) {
       form: "json",
       send,
       onerror,
-      columns: COLUMNS,
+      columns,
       query: STATES[0].query,
     } as ConnectionOptions,
     onconnect: (c: Connection<unknown>) => (connection = c),
@@ -284,5 +289,98 @@ describe("CONN-38", () => {
     const { table, onerror, rejection } = await answered(set.refusals[8]);
     expect(table.status).toBe("failed");
     expect(onerror).toHaveBeenCalledExactlyOnceWith(rejection);
+  });
+});
+
+// The backend fixture sets of PRD-W11, one file per backend: the pinned DataTables client's first request in each
+// state and the backend's answer, recorded by hand with test/recorders/record.ts. The helper must send what the client
+// sent on every key the backend reads (`reads`, from the backend's source), and map each answer as it maps its own
+// backend's: the rows and counts, or an error body as a failure. Each set holds PRD-W11's states by these names, and
+// may add more. The request is compared as a query string, the bracketed form; a backend that reads the dotted or the
+// JSON form adds its form to the set and to the comparison.
+const W11_STATES = [
+  "first page",
+  "a sort",
+  "a column search",
+  "a global search",
+  "an error",
+];
+const BACKENDS = "../../../test/fixtures/backends/";
+interface Exchange extends Reply {
+  state: string;
+  query: ConnectionQuery;
+  request: string;
+}
+interface BackendSet {
+  reads: string;
+  columns: ConnectionColumn[];
+  exchanges: Exchange[];
+}
+
+// @spec("PRD-W11")
+describe("PRD-W11", () => {
+  const sets = readdirSync(
+    fileURLToPath(new URL(BACKENDS, import.meta.url)),
+  ).map(
+    (file) =>
+      [
+        file,
+        JSON.parse(bytes(BACKENDS + file).toString("utf8")) as BackendSet,
+      ] as const,
+  );
+  const failed = (e: Exchange) => "error" in e.body;
+
+  it("there is a set for each backend recorded so far", () => {
+    expect(sets.map(([file]) => file)).toEqual(["ssp.json"]);
+  });
+
+  describe.each(sets)("%s", (_, { reads, columns, exchanges }) => {
+    it("holds PRD-W11's states, the error as an error body", () => {
+      expect(exchanges.map((e) => e.state)).toEqual(
+        expect.arrayContaining(W11_STATES),
+      );
+      expect(exchanges.filter(failed).map((e) => e.state)).toEqual([
+        "an error",
+      ]);
+    });
+
+    it.each(exchanges.map((e) => [e.state, e] as const))(
+      "the helper sends what the client sent in %s, on every key the backend reads",
+      (_, { query, request }) => {
+        const helper = createConnectionRequest({ columns }, query);
+        const client = new URLSearchParams(request);
+        const keys = [...new Set([...helper.keys(), ...client.keys()])].filter(
+          (key) => new RegExp(reads).test(key),
+        );
+        // At least draw, start, length, the global search and each column's data, flags and search
+        expect(keys.length).toBeGreaterThanOrEqual(4 + 4 * columns.length);
+        const values = (params: URLSearchParams) =>
+          keys.map((key) => [key, params.getAll(key)]);
+        expect(values(helper)).toEqual(values(client));
+      },
+    );
+
+    it.each(
+      exchanges.filter((e) => !failed(e)).map((e) => [e.state, e] as const),
+    )("the answer to %s is mapped: its rows and counts", async (_, e) => {
+      const { table, pager, onerror } = await answered(e, columns);
+      expect(table.status).toBe("ready");
+      expect(table.rows).toBe(e.body.data);
+      expect(pager?.total).toBe(e.body.recordsFiltered);
+      expect(pager?.unfilteredTotal).toBe(e.body.recordsTotal);
+      expect(onerror).not.toHaveBeenCalled();
+    });
+
+    it.each(exchanges.filter(failed).map((e) => [e.state, e] as const))(
+      "the answer to %s is a failure",
+      async (_, e) => {
+        const { table, onerror } = await answered(e, columns);
+        expect(table.status).toBe("failed");
+        expect(onerror).toHaveBeenCalledOnce();
+        expect(onerror.mock.calls[0]?.[0]).toMatchObject({
+          message: "The answer reports an error.",
+        });
+      },
+    );
   });
 });

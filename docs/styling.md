@@ -224,9 +224,10 @@ token itself, so a token your application leaves out takes its fallback.
 
 ## Classes
 
-Seven classes are public, and removing one or moving it to another element is a breaking change: `sdt` (the
-component's root element), `sdt-table`, `sdt-head-row`, `sdt-th`, `sdt-row`, `sdt-cell` and `sdt-pager` (the pager's
-`nav`). For state, select on these attributes instead: `aria-sort` on the lead sorted header, `aria-busy` on the table
+Nine classes are public, and removing one or moving it to another element is a breaking change: `sdt` (the
+component's root element), `sdt-table`, `sdt-head-row`, `sdt-th`, `sdt-row`, `sdt-cell`, `sdt-pager` (the pager's
+`nav`), `sdt-control` (the header and body cells of the selection column and the details column) and `sdt-box` (the
+label around each row's selection box and around the header box). For state, select on these attributes instead: `aria-sort` on the lead sorted header, `aria-busy` on the table
 while it loads, and `aria-current="page"` on the pager's current page. Every other `sdt-*` class is internal and can
 change in any release.
 
@@ -355,6 +356,15 @@ alone.
 In the column chooser, the line an entry's "More actions" opens (`sdt-option sdt-sizes`, one entry's at a time) then
 holds "Narrower" and "Wider", after "Move to start" and "Move to end" where the column is not sticky, at the dialog's
 inline end, wrapping in a narrow dialog.
+
+`sdt-control` marks the cells of both control columns and does not tell the selection column from the details column; it
+is not one of the `--sdt-control-*` tokens, which are about buttons and fields. A width rule on it, such as
+`td.sdt-control, th.sdt-control { inline-size: 4rem }`, sets those columns' width while the columns are not resizable;
+with resizable columns the component pins both columns to its own 40 px and your rule does not move them.
+
+`sdt-box` is the label around a selection box: `.sdt-box > input` reaches the box itself. The label is the box's pointer
+target, at least 24 by 24 px, so a rule that shrinks it gives up the target size the accessibility statement claims
+(WCAG 2.5.8).
 
 ## Filter dialog placement
 
