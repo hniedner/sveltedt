@@ -70,10 +70,10 @@ literal: `row.overdue ? "bg-amber-200" : undefined` gets its rule, while a name 
 picks, is forced with `@source inline(...)` in your main CSS file: `@source inline("bg-lime-300");` (Tailwind's
 [detecting classes in source files](https://tailwindcss.com/docs/detecting-classes-in-source-files)).
 
-If your application's own CSS sits in cascade layers, import the stylesheet into a layer declared before yours, as the
-Tailwind import above does: `@layer reset, sdt, app;` first, then
+If your application's own CSS sits in cascade layers, import the stylesheet into a layer declared before yours (the
+Tailwind import above does this with the components layer): `@layer reset, sdt, app;` first, then
 `@import "@coding_doc/sveltedt/styles.css" layer(sdt);`. A rule in a later layer then wins over the stylesheet in any
-load order, a single class included, and so does any unlayered rule of yours. Imported without a layer, the stylesheet
+load order, a single class included, and so does an unlayered rule of yours. Imported without a layer, the stylesheet
 wins over every rule of yours that sits in a layer, whatever its selector.
 
 ## Tokens
@@ -341,10 +341,11 @@ One that is not a function, throws or returns anything else (a number, `false`) 
 ## Properties set inline
 
 The table sets a few properties on its elements through the CSSOM, which a strict content-security policy allows, and
-keeps them in step with its props: a sticky column's cells' `inset-inline-start` (their offset), the sticky
-header's `top` (`stickyTop`), and, while the columns are resizable, the `width` of the header cells and the table
-(`columnState.widths`). Such a value beats every rule of a class or an element; only `!important` overrides it, and the
-table then no longer follows its props there. Change these through the props, and restyle a hook class through tokens.
+keeps them in step with its props: a sticky column's cells' `inset-inline-start` (their offset), the sticky header's
+`top` (`stickyTop`), and, while the columns are resizable, the `width` of the header cells and the table
+(`columnState.widths`, and 40 px for the box and details columns). Such a value beats every rule of a class or an
+element; only `!important` overrides it, and the table then no longer follows its props there. Change these through the
+props, and restyle a hook class through tokens.
 
 ## Layout
 

@@ -233,11 +233,12 @@ backend's source shows and no recording does is marked "not recorded".
   alternation the helper sends and matches its values.
 
 With `form: "json"`, `send` receives the request as an object, of the type `ConnectionRequest` that
-`@coding_doc/sveltedt/connection` exports, in place of `URLSearchParams`. In the page at the top of this page, add
-`form: "json"` to `createConnection`'s options, give `request` that type, and post the object as the body in `send`:
+`@coding_doc/sveltedt/connection` exports, in place of `URLSearchParams`. In the connection page quoted at the top, add
+`form: "json"` to `createConnection`'s options, give `request` that type, and post the object as the body in `send`,
+to a route that reads it from a JSON body:
 
 ```ts
-const answer = await fetch("/api/orders", {
+const answer = await fetch("/connection/orders", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(request),
