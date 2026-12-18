@@ -298,8 +298,8 @@ const PLANTED = `## Tokens
 ## Token pairs
 `;
 
-// @spec("THEME-47")
-describe("THEME-47", () => {
+// The token table's descriptions, as THEME-47 of the retired spec held them
+describe("PRD-D2: the token table describes every token", () => {
   it("gives every row of the token table a description in its Paints cell", () => {
     expect(names.length).toBeGreaterThan(20);
     expect(blankPaints(guide)).toEqual([]);
