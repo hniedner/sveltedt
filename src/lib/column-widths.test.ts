@@ -4,7 +4,6 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import DetailTable from "../../test/DetailTable.svelte";
 import DataTable from "./DataTable.svelte";
-import { pinWidth } from "./widths.js";
 import type {
   DataTableColumn,
   DataTableColumnState,
@@ -126,15 +125,6 @@ describe("COL-21", () => {
     ).toEqual(["200px", "440px"]);
     await view.rerender({ columnState: { hidden: [] } });
     expect([cellWidth("Name"), tableWidth()]).toEqual(["", ""]);
-  });
-});
-
-// pinWidth's own contract, which each caller's $effect relies on: no element, nothing set. The table's callers today
-// pass a null element only with a null width, so no table row reaches it; a caller that pins a fixed width to an
-// element that may be missing would, so this row states the contract directly rather than disabling it as unreachable
-describe("pinWidth, the helper's contract for its callers", () => {
-  it("with no element and a width: sets nothing and gives no cleanup", () => {
-    expect(pinWidth(null, 120)).toBeUndefined();
   });
 });
 

@@ -394,6 +394,20 @@ test.describe("SEL-09, the box column stays first", () => {
     await expectControlsFirst(page, ["Name", "Code", "Date"]);
   });
 
+  test("the box column's header cell holds no grip", async ({ page }) => {
+    await page.goto("/select.html?nodetail");
+    await expect(
+      gripOf(page, "Date"),
+      "could not check: the columns have no grips",
+    ).toHaveCount(1);
+    const head = page.getByRole("columnheader").first();
+    await expect(
+      head.getByRole("checkbox"),
+      "could not check: the first header cell is not the box column's",
+    ).toHaveCount(1);
+    await expect(head.locator("[data-sdt-grip]")).toHaveCount(0);
+  });
+
   test("columnState.order ['date', 'name', 'code']: the box column first, then Date, Name, Code", async ({
     page,
   }) => {

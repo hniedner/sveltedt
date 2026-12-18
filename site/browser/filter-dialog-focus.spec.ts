@@ -491,12 +491,17 @@ test.describe("FILT-19, a press outside an open filter dialog closes it and acts
       await openName(page);
       await pressOutsideDialog(page, row.target(page));
       await expect(openDialogs(page)).toHaveCount(0);
-      const calls = await page.evaluate(
-        () => (window as unknown as DialogWindow).__calls,
-      );
-      expect(calls.onfilters).toEqual([]);
-      expect(calls.onsort).toHaveLength(row.sorts);
-      expect(calls.escapes).toBe(0);
+      // The frames in which a second call would come, then one read
+      await settled(page);
+      await expect(
+        readOnce(() =>
+          page.evaluate(() => (window as unknown as DialogWindow).__calls),
+        ),
+      ).resolves.toMatchObject({
+        onfilters: [],
+        onsort: Array(row.sorts).fill(expect.anything()),
+        escapes: 0,
+      });
       await expect(nameButton(page)).not.toBeFocused();
       await expect(page.getByLabel("Filter Name text")).toHaveCount(0);
     });

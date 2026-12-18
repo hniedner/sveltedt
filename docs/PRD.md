@@ -164,6 +164,9 @@
   evidence in the release PR description. S7 amended with your words."): PRD-S7's release start and release notes, and
   PRD-K3's and PRD-D5's mentions of the notes, say so; with the release script's checks gone, S7 (3)'s publish step
   and registry commands (the rule of 2026-12-06) are held by review, and its no-token rule by one CI line.
+  Amended on 2026-12-17, carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the
+  reviewer: PRD-S5's repo-file rules (the rule of 2026-12-06, #474) are held by zizmor, the package manager's settings,
+  the dependency review and review; the repository's own supply scan is gone.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1001,12 +1004,13 @@ building it ourselves would cost many times the effort of a well-vetted library 
 and it is recorded with the library's licence, size and supply-chain exposure; development dependencies locked, installs
 frozen, install scripts off except an allow-list; Dependabot alerts, security updates and grouped version updates for
 npm and GitHub Actions with a cooldown; dependency review on every pull request; actions pinned by commit SHA; secret
-scanning with push protection; workflow tokens read-only by default. The repo-file parts are checked by static scans:
-zizmor checks that actions are pinned by commit SHA and that every Dependabot entry has a cooldown; the gate's own scan
-checks container images by digest, the write scopes each job holds, the install-script settings, Dependabot's folders
-and groups and the dependency review's conditions. That installs are frozen is held by the review of each workflow
-change; repository settings need an admin credential, which is never stored, so the owner records them in the release
-record (rule 4.0).
+scanning with push protection; workflow tokens read-only by default. zizmor checks that actions are pinned by commit
+SHA, that every Dependabot entry has a cooldown and that job permissions are no wider than needed; the package
+manager's own settings refuse unlisted install scripts and frozen-lockfile drift at install; the dependency review runs
+on every pull request; container images by digest, the write scopes each job holds, Dependabot's folders and groups
+and the review's conditions are held by the review of each change. That installs are frozen is held by the review of
+each workflow change; repository settings need an admin credential, which is never stored, so the owner records them
+in the release record (rule 4.0).
 
 - **Reason:** Every dependency and workflow is exposure for every consumer.
 - **Priority:** must

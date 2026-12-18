@@ -57,50 +57,11 @@ export const PACKAGE: Pkg = {
   name: "@coding_doc/sveltedt",
   type: "module", // as the repository's
   license: "MIT",
-  packageManager: "pnpm@12.19.0", // SUP-06: an exact pnpm 12
+  packageManager: "pnpm@12.19.0",
   dependencies: { "esm-env": SVELTE_ESM_ENV },
   peerDependencies: { svelte: "^5.57.1" },
   devDependencies: { typescript: PINS.typescript, vitest: PINS.vitest },
 };
-
-/** A file of the repository itself, so the release workflows of the fixture follow the real ones. */
-export const realFile = (path: string): string =>
-  readFileSync(join(here, "..", path), "utf8");
-const REAL_CI = realFile(".github/workflows/ci.yml");
-/** ci.yml's `release` job, the last job of the real file: it tags a release and starts its run (REL-01). */
-const RELEASE_JOB = REAL_CI.slice(REAL_CI.indexOf("\n  release:\n") + 1);
-
-const CLEAN_WORKFLOW = `name: CI
-on: [push, pull_request]
-permissions: {}
-jobs:
-  static:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-  dependency-review:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
-  gate:
-    runs-on: ubuntu-latest
-    steps:
-      - run: "true"
-${RELEASE_JOB}`;
-
-/** Dependabot's configuration as JSON, which is YAML: the root's npm and the actions, no consumer folder (SUP-09 does not apply). */
-const DEPENDABOT = JSON.stringify({
-  version: 2,
-  updates: ["npm", "github-actions"].map((ecosystem) => ({
-    "package-ecosystem": ecosystem,
-    directory: "/",
-    schedule: { interval: "weekly" },
-    cooldown: { "default-days": 7 },
-    groups: { all: { "applies-to": "version-updates", patterns: ["*"] } },
-  })),
-});
 
 /** A repository whose every step passes or is not applicable; `change` plants the break before the files are staged. */
 export function repo(change: (root: string) => void = () => {}): string {
@@ -111,15 +72,6 @@ export function repo(change: (root: string) => void = () => {}): string {
     NOTICE: "Fixture\nadapted from vincjo/datatables\n",
     ".gitignore": "/tmp/\n/node_modules\n/reports/\n/coverage/\n",
     "package.json": `${JSON.stringify(PACKAGE, null, 2)}\n`,
-    // One clean workflow, so the supply step has a file to read, with the dependency review (SUP-08)
-    ".github/workflows/ci.yml": CLEAN_WORKFLOW,
-    // Dependabot: npm for the root and GitHub Actions, each with a group for version updates (SUP-07)
-    ".github/dependabot.yml": DEPENDABOT,
-    // The release workflow and the Node version, as the repository's
-    ".github/workflows/release.yml": realFile(".github/workflows/release.yml"),
-    ".node-version": realFile(".node-version"),
-    // The package manager's settings: no install script runs (SUP-06)
-    "pnpm-workspace.yaml": "allowBuilds: {}\nstrictDepBuilds: true\n",
   };
   for (const [path, text] of Object.entries(files)) put(root, path, text);
   // Like a real checkout after `pnpm install` (ignored, never tracked).
@@ -210,9 +162,6 @@ export const CI_STEPS = ["chromium", "firefox", "webkit", "branded", "budget"];
 /** Every step check-repo.ts knows, in its order, read from its usage line. */
 export const knownSteps = (): string[] =>
   /one or more of (.+)$/m.exec(run(["no-such-step"]).out)![1].split(", ");
-
-export const remove = (path: string) => (root: string) =>
-  rmSync(join(root, path));
 
 export const pkg = (change: (p: Pkg) => unknown) => (root: string) => {
   const p = structuredClone(PACKAGE);

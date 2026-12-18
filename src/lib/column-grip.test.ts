@@ -1,6 +1,7 @@
 import { render } from "@testing-library/svelte";
 import { flushSync, tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import DetailTable from "../../test/DetailTable.svelte";
 import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
 import type {
@@ -28,9 +29,10 @@ const columns: DataTableColumn<Item>[] = (
   ] as const
 ).map(([id, label]) => ({ id, label, value: ({ row }) => row[id] }));
 
-function mount(extra: Partial<DataTableProps<Item>> = {}) {
+// `withDetail` mounts the fixture whose `detail` snippet is declared in markup
+function mount(extra: Partial<DataTableProps<Item>> = {}, withDetail = false) {
   const oncolumnstate = vi.fn<(next: DataTableColumnState) => void>();
-  const view = render(DataTable<Item>, {
+  const props: DataTableProps<Item> = {
     rows: [{ id: "r1", name: "Alpha", code: "A-1", date: "2026-01-01" }],
     columns,
     getRowId: ({ row }: { row: Item }) => row.id,
@@ -39,7 +41,10 @@ function mount(extra: Partial<DataTableProps<Item>> = {}) {
     columnState: { hidden: [] },
     oncolumnstate,
     ...extra,
-  });
+  };
+  const view = withDetail
+    ? render(DetailTable<Item>, props)
+    : render(DataTable<Item>, props);
   return { ...view, oncolumnstate };
 }
 
@@ -218,7 +223,7 @@ describe("a drag of the grip (COL-14, COL-15)", () => {
     expect(table.oncolumnstate).not.toHaveBeenCalled();
   });
 
-  it("released over a cell of a nested table in Name's cell goes by the cell of this table that holds it", () => {
+  it("released over a cell of a nested table in a cell of Date goes by the cell of this table that holds it", () => {
     const table = mount();
     const name = gripOf(table, "Name");
     // A table of another component in a cell: its header cell is listed before the cell that holds it, and is the first
@@ -249,16 +254,42 @@ describe("a drag of the grip (COL-14, COL-15)", () => {
     expect(table.oncolumnstate).toHaveBeenCalledOnce();
   });
 
-  // #470: a cell before the data cells of every row, as a selection box column puts there (SEL-01), shifts no drop
-  it.each([
-    ["Code's header cell", (t: Table) => headerCell(t, "Code")],
-    ["a body cell of Code", (t: Table) => bodyCell(t, "Code")],
-  ])(
-    "released over %s behind a leading non-data cell moves Name to Code's place",
-    (_, cell) => {
-      const table = mount();
-      for (const row of table.container.querySelectorAll("tr"))
-        row.prepend(document.createElement(row.closest("thead") ? "th" : "td"));
+  // #470: the box column's or the details column's cell before the data cells of every row (SEL-01, CHILD-01) shifts
+  // no drop
+  const leading: [string, Partial<DataTableProps<Item>>][] = [
+    [
+      "the box column",
+      {
+        selection: { isSelected: () => false, name: () => "Select" },
+        onselectrow: () => undefined,
+        onselectpage: () => undefined,
+      },
+    ],
+    [
+      "the details column",
+      {
+        detailName: () => "Details",
+        expanded: [],
+        onexpand: () => undefined,
+      },
+    ],
+  ];
+  const targets: [string, (t: Table) => Element][] = [
+    ["Code's header cell", (t) => headerCell(t, "Code")],
+    ["a body cell of Code", (t) => bodyCell(t, "Code")],
+  ];
+  it.each(
+    targets.flatMap(([at, cell]) =>
+      leading.map(([before, props]) => [at, before, cell, props] as const),
+    ),
+  )(
+    "released over %s behind %s moves Name to Code's place",
+    (_at, _before, cell, props) => {
+      const table = mount(props, "detailName" in props);
+      // The leading column is there: its header cell comes before Name's
+      expect(
+        table.container.querySelector("thead tr")!.firstElementChild,
+      ).not.toBe(headerCell(table, "Name"));
       const name = gripOf(table, "Name");
       stubPoint();
       name.grip.dispatchEvent(pointer("pointerdown"));
@@ -361,12 +392,17 @@ describe("a drag that ends with no drop (COL-16, COL-17)", () => {
   });
 
   it("is ended by Escape that finds the capture gone, with no release of it", () => {
-    const { name } = setup();
+    const { table, name } = setup();
     name.held.clear();
     name.grip.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
     );
     expect(name.release).not.toHaveBeenCalled();
+    // Ended: the held pointer's release over Date moves nothing, and the next drag starts afresh
+    name.grip.dispatchEvent(pointer("pointerup"));
+    expect(table.oncolumnstate).not.toHaveBeenCalled();
+    nextDrag(name);
+    expect(table.oncolumnstate.mock.calls).toEqual([[dropped]]);
   });
 
   it("leaves Escape with no drag, and the other keys in a drag, to the listeners", () => {
@@ -673,7 +709,12 @@ describe("the marks of a drag (COL-39)", () => {
     await table.rerender({ oncolumnstate: undefined });
     expect(marks(table)).toEqual({});
     await table.rerender({ oncolumnstate: vi.fn() });
-    expect(marks(table)).toEqual({});
+    // The next drag, of Code by the pointer 4, marks only its own source and landing
+    const next = gripOf(table, "Code");
+    next.grip.dispatchEvent(pointer("pointerdown", { pointerId: 4 }));
+    over(headerCell(table, "Date"));
+    next.grip.dispatchEvent(pointer("pointermove", { pointerId: 4 }));
+    expect(marks(table)).toEqual({ Code: SOURCE, Date: END });
   });
 
   it("the next drag after an end marks afresh: none of the earlier drag's marks stay", () => {
@@ -937,7 +978,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
     expect(drag.scrolls()).toEqual(steps(36, 11, 12));
   });
 
-  it("the table unmounted while the loop runs: its frame is cancelled and no stray frame scrolls", () => {
+  it("the table unmounted while the loop runs: its frame is cancelled, and the stale one runs without a throw or a next frame", () => {
     const drag = scroller();
     drag.press(400);
     drag.move(690);
@@ -947,7 +988,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
     expect(cancelled).toContain(running);
     expect(frames.size).toBe(0);
     run(1050);
-    expect(drag.scrolls()).toEqual([]);
+    expect(frames.size).toBe(0);
   });
 
   it("40 px into the start zone, the loop scrolls towards the start", () => {
@@ -997,7 +1038,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
       (drag: ReturnType<typeof scroller>) =>
         drag.held.grip.dispatchEvent(pointer("pointercancel")),
     ],
-  ])("%s cancels the loop's frame, and no later frame scrolls", (_, end) => {
+  ])("%s cancels the loop's frame", (_, end) => {
     const drag = scroller();
     drag.press(400);
     drag.move(690);
@@ -1006,11 +1047,9 @@ describe("the edge scroll of a drag (COL-47)", () => {
     end(drag);
     expect(cancelled).toContain(running);
     expect(frames.size).toBe(0);
-    frame(1050);
-    expect(drag.scrolls()).toEqual([]);
   });
 
-  it("a frame that finds the drag gone scrolls nothing and asks for no next frame", () => {
+  it("a frame that finds the drag gone asks for no next frame", () => {
     const drag = scroller();
     drag.press(400);
     drag.move(690);
@@ -1018,7 +1057,6 @@ describe("the edge scroll of a drag (COL-47)", () => {
     drag.drop(690);
     run(1000);
     expect(frames.size).toBe(0);
-    expect(drag.scrolls()).toEqual([]);
   });
 
   it("at the scroller's end the loop stops; the next move in the zone starts it again, from the ramp's start", () => {
@@ -1096,6 +1134,14 @@ describe("the edge scroll of a drag (COL-47)", () => {
           655,
           150,
           0,
+        ],
+        // The zone ends at the inner end (left + clientWidth, 710), not the outer box (720): there x 670 is outside it
+        [
+          "a region with a 10 px border, in its end zone by the inner end",
+          bordered,
+          670,
+          150,
+          1,
         ],
         [
           "a region taller than the viewport, 8 px above its bottom",

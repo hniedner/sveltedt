@@ -133,8 +133,9 @@ describe("The column controls in the server render", () => {
   });
 });
 
-// No marker: A11Y-05 is a component-layer statement; this row pins in the server render that the count is there at once
-describe("The live count in the server render", () => {
+// A11Y-05's server half: in the server render the count is there at once
+// @spec("A11Y-05")
+describe("A11Y-05", () => {
   it("holds the count of a ready table with two rows in the HTML", () => {
     const { body } = render(DataTable<Item>, {
       props: {

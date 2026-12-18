@@ -1,4 +1,4 @@
-# The Windows tests' own pnpm settings (PRD-A5, SUP-10): a workspace of its own, so Guidepup never reaches the root's
+# The Windows tests' own pnpm settings (PRD-A5; spec/release.md, section 1): a workspace of its own, so Guidepup never reaches the root's
 # package.json or lockfile, and nothing of it is installed on a maintainer's machine. The root's rules: no install
 # script runs, an unlisted one fails the install.
 pmOnFail: ignore

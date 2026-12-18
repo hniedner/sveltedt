@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { SvelteSet } from "svelte/reactivity";
-import { tick } from "svelte";
+import { flushSync, tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import HookHost from "../../test/HookHost.svelte";
@@ -186,39 +186,37 @@ const hotClass = (list: string[][]): boolean[] =>
 
 // @spec("THEME-29")
 describe("THEME-29", () => {
-  it("rowClass reading hot: hot becoming r2 moves hot from r1's tr to r2's", async () => {
+  it("rowClass reading hot: hot becoming r2 moves hot from r1's tr to r2's", () => {
     const component = host("rowHot");
     expect(hotClass(trs())).toEqual([true, false]);
     component.setHot("r2");
-    await vi.waitFor(() => expect(hotClass(trs())).toEqual([false, true]));
+    flushSync();
+    expect(hotClass(trs())).toEqual([false, true]);
   });
-  it("cellClass reading hot: hot becoming r2 moves hot from r1's Code cell to r2's", async () => {
+  it("cellClass reading hot: hot becoming r2 moves hot from r1's Code cell to r2's", () => {
     const component = host("cellHot");
     expect(hotClass(cells("Code"))).toEqual([true, false]);
     component.setHot("r2");
-    await vi.waitFor(() =>
-      expect(hotClass(cells("Code"))).toEqual([false, true]),
-    );
+    flushSync();
+    expect(hotClass(cells("Code"))).toEqual([false, true]);
     expect(hotClass(cells("Name"))).toEqual([false, false]);
   });
-  it("rowClass: r2 replaced by a new object, r1 the same: r1's tr keeps hot, r2's gains new", async () => {
+  it("rowClass: r2 replaced by a new object, r1 the same: r1's tr keeps hot, r2's gains new", () => {
     const component = host("rowNew");
     expect(trs()).toEqual([["hot", "sdt-row"], ["sdt-row"]]);
     component.setRows([r1, { id: "r2", name: "gamma", code: "A-1" }]);
-    await vi.waitFor(() =>
-      expect(trs()).toEqual([
-        ["hot", "sdt-row"],
-        ["new", "sdt-row"],
-      ]),
-    );
+    flushSync();
+    expect(trs()).toEqual([
+      ["hot", "sdt-row"],
+      ["new", "sdt-row"],
+    ]);
   });
-  it("cellClass: r2 replaced by a new object: r1's Name cell holds no new, r2's gains it", async () => {
+  it("cellClass: r2 replaced by a new object: r1's Name cell holds no new, r2's gains it", () => {
     const component = host("cellNew");
     expect(cells("Name")).toEqual([["sdt-cell"], ["sdt-cell"]]);
     component.setRows([r1, { id: "r2", name: "gamma", code: "A-1" }]);
-    await vi.waitFor(() =>
-      expect(cells("Name")).toEqual([["sdt-cell"], ["sdt-cell", "new"]]),
-    );
+    flushSync();
+    expect(cells("Name")).toEqual([["sdt-cell"], ["sdt-cell", "new"]]);
   });
 });
 
@@ -288,8 +286,6 @@ describe("THEME-28, the hooks on a press of a row's box", () => {
 
 // @spec("THEME-56")
 describe("THEME-56", () => {
-  const allConsoleText = (): string =>
-    JSON.stringify(vi.mocked(console.error).mock.calls);
   it.each<[string, Hooks]>([
     ["rowClass 'hot' (not a function)", { rowClass: "hot" }],
     ["cellClass 'hot' (not a function)", { cellClass: "hot" }],
@@ -323,9 +319,8 @@ describe("THEME-56", () => {
         screen.getAllByRole("alert").map((alert) => alert.textContent),
       ).toEqual([FIXED]);
       expect(container.querySelector("table")).toBeNull();
-      expect(errors()).toEqual([CLASS_INVALID]);
-      for (const given of [BOOM, "Beta", "B-2", "alpha", "A-1", "hot"])
-        expect(allConsoleText()).not.toContain(given);
+      // Every call and every argument: one line, so no given value and no thrown error is written
+      expect(vi.mocked(console.error).mock.calls).toEqual([[CLASS_INVALID]]);
     },
   );
   it("with a column align 'left' as well, the line names classInvalid", () => {
@@ -400,19 +395,16 @@ describe("THEME-56", () => {
 // Beyond THEME-56's rows: a hook that starts throwing after a change of the state it reads is the same fault, shown
 // by the alert, with no uncaught error
 describe("a hook that starts throwing after a state change", () => {
-  it("shows the fixed alert in place of the table and logs classInvalid", async () => {
+  it("shows the fixed alert in place of the table and logs classInvalid", () => {
     const component = host("rowThrowsLater");
     expect(screen.queryByRole("alert")).toBeNull();
     component.setHot("r2");
-    await vi.waitFor(() =>
-      expect(
-        screen.getAllByRole("alert").map((alert) => alert.textContent),
-      ).toEqual([FIXED]),
-    );
+    flushSync();
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual([FIXED]);
     expect(screen.queryByRole("table")).toBeNull();
-    expect(errors()).toEqual([CLASS_INVALID]);
-    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
-      BOOM,
-    );
+    // Every call and every argument: one line, so neither the thrown error nor its text is written
+    expect(vi.mocked(console.error).mock.calls).toEqual([[CLASS_INVALID]]);
   });
 });

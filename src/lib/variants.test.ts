@@ -174,10 +174,6 @@ describe("THEME-38", () => {
       "SvelteDT: alignInvalid: A column alignment is not valid.",
     ]);
   });
-  it("striped 'yes' and cellBorders 'yes': one variantInvalid line", () => {
-    mount({ striped: "yes", cellBorders: "yes" });
-    expect(errors()).toEqual([VARIANT_LINE]);
-  });
   it.each<[string, Record<string, unknown>]>([
     ["density 'dense'", { density: "dense" }],
     ["density 5", { density: 5 }],

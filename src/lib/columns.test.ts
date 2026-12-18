@@ -62,6 +62,12 @@ const cellsOf = (rowIndex: number): string[] =>
 
 // @spec("COL-01")
 describe("COL-01", () => {
+  // The second data row, r2, by its column labels: its cells are compared by text too
+  const r2Cells: Record<string, string> = {
+    Name: "Alpha",
+    Code: "A-1",
+    Date: "2026-01-01",
+  };
   it.each<[string, Props, string[], string[]]>([
     ["none given", {}, ["Name", "Code", "Date"], ["Beta", "B-2", "2026-01-02"]],
     [
@@ -100,7 +106,7 @@ describe("COL-01", () => {
     mount(props);
     expect(headers()).toEqual(shown);
     expect(cellsOf(0)).toEqual(cells);
-    expect(cellsOf(1)).toHaveLength(shown.length);
+    expect(cellsOf(1)).toEqual(shown.map((label) => r2Cells[label]));
   });
 
   // The one cell of an empty or a stopped table spans the shown columns

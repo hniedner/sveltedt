@@ -138,7 +138,8 @@ describe("FTR-01", () => {
 
   it("hands the snippet one object whose column is the column given", () => {
     const { container } = mount({ snippets: ["code"], identity: true });
-    expect(footerCells(container)).toEqual(["", "2 codes given column", ""]);
+    // Code's own column object: another given column's would print its id
+    expect(footerCells(container)).toEqual(["", "2 codes code", ""]);
   });
 
   it.each(rows)(
@@ -265,12 +266,17 @@ describe("FTR-06", () => {
   );
 
   it("shows no alert for the footers the types allow: text, a snippet, null, absent", () => {
-    const { container } = mount({
+    const { container, unmount: drop } = mount({
       footers: { name: "Total", date: null },
       snippets: ["code"],
     });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(container.querySelector("tfoot")).not.toBeNull();
+    drop();
+    // Absent: Code and Date have no footer key at all
+    const absent = mount({ footers: { name: "Total" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(footerCells(absent.container)).toEqual(["Total", "", ""]);
     expect(errors()).toEqual([]);
   });
 });
@@ -306,7 +312,14 @@ describe("FTR-07", () => {
           0,
         ),
     ],
-    ["status 'ready', busy", { status: "ready", busy: true }, () => {}],
+    [
+      "status 'ready', busy",
+      { status: "ready", busy: true },
+      () =>
+        expect(screen.getByRole("table").getAttribute("aria-busy")).toBe(
+          "true",
+        ),
+    ],
   ];
   it.each(rows)("%s: the footers are Total, ·, ·", (_row, props, took) => {
     const { container } = mount({ footers: { name: "Total" }, ...props });

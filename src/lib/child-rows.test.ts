@@ -665,6 +665,8 @@ describe("CHILD-13, the focus move of a closing detail row in the simulated DOM"
     own().rows.splice(1, 1);
     own().expanded = [];
     await tick();
+    // The change reached the table: alpha's row and its detail row are gone
+    expect(bodyShape()).toEqual(["Beta", "gamma"]);
     expect(seen).toEqual([]);
   });
 });
