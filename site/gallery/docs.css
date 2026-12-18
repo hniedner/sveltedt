@@ -1,4 +1,4 @@
-/* The documentation pages' stylesheet (docs.ts; spec/site.md, section 15): prose in the browser's own colours, which
+/* The documentation pages' stylesheet (docs.ts): prose in the browser's own colours, which
    follow the scheme (the gallery's choice as data-scheme, else the browser's), and a table column's alignment as a
    class, since the strict policy refuses the style attribute markdown-it writes for it. */
 :root {

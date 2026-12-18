@@ -1,4 +1,4 @@
-// The offsets of the sticky columns (spec/table.md section 14): the leading cells of each header, body and footer row
+// The offsets of the sticky columns: the leading cells of each header, body and footer row
 // stick at the inline start, each at the sum of the drawn widths of the sticky cells before it (STK-03), written on
 // the cell through the CSSOM, as a strict policy refuses a style attribute
 

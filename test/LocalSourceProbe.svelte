@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The probe of the local source's tests (spec/local.md, section 7, Layer): it calls createLocalSource in its script,
+  // The probe of the local source's tests (Layer): it calls createLocalSource in its script,
   // as an application's component does, with `rows` reading its own list, and renders DataTable with the table props
   // and, while the source gives a pager, Pagination with the pager props. The test replaces the list through
   // `setRows`, makes `rows` run again with the same list through `touch`, and reaches the source through `source`.

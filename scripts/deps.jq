@@ -1,4 +1,4 @@
-# PRD-S5 and SUP-04 of spec/release.md, over package.json: development dependencies are exact versions; what ships is
+# PRD-S5 and SUP-04, over package.json: development dependencies are exact versions; what ships is
 # `esm-env`, with the range the installed Svelte declares for it, and the `svelte` peer, nothing else.
 #   jq -r --slurpfile svelte node_modules/svelte/package.json -f scripts/deps.jq package.json   (pnpm run deps)
 # Prints one line and exits 0, or prints each problem and exits 1.

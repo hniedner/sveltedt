@@ -1,4 +1,4 @@
-// The gallery's plain CSS page against the site's own server (spec/site.md, section 14, GAL-08 and GAL-09), in each
+// The gallery's plain CSS page against the site's own server (GAL-08 and GAL-09), in each
 // engine of playwright.config.ts, in the light and the dark scheme. The stylesheet is read from disk by the test.
 import { join } from "node:path";
 import { test } from "@playwright/test";

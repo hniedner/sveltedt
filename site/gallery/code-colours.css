@@ -1,5 +1,5 @@
 /* The highlighted source (highlight.ts), in the gallery (gallery.css imports this file) and on the documentation
-   pages (docs.ts appends it to their code.css; spec/site.md, section 15): the code and its tokens take the themes'
+   pages (docs.ts appends it to their code.css): the code and its tokens take the themes'
    colours, which the build's stylesheet sets as custom properties (a token's own, else the code's, which it
    inherits); the light theme's, and the dark theme's under the styling examples' two conditions. The surface is the
    themes', so the tokens' contrast does not depend on the page's palette. */

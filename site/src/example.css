@@ -1,4 +1,4 @@
-/* The example page (spec/site.md, section 12) as plain CSS, with no Tailwind: a system sans-serif font and a frame
+/* The example page as plain CSS, with no Tailwind: a system sans-serif font and a frame
    around the table, as a page that only loads the package's stylesheet and the example token set */
 body {
   margin: 2rem;

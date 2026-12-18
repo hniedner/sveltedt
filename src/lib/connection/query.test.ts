@@ -20,7 +20,7 @@ import { useConsoleErrors } from "../../../test/console-spy.ts";
 // The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
 useConsoleErrors({ faultsOnly: true });
 
-// The tests of section 5 of spec/connection.md: the query, read and written. Each row first asserts what only the
+// The tests of the query, read and written. Each row first asserts what only the
 // helper's own `query` gives (its defaults filled), so it is red while `query` is no accessor of the helper.
 
 // A query with every field, its defaults filled

@@ -1,4 +1,4 @@
-// The column order's drag grip (spec/table.md section 12, "Column order: the drag grip") against site/columns.html:
+// The column order's drag grip ("Column order: the drag grip") against site/columns.html:
 // the grip in each header cell (COL-13), the drop that emits once (COL-14), a press anywhere else on the header
 // (COL-15), Escape and a cancelled pointer (COL-16, COL-17), the announcement (COL-18) and touch (COL-19). The page
 // applies every `oncolumnstate` unless `?still` is given and records each call; `?nostate` passes no `oncolumnstate`.

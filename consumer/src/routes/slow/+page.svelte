@@ -1,5 +1,5 @@
 <script lang="ts">
-  // CON-49 of spec/package.md: A11Y-28 at the Svelte peer floor. The table mounts loading with `oncancel`, so "Cancel"
+  // CON-49: A11Y-28 at the Svelte peer floor. The table mounts loading with `oncancel`, so "Cancel"
   // shows from 6 seconds of loading; once mounted, a test passes the next props through window.__table, as on the
   // test site's slow page
   import { onMount } from "svelte";

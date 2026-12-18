@@ -1,4 +1,4 @@
-// The local page's 25 synthetic items (spec/site.md, section 11), in an order that no column sorts them in. Item n has
+// The local page's 25 synthetic items, in an order that no column sorts them in. Item n has
 // no region when n is a multiple of 5, else a region by n modulo 4, and an amount of ((17n modulo 25) + 1) times
 // 12.5, so each region, and no region, holds 5 items and no two amounts are equal.
 export interface Item {

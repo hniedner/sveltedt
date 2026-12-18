@@ -1,4 +1,4 @@
-// DOC-01 and DOC-03 to DOC-06 of spec/package.md: the real documents and files pass, and each canary row gives its finding.
+// DOC-01 and DOC-03 to DOC-06: the real documents and files pass, and each canary row gives its finding.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";

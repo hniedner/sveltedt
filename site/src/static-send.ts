@@ -1,4 +1,4 @@
-// The gallery's static data mode (spec/site.md, section 14, GAL-07): a `send` for createConnection that answers each
+// The gallery's static data mode (GAL-07): a `send` for createConnection that answers each
 // request in the browser with the people handler, so the handler the gallery shows is the one that answers, and no
 // request leaves the page. Importing people.ts builds the dataset's first 50,000 rows.
 import { answerPeople, type PeopleAnswer } from "./people.ts";

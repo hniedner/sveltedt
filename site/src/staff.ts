@@ -1,4 +1,4 @@
-// The example page's 48 synthetic staff rows (spec/site.md, section 12), the shape of DataTables' zero-configuration
+// The example page's 48 synthetic staff rows, the shape of DataTables' zero-configuration
 // example with values of our own. For row i (0 to 47) each field steps through its fixed list by a step coprime to the
 // list's length; the first names (16), positions (9) and offices (7) have lengths that do not divide each other, so no
 // field follows another. The 48 names are distinct, as are the 48 salaries.

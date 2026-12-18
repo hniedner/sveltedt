@@ -9,8 +9,8 @@ import type {
   DataTableSelectRowEvent,
 } from "./types.ts";
 
-// Section 13's examples: r1 Beta and r2 alpha, in that order; boxes named "Select row " and the row's name; both
-// callbacks passed. Name, Code and Date are the three given columns
+// The selection statements' examples: r1 Beta and r2 alpha, in that order; boxes named "Select row " and the row's
+// name; both callbacks passed. Name, Code and Date are the three given columns
 interface Item {
   id: string;
   name: string;
@@ -84,7 +84,7 @@ const bodyBoxes = (): HTMLInputElement[] =>
   within(document.querySelector("tbody") as HTMLElement).queryAllByRole(
     "checkbox",
   );
-// A box's shown state, as section 13 defines "mixed"
+// A box's shown state, as the selection statements define "mixed"
 const stateOf = (input: HTMLInputElement): string =>
   input.indeterminate && !input.checked
     ? "mixed"

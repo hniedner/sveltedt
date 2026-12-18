@@ -1,5 +1,5 @@
 // preview: the test site built from the packed package and served for the owner's acceptance before a release
-// (spec/site.md section 10, PREV-01 and PREV-02; PRD-S7). Run it in a checkout of the release's tag:
+// (PREV-01 and PREV-02; PRD-S7). Run it in a checkout of the release's tag:
 //   node scripts/preview.ts [--root <dir>]
 // It packs the package, builds the site in a scratch copy whose @coding_doc/sveltedt is that tarball, prints what it
 // previews and serves the build as `pnpm site:serve` does (127.0.0.1:4173) until it is stopped. Exit codes: 2 usage,
@@ -75,7 +75,7 @@ export function build(
     mkdirSync(dirname(join(pkg, path)), { recursive: true });
     writeFileSync(join(pkg, path), bytes);
   }
-  // The documentation pages are built from the checkout itself, whose git names their files and commit (section 15)
+  // The documentation pages are built from the checkout itself, whose git names their files and commit
   const vite = run(
     join(root, "node_modules", ".bin", "vite"),
     ["build", "--config", "site/vite.config.ts"],

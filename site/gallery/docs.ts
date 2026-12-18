@@ -1,4 +1,4 @@
-// The documentation pages (spec/site.md, section 15): each published document rendered at build time into a static page
+// The documentation pages: each published document rendered at build time into a static page
 // of the gallery's folder, its links rewritten to the pages or to GitHub at the build's commit, its code highlighted by
 // highlight.ts. The pages are plain files: no client chunk, no inline script or style.
 import { spawnSync } from "node:child_process";
@@ -19,7 +19,7 @@ const POLICY = "default-src 'self'; script-src 'self'; style-src 'self'";
 const ROOT_FILES = new Set(["README.md", "SECURITY.md", "CONTRIBUTING.md"]);
 const EXCLUDED = new Set(["docs/PRD.md", "docs/datatables-index.md"]);
 
-/** The published documents among the tracked files, sorted (spec/site.md, section 15). */
+/** The published documents among the tracked files, sorted. */
 export const publishedDocuments = (tracked: readonly string[]): string[] =>
   tracked
     .filter(

@@ -1,4 +1,4 @@
-// The Tab walk of A11Y-45 (spec/table.md): from where focus is, through every stop inside a scope, reading each
+// The Tab walk of A11Y-45: from where focus is, through every stop inside a scope, reading each
 // control's focus indicator (A11Y-45's own check) and, given `each`, handing every control to a further check (A11Y-11
 // reads its screenshots there). Shared by views-a11y.spec.ts and full-forced.spec.ts.
 import {

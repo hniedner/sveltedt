@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The fixture of ID-01 to ID-03: the four instances of the ID section of spec/table.md side by side, two tables with
+  // The fixture of ID-01 to ID-03: the four instances of the ID section side by side, two tables with
   // the same sortable columns sorted [code asc, name desc] and two pagers with sizes, each in its own wrapper marked
   // data-instance. Each table also shows the search field with its Enter hint, a column filter and the column chooser,
   // so the ids of the search field, the filter dialog and the chooser's dialog are checked as well as the sort

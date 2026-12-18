@@ -12,7 +12,7 @@ export const BUDGETS: Record<keyof typeof TARGETS, number> = {
   swap: 150,
   select: 70,
 };
-// PRD-P4's time figures at 10,000 rows on the local reference page (LOCAL-47 of spec/local.md). A page change is held
+// PRD-P4's time figures at 10,000 rows on the local reference page (LOCAL-47). A page change is held
 // to P2's page-swap budget, which PRD-P4 names; a new sort and a new filter have the target 500 ms, confirmed by the
 // owner, and the budgets LOCAL_RECORD fixes from CI's measured runs as RECORD fixes P2's.
 export const LOCAL_RECORD = "docs/decisions/023-recalibration-chromium-160.md";
@@ -39,7 +39,7 @@ export const SVELTE = (
   }
 ).version;
 
-// PRD-P4's memory test (LOCAL-49 of spec/local.md): how far, in bytes per row, what the local source adds may sit from
+// PRD-P4's memory test (LOCAL-49): how far, in bytes per row, what the local source adds may sit from
 // what its Int32Arrays hold. Below 4, so one more kept list of 4 bytes per row breaks it; fixed by MEMORY_RECORD from
 // CI's measured runs, at the label and versions of CALIBRATED
 export const MEMORY_RECORD = "docs/decisions/023-recalibration-chromium-160.md";

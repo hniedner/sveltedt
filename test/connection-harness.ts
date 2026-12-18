@@ -15,10 +15,10 @@ import type {
 } from "../src/lib/connection/index.ts";
 import type { DataTableColumnState, DataTableQuery } from "../src/lib/types.ts";
 
-// The harness of the connection helper's tests (spec/connection.md, Conventions): the examples M, Q0, A1 and D, and
+// The harness of the connection helper's tests (Conventions): the examples M, Q0, A1 and D, and
 // the probe mounted with a recording `send`. Shared by the connection helper's test files.
 
-// The map M and the initial query Q0 of spec/connection.md (the server knows the columns by data and name)
+// The map M and the initial query Q0 (the server knows the columns by data and name)
 export const M: ConnectionColumn[] = [
   { data: "name", name: "n", id: "name" },
   { data: "code", name: "c", id: "code" },

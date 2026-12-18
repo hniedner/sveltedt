@@ -1,4 +1,4 @@
-// The full page's cell actions (spec/site.md FULL-15), on site/full.html: each Date cell holds, after the date, the link
+// The full page's cell actions (FULL-15), on site/full.html: each Date cell holds, after the date, the link
 // "Open rk" and the button "Actions for rk", which opens the page's own menu, a popover of two buttons. The menu is
 // read through its items: an open popover's buttons are visible, a closed one's are not. Each test ends with the policy
 // listener's list read empty (the statement's last row).

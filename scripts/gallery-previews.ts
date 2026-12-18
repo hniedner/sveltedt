@@ -1,4 +1,4 @@
-// gallery-previews: the gallery entry page's previews (spec/site.md, section 14, "the previews"), taken from the built
+// gallery-previews: the gallery entry page's previews ("the previews"), taken from the built
 // gallery so they can be redone whenever an example changes how it looks (issue #871). Build the site first, then run:
 //   pnpm site:build && node scripts/gallery-previews.ts
 // It serves site/dist on 127.0.0.1 at a free port, opens each example page in Playwright's Chromium in the light and

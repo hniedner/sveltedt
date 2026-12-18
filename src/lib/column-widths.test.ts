@@ -13,10 +13,10 @@ import type {
 // The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
 const errors = useConsoleErrors({ faultsOnly: true });
 
-// Section 12's examples: Name, Code and Date, over one row. The separators' statements are real-browser ones for their
-// Tab order, box and drawing (site/browser/columns-widths.spec.ts); these rows are the ones COL-21 and COL-22 give at
-// the component layer: the separator's name and values, and what each key emits. COL-21's "no Narrower or Wider in the
-// chooser" half comes with the chooser's buttons (COL-32), in a later issue.
+// The column statements' examples: Name, Code and Date, over one row. The separators' statements are real-browser
+// ones for their Tab order, box and drawing (site/browser/columns-widths.spec.ts); these rows are the ones COL-21 and
+// COL-22 give at the component layer: the separator's name and values, and what each key emits. COL-21's "no Narrower
+// or Wider in the chooser" half comes with the chooser's buttons (COL-32), in a later issue.
 interface Item {
   id: string;
   name: string;

@@ -4,7 +4,7 @@ import { createLocalQuery, isQueryRefusal } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
 
-// The examples of spec/local.md: R is 25 rows r0 to r24 in order, M is the map { id: {} }
+// The examples: R is 25 rows r0 to r24 in order, M is the map { id: {} }
 type Row = { id: string };
 const R: Row[] = Array.from({ length: 25 }, (_, i) => ({ id: `r${i}` }));
 const M: Record<string, LocalColumn<Row>> = { id: {} };

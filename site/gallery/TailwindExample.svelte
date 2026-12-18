@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The staff example styled with Tailwind 4 (spec/site.md, section 14): the same six columns of staff over the
+  // The staff example styled with Tailwind 4: the same six columns of staff over the
   // connection helper as the staff example, with the utilities given through the class hooks: each column's `class`
   // (its header and body cells) and `headerClass` (its header cell), and `cellClass` for the body cells. `send` carries
   // a request to a server speaking the DataTables server-side protocol; on the gallery it answers in the browser.

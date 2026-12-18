@@ -1,4 +1,4 @@
-// The forced-colours checks of A11Y-11 (spec/table.md) that site/browser/forced.ts (Chromium's emulation) and
+// The forced-colours checks of A11Y-11 that site/browser/forced.ts (Chromium's emulation) and
 // windows/contrast.ts (a real Windows contrast theme) both run, written once. The two runs load @playwright/test from
 // different installs (the root's, and windows/'s own, which has no root beside it on the Windows runner), so this
 // module imports no package at run time, only types (erased) and Node's own modules, which both installs resolve; the

@@ -1,7 +1,7 @@
 import { on } from "svelte/events";
 import type { DataTableColumnState } from "./types.ts";
 
-// The width model of the column statements (spec/table.md, "Column width"): a column's width is its entry in
+// The width model of the column statements ("Column width"): a column's width is its entry in
 // `columnState.widths`, 150 CSS px where it has none or one that is not a finite number, drawn within 50..1000; a key
 // or a button moves it by one step of 10
 export const MIN_WIDTH = 50;

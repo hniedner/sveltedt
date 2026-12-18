@@ -1,4 +1,4 @@
-// A11Y-11 (spec/table.md, PRD-A8) under a real Windows contrast theme, in Firefox, Chrome and Edge (the Windows
+// A11Y-11 (PRD-A8) under a real Windows contrast theme, in Firefox, Chrome and Edge (the Windows
 // workflow's contrast job, decision 012): the rows the site's pages serve today. The job's theme step turns the theme
 // on and writes its Window and WindowText colours to theme-colors.json. Every test first checks that the theme is on;
 // every check is shown both ways in every run: the real element passes it, and a planted break on the same element
@@ -339,7 +339,7 @@ const PAGES: {
     address: "/full.html?pageSize=3",
     stops: [
       SKIP,
-      // The page's own action and criterion (spec/site.md FULL-14, FULL-13)
+      // The page's own action and criterion (FULL-14, FULL-13)
       "button Clear selection",
       "input Search",
       "select Dates",

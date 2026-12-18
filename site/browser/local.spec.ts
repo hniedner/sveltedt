@@ -1,4 +1,4 @@
-// The local page against the site's own server (spec/site.md, section 11), in each engine of playwright.config.ts:
+// The local page against the site's own server, in each engine of playwright.config.ts:
 // the page pages, sorts, searches and filters the items it holds, through the wrapper of
 // `@coding_doc/sveltedt/local`, with no data request.
 import { expect, test, type Page } from "@playwright/test";

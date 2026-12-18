@@ -1,5 +1,5 @@
-// THEME-62, THEME-63, THEME-64 and VIEW-05: the stripe and the hover surface (spec/table.md section 18, spec/site.md
-// section 5), on the list page (its first page of 25 data rows, LIST-01, one column), and the message rows on the
+// THEME-62, THEME-63, THEME-64 and VIEW-05: the stripe and the hover surface (views by URL
+// parameter), on the list page (its first page of 25 data rows, LIST-01, one column), and the message rows on the
 // table page, which defines no token. The token values are read from the example token set, as VIEW-01 reads them.
 import { expect, test, type Page } from "@playwright/test";
 import { sets } from "./tokens.ts";

@@ -1,4 +1,4 @@
-// The filter statements that need an engine's own accessible-name computation (spec/table.md section 11), against
+// The filter statements that need an engine's own accessible-name computation, against
 // site/filters.html, which has a text filter on Link and on Region.
 import { expect, test } from "@playwright/test";
 

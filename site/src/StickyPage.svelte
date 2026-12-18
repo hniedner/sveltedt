@@ -6,7 +6,7 @@
     type DataTableSortEntry,
   } from "@coding_doc/sveltedt";
 
-  // The page of the real-browser sticky tests (spec/table.md section 14): 200 rows and the columns Name (sortable,
+  // The page of the real-browser sticky tests: 200 rows and the columns Name (sortable,
   // `onsort` passed), Code and Date, each Date cell holding the link "Go <row>". The document scrolls: the page sets no
   // overflow on any ancestor of the table. Views by URL parameter:
   //   ?stickyHeader     `stickyHeader` on from the mount
@@ -15,7 +15,7 @@
   //   ?cols=30          30 columns, the 27 after Date holding a 150 px wide text (STK-09)
   //   ?due              a positioned element "Due" after each link (STK-16)
   //   ?tokens=light     the example token set, `light` or `dark`; not given: no token defined
-  // The sticky columns (spec/table.md STK-03 to STK-07, STK-13, STK-17 to STK-19) add:
+  // The sticky columns (STK-03 to STK-07, STK-13, STK-17 to STK-19) add:
   //   ?stickyCols=name,code  the ids of the columns whose `sticky` is true (not given: none)
   //   ?select           `selection` (a box column), `?detail` a `detail` snippet (a details column); both change nothing
   //   ?state            `columnState` `{ hidden: [] }` and an `oncolumnstate` that records a copy of each call in
@@ -30,7 +30,7 @@
   //                     sticky.html before the package's stylesheet): a background of rgb(200, 230, 255) (STK-18)
   //   ?wideCode         Code's `class` "wide-code" (12 rem wide, site/src/sticky.css): the links and "Due" elements of the
   //                     Date column then lie in Code's inline extent when Date's left edge is at Code's (STK-17, STK-19)
-  // The focus scroll (spec/table.md STK-08) adds:
+  // The focus scroll (STK-08) adds:
   //   ?rows=50          that many rows (not given: 200)
   //   ?smooth           `scroll-behavior: smooth` on the page's html element (the class "smooth", sticky.css)
   //   ?expanded         with `?detail`, row 1's details open; its detail holds a text, then the link "Open <name>"

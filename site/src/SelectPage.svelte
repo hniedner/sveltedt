@@ -7,14 +7,15 @@
     type DataTableSelectRowEvent,
   } from "@coding_doc/sveltedt";
 
-  // The page of the real-browser selection and child-row tests (spec/table.md sections 13 and 15), and the view of
-  // both on "New in this release": the rows r1 "Beta" and r2 "alpha" and the columns Name, Code and Date of section 12,
-  // with `selection`, a `detail` snippet (the paragraph "More about <name>" and the link "Open <name>"), a Name cell
-  // holding the link "Go <name>" (CHILD-16) and `oncolumnstate`, so each column has a grip (COL-13). Every callback
-  // records a copy of its argument in window.__calls and applies it, as an application does, unless `?still` is given,
-  // where the selection callbacks change nothing (SEL-05). `?nodetail` drops the details column (SEL-09). `?form` puts the
-  // table in a form with a text field "Note" and a submit button "Save", whose submits are counted in
-  // window.__calls.submits and go nowhere (SEL-18); a `PageSize` stands beside the field (PAGE-44).
+  // The page of the real-browser selection and child-row tests, and the view of
+  // both on "New in this release": the rows r1 "Beta" and r2 "alpha" and the columns Name, Code and Date of the
+  // column statements, with `selection`, a `detail` snippet (the paragraph "More about <name>" and the link "Open
+  // <name>"), a Name cell holding the link "Go <name>" (CHILD-16) and `oncolumnstate`, so each column has a grip
+  // (COL-13). Every callback records a copy of its argument in window.__calls and applies it, as an application does,
+  // unless `?still` is given, where the selection callbacks change nothing (SEL-05). `?nodetail` drops the details
+  // column (SEL-09). `?form` puts the table in a form with a text field "Note" and a submit button "Save", whose
+  // submits are counted in window.__calls.submits and go nowhere (SEL-18); a `PageSize` stands beside the field
+  // (PAGE-44).
   // `?refuse=r1` (ids joined by commas) gives `isSelectable`, which refuses those rows, and "select page" leaves them
   // out, as an application does (PRD-B34); without it there is no `isSelectable`. A test
   // replaces `rows`, `selected`, `expanded` and `columnState` through window.__table.set.

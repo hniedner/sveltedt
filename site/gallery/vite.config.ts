@@ -21,7 +21,7 @@ const listener = (): Plugin => ({
   },
 });
 
-// The gallery's build (spec/site.md, section 14): the pages of site/gallery into the build folder's gallery folder,
+// The gallery's build: the pages of site/gallery into the build folder's gallery folder,
 // the only folder published to GitHub Pages. The site's build (site/vite.config.ts) runs it after its own.
 export default defineConfig({
   root: import.meta.dirname,

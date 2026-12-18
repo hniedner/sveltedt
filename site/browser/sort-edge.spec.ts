@@ -1,4 +1,4 @@
-// A sortable column's sort button sits at the edge its `align` names (spec/table.md THEME-30), against
+// A sortable column's sort button sits at the edge its `align` names (THEME-30), against
 // site/columns.html?align=<value>: Code sortable, no filter, its `align` the value; the test makes it 300 px wide and
 // resizable (`columnState.widths`, with the page's `oncolumnstate`) and sorts by it, so its mark shows
 import { expect, test } from "@playwright/test";

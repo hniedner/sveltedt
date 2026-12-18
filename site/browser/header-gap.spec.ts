@@ -1,4 +1,4 @@
-// The gap between the parts of a header cell (spec/table.md THEME-58), against site/columns.html (Name: a grip, a sort
+// The gap between the parts of a header cell (THEME-58), against site/columns.html (Name: a grip, a sort
 // button, a sort mark, a filter button), site/filters.html (Region: sortable with a filter; Link: not
 // sortable, with a filter), site/table.html (Name: its label alone) and site/host-none.html?align=end (Code: aligned
 // end, not sortable, with a filter; with &resizable, 200 px wide and resizable). A part is found by its place in the

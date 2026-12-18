@@ -1,4 +1,4 @@
-// The marks during a drag of a column's grip (spec/table.md COL-39) against site/columns.html: the source mark on the
+// The marks during a drag of a column's grip (COL-39) against site/columns.html: the source mark on the
 // dragged column's header cell, the landing mark at the edge where a release would place it, the end of every drag, and
 // how the drop line is drawn. The marks are the classes `sdt-dragged`, `sdt-drop-end` and `sdt-drop-start` on a header cell;
 // the drop line is the element `.sdt-drop-line` in the table's region, while a landing mark exists (it has no role or

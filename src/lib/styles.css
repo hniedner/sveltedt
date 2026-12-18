@@ -35,7 +35,7 @@
 }
 
 /* No border of its own, also under a reset that gives every element a solid zero border, as Tailwind's Preflight does
-   (CON-12 of spec/package.md) */
+   (CON-12) */
 /* @spec("THEME-10") */
 .sdt-region {
   position: relative;
@@ -787,7 +787,7 @@
    no room: a dashed frame inside the dragged column's header cell, a pseudo-element the cell anchors only while
    marked, and the drop line, which the component places in the region at the landing edge by physical `left`, in the
    body text's colour, so at the table's first or last edge it does not read as the table's border. A sticky column's
-   header cell rule (section 14) must come after the `.sdt-dragged` rule, which it ties with, so a dragged cell stays
+   header cell rule must come after the `.sdt-dragged` rule, which it ties with, so a dragged cell stays
    sticky; sticky anchors the mark as well */
 /* @spec("COL-39") */
 .sdt-dragged {

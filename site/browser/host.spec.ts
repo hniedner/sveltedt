@@ -1,5 +1,5 @@
 // THEME-10, THEME-11, THEME-16, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the
-// same whatever the application loaded first (spec/table.md sections 6 to 8 and 12).
+// same whatever the application loaded first.
 // Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { pressMore } from "./columns-page.ts";
@@ -283,7 +283,7 @@ test("the list page's cells have the stylesheet's padding", async ({
   await expect(cell).toHaveCSS("padding", "8px 10px");
 });
 
-// THEME-16, THEME-51, SORT-25 and PAGE-36: the controls' literal tables (spec/table.md sections 6, 7, 8 and 12),
+// THEME-16, THEME-51, SORT-25 and PAGE-36: the controls' literal tables,
 // measured on both hosts as THEME-10 measures the table
 type Values = Record<string, string>;
 const SIDES = ["top", "right", "bottom", "left"];

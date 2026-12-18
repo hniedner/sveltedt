@@ -7,7 +7,7 @@ import DataTable from "./DataTable.svelte";
 import { clearance } from "./sticky.ts";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
-// Section 14's examples at the component layer: r1 Beta and r2 alpha, the columns Name, Code and Date
+// The sticky statements' examples at the component layer: r1 Beta and r2 alpha, the columns Name, Code and Date
 interface Item {
   id: string;
   name: string;

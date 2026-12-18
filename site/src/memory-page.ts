@@ -5,7 +5,7 @@ import type {
 import type { LocalSource } from "@coding_doc/sveltedt/local";
 import { syntheticRows, type Person } from "./dataset.ts";
 
-// PRD-P4's memory page (spec/local.md section 9, LOCAL-49, LOCAL-50): 10,000 rows of the site's dataset (`?rows=<n>`,
+// PRD-P4's memory page (LOCAL-49, LOCAL-50): 10,000 rows of the site's dataset (`?rows=<n>`,
 // 0 to 100,000), held from the load. MemorySource.svelte, mounted when the test starts it, creates the local data
 // source over them with all 16 fields as columns and pages of 1000 rows, and no table, so the heap holds the rows, the
 // source and nothing that draws them. `ask` passes a sort and filters to the source as the table would and returns

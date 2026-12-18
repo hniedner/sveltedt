@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createStaticSend, type Exchange } from "./src/static-send.ts";
 
-// The gallery's static data mode (spec/site.md, section 14, GAL-07), over the real answerPeople in Node: it is the
+// The gallery's static data mode (GAL-07), over the real answerPeople in Node: it is the
 // mode's dependency, so the rows are the handler's own.
 const OK = "draw=3&start=0&length=10&search[value]=&search[regex]=false";
 const REFUSED = "draw=4&start=0&length=0";

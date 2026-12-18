@@ -14,15 +14,16 @@ rows by hand after the 1.0 release (PRD-A5).
 - **Phrases**: every phrase in backticks must be in the one announcement that row's last key produced, on word
   boundaries ("row 1" does not match "row 10"). The test reads its expected phrases from this table, so the two cannot
   differ.
-- **Source** says why a phrase is right. Two kinds: the component's own text, from a statement of the [table
-  specification](../spec/table.md) (a name, a message), and NVDA's own word for a role, state or position the statement
-  requires ("button", "row 1", "current page"). NVDA's words in N1 to N3 were heard in the spike runs of decisions 009
-  and 010; those of N4 to N11 are first heard by the Windows workflow's first run, those of N12 to N19 in its runs
-  48436858650 and 48437625328 in all three browsers, and those of N22 to N27 in its runs 49425491844 and 49428999422, of
-  N28 and N29 in its run 49442413966, of N30 to N34 in its run 49450861721, of N35 to N40 in its run 49465767872, of N41
-  to N43 in its run 49484868056 and of N44 to N51 in its run 49500016919 in Chrome and Edge; a first hearing fixes a
-  word NVDA says differently for the same role or state. A newer NVDA that rewords one of its own words changes that
-  phrase here; that is not a defect.
+- **Source** says why a phrase is right. Two kinds: the component's own text (a name, a message), named by the id of
+  the statement that set it ([the retired spec
+  files](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec) hold its words), and
+  NVDA's own word for a role, state or position the statement requires ("button", "row 1", "current page"). NVDA's
+  words in N1 to N3 were heard in the spike runs of decisions 009 and 010; those of N4 to N11 are first heard by the
+  Windows workflow's first run, those of N12 to N19 in its runs 48436858650 and 48437625328 in all three browsers, and
+  those of N22 to N27 in its runs 49425491844 and 49428999422, of N28 and N29 in its run 49442413966, of N30 to N34 in
+  its run 49450861721, of N35 to N40 in its run 49465767872, of N41 to N43 in its run 49484868056 and of N44 to N51 in
+  its run 49500016919 in Chrome and Edge; a first hearing fixes a word NVDA says differently for the same role or
+  state. A newer NVDA that rewords one of its own words changes that phrase here; that is not a defect.
 - **Mark** is empty, or `not run: #N` when the reader says the phrase wrongly or not at all. Such a row keeps its
   expected phrase, the test skips its check, and issue #N holds the fault. A phrase is never changed to match what a
   reader said wrongly.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The scheme switch of the gallery's frame (spec/site.md, section 14): a select that sets the page's scheme
+  // The scheme switch of the gallery's frame: a select that sets the page's scheme
   import { applyScheme, storedScheme, type Scheme } from "./scheme.ts";
 
   let scheme = $state<Scheme>(storedScheme());

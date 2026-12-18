@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds and packs the package into <dir>, and checks the tarball as it ships (spec/package.md section 1): publint, its
+# Builds and packs the package into <dir>, and checks the tarball as it ships: publint, its
 # file list against the committed package-files.txt, the manifest's repository and private fields (REL-08, which npm's
 # provenance needs) and its dependencies' specifiers (no local or workspace link), and a plain Node import of ./query's
 # file (PRD-B21). The types are proven by the consumer project's type check (decision 001: no are-the-types-wrong).

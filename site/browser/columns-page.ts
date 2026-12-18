@@ -1,5 +1,5 @@
 // What the column specs share: the page's window, the calls it recorded, the table's props a test sets, and the
-// chooser's controls (spec/table.md section 12), against site/columns.html
+// chooser's controls, against site/columns.html
 import { expect, type Locator, type Page } from "@playwright/test";
 import { readOnce } from "./exempt.ts";
 import { openBy } from "./reads.ts";

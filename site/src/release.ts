@@ -1,4 +1,4 @@
-// The release list (spec/site.md, section 10): the version it describes and, in order, one entry per new feature with
+// The release list: the version it describes and, in order, one entry per new feature with
 // the example views that show it. The "New in this release" page is built from it; rewrite it for every release.
 
 /** One example view of a feature: its link text, its site path and a text the view shows (NEW-03). */

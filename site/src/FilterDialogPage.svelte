@@ -6,7 +6,7 @@
     type DataTableMessages,
   } from "@coding_doc/sveltedt";
 
-  // The page of the real-browser filter dialog tests (spec/table.md section 11): Name with a text filter, Status and Kind
+  // The page of the real-browser filter dialog tests: Name with a text filter, Status and Kind
   // with categorical ones, over synthetic rows. `?delay=`, `?enter` and `?max=` set `searchDelay`, `searchOnEnter` and
   // `maxLength` at load, `?empty` gives Status and Kind `emptyOption: true`, `?kind10` gives Kind only its first ten
   // options (FILT-52), and `?words` gives the dialog's words in German (FILT-47). `?search` gives `onsearch`, so the

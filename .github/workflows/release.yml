@@ -1,10 +1,40 @@
 name: Release
 
 # Publishes the version of a tag v<version> to npm by trusted publishing (no token is stored) after the owner's approval
-# in the `npm` environment, then makes its draft GitHub release public (spec/release.md REL-04 to REL-07), then deploys
+# in the `npm` environment, then makes its draft GitHub release public (REL-04 to REL-07), then deploys
 # the gallery of a stable version to GitHub Pages (REL-12). ci.yml's release job starts it by a dispatch on the tag it created;
 # npm's trusted publisher names this file. The owner reviews the release preview before approving only when his review
 # could change something (PRD-S7); a declined release is rejected in the environment, never left waiting.
+#
+# Held by the review of each change to this file (no check reads them):
+# - REL-04: the workflow runs only when started by hand; the publish job needs the build job and downloads the
+#   artifact it uploaded. The build job checks that the run is on a tag v<version> whose commit is on main and that
+#   package.json's version is the tag's, packs that commit, checks the tarball (scripts/pack.sh, REL-08) and uploads
+#   it. That the tag's commit is on main rests on that step, the tags the release job creates and the owner's approval
+#   in the `npm` environment, which admits `v*` tags only; the tag ruleset keeps a `v*` tag from being moved or
+#   deleted, but does not restrict who creates one or on which commit.
+# - REL-05: the publish job runs in the `npm` environment on a GitHub-hosted runner, with no key but its environment,
+#   needs, permissions, runner, steps and timeout, and no workflow-wide `env` or `defaults`, on the Node of
+#   .node-version (22.14.0 or later); it runs only `download-artifact` (the build job's tarball) and `setup-node` (the
+#   build job's Node), with no other inputs and no step key but `id`, `name`, `uses` and `with`, and one publish step
+#   as reviewed, line for line, with no key but `id`, `name`, `env` and `run`, that stops unless npm is 11.5.1 or
+#   later and runs one `npm publish ./<tarball>`, with `--tag <identifier>` for every prerelease. No other line of a
+#   workflow's or an action's step (its `run:` or a text input) or of the package manifest's scripts names, as a word
+#   in any case, a package manager (pnpm, pn, pnpx, pnx, npm, npx, yarn, yarnpkg, corepack, bun) together with a
+#   registry command (publish, unpublish, dist-tag, dist-tags, deprecate, undeprecate, owner, author, access, team,
+#   org, star, unstar, token, adduser, add-user, login, logout, hook, trust).
+# - REL-07: the finish job needs the publish job, has no `if`, and nothing in the publish job continues on an error; it
+#   attaches the tarball (`gh release upload`) before it publishes the release (`gh release edit`), a stable version as
+#   the latest release and a prerelease as a prerelease. Every release is created as a draft, and only this job edits
+#   one.
+# - REL-12: the site job needs the build and finish jobs and is skipped for a prerelease (its `if` runs it only when
+#   the build job's version holds no `-`); it builds the site (`pnpm site:build`) in a step with no `if`,
+#   `continue-on-error` or `shell` and uploads only site/dist/gallery with upload-pages-artifact, kept 30 days; no
+#   other job builds the site or uploads a Pages artifact. The deploy job needs the site job and runs in the
+#   `github-pages` environment on a GitHub-hosted runner, with no permission but `pages` and `id-token` (write) and no
+#   key but its environment, needs, permissions, runner, steps and timeout; its one step is actions/deploy-pages,
+#   pinned by commit SHA, with no key but `id`, `name` and `uses`. The `github-pages` environment admits `main` and
+#   `v*` tags, and Pages builds from GitHub Actions (repository settings).
 on:
   workflow_dispatch:
 

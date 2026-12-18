@@ -1,4 +1,4 @@
-// The panels page's statements (spec/site.md section 9), against site/panels.html: a button in the actions snippet
+// The panels page's statements, against site/panels.html: a button in the actions snippet
 // that opens a panel in the panels snippet, reached and pressed by keyboard.
 import { expect, test, type Page } from "@playwright/test";
 import { tabKey } from "./reads.ts";

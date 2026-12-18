@@ -1,4 +1,4 @@
-// The release sweep (spec/site.md, section 10, SWEEP-01), in each engine of playwright.config.ts: every view the new
+// The release sweep (SWEEP-01), in each engine of playwright.config.ts: every view the new
 // page links and every earlier view of the site, opened at its own address, raises no policy violation, logs no
 // console error, fails no request and has no serious or critical axe violation (none at all where a statement asks
 // it).

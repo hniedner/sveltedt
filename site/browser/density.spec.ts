@@ -1,4 +1,4 @@
-// THEME-19 and THEME-37: the density and the size tokens (spec/table.md section 18). THEME-19 runs on the list page
+// THEME-19 and THEME-37: the density and the size tokens. THEME-19 runs on the list page
 // in the light view (its one sortable column, LIST-01), with no variant on; its padding values are read from the
 // example token set, as VIEW-01 reads them. THEME-37 runs in the no-token view: the list page with `tokens=none`, and
 // the filter page, which loads no token set, for the filter field.

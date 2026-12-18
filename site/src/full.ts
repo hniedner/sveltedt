@@ -5,7 +5,7 @@ import "./example-tokens.css";
 import FullPage from "./FullPage.svelte";
 import { directionOf, tokensOf, variant } from "./views.ts";
 
-// The full page's views by URL (spec/site.md FULL-03, FULL-04, FULL-08): the token set, the variants and the density
+// The full page's views by URL (FULL-03, FULL-04, FULL-08): the token set, the variants and the density
 // as the list page reads them; `dir` and `rows` take only `rtl` and `none` (the table is given no rows), any other
 // value is shown instead of the table; `pageSize` and `page`, numbers, reach the source and the pager unchecked;
 // `stickyHeader`, with any value or none, turns the table's sticky header on (FULL-16)

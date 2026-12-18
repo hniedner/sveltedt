@@ -1,4 +1,4 @@
-// The real-browser statements of row selection and child rows (spec/table.md sections 13 and 15), and THEME-20, against
+// The real-browser statements of row selection and child rows, and THEME-20, against
 // site/select.html: rows r1 "Beta" and r2 "alpha", the columns Name, Code and Date, a box column and a details column.
 // The page applies every callback as an application does, unless `?still` is given, where the selection callbacks
 // change nothing; `?nodetail` drops the details column. A test sets `rows`, `selected`, `expanded` and `columnState`.
@@ -66,7 +66,7 @@ const pageBox = (page: Page) =>
   });
 const rowBox = (page: Page, name: string) =>
   page.getByRole("checkbox", { name: `Select row ${name}`, exact: true });
-// What a box shows: `checked`, and `mixed` for `indeterminate` (section 13: mixed is indeterminate and not checked)
+// What a box shows: `checked`, and `mixed` for `indeterminate` (mixed is indeterminate and not checked)
 const shown = (box: Locator) =>
   box.evaluate((el: HTMLInputElement) => ({
     checked: el.checked,
@@ -439,8 +439,8 @@ test.describe("SEL-09, the box column stays first", () => {
   });
 });
 
-// The page with the columns resizable at section 12's example widths; Name's separator proves it, so a missing one in
-// a control column's header cell is not the separators missing everywhere
+// The page with the columns resizable at the column statements' example widths; Name's separator proves it, so a
+// missing one in a control column's header cell is not the separators missing everywhere
 const WIDTHS = { name: 200, code: 120, date: 120 };
 async function resizable(page: Page, query = "") {
   await page.goto(`/select.html${query}`);

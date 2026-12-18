@@ -32,7 +32,7 @@ const rows: Item[] = [
 ];
 
 type Field = "name" | "code" | "status" | "note";
-// The spec's columns of section 11 (Name with a text filter, Status categorical, Note none), and a Code that is
+// The filter statements' columns (Name with a text filter, Status categorical, Note none), and a Code that is
 // sortable and, beyond the spec, has a text filter
 function column(
   id: Field,
@@ -230,7 +230,7 @@ describe("FILT-30", () => {
     },
   );
 
-  // Section 17 of the spec: a cellClass that throws (THEME-56) keeps it, the columns having passed RND-05's checks
+  // The class-hook statements: a cellClass that throws (THEME-56) keeps it, the columns having passed RND-05's checks
   it("shows the button beside the alert of a cellClass that throws", () => {
     mount({
       columns: [sortableCode],

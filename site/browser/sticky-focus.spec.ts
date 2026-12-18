@@ -1,4 +1,4 @@
-// The real-browser statement of the focus scroll (spec/table.md section 14: STK-08), against site/sticky.html (the
+// The real-browser statement of the focus scroll (STK-08), against site/sticky.html (the
 // page's parameters are listed at the top of site/src/StickyPage.svelte): 50 rows (12 for a walk), the columns Name,
 // Code and Date (a link "Go <row>" in each Date cell), 30 columns, selection on, Name and Code `sticky`, `stickyHeader`
 // and `stickyTop` 48 with the bar, the document scrolling, the viewport 1280 by 800 CSS px unless a describe names the

@@ -1,5 +1,4 @@
-// COL-43: the chooser's buttons show a glyph and no words, in a 24 by 24 box, muted until in use (spec/table.md
-// section 12), against site/columns.html with `widths` `{}` and "More actions Code" pressed: Code's entry shows seven
+// COL-43: the chooser's buttons show a glyph and no words, in a 24 by 24 box, muted until in use, against site/columns.html with `widths` `{}` and "More actions Code" pressed: Code's entry shows seven
 // buttons. Focus "on the dialog" is the dialog itself (it has tabindex -1); the pointer "outside" is at the page's
 // corner, which the rows assert lies outside the dialog.
 import { expect, test, type Locator, type Page } from "@playwright/test";

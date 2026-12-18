@@ -1,7 +1,7 @@
 <script lang="ts" generics="Row extends { readonly name: string }">
-  // Section 15's fixture: the table with the `detail` snippet declared in markup, as a consumer writes one, holding a
-  // paragraph "More about <name>" and a link "Open <name>". A test that passes `detail` itself (a value of another type,
-  // or undefined) replaces the snippet; every other prop passes through
+  // The child-row statements' fixture: the table with the `detail` snippet declared in markup, as a consumer writes
+  // one, holding a paragraph "More about <name>" and a link "Open <name>". A test that passes `detail` itself (a
+  // value of another type, or undefined) replaces the snippet; every other prop passes through
   import DataTable from "../src/lib/DataTable.svelte";
   import type { DataTableProps } from "../src/lib/types.ts";
 

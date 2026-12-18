@@ -9,7 +9,7 @@
     type DataTableSortEntry,
   } from "@coding_doc/sveltedt";
 
-  // The page of the real-browser column chooser tests (spec/table.md section 12): the section's example columns Name,
+  // The page of the real-browser column chooser tests: the section's example columns Name,
   // Code and Date, all three sortable, Name with a text filter, over two synthetic rows, so the region is no Tab stop,
   // and a class (site/src/app.css) that keeps the table clear of the open chooser.
   // `oncolumnstate` records a copy of each next state in window.__calls and applies it, as an application does, unless

@@ -2,7 +2,7 @@
 
 The table keeps no open state for its `panels` snippet and moves no focus for it: the application does both. The test
 site's panels page (`/panels.html`, its source in [site/src/PanelsPage.svelte](../../site/src/PanelsPage.svelte)) shows
-one way, proved by keyboard in Chromium, Firefox and WebKit (`spec/site.md`, section 9):
+one way, proved by keyboard in Chromium, Firefox and WebKit (PANEL-01 and PANEL-02):
 
 - the button in the `actions` snippet is a plain `<button type="button">` with `aria-expanded` (`"true"` while the
   panel shows) and `aria-controls` naming the panel's `id`, as the WAI-ARIA disclosure pattern describes; Enter and

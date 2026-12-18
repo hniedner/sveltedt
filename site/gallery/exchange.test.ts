@@ -1,4 +1,4 @@
-// The highlighted exchange's tokens (spec/site.md, section 14, GAL-28): the tab's text split into tokens of the shape
+// The highlighted exchange's tokens (GAL-28): the tab's text split into tokens of the shape
 // Tabs.svelte renders, `[text, class?]`. Run on the module's functions; the page's wiring is GAL-04's and GAL-24's.
 import { describe, expect, it } from "vitest";
 import { requestTokens, responseTokens } from "./exchange.ts";

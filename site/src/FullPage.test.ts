@@ -105,7 +105,7 @@ describe("FULL-01", () => {
 
   it('reset and chooser: "Reset table" and "Columns", with resizable columns', () => {
     render(FullPage);
-    // A separator ends each data column's header cell (section 16: the chooser with resizable columns)
+    // A separator ends each data column's header cell (the chooser with resizable columns)
     expect(screen.getAllByRole("separator")).toHaveLength(3);
     expect(screen.getByRole("button", { name: "Reset table" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Columns" })).toBeTruthy();

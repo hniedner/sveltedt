@@ -1,6 +1,6 @@
 import { isCount } from "../pager.js";
 
-// The rows and the two counts of an answer (spec/connection.md, section 2)
+// The rows and the two counts of an answer
 export interface Answer<Row> {
   readonly rows: readonly Row[];
   readonly total: number;
