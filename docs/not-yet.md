@@ -9,10 +9,9 @@ list (a feature tested in part is listed by hand).
 Planned, in this order:
 
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#753]): NVDA runs the first part of the [screen-reader
-  task script](screen-reader-tasks.md) in Chrome and Edge in the Windows workflow (Firefox, until the last milestone
-  before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is not a required check, VoiceOver is not
-  driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
-  and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
+  task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the Windows workflow, which is not a
+  required check, VoiceOver is not driven in CI, and no screen reader is run by hand before the 1.0 release. Each
+  release's summary names the reader runs and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
   NVDA with Firefox may announce a control's previous state when focus moves to it at the same moment the state changes:
   the table's busy state after Try again or Cancel, and a filter button's expanded state right after its dialog closes.
   Firefox reports the focus before the state change that came with it (a Firefox limitation, [#1714],
