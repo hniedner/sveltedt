@@ -1,7 +1,8 @@
 // PRD-A12 (WCAG 1.4.11): the boundaries and marks the statement names, as the engine computes their colours, at 3:1
 // against each colour beside them, on the full page (site/src/full.ts) in each theme view: the progress indicator,
 // "Cancel" and "Try again" (FULL-07's loading and stopped states), and a column's muted sort mark, separator and grip.
-// The details button and the focus ring have their own (THEME-69, THEME-70).
+// The details button and the focus ring have their own (THEME-69, THEME-70); SORT-29, COL-48 and COL-13 check the
+// muted marks with no token set, these rows add the example token views.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { channels, contrast, headerBackground } from "./colours.ts";
 import { gripOf, separator } from "./columns-page.ts";
@@ -24,7 +25,7 @@ const headerOf = (page: Page, label: string) =>
   page.getByRole("columnheader", { name: label, exact: true });
 
 // Opens the page with its clock paused (FULL-07), then sets the view's colour scheme on the root element
-async function open(
+async function openView(
   page: Page,
   tokens: string,
   scheme: string | null,
@@ -91,7 +92,7 @@ test.describe("PRD-A12, the progress indicator, Cancel, Try again and the header
     test(`${name}, loading, the clock run 6 seconds: the progress indicator and Cancel's border`, async ({
       page,
     }) => {
-      await open(page, tokens, scheme, "loading");
+      await openView(page, tokens, scheme, "loading");
       await page.clock.runFor(6000);
       const progress = page.locator("[data-sdt-progress]");
       await expect(
@@ -117,43 +118,35 @@ test.describe("PRD-A12, the progress indicator, Cancel, Try again and the header
     });
 
     test(`${name}, stopped: Try again's border`, async ({ page }) => {
-      await open(page, tokens, scheme, "stopped");
+      await openView(page, tokens, scheme, "stopped");
       await expectBoundary(named(page, "Try again"), "Try again");
     });
 
-    test(`${name}, the pointer outside the table: an unsorted column's sort mark, its separator and its grip are at least 3:1 against the header`, async ({
+    test(`${name}, the pointer outside the table: Date's muted sort mark, separator and grip are at least 3:1 against the header`, async ({
       page,
     }) => {
-      await open(page, tokens, scheme, "loading");
+      // The loading state only for its clock: the header is the same in every state
+      await openView(page, tokens, scheme, "loading");
       await page.mouse.move(0, 0);
-      // The first header whose sort mark shows no direction, so both its triangles are muted
-      const labels = ["Name", "Code", "Date"];
-      const unsorted: string[] = [];
-      for (const label of labels) {
-        const mark = headerOf(page, label).locator(
-          '[aria-hidden="true"]:not([data-sdt-grip])',
-        );
-        if (
-          (await mark.count()) === 1 &&
-          (await mark.getAttribute("data-sdt-direction")) === null
-        )
-          unsorted.push(label);
-      }
-      const label = unsorted[0];
-      expect(label, "could not check: no unsorted column").toBeTruthy();
-      if (!label) return;
-      const header = headerOf(page, label);
+      // The page sorts by no column, so both of Date's triangles are muted; Date has a grip (Name, sticky, has none)
+      const header = headerOf(page, "Date");
+      const sortMark = header
+        .getByRole("button", { name: "Date", exact: true })
+        .locator(':scope > [aria-hidden="true"]');
+      await expect(
+        sortMark,
+        "could not check: Date has no single sort mark",
+      ).toHaveCount(1);
+      await expect(sortMark).not.toHaveAttribute("data-sdt-direction");
       const marks = {
-        "the sort mark's triangles": header
-          .locator('[aria-hidden="true"]:not([data-sdt-grip])')
-          .evaluate((e) => [
-            getComputedStyle(e, "::before").borderBottomColor,
-            getComputedStyle(e, "::after").borderTopColor,
-          ]),
-        "the separator's mark": separator(page, label).evaluate((e) => [
+        "the sort mark's triangles": sortMark.evaluate((e) => [
+          getComputedStyle(e, "::before").borderBottomColor,
+          getComputedStyle(e, "::after").borderTopColor,
+        ]),
+        "the separator's mark": separator(page, "Date").evaluate((e) => [
           getComputedStyle(e, "::before").borderInlineEndColor,
         ]),
-        "the grip's mark": gripOf(page, label).evaluate((e) => [
+        "the grip's mark": gripOf(page, "Date").evaluate((e) => [
           getComputedStyle(e, "::before").borderInlineStartColor,
           getComputedStyle(e, "::before").borderInlineEndColor,
         ]),
