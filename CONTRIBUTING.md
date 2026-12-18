@@ -89,7 +89,7 @@ notes come from changesets (below).
 - **Requirements first.** A change starts from an issue that names the requirement of [the product
   requirements](docs/PRD.md) it serves, or the defect it fixes (method section 2). The PRD, the issue and the tests
   bind. The spec files were retired on 2026-12-17; their statements, [as last
-  held](https://github.com/hniedner/sveltedt/tree/a2edb7ac9d5fe055a0a61e2cd7ed0185c9bcf969/spec), are history and bind
+  held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec), are history and bind
   nothing.
 - **Test first, from the outside in.** The acceptance test is written at the outermost layer that can prove the
   behaviour and is shown failing for the right reason before the code is written; the commit message names the break

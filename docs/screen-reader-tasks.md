@@ -16,7 +16,7 @@ rows by hand after the 1.0 release (PRD-A5).
   differ.
 - **Source** says why a phrase is right. Two kinds: the component's own text (a name, a message), named by the id of
   the statement that set it ([the retired spec
-  files](https://github.com/hniedner/sveltedt/tree/a2edb7ac9d5fe055a0a61e2cd7ed0185c9bcf969/spec) hold its words), and
+  files](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec) hold its words), and
   NVDA's own word for a role, state or position the statement requires ("button", "row 1", "current page"). NVDA's
   words in N1 to N3 were heard in the spike runs of decisions 009 and 010; those of N4 to N11 are first heard by the
   Windows workflow's first run, those of N12 to N19 in its runs 48436858650 and 48437625328 in all three browsers, and

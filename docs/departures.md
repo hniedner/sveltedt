@@ -6,7 +6,7 @@ lists what SvelteDT adds where DataTables has no equivalent. The migration guide
 test fails on an entry the guide does not have.
 
 An id such as FILT-07 names the tests that carry it: search the repository for the id to find them. The sentence each
-id stood for is in the retired spec files, [as they were last held](https://github.com/hniedner/sveltedt/tree/a2edb7ac9d5fe055a0a61e2cd7ed0185c9bcf969/spec).
+id stood for is in the retired spec files, [as they were last held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec).
 
 Classes: **platform** (Svelte, the browser, the strict content-security policy), **improvement** (shown by a
 measurement or a source, not asserted), **best practice**, **standards** (WCAG), **owner** (a scope or product choice

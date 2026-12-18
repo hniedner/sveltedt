@@ -172,7 +172,7 @@
   in the branded Chrome channel; Playwright's Chromium stands for Chrome and Edge.
   Amended by the owner on 2026-12-17 ("run this by the advisor with your rationale - I will apporve your consensus -
   always consider unforeseen negative consequences - but at the end of the day - the spec will not help adoption (or
-  is this wrong) - the impplemented code/features does/do."): the spec files are retired, kept at commit a2edb7ac;
+  is this wrong) - the impplemented code/features does/do."): the spec files are retired, kept at commit 2d664e77;
   release criteria 1 and 2, section 10, PRD-D7, R3, R4 and R14 and the lines that named a spec file no longer rely on
   them, and a test written since names its requirement's id; PRD-G3 no longer names the commit-header check, retired
   with commitlint (#1647).
@@ -1961,7 +1961,7 @@ module runs in the browser, since Pages has no server.
 ## 6. What "perfected" means: release criteria for 1.0
 
 1. Every must is met: the tests of its behaviour pass in CI in every engine it applies to. The release review finds
-   them through the must's id: in the spec files as last held, at commit a2edb7ac, for behaviour built before then,
+   them through the must's id: in the spec files as last held, at commit 2d664e77, for behaviour built before then,
    and in the test's title after. What a must leaves out is named where an adopter reads it (`docs/not-yet.md` or
    `docs/features.md`). No skipped test and no open check result (rule 4.0).
 2. Q1-Q7 are answered, and the requirements carry the answers.
@@ -2117,6 +2117,6 @@ an open question.
 
 A requirement is traced to its tests by its id. Behaviour built before the spec files were retired (2026-12-17) is
 traced through their statements: each named its requirements in a `- Traces:` line, the files are kept at commit
-a2edb7ac (https://github.com/hniedner/sveltedt/tree/a2edb7ac9d5fe055a0a61e2cd7ed0185c9bcf969/spec), and each test
+2d664e77 (https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec), and each test
 still carries its statement's id. A test written since names its requirement's id in its title. This repository holds
 no earlier draft to trace against.

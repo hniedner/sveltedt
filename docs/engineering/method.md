@@ -30,7 +30,7 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
    one example, or an example table when it is a rule over many cases (the test runs every row). It says what
    happens, never how; its example names what is observed (the text shown, the callback and its argument), not a
    state inside the code. The spec files that held numbered statements (`TABLE-07`) until 2026-12-17 are retired,
-   kept at commit a2edb7ac: their statements are history and bind nothing; the PRD, the issue and the tests bind.
+   kept at commit 2d664e77: their statements are history and bind nothing; the PRD, the issue and the tests bind.
    Issues, tests and docs are written in our own words. The owner's own earlier work (code, tests, project set-up, workflows) may be
    ported instead of rebuilt where it fits; it enters like new work, through its tests first and every check, and
    loses every private name, host and path. Code from anyone else enters only through a library-first decision
@@ -234,6 +234,6 @@ up to 2026-11-29 are in the history of this file (`git log -p docs/engineering/m
 
 | Date | Change | Reason |
 |---|---|---|
-| 2026-12-17 | Spec-first ends: a change starts from an issue and its test; the spec files are retired, kept at commit a2edb7ac; a new test that proves a must names the PRD id in its title (section 2) | The owner, 2026-12-17: "the spec will not help adoption (or is this wrong) - the impplemented code/features does/do."; agreed by the advisor and the reviewer |
+| 2026-12-17 | Spec-first ends: a change starts from an issue and its test; the spec files are retired, kept at commit 2d664e77; a new test that proves a must names the PRD id in its title (section 2) | The owner, 2026-12-17: "the spec will not help adoption (or is this wrong) - the impplemented code/features does/do."; agreed by the advisor and the reviewer |
 | 2026-12-17 | The gate is `package.json`'s scripts and CI's steps calling standard tools; the repository's own gate runner and its exit-code protocol are gone (section 6) | Carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the reviewer |
 | 2026-12-01 | Streamlined: protected categories (3) and Rust (11) removed; red-check replaced by the author's stated break; mutation moved to a weekly run that files survivors; trace without the statement hash; no automated word scan; standard tools called directly, wrappers only for our own checks; local checks targeted, CI the record; review text bar | Owner, 2026-12-01: "approved" (the streamlining plan, both tables) |

@@ -5,7 +5,7 @@ proved today, what your application must supply, the one policy allowance Svelte
 that begins with PRD- names a requirement of the [product requirements](PRD.md). An id such as FILT-07 names the tests
 that carry it: search the repository for the id to find them. The sentence each id stood for is in the retired spec
 files, [as they were last
-held](https://github.com/hniedner/sveltedt/tree/a2edb7ac9d5fe055a0a61e2cd7ed0185c9bcf969/spec).
+held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec).
 
 ## The claim
 
