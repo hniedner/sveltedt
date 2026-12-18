@@ -73,7 +73,8 @@ mutant is killed by a test or recorded as equivalent with its reason in the revi
 ## G9. Git hooks (optional)
 
 `git config core.hooksPath .githooks` turns them on in a clone. `pre-commit` runs gitleaks over the staged change
-and Prettier over the staged files; `commit-msg` runs gitleaks over the message. Both need `pnpm install` and gitleaks on `PATH`. CI runs the
+and Prettier over the staged files' paths, as they are on disk (a file staged in part is checked whole, as on disk);
+`commit-msg` runs gitleaks over the message. Both need `pnpm install` and gitleaks on `PATH`. CI runs the
 same checks over every pull request, so a clone without hooks loses nothing but time.
 
 ## G10. CI: what "full use of Actions" means
@@ -188,8 +189,8 @@ first one.
   the slowest engine rather than all three (#473). PRD-E1 adds WebKit on macOS, a job of its own (above); the branded
   Chrome job was removed (owner, 2026-12-17).
 - Rust release targets: each prebuilt package (method §7) is built and tested on its own OS and architecture.
-- `@coding_doc/sveltedt`'s Svelte peer range: its lowest and highest allowed Svelte versions, because the range is a public
-  promise *(inferred)*.
+- No matrix over the Svelte peer range: its floor is run by the consumer apps, pinned at the lowest version the
+  range allows (CON-16), and the lockfile's Svelte by the site and the unit tests.
 - Nothing else. The server pins one Python (3.14, method §8) and the build pins one Node LTS, so a runtime-version
   matrix would test versions nobody runs. No OS matrix for JS or Python: the engines are the variable, and the server
   deploys to one OS. Mutation runs on Linux only (G8).
@@ -203,11 +204,13 @@ first one.
   github.event.pull_request.number || github.run_id }}` with `cancel-in-progress: true`. Only superseded runs of the
   same pull request are cancelled (a branch name would join pull requests from forks whose branches share a name);
   each push to main keeps its own run *(fetched, concurrency)*. A cancelled run leaves `gate` at *could not check*. `release.yml`:
-  group `release`, `cancel-in-progress: false`, so a publish is never cut off halfway.
-- Artifacts: every job uploads its reports with `actions/upload-artifact` under `if: ${{ !cancelled() }}`, so a
-  failed run keeps them *(fetched pattern, playwright-ci)*: JUnit XML, coverage, browser reports
-  and traces, the mutation report. Retention stays at the default 90 days, the most a public repo
-  allows *(fetched, actions-settings)*.
+  group `release-<the tag's ref>`, `cancel-in-progress: false`, so a publish is never cut off halfway; runs on two
+  tags run side by side; ci.yml's release job, which starts them, runs one at a time (`concurrency: release-tag`)
+  and starts none while a release run is still open.
+- Artifacts: every test and report job uploads its reports with `actions/upload-artifact` under
+  `if: ${{ !cancelled() }}` (the scorecard job under `always()`), so a failed run keeps them *(fetched pattern,
+  playwright-ci)*: coverage, browser reports and traces, the mutation report. Retention stays at the default 90 days,
+  the most a public repo allows *(fetched, actions-settings)*.
 
 **Least-privilege `permissions:`.** Every workflow starts with `permissions: {}`; once any permission is named, every
 other one is `none` *(fetched, syntax)*. Jobs add only:
@@ -279,9 +282,13 @@ Sources (2026-11-17): *dbot-ecosystems* docs.github.com/en/code-security/dependa
   - Weekly schedule. `open-pull-requests-limit` stays at its default of 5 *(fetched, dbot-options)*.
   - Groups per ecosystem: one for minor and patch version updates (`update-types: [minor, patch]`), and one with
     `applies-to: security-updates` *(fetched, dbot-options; dbot-security)*. A major update stays its own pull
-    request, because it may break and needs its own upgrade note. npm has one more group, first because a dependency
-    goes to the first group it matches *(fetched, dbot-options)*: `vitest`, for vitest and @vitest/coverage-v8 in every
-    update type, majors included, since the provider pins vitest's exact version.
+    request, because it may break and needs its own upgrade note. The root npm entry has more groups before those
+    two, because a dependency goes to the first group it matches *(fetched, dbot-options)*: `vitest` (vitest and
+    @vitest/coverage-v8, majors included, since the provider pins vitest's exact version), `stryker` (core and its
+    Vitest runner pin each other), `playwright` and `playwright-security` (a bump moves the CI image by hand),
+    `typedoc` (a bump can rewrite `docs/api/`) and `vite` and `vite-security` (a bump moves the size figures); each
+    holds its packages apart from other updates (`.github/dependabot.yml` gives each reason). The `/consumer` entry
+    ignores `svelte`, held at the peer floor, and the `/windows` entry `@guidepup/guidepup`, which `windows/` patches.
   - Cooldown: `default-days: 7`, `semver-major-days: 30`, `semver-minor-days: 7`, `semver-patch-days: 3` *(syntax
     fetched, dbot-optimize)*. It delays version updates only; security updates are never delayed *(fetched,
     dbot-options)*. Reason: a hijacked release is usually found and pulled within days *(inferred)*.
@@ -327,13 +334,13 @@ that differs from the expected value is a finding; a call it cannot make or a re
 check*; neither is ever reported as pass. It applies each row, then reads it back. It runs from the owner's machine
 with an admin token, never in CI. Paths are relative to `https://api.github.com`; `<owner>/<repo>` stands for the
 repo. Calls and fields are *(fetched)* from docs.github.com/en/rest: `actions/permissions` (A1-A3), `repos/repos`
-(A0, D1, D2, S1, S2, M1, F1), `pages/pages` (P1), `code-scanning/code-scanning` (C1), `repos/rules` (R1),
+(A0, D1, D2, S1, S2, M1, F1), `pages/pages` (P1), `code-scanning/code-scanning` (C1), `repos/rules` (R1, R2),
 `deployments/environments` (E1), `dependency-graph/sboms` (F2); exceptions are marked.
 
 **Order.** A0, then A1-A3, D1, D2, S1, S2, M1, P1; then the first commit, holding every file of F1, is pushed to main
-and its `ci.yml` run must be green; then C1; then R1 (the `code_scanning` rule blocks every merge while CodeQL is not
-configured *(fetched, rulesets)*), then E1 and F2. From R1 on, every change is a pull request, so `gate` is required
-from the first workflow on.
+and its `ci.yml` run must be green; then C1; then R1 and R2 (the `code_scanning` rule blocks every merge while CodeQL
+is not configured *(fetched, rulesets)*), then E1 and F2. From R1 on, every change is a pull request, so `gate` is
+required from the first workflow on.
 
 | Row | Setting | Call | Read-back and expected values |
 |---|---|---|---|
@@ -350,6 +357,7 @@ from the first workflow on.
 | F1 | Files on main | the first commit: `.github/workflows/ci.yml`, `dependency-review.yml`, `scorecard.yml`, `release.yml`; `.github/dependabot.yml`; `.github/CODEOWNERS`; `SECURITY.md` | `GET /repos/<owner>/<repo>/contents/<path>?ref=main`: 200 and `type` "file" for each *(not checked: the contents endpoint was not read)*; `GET /repos/<owner>/<repo>/codeowners/errors`: 200 with `errors` empty, counted only together with the contents check, because the docs do not say what a missing file returns |
 | C1 | CodeQL default setup | `PATCH /repos/<owner>/<repo>/code-scanning/default-setup` `{"state": "configured", "query_suite": "extended", "languages": ["javascript-typescript", "actions"]}`, adding "python" or "rust" where used | `GET` same path: `state` "configured", `query_suite` "extended", `languages` equal as a set to those sent. The documented `languages` values do not include `rust`: a Rust repo whose read-back lacks it is *could not check* |
 | R1 | Main ruleset | `POST /repos/<owner>/<repo>/rulesets` with the body below | `GET /repos/<owner>/<repo>/rulesets`: exactly one ruleset named "main"; `GET /repos/<owner>/<repo>/rulesets/<id>`: `enforcement` "active", `bypass_actors` empty, `conditions` and `rules` equal to the body, no `required_linear_history` rule |
+| R2 | Release tag ruleset | `POST /repos/<owner>/<repo>/rulesets` `{"name": "release tags", "target": "tag", "enforcement": "active", "bypass_actors": [], "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}}, "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}, {"type": "update"}]}` | `GET /repos/<owner>/<repo>/rulesets`: exactly one ruleset named "release tags" with `target` "tag"; `GET /repos/<owner>/<repo>/rulesets/<id>`: `enforcement` "active", `bypass_actors` empty, `conditions` and `rules` equal to the body (a `v*` tag cannot be moved or deleted; REL-04) |
 | E1 | Release environment | `PUT /repos/<owner>/<repo>/environments/npm` `{"reviewers": [{"type": "User", "id": <owner's user id>}], "prevent_self_review": false, "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}`, then a tag policy for `v*` *(endpoint not checked)* | `GET` same path: a protection rule whose `reviewers` holds the owner's id; `deployment_branch_policy.custom_branch_policies` true. `prevent_self_review` stays false, because the owner both tags and approves |
 | F2 | Dependency graph sees every ecosystem | none | `GET /repos/<owner>/<repo>/dependency-graph/sbom/generate-report`: 201 with `sbom_url`; then `GET /repos/<owner>/<repo>/dependency-graph/sbom/fetch-report/<sbom_uuid>`: 302 to the report, which lists packages from every ecosystem in `dependabot.yml`. Still 202 at the script's time limit: *could not check*. The one-call SBOM endpoint is retired after 2026-11-13, and the docs do not say how `sbom_uuid` follows from `sbom_url` *(fetched)*: *could not check* until the script's test pins it |
 
