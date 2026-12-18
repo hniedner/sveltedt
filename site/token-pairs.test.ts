@@ -24,7 +24,7 @@ function pairTable(text: string): Pair[] {
   const start = lines.findIndex((l) => l.trimEnd() === "## Token pairs");
   const end = lines.findIndex((l, i) => i > start && l.startsWith("#"));
   return lines
-    .slice(start + 1, end)
+    .slice(start + 1, end < 0 ? undefined : end)
     .filter((l) => l.startsWith("|"))
     .slice(2)
     .map((l) => {
@@ -56,6 +56,7 @@ function channels(value: string): number[] | string {
     const rgb = /^rgba?\(([^)]*)\)$/i.exec(value);
     if (!rgb) return `cannot read ${value}`;
     const parts = rgb[1].split(/[\s,/]+/).filter(Boolean);
+    if (parts.length < 3 || parts.length > 4) return `cannot read ${value}`;
     rgba = parts.map((part, i) =>
       part.endsWith("%")
         ? Number(part.slice(0, -1)) / 100
@@ -64,6 +65,8 @@ function channels(value: string): number[] | string {
           : Number(part),
     );
   }
+  // A keyword or a function in a channel (none, calc()) reads as no number
+  if (!rgba.every(Number.isFinite)) return `cannot read ${value}`;
   if (rgba.length === 4 && rgba[3] < 1) return `${value} is not opaque`;
   return rgba.slice(0, 3);
 }
@@ -94,7 +97,8 @@ function findings(
   for (const pair of pairs.filter((p) => p.foreground !== "none"))
     for (const name of ["light", "dark"] as const) {
       const measured = measure(pair, example[name]);
-      if (typeof measured === "string" || measured < pair.ratio)
+      // Written so that a ratio that is no number is a finding too
+      if (typeof measured === "string" || !(measured >= pair.ratio))
         found.push(
           `${name}: ${pair.foreground} on ${pair.background} (${pair.backgroundRole}): ${
             typeof measured === "string" ? measured : measured.toFixed(2)
@@ -141,6 +145,18 @@ describe("THEME-17", () => {
       (light) => light.set("--sdt-text", "rgb(0 0 0 / 0.5)"),
       [pairs[0]],
       /is not opaque/,
+    ],
+    [
+      "an rgb() with a keyword channel",
+      (light) => light.set("--sdt-text", "rgb(none 0 0)"),
+      [pairs[0]],
+      /cannot read/,
+    ],
+    [
+      "an rgb() of two channels",
+      (light) => light.set("--sdt-text", "rgb(0 0)"),
+      [pairs[0]],
+      /cannot read/,
     ],
     [
       "a colour-mix() value",
