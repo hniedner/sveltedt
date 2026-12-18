@@ -20,41 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.18.0",
+  version: "0.18.1",
   features: [
     {
-      name: "Enter in a selection box or the page-size select keeps its form",
+      name: "The page-size select is at least 24 px high in every engine",
       sentence:
-        "Enter on a focused selection box or on the page-size select no longer submits a form around the table: on the selection page's form view, focus a box or the page-size select and press Enter; the test page counts the submit it would have made (it posts nothing), and the count stays 0.",
-      views: [
-        {
-          label: "The selection page, inside a form",
-          href: "/select.html?form",
-          shows: "Save",
-        },
-      ],
-    },
-    {
-      name: "The skip link's target has a name",
-      sentence:
-        'A press on "Skip past table" puts focus on an empty element at the end of the table that screen readers name "End of table" (messages.endOfTable): on the example page, press Tab to the link, then Enter.',
+        "The page-size select is at least 24 px high in every engine, where Safari drew it 23 px high: on the example page, the select that sets the rows per page is 24 px high or more, in Safari too.",
       views: [
         {
           label: "The example page",
           href: "/",
           shows: "Order 07",
-        },
-      ],
-    },
-    {
-      name: "The current page is marked in forced colours",
-      sentence:
-        "In a forced-colours (high contrast) theme, where every page button's border shows and the fill is replaced, the pager's current page is underlined: open the pager page in such a theme and the current page's number is the underlined one.",
-      views: [
-        {
-          label: "The pager page",
-          href: "/pager.html",
-          shows: "Pager",
         },
       ],
     },
