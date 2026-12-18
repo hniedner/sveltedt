@@ -59,13 +59,20 @@ function props(more: Partial<DataTableProps<Item>> = {}): DataTableProps<Item> {
   };
 }
 
-// jsdom lays nothing out: the widths a browser would measure
-function measure(region: HTMLElement, content: number, shown: number): void {
-  Object.defineProperty(region, "scrollWidth", {
+// jsdom lays nothing out: the sizes a browser would measure, along one axis, on a region that scrolls both ways as the
+// package stylesheet makes it (overflow-x auto, overflow-y computing to auto beside it); jsdom loads no stylesheet
+function measure(
+  region: HTMLElement,
+  content: number,
+  shown: number,
+  axis: "Width" | "Height" = "Width",
+): void {
+  region.style.overflow = "auto";
+  Object.defineProperty(region, `scroll${axis}`, {
     configurable: true,
     value: content,
   });
-  Object.defineProperty(region, "clientWidth", {
+  Object.defineProperty(region, `client${axis}`, {
     configurable: true,
     value: shown,
   });
@@ -89,6 +96,41 @@ describe("A11Y-12, the region's Tab stop in the simulated DOM", () => {
     observer.callback();
     expect(region.getAttribute("tabindex")).toBe("0");
     measure(region, 600, 600);
+    observer.callback();
+    expect(region.hasAttribute("tabindex")).toBe(false);
+  });
+
+  // A region whose height the application caps scrolls its rows (PRD-A2: "a scroll container whose content overflows")
+  it("sets tabindex 0 when the content is taller than the region", async () => {
+    const { region, observer } = await mount();
+    measure(region, 700, 600, "Height");
+    observer.callback();
+    expect(region.getAttribute("tabindex")).toBe("0");
+  });
+
+  // Only a region the user can scroll is a stop: overflow auto or scroll; hidden scrolls by script only, visible (no
+  // package stylesheet) not at all
+  it.each([
+    ["scroll", "0"],
+    ["hidden", null],
+    ["visible", null],
+  ])(
+    "with overflow %s on both axes and wider, taller content: tabindex %s",
+    async (overflow, tabindex) => {
+      const { region, observer } = await mount();
+      measure(region, 700, 600);
+      measure(region, 700, 600, "Height");
+      region.style.overflow = overflow;
+      observer.callback();
+      expect(region.getAttribute("tabindex")).toBe(tabindex);
+    },
+  );
+
+  // Each axis is read with its own overflow: wide content in a region that scrolls vertically only is no stop
+  it("sets no tabindex for wider content when only overflow-y scrolls", async () => {
+    const { region, observer } = await mount();
+    measure(region, 700, 600);
+    region.style.overflowX = "hidden";
     observer.callback();
     expect(region.hasAttribute("tabindex")).toBe(false);
   });

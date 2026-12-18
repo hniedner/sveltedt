@@ -56,7 +56,7 @@ async function expectOverflow(page: Page, wanted: boolean): Promise<void> {
 }
 
 // A11Y-12's "yes" rows need a scroll container, not a clipped box: the statement says "a scroll container whose content
-// overflows", and the effect reads the widths only
+// overflows"
 async function expectScroller(page: Page): Promise<void> {
   const overflowX = await region(page).evaluate(
     (element) => getComputedStyle(element).overflowX,
@@ -158,6 +158,50 @@ test.describe("A11Y-12, the region is in the Tab order exactly while its content
     await expectStop(page, browserName);
     await page.keyboard.press(tabKey(browserName));
     await expect.poll(() => focused(page)).toBe("Open Beta");
+  });
+
+  // The application caps the region's height (set through the CSSOM, which the page's policy allows): the region then
+  // scrolls its rows vertically, overflow-y computing to auto beside the stylesheet's overflow-x. Chromium and Firefox
+  // make such a scroller a Tab stop by themselves; WebKit does not, so there the stop is the component's
+  test("3 columns in 1280 px, the region capped at 120 px high by the application: yes", async ({
+    page,
+    browserName,
+  }) => {
+    await start(page, 1280);
+    await expectOverflow(page, false);
+    await expectNoStop(page, browserName);
+    await region(page).evaluate((element) => {
+      element.style.maxHeight = "120px";
+    });
+    const tall = await region(page).evaluate((element) => ({
+      overflowY: getComputedStyle(element).overflowY,
+      over: element.scrollHeight > element.clientHeight,
+    }));
+    expect(
+      tall,
+      "could not check: the capped region does not scroll vertically",
+    ).toEqual({ overflowY: "auto", over: true });
+    await expectStop(page, browserName);
+  });
+
+  // The application makes the region no scroll container and lets it keep its width (overflow visible, min-width 0: as
+  // without the package stylesheet, whose root is no flex container then): a table wider than it spills out, and the
+  // region scrolls nothing
+  test("3 columns in 600 px, the region's overflow made visible, then rerendered with 30: no", async ({
+    page,
+    browserName,
+  }) => {
+    await start(page, 600);
+    await expectNoStop(page, browserName);
+    await region(page).evaluate((element) => {
+      element.style.overflow = "visible";
+      element.style.minWidth = "0";
+    });
+    await page.evaluate(() =>
+      (window as unknown as TableWindow).__table.set({ cols: 30 }),
+    );
+    await expectOverflow(page, true);
+    await expectNoStop(page, browserName);
   });
 });
 
