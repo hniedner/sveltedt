@@ -199,9 +199,13 @@ A declined release is **rejected** in the environment, never left waiting, and i
 (`gh release delete v<version>`, which keeps the tag). Its tag stays (`v*` tags can be neither moved nor deleted),
 and its changes go into the next release's notes under the next free version. A release run that failed for good
 (say, a package check finding) is handled the same way: delete its draft, fix,
-and the next release takes its changes. If a run stops after the tag was
-created, re-run the Tag job while `main` is still at that commit (it resumes the tag), or start the release by hand:
-`gh workflow run release.yml --ref v<version>`. If the finish job fails, the package is on
+and the next release takes its changes. Once the tag exists, a re-run of
+the `release` job does nothing ("is tagged already: no release."). If it stopped after creating the tag, start the
+release by hand: first create the draft release if it is missing, as the job does
+(`gh release create v<version> --draft --verify-tag --title v<version> --notes-file <file>`, the file holding that
+version's `CHANGELOG.md` section, with `--prerelease` for a prerelease), then
+`gh workflow run release.yml --ref v<version>`; its finish job publishes the draft and fails without one. If the
+finish job fails, the package is on
 npm and the release is still a draft: re-run that job. If the site or deploy job fails, the package and the release are
 out: re-run the failed jobs while it is the newest release (the site job's artifact is kept 30 days); after that, the
 next release deploys. A re-run of an older release's deploy puts its gallery back over the newer one. The

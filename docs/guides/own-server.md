@@ -201,7 +201,9 @@ again. Pass `onretry` only if you act on it, as a button that does nothing misle
 `table.onretry` always sends the query again; to hide "Try again" with the helper, pass `onretry={undefined}` after
 the spread: a prop after `{...connection.table}` overrides it.
 
-The helper does all of this itself: the same rules are CONN-22, CONN-30 and CONN-33 to CONN-35 of its spec.
+The helper does all of this itself; its tests named CONN-22, CONN-30 and CONN-33 to CONN-35 hold these rules (search
+the repository for an id to find them; the sentence each id stood for is in the retired spec files, [as they were last
+held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec)).
 
 ## The route
 
@@ -288,8 +290,8 @@ route rethrows it, so it is logged and answered with HTTP 500, which the page sh
 may go back to the client; a fault's names your map and must not. What the query function costs on a server, and how it
 reads values, is in the guide [Rows the application holds](local-rows.md), under "On a server".
 
-## What this guide does not cover yet
+## A server that already answers DataTables
 
-Connecting a server that already answers DataTables, with what each backend sends and expects, is planned
-([What SvelteDT does not do yet](../not-yet.md)); until then [Connect a server](connect-a-server.md) shows the helper
-with one route.
+A server that answers DataTables' server-side protocol needs none of this guide: connect it with the connection
+helper. [Connect a server](connect-a-server.md#a-datatables-backend) says what each recorded DataTables backend reads
+and answers.

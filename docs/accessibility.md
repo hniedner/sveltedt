@@ -138,8 +138,8 @@ it raises no `style-src-attr` violation.
 ## Known limits
 
 - **The browser floor.** SvelteDT supports Chrome and Edge 114 or later, Firefox 128 or later and Safari 17 or later,
-  but the browser tests run only in Playwright's Chromium, Firefox and WebKit at the lockfile's versions, in the
-  stable Google Chrome and in WebKit on macOS. The floor versions are covered by static checks of the JavaScript APIs
+  but the browser tests run only in Playwright's Chromium, Firefox and WebKit at the lockfile's versions and in
+  WebKit on macOS. The floor versions are covered by static checks of the JavaScript APIs
   and the stylesheet only, and WebKit stands for Safari, which Playwright cannot drive
   ([What SvelteDT does](features.md) gives the details).
 - **Forced colours in WebKit.** Nothing proves forced colours in WebKit: macOS has no forced-colours setting
