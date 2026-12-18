@@ -283,8 +283,9 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   rows and a stronger rule below the header and below the last row; the header's parts stand apart, with DataTables'
   stacked triangles as the sort mark; the root lays out its controls on a line above the table, at its end, and
   `PageSize`, the rows-per-page select on its own, at its start; the pager's line holds the information at its start
-  and the page buttons at its end, only the current page with a border; buttons, fields and the dialogs have padding,
-  borders and a shadow from the system colours ([styling guide](styling.md));
+  and the page buttons at its end, of which only the current page and, where the device can hover, the one under the
+  pointer have a border; buttons, fields and the dialogs have padding, borders and a shadow from the system colours
+  ([styling guide](styling.md));
 - striped and hover rows, both on by default: `striped` shows a stripe on every other data row from the first, counted
   on each page, and `hover` a surface on the data row under the pointer where the device can hover; each surface and
   the rows' text read a token, with system-colour fallbacks whose body text keeps a contrast of 4.5 (proved in
