@@ -56,7 +56,7 @@ installs the consumer apps' packages from the npm registry or a warm pnpm store.
   need; `playwright.config.ts` serves that copy for `consumer.spec.ts`. The consumer pins `svelte` at the peer floor,
   the lowest version `package.json`'s `peerDependencies.svelte` accepts (CON-16); a raised floor moves the pin in the
   three apps' `package.json` (`consumer.sh` finds one left behind) and their lockfile with it.
-- `pnpm run api`: TypeDoc rewrites `docs/api/`, the API report (PRD-K1); `gate:push` and CI's static job then fail
+- `pnpm run api`: TypeDoc rewrites `docs/api/`, the API reference (PRD-K1); `gate:push` and CI's static job then fail
   when it differs from the committed files (`git status --porcelain docs/api`). After changing the public API or its
   descriptions, commit `docs/api/`.
 - `pnpm run test:browser`: Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site. A
@@ -88,7 +88,9 @@ notes come from changesets (below).
 
 - **Requirements first.** A change starts from an issue that names the requirement of [the product
   requirements](docs/PRD.md) it serves, or the defect it fixes (method section 2). The PRD, the issue and the tests
-  bind. The spec files were retired on 2026-12-17; their statements, [as last
+  bind; from 2026-12-18 the PRD's wording is no longer kept up, so where its text and what is built differ, [the
+  features page](docs/features.md), the guides and the tests are right, and it is retired at 1.0.0. The spec files were
+  retired on 2026-12-17; their statements, [as last
   held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec), are history and bind
   nothing.
 - **Test first, from the outside in.** The acceptance test is written at the outermost layer that can prove the
@@ -100,6 +102,11 @@ notes come from changesets (below).
 - **The connection helper's request fixtures.** A change of what the helper sends turns CONN-37 red: rewrite
   `test/fixtures/connection-requests.json` with `pnpm test src/lib/connection/fixtures.test.ts -u` and review its diff,
   since datatables-backend's tests read that file at a pinned commit, which its session then moves.
+- **Alerts on a recorder's dependencies.** The backend recorders (`test/recorders/*`: `requirements.txt`,
+  `composer.json`, `pom.xml`) run by hand and never ship, but a Dependabot alert on one of their dependencies is
+  dismissed only when it is a false positive, with the reason written in the dismissal. Otherwise it is mitigated: the
+  version is raised, and when that changes the backend's own version (`version` in its `backend.json`), its exchange is
+  recorded again (`test/recorders/record.ts`).
 - **Synthetic data only.** No real data, names or hosts in code, tests or fixtures (method section 9): emails and
   URLs on reserved domains such as example.com, IPs from the documentation or loopback ranges, row ids such as "r01"
   or "row_1", no absolute user path. Review reads them.

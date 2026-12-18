@@ -5,24 +5,21 @@
 // the sticky cells (it passes with the component's sideways scroll removed, 2026-12-18); the 320 walk and
 // sticky-focus.spec.ts's inline-only walk carry that proof, this walk the block one
 import { test } from "@playwright/test";
-import { BAR, ZOOM, stuck, startWalk, walk, walkRows } from "./focus-walk.ts";
+import { BAR, ZOOM, stuck, startWalk, walk, SHORT_WALK } from "./focus-walk.ts";
 
-const ROWS = walkRows();
-
-// @spec("STK-08")
-test.describe("STK-08, a control that receives keyboard focus is not left hidden by the bar, the stuck header or a sticky column", () => {
-  test.describe.configure({ timeout: 30_000 + ROWS * 2_000 });
+test.describe("PRD section 4.3, 2.4.11 Focus not obscured: no focused control is fully under the bar, the sticky header or a sticky column", () => {
+  test.describe.configure({ timeout: 30_000 + SHORT_WALK * 2_000 });
   test.use(ZOOM);
 
-  test(`the zoom view, the header's state read: the walk of ${ROWS} rows`, async ({
+  test(`the zoom view, the header's state read: the walk of ${SHORT_WALK} rows`, async ({
     page,
     browserName,
   }, testInfo) => {
-    await startWalk(page, BAR, ROWS);
+    await startWalk(page, BAR, SHORT_WALK);
     testInfo.annotations.push({
       type: "header",
       description: (await stuck(page)) ? "sticky" : "not sticky",
     });
-    await walk(page, browserName, ROWS);
+    await walk(page, browserName, SHORT_WALK);
   });
 });

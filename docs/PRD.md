@@ -1,5 +1,10 @@
 # SvelteDT: product requirements
 
+**Note (owner, 2026-12-18):** from 2026-12-18 a requirement changes only by the owner's decision (a must added, dropped
+or lowered); the wording is no longer kept up. Where this text and what is built differ, [the features
+page](features.md), the guides in `docs/guides/` and the tests are right. The PRD is retired at 1.0.0, as the spec files
+were: its ids stay as names in tests and docs, and its text stays at a permalink.
+
 - **Product:** SvelteDT, an accessible data table for Svelte 5, server-driven or client-side, styled by one stylesheet
   and prefixed tokens, usable with any CSS approach and at home in Tailwind 4 applications.
 - **Status:** Approved by the owner on 2026-11-17, REV 7; amended by the owner the same day: releases are automatic
@@ -190,6 +195,13 @@
   Amended on 2026-12-18, carrying out the merged Changesets practice (CONTRIBUTING), as agreed with the advisor and the
   reviewer: PRD-S7's lead of the release notes is a paragraph the release pull request writes; an empty changeset does
   not reach `CHANGELOG.md`.
+  Amended on 2026-12-18 by the owner's decision: section 4.3's walk of 2.4.11 runs a 12-row table, which overflows
+  every view and holds every kind of control (#1709); PRD-K1's API report is the generated API reference CI compares,
+  with the tokens, the public classes and the default words held by tests, and PRD-D2 names where each description is
+  read; PRD-G3's links are checked in CI.
+  Amended by the owner on 2026-12-18: the PRD's wording is no longer kept up; a requirement changes only by his
+  decision (a must added, dropped or lowered), where this text and what is built differ the features page, the guides
+  and the tests are right, and the PRD is retired at 1.0.0 (the note at the top).
   Order: PRD (approved) -> issue -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -934,7 +946,7 @@ the release statement names MP as not yet done for that reader. Rule 4.0 applies
 | 2.1.4 Character key shortcuts | None defined; arrows act only on a focused separator or region | CT |
 | 2.4.3 Focus order / 2.4.6 Labels | Reading order; names unique within the component; Cancel beside the still-loading text and Try again take no focus by themselves, and when either goes while focused focus goes to the table (B23, B24) | CT |
 | 2.4.7 Focus visible | Every control, on plain, striped, selected and hovered rows | BT (named pointer steps) |
-| 2.4.11 Focus not obscured (min.) | Tab forward through a 200-row table under a 48 px app bar, then Shift+Tab back from the last control (moving up brings a control in under the header; moving toward the inline start, which forward Tab also does at each new row, brings it in under sticky columns), on a table that overflows horizontally with sticky columns, in left-to-right and in `dir=rtl`: no focused control fully under the bar, the header (while sticky) or sticky columns; run in the default view, where the test first asserts that the header is sticky, and in the 320 view, where it first asserts that the header is not sticky (30 % rule of B14), and in the zoom view, where it reads the state and applies the matching rule; the Cancel button, when Tab reaches it, is not hidden by the sticky header or the app bar in any of the three views | BT |
+| 2.4.11 Focus not obscured (min.) | Tab forward through a 12-row table under a 48 px app bar, then Shift+Tab back from the last control (moving up brings a control in under the header; moving toward the inline start, which forward Tab also does at each new row, brings it in under sticky columns), on a table that overflows horizontally with sticky columns, in left-to-right and in `dir=rtl`: no focused control fully under the bar, the header (while sticky) or sticky columns; run in the default view, where the test first asserts that the header is sticky, and in the 320 view, where it first asserts that the header is not sticky (30 % rule of B14), and in the zoom view, where it reads the state and applies the matching rule; the Cancel button, when Tab reaches it, is not hidden by the sticky header or the app bar in any of the three views | BT |
 | 2.5.1 Pointer gestures / 2.5.7 Dragging | Every drag has buttons | CT |
 | 2.5.2 Pointer cancellation | Buttons act on release; a drag commits once on release (the header grip of B11, the separator of B12); Escape or pointer cancel during it emits nothing | CT (buttons), BT (drag) |
 | 2.5.3 Label in name | Visible words inside accessible names | CT |
@@ -1543,13 +1555,12 @@ Touch works in emulated iOS Safari and Android Chrome.
 
 #### PRD-K1
 
-Svelte 5 runes; generic over the row type; callback props and snippets; no `any` in exported types. An API report of
-every export, including the default-word map, is checked in and CI fails on an unreviewed change. One tool for both
-(owner, 2026-12-03): the API reference of PRD-D2, generated from the packed declarations, is the report of the exports;
-the default words, which are not exported, and the CSS section join it as generated sections, never by hand. The API
-report has a CSS section generated from the stylesheet (the `--sdt-*` names it reads) and from the markup (the public
-classes it writes, PRD-K3); it fails on an unreviewed change like the rest, and a canary (a planted renamed class) must
-turn it red.
+Svelte 5 runes; generic over the row type; callback props and snippets; no `any` in exported types. An API reference
+of every export is generated from the packed declarations and checked in; CI fails when it differs from the generated
+one. The `--sdt-*` tokens are listed in the styling guide's token table, which a test holds equal to the names the
+stylesheet reads. The public classes (PRD-K3) are listed in the styling guide and held on their elements by a test, so
+a renamed class fails it. A default word cannot change unnoticed: the component's tests find its controls by those
+words.
 
 - **Reason:** The public interface is the product.
 - **Priority:** must
@@ -1644,10 +1655,10 @@ Real-browser tests stay outside mutation (the Vitest runner has no browser mode,
 #### PRD-G3
 
 One local command, `pnpm gate`, runs format, lint, types, all tests (real-browser tests in Chromium, Firefox and
-WebKit) and coverage, and the size, API report and docs test checks (PRD-P3 to P5, PRD-K1, PRD-D2); the time budgets
-of PRD-P2, which hold only on CI's runner class, are a step of CI's gate, not of the local command. CI (GitHub Actions
-on every pull request and on main, required by the main ruleset) runs the same plus the secret scan; mutation runs by
-hand (PRD-G2).
+WebKit) and coverage, and the size, API reference and description checks (PRD-P3 to P5, PRD-K1, PRD-D2); links are
+checked in CI. The time budgets of PRD-P2, which hold only on CI's runner class, are a step of CI's gate, not of the
+local command. CI (GitHub Actions on every pull request and on main, required by the main ruleset) runs the same plus
+the secret scan; mutation runs by hand (PRD-G2).
 
 - **Reason:** The gate record that counts is the one GitHub writes.
 - **Priority:** must
@@ -1663,8 +1674,9 @@ Tailwind 4 application (equal to the Tailwind consumer app's file).
 
 #### PRD-D2
 
-API reference generated from the types; the docs test fails if any export, prop, callback, snippet, message key or token
-in the API report lacks a description, or if a relative link in the docs does not resolve.
+API reference generated from the types; the docs test fails if any export, prop, callback, snippet or message key in
+the API reference, or any token in the styling guide's token table, lacks a description, and CI's link check fails if a
+relative link in the docs does not resolve.
 
 - **Reason:** One source; hand-kept docs drift.
 - **Priority:** must
