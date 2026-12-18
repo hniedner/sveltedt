@@ -399,8 +399,10 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     const closed = await nvda.lastSpokenPhrase();
     check(rows, "N14", closed);
     // NVDA with Firefox first echoes the state the button had ("Name, button, expanded, Filter Name") and then settles
-    // on the real one after the last ". ": the settled part is what a later focus on the button repeats. It must not
-    // say "expanded" (#753); the echo before it is a Firefox and NVDA quirk and not checked
+    // on the real one after the last ". ": the settled part must not say "expanded" (#753). The row is not run in
+    // Firefox, where even the settled part may still say "expanded" (1 of 5 runs): Firefox may report the focus before
+    // the state change that came with it (#1714). A later focus on the button is current there: N18's and N19's keys
+    // check it
     if (check(rows, "N15", closed))
       expect
         .soft(
@@ -420,10 +422,27 @@ test("a filter: its button, its dialog, an option and its badge", async ({
         .not.toMatch(words("not checked"));
     // Escape on a check box reaches the page: NVDA stays in browse mode there
     await nvda.press("Escape");
-    for (let i = 0; i < 3; i++) await nvda.press("Shift+Tab");
-    check(rows, "N18", await nvda.lastSpokenPhrase());
+    // N18's first Shift+Tab lands on Filter Name again, closed since N14: a later focus says its current state, in
+    // Firefox too (#1714)
+    await nvda.press("Shift+Tab");
+    const back = await nvda.lastSpokenPhrase();
+    for (let i = 0; i < 2; i++) await nvda.press("Shift+Tab");
+    // A silent key would pass the "not": the press must have read Filter Name
+    if (check(rows, "N18", await nvda.lastSpokenPhrase())) {
+      expect
+        .soft(back, "N18: the first Shift+Tab reads Filter Name")
+        .toMatch(words("Filter Name"));
+      expect
+        .soft(back, 'N18: Filter Name, focused again, is not "expanded"')
+        .not.toMatch(words("expanded"));
+    }
     await nvda.press("Enter");
-    check(rows, "N19", await nvda.lastSpokenPhrase());
+    const cleared = await nvda.lastSpokenPhrase();
+    // Focus lands on Filter Status, whose dialog closed at N18's Escape: its current state
+    if (check(rows, "N19", cleared))
+      expect
+        .soft(cleared, 'N19: Filter Status is not "expanded"')
+        .not.toMatch(words("expanded"));
     // The press removed the filter: the page applied the record the press emitted (FILT-09), so the badge is gone
     await expect
       .soft(
