@@ -16,8 +16,9 @@ class (PRD-G3), so run on a laptop it informs, and a red there on a slow machine
 ## G1. Our own checks
 
 A standard tool is judged by its exit code. A script of our own (`scripts/consumer.sh`, `scripts/pack.sh`,
-`scripts/deps.jq`, `scripts/check-quickstart.ts`, `scripts/check-migration.ts`) exits non-zero on a finding and when
-it cannot read what it checks, so a run that read nothing never passes. A planted canary is kept where a PRD
+`scripts/deps.jq`) exits non-zero on a finding and when it cannot read what it checks, so a run that read nothing
+never passes. `scripts/check-quickstart.ts` and `scripts/check-migration.ts` are libraries: their tests
+(`node --test`, the last step of `pnpm run static`) fail on a finding. A planted canary is kept where a PRD
 requirement asks for one: the stylesheet lint rows (`scripts/stylesheet.test.ts`, PRD-E1 and the theming ids),
 the ESLint bans (`scripts/lint-bans.test.ts`) and the consumer's development plants (`scripts/consumer.sh`).
 
@@ -163,7 +164,7 @@ $0 budget, no self-hosted runners.
   personal token is stored *(all fetched, scorecard)*. Not a merge gate, because it does not run on pull requests;
   its findings arrive as code scanning alerts and are triaged like any finding.
 - CodeQL: default setup, no workflow file (G13 row C1).
-- `release.yml`, on a `v*` tag (below).
+- `release.yml`, started by CI's `release` job on a new `v*` tag (`workflow_dispatch` with `--ref`; below).
 
 **CodeQL: default setup, `extended` suite, per repo.** Languages `javascript-typescript` and `actions` (the workflow
 files) in both repos, plus `python` or `rust` where the server or a component uses it. Why default, not advanced:
@@ -239,7 +240,8 @@ secure-use)*; the weekly `github-actions` updates and reading each bump's releas
 adopted now: the workflow lockfile `.github/workflows/actions.lock`, which "supersedes SHA pinning" *(fetched,
 lockfiles)*; the pages read did not show its release status or how Dependabot updates it. Reopen when they do.
 
-**Release workflows: trusted publishing, no stored tokens.** On a `v*` tag. Job `build` (no cache) builds, packs
+**Release workflows: trusted publishing, no stored tokens.** Started by CI's `release` job, which dispatches it on
+the new `v*` tag; its only trigger is `workflow_dispatch`. Job `build` (no cache) builds, packs
 and checks the package (`scripts/pack.sh`) and uploads it; the mutation run (G8) comes before the merge that tags.
 Job `publish` runs in the environment `npm`, whose required reviewer is the owner (method §1: the owner decides
 releases); required reviewers are
@@ -371,8 +373,9 @@ Body of R1:
   {"type": "non_fast_forward"},
   {"type": "pull_request", "parameters": {"required_approving_review_count": 0, "dismiss_stale_reviews_on_push": true,
     "require_code_owner_review": false, "require_last_push_approval": false, "required_review_thread_resolution": true,
+    "require_extra_approval_for_unattributed_changes": true, "required_reviewers": [],
     "allowed_merge_methods": ["merge"]}},
-  {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": true,
+  {"type": "required_status_checks", "parameters": {"strict_required_status_checks_policy": false,
     "do_not_enforce_on_create": false, "required_status_checks": [
       {"context": "gate", "integration_id": 15368}, {"context": "dependency-review", "integration_id": 15368}]}},
   {"type": "code_scanning", "parameters": {"code_scanning_tools": [
@@ -385,7 +388,9 @@ Body of R1:
   author cannot approve their own pull request *(not checked)*. The review against the method is recorded on the pull
   request. Raise it to 1, with `require_code_owner_review` and `require_last_push_approval` true, when a second
   maintainer joins.
-- `strict_required_status_checks_policy` true: the branch must be up to date with main, so `gate` ran on what will
-  merge *(fetched, rulesets)*. The extra runs are free on public repos.
+- `strict_required_status_checks_policy` false (owner, 2026-12-16): a branch need not be up to date with main, so
+  `gate` ran on the branch, not on what merges *(fetched, rulesets)*. Two green pull requests can still break main
+  together (a committed generated file such as `package-files.txt` is the usual cause); main's own `gate` run after
+  the merge shows it.
 - No bypass actors: the owner's own changes pass the same gate.
 - The check name `gate` is the job's name; a job with no matrix reports under that name *(inferred)*.

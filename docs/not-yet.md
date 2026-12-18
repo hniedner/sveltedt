@@ -14,10 +14,9 @@ Planned, in this order:
   closed dialog's button heard as collapsed) is not run in any browser while Firefox says "expanded", VoiceOver is not
   driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
   and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
-- **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
-  backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
-  written, and the server guide states [the requests the helper sends and the answers it
-  reads](guides/connect-a-server.md#the-request-and-the-answer).
+- **spring-data-jpa-datatables in the server guide** (PRD-D6, in part; [#645]): the guide [Connect a
+  server](guides/connect-a-server.md#a-datatables-backend) says what three recorded DataTables backends read and
+  answer; the fourth, now recorded too, is not in it yet.
 - **A header hover outline token** (PRD-T9, a should; [#1325]): PRD-T9 names a colour token for an outline on a header
   cell under the pointer, among those that match DataTables'. The header has no such outline and the stylesheet has no
   such token (`--sdt-selected`, `--sdt-selected-text` and `--sdt-progress`, the others PRD-T9 names, exist), so the

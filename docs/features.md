@@ -16,10 +16,11 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   stylesheet, the site's layout rules and no token), whose focus ring also shows; axe's incomplete (undecidable) items
   are left to manual review. Mounting, new rows, state changes and unmounting leave the window where it was (observed
   for two frames). Limits: "loading" is read at whatever moment the real clock gives (A11Y-25 owns its sub-states); a
-  focused region that stops overflowing loses its Tab stop and focus is not moved (not tested); without `ResizeObserver`
-  (a jsdom test) the region is never a stop. A height cap the application sets on the region makes it a stop while its
-  rows overflow it, and a region that is no scroll container (overflow visible, as without the package stylesheet) is
-  none;
+  focused region that stops overflowing loses its Tab stop and focus is not moved (tested in a simulated DOM, not in a
+  real browser); without `ResizeObserver` (a jsdom test) the region is never a stop. A height cap the application sets
+  on the region makes it a stop while its rows overflow it, and a region that is no scroll container (overflow
+  visible, as without the package stylesheet) is none. A change of the region's overflow or maximum height that resizes
+  neither the region nor the table is read at the next resize;
 - the "Skip past table" link: the component's first Tab stop, hidden until it has focus and then shown over the
   table's first corner, at least 24 by 24 CSS px; a press moves focus to an element with no content at the component's end, named "End of table", that
   only script can focus, so the next Tab reaches the first control after the table (a `Pagination` placed there
@@ -282,8 +283,9 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   rows and a stronger rule below the header and below the last row; the header's parts stand apart, with DataTables'
   stacked triangles as the sort mark; the root lays out its controls on a line above the table, at its end, and
   `PageSize`, the rows-per-page select on its own, at its start; the pager's line holds the information at its start
-  and the page buttons at its end, only the current page with a border; buttons, fields and the dialogs have padding,
-  borders and a shadow from the system colours ([styling guide](styling.md));
+  and the page buttons at its end, of which only the current page and, where the device can hover, the one under the
+  pointer have a border; buttons, fields and the dialogs have padding, borders and a shadow from the system colours
+  ([styling guide](styling.md));
 - striped and hover rows, both on by default: `striped` shows a stripe on every other data row from the first, counted
   on each page, and `hover` a surface on the data row under the pointer where the device can hover; each surface and
   the rows' text read a token, with system-colour fallbacks whose body text keeps a contrast of 4.5 (proved in
@@ -323,25 +325,26 @@ when it loads, and passes the HTML of compiled templates through it. A page whos
 `trusted-types` directive must allow that name, or creating the policy throws as the runtime loads (read in Svelte's
 source and the API's definition); with `trusted-types 'none'` the runtime stops and the table draws nothing (measured).
 SvelteKit's build stops when `csp.directives` has `require-trusted-types-for: ['script']` and a `trusted-types` that
-leaves the name out, unless every page has `csr: false`; a `trusted-types` directive without
-`require-trusted-types-for` is not checked there. SvelteDT's own code has no `{@html}` and sets no `innerHTML`; its
-compiled templates do, through that policy. Under `require-trusted-types-for 'script'; trusted-types
-svelte-trusted-html` the test site raises no violation (measured with Svelte 5.60.0 in Chromium, Firefox, WebKit and
-Google Chrome): the tests load a gallery example, sort the list page and open a filter dialog; every other page of the
-site was measured once, after it loaded (PRD-S6). The three consumer apps (measured on 2026-12-14 with SvelteKit 3.4.1 and Svelte 5.57.1) raise no
-violation on every page the tests open (CON-57) either, after a first load and a
-client-side navigation to another page and back, in the same four engines, with those directives added to the header
-the app sends. They register no service worker, so SvelteKit creates no `sveltekit-trusted-url` policy and the list
-does not need its name (read in SvelteKit's source and in the apps' files, not measured). An app that sets the
-directives through the `csp.directives` option of `sveltekit()` is subject to SvelteKit's build check above, which the
-tests do not run; an app that registers a service worker must also allow `sveltekit-trusted-url`. Svelte's policy
-passes the HTML through unchanged, so allowing it lets a page run under Trusted Types without checking that HTML (read
-in Svelte's source). A page that loads Svelte's runtime twice creates the policy twice, so its `trusted-types`
-directive also needs `'allow-duplicates'` (read in the API's definition, not measured).
+leaves the name out, unless every page has `csr: false`; a `trusted-types` directive without `require-trusted-types-for`
+is not checked there. SvelteDT's own code has no `{@html}` and sets no `innerHTML`; its compiled templates do, through
+that policy. Under `require-trusted-types-for 'script'; trusted-types svelte-trusted-html` the test site raises no
+violation (measured with Svelte 5.60.0 in Chromium, Firefox, WebKit and Google Chrome): the tests load a gallery
+example, sort the list page and open a filter dialog; every other page of the site was measured once, after it loaded
+(PRD-S6). The three consumer apps raise no violation on every page the tests open (CON-57) either, after a first load
+and a client-side navigation to another page and back, with those directives added to the header the app sends: in
+Chromium, Firefox and WebKit on every CI run, with the versions `consumer/package.json` pins (Svelte 5.59.2 and
+SvelteKit 3.5.3 today), and once in Google Chrome, on 2026-12-14 with SvelteKit 3.4.1 and Svelte 5.57.1 (not part of
+CI). They register no service worker, so SvelteKit creates no `sveltekit-trusted-url` policy and the list does not need
+its name (read in SvelteKit's source and in the apps' files, not measured). An app that sets the directives through the
+`csp.directives` option of `sveltekit()` is subject to SvelteKit's build check above, which the tests do not run; an app
+that registers a service worker must also allow `sveltekit-trusted-url`. Svelte's policy passes the HTML through
+unchanged, so allowing it lets a page run under Trusted Types without checking that HTML (read in Svelte's source). A
+page that loads Svelte's runtime twice creates the policy twice, so its `trusted-types` directive also needs
+`'allow-duplicates'` (read in the API's definition, not measured).
 
 Browsers: Chrome and Edge 114 or later, Firefox 128 or later, Safari 17 or later. The browser tests run in Playwright's
-Chromium, Firefox and WebKit at the versions in the lockfile, in the stable Google Chrome of CI's Linux runner, and in
-WebKit on a macOS runner. Edge is not run on its own: it shares Chrome's engine. Real Safari is not run: Playwright
+Chromium, Firefox and WebKit at the versions in the lockfile, and in WebKit on a macOS runner; Playwright's Chromium
+stands for Chrome. Edge is not run on its own: it shares Chrome's engine. Real Safari is not run: Playwright
 cannot drive it, so WebKit stands for it. The floor versions themselves are covered only by static checks, not by a test
 run in them: one flags some JavaScript APIs above them (eslint-plugin-compat); the other flags CSS nesting in the
 stylesheet, and CSS features newer than Baseline 2022 (the `use-baseline` rule of `@eslint/css`) except inside an

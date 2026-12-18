@@ -1064,6 +1064,23 @@ test("CHILD-18, a details button's icon is a quarter turn clockwise exactly whil
   await expect(readOnce(turns)).resolves.toEqual(["none", "none"]);
 });
 
+// The stated limit that the icon is not mirrored under `dir="rtl"`, as DataTables' is not: the same quarter turn
+// clockwise while expanded, none otherwise
+test("the details icon keeps its quarter turn clockwise under dir=rtl", async ({
+  page,
+}) => {
+  await page.goto("/select.html");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  const beta = detailsButton(page, "Beta");
+  await expect(beta).toHaveAttribute("aria-expanded", "false");
+  await expect(readOnce(() => turnOf(beta))).resolves.toBe("none");
+  await beta.click();
+  await expect(beta).toHaveAttribute("aria-expanded", "true");
+  await expect(readOnce(() => turnOf(beta))).resolves.toBe("quarter");
+});
+
 // The block-end border of each of the cells: width, style and colour as computed
 const bordersBelow = (cells: Locator) =>
   cells.evaluateAll((elements) =>
