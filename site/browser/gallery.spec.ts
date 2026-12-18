@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoPolicyBreak, open } from "./csp.ts";
-import { axeNone, tabKey } from "./reads.ts";
+import { axeNone, settled, tabKey } from "./reads.ts";
 
 const STAFF = "/gallery/staff.html";
 const SITE = join(import.meta.dirname, "..");
@@ -54,6 +54,7 @@ test("GAL-02: the staff page shows the first 10 of 50,000 rows by name, with no 
     "$109,500",
   );
   await expect(pager(page)).toContainText("Showing 1 to 10 of 50,000 rows");
+  await settled(page);
   expect(paths.length).toBeGreaterThan(0);
   expect(paths.filter((path) => !path.startsWith("/gallery/"))).toEqual([]);
 });

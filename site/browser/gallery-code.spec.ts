@@ -115,8 +115,11 @@ test("GAL-25: under forced colours the tokens take the system's text colour", as
 });
 
 // The page's `navigator.clipboard` replaced before the page loads: `writeText` records each text and resolves, or
-// rejects without recording, or the clipboard is missing. The page clock is installed, so the status is emptied only
-// when a test runs the clock
+// rejects without recording, or the clipboard is missing. The page clock is installed and runs in real time; a row that
+// depends on when the status is emptied calls `holdClock` once the page is open, so the status is emptied only when the
+// row runs the clock (no frame comes on a held clock: such a row never waits for one)
+const holdClock = (page: Page) =>
+  page.clock.pauseAt(new Date(Date.now() + 1000));
 async function recordClipboard(
   page: Page,
   how: "record" | "refuse" | "missing",
@@ -222,9 +225,12 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
   test("3 s after Copied: the status is emptied", async ({ page }) => {
     await recordClipboard(page, "record");
     await open(page, STAFF);
+    await holdClock(page);
     await copy(page, "Component").click();
     await expect(status(page, "Component")).toHaveText("Copied");
-    await page.clock.runFor(3000);
+    await page.clock.runFor(2999);
+    await expect(status(page, "Component")).toHaveText("Copied");
+    await page.clock.runFor(1);
     await expect(status(page, "Component")).toHaveText("");
   });
 
@@ -233,6 +239,7 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
   }) => {
     await recordClipboard(page, "record");
     await open(page, STAFF);
+    await holdClock(page);
     await copy(page, "Component").click();
     await expect(status(page, "Component")).toHaveText("Copied");
     await page
@@ -250,6 +257,7 @@ test.describe('GAL-26: "Copy" puts its panel\'s text on the clipboard and says s
   }) => {
     await recordClipboard(page, "record");
     await open(page, STAFF);
+    await holdClock(page);
     await copy(page, "Component").click();
     await expect(status(page, "Component")).toHaveText("Copied");
     // Records each text the status shows from now on, so the emptying between the two is seen however short

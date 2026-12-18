@@ -196,7 +196,12 @@ const sha256 = (path: string): string =>
 
 interface Reply {
   status: number;
-  body: { data?: unknown; recordsFiltered?: number; recordsTotal?: number };
+  body: {
+    data?: unknown;
+    recordsFiltered?: number;
+    recordsTotal?: number;
+    error?: unknown;
+  };
 }
 interface AnswerSet {
   requests: { sha256: string };
@@ -295,8 +300,8 @@ describe("CONN-38", () => {
 // The backend fixture sets of PRD-W11, one file per backend: the pinned DataTables client's first request in each
 // state and the backend's answer, recorded by hand with test/recorders/record.ts. The helper must send what the client
 // sent on every key the backend reads (`reads`, from the backend's source), and map each answer as it maps its own
-// backend's: the rows and counts, or an error body as a failure. Each set holds PRD-W11's states by these names, and
-// may add more. The request is compared as a query string, the bracketed form; a backend that reads the dotted or the
+// backend's: the rows and counts, or an error (a body that reports one, or a status other than 2xx) as a failure. Each
+// set holds PRD-W11's states by these names, then the states its backend adds (`states`). The request is compared as a query string, the bracketed form; a backend that reads the dotted or the
 // JSON form adds its form to the set and to the comparison.
 const W11_STATES = [
   "first page",
@@ -313,6 +318,7 @@ interface Exchange extends Reply {
 }
 interface BackendSet {
   reads: string;
+  states?: { state: string }[];
   columns: ConnectionColumn[];
   exchanges: Exchange[];
 }
@@ -328,21 +334,49 @@ describe("PRD-W11", () => {
         JSON.parse(bytes(BACKENDS + file).toString("utf8")) as BackendSet,
       ] as const,
   );
-  const failed = (e: Exchange) => "error" in e.body;
+  // An error answer: a status other than 2xx, or a body that reports an error (an `error` that is set: a backend may
+  // send `"error": null` with every answer, as the helper reads it)
+  const failed = (e: Exchange) =>
+    e.status < 200 || e.status >= 300 || Boolean(e.body.error);
 
   it("there is a set for each backend recorded so far", () => {
-    expect(sets.map(([file]) => file)).toEqual(["ssp.json"]);
+    expect(sets.map(([file]) => file)).toEqual([
+      "drf.json",
+      "ssp.json",
+      "yajra.json",
+    ]);
   });
 
-  describe.each(sets)("%s", (_, { reads, columns, exchanges }) => {
-    it("holds PRD-W11's states, the error as an error body", () => {
-      expect(exchanges.map((e) => e.state)).toEqual(
-        expect.arrayContaining(W11_STATES),
-      );
+  describe.each(sets)("%s", (_, { reads, states = [], columns, exchanges }) => {
+    it("holds PRD-W11's states, only the error state as an error answer", () => {
+      expect(exchanges.map((e) => e.state)).toEqual([
+        ...W11_STATES,
+        ...states.map((s) => s.state),
+      ]);
       expect(exchanges.filter(failed).map((e) => e.state)).toEqual([
         "an error",
       ]);
     });
+
+    // A backend that reads a column search's regex flag is asked a regular expression (the categorical filter's
+    // anchored alternation, CONN-10) and must answer it as one: some rows match, not all, where a text match finds none
+    it.runIf(new RegExp(reads).test("columns[0][search][regex]"))(
+      "answers a column search sent as a regular expression",
+      () => {
+        const regex = exchanges.filter((e) =>
+          [...new URLSearchParams(e.request)].some(
+            ([key, value]) =>
+              /^columns\[\d+\]\[search\]\[regex\]$/.test(key) &&
+              value === "true",
+          ),
+        );
+        expect(regex).not.toEqual([]);
+        for (const { body } of regex) {
+          expect(body.recordsFiltered).toBeGreaterThan(0);
+          expect(body.recordsFiltered).toBeLessThan(body.recordsTotal ?? 0);
+        }
+      },
+    );
 
     it.each(exchanges.map((e) => [e.state, e] as const))(
       "the helper sends what the client sent in %s, on every key the backend reads",
@@ -374,12 +408,23 @@ describe("PRD-W11", () => {
     it.each(exchanges.filter(failed).map((e) => [e.state, e] as const))(
       "the answer to %s is a failure",
       async (_, e) => {
-        const { table, onerror } = await answered(e, columns);
+        const { table, pager, onerror, rejection } = await answered(e, columns);
         expect(table.status).toBe("failed");
-        expect(onerror).toHaveBeenCalledOnce();
-        expect(onerror.mock.calls[0]?.[0]).toMatchObject({
-          message: "The answer reports an error.",
-        });
+        // Nothing is read from the counts an error answer carries (a backend may send none, or null): the pager is
+        // the one an error without counts leaves
+        const bare = await answered(
+          { status: 200, body: { error: "x" } },
+          columns,
+        );
+        expect(pager).toEqual(bare.pager);
+        // A body's error is the helper's failure; a status is the transport's rejection
+        if (e.body.error)
+          expect(onerror).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              message: "The answer reports an error.",
+            }),
+          );
+        else expect(onerror).toHaveBeenCalledExactlyOnceWith(rejection);
       },
     );
   });
