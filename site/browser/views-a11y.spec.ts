@@ -132,7 +132,7 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
 
     test("no dialog open", async ({ page }) => {
       await start(page);
-      await expectNoSmall(page.locator(".sdt"));
+      await expectNoSmall(page.locator("main"));
     });
 
     for (const name of DIALOGS)
@@ -372,7 +372,7 @@ test.describe("A11Y-39: every pointer target is at least 24 by 24 CSS px while i
 
     test("no dialog open", async ({ page }) => {
       await start(page);
-      await expectNoSmall(page.locator(".sdt"));
+      await expectNoSmall(page.locator("main"));
     });
   });
 });
@@ -621,7 +621,7 @@ test.describe("THEME-22: in the compact view every pointer target is at least 24
           await start(page, `?${compact(tokens)}`);
           await compactOn(page, tokens);
           await test.step("no dialog", async () => {
-            await expectNoSmall(page.locator(".sdt"));
+            await expectNoSmall(page.locator("main"));
           });
           for (const name of open)
             await test.step(`${name}: its controls`, async () => {

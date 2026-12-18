@@ -22,6 +22,7 @@ import { computed, contrast, EDGE, headerBackground } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
 import {
   canHover,
+  hoverSettled,
   settled as frames,
   tabKey,
   watchAdditions,
@@ -343,7 +344,7 @@ test.describe("COL-49, each entry of a column that is not sticky holds a grip: 2
       await expect(canHover(page), "could not check: hover").resolves.toBe(
         false,
       );
-      await box(page, "Name").hover();
+      await hoverSettled(page, box(page, "Name"));
       await expectMuted(page, "Name");
     });
   });

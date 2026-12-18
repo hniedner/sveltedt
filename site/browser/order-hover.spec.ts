@@ -2,6 +2,7 @@
 // (A11Y-55), on site/full.html at three rows a page (spec/site.md FULL-01, FULL-04, FULL-07).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { open } from "./csp.ts";
+import { readOnce } from "./exempt.ts";
 import { openBy, settled, tabKey, visibleNow } from "./reads.ts";
 
 const button = (page: Page, name: string) =>
@@ -258,11 +259,10 @@ test.describe("A11Y-55, hovering or focusing a control of the later groups makes
         // Two frames, so a change the hover starts is drawn; an appearance delayed past them (a transition delay, a
         // timer) is outside this read, as in A11Y-16, and the stylesheet has no transition
         await settled(page);
-        await expect
-          .poll(() => visibleNow(page), {
-            message: `after hovering control ${index + 1}`,
-          })
-          .toEqual(before);
+        await expect(
+          readOnce(() => visibleNow(page)),
+          `after hovering control ${index + 1}`,
+        ).resolves.toEqual(before);
       }
       await page.mouse.move(0, 0);
       // Focus by keyboard, each stop of the part in document order (A11Y-54): from the heading through the component,
@@ -307,11 +307,10 @@ test.describe("A11Y-55, hovering or focusing a control of the later groups makes
           continue;
         }
         await settled(page);
-        await expect
-          .poll(() => visibleNow(page), {
-            message: `after focusing stop ${step + 1}`,
-          })
-          .toEqual(before);
+        await expect(
+          readOnce(() => visibleNow(page)),
+          `after focusing stop ${step + 1}`,
+        ).resolves.toEqual(before);
       }
     });
 });

@@ -1276,6 +1276,7 @@ test("GATE-14: pressDisabled, waitForLateEffect and readOnce are used only by th
     "site/browser/keys.spec.ts:6",
     "site/browser/local.spec.ts:2",
     "site/browser/look.spec.ts:3",
+    "site/browser/order-hover.spec.ts:3",
     "site/browser/page-width.spec.ts:2",
     "site/browser/pager.spec.ts:5",
     "site/browser/press.spec.ts:4",

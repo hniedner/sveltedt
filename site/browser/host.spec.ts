@@ -6,7 +6,7 @@ import { pressMore } from "./columns-page.ts";
 import { computed, contrast, EDGE, STRIPE } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 import { readOnce } from "./exempt.ts";
-import { canHover, openBy } from "./reads.ts";
+import { canHover, hoverSettled, openBy } from "./reads.ts";
 
 // The package's stylesheet is served as the file the package ships, unbundled, beside the application's file
 const PACKAGE_SHEET = "/sdt/styles.css";
@@ -582,7 +582,7 @@ test.describe("THEME-51, a device that cannot hover", () => {
         })
         .toBe(false);
       const button = page.getByRole("button", { name: /^Filter / }).first();
-      await button.hover();
+      await hoverSettled(page, button);
       await expectEach(button, sides("border-*-color", [TRANSPARENT]), 1);
     });
 });
