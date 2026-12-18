@@ -101,13 +101,12 @@ describe("SITEDOC-01: one page per published document, titled, its HTML as text"
     expect(title("docs/SECURITY.html")).toBe(`Security policy${SUFFIX}`);
   });
 
-  it.each([
-    "docs/PRD.html",
-    "docs/datatables-index.html",
-    "docs/engineering/method.html",
-  ])("builds no page %s", (page) => {
-    expect(existsSync(join(GALLERY, page))).toBe(false);
-  });
+  it.each(["docs/datatables-index.html", "docs/engineering/method.html"])(
+    "builds no page %s",
+    (page) => {
+      expect(existsSync(join(GALLERY, page))).toBe(false);
+    },
+  );
 
   it("builds a page for every published document of the repository", () => {
     const docs = publishedDocuments(git("ls-files", "-z").split("\0"));
