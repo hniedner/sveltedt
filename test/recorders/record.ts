@@ -9,12 +9,14 @@
 //   podman stop sveltedt-<backend>
 //   pnpm exec prettier --write test/fixtures/backends/<backend>.json
 // The backend's test/recorders/<backend>/backend.json describes it: its name, version (which its build must pin),
-// licence and notice, the keys it reads, `ajax` (its route), the error state and any states of its own, and for a build
-// that pins only some packages `versions`, the route that answers what it resolved. Each state opens the page afresh
-// with the client's initial options in the address's fragment, so every request is the client's first (draw 1) and its
-// answer can be replayed alone. The request is kept as sent (the query string, or the body of a POST) less jQuery's `_`
-// cache-buster, a time stamp; no request or answer headers, hosts or paths are kept (the set's `runtime` is the
-// answer's `X-Powered-By` or `Server`, the pinned image's server).
+// licence and notice, the keys it reads (in its form's key syntax), `ajax` (its route), `form` ("json" for a backend
+// that reads only a JSON body), the error state and any states of its own, its limits (`limits`: by state, what of the
+// helper's request it does not read and what an adopter does about it), and for a build that pins only some packages
+// `versions`, the route that answers what it resolved. Each state opens the page afresh with the client's initial
+// options in the address's fragment, so every request is the client's first (draw 1) and its answer can be replayed
+// alone. The request is kept as sent (the query string, or the body of a POST) less jQuery's `_` cache-buster, a time
+// stamp; no request or answer headers, hosts or paths are kept (the set's `runtime` is the answer's `X-Powered-By` or
+// `Server`, the pinned image's server).
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,8 +34,12 @@ const described = JSON.parse(
 ) as {
   version: string;
   ajax: string;
+  // The request form the backend reads: "json" for a JSON body in a POST; the bracketed query string when not given
+  form?: "json";
   // The route that answers the version of each package the build resolved, for a backend whose build pins only some
   versions?: string;
+  // By state, what of the helper's request the backend does not read and what an adopter does about it
+  limits?: Record<string, string>;
   error: { client: object; query?: Partial<ConnectionQuery> };
   states?: { state: string; client: object; query: Partial<ConnectionQuery> }[];
 };
@@ -58,7 +64,8 @@ if (!pinned)
   throw new Error(
     `${backend}'s build does not pin version ${described.version}`,
   );
-const image = /^FROM (\S+)/m.exec(containerfile)?.[1];
+// The image the backend runs in: the Containerfile's last FROM (a build stage may come before it)
+const image = [...containerfile.matchAll(/^FROM (\S+)/gm)].at(-1)?.[1];
 if (image === undefined) throw new Error("no FROM image in the Containerfile");
 
 // The one pinned DataTables client (PRD-W11: 2.3 or later): each package's version, the npm registry's integrity of
@@ -166,8 +173,13 @@ async function exchange(context: BrowserContext, client: object) {
   const answer = page.waitForResponse(
     (response) => response.request().resourceType() === "xhr",
   );
+  const options = {
+    ajax: described.ajax,
+    json: described.form === "json",
+    ...client,
+  };
   await page.goto(
-    `${origin}/page.html#${encodeURIComponent(JSON.stringify({ ajax: described.ajax, ...client }))}`,
+    `${origin}/page.html#${encodeURIComponent(JSON.stringify(options))}`,
   );
   const response = await answer;
   const request = response.request();

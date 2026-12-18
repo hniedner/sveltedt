@@ -14,13 +14,9 @@ Planned, in this order:
   closed dialog's button heard as collapsed) is not run in any browser while Firefox says "expanded", VoiceOver is not
   driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
   and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
-- **The recorded exchange with spring-data-jpa-datatables** (PRD-W11; [#252]): the connection helper's tests replay
-  the recorded exchanges of three of the four DataTables backends: `yajra/laravel-datatables-oracle`, the
-  `ssp.class.php` helper and django-rest-framework-datatables. The fourth, spring-data-jpa-datatables, is not recorded
-  yet.
 - **spring-data-jpa-datatables in the server guide** (PRD-D6, in part; [#645]): the guide [Connect a
   server](guides/connect-a-server.md#a-datatables-backend) says what three recorded DataTables backends read and
-  answer; the fourth follows its recording.
+  answer; the fourth, now recorded too, is not in it yet.
 - **A header hover outline token** (PRD-T9, a should; [#1325]): PRD-T9 names a colour token for an outline on a header
   cell under the pointer, among those that match DataTables'. The header has no such outline and the stylesheet has no
   such token (`--sdt-selected`, `--sdt-selected-text` and `--sdt-progress`, the others PRD-T9 names, exist), so the
@@ -45,7 +41,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
   it.
 
 [#181]: https://github.com/hniedner/sveltedt/issues/181
-[#252]: https://github.com/hniedner/sveltedt/issues/252
 [#611]: https://github.com/hniedner/sveltedt/issues/611
 [#645]: https://github.com/hniedner/sveltedt/issues/645
 [#753]: https://github.com/hniedner/sveltedt/issues/753
