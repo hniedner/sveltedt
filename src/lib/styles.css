@@ -945,7 +945,7 @@
 
 /* The end edge is on the left in a right-to-left table. `float: inline-end` says so (Chrome 118, Firefox 55, Safari 15);
    below it, inside the floor only Chrome and Edge 114 to 117, a `dir="rtl"` around the table does, which ties with the
-   rule above and wins by order; there a direction set by CSS alone leaves the separator on the right: a stated limit */
+   rule above and wins by order; there a direction set by CSS alone leaves the separator on the right: a limit docs/styling.md states */
 /* @spec("COL-21") */
 :where([dir="rtl"]) .sdt-separator {
   float: left;
