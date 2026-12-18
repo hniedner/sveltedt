@@ -204,7 +204,7 @@ interface AnswerSet {
 }
 
 // The connection after its first request, over the map `columns` (CONN-38's by default), was answered by `reply`
-// through a transport that, as the spec's `send` does, resolves with the body of a 2xx status and rejects for any
+// through a transport that, as a real `send` does, resolves with the body of a 2xx status and rejects for any
 // other. The request is CONN-38's first state, sorted by `name`: the answer is read the same for any request with draw 1
 async function answered(
   { status, body }: Reply,
@@ -294,7 +294,16 @@ describe("CONN-38", () => {
 // The backend fixture sets of PRD-W11, one file per backend: the pinned DataTables client's first request in each
 // state and the backend's answer, recorded by hand with test/recorders/record.ts. The helper must send what the client
 // sent on every key the backend reads (`reads`, from the backend's source), and map each answer as it maps its own
-// backend's: the rows and counts, or an error body as a failure.
+// backend's: the rows and counts, or an error body as a failure. Each set holds PRD-W11's states by these names, and
+// may add more. The request is compared as a query string, the bracketed form; a backend that reads the dotted or the
+// JSON form adds its form to the set and to the comparison.
+const W11_STATES = [
+  "first page",
+  "a sort",
+  "a column search",
+  "a global search",
+  "an error",
+];
 const BACKENDS = "../../../test/fixtures/backends/";
 interface Exchange extends Reply {
   state: string;
@@ -325,6 +334,15 @@ describe("PRD-W11", () => {
   });
 
   describe.each(sets)("%s", (_, { reads, columns, exchanges }) => {
+    it("holds PRD-W11's states, the error as an error body", () => {
+      expect(exchanges.map((e) => e.state)).toEqual(
+        expect.arrayContaining(W11_STATES),
+      );
+      expect(exchanges.filter(failed).map((e) => e.state)).toEqual([
+        "an error",
+      ]);
+    });
+
     it.each(exchanges.map((e) => [e.state, e] as const))(
       "the helper sends what the client sent in %s, on every key the backend reads",
       (_, { query, request }) => {

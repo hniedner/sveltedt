@@ -3,13 +3,14 @@
 // test/fixtures/backends/<backend>.json, which src/lib/connection/fixtures.test.ts replays. A recording, with Podman:
 //   node test/recorders/rows.ts test/recorders/<backend>
 //   podman build -t sveltedt-<backend> test/recorders/<backend>
-//   podman run --rm -d -p 8080:8080 --name sveltedt-<backend> sveltedt-<backend>
+//   podman run --rm -d -p 127.0.0.1:8080:8080 --name sveltedt-<backend> sveltedt-<backend>
 //   node test/recorders/record.ts <backend> [origin, default http://localhost:8080]
 //   podman stop sveltedt-<backend>
 //   pnpm exec prettier --write test/fixtures/backends/<backend>.json
 // Each state opens the page afresh with the client's initial options in the address's fragment, so every request is
 // the client's first (draw 1) and its answer can be replayed alone. The request is kept as sent (the query string, or
-// the body of a POST) less jQuery's `_` cache-buster, a time stamp; no headers, hosts or paths are kept.
+// the body of a POST) less jQuery's `_` cache-buster, a time stamp; no request or answer headers, hosts or paths are
+// kept (the set's `runtime` is the answer's `X-Powered-By`, the pinned image's server).
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "@playwright/test";
@@ -69,7 +70,7 @@ const STATES = [
   { state: "an error", client: described.error.client, query: query() },
 ];
 
-// The client's first request on the page opened with `client`, and the answer, with the server's `X-Powered-By`
+// The client's first request on the page opened with `client`, and the answer, with its `X-Powered-By` as `poweredBy`
 async function exchange(page: Page, client: object) {
   const answer = page.waitForResponse(
     (response) => response.request().resourceType() === "xhr",

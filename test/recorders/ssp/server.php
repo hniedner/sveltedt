@@ -2,9 +2,9 @@
 // The recording's backend (test/recorders/ssp/Containerfile): PHP's built-in server with this file as its router.
 // `php server.php load` builds the SQLite table from rows.json (PRD-W3's synthetic rows, written by the recorder);
 // `/ssp` answers DataTables' server-side request with ssp.class.php's SSP::simple over it, as DataTables' own
-// server-side examples do; `/ssp-broken` passes SSP::simple the examples' MySQL connection details instead, for a
-// database this container does not have, so ssp.class.php answers with its error body; every other path is a file of
-// this folder (the page, the pinned client).
+// server-side examples do; `/ssp-broken` passes SSP::simple the examples' MySQL connection details instead, and as the
+// image has no MySQL driver for PDO the connection fails and ssp.class.php answers with its error body; every other
+// path is a file of this folder (the page, the pinned client).
 require __DIR__ . '/ssp.class.php';
 
 $database = __DIR__ . '/people.sqlite';

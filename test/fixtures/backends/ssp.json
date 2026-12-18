@@ -7,7 +7,7 @@
   "reads": "^(json|draw|start|length|search\\[value\\]|columns\\[\\d+\\]\\[(data|searchable|orderable)\\]|columns\\[\\d+\\]\\[search\\]\\[value\\]|order\\[\\d+\\]\\[(column|dir)\\])$",
   "adds": "no answer field beyond the protocol's: an answer is draw, recordsTotal, recordsFiltered and data (each row keyed by the column's data, plus id); an error is {\"error\": message} with HTTP 200",
   "error": {
-    "how": "the same request on a route that passes SSP::simple the examples' MySQL connection details for a database the container does not have: ssp.class.php's fatal() answers the connection error",
+    "how": "the same request on a route that passes SSP::simple the examples' MySQL connection details: the image has no MySQL driver for PDO, so the connection fails and ssp.class.php's fatal() answers its error",
     "client": {
       "ajax": "/ssp-broken"
     }
