@@ -107,6 +107,12 @@
   let cellElement = $state<HTMLTableCellElement | null>(null);
   let separatorElement = $state<HTMLSpanElement | null>(null);
   const drawn = $derived(preview ?? width?.now ?? null);
+  // The separator's value text. The check made false is unreachable there: the separator shows only while `width` is
+  // set, whose `now` is a number (drawnWidth)
+  const valueText = $derived(
+    // Stryker disable next-line ConditionalExpression: see above
+    drawn === null ? undefined : words.columnWidthValue(drawn),
+  );
   $effect(() => pinWidth(cellElement, drawn));
   $effect(() => {
     const element = separatorElement;
@@ -205,9 +211,7 @@
       aria-label={words.columnWidth(column.label)}
       aria-orientation="vertical"
       aria-valuenow={drawn}
-      aria-valuetext={drawn === null
-        ? undefined
-        : words.columnWidthValue(drawn)}
+      aria-valuetext={valueText}
       aria-valuemin={MIN_WIDTH}
       aria-valuemax={MAX_WIDTH}
       bind:this={separatorElement}

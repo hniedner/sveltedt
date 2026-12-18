@@ -977,6 +977,15 @@ describe("CONN-54", () => {
       expect.objectContaining({ start: "0", length: "10" }),
     ]);
   });
+  it("an initial query that is no object is replaced by a valid query written after mount: one request, no new onerror", () => {
+    const probe = mount({ query: null as unknown as DataTableQuery });
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    probe.connection.query = { limit: 25 };
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(sent(probe)).toEqual([
+      expect.objectContaining({ draw: "1", length: "25" }),
+    ]);
+  });
   it("takes a valid query written in the script over a refused initial one", () => {
     const probe = mount(
       { query: { sort: "name", limit: 10 } as unknown as DataTableQuery },

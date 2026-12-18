@@ -27,20 +27,32 @@ The pager. Its props are {@link PaginationProps}.
   // Focus inside the pager when the next props are about to change it, and the pager's element: a page number the next
   // props remove while it has focus drops focus to the page body, so focus goes to the button of the page the pager
   // stands on, the last page's when none is current (PAGE-45, PRD-A3)
+  // Stryker's runner has no browser: the hand-off's mutants disabled below are held by PAGE-45's rows (pager.spec.ts),
+  // each measured by planting, but for the two named on their line. The focus's options stay under Vitest (PAGE-45's
+  // row in Pagination.test.ts)
   let pagerNav = $state<HTMLElement>();
+  // Stryker disable next-line BooleanLiteral: equivalent, the $effect.pre below sets it before the $effect first reads it
   let held = false;
+  // Stryker disable next-line BlockStatement: see above
   $effect.pre(() => {
     void items;
+    // Stryker disable next-line LogicalOperator,BooleanLiteral: see above
     held = pagerNav?.contains(document.activeElement) ?? false;
   });
+  // Stryker disable next-line BlockStatement: see above
   $effect(() => {
     void items;
     // Used once: a later run (a change of the words) must not take back focus the user has moved on
     const was = held;
+    // Stryker disable next-line BooleanLiteral: see above
     held = false;
+    // Stryker disable next-line ConditionalExpression,BooleanLiteral: see above
     if (!was || !pagerNav || pagerNav.contains(document.activeElement)) return;
     const label = words.pageLabel(place.page);
+    // `?.` unreachable: the page the pager stands on always has its button, as pageNumbers keeps the current and the last
+    // Stryker disable next-line ArrayDeclaration,OptionalChaining: see above
     [...pagerNav.querySelectorAll("button")]
+      // Stryker disable next-line ArrowFunction,ConditionalExpression,EqualityOperator,StringLiteral: see above
       .find((button) => button.getAttribute("aria-label") === label)
       ?.focus({ preventScroll: true });
   });

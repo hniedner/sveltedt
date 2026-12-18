@@ -189,6 +189,17 @@ test("PAGE-45: a hand-off already made does not take focus back after the user m
   await expect(button(page, "Page 15")).not.toBeFocused();
 });
 
+test("PAGE-45: with focus outside the pager, neither the mount nor props that remove a page number move it", async ({
+  page,
+}) => {
+  await start(page, { offset: 180, limit: 10, total: 200 });
+  await expect(page.locator("body")).toBeFocused();
+  await set(page, { offset: 190, total: 150 });
+  await expect(button(page, "Page 20")).toHaveCount(0);
+  await settled(page);
+  await expect(page.locator("body")).toBeFocused();
+});
+
 // @spec("PAGE-23")
 test("PAGE-23: the page-size select keeps focus once the consumer passes the new limit and offset", async ({
   page,

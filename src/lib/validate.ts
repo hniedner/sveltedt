@@ -481,6 +481,7 @@ interface FilterInput {
 // The values a categorical filter accepts as selected: those of the options it offers, FILT-53's '' included. Read only
 // for a filter whose shape filterInvalid has passed
 const optionValues = (filter: Record<string, unknown>): string[] =>
+  // Stryker disable next-line StringLiteral: equivalent, the empty option's label is not read, only the values
   offered(filter as unknown as Parameters<typeof offered>[0], "").map(
     ({ value }) => value,
   );

@@ -327,6 +327,23 @@ describe("A11Y-19 and A11Y-17, a pager press focuses its button without scrollin
   });
 });
 
+// No marker: PAGE-45 is held in each browser (site/browser/pager.spec.ts); this row pins that its hand-off, too, focuses
+// without scrolling, which the simulated DOM, with no layout, cannot show by a scroll
+describe("PAGE-45's hand-off focuses without scrolling, in the simulated DOM", () => {
+  it("Page 20 focused, the next props end the total at 150: Page 15 takes focus by one call that prevents a scroll", async () => {
+    const { rerender } = mount({ offset: 180, limit: 10, total: 200 });
+    button("Page 20").focus();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    try {
+      await rerender({ offset: 190, total: 150 });
+      expect(document.activeElement).toBe(button("Page 15"));
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    } finally {
+      focus.mockRestore();
+    }
+  });
+});
+
 // @spec("PAGE-22")
 describe("PAGE-22", () => {
   const props = { offset: 20, sizes: [10, 25, 50] };

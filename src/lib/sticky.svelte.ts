@@ -127,7 +127,9 @@ export class StickyCells {
       const count = host.stickyCount();
       if (!row || count === 0 || typeof ResizeObserver === "undefined") return;
       // Read after the check: with a fault the columns may be no list. The box and details columns are read too, as
-      // one can replace the other in one change that keeps the count
+      // one can replace the other in one change that keeps the count. Dropped, held by STK-05's "Code before Name" row
+      // (sticky-columns.spec.ts), measured
+      // Stryker disable next-line CallExpression: see above
       host.cells();
       // Watching every cell, or setting equal offsets again, places the same offsets, as the effect below reads only
       // the first `stickyCount` (equivalent). `every` in place of `some` is held by STK-05's rows in the browser
@@ -159,7 +161,9 @@ export class StickyCells {
       // (connection.test.ts)
       // Stryker disable next-line ConditionalExpression: see above
       if (!element || (stickyCount === 0 && !this.#hadSticky)) return;
-      // Read after the check, as above
+      // Read after the check, as above. Dropped, held by STK-05's row of rows replaced by rows of other ids
+      // (sticky-columns.spec.ts), measured
+      // Stryker disable next-line CallExpression: see above
       host.drawn();
       // Made always true, a table whose sticky columns went clears its offsets again on each change: equivalent. Made
       // false, it keeps them (FOOT-02's row in listeners.test.ts fails)
