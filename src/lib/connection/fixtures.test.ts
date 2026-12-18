@@ -333,7 +333,11 @@ describe("PRD-W11", () => {
     e.status < 200 || e.status >= 300 || "error" in e.body;
 
   it("there is a set for each backend recorded so far", () => {
-    expect(sets.map(([file]) => file)).toEqual(["drf.json", "ssp.json"]);
+    expect(sets.map(([file]) => file)).toEqual([
+      "drf.json",
+      "ssp.json",
+      "yajra.json",
+    ]);
   });
 
   describe.each(sets)("%s", (_, { reads, states = [], columns, exchanges }) => {
@@ -397,8 +401,15 @@ describe("PRD-W11", () => {
     it.each(exchanges.filter(failed).map((e) => [e.state, e] as const))(
       "the answer to %s is a failure",
       async (_, e) => {
-        const { table, onerror, rejection } = await answered(e, columns);
+        const { table, pager, onerror, rejection } = await answered(e, columns);
         expect(table.status).toBe("failed");
+        // Nothing is read from the counts an error answer carries (a backend may send none, or null): the pager is
+        // the one an error without counts leaves
+        const bare = await answered(
+          { status: 200, body: { error: "x" } },
+          columns,
+        );
+        expect(pager).toEqual(bare.pager);
         // A body's error is the helper's failure; a status is the transport's rejection
         if ("error" in e.body)
           expect(onerror).toHaveBeenCalledExactlyOnceWith(
