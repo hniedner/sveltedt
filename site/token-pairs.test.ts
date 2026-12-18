@@ -271,6 +271,44 @@ describe("THEME-02", () => {
   });
 });
 
+// The token table's rows whose Paints cell, the token's description (PRD-D2), is blank
+function blankPaints(text: string): string[] {
+  const lines = text.split("\n");
+  const start = lines.findIndex((l) => l.trimEnd() === "## Tokens");
+  if (start < 0) return ["could not check: no heading ## Tokens"];
+  const end = lines.findIndex((l, i) => i > start && l.startsWith("#"));
+  return lines
+    .slice(start + 1, end < 0 ? undefined : end)
+    .filter((l) => l.startsWith("|"))
+    .slice(2)
+    .map((l) => l.split("|").map((cell) => cell.trim().replace(/`/g, "")))
+    .filter((cells) => !cells[2])
+    .map((cells) => cells[1]);
+}
+
+// A guide whose token table has a row with a blank Paints cell, for the check's red
+const PLANTED = `## Tokens
+
+| Token | Paints | Fallback |
+| --- | --- | --- |
+| \`--sdt-text\` | the body text | \`CanvasText\` |
+| \`--sdt-border\` |  | \`GrayText\` |
+
+## Token pairs
+`;
+
+// @spec("THEME-47")
+describe("THEME-47", () => {
+  it("gives every row of the token table a description in its Paints cell", () => {
+    expect(names.length).toBeGreaterThan(20);
+    expect(blankPaints(guide)).toEqual([]);
+  });
+
+  it("names a planted row with a blank Paints cell", () => {
+    expect(blankPaints(PLANTED)).toEqual(["--sdt-border"]);
+  });
+});
+
 // @spec("THEME-34")
 describe("THEME-34", () => {
   it.each(["light", "dark"] as const)(
