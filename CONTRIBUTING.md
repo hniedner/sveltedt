@@ -124,8 +124,9 @@ changeset: `pnpm changeset`, the bump and the sentences an adopter reads (`.chan
 (the list above) says "Breaking:" and what an application changes; a fixed vulnerability names its `GHSA-` or `CVE-`
 id. The review asks for it; nothing in CI does. The release pull request runs `pnpm changeset version`, which sets
 `package.json`'s version, writes that version's section of `CHANGELOG.md` (PRD-D5) from the changesets and deletes
-them; that section is the release's notes. When a release needs a lead paragraph, the release pull request adds it as
-one more changeset (`pnpm changeset --empty`, then write the text).
+them; that section is the release's notes. When a release needs a lead paragraph, the release pull request writes it
+into that section by hand, under the version's heading and above its list of changes (Changesets leaves an empty
+changeset out of `CHANGELOG.md`).
 
 **The release pull request's description** holds the release's evidence, which the owner reads before the merge:
 
