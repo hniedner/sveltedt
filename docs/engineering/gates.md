@@ -110,7 +110,7 @@ $0 budget, no self-hosted runners.
   *(fetched, caching)*). Jobs:
   - `static`: the secret scan (G2) over the change's commits, the no-npm-token `git grep` (no `secrets.`,
     `_authToken` or `NPM_TOKEN` under `.github/`, REL-06), actionlint and zizmor (pinned binaries, installed by checksum; zizmor reads the whole repository, `--strict-collection` failing a file it cannot read, and
-    `.github/zizmor.yml` requires a hash pin for every action and a Dependabot cooldown of 7 days),
+    `.github/zizmor.yml` requires a hash pin for every action and a Dependabot default cooldown of at least 7 days; npm patch updates wait 3),
     `pnpm run static`, the package (`scripts/pack.sh`), the API reference's diff, `pnpm run deps`,
     `pnpm site:build`, `pnpm test` and `pnpm run size`. The reports (`reports/`) are uploaded as one artifact, also when
     the job fails.

@@ -14,7 +14,16 @@ import {
 } from "@playwright/test";
 import { open } from "../csp.ts";
 import { BUDGETS, SVELTE, TARGETS } from "./budgets.ts";
-import { RUNS, idle, median, report } from "./harness.ts";
+import {
+  FIRST,
+  PART,
+  ROWS,
+  RUNS,
+  allDrawn,
+  idle,
+  median,
+  report,
+} from "./harness.ts";
 
 type Action = keyof typeof TARGETS;
 // One run of a mount or a page swap, in ms on the page's clock
@@ -48,10 +57,6 @@ type Logged = Window & {
 // The reference page with the given query parts, empty ones left out
 const url = (parts: string[]): string =>
   `/budget.html?${parts.filter(Boolean).join("&")}`;
-const ROWS = 1000;
-// The table's first part and the parts after it (ROWS-02, ROWS-03)
-const FIRST = 100;
-const PART = 250;
 
 // Installed before every page load of the test
 function install(): void {
@@ -149,12 +154,6 @@ function install(): void {
     { capture: true },
   );
 }
-
-const allDrawn = (page: Page): Promise<unknown> =>
-  page.waitForFunction(
-    (rows) => document.querySelectorAll("tbody tr").length === rows,
-    ROWS,
-  );
 
 // The time from a run's start to the frame that showed all its rows, and its first cell's Element Timing paint
 const after = (page: Page, run: Run, tag: string) =>

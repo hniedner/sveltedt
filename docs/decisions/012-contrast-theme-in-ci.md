@@ -130,7 +130,7 @@ screenshot shows; in Chrome, the OS theme was painted even where emulation turne
 that Edge does the same is INFERRED (the same engine and the same Playwright mapping). Why is not measured. Bundled
 Chromium (headless, as in the repository's browser tests) was not run. This touches two texts:
 
-- The PRD's section 6 table says Chromium's emulation "renders forced colours" and Firefox's "only flips the media
+- The PRD's section 4.3 table says Chromium's emulation "renders forced colours" and Firefox's "only flips the media
   query". This run showed the reverse for the screenshots of headed Chrome and Edge, and of Playwright's Firefox.
 - Spec A11Y-11 (no test on main at c496cea) proves visibility with screenshots under Chromium's emulation. A screenshot
   that does not show forced colours would let a focus ring drawn with `box-shadow`, which forced colours remove, pass
@@ -158,5 +158,5 @@ By the bar fixed before the run, a real Windows contrast theme works on a hosted
 Chrome and Edge. PRD-A8's proof can run under the real theme, and the emulation fallback is not needed. Its projects
 need the three media options at `null` and, for Playwright's Firefox, `ui.use_standins_for_native_colors` off; otherwise
 Chrome does not see the theme (Edge INFERRED) and Firefox paints stand-ins. The PRD names Firefox for A8; adding Chrome
-and Edge, and correcting the section 6 table's statements about emulation, change PRD text, which changes only on the
+and Edge, and correcting the section 4.3 table's statements about emulation, change PRD text, which changes only on the
 owner's decision. Which issue builds the CI job is open.

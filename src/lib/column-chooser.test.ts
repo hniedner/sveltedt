@@ -28,17 +28,9 @@ interface Item {
 // The shared Popover's own cases are pinned there and in filter-dialog.test.ts; these rows pin where the chooser
 // attaches its handlers, one row per element and event.
 describe("nextColumnState, the next state of a press on a chooser box (COL-05)", () => {
+  // The plain presses (hide, show, a second hidden, no state given) are COL-05's rows in the simulated DOM below
   it.each<[string, DataTableColumnState | null | undefined, string, unknown]>([
-    ["none hidden, Code", { hidden: [] }, "code", { hidden: ["code"] }],
-    ["Code hidden, Code", { hidden: ["code"] }, "code", { hidden: [] }],
-    [
-      "Code hidden, Date",
-      { hidden: ["code"] },
-      "date",
-      { hidden: ["code", "date"] },
-    ],
     ["no state, Code", null, "code", { hidden: ["code"] }],
-    ["an undefined state, Code", undefined, "code", { hidden: ["code"] }],
     [
       "an id naming no column stays when another is hidden",
       { hidden: ["gone"] },
@@ -118,55 +110,8 @@ describe("movedColumnState, the next state of a move: a press on a move button o
       unknown,
     ]
   >([
-    [
-      "Name to index 1 (later)",
-      { hidden: [] },
-      shown,
-      "name",
-      1,
-      { hidden: [], order: ["code", "name", "date"] },
-    ],
-    [
-      "Date to index 1 (earlier)",
-      { hidden: [] },
-      shown,
-      "date",
-      1,
-      { hidden: [], order: ["name", "date", "code"] },
-    ],
-    [
-      "Code to index 0 (earlier)",
-      { hidden: [] },
-      shown,
-      "code",
-      0,
-      { hidden: [], order: ["code", "name", "date"] },
-    ],
-    [
-      "Code to index 2 (later)",
-      { hidden: [] },
-      shown,
-      "code",
-      2,
-      { hidden: [], order: ["name", "date", "code"] },
-    ],
-    // COL-14: the dragged column takes the place of the column it was released over
-    [
-      "Name to Date's place",
-      { hidden: [] },
-      shown,
-      "name",
-      2,
-      { hidden: [], order: ["code", "date", "name"] },
-    ],
-    [
-      "Date to Name's place",
-      { hidden: [] },
-      shown,
-      "date",
-      0,
-      { hidden: [], order: ["date", "name", "code"] },
-    ],
+    // The plain moves (later, earlier, to the start, to the end, a drop on another column's place) are COL-08's rows
+    // in the simulated DOM below
     // The order is the one shown: ['gone', 'date'] shows Date, Name, Code, and Date goes to Name's place
     [
       "an order that names a gone column and Date, Date to index 1",

@@ -2736,13 +2736,13 @@ type AllReadOnly<T> = Same<
 
 describe("DataTableColumn's type", () => {
   it("keeps every field read-only", () => {
-    // Compiles only while every field is read-only: the types and svelte steps check it
+    // Compiles only while every field is read-only: `pnpm run static`'s svelte-check checks it
     const every: AllReadOnly<DataTableColumn<Item>> = true;
     expect(every).toBe(true);
   });
 
   it("requires value or cell", () => {
-    // Compiles only while a column with neither is refused: the types and svelte steps check it
+    // Compiles only while a column with neither is refused: `pnpm run static`'s svelte-check checks it
     const neither: Fits<
       { id: string; label: string },
       DataTableColumn<Item>
@@ -2809,7 +2809,8 @@ describe("RND-18", () => {
   });
 
   it("types every function and snippet of the props with at most one argument, read-only if an object", () => {
-    // Each line compiles only while its check holds: the svelte step checks it, and an error prints the keys
+    // Each line compiles only while its check holds: `pnpm run static`'s svelte-check checks it, and an error prints
+    // the keys
     const found: [
       None<Broken<DataTableProps<RowMark>>>[],
       None<Broken<PaginationProps>>[],

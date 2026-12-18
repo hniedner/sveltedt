@@ -2,7 +2,7 @@
 // and the message `searchPlaceholder` "Name or id" (?controls&placeholder): the controls' muted colour at full
 // opacity, legible against the page. The placeholder is read as the field's `::placeholder`.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { sets } from "./tokens.ts";
+import { setValue as value } from "./tokens.ts";
 import {
   computed,
   contrast,
@@ -10,13 +10,6 @@ import {
   MUTED,
   setMutedAndBorder,
 } from "./colours.ts";
-
-const value = (name: string, set: "light" | "dark"): string => {
-  const found = sets[set].get(name);
-  if (found === undefined)
-    throw new Error(`could not check: ${name} not in the ${set} set`);
-  return found;
-};
 
 const WORDS = "Name or id";
 const HOSTS = ["/host-none.html", "/host-bootstrap.html"];

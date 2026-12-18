@@ -1,19 +1,13 @@
 // The views' shared reads (THEME-19, THEME-62 and THEME-36 on the full page and the table page) and the compact view
 // (THEME-22 and THEME-42 to THEME-45): its URL, its token sets and its precondition.
 import { expect, type Locator, type Page } from "@playwright/test";
-import { sets } from "./tokens.ts";
+import { setValue } from "./tokens.ts";
 import { computed } from "./colours.ts";
 
-const light = sets.light;
 // A token's value in the example light set
-export const token = (name: string): string => {
-  const found = light.get(name);
-  if (found === undefined)
-    throw new Error(`could not check: ${name} not in the light set`);
-  return found;
-};
+export const token = (name: string): string => setValue(name);
 // A length as the page computes it, in CSS px
-const px = (page: Page, length: string) =>
+export const px = (page: Page, length: string) =>
   page.evaluate((value) => {
     const element = document.createElement("div");
     element.style.width = value;
