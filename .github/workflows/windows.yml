@@ -1,9 +1,10 @@
 name: Windows
 
-# The checks that need a Windows runner: NVDA reading the task script in Chrome and Edge (PRD-A5,
+# The checks that need a Windows runner: NVDA reading the task script in Firefox, Chrome and Edge (PRD-A5,
 # docs/screen-reader-tasks.md), and the forced-colours checks under a real Windows contrast theme in Firefox, Chrome and
-# Edge (PRD-A8, decision 012). NVDA with Firefox runs only on a dispatch with `firefox`: deferred to the last milestone
-# before 1.0.0 by the owner on 2026-12-09, after three different environment failures in 25 pull-request runs (#581).
+# Edge (PRD-A8, decision 012). NVDA with Firefox was deferred on 2026-12-09 after three different environment failures
+# in 25 pull-request runs (#581) and resumed on 2026-12-18 (#789): three agreeing runs, with the dropped key of #730
+# pressed once more and recorded, and two rows marked not run in Firefox (#1714).
 # Not required and not part of `gate`: a Windows job that every pull request needs could block every merge. The NVDA
 # jobs run weekly (the runner image's browsers move between merges) and by hand only, and no release waits for them;
 # they must pass before 1.0.0 (owner, 2026-12-16). The contrast jobs also run on main and on pull requests into main or
@@ -11,9 +12,9 @@ name: Windows
 # built on ubuntu (the repository is not built on Windows) and served on Windows by the site's own server. Guidepup
 # comes from windows/'s own lockfile, and the contrast checks' Playwright from the same; nothing of it enters the
 # root's.
-# By hand: `jobs` picks nvda, contrast or both, `firefox` adds NVDA with Firefox, and `replicas` 3 runs each NVDA job
-# three times, each on a fresh runner (PRD-A5's three agreeing runs in one dispatch). A newer dispatch on the same
-# branch cancels the older, whatever its inputs.
+# By hand: `jobs` picks nvda, contrast or both, and `replicas` 3 runs each NVDA job three times, each on a fresh
+# runner (PRD-A5's three agreeing runs in one dispatch). A newer dispatch on the same branch cancels the older,
+# whatever its inputs.
 on:
   push:
     branches: [main]
@@ -43,10 +44,6 @@ on:
         type: choice
         options: ["1", "3"]
         default: "1"
-      firefox:
-        description: Also run NVDA with Firefox (deferred on every other trigger)
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -102,7 +99,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ inputs.firefox && fromJSON('["firefox", "chrome", "msedge"]') || fromJSON('["chrome", "msedge"]') }}
+        browser: [firefox, chrome, msedge]
         replica: ${{ inputs.replicas == '3' && fromJSON('[1, 2, 3]') || fromJSON('[1]') }}
     env:
       PW_PROJECT: ${{ matrix.browser }}

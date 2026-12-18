@@ -152,17 +152,15 @@ it raises no `style-src-attr` violation.
 
 ## Screen readers: the latest record
 
-NVDA reads the [screen-reader task script](screen-reader-tasks.md) in Chrome and Edge in CI, weekly and by hand; those
-runs must pass before 1.0.0, and a release does not wait for them (PRD-A5). A release pull request whose release ran
+NVDA reads the [screen-reader task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in CI, weekly and by hand;
+those runs must pass before 1.0.0, and a release does not wait for them (PRD-A5). A release pull request whose release ran
 them names the run, the versions and the rows not run in its description; 0.17.0's and 0.18.0's notes hold a "Screen
-readers" section. Not done yet: NVDA with Firefox runs only on a workflow dispatch until the last milestone before 1.0.0
-([#789]); VoiceOver is not driven in CI; no screen reader is run by hand before the 1.0 release. NVDA with Firefox may
-announce a control's previous state when focus moves to it at the same moment the state changes: the table's busy state
+readers" section. Not done yet: VoiceOver is not driven in CI; no screen reader is run by hand before the 1.0 release.
+NVDA with Firefox may announce a control's previous state when focus moves to it at the same moment the state changes: the table's busy state
 after Try again or Cancel, and a filter button's expanded state right after its dialog closes. Firefox reports the focus
 before the state change that came with it (a Firefox limitation, [#1714], [Mozilla bug 2107606]); on the next visit the
 state is current. Chrome and Edge announce the current state.
 
-[#789]: https://github.com/hniedner/sveltedt/issues/789
 [#961]: https://github.com/hniedner/sveltedt/issues/961
 [#1714]: https://github.com/hniedner/sveltedt/issues/1714
 [Mozilla bug 2107606]: https://bugzilla.mozilla.org/show_bug.cgi?id=2107606
