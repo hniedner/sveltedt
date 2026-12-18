@@ -223,12 +223,14 @@ backend's source shows and no recording does is marked "not recorded".
   shows the failed state and reads none of the counts. Without that setting, Laravel answers HTTP 500 (not recorded).
 - **spring-data-jpa-datatables** ([spring.json][spring-set]): Spring MVC cannot bind the bracketed form. Use
   `form: 'json'` and post the object as a JSON body (its README's "POST requests"), or `'dotted'` for its GET binding
-  (not recorded; its keys are the dotted paths of the recording's `reads`). Every answer carries `"error": null` and
-  `"searchPanes": null`; neither is an error to the helper. Its error is HTTP 200 with the exception's text in
-  `error`. It does not read a column search's `regex`: a categorical filter's `^(v1|v2)$` is matched as text and finds
-  no row (its own multi-value search is the values joined by `+`). With this backend, serve a categorical filter with
-  a custom search on the server that reads the column's search value as the alternation the helper sends and matches
-  its values.
+  (not recorded; its keys are the dotted paths of the recording's `reads`). Every answer carries `"searchPanes": null`
+  and, unless it reports an error, `"error": null`; neither null is an error to the helper. Its error (recorded for a
+  query on an attribute the rows do not have) is HTTP 200 with the exception's text in `error`, no rows,
+  `recordsFiltered` 0 and `recordsTotal`; the helper shows the failed state, reads none of the counts and calls
+  `onerror` with "The answer reports an error.". It does not read a column search's `regex`: a categorical filter's
+  `^(v1|v2)$` is matched as text and finds no row (its own multi-value search, the values joined by `+`, is not
+  recorded). With this backend, serve a categorical filter with a custom search on the server that reads the column's
+  search value as the alternation the helper sends and matches its values.
 
 With `form: "json"`, `send` receives the request as an object and posts it as the body:
 
