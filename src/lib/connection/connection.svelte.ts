@@ -46,10 +46,10 @@ function holdInitial(initial: unknown): {
  * Svelte does not run it on the server. With `answer` given it shows that page from creation, on the server too, and
  * sends nothing on mount; without it, it sends one request on mount. While mounted it sends one more for each
  * `pager.onpage`, `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
- * `table.onretry` and `reload()` (none when a sort or a filter is refused; before mount an intent only sets the
- * query, which the mount sends), and maps each answer; a
- * later request, `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each
- * request, except the query: it is read once, at creation, and then held by the helper, which `query` reads and writes.
+ * `table.onretry`, `reload()` and write to `query` (none when a sort or a filter is refused; before mount an intent
+ * only sets the query, which the mount sends), and maps each answer; a later request, `table.oncancel` and
+ * unmounting abort the one still running. It reads `options` when it builds each request, except the query and
+ * `answer`: both are read once, at creation, and the query is then held by the helper, which `query` reads and writes.
  *
  * Read `pager` from the returned object, never destructured from it: it is a getter, so a copy would hold the value it
  * had when it was copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`,

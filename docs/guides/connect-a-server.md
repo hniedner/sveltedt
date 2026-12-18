@@ -231,25 +231,25 @@ export async function firstAnswer(
     return fail("the orders route's answer is not an object");
   const { data, recordsTotal, recordsFiltered, error, errorCode } =
     body as Record<string, unknown>;
-  // An answer that reports an error is the backend's own failure: the page shows it, with "Try again"
-  if (error)
+  // An answer that reports an error is the backend's own failure: the page shows it, with "Try again"; its rows and
+  // counts are not read, so none of what the backend put there reaches the page
+  if (error) {
     console.error("The first page is an error answer of the orders route.");
+    return {
+      data: [],
+      error: true,
+      errorCode: typeof errorCode === "string" ? errorCode : undefined,
+    };
+  }
   // One that is no page (a list of rows and two counts) is malformed: the browser asks for the first page itself
-  else if (
+  if (
     !Array.isArray(data) ||
     !isCount(recordsTotal) ||
     !isCount(recordsFiltered)
   )
     return fail("the orders route's answer is not a page of rows");
-  // What a load returns is written into the page's HTML: only the fields the helper reads, whether the answer
-  // reports an error and its code, never the backend's text
-  return {
-    data,
-    recordsTotal,
-    recordsFiltered,
-    error: Boolean(error),
-    errorCode: typeof errorCode === "string" ? errorCode : undefined,
-  };
+  // What a load returns is written into the page's HTML: only the fields the helper reads, never the backend's text
+  return { data, recordsTotal, recordsFiltered, error: false };
 }
 
 // A count as the helper reads one: a whole number, 0 or more, or its digits as text
