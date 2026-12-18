@@ -139,16 +139,17 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   Escape in the open dialog, or on its button, closes it, returns focus to the button and goes no further: an
   application's own Escape listener on the page never sees it. Tab out of the dialog, or a press outside it, closes it
   (the press still acts on what it hits); a press on its button closes it and keeps focus there; Shift+Tab back to its
-  button keeps it open. Focus that goes to no element keeps the dialog open: a switch to another window, and a Tab that
-  leaves the page (from the last control, or in Safari, whose Tab skips buttons by default). The dialog is a popover, so
-  the region never clips it (all proved in Chromium, Firefox and WebKit on the filter dialog page). A clearable badge
-  for each applied filter, whose press moves focus to the column's filter button (proved there too), "Clear column
-  filters", "Reset table" (while `onreset` is given) and the application's own `criteria` snippet, every header cell
-  named by its column label alone (proved in Chromium, Firefox and WebKit on the test site's filter page), and an
-  invalid filter, `search`, `searchDelay` or `maxLength` prop gets the alert. Every filter change, a badge press and
-  "Clear column filters" included, calls `onfilters` once with the whole next `filters` record: the other entries as
-  given, and no key for a column whose next state applies nothing (proved by component tests and in the three
-  engines);
+  button keeps it open. Focus that goes to no element keeps the dialog open: a switch to another window, and a Tab
+  that leaves the page (from the last control, or in Safari, whose Tab skips buttons by default). The dialog is a
+  popover, so the region never clips it (all proved in Chromium, Firefox and WebKit on the filter dialog page). An
+  Escape that cancels an input method's composition is left alone: the dialog stays open and the key reaches the page
+  (proved by component tests). A clearable badge for each applied filter, whose press moves focus to the column's
+  filter button (proved on that page too), "Clear column filters", "Reset table" (while `onreset` is given) and the
+  application's own `criteria` snippet, every header cell named by its column label alone (proved in Chromium, Firefox
+  and WebKit on the test site's filter page), and an invalid filter, `search`, `searchDelay` or `maxLength` prop gets
+  the alert. Every filter change, a badge press and "Clear column filters" included, calls `onfilters` once with the
+  whole next `filters` record: the other entries as given, and no key for a column whose next state applies nothing
+  (proved by component tests and in the three engines);
 - the columns, driven by the application's `columnState` (`hidden`, `order`, `widths`), which it keeps and stores: with
   `oncolumnstate`, the button "Columns" opens the column chooser, a dialog with a checkbox per column (the last shown
   column cannot be hidden) and, on each entry's line, icon buttons named "Move earlier", "Move later" and "More
