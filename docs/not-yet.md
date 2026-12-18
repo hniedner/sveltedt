@@ -15,8 +15,8 @@ Planned, in this order:
   and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
   NVDA with Firefox may announce a control's previous state when focus moves to it at the same moment the state changes:
   the table's busy state after Try again or Cancel, and a filter button's expanded state right after its dialog closes.
-  Firefox reports the focus before the state change that came with it (a Firefox limitation, [#1714]); on the next visit
-  the state is current. Chrome and Edge announce the current state.
+  Firefox reports the focus before the state change that came with it (a Firefox limitation, [#1714],
+  [Mozilla bug 2107606]); on the next visit the state is current. Chrome and Edge announce the current state.
 - **A header hover outline token** (PRD-T9, a should; [#1325]): PRD-T9 names a colour token for an outline on a header
   cell under the pointer, among those that match DataTables'. The header has no such outline and the stylesheet has no
   such token (`--sdt-selected`, `--sdt-selected-text` and `--sdt-progress`, the others PRD-T9 names, exist), so the
@@ -46,3 +46,4 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#760]: https://github.com/hniedner/sveltedt/issues/760
 [#1325]: https://github.com/hniedner/sveltedt/issues/1325
 [#1714]: https://github.com/hniedner/sveltedt/issues/1714
+[Mozilla bug 2107606]: https://bugzilla.mozilla.org/show_bug.cgi?id=2107606

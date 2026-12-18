@@ -401,8 +401,8 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     // NVDA with Firefox first echoes the state the button had ("Name, button, expanded, Filter Name") and then settles
     // on the real one after the last ". ": the settled part must not say "expanded" (#753). The row is not run in
     // Firefox, where even the settled part may still say "expanded" (1 of 5 runs): Firefox may report the focus before
-    // the state change that came with it (#1714). A later focus on the button is current there: N18's and N19's keys
-    // check it
+    // the state change that came with it (#1714, Mozilla bug 2107606). A later focus on the button is current there:
+    // N18's and N19's keys check it
     if (check(rows, "N15", closed))
       expect
         .soft(
@@ -423,7 +423,7 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     // Escape on a check box reaches the page: NVDA stays in browse mode there
     await nvda.press("Escape");
     // N18's first Shift+Tab lands on Filter Name again, closed since N14: a later focus says its current state, in
-    // Firefox too (#1714)
+    // Firefox too (#1714, Mozilla bug 2107606)
     await nvda.press("Shift+Tab");
     const back = await nvda.lastSpokenPhrase();
     for (let i = 0; i < 2; i++) await nvda.press("Shift+Tab");
@@ -551,7 +551,7 @@ test("a slow load: loading, Cancel, the stopped state, Try again and a failed lo
       await page.waitForTimeout(2000);
     });
     // The stopped table is not busy (STATE-04). Not checked in Firefox, which reports the focus before the busy state
-    // change it queued with it, so NVDA there says the table's earlier "busy" (#1714)
+    // change it queued with it, so NVDA there says the table's earlier "busy" (#1714, Mozilla bug 2107606)
     if (
       check(rows, "N25", stopped.spokenPhrase) &&
       test.info().project.name !== "firefox"
@@ -578,7 +578,7 @@ test("a slow load: loading, Cancel, the stopped state, Try again and a failed lo
     });
     check(rows, "N27", again.spokenPhrase);
     // Try again went while it had focus: focus is on the table (A11Y-30), still loading, so "busy" (STATE-04); the row
-    // is not run in Firefox, where NVDA says the table's earlier state (#1714, as N25)
+    // is not run in Firefox, where NVDA says the table's earlier state (#1714, Mozilla bug 2107606, as N25)
     await expect
       .soft(
         page.getByRole("table", { name: "Orders" }),
