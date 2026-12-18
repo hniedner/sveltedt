@@ -17,6 +17,7 @@ import { readOnce } from "./exempt.ts";
 import { settled, tabKey } from "./reads.ts";
 import { walk } from "./tab-walk.ts";
 import { compact, compactOn } from "./view-checks.ts";
+import { alike } from "./forced-checks.ts";
 
 // The full page in the compact view, 30 rows drawn, the pointer away, forced colours on; false outside Chromium
 async function start(page: Page, testInfo: TestInfo): Promise<boolean> {
@@ -197,12 +198,12 @@ test.describe("THEME-45: in the compact view under forced colours the marks insi
       ).resolves.toEqual(clip);
       // Shots are taken once, after the direction is awaited: a buffer is a made artefact, not a state to poll
       const desc = await shot(page, clip);
-      expect(asc.equals(desc), "ascending and descending look the same").toBe(
+      expect(alike(asc, desc), "ascending and descending look the same").toBe(
         false,
       );
       const brokenDesc = await broken(clip, "3px");
       expect(
-        brokenAsc.equals(brokenDesc),
+        alike(brokenAsc, brokenDesc),
         "the planted break (a direction drawn by box-shadow only) still differs, so the check cannot fail",
       ).toBe(true);
     });

@@ -9,11 +9,12 @@
 //   podman stop sveltedt-<backend>
 //   pnpm exec prettier --write test/fixtures/backends/<backend>.json
 // The backend's test/recorders/<backend>/backend.json describes it: its name, version (which its build must pin),
-// licence and notice, the keys it reads, `ajax` (its route), the error state and any states of its own. Each state
-// opens the page afresh with the client's initial options in the address's fragment, so every request is the client's
-// first (draw 1) and its answer can be replayed alone. The request is kept as sent (the query string, or the
-// body of a POST) less jQuery's `_` cache-buster, a time stamp; no request or answer headers, hosts or paths are kept
-// (the set's `runtime` is the answer's `X-Powered-By` or `Server`, the pinned image's server).
+// licence and notice, the keys it reads, `ajax` (its route), the error state and any states of its own, and for a build
+// that pins only some packages `versions`, the route that answers what it resolved. Each state opens the page afresh
+// with the client's initial options in the address's fragment, so every request is the client's first (draw 1) and its
+// answer can be replayed alone. The request is kept as sent (the query string, or the body of a POST) less jQuery's `_`
+// cache-buster, a time stamp; no request or answer headers, hosts or paths are kept (the set's `runtime` is the
+// answer's `X-Powered-By` or `Server`, the pinned image's server).
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,18 +32,28 @@ const described = JSON.parse(
 ) as {
   version: string;
   ajax: string;
+  // The route that answers the version of each package the build resolved, for a backend whose build pins only some
+  versions?: string;
   error: { client: object; query?: Partial<ConnectionQuery> };
   states?: { state: string; client: object; query: Partial<ConnectionQuery> }[];
 };
 const containerfile = readFileSync(join(folder, "Containerfile"), "utf8");
-// The version must be pinned in the backend's build: in its Containerfile or a file the Containerfile copies
+// The version must be pinned in the backend's build: in its Containerfile or a file the Containerfile copies (the
+// folder's own files; an application's subfolders hold its code, not its pins)
 const version = new RegExp(
   `(^|[^\\w.])${described.version.replaceAll(".", "\\.")}($|[^\\w.])`,
   "m",
 );
-const pinned = readdirSync(folder)
-  .filter((file) => file !== "rows.json" && file !== "backend.json")
-  .some((file) => version.test(readFileSync(join(folder, file), "utf8")));
+const pinned = readdirSync(folder, { withFileTypes: true })
+  .filter(
+    (entry) =>
+      entry.isFile() &&
+      entry.name !== "rows.json" &&
+      entry.name !== "backend.json",
+  )
+  .some((entry) =>
+    version.test(readFileSync(join(folder, entry.name), "utf8")),
+  );
 if (!pinned)
   throw new Error(
     `${backend}'s build does not pin version ${described.version}`,
@@ -180,6 +191,21 @@ async function exchange(context: BrowserContext, client: object) {
   return seen;
 }
 
+// The resolved versions a backend's route answers, by package: an answer that is not 200 or not a map of strings
+// stops the recording rather than being written into the set
+async function versionsOf(url: string): Promise<Record<string, string>> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${String(response.status)}`);
+  const versions: unknown = await response.json();
+  if (
+    typeof versions !== "object" ||
+    versions === null ||
+    !Object.values(versions).every((v) => typeof v === "string")
+  )
+    throw new Error(`${url} answers no map of versions`);
+  return versions as Record<string, string>;
+}
+
 const browser = await chromium.launch();
 try {
   const context = await browser.newContext();
@@ -191,11 +217,16 @@ try {
     runtime ??= server;
     exchanges.push({ state, client, query, ...seen });
   }
+  const resolved =
+    described.versions === undefined
+      ? undefined
+      : await versionsOf(`${origin}${described.versions}`);
   const set = {
     about: `${backend}'s answers to the pinned DataTables client (PRD-W11), recorded by test/recorders/record.ts over PRD-W3's first 1,000 synthetic rows; each request is the client's first on a fresh page, as sent less jQuery's \`_\` time stamp, and each answer is the status and body the backend returned.`,
     ...described,
     image,
     runtime,
+    resolved,
     client: {
       datatables: CLIENT["datatables.net"].version,
       jquery: CLIENT.jquery.version,

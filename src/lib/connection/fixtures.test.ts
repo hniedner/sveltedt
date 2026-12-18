@@ -196,7 +196,12 @@ const sha256 = (path: string): string =>
 
 interface Reply {
   status: number;
-  body: { data?: unknown; recordsFiltered?: number; recordsTotal?: number };
+  body: {
+    data?: unknown;
+    recordsFiltered?: number;
+    recordsTotal?: number;
+    error?: unknown;
+  };
 }
 interface AnswerSet {
   requests: { sha256: string };
@@ -329,12 +334,17 @@ describe("PRD-W11", () => {
         JSON.parse(bytes(BACKENDS + file).toString("utf8")) as BackendSet,
       ] as const,
   );
-  // An error answer: a status other than 2xx, or a body that reports an error
+  // An error answer: a status other than 2xx, or a body that reports an error (an `error` that is set: a backend may
+  // send `"error": null` with every answer, as the helper reads it)
   const failed = (e: Exchange) =>
-    e.status < 200 || e.status >= 300 || "error" in e.body;
+    e.status < 200 || e.status >= 300 || Boolean(e.body.error);
 
   it("there is a set for each backend recorded so far", () => {
-    expect(sets.map(([file]) => file)).toEqual(["drf.json", "ssp.json"]);
+    expect(sets.map(([file]) => file)).toEqual([
+      "drf.json",
+      "ssp.json",
+      "yajra.json",
+    ]);
   });
 
   describe.each(sets)("%s", (_, { reads, states = [], columns, exchanges }) => {
@@ -398,10 +408,17 @@ describe("PRD-W11", () => {
     it.each(exchanges.filter(failed).map((e) => [e.state, e] as const))(
       "the answer to %s is a failure",
       async (_, e) => {
-        const { table, onerror, rejection } = await answered(e, columns);
+        const { table, pager, onerror, rejection } = await answered(e, columns);
         expect(table.status).toBe("failed");
+        // Nothing is read from the counts an error answer carries (a backend may send none, or null): the pager is
+        // the one an error without counts leaves
+        const bare = await answered(
+          { status: 200, body: { error: "x" } },
+          columns,
+        );
+        expect(pager).toEqual(bare.pager);
         // A body's error is the helper's failure; a status is the transport's rejection
-        if ("error" in e.body)
+        if (e.body.error)
           expect(onerror).toHaveBeenCalledExactlyOnceWith(
             expect.objectContaining({
               message: "The answer reports an error.",

@@ -10,13 +10,13 @@ const names = (numbers: number[]) => numbers.map((n) => `Item ${n}`);
 const FIRST_PAGE = names([1, 8, 15, 22, 4, 11, 18, 25, 7, 14]);
 const NORTH = names([8, 4, 24, 16, 12]);
 
-// The page's data requests (a request of the site's route /api/orders), collected from now on: call it before the page
+// The page's data requests (a request of any of the site's routes under /api/), collected from now on: call it before the page
 // is opened, so no request is missed
 function dataRequests(page: Page): URL[] {
   const requests: URL[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.pathname === "/api/orders") requests.push(url);
+    if (url.pathname.startsWith("/api/")) requests.push(url);
   });
   return requests;
 }
@@ -40,6 +40,7 @@ test("LPAGE-01: the local page shows the first 10 items in their given order, wi
   await open(page, "/local.html");
   await expect(firstCells(page)).toHaveText(FIRST_PAGE);
   await expect(pager(page)).toContainText("Showing 1 to 10 of 25 rows");
+  await settled(page);
   expect(requests).toHaveLength(0);
 });
 

@@ -1,0 +1,25 @@
+{
+  "name": "sveltedt/recording-yajra",
+  "description": "The yajra/laravel-datatables-oracle backend of SvelteDT's PRD-W11 recording, run by hand",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": "^8.4",
+    "laravel/framework": "13.48.0",
+    "yajra/laravel-datatables-oracle": "13.3.2"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "app/"
+    }
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true,
+    "policy": {
+      "cooldown": {
+        "period": "7 days"
+      }
+    }
+  }
+}
