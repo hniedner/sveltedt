@@ -868,7 +868,7 @@ test("SEL-14 and CHILD-20, an application rule of a class and an element sets th
 
 // The same rule while the columns are resizable: the component pins both control columns' header cells to its own 40 px,
 // which wins over the application's rule (the styling guide says so)
-test("an application rule on the control columns' width does not move them while the columns are resizable", async ({
+test("PRD-K3, an application rule on sdt-control's width does not move the control columns while the columns are resizable", async ({
   page,
 }) => {
   await page.route("**/assets/app-*.css", async (route) => {
