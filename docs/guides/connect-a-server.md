@@ -199,7 +199,7 @@ When a request fails, the table is in its failed state before `onerror` is calle
 ## A DataTables backend
 
 A project leaving DataTables keeps its server-side backend: the helper sends DataTables' request and reads its
-answer. Three backends are recorded with the pinned DataTables client over the same synthetic rows, and the helper's
+answer. Four backends are recorded with the pinned DataTables client over the same synthetic rows, and the helper's
 tests replay each recording: what the helper sends equals what the client sent, on every key the backend reads, and
 each answer maps as below. Each recording names the backend's version, its licence and how it was run. What a
 backend's source shows and no recording does is marked "not recorded".
@@ -221,6 +221,53 @@ backend's source shows and no recording does is marked "not recorded".
   helper ignores. Its error (recorded for a failed query), with `datatables.error` set as its configuration advises
   for production, is HTTP 200 with the configured message in `error`, `recordsTotal` `null` and no rows; the helper
   shows the failed state and reads none of the counts. Without that setting, Laravel answers HTTP 500 (not recorded).
+- **spring-data-jpa-datatables** ([spring.json][spring-set]): Spring MVC cannot bind the bracketed form. Use
+  `form: 'json'` and post the object as a JSON body (its README's "POST requests"), or `'dotted'` for its GET binding
+  (not recorded; the keys `'dotted'` writes, as above). Every answer carries `"searchPanes": null` and, unless it
+  reports an error, `"error": null`; neither null is an error to the helper. Its error (recorded for a query on an
+  attribute the rows do not have) is HTTP 200 with the exception's text in `error`, no rows, `recordsFiltered` 0 and
+  `recordsTotal`; the helper shows the failed state, reads none of the counts and calls `onerror` with "The answer
+  reports an error.". It does not read a column search's `regex`: a categorical filter's `^(v1|v2)$` is matched as
+  text and finds no row (its own multi-value search, the values joined by `+`, is not recorded). With this backend,
+  serve a categorical filter with a custom search on the server that reads the column's search value as the
+  alternation the helper sends and matches its values.
+
+With `form: "json"`, `send` receives the request as an object and posts it as the body:
+
+```ts
+import { createConnection } from "@coding_doc/sveltedt/connection";
+import type { ConnectionRequest } from "@coding_doc/sveltedt/connection";
+import type { Order } from "../../lib/orders.ts";
+
+async function send({
+  request,
+  signal,
+}: {
+  request: ConnectionRequest;
+  signal: AbortSignal;
+}): Promise<unknown> {
+  const answer = await fetch("/api/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    signal,
+  });
+  if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
+  return answer.json();
+}
+
+// The server's columns and the first query, as at the top of this page
+const connection = createConnection<Order>({
+  form: "json",
+  send,
+  columns: [
+    { data: "id", name: "id" },
+    { data: "name", name: "name", id: "name" },
+  ],
+  query: { limit: 5 },
+  onerror: (error) => console.error(error),
+});
+```
 
 ajax-datatables-rails reads DataTables' 1.10 request in the bracketed form and is expected to work, but it is not
 recorded.
@@ -228,6 +275,7 @@ recorded.
 [ssp-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/ssp.json
 [drf-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/drf.json
 [yajra-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/yajra.json
+[spring-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/spring.json
 
 ## The first page from the server
 
