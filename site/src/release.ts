@@ -25,7 +25,7 @@ export const release: Release = {
     {
       name: "A filter button gives its state through its dialog",
       sentence:
-        "A filter button no longer carries aria-expanded: its popovertarget and the dialog it opens give the open or closed state, so a screen reader hears it collapsed once the dialog is closed; on the filter page, open a column's filter dialog and its button keeps its marked border while the dialog is open, as before.",
+        "A filter button no longer carries aria-expanded: its popovertarget and the dialog it opens give the open or closed state, so a screen reader hears it collapsed once the dialog is closed; the page shows only what the eye sees: on the filter page, open a column's filter dialog and its button keeps its marked border while the dialog is open, as before.",
       views: [
         {
           label: "The filter page",
