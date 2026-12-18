@@ -112,7 +112,7 @@ const isSortEntry = (entry: unknown): entry is { id: string } =>
   (entry.direction === "asc" || entry.direction === "desc");
 
 // A well-formed BCP 47 tag: Intl reads it, where a malformed one makes it throw (for a string, only a RangeError, by
-// ECMA-402); whether a collator supports it is the order's (part 2)
+// ECMA-402); whether a collator supports it is the order's to find
 function isLocale(value: unknown): boolean {
   if (typeof value !== "string") return false;
   try {
@@ -356,7 +356,8 @@ function readQuery(query: unknown): Required<DataTableQuery> {
 }
 
 // A column id as a refusal names it (LOCAL-05, LOCAL-63): past 64 UTF-16 units by its length alone, else as JSON writes
-// it with each control, format and separator character as `\u` and four hex digits, an astral one as its two units, so
+// it (its short escapes `\n`, `\t` and the like included) with every other control, format and separator character as
+// `\u` and four hex digits, an astral one as its two units, so
 // a client's id cannot split a log line, reorder its text or hide in it. The connection's request.ts holds the same
 // rule (CONN-58): this file imports nothing (LOCAL-07)
 const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;

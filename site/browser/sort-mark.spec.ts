@@ -319,7 +319,8 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
   // Every engine: no background image and no glyph in `content`, the two things forced colours would drop, and each
   // shown triangle is a triangle (expectTriangles), there and in forced colours, which make a transparent border
   // opaque. The rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (MEASURED
-  // 2026-12-05, #441); Firefox's emulation flips only the media query and WebKit has none (A11Y-11's stated limits).
+  // 2026-12-05, #441); Playwright's Firefox paints stand-in colours under its emulation (record 012) and WebKit has
+  // none (A11Y-11's stated limits).
   // "Drawn" and "differ" are A11Y-11's: a screenshot of the mark's box differs from one with the mark set to
   // `visibility: hidden`, and two screenshots of the header cell differ
   for (const [one, two] of [

@@ -10,9 +10,9 @@
 // A11Y-45's property by paint, where A11Y-45 reads the computed style, so a ring styled but not drawn fails here. Then,
 // in Chromium alone, it turns forced colours on and reads the row with its planted break. Stated
 // limits: the rendered proof runs in the bundled Chromium only, whose emulation paints (MEASURED 2026-12-05, #441;
-// sort-mark.spec.ts); Firefox's emulation flips only the media query, headed Chrome's and Edge's paints nothing, and
-// WebKit has none (A11Y-11's reason). Under the Windows contrast theme windows/contrast.ts holds the rows the test
-// site serves.
+// sort-mark.spec.ts); Playwright's Firefox paints stand-in colours under its emulation (record 012), headed Chrome's
+// and Edge's paints nothing, and WebKit has none (A11Y-11's reason). Under the Windows contrast theme
+// windows/contrast.ts holds the rows the test site serves.
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { open } from "./csp.ts";
 import {

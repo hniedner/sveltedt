@@ -3,7 +3,10 @@
 // scripts/, which the release preview's copy does not hold.
 import type { Token } from "markdown-it";
 
-/** GitHub's anchor of a heading's text: lower case, letters, digits, `-`, `_` and spaces kept, each space a `-`. */
+/**
+ * GitHub's anchor of a heading's text: lower case; letters with their marks, digits, connector punctuation (`_`),
+ * `-` and spaces kept; each space a `-`.
+ */
 function slug(text: string): string {
   return text
     .toLowerCase()

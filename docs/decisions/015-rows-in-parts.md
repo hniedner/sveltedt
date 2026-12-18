@@ -1,7 +1,7 @@
 # 015: Adding a large page's rows in parts (PRD-P1, PRD-P6)
 
 How the table adds more than 250 new rows: the part sizes, the wait between parts, and how a server-rendered table is
-told apart from a browser mount (#604; statements ROWS-01 to ROWS-06 of `spec/table.md`, section 19). Figures were
+told apart from a browser mount (#604; statements ROWS-01 to ROWS-09 of `spec/table.md`, section 19). Figures were
 measured on 2026-12-07 by a probe that was never merged: the site's `table.html?cols=15` with 1000 rows and the shipped
 stylesheet, at 1280 by 720 CSS px, on the maintainer's Mac, in Playwright 1.65.2's Chromium 159.0.8154.6, Firefox 159.0
 and WebKit 27.2; three runs per cell, five for the final mechanism. Frames were read in a `ResizeObserver` on the body,
