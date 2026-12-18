@@ -667,11 +667,13 @@
 }
 
 /* A column's grip: a pointer target of 24 by 24 px (WCAG 2.5.8). Its mark, two columns of dots, is drawn by borders,
-   which forced colours keep where they drop a background image */
+   which forced colours keep where they drop a background image; the grip itself has no border, also under a reset that
+   gives every element a solid zero border, as Tailwind's Preflight does (PRD-T11) */
 /* @spec("COL-13") */
 .sdt-grip {
   display: inline-block;
   box-sizing: border-box;
+  border: 0 none;
   inline-size: 24px;
   block-size: 24px;
   vertical-align: middle;
@@ -918,11 +920,14 @@
 
 /* A column's separator (COL-21): a pointer target of 24 by 24 px at the header cell's end edge, over the cell's end
    padding. It floats there after the cell's last part, so it never covers one: on the last line where that line has
-   room, below it where not. Its line is 14 px shorter, so an end-aligned header ends 14 px off its data (THEME-58) */
+   room, below it where not. Its line is 14 px shorter, so an end-aligned header ends 14 px off its data (THEME-58). No
+   border of its own (its mark is its ::before's), also under a reset that gives every element a solid zero border, as
+   Tailwind's Preflight does (PRD-T11) */
 /* @spec("COL-21") */
 .sdt-separator {
   float: right;
   box-sizing: border-box;
+  border: 0 none;
   inline-size: 24px;
   block-size: 24px;
   margin-inline-end: calc(-1 * var(--sdt-cell-padding-inline, 0.625rem));
@@ -1001,9 +1006,12 @@
   border-inline: 2px dotted currentColor;
 }
 
+/* No border of its own, also under a reset that gives every element a solid zero border, as Tailwind's Preflight does
+   (PRD-T11) */
 /* @spec("PAGE-36") */
 .sdt-pager {
   box-sizing: border-box;
+  border: 0 none;
 }
 
 /* The filter dialog and the column chooser: a box of its own over the page, which a framework's reset leaves without
@@ -1076,11 +1084,13 @@
 }
 
 /* A dialog's box has no margin and its parent's font, as a framework's reset gives it and the engine's own style does
-   not, so it looks the same whatever the application loaded first */
+   not, and no border style, as the engine's own style gives it and Tailwind's Preflight does not (in Firefox), so it
+   looks the same whatever the application loaded first */
 /* @spec("THEME-16") */
 .sdt-option :where(input[type="checkbox"]) {
   margin: 0;
   font: inherit;
+  border-style: none;
 }
 
 /* The label of the chooser's box that cannot be cleared, the last shown column's (COL-03), greyed as a step button
