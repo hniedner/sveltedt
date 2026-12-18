@@ -570,7 +570,8 @@ test.describe("THEME-70", () => {
     page,
     browserName,
   }, testInfo) => {
-    // Stated limit: Firefox's emulation flips only the media query and WebKit has none (A11Y-11)
+    // Stated limit: Playwright's Firefox paints stand-in colours under its emulation (record 012) and WebKit has none
+    // (A11Y-11)
     if (testInfo.project.name !== "chromium") return;
     await start(page, "/full.html?tokens=light");
     await page.emulateMedia({ forcedColors: "active" });

@@ -747,7 +747,8 @@ The data table. Its props are {@link DataTableProps}.
   });
   let skipTarget: HTMLDivElement | undefined = $state();
   // In development, a warning names the ancestor that keeps the sticky header from sticking (STK-10): checked when the
-  // table mounts with `stickyHeader` and when it turns on, and at no other time (no observer, PRD-B19)
+  // table mounts with `stickyHeader`, when it turns on, and when a fault clears (the check needs the drawn table);
+  // never by an observer (PRD-B19)
   $effect(() => {
     // Made false, a production build warns an empty text: STK-10's production row (consumer.spec.ts), not run by
     // Stryker; made true, it never warns: STK-10's rows in sticky.test.ts

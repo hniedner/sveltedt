@@ -14,8 +14,8 @@ import type {
   LocalTableColumn,
 } from "./query.ts";
 
-// The examples part 5: rows { id, v } named a, b, c, ... in the given order, the map { v: {} }, the
-// locale 'en'; a text filter t is { filters: { v: { kind: 'text', text: t } }, limit: 100 }, a selection s is
+// The filter and search statements' examples: rows { id, v } named a, b, c, ... in the given order, the map { v: {}
+// }, the locale 'en'; a text filter t is { filters: { v: { kind: 'text', text: t } }, limit: 100 }, a selection s is
 // { filters: { v: { kind: 'categorical', selected: s } }, limit: 100 }, a search t is { search: t, limit: 100 }
 type Row = { id: string; [key: string]: unknown };
 

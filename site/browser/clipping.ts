@@ -1,9 +1,9 @@
 // The clipping check of PRD section 4.3 as the accessibility statements' views paragraph worded it, with its
-// readings: the visually hidden parts (the caption, the live regions and the texts the class hides) are left out and
-// each asserted hidden; a cell's text range leaves out an open dialog inside it; part (c) compares the dialog's
-// controls among themselves and the page's among themselves, each dialog control drawn on top, and does not compare a
-// sticky column's control with one that scrolls under it, the sticky one drawn on top; an open dialog that scrolls
-// vertically by design is left out of (a)'s height half (A11Y-49).
+// readings: the visually hidden parts (the caption, the elements marked `aria-live` and the texts the class hides)
+// are left out and each asserted hidden; a cell's text range leaves out an open dialog inside it; part (c) compares
+// the dialog's controls among themselves and the page's among themselves, each dialog control drawn on top, and does
+// not compare a sticky column's control with one that scrolls under it, the sticky one drawn on top; an open dialog
+// that scrolls vertically by design is left out of (a)'s height half (A11Y-49).
 import type { Page } from "@playwright/test";
 
 /** What the check found: a pass has every list empty, `dialog` "" and each part's count above 0. */
@@ -69,9 +69,9 @@ export async function clipping(page: Page): Promise<Clipping> {
     };
     const dialog = [...root.querySelectorAll(".sdt-dialog")].find(shown);
 
-    // The visually hidden parts: the caption, the live regions, texts the class hides and the skip link while it is
-    // not focused (A11Y-46). Each must be clipped to at most 1 by 1 px, so the class cannot hide a visible element
-    // from the check
+    // The visually hidden parts: the caption, the elements marked `aria-live`, texts the class hides and the skip
+    // link while it is not focused (A11Y-46). Each must be clipped to at most 1 by 1 px, so the class cannot hide a
+    // visible element from the check
     const parts = [
       ...root.querySelectorAll(
         "caption, [aria-live], .sdt-sr-only, .sdt-skip:not(:focus)",

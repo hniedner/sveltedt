@@ -6,9 +6,10 @@ import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 
 // LOCAL-51: between queries the local query function keeps its lists as Int32Arrays and
-// nothing else in array buffers: the ranks of each column sorted so far, the order and, while a filter leaves some
-// rows out, the positions of those that pass. Counted after a full collection in Node's V8, over the steps of
-// LOCAL-49's sequence (memory.spec.ts): the live Int32Arrays and the bytes of array buffers.
+// nothing else in array buffers: the ranks of each column sorted so far, the order and, while a non-empty filter or
+// search applies (even one every row passes), the positions of those that pass. Counted after a full collection in
+// Node's V8, over the steps of LOCAL-49's sequence (memory.spec.ts): the live Int32Arrays and the bytes of array
+// buffers.
 setFlagsFromString("--expose-gc");
 const gc = runInNewContext("gc") as () => void;
 
@@ -100,8 +101,8 @@ describe("LOCAL-51, the kept lists are Int32Arrays, one per sorted column, the o
     for (const { sort, filters, sorted } of STEPS) {
       const { total } = query({ sort, filters, limit: 1000 });
       const now = held();
-      // Positions of their own only while a filter leaves rows out, which every filtered step does; otherwise they are
-      // the order itself
+      // Positions of their own while a non-empty filter or search applies, which every filtered step does; otherwise
+      // they are the order itself
       const filtered = Object.keys(filters).length > 0;
       if (filtered) expect(total).toBeGreaterThan(0);
       expect(total < N).toBe(filtered);
