@@ -187,6 +187,9 @@
   Amended by the owner on 2026-12-17 ("unless there is a reason for it to stay private sdt-control becomes public";
   "okay make sdt-box public", relayed through the advisor; confirmed in the reviewer's session: "Yes, both public"):
   PRD-K3's public classes are nine, `sdt-control` and `sdt-box` joining the seven (#1448).
+  Amended on 2026-12-18, carrying out the merged Changesets practice (CONTRIBUTING), as agreed with the advisor and the
+  reviewer: PRD-S7's lead of the release notes is a paragraph the release pull request writes; an empty changeset does
+  not reach `CHANGELOG.md`.
   Order: PRD (approved) -> issue -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1106,10 +1109,10 @@ reference no npm token (a one-line CI check); the npm setting is recorded in the
 **Release notes (owner, 2026-11-25; Changesets, owner, 2026-12-17):** every release's notes are its `CHANGELOG.md`
 section, written from the changesets of its pull requests: what changed for adopters, the upgrade impact (breaking or
 not, and the steps an adopter takes) and the fixed vulnerabilities with their advisory or CVE ids, each written in the
-pull request that causes it; a lead changeset opens the section when one is useful. The release's evidence (the
-accessibility reviews of section 4.3, and the screen-reader runs when there are any) is in the release pull request's
-description, which the owner reads before the merge. A release whose version has no `CHANGELOG.md` section is not
-tagged: the release workflow stops before it creates the tag.
+pull request that causes it; a lead paragraph, written by the release pull request, opens the section when one is
+useful. The release's evidence (the accessibility reviews of section 4.3, and the screen-reader runs when there are any)
+is in the release pull request's description, which the owner reads before the merge. A release whose version has no
+`CHANGELOG.md` section is not tagged: the release workflow stops before it creates the tag.
 
 **Break-glass:** if the workflow cannot publish and a security fix cannot wait, the owner publishes by hand with
 two-factor authentication (the setting "only affects traditional token authentication", and under it maintainers publish
