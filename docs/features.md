@@ -19,7 +19,8 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   focused region that stops overflowing loses its Tab stop and focus is not moved (tested in a simulated DOM, not in a
   real browser); without `ResizeObserver` (a jsdom test) the region is never a stop. A height cap the application sets
   on the region makes it a stop while its rows overflow it, and a region that is no scroll container (overflow
-  visible, as without the package stylesheet) is none;
+  visible, as without the package stylesheet) is none. A change of the region's overflow or maximum height that resizes
+  neither the region nor the table is read at the next resize;
 - the "Skip past table" link: the component's first Tab stop, hidden until it has focus and then shown over the
   table's first corner, at least 24 by 24 CSS px; a press moves focus to an element with no content at the component's end, named "End of table", that
   only script can focus, so the next Tab reaches the first control after the table (a `Pagination` placed there

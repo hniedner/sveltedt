@@ -184,6 +184,65 @@ test.describe("A11Y-12, the region is in the Tab order exactly while its content
     await expectStop(page, browserName);
   });
 
+  // A region with no height cap is no stop at a zoom with fractional row heights: scrollHeight and clientHeight are
+  // rounded integers and must stay equal for a table that fits (#1702). The zoom is emulated with the device pixel
+  // ratio, not the browser's own page zoom
+  for (const zoom of [1.25, 1.75])
+    for (const [rows, padding, line] of [
+      ["padding 0.4375rem", "0.4375rem", ""],
+      ["padding 0.53125rem and line height 1.37", "0.53125rem", "1.37"],
+    ])
+      test.describe(`zoom ${String(zoom * 100)} %`, () => {
+        test.use({ deviceScaleFactor: zoom });
+        test(`3 columns in 1280 px, no height cap, fractional rows (${rows}) at ${String(zoom * 100)} % zoom: no`, async ({
+          page,
+          browserName,
+        }) => {
+          await start(page, 1280);
+          await page.evaluate(
+            ({ padding, line }) => {
+              document.documentElement.style.setProperty(
+                "--sdt-cell-padding-block",
+                padding,
+              );
+              if (line)
+                (
+                  document.querySelector("table") as HTMLElement
+                ).style.lineHeight = line;
+            },
+            { padding, line },
+          );
+          await expectOverflow(page, false);
+          await expectNoStop(page, browserName);
+        });
+      });
+
+  // The keys scroll the capped region once Tab has reached it: the stop is of no use otherwise. In every engine,
+  // WebKit included, where the stop is the component's
+  test("3 columns in 1280 px, the region capped at 120 px high: Tab reaches it and ArrowDown scrolls its rows", async ({
+    page,
+    browserName,
+  }) => {
+    await start(page, 1280);
+    await region(page).evaluate((element) => {
+      element.style.maxHeight = "120px";
+    });
+    await expectStop(page, browserName);
+    const top = () => region(page).evaluate((element) => element.scrollTop);
+    await expect(
+      readOnce(top),
+      "could not check: it starts at the top",
+    ).resolves.toBe(0);
+    // WebKit drops a press that follows another at once (see pressUntil below): the poll repeats the press
+    await expect
+      .poll(async () => {
+        const position = await top();
+        if (position === 0) await page.keyboard.press("ArrowDown");
+        return position > 0;
+      })
+      .toBe(true);
+  });
+
   // The application makes the region no scroll container and lets it keep its width (overflow visible, min-width 0: as
   // without the package stylesheet, whose root is no flex container then): a table wider than it spills out, and the
   // region scrolls nothing
