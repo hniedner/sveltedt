@@ -81,7 +81,10 @@ function items(section: string): string[] {
   return found;
 }
 
-/** A finding for each name of `entries` not given exactly once in `given`, and for each given name that is no entry. */
+/**
+ * A finding for each name listed more than once in `entries`, for each not given exactly once in `given`, and for each
+ * given name that is no entry.
+ */
 function compare(
   label: string,
   entries: readonly string[],
@@ -93,7 +96,11 @@ function compare(
   for (const name of given) count.set(name, (count.get(name) ?? 0) + 1);
   const known = new Set(entries);
   const findings: string[] = [];
-  for (const name of entries) {
+  const listed = new Map<string, number>();
+  for (const name of entries) listed.set(name, (listed.get(name) ?? 0) + 1);
+  for (const [name, n] of listed)
+    if (n > 1) findings.push(`${label}: ${quote(name)} is listed ${n} times`);
+  for (const name of known) {
     const n = count.get(name) ?? 0;
     if (n === 0)
       findings.push(
@@ -215,9 +222,15 @@ export function migration(input: MigrationInput): string[] {
     findings.push(
       `DOC-07: docs/not-yet.md: names no PRD-D8 while ${listed} entries are not answered yet`,
     );
-  const departures = firstCells(input.departures).filter((cell) =>
-    /^DEP-\d{2}$/.test(cell),
-  );
+  // A departure's id is DEP- and two or more digits; a row whose first cell starts with DEP- and is no such id is a
+  // finding, so a typed id is not passed over in silence
+  const departures: string[] = [];
+  for (const cell of firstCells(input.departures))
+    if (/^DEP-\d{2,}$/.test(cell)) departures.push(cell);
+    else if (cell.startsWith("DEP-"))
+      findings.push(
+        `DOC-08: Departures: the row "${cell}" has no departure id (DEP- and two or more digits)`,
+      );
   findings.push(
     ...compare(
       "DOC-08: Departures",
