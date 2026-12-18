@@ -1,5 +1,5 @@
 {
-  "backend": "spring-data-jpa-datatables (Maven com.github.darrachequesne:spring-data-jpa-datatables, github.com/darrachequesne/spring-data-jpa-datatables): its DataTablesRepository over Spring Boot 4.0.11's JPA on H2, the request read as a JSON body (the backend's README, \"POST requests\")",
+  "backend": "spring-data-jpa-datatables (Maven com.github.darrachequesne:spring-data-jpa-datatables, github.com/darrachequesne/spring-data-jpa-datatables): its DataTablesRepository over Spring Boot 4.0.11's JPA on SQLite, the request read as a JSON body (the backend's README, \"POST requests\")",
   "version": "8.0.1",
   "licence": "Apache-2.0",
   "notice": "spring-data-jpa-datatables, licensed under the Apache License, Version 2.0 (the \"License\"); you may not use this file except in compliance with the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0. Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.",
@@ -7,7 +7,7 @@
   "form": "json",
   "versions": "/api/versions",
   "reads": "^(draw|start|length|search\\.(value|regex)|columns\\.\\d+\\.(data|searchable|orderable)|columns\\.\\d+\\.search\\.(value|regex)|order\\.\\d+\\.(column|dir))$",
-  "adds": "searchPanes and error in every answer, both null unless used; an error is HTTP 200 with error (the exception's text), data [], recordsFiltered 0 and recordsTotal. Rows that tie on the sort key come in no fixed order (H2): a rerun may give them in another order, and a page that ends among tied rows other ones of them",
+  "adds": "searchPanes and error in every answer, both null unless used; an error is HTTP 200 with error (the exception's text), data [], recordsFiltered 0 and recordsTotal. SQL gives rows that tie on the sort key no fixed order: a rerun may give them in another order, and a page that ends among tied rows other ones of them",
   "error": {
     "how": "the same request on a route that renames the first column's data to an attribute the people do not have: the repository's query fails, and the backend answers its error output",
     "client": {

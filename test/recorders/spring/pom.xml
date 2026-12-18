@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The spring-data-jpa-datatables backend of SvelteDT's PRD-W11 recording, run by hand in a container
-     (test/recorders/spring/Containerfile): Spring Boot, its JPA starter over H2, and the backend, each at an exact
+     (test/recorders/spring/Containerfile): Spring Boot, its JPA starter over SQLite (with Hibernate's SQLite dialect), and the backend, each at an exact
      version; Spring Boot's dependency management fixes the versions of the rest -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -36,8 +36,14 @@
       <version>8.0.1</version>
     </dependency>
     <dependency>
-      <groupId>com.h2database</groupId>
-      <artifactId>h2</artifactId>
+      <groupId>org.xerial</groupId>
+      <artifactId>sqlite-jdbc</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-community-dialects</artifactId>
+      <version>${hibernate.version}</version>
       <scope>runtime</scope>
     </dependency>
   </dependencies>
