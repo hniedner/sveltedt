@@ -36,11 +36,13 @@ const described = JSON.parse(
 };
 const containerfile = readFileSync(join(folder, "Containerfile"), "utf8");
 // The version must be pinned in the backend's build: in its Containerfile or a file the Containerfile copies
+const version = new RegExp(
+  `(^|[^\\w.])${described.version.replaceAll(".", "\\.")}($|[^\\w.])`,
+  "m",
+);
 const pinned = readdirSync(folder)
   .filter((file) => file !== "rows.json" && file !== "backend.json")
-  .some((file) =>
-    readFileSync(join(folder, file), "utf8").includes(described.version),
-  );
+  .some((file) => version.test(readFileSync(join(folder, file), "utf8")));
 if (!pinned)
   throw new Error(
     `${backend}'s build does not pin version ${described.version}`,

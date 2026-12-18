@@ -16,7 +16,7 @@ settings.configure(
     DEBUG=False,
     ALLOWED_HOSTS=["localhost", "127.0.0.1"],
     ROOT_URLCONF=__name__,
-    # Signs nothing this server sends; set only because Django requires one
+    # Django requires one
     SECRET_KEY="recording-only",
     DATABASES={
         "default": {
