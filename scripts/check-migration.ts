@@ -114,6 +114,21 @@ function compare(
   return findings;
 }
 
+/**
+ * The departure ids of the departure list: a row's first cell of DEP- and two or more digits. A first cell that starts
+ * with DEP- and is no such id is a finding (DOC-08), so a typed id is not passed over in silence.
+ */
+function departuresOf(text: string, findings: string[]): string[] {
+  const departures: string[] = [];
+  for (const cell of firstCells(text))
+    if (/^DEP-\d{2,}$/.test(cell)) departures.push(cell);
+    else if (cell.startsWith("DEP-"))
+      findings.push(
+        `DOC-08: Departures: the row "${cell}" has no departure id (DEP- and two or more digits)`,
+      );
+  return departures;
+}
+
 /** The entries of a kind's snapshot section; a finding (DOC-09) for each of its list items that is no entry. */
 function entriesOf(
   kind: string,
@@ -222,15 +237,7 @@ export function migration(input: MigrationInput): string[] {
     findings.push(
       `DOC-07: docs/not-yet.md: names no PRD-D8 while ${listed} entries are not answered yet`,
     );
-  // A departure's id is DEP- and two or more digits; a row whose first cell starts with DEP- and is no such id is a
-  // finding, so a typed id is not passed over in silence
-  const departures: string[] = [];
-  for (const cell of firstCells(input.departures))
-    if (/^DEP-\d{2,}$/.test(cell)) departures.push(cell);
-    else if (cell.startsWith("DEP-"))
-      findings.push(
-        `DOC-08: Departures: the row "${cell}" has no departure id (DEP- and two or more digits)`,
-      );
+  const departures = departuresOf(input.departures, findings);
   findings.push(
     ...compare(
       "DOC-08: Departures",
