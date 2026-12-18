@@ -1,6 +1,6 @@
-// The consumer project's statements in a real browser, with the servers' answers and the build read without a
-// browser (each block names its ids), in each engine of playwright.config.ts, from one copy that the packed package
-// is installed into (scripts/consumer.sh):
+// The consumer project's statements (each block names its ids) in a real browser, with the servers' answers and the
+// build read without a browser, in each engine of playwright.config.ts, from one copy that the packed package is
+// installed into (scripts/consumer.sh):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the
 // import of the package's stylesheet (CON-10's second row); the plain app's production server on 4176 and its
 // development server on 4177, likewise without its layout's import (CON-29's second row); on 4178 the control, the
