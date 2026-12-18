@@ -1,0 +1,36 @@
+# The yajra/laravel-datatables-oracle backend for the recording of test/fixtures/backends/yajra.json (PRD-W11), run by
+# hand only: a minimal Laravel application (bootstrap, one API route file, a service provider) whose /api/people
+# answers with yajra's DataTables::of over the query builder, on SQLite holding PRD-W3's synthetic rows. yajra's column
+# regex search sends `LOWER(column) REGEXP ?`, which SQLite lacks; the application registers REGEXP through PHP's preg,
+# the usual Laravel-on-SQLite shim. composer.json pins the backend and the framework exactly; their other packages
+# resolve at build time (the build prints the lock), so a later rebuild may resolve other versions; /api/versions
+# answers those it used, and the recorder writes them into the set (`resolved`). This departs on purpose from the
+# method's lockfile rule (a lock of a Laravel application is thousands of lines for a recorder that never ships or runs
+# in CI); composer.json's cooldown policy instead withholds any version published less than 7 days before the build. The base images are pinned by digest;
+# test/recorders/record.ts writes the PHP one into the fixture. The apt package unzip, a tool Composer unpacks with, is
+# not pinned.
+FROM docker.io/library/php:8.4-cli@sha256:97629426f6d3c1ba775118d436d47081b91b2be1e78f5d2beddf379c845ab990
+COPY --from=docker.io/library/composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81ab39c4d92646 \
+     /usr/bin/composer /usr/bin/composer
+
+# Composer unpacks the packages' zip archives with unzip
+RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /srv
+COPY composer.json ./
+RUN composer install --no-dev --no-interaction --no-progress && cat composer.lock \
+ && composer show --locked --format=json > versions.json
+
+COPY bootstrap/ bootstrap/
+COPY public/ public/
+COPY routes/ routes/
+COPY app/ app/
+COPY load.php rows.json ./
+ENV APP_ENV=production APP_DEBUG=false DB_CONNECTION=sqlite DB_DATABASE=/srv/people.sqlite LOG_CHANNEL=stderr \
+    CACHE_STORE=array SESSION_DRIVER=array DATATABLES_ERROR="The people could not be loaded."
+RUN mkdir -p storage/framework/cache storage/framework/views storage/framework/sessions storage/logs bootstrap/cache \
+ && php load.php \
+ && test "$(php -r 'echo (new PDO("sqlite:/srv/people.sqlite"))->query("select count(*) from people")->fetchColumn();')" \
+      = 1000
+EXPOSE 8080
+CMD ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/index.php"]
