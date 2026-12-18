@@ -134,7 +134,8 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   presses, after three presses of one box), the boxes may keep showing the quick presses until the dialog closes, even
   after `filters` changes from outside to that earlier selection. Text typed and not yet sent (still within the pause,
   or not yet confirmed with Enter under `searchOnEnter`) is dropped when the dialog closes. The filter button's
-  `popovertarget` names its dialog, which gives the button its expanded state (the button has no `aria-expanded`), and opening a dialog closes any other one and moves focus to its first field.
+  `popovertarget` names its dialog, which gives the button its expanded state (the button has no `aria-expanded`), and
+  opening a dialog closes any other one and moves focus to its first field.
   Enter on a field of a dialog, other than one that ends an input method's composition, never submits a `<form>`
   the table sits in.
   Escape in the open dialog, or on its button, closes it, returns focus to the button and goes no further: an
