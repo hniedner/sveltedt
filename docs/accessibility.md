@@ -156,7 +156,7 @@ NVDA reads the [screen-reader task script](screen-reader-tasks.md) in Chrome and
 runs must pass before 1.0.0, and a release does not wait for them (PRD-A5). A release pull request whose release ran
 them names the run, the versions and the rows not run in its description; 0.17.0's and 0.18.0's notes hold a "Screen
 readers" section. Not done yet: NVDA with Firefox runs only on a workflow
-dispatch until the last milestone before 1.0.0 ([#789]); one filter row is not run while Firefox says "expanded"
+dispatch until the last milestone before 1.0.0 ([#789]); one filter row is not run in Firefox while it says "expanded"
 ([#753]); VoiceOver is not driven in CI; no screen reader is run by hand before the 1.0 release. NVDA with Firefox may
 announce the table's previous busy state when focus moves to it after Try again or Cancel, because Firefox reports a
 focus before the state change it queued at the same time (a Firefox limitation, [#1714]); Chrome and Edge announce the
