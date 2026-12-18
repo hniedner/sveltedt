@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.18.1",
+  version: "0.19.0",
   features: [
     {
-      name: "The page-size select is at least 24 px high in every engine",
+      name: "sdt-control and sdt-box are public classes",
       sentence:
-        "The page-size select is at least 24 px high in every engine, where Safari drew it 23 px high: on the list page, the select that sets the rows per page is 24 px high or more, in Safari too.",
+        "sdt-control and sdt-box join the public classes, nine in all, so a rule of yours can size the selection and details columns or style the selection box: on the selection page, the cells of the selection column and the details column carry sdt-control, and the label around each selection box carries sdt-box, as the browser's element inspector shows.",
       views: [
         {
-          label: "The list page",
-          href: "/",
-          shows: "Order 07",
+          label: "The selection page",
+          href: "/select.html",
+          shows: "Go Beta",
         },
       ],
     },
