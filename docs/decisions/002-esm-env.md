@@ -49,7 +49,8 @@ https://api.securityscorecards.dev/projects/github.com/benmccann/esm-env` prints
     truth beside the one Svelte already uses.
   - **Exit cost:** one import in each of two modules (`DEV` read where the console line is written, `faults.ts`, and
     where the table's line gains its place, `validate.ts`); replacing it touches those modules and SUP-04's check.
-    Since then `DataTable.svelte` imports `BROWSER` and `DEV` too (2026-12-18: three modules).
+    Since then `DataTable.svelte` (`DEV`) and `drawn-rows.svelte.ts` (`BROWSER`) import it too (2026-12-18: four
+    modules).
 - **How the practice divides** (fetched): Svelte's own warnings write the full text under `DEV` and a link that
   holds the code otherwise (installed `svelte/src/internal/client/warnings.js`); AG Grid's console line is "warning #id" or
   "error #id" with a link, the full message only with its validation module registered (github.com/ag-grid/ag-grid,
