@@ -273,7 +273,6 @@ away, which close it. Where focus goes, what lies in view and how the table look
 - [The accessibility statement](docs/accessibility.md): the claim and its conditions, each WCAG 2.2 AA criterion's
   proof, what your application supplies, the policy allowance for SvelteKit's route announcer and the known limits.
 - [The product requirements](docs/PRD.md), and [where SvelteDT departs from DataTables](docs/departures.md).
-- [The component spec](spec/table.md): what each part does, sentence by sentence.
 - [The engineering method](docs/engineering/method.md) and [how each check works](docs/engineering/gates.md).
 
 ## Status

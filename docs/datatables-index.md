@@ -3,7 +3,7 @@
 This file lists the entries of the reference index of DataTables 3.1.6, the current release when it was taken, and of
 fourteen of its extensions, by name only. The migration guide from DataTables
 ([migrate-from-datatables.md](guides/migrate-from-datatables.md)) gives each entry once, with its SvelteDT equivalent
-or the reason there is none, or lists it as not answered yet; its docs test (DOC-07 to DOC-09 of `spec/package.md`)
+or the reason there is none, or lists it as not answered yet; its docs test (DOC-07 to DOC-09)
 compares the two (PRD-D8). Each `## ` section is a kind: the six of the core, then each extension's, headed
 `<Library>: <kind>`.
 
