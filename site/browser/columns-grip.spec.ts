@@ -9,6 +9,7 @@ import {
   centreOf,
   columnsButton,
   expectEmitted,
+  expectEmittedOnce,
   gripOf,
   headerOf,
   set,
@@ -29,6 +30,7 @@ import {
   tabKey,
   watchAdditions,
 } from "./reads.ts";
+import { pressTab } from "./tab-walk.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
 // The status region of A11Y-14: outside the filter dialogs, which hold their own
@@ -37,16 +39,6 @@ const status = (page: Page) => page.locator('[role="status"]:not([popover] *)');
 const dateCell = (page: Page) =>
   page.getByRole("row").nth(1).getByRole("cell").nth(2);
 
-// Nothing but `oncolumnstate` was called, once, with `next`; a later frame brings no second call
-async function expectEmittedOnce(page: Page, next: object) {
-  await expectEmitted(page, [next]);
-  const { onsort, onfilters, resets } = await calls(page);
-  expect({ onsort, onfilters, resets }).toEqual({
-    onsort: [],
-    onfilters: [],
-    resets: 0,
-  });
-}
 // A frame after the row's last step, so a call that comes late would be there too
 const expectNoEmit = (page: Page, message?: string) =>
   expectEmitted(page, [], message);
@@ -151,7 +143,7 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
     const landed: string[] = [];
     // Until focus leaves the header row, wherever a grip sits in it; at most 12 stops
     for (let stop = 0; stop < 12; stop += 1) {
-      await page.keyboard.press(tabKey(browserName));
+      await pressTab(page, tabKey(browserName), "Date's sort button");
       const at = await page.evaluate(() => {
         const active = document.activeElement;
         return {

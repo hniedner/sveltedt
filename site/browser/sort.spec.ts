@@ -11,6 +11,7 @@ import {
   tabKey,
   visibleNow,
 } from "./reads.ts";
+import { pressTab } from "./tab-walk.ts";
 
 type Order = { id: string; direction: "asc" | "desc" }[];
 type SortWindow = Window & {
@@ -96,7 +97,7 @@ async function tabTo(
   for (let i = 0; i < 4; i++) {
     if (await button(page, name).evaluate((b) => b === document.activeElement))
       break;
-    await page.keyboard.press(tab);
+    await pressTab(page, tab, name);
   }
   await expect(button(page, name)).toBeFocused();
 }
