@@ -26,6 +26,17 @@
     <script>
       // An error answer stays off screen (no alert), the recorder reads it from the network
       DataTable.ext.errMode = "none";
+      // With `json`, the request goes as a JSON body in a POST, as a backend that reads only that form documents it
+      const { json, ...options } = JSON.parse(
+        decodeURIComponent(location.hash.slice(1)) || "{}",
+      );
+      if (json)
+        options.ajax = {
+          url: options.ajax,
+          type: "POST",
+          contentType: "application/json",
+          data: (request) => JSON.stringify(request),
+        };
       new DataTable("#people", {
         serverSide: true,
         columns: [
@@ -36,7 +47,7 @@
           { data: "start" },
           { data: "salary" },
         ],
-        ...JSON.parse(decodeURIComponent(location.hash.slice(1)) || "{}"),
+        ...options,
       });
     </script>
   </body>
