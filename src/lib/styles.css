@@ -51,7 +51,7 @@
 }
 
 /* The region scrolls sideways when the table is wider than it (PRD section 5.1); overflow-y then computes to auto too,
-   and the region's Tab stop follows widths only (a height cap on the region is not supported) */
+   so a height cap the application sets on the region scrolls its rows, and the region's Tab stop follows both axes */
 /* @spec("A11Y-08") */
 .sdt-region {
   overflow-x: auto;

@@ -17,10 +17,9 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   are left to manual review. Mounting, new rows, state changes and unmounting leave the window where it was (observed
   for two frames). Limits: "loading" is read at whatever moment the real clock gives (A11Y-25 owns its sub-states); a
   focused region that stops overflowing loses its Tab stop and focus is not moved (tested in a simulated DOM, not in a
-  real browser); the stop follows widths, not the stylesheet (without the package stylesheet the region is no scroll
-  container, yet a table wider than it still
-  makes it a stop); a height cap on the region is not supported (the region would scroll vertically without a stop);
-  without `ResizeObserver` (a jsdom test) the region is never a stop;
+  real browser); without `ResizeObserver` (a jsdom test) the region is never a stop. A height cap the application sets
+  on the region makes it a stop while its rows overflow it, and a region that is no scroll container (overflow
+  visible, as without the package stylesheet) is none;
 - the "Skip past table" link: the component's first Tab stop, hidden until it has focus and then shown over the
   table's first corner, at least 24 by 24 CSS px; a press moves focus to an element with no content at the component's end, named "End of table", that
   only script can focus, so the next Tab reaches the first control after the table (a `Pagination` placed there

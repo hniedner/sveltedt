@@ -32,6 +32,7 @@
   //                     Date column then lie in Code's inline extent when Date's left edge is at Code's (STK-17, STK-19)
   // The focus scroll (STK-08) adds:
   //   ?rows=50          that many rows (not given: 200)
+  //   ?busy             `busy` with `oncancel`: Cancel shows beside the still-loading text from 6 seconds on
   //   ?smooth           `scroll-behavior: smooth` on the page's html element (the class "smooth", sticky.css)
   //   ?expanded         with `?detail`, row 1's details open; its detail holds a text, then the link "Open <name>"
   //   ?far              the last of the 30 columns holds the link "Far <name>" (a control far to the inline end, so the
@@ -174,6 +175,9 @@
   const sticky = $derived({ stickyHeader, stickyTop });
   // The props of the sticky columns' statements, each only while its parameter is given
   const extra = {
+    // A refetch that runs on: busy with the rows on screen and `oncancel` given, so "Cancel" shows beside the
+    // still-loading text once the table has been busy 6 seconds (2.4.11's Cancel row of PRD section 4.3)
+    ...(params.has("busy") ? { busy: true, oncancel: () => undefined } : {}),
     ...(params.has("cellBg")
       ? {
           cellClass: ({
