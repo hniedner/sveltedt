@@ -237,6 +237,7 @@ With `form: "json"`, `send` receives the request as an object and posts it as th
 ```ts
 import { createConnection } from "@coding_doc/sveltedt/connection";
 import type { ConnectionRequest } from "@coding_doc/sveltedt/connection";
+import type { Order } from "../../lib/orders.ts";
 
 async function send({
   request,
@@ -245,7 +246,7 @@ async function send({
   request: ConnectionRequest;
   signal: AbortSignal;
 }): Promise<unknown> {
-  const answer = await fetch("/api/people", {
+  const answer = await fetch("/api/orders", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -255,8 +256,17 @@ async function send({
   return answer.json();
 }
 
-// columns and query as in the example at the top of this page
-const connection = createConnection({ form: "json", send, columns, query });
+// The server's columns and the first query, as at the top of this page
+const connection = createConnection<Order>({
+  form: "json",
+  send,
+  columns: [
+    { data: "id", name: "id" },
+    { data: "name", name: "name", id: "name" },
+  ],
+  query: { limit: 5 },
+  onerror: (error) => console.error(error),
+});
 ```
 
 ajax-datatables-rails reads DataTables' 1.10 request in the bracketed form and is expected to work, but it is not
