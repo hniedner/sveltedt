@@ -167,6 +167,9 @@
   Amended on 2026-12-17, carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the
   reviewer: PRD-S5's repo-file rules (the rule of 2026-12-06, #474) are held by zizmor, the package manager's settings,
   the dependency review and review; the repository's own supply scan is gone.
+  Amended by the owner on 2026-12-17 ("Drop branded, keep macOS (Recommended)": "Remove the branded-Chrome job; keep
+  WebKit on macOS as the Safari proxy. PRD-E1 amended with your words."): PRD-E1's CI no longer runs the browser specs
+  in the branded Chrome channel; Playwright's Chromium stands for Chrome and Edge.
   Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1484,8 +1487,8 @@ given row is present (PRD-P1); 250 or fewer new rows show at once; a page render
 #### PRD-E1
 
 Support: Chrome and Edge 114+, Firefox 128+, Safari 17+. CI tests Playwright's Chromium, Firefox and WebKit pinned by
-the lockfile, versions recorded per release; CI also runs the browser specs in the branded Chrome channel and in
-WebKit on a macOS runner (#181), the versions recorded per run; Edge shares Chrome's engine and is not run on its own;
+the lockfile, versions recorded per release; CI also runs the browser specs in WebKit on a macOS runner (#181), the
+version recorded per run; Chrome and Edge share Chromium's engine and are not run on their own;
 WebKit stands for Safari, which Playwright cannot drive; the support statement says both; `eslint-plugin-compat` with
 that floor flags JavaScript APIs above it. The stylesheet uses no CSS nesting and
 no feature above the floor, except inside an `@supports` block whose behaviour below it is stated and tested in a real

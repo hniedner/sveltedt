@@ -11,7 +11,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
-# Two Playwright workers in every job that runs playwright.config.ts (browser, branded, webkit-macos): its
+# Two Playwright workers in every job that runs playwright.config.ts (browser, webkit-macos): its
 # tests ran one at a time and the jobs grew with the rows (#861); a local run stays at one unless set. The budget job's
 # own config keeps one worker, as its times are calibrated serially, and windows.yml sets none
 env:
@@ -128,8 +128,14 @@ jobs:
           pnpm run api
           test -z "$(git status --porcelain docs/api)" ||
             { git status --short docs/api; echo "docs/api/ differs from what TypeDoc writes: run pnpm run api and commit it."; exit 1; }
+      # PRD-S5 and SUP-04: exact development versions; only esm-env and the svelte peer ship
+      - name: Dependencies
+        run: pnpm run deps
+      # The site's build, which the HTTP tests read; then the unit tests with coverage (PRD-G1) and the async compile
       - name: Build and tests
-        run: node scripts/check-repo.ts dependencies site test
+        run: |
+          pnpm run site:build
+          pnpm test
       # PRD-P3 and PRD-P5: the probes built as a consumer's production build, held to .size-limit.json by size-limit
       - name: Size budgets
         run: pnpm run size
@@ -142,7 +148,7 @@ jobs:
           path: reports/
           if-no-files-found: warn
 
-  # The real-browser tests in the three engines, on the site the gate's site step builds, one job per engine: one
+  # The real-browser tests in the three engines, on the site's build, one job per engine: one
   # after another in one job, they made it the longest job by far (#473). Each job runs to its end when another fails.
   # Run in Playwright's own image (browsers and system packages inside, the example of playwright.dev/docs/ci): an apt
   # mirror stall in the install step made runs flaky. The tag must equal the pinned @playwright/test (Dependabot moves
@@ -177,10 +183,12 @@ jobs:
       # with their own checks on the way, in reports/consumer/, where playwright.config.ts serves it
       - name: Prepare the consumer
         run: pnpm run consumer
-      - name: Build the site and run the engine's step
+      - name: Build the site and run the engine's specs
         env:
           ENGINE: ${{ matrix.engine }}
-        run: node scripts/check-repo.ts site "${ENGINE}"
+        run: |
+          pnpm run site:build
+          pnpm exec playwright test --project "${ENGINE}"
       # Most flaky tests are flaky from the commit that adds them (Lam et al., OOPSLA 2020): the spec files the pull
       # request adds or changes run again, ten times or as often as 600 test runs allow, retries off. HEAD^1 of the
       # pull request's merge commit is its base. Neither git nor Playwright is read
@@ -224,42 +232,6 @@ jobs:
           path: test-results/
           if-no-files-found: error
 
-  # The browser specs in the stable Google Chrome the runner image installs (PRD-E1, #181), through Playwright's chrome
-  # channel; Edge, the same engine, is not run on its own (owner 2026-12-05, #473). No container: Playwright's image has
-  # no Chrome, and its user 1001 cannot install it. The image moves the version, so the job records it.
-  branded:
-    runs-on: ubuntu-latest
-    # 15m44, run 48825598232
-    timeout-minutes: 32
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - name: Install the locked development dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Record the browser version
-        run: echo "- $(google-chrome --version)" | tee -a "${GITHUB_STEP_SUMMARY}"
-      # consumer.spec.ts's copy (spec/package.md, CON): the tarball installed into the three consumer apps and built,
-      # with their own checks on the way, in reports/consumer/, where playwright.config.ts serves it
-      - name: Prepare the consumer
-        run: pnpm run consumer
-      - name: Build the site and run the branded step
-        run: node scripts/check-repo.ts site branded
-      - name: Upload the branded step's results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: branded-results-${{ github.run_attempt }}
-          path: test-results/
-          if-no-files-found: error
-
   # The browser specs in Playwright's WebKit on macOS, the closest run to Safari Playwright offers; it cannot drive real
   # Safari, so WebKit stands for it (PRD-E1, owner 2026-12-04). No container on macOS: WebKit comes from Playwright's CDN
   # at the locked version, over TLS without a checksum; the job holds a read-only token and no secret.
@@ -288,9 +260,11 @@ jobs:
       # with their own checks on the way, in reports/consumer/, where playwright.config.ts serves it
       - name: Prepare the consumer
         run: pnpm run consumer
-      - name: Build the site and run the webkit step
-        run: node scripts/check-repo.ts site webkit
-      - name: Upload the webkit step's results
+      - name: Build the site and run the WebKit specs
+        run: |
+          pnpm run site:build
+          pnpm exec playwright test --project webkit
+      - name: Upload the WebKit specs' results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -325,8 +299,10 @@ jobs:
           cache: pnpm
       - name: Install the locked development dependencies
         run: pnpm install --frozen-lockfile
-      - name: Build the site and run the budget step
-        run: node scripts/check-repo.ts site budget
+      - name: Build the site and run the budget specs
+        run: |
+          pnpm run site:build
+          pnpm run budget
       - name: Write the medians to the job summary
         if: ${{ !cancelled() }}
         run: |
@@ -372,7 +348,7 @@ jobs:
   # The one check the main ruleset requires: it fails unless every job above succeeded (a skipped or cancelled job
   # is not a success).
   gate:
-    needs: [static, browser, branded, webkit-macos, budget]
+    needs: [static, browser, webkit-macos, budget]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

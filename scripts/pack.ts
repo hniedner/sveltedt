@@ -12,8 +12,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { childEnv } from "./gate-step.ts";
-import { binaryOf } from "./pinned.ts";
+
+/** This process's environment without git's variables: a child started inside a git hook must not reach the repo. */
+export const childEnv = (): NodeJS.ProcessEnv =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")),
+  );
 
 /** The tarball's files by their path inside the package ("package.json", "dist/index.js"). */
 export type Contents = Map<string, Buffer>;
@@ -62,7 +66,7 @@ export function packed(
   );
   if (build.status !== 0)
     return `svelte-package exited ${build.status ?? "without a status"}`;
-  const pack = run(binaryOf("pnpm"), ["pack", "--pack-destination", dir], pkg);
+  const pack = run("pnpm", ["pack", "--pack-destination", dir], pkg);
   const tgz = readdirSync(dir).find((f) => f.endsWith(".tgz"));
   if (pack.status !== 0 || !tgz) return "pnpm pack made no tarball";
   const out = join(dir, "unpacked");
