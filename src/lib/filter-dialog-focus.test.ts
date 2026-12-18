@@ -65,17 +65,15 @@ async function beforeToggle(table: Table, index: number, to: string) {
   await tick();
 }
 
-describe("FILT-11, aria-expanded in the simulated DOM", () => {
-  it("follows the dialog's beforetoggle", async () => {
+describe("FILT-11, the filter button's state in the simulated DOM", () => {
+  it("is the dialog's alone: the button names it by popovertarget and carries no aria-expanded", async () => {
     const table = mount();
     const button = within(table.container).getByRole("button", {
       name: "Filter Name",
     });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.getAttribute("popovertarget")).toBe(dialogOf(table, 0).id);
     await beforeToggle(table, 0, "open");
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    await beforeToggle(table, 0, "closed");
-    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.hasAttribute("aria-expanded")).toBe(false);
   });
 });
 

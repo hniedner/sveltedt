@@ -771,13 +771,25 @@
   }
 }
 
-/* And while its dialog is open, so the open dialog's button stays marked when focus has moved into the dialog */
+/* On focus */
 /* @spec("THEME-51") */
-:where(.sdt-th) > .sdt-button:where(:focus, [aria-expanded="true"]) {
+:where(.sdt-th) > .sdt-button:where(:focus) {
   border-color: var(
     --sdt-control-border,
     color-mix(in srgb, CanvasText 55%, Canvas)
   );
+}
+
+/* And while its dialog is open, so the open dialog's button stays marked when focus has moved into the dialog. The
+   button has no aria-expanded: its popovertarget gives the state, and the dialog (the next element) holds it */
+@supports selector(:has(*)) and selector(:popover-open) {
+  /* @spec("THEME-51") */
+  :where(.sdt-th) > .sdt-button:where(:has(+ [popover]:popover-open)) {
+    border-color: var(
+      --sdt-control-border,
+      color-mix(in srgb, CanvasText 55%, Canvas)
+    );
+  }
 }
 
 /* While the grip holds a drag (COL-39) */
@@ -913,7 +925,7 @@
 }
 
 /* An open row's details icon points down where a closed one's points right, as DataTables' control does; at once,
-   so there is no motion to reduce. Only a control cell's button: a filter button's aria-expanded leaves its icon */
+   so there is no motion to reduce. Only a control cell's button: a filter button's open dialog leaves its icon */
 /* @spec("CHILD-18") */
 :where(.sdt-control > [aria-expanded="true"]) > svg {
   transform: rotate(90deg);
