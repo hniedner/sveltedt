@@ -90,11 +90,15 @@ jobs:
       - name: No npm token
         run: "! git grep -nE 'secrets([.]|[[])|_auth[T]oken|NPM_[T]OKEN' -- .github"
       - name: Workflows
+        env:
+          # Read-only (the job's contents: read): zizmor's online audits ask the API whether a pinned SHA belongs to
+          # its repository and tag (impostor-commit, ref-version-mismatch) and whether an action has an advisory
+          GH_TOKEN: ${{ github.token }}
         run: |
           actionlint
           # The whole repository: the workflows, every action.yml and the Dependabot file; --strict-collection fails
           # a file zizmor cannot read instead of skipping it with a warning
-          "${RUNNER_TEMP}/zizmor" --offline --strict-collection .
+          "${RUNNER_TEMP}/zizmor" --strict-collection .
       # dependency-review only reports a licence it cannot detect; here it fails
       - name: Every installed package has a detected licence
         run: test "$(pnpm licenses list --json | jq 'has("Unknown")')" = false
