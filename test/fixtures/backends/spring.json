@@ -1,6 +1,6 @@
 {
   "about": "spring's answers to the pinned DataTables client (PRD-W11), recorded by test/recorders/record.ts over PRD-W3's first 1,000 synthetic rows; each request is the client's first on a fresh page, as sent less jQuery's `_` time stamp, and each answer is the status and body the backend returned.",
-  "backend": "spring-data-jpa-datatables (Maven com.github.darrachequesne:spring-data-jpa-datatables, github.com/darrachequesne/spring-data-jpa-datatables): its DataTablesRepository over Spring Boot 4.0.11's JPA on H2, the request read as a JSON body (the backend's README, \"POST requests\")",
+  "backend": "spring-data-jpa-datatables (Maven com.github.darrachequesne:spring-data-jpa-datatables, github.com/darrachequesne/spring-data-jpa-datatables): its DataTablesRepository over Spring Boot 4.0.11's JPA on SQLite, the request read as a JSON body (the backend's README, \"POST requests\")",
   "version": "8.0.1",
   "licence": "Apache-2.0",
   "notice": "spring-data-jpa-datatables, licensed under the Apache License, Version 2.0 (the \"License\"); you may not use this file except in compliance with the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0. Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.",
@@ -8,7 +8,7 @@
   "form": "json",
   "versions": "/api/versions",
   "reads": "^(draw|start|length|search\\.(value|regex)|columns\\.\\d+\\.(data|searchable|orderable)|columns\\.\\d+\\.search\\.(value|regex)|order\\.\\d+\\.(column|dir))$",
-  "adds": "searchPanes and error in every answer, both null unless used; an error is HTTP 200 with error (the exception's text), data [], recordsFiltered 0 and recordsTotal. Rows that tie on the sort key come in no fixed order (H2): a rerun may give them in another order, and a page that ends among tied rows other ones of them",
+  "adds": "searchPanes and error in every answer, both null unless used; an error is HTTP 200 with error (the exception's text), data [], recordsFiltered 0 and recordsTotal. SQL gives rows that tie on the sort key no fixed order: a rerun may give them in another order, and a page that ends among tied rows other ones of them",
   "error": {
     "how": "the same request on a route that renames the first column's data to an attribute the people do not have: the repository's query fails, and the backend answers its error output",
     "client": {
@@ -50,7 +50,6 @@
     "com.fasterxml.jackson.core/jackson-databind": "2.21.9",
     "com.fasterxml/classmate": "1.7.3",
     "com.github.darrachequesne/spring-data-jpa-datatables": "8.0.1",
-    "com.h2database/h2": "2.4.240",
     "com.mysema.commons/mysema-commons-lang": "0.2.4",
     "com.querydsl/codegen-utils": "5.1.0",
     "com.querydsl/querydsl-apt": "5.0.0",
@@ -85,6 +84,7 @@
     "org.glassfish.jaxb/jaxb-runtime": "4.0.9",
     "org.glassfish.jaxb/txw2": "4.0.9",
     "org.hibernate.models/hibernate-models": "1.0.1",
+    "org.hibernate.orm/hibernate-community-dialects": "7.2.26.Final",
     "org.hibernate.orm/hibernate-core": "7.2.26.Final",
     "org.hibernate.validator/hibernate-validator": "9.0.3.Final",
     "org.jboss.logging/jboss-logging": "3.6.3.Final",
@@ -130,6 +130,7 @@
     "org.springframework/spring-tx": "7.0.12",
     "org.springframework/spring-web": "7.0.12",
     "org.springframework/spring-webmvc": "7.0.12",
+    "org.xerial/sqlite-jdbc": "3.50.3.0",
     "org.yaml/snakeyaml": "2.5",
     "tools.jackson.core/jackson-core": "3.1.9",
     "tools.jackson.core/jackson-databind": "3.1.9"
@@ -186,58 +187,13 @@
       "body": {
         "data": [
           {
-            "age": 64,
-            "id": "p000959",
-            "name": "Aiko Ashford",
-            "office": "Toronto",
-            "position": "Accountant",
-            "salary": 188000,
-            "start": "2005-12-24"
-          },
-          {
-            "age": 38,
-            "id": "p000732",
-            "name": "Aiko Ashford",
-            "office": "New York",
-            "position": "Product Owner",
-            "salary": 232500,
-            "start": "2013-07-27"
-          },
-          {
-            "age": 60,
-            "id": "p000571",
-            "name": "Aiko Ashford",
-            "office": "Sydney",
-            "position": "Data Analyst",
-            "salary": 71000,
-            "start": "2024-04-07"
-          },
-          {
-            "age": 34,
-            "id": "p000570",
-            "name": "Aiko Ashford",
-            "office": "Toronto",
-            "position": "Marketing Lead",
-            "salary": 45000,
-            "start": "2004-01-14"
-          },
-          {
-            "age": 23,
-            "id": "p000554",
+            "age": 51,
+            "id": "p000179",
             "name": "Aiko Ashford",
             "office": "Singapore",
-            "position": "Sales Manager",
-            "salary": 95000,
-            "start": "2006-06-24"
-          },
-          {
-            "age": 18,
-            "id": "p000915",
-            "name": "Aiko Ashford",
-            "office": "Tokyo",
-            "position": "Sales Manager",
-            "salary": 64000,
-            "start": "2008-06-22"
+            "position": "Data Analyst",
+            "salary": 109500,
+            "start": "2003-09-23"
           },
           {
             "age": 65,
@@ -249,15 +205,6 @@
             "start": "2022-03-06"
           },
           {
-            "age": 27,
-            "id": "p000645",
-            "name": "Aiko Ashford",
-            "office": "Tokyo",
-            "position": "Marketing Lead",
-            "salary": 81000,
-            "start": "2014-10-17"
-          },
-          {
             "age": 68,
             "id": "p000240",
             "name": "Aiko Ashford",
@@ -267,13 +214,67 @@
             "start": "2015-09-20"
           },
           {
-            "age": 51,
-            "id": "p000179",
+            "age": 33,
+            "id": "p000297",
+            "name": "Aiko Ashford",
+            "office": "London",
+            "position": "Support Lead",
+            "salary": 32500,
+            "start": "2007-11-16"
+          },
+          {
+            "age": 23,
+            "id": "p000554",
             "name": "Aiko Ashford",
             "office": "Singapore",
+            "position": "Sales Manager",
+            "salary": 95000,
+            "start": "2006-06-24"
+          },
+          {
+            "age": 34,
+            "id": "p000570",
+            "name": "Aiko Ashford",
+            "office": "Toronto",
+            "position": "Marketing Lead",
+            "salary": 45000,
+            "start": "2004-01-14"
+          },
+          {
+            "age": 60,
+            "id": "p000571",
+            "name": "Aiko Ashford",
+            "office": "Sydney",
             "position": "Data Analyst",
-            "salary": 109500,
-            "start": "2003-09-23"
+            "salary": 71000,
+            "start": "2024-04-07"
+          },
+          {
+            "age": 27,
+            "id": "p000645",
+            "name": "Aiko Ashford",
+            "office": "Tokyo",
+            "position": "Marketing Lead",
+            "salary": 81000,
+            "start": "2014-10-17"
+          },
+          {
+            "age": 38,
+            "id": "p000732",
+            "name": "Aiko Ashford",
+            "office": "New York",
+            "position": "Product Owner",
+            "salary": 232500,
+            "start": "2013-07-27"
+          },
+          {
+            "age": 18,
+            "id": "p000915",
+            "name": "Aiko Ashford",
+            "office": "Tokyo",
+            "position": "Sales Manager",
+            "salary": 64000,
+            "start": "2008-06-22"
           }
         ],
         "draw": 1,
@@ -306,94 +307,94 @@
       "body": {
         "data": [
           {
-            "age": 31,
-            "id": "p000595",
-            "name": "Mateo Ashford",
-            "office": "Berlin",
-            "position": "Support Lead",
-            "salary": 82000,
-            "start": "2023-08-15"
-          },
-          {
-            "age": 58,
-            "id": "p000587",
-            "name": "Chen Mensah",
+            "age": 27,
+            "id": "p000013",
+            "name": "Ben Ellison",
             "office": "Singapore",
             "position": "Support Lead",
-            "salary": 116500,
-            "start": "2024-10-04"
+            "salary": 219500,
+            "start": "2015-11-25"
           },
           {
-            "age": 26,
-            "id": "p000575",
-            "name": "Aiko Dalton",
-            "office": "Toronto",
+            "age": 32,
+            "id": "p000015",
+            "name": "Mateo Dalton",
+            "office": "Tokyo",
             "position": "Support Lead",
-            "salary": 189000,
-            "start": "2012-08-02"
-          },
-          {
-            "age": 56,
-            "id": "p000572",
-            "name": "Aiko Haddad",
-            "office": "Berlin",
-            "position": "Support Lead",
-            "salary": 161000,
-            "start": "2008-07-07"
-          },
-          {
-            "age": 31,
-            "id": "p000537",
-            "name": "Elif Dalton",
-            "office": "Berlin",
-            "position": "Support Lead",
-            "salary": 218000,
-            "start": "2003-02-22"
+            "salary": 148500,
+            "start": "2012-05-10"
           },
           {
             "age": 69,
-            "id": "p000529",
-            "name": "Nora Lindqvist",
-            "office": "Sydney",
+            "id": "p000019",
+            "name": "Elif Haddad",
+            "office": "Singapore",
             "position": "Support Lead",
-            "salary": 42000,
-            "start": "2015-06-04"
+            "salary": 56000,
+            "start": "2007-03-10"
           },
           {
-            "age": 56,
-            "id": "p000527",
-            "name": "Chen Fischer",
+            "age": 24,
+            "id": "p000032",
+            "name": "Farah Ashford",
+            "office": "Berlin",
+            "position": "Support Lead",
+            "salary": 221500,
+            "start": "2008-10-12"
+          },
+          {
+            "age": 44,
+            "id": "p000038",
+            "name": "Farah Haddad",
             "office": "Sydney",
             "position": "Support Lead",
-            "salary": 171000,
-            "start": "2024-07-03"
+            "salary": 75500,
+            "start": "2004-12-02"
           },
           {
             "age": 62,
-            "id": "p000522",
-            "name": "Omar Lindqvist",
+            "id": "p000043",
+            "name": "Lena Castillo",
+            "office": "Singapore",
+            "position": "Support Lead",
+            "salary": 225000,
+            "start": "2010-08-10"
+          },
+          {
+            "age": 60,
+            "id": "p000056",
+            "name": "Mateo Okafor",
             "office": "Sydney",
             "position": "Support Lead",
-            "salary": 179000,
-            "start": "2004-02-16"
+            "salary": 117000,
+            "start": "2005-02-19"
           },
           {
-            "age": 29,
-            "id": "p000504",
-            "name": "Ines Mensah",
-            "office": "New York",
+            "age": 37,
+            "id": "p000063",
+            "name": "Chen Lindqvist",
+            "office": "Singapore",
             "position": "Support Lead",
-            "salary": 177000,
-            "start": "2010-07-16"
+            "salary": 195500,
+            "start": "2021-03-09"
           },
           {
-            "age": 59,
-            "id": "p000494",
-            "name": "Ben Fischer",
-            "office": "London",
+            "age": 56,
+            "id": "p000077",
+            "name": "Jonas Mensah",
+            "office": "Toronto",
             "position": "Support Lead",
-            "salary": 111000,
-            "start": "2003-08-21"
+            "salary": 53000,
+            "start": "2007-08-26"
+          },
+          {
+            "age": 18,
+            "id": "p000081",
+            "name": "Kofi Fischer",
+            "office": "Berlin",
+            "position": "Support Lead",
+            "salary": 189500,
+            "start": "2008-04-13"
           }
         ],
         "draw": 1,
@@ -559,6 +560,24 @@
       "body": {
         "data": [
           {
+            "age": 68,
+            "id": "p000053",
+            "name": "Chen Ashford",
+            "office": "Berlin",
+            "position": "Marketing Lead",
+            "salary": 234000,
+            "start": "2013-07-15"
+          },
+          {
+            "age": 60,
+            "id": "p000262",
+            "name": "Chen Ashford",
+            "office": "New York",
+            "position": "Support Lead",
+            "salary": 100500,
+            "start": "2019-11-02"
+          },
+          {
             "age": 34,
             "id": "p000419",
             "name": "Chen Ashford",
@@ -577,33 +596,6 @@
             "start": "2012-07-09"
           },
           {
-            "age": 60,
-            "id": "p000262",
-            "name": "Chen Ashford",
-            "office": "New York",
-            "position": "Support Lead",
-            "salary": 100500,
-            "start": "2019-11-02"
-          },
-          {
-            "age": 68,
-            "id": "p000053",
-            "name": "Chen Ashford",
-            "office": "Berlin",
-            "position": "Marketing Lead",
-            "salary": 234000,
-            "start": "2013-07-15"
-          },
-          {
-            "age": 33,
-            "id": "p000706",
-            "name": "Chen Ashford",
-            "office": "Toronto",
-            "position": "Marketing Lead",
-            "salary": 95500,
-            "start": "2022-03-05"
-          },
-          {
             "age": 61,
             "id": "p000674",
             "name": "Chen Ashford",
@@ -613,13 +605,13 @@
             "start": "2014-11-02"
           },
           {
-            "age": 61,
-            "id": "p000890",
-            "name": "Chen Brooks",
-            "office": "London",
-            "position": "Office Manager",
-            "salary": 208500,
-            "start": "2025-02-09"
+            "age": 33,
+            "id": "p000706",
+            "name": "Chen Ashford",
+            "office": "Toronto",
+            "position": "Marketing Lead",
+            "salary": 95500,
+            "start": "2022-03-05"
           },
           {
             "age": 45,
@@ -640,13 +632,22 @@
             "start": "2009-06-17"
           },
           {
-            "age": 51,
-            "id": "p000168",
+            "age": 61,
+            "id": "p000890",
+            "name": "Chen Brooks",
+            "office": "London",
+            "position": "Office Manager",
+            "salary": 208500,
+            "start": "2025-02-09"
+          },
+          {
+            "age": 28,
+            "id": "p000117",
             "name": "Chen Castillo",
-            "office": "Toronto",
+            "office": "New York",
             "position": "Support Lead",
-            "salary": 207500,
-            "start": "2006-01-23"
+            "salary": 142500,
+            "start": "2022-02-13"
           }
         ],
         "draw": 1,
