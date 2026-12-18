@@ -824,16 +824,16 @@ columns match." in one inside the column chooser while its find field matches no
 #### PRD-A5
 
 The release gate is Playwright with axe and accessibility-tree assertions in Chromium, Firefox and WebKit. Screen
-readers are driven in CI: NVDA with Firefox, Chrome and Edge, on a GitHub-hosted
+readers are driven in CI: NVDA with Chrome and Edge, and with Firefox once it resumes (below), on a GitHub-hosted
 Windows runner (#432; one job per browser), weekly and by hand, by Guidepup, against a written task script with expected
 key phrases ([docs/screen-reader-tasks.md](screen-reader-tasks.md)), kept only if three runs agree. Where a reader route
 proves reliable it replaces a hand run; where not, the release statement says which reader runs are not yet done. In one
 spike run of three jobs each, NVDA agreed word for word with no retry, with Firefox (#179, decision 009) and with Chrome
 and Edge (#430, decision 010), each after the one fix of the test its spike allowed (MEASURED); whether these routes are
-reliable is decided by their CI job. NVDA with Firefox was not driven in CI from 2026-12-09 (three different
-environment failures in 25 pull-request runs, none a SvelteDT defect, #581) and runs again from 2026-12-18 with the
-other browsers (#789): three agreeing runs in one dispatch, with a key NVDA never answered pressed once more and
-recorded. VoiceOver with WebKit on a GitHub-hosted macOS runner started in one job
+reliable is decided by their CI job. NVDA with Firefox is not driven in CI from 2026-12-09 to the last milestone before
+1.0.0, by the owner's decision of that day: three different environment failures in 25 pull-request runs, none a
+SvelteDT defect (#581); it stays runnable on a workflow dispatch with `firefox`, and the release statement names its run
+as not yet done unless such a dispatch ran it. VoiceOver with WebKit on a GitHub-hosted macOS runner started in one job
 of three (#429, decision 011, MEASURED), so it is not driven in CI, and the release statement names its run as not yet
 done. No screen reader is run by hand before 1.0; hand runs, with NVDA and with VoiceOver in Safari, come after the 1.0
 release. No release waits for the NVDA runs; they pass before 1.0.0 (release criterion 5). Versions are recorded per
