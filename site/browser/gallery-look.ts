@@ -1,41 +1,41 @@
 // The checks every styling example of the gallery shares (GAL-08, GAL-12, GAL-14, GAL-16 and
-// GAL-18, the stylesheet tabs GAL-09, GAL-13, GAL-15, GAL-17 and GAL-19): axe, the styling guide's token pairs against
+// GAL-18, the source tabs GAL-09, GAL-13, GAL-15, GAL-17 and GAL-19): axe, the styling guide's token pairs against
 // their ratios, the body cells in the scheme's lightness and the policy, in the light and the dark scheme; and a tab
 // that holds a file's exact text.
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { channels, contrast } from "./colours.ts";
 import { luminance as relative } from "../../scripts/contrast.ts";
 import { expectNoPolicyBreak, open } from "./csp.ts";
 import { axeNone } from "./reads.ts";
+import { pairTable } from "./tokens.ts";
 
-// The styling guide's token-pair table (docs/styling.md, "Token pairs"; kept in step with it by hand): the row's
-// role, foreground, background ("page": what the table stands on), ratio
-const PAIRS: [string, string, string, number][] = [
-  ["body text", "--sdt-text", "--sdt-surface", 4.5],
-  ["body text on the stripe", "--sdt-text", "--sdt-stripe", 4.5],
-  ["body text on hover", "--sdt-text", "--sdt-hover", 4.5],
-  ["the progress indicator", "--sdt-progress", "page", 3],
-  ["the drop line over the header row", "--sdt-text", "page", 3],
-  ["a control's border", "--sdt-control-border", "page", 3],
-  ["a button's text", "--sdt-button-text", "--sdt-button-background", 4.5],
-  ["a button's border", "--sdt-control-border", "--sdt-button-background", 3],
-  ["the dialog's text", "--sdt-dialog-text", "--sdt-dialog-background", 4.5],
-  ["the dialog's border", "--sdt-control-border", "--sdt-dialog-background", 3],
-  ["the placeholder", "--sdt-control-muted", "page", 4.5],
-  [
-    "a chooser glyph at rest",
-    "--sdt-control-muted",
-    "--sdt-dialog-background",
-    3,
-  ],
-  [
-    "a sort mark, grip or separator at rest",
-    "--sdt-control-muted",
-    "--sdt-surface",
-    3,
-  ],
-];
+const ROOT = join(import.meta.dirname, "..", "..");
+
+// The styling guide's token-pair table (docs/styling.md, "Token pairs"), each row whose foreground is a token: the
+// row's role, foreground, background ("page", the table's background `none`: what the table stands on), ratio. The rows
+// whose foreground is the browser's own colour (a row box) are measured by hand (THEME-33's stated limit)
+const PAIRS: [string, string, string, number][] = pairTable(
+  readFileSync(join(ROOT, "docs/styling.md"), "utf8"),
+)
+  .filter((row) => row.foreground !== "none")
+  .map((row) => [
+    `${row.foregroundRole} on ${row.backgroundRole}`,
+    row.foreground,
+    row.background === "none" ? "page" : row.background,
+    row.ratio,
+  ]);
+
+// What the stylesheet paints for a token a page leaves unset: the fallback of the token's first var() in
+// src/lib/styles.css (the selected and sorted surfaces, the selected text and the focus ring have one; most tokens
+// are set by every example)
+const FALLBACKS: Record<string, string> = {};
+for (const [, name, fallback] of readFileSync(
+  join(ROOT, "src/lib/styles.css"),
+  "utf8",
+).matchAll(/var\(\s*(--sdt-[\w-]+),\s*([^;]+?)\s*\);/g))
+  FALLBACKS[name] ??= fallback;
 
 // Opens an example page and waits for its first ten rows and the pager's current page
 export async function startExample(page: Page, path: string): Promise<void> {
@@ -81,8 +81,10 @@ const colours = (page: Page) =>
       const probe = document.createElement("div");
       root.append(probe);
       const read: Record<string, string> = {};
-      for (const name of names) {
-        const value = getComputedStyle(root).getPropertyValue(name).trim();
+      for (const [name, fallback] of names) {
+        let value = getComputedStyle(root).getPropertyValue(name).trim();
+        // A token the page leaves unset is what the stylesheet paints in its place
+        if (value === "" && fallback !== undefined) value = fallback;
         if (value === "")
           throw new Error(`could not check: ${name} is not set`);
         // A value the CSSOM refuses leaves the property empty, never the last token's colour
@@ -120,9 +122,9 @@ const colours = (page: Page) =>
       read.currentBackground = current === null ? "" : background(current);
       return read;
     },
-    [...new Set(PAIRS.flatMap(([, one, two]) => [one, two]))].filter(
-      (name) => name !== "page",
-    ),
+    [...new Set(PAIRS.flatMap(([, one, two]) => [one, two]))]
+      .filter((name) => name !== "page")
+      .map((name): [string, string | undefined] => [name, FALLBACKS[name]]),
   );
 
 // As the browser paints them, read through the canvas as rgba() (GAL-11): the first body cell's background, and the
@@ -210,17 +212,29 @@ export const lookPolicy = async (page: Page, path: string) => {
   await expectNoPolicyBreak(page);
 };
 
-// The example page's "Stylesheet" tab holds exactly the text of `file`, read from disk
-export async function expectStylesheetTab(
+// A styling page's source tabs and the file each holds: its stylesheet and its component (site/gallery), and the
+// handler every example shares (site/src/people.ts)
+export const sourceTabs = (
+  stylesheet: string,
+  component: string,
+): [string, string][] => [
+  ["Stylesheet", join(ROOT, "site/gallery", stylesheet)],
+  ["Component", join(ROOT, "site/gallery", component)],
+  ["Server handler", join(ROOT, "site/src/people.ts")],
+];
+
+// The example page's tab `label` holds exactly the text of `file`, read from disk
+export async function expectTab(
   page: Page,
   path: string,
+  label: string,
   file: string,
 ): Promise<void> {
   const text = readFileSync(file, "utf8");
   await open(page, path);
-  const tab = page.getByRole("tab", { name: "Stylesheet", exact: true });
+  const tab = page.getByRole("tab", { name: label, exact: true });
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
-  const panel = page.getByRole("tabpanel", { name: "Stylesheet", exact: true });
+  const panel = page.getByRole("tabpanel", { name: label, exact: true });
   await expect.poll(() => panel.locator("pre").textContent()).toBe(text);
 }

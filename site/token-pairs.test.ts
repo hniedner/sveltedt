@@ -5,42 +5,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contrast } from "../scripts/contrast.ts";
-import { names as tableNames, sets } from "./browser/tokens.ts";
+import {
+  names as tableNames,
+  pairTable,
+  sets,
+  type TokenPair as Pair,
+} from "./browser/tokens.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const guide = readFileSync(join(ROOT, "docs/styling.md"), "utf8");
-
-interface Pair {
-  foregroundRole: string;
-  foreground: string;
-  backgroundRole: string;
-  background: string;
-  ratio: number;
-}
-
-// The rows of the table under "## Token pairs": the five cells of each, a token's backticks dropped
-function pairTable(text: string): Pair[] {
-  const lines = text.split("\n");
-  const start = lines.findIndex((l) => l.trimEnd() === "## Token pairs");
-  const end = lines.findIndex((l, i) => i > start && l.startsWith("#"));
-  return lines
-    .slice(start + 1, end < 0 ? undefined : end)
-    .filter((l) => l.startsWith("|"))
-    .slice(2)
-    .map((l) => {
-      const [foregroundRole, foreground, backgroundRole, background, ratio] = l
-        .split("|")
-        .slice(1, 6)
-        .map((cell) => cell.trim().replace(/`/g, ""));
-      return {
-        foregroundRole,
-        foreground,
-        backgroundRole,
-        background,
-        ratio: Number(ratio),
-      };
-    });
-}
 
 // An opaque colour as [r, g, b], each 0 to 1, from hex (3, 4, 6 or 8 digits) or rgb()/rgba(); a colour with alpha
 // below 1 cannot be decided here, and any other value cannot be read: both are named
