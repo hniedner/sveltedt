@@ -288,8 +288,8 @@ route rethrows it, so it is logged and answered with HTTP 500, which the page sh
 may go back to the client; a fault's names your map and must not. What the query function costs on a server, and how it
 reads values, is in the guide [Rows the application holds](local-rows.md), under "On a server".
 
-## What this guide does not cover yet
+## A server that already answers DataTables
 
-Connecting a server that already answers DataTables, with what each backend sends and expects, is planned
-([What SvelteDT does not do yet](../not-yet.md)); until then [Connect a server](connect-a-server.md) shows the helper
-with one route.
+A server that answers DataTables' server-side protocol needs none of this guide: connect it with the connection
+helper. [Connect a server](connect-a-server.md#a-datatables-backend) says what each recorded DataTables backend reads
+and answers.
