@@ -12,7 +12,7 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
 
 ## 1. Roles
 
-- **Owner** approves each PRD and decides the principles, the scope, open spec questions, licences, what is public,
+- **Owner** approves each PRD and decides the principles, the scope, open questions, licences, what is public,
   and releases.
 - **Implementer** (one session) plans each non-trivial change itself, writes the tests and the code, red first, runs
   the checks and reports what was measured. It rules on routine questions with a reason and never decides an owner
@@ -23,54 +23,53 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
 ## 2. From requirements to code
 
 0. **Write the PRD first.** Each repository's product has a product requirements document, `docs/PRD.md`, public,
-   approved by the owner before any spec. It holds: problem and users; goals and non-goals; numbered requirements,
+   approved by the owner before any build. It holds: problem and users; goals and non-goals; numbered requirements,
    each with its reason and priority; release criteria; open questions. A requirement changes only by the owner.
-1. **Write the spec.** A spec is a Markdown file in the repo's `spec/` folder, one per feature. It may open with a
-   short conventions block for wording many statements share. Then it lists numbered statements (`TABLE-07`). Each
-   statement is ONE observable behaviour, in one sentence a user or caller can see, using MUST or MUST NOT, with the
-   reason and one example, or an example table when it is a rule over many cases (the test runs every row). A
-   statement holding more than one behaviour is split. It says what happens, never how.
-   A statement is written when its build is next, not ahead of it; its example names what is observed (the text shown,
-   the callback and its argument), not a state inside the code.
-   Specs are written in our own words. The owner's own earlier work (code, tests, project set-up, workflows) may be
+1. **Open an issue.** A change starts from a GitHub issue about the package that names the requirement it serves
+   (its PRD id) or the defect it fixes, and the behaviour to see: what a user or caller observes, with the reason and
+   one example, or an example table when it is a rule over many cases (the test runs every row). It says what
+   happens, never how; its example names what is observed (the text shown, the callback and its argument), not a
+   state inside the code. The spec files that held numbered statements (`TABLE-07`) until 2026-12-17 are retired,
+   kept at commit a2edb7ac: their statements are history and bind nothing; the PRD, the issue and the tests bind.
+   Issues, tests and docs are written in our own words. The owner's own earlier work (code, tests, project set-up, workflows) may be
    ported instead of rebuilt where it fits; it enters like new work, through its tests first and every check, and
    loses every private name, host and path. Code from anyone else enters only through a library-first decision
    (section 8) and keeps its licence notice.
-2. **Mark the unknown.** If we are not sure a behaviour is wanted, write an `OPEN:` line for the owner. It names the
-   test layer its statement would use.
-3. **Review the spec** before any test. The review checks that each statement:
+2. **Mark the unknown.** If we are not sure a behaviour is wanted, the issue asks the owner, and names the test layer
+   that would prove it.
+3. **Check the behaviour** before any test. The check is that each behaviour:
    - can be seen to pass and to fail from outside the code;
-   - holds no implementation detail and conflicts with no other statement;
+   - holds no implementation detail and conflicts with no requirement;
    - gives a reason.
-4. **Write the acceptance test from the outside in.** The spec names one test layer per statement:
+4. **Write the acceptance test from the outside in.** Each behaviour is tested at one layer:
    - HTTP for an API; the public interface for a library;
    - a component test (simulated DOM) for what one component shows;
    - a component in a real browser for what needs an engine: sticky layout, CSP reports, focus, axe, time budgets.
-     It runs in Chromium, Firefox and WebKit unless the statement names fewer and why;
+     It runs in Chromium, Firefox and WebKit unless the test names fewer and why;
    - a browser test for journeys across pages;
    - a static check for a code constraint (no raw-HTML path, no eval, design tokens only, no shipped CSS): a lint
      rule or a script in the gate (section 10).
 
-   Each test carries its statement's id in a `// @spec("ID")` comment.
+   A test that proves a must names the PRD id in its title.
 5. **Show it red for the right reason.** The author runs each new test against the code before the change and sees
    it fail on an assertion, not an import error; the commit message names the break that turned it red, and review
    checks it.
 6. **Work inward with TDD:** red, minimal green, refactor. Add a unit test only where the acceptance test cannot
    pin the logic down by itself; a unit test that repeats its proof is padding. A test written only as scaffolding is
-   removed before the commit; a test is kept when it is the owning test of a statement, an example-table row, a
-   contract check, or a regression test that failed before the fix, each under its statement; a test that alone pins
-   logic or kills a mutant is not scaffolding. One statement is one commit, holding its tests and its code, so no
+   removed before the commit; a test is kept when it is the owning test of a behaviour, an example-table row, a
+   contract check, or a regression test that failed before the fix; a test that alone pins logic or kills a mutant
+   is not scaffolding. One change is one commit, holding its tests and its code, so no
    commit ever holds a failing test.
-7. **Statement ids.** A test names its statement in a `// @spec("ID")` comment above it, so a search for the id finds
-   the statement and its tests; no check reads the comment. A must's statements are found by searching `spec/` for its
-   id, and at 1.0 their tests pass (PRD release criterion 1). A skipped test fails. A change to a statement's text is
-   read in its diff, together with its tests.
+7. **Ids.** A test written before the spec files were retired names its statement in a `// @spec("ID")` comment
+   above it; keep the comment when you change the test, because the id is the test's name in the accessibility
+   statement and in the release review. No check reads it. A must's tests are found through its id, and at 1.0 they
+   pass (PRD release criterion 1). A skipped test fails.
 
 ## 4. Coverage without padding
 
 **`src/` keeps at least 95 % line coverage in the Vitest run (PRD-G1, Vitest's threshold on every run, G4).** This
-is the only coverage rule; a change's new lines are read in its review. A line that no statement's test reaches is
-removed, given a statement, or reached by running a statement's test through the real entry point; a test written to
+is the only coverage rule; a change's new lines are read in its review. A line that no behaviour's test reaches is
+removed, given a behaviour and its test, or reached by running a behaviour's test through the real entry point; a test written to
 reach it is padding. A line that still cannot be reached is the owner's exception,
 recorded with its reason.
 
@@ -94,9 +93,9 @@ Two checks keep the tests honest:
 | Check | The review asks | Fails when |
 |---|---|---|
 | Second caller | Where is the second real caller of this interface, base class, factory or generic parameter? | It has one. A component repo's public interface is exempt (the section 7 threshold wins there); its internals are not. |
-| Requested setting | Which spec statement asks for this option? | None does |
+| Requested setting | Which requirement or issue asks for this option? | None does |
 | Complexity | Does it pass the linter's complexity limit (ruff `C901`, ESLint `complexity`, clippy `cognitive_complexity`)? | It is over the limit with no recorded reason |
-| Smaller diff | Could the same statements pass with fewer lines or moving parts? | A review shows a smaller way |
+| Smaller diff | Could the same tests pass with fewer lines or moving parts? | A review shows a smaller way |
 | New dependency | Is there a library-first page (section 8)? | There is none |
 | Duplication | Does copy detection on changed files (e.g. jscpd) find a repeat? | A new block repeats an existing one |
 | One source | Is each fact (design tokens, settings list, route list) stated once and derived elsewhere? | A fact is copied by hand |
@@ -116,7 +115,7 @@ planted canary, its test plants it.
 
 - **A thing becomes its own repo** when:
   - its interface needs none of the application's concepts (record types, roles, data tiers, app settings);
-  - it has its own spec, and its tests run without the app;
+  - it has its own requirements, and its tests run without the app;
   - it is more than a helper.
 
   Until then it lives in a folder of its consumer, with a check that it imports nothing else from there.
@@ -140,7 +139,7 @@ Before building anything reusable, fill this in as `docs/decisions/NNN-<need>.md
 check: what the owner's earlier work already holds for the step, whether it is taken, and why or why not.
 
 ```
-Need:         the spec statement ids it must satisfy
+Need:         the requirement ids it must satisfy
 Constraints:  runtime, our licence, content-security policy, accessibility level, size budget
 Candidates:   two or more existing libraries, the owner's earlier work where it has one, plus "build it ourselves"; for each, docs URL fetched on <date>, version, and:
   Licence        OSI-approved, compatible with ours, no commercial-only parts
@@ -148,7 +147,7 @@ Candidates:   two or more existing libraries, the owner's earlier work where it 
   Size           install or bundle size (min+gz), number of transitive dependencies
   Accessibility  what it claims, and what our automated check measured on a probe
   Security       advisory history (OSV, GitHub advisories), time to fix, OpenSSF Scorecard if any
-  Fit            per statement id: met / met with glue / not met
+  Fit            per requirement id: met / met with glue / not met
   Own cost       the effort to build it ourselves and the lasting maintenance it adds
   Exit cost      what replacing it later would touch
 Decision:     one choice, the reason, and the trigger that reopens it
@@ -169,7 +168,7 @@ practice is found, the proposal says so. A probe's own result is marked measured
   reads, including on contributed pull requests (G11).
 - **Every change is scanned for secrets** in CI, over its commits and their messages (G2); the optional git hooks
   scan the staged change and the message first.
-- **No back-references** to any system a spec was derived from, or to any organisation: no links, names, ticket numbers or hosts.
+- **No back-references** to any system the work was derived from, or to any organisation: no links, names, ticket numbers or hosts.
   A decision record may name a public source it ports from. This is kept by review; there is no automated word scan
   (owner, 2026-12-01).
   Commits use the address the owner chose for the project; no other personal, employer or institutional address appears.
@@ -198,10 +197,10 @@ practice is found, the proposal says so. A probe's own result is marked measured
   opens grouped pull requests, the `gate` check runs, and a reviewed merge follows (reviewer ruling 2026-11-17; the owner
   may overturn it). The main ruleset binds admins too; it needs 0 approvals while the owner is the only maintainer and
   1 from the day a second maintainer exists (G13).
-  A change of spec or docs text alone, with no code, test, script or workflow in it, gets one review read instead of
+  A change of docs text alone, with no code, test, script or workflow in it, gets one review read instead of
   rounds of review agents. A text finding counts only if the text is false, ambiguous, out of date or breaks a
   written rule; a preferred phrasing is not a finding.
-- **Each repo has its own issues and milestones.** A statement is tracked in the repo that holds its spec; there is
+- **Each repo has its own issues and milestones.** Work is tracked in the repo that holds its code; there is
   no shared tracker and no cross-repo numbering. A cross-repo dependency is one linked issue in each repo. An issue or a
   milestone is written as soon as its scope is clear and the work is wanted or required, and stays open as long as it
   needs. An issue is scoped so an LLM coding agent finishes it in one day, two at most: a larger one is split before it
@@ -235,5 +234,6 @@ up to 2026-11-29 are in the history of this file (`git log -p docs/engineering/m
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | Spec-first ends: a change starts from an issue and its test; the spec files are retired, kept at commit a2edb7ac; a new test that proves a must names the PRD id in its title (section 2) | The owner, 2026-12-17: "the spec will not help adoption (or is this wrong) - the impplemented code/features does/do."; agreed by the advisor and the reviewer |
 | 2026-12-17 | The gate is `package.json`'s scripts and CI's steps calling standard tools; the repository's own gate runner and its exit-code protocol are gone (section 6) | Carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the reviewer |
 | 2026-12-01 | Streamlined: protected categories (3) and Rust (11) removed; red-check replaced by the author's stated break; mutation moved to a weekly run that files survivors; trace without the statement hash; no automated word scan; standard tools called directly, wrappers only for our own checks; local checks targeted, CI the record; review text bar | Owner, 2026-12-01: "approved" (the streamlining plan, both tables) |

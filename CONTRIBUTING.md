@@ -3,7 +3,7 @@
 Thank you for your interest. [What SvelteDT does](docs/features.md) and [what it does not do yet](docs/not-yet.md) say
 where the work stands, and [See it running](docs/guides/see-it-running.md) starts the test site. Every change follows
 [the engineering method](docs/engineering/method.md); [the companion](docs/engineering/gates.md) says how each check
-works. This page is the short version.
+works. This page is the short version (PRD-D7).
 
 ## The gate
 
@@ -42,8 +42,10 @@ installs the consumer apps' packages from the npm registry or a warm pnpm store.
   read.
 - `pnpm test`: Vitest with coverage, failing below 95 % of `src/`'s lines (`vitest.config.ts`, PRD-G1), then
   `pnpm run test:async`, which compiles the components with Svelte's `experimental.async`, as an adopter's own compiler
-  options may, and runs `test/async/` and the files its `BOTH` list shares with the default run. A test names the spec
-  statement it proves (`spec/*.md`) in a `// @spec("<id>")` comment above it, so a search for the id finds both.
+  options may, and runs `test/async/` and the files its `BOTH` list shares with the default run. A test written before
+  the spec files were retired carries its statement's id in a `// @spec("<id>")` comment above it: keep that comment
+  when you change the test, because the id is the test's name in the accessibility statement and in the release
+  review. A new test that proves a must names the requirement's id in its title (`"PRD-B6: ..."`).
 - `pnpm run size`: size-limit holds the probes' production builds to `.size-limit.json` (PRD-P3, PRD-P5).
 - `pnpm run consumer`: `scripts/pack.sh` builds and packs the package into `reports/pack/` (publint on the tarball,
   its file list held to `package-files.txt`, `./query`'s file imported in plain Node; after changing what the tarball
@@ -65,12 +67,12 @@ installs the consumer apps' packages from the npm registry or a warm pnpm store.
   leaves `consumer.spec.ts` and the consumer's servers out, so one spec in one engine needs only the site:
   `pnpm site:build && pnpm exec playwright test site/browser/sort.spec.ts --project=chromium`. CI fails instead.
 
-CI (`.github/workflows/ci.yml`) runs the same commands, one browser engine per job and WebKit also on macOS, plus the
-secret scan of the commits and their messages, a check that no workflow names an npm token, actionlint and zizmor,
-and the `budget` job: PRD-P2's time budgets in Chromium (`pnpm run budget`), which hold only on CI's runner, so a
-local run of it informs and proves nothing. Its `gate` check is required on `main`. Mutation testing runs by hand,
-before 1.0.0 and when worthwhile (gates.md G8). Before a pull request, and before each later push that changes code,
-tests, configuration or the site, run `pnpm gate:push`; a text-only change needs `pnpm run static` only. Run the
+CI (`.github/workflows/ci.yml`) runs the same commands (PRD-G3), one browser engine per job and WebKit also on macOS,
+plus the secret scan of the commits and their messages, a check that no workflow names an npm token, actionlint and
+zizmor, and the `budget` job: PRD-P2's time budgets in Chromium (`pnpm run budget`), which hold only on CI's runner,
+so a local run of it informs and proves nothing. Its `gate` check is required on `main`. Mutation testing runs by
+hand, before 1.0.0 and when worthwhile (gates.md G8). Before a pull request, and before each later push that changes
+code, tests, configuration or the site, run `pnpm gate:push`; a text-only change needs `pnpm run static` only. Run the
 whole `pnpm gate` when the change touches the browser specs, the gate or the build.
 
 ## Git hooks and commit headers
@@ -84,11 +86,15 @@ notes come from changesets (below).
 
 ## How a change is made
 
-- **Requirements first.** A behaviour is a numbered statement in a spec before it is code (method section 2).
+- **Requirements first.** A change starts from an issue that names the requirement of [the product
+  requirements](docs/PRD.md) it serves, or the defect it fixes (method section 2). The PRD, the issue and the tests
+  bind. The spec files were retired on 2026-12-17; their statements, [as last
+  held](https://github.com/hniedner/sveltedt/tree/a2edb7ac9d5fe055a0a61e2cd7ed0185c9bcf969/spec), are history and bind
+  nothing.
 - **Test first, from the outside in.** The acceptance test is written at the outermost layer that can prove the
-  statement and is shown failing for the right reason before the code is written; the commit message names the break
+  behaviour and is shown failing for the right reason before the code is written; the commit message names the break
   that turned it red (method section 2, steps 4-6).
-- **One statement, one commit**, holding its tests and its code, so no commit holds a failing test.
+- **One change, one commit**, holding its tests and its code, so no commit holds a failing test.
 - **Coverage and mutation:** at least 95 % of `src/`'s lines covered by the Vitest run; the mutation run's
   survivors are killed by tests (method section 4).
 - **The connection helper's request fixtures.** A change of what the helper sends turns CONN-37 red: rewrite
@@ -102,8 +108,7 @@ notes come from changesets (below).
 ## How a release is made
 
 A release starts when `package.json`'s version has no tag yet: the release pull request sets it from the changesets
-(below; `spec/release.md`, REL-01 to REL-11; PRD-S7, PRD-K3). Below 1.0 a feature or a breaking change bumps the minor,
-anything else the patch.
+(below; PRD-S7, PRD-K3). Below 1.0 a feature or a breaking change bumps the minor, anything else the patch.
 
 **What counts as breaking** (PRD-K3; REL-11): a change that makes one of these says so in its changeset.
 PRD-K3: "Breaking: removing an `exports` path or condition (READ); removing or renaming a prop, callback, snippet,
@@ -118,9 +123,9 @@ the next major."
 changeset: `pnpm changeset`, the bump and the sentences an adopter reads (`.changeset/README.md`). A breaking change
 (the list above) says "Breaking:" and what an application changes; a fixed vulnerability names its `GHSA-` or `CVE-`
 id. The review asks for it; nothing in CI does. The release pull request runs `pnpm changeset version`, which sets
-`package.json`'s version, writes that version's section of `CHANGELOG.md` from the changesets and deletes them; that
-section is the release's notes. When a release needs a lead paragraph, the release pull request adds it as one more
-changeset (`pnpm changeset --empty`, then write the text).
+`package.json`'s version, writes that version's section of `CHANGELOG.md` (PRD-D5) from the changesets and deletes
+them; that section is the release's notes. When a release needs a lead paragraph, the release pull request adds it as
+one more changeset (`pnpm changeset --empty`, then write the text).
 
 **The release pull request's description** holds the release's evidence, which the owner reads before the merge:
 
@@ -184,7 +189,7 @@ pull request that changes how a gallery example or the table looks redoes them: 
 4. On approval the tarball is published to npm with provenance (a prerelease under the dist-tag of its identifier),
    and the draft release gets the tarball and is published.
 5. For a stable version, the Release workflow's `site` job then builds the gallery (`site/dist/gallery`) and its
-   `deploy` job deploys it to https://hniedner.github.io/sveltedt/ (`spec/release.md`, REL-12). A prerelease deploys
+   `deploy` job deploys it to https://hniedner.github.io/sveltedt/ (REL-12). A prerelease deploys
    nothing.
 
 A declined release is **rejected** in the environment, never left waiting, and its draft is deleted

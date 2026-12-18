@@ -362,7 +362,11 @@ jobs:
           test "$(echo "${RESULTS}" | tr ' ' '\n' | grep -cvx success)" = 0
           test -n "${RESULTS}"
 
-  # On a push to main, after gate: tags a release when one is due and starts it (spec/release.md REL-01).
+  # On a push to main, after gate: tags a release when one is due and starts it (REL-01, held by review). It tags
+  # exactly when package.json's version has no tag v<version> yet: it creates the tag on the run's commit and the
+  # draft release with that version's CHANGELOG.md section as its notes, and starts release.yml on the tag. It
+  # releases nothing while main has moved past the run's commit, a release run is open or a draft release exists, and
+  # stops when CHANGELOG.md has no section for the version.
   release:
     needs: [gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
