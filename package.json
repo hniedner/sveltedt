@@ -74,7 +74,7 @@
     "gate": "pnpm run gate:push && pnpm run test:browser",
     "gate:push": "pnpm run static && pnpm run deps && pnpm run site:build && pnpm test && pnpm run size && pnpm run consumer && pnpm run api && test -z \"$(git status --porcelain docs/api)\"",
     "static": "prettier --check . && eslint . && stylelint src/lib/styles.css && eslint -c eslint.css.config.mjs src/lib/styles.css && pnpm run suppressions && tsc -p scripts && svelte-check --tsconfig ./tsconfig.json --config ./svelte.config.js --fail-on-warnings && svelte-check --tsconfig ./test/async/tsconfig.json --fail-on-warnings && jscpd . && node --test scripts/*.test.ts",
-    "suppressions": "! git grep -nE 'svelte-ignore|@ts-(expect-error|nocheck)|jscpd:ignore|prettier-ignore|(istanbul|[cv]8|node:coverage)[[:space:]]+ignore' -- '*.ts' '*.js' '*.mjs' '*.svelte' '*.css' && ! git grep -nIE '^(<{7}|>{7})( |$)' && ! git grep -nE 'zizmor: *ignore\\[[^]]*(unpinned-uses|excessive-permissions|dependabot-cooldown)' -- '*.yml' '*.yaml' && ! git ls-files -ci --exclude-standard | grep .",
+    "suppressions": "sh scripts/suppressions.sh",
     "deps": "jq -r --slurpfile svelte node_modules/svelte/package.json -f scripts/deps.jq package.json",
     "test": "vitest run --coverage && pnpm run test:async",
     "test:async": "vitest run --config vitest.async.config.ts",

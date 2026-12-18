@@ -1048,7 +1048,7 @@ test("IMP-01: every tracked site source file is linted with the exports ban and 
     .filter((f) => /\.(svelte|ts|js|mjs)$/.test(f));
   assert.ok(site.length > 0, "no site source file was found");
   for (const file of site) {
-    if (await real.isPathIgnored(file)) continue;
+    assert.equal(await real.isPathIgnored(file), false, `${file} is ignored`);
     const entry = (await configOf(file)).rules[IMPORTS] as
       [Linter.RuleSeverity, { patterns?: { message?: string }[] }] | undefined;
     const messages = (entry?.[1]?.patterns ?? []).map((p) => p.message ?? "");

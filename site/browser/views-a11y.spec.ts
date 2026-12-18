@@ -15,8 +15,8 @@ import { openPaused } from "./forced.ts";
 const DEFAULT = { viewport: { width: 1280, height: 800 } };
 const NARROW = { viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 };
 
-// What the component renders a pointer can hit: its buttons, links, fields, boxes, separators and grips. The full
-// page's own snippets hold no control, so everything in the root is the component's
+// What a pointer can hit: buttons, links, fields, boxes, separators and grips, the component's and the full page's
+// snippet controls (FULL-13 to FULL-15) alike, so the test holds both to 24 by 24 CSS px
 const TARGETS = 'button, a[href], input, select, [role="separator"], .sdt-grip';
 
 // The dialogs: the text filter's, the categorical filter's and the column chooser

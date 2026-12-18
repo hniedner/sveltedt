@@ -2,8 +2,9 @@
 // on its own page (site/budget-memory.html), held alive, over 10,000 and 100,000 rows of the site's dataset. After
 // each step of a fixed sequence of sorts and filters the heap is read after forced collection until two readings
 // agree; what the source adds per row between the two sizes (the median of five runs at each) must equal what its
-// Int32Arrays hold, and must not grow with the number of query changes. The page's planted faults (one extra kept
-// order, one cached search column) must break it. Run by the `budget` step in Chromium (playwright.budget.config.ts).
+// Int32Arrays hold from step 4 on, and stay within it before (FIRST_FILTERED), and must not grow with the number of
+// query changes. The page's planted faults (one extra kept order, one cached search column) must break it. Run by the
+// `budget` step in Chromium (playwright.budget.config.ts).
 // The figures go to reports/budget/local-memory[-<plant>].json.
 import {
   expect,
@@ -282,7 +283,7 @@ const off = ({ growth, formula }: Figures): number[] =>
 
 // @spec("LOCAL-49")
 test.describe("LOCAL-49, the source adds only its Int32Arrays, however many queries run", () => {
-  test("the growth per row equals the formula at every step and does not drift over the cycles", async ({
+  test("the growth per row equals the formula from step 4, stays within it before, and does not drift over the cycles", async ({
     browser,
   }, testInfo) => {
     const figures = await measure(browser, "");
