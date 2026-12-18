@@ -10,7 +10,7 @@
   // reads every onpage and onsize call from window.__pages and window.__sizes. ?long puts 2000 px above and below the
   // pager and leaves it unmounted until a test sets mounted (PAGE-33, as FOOT-03); ?unmounted only leaves it unmounted
   // (PAGE-03); ?nofocus stops the browser's own focus-on-click, as WebKit on macOS does not give it (A11Y-19);
-  // ?part=size renders PageSize alone in place of the pager, from the same steps (section 8's preamble)
+  // ?part=size renders PageSize alone in place of the pager, from the same steps
   const params = new URLSearchParams(location.search);
   const sizeAlone = params.get("part") === "size";
   if (params.has("nofocus"))

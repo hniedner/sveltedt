@@ -131,7 +131,7 @@ test.describe("FILT-65, Enter in the search field or a text filter's field does 
       await expectNoteSubmits(page);
     });
 
-  // The column chooser's fields, on the columns page (section 12): their Enter is the chooser's, not the form's. With
+  // The column chooser's fields, on the columns page: their Enter is the chooser's, not the form's. With
   // `many` 8 the chooser has the find field (COL-44)
   for (const row of [
     {

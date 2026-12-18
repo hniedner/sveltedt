@@ -43,7 +43,7 @@ const configured = (Array.isArray(input) ? input : [])
       .join("/"),
   )
   .sort();
-// ... and the documentation pages (section 15), one per published document
+// ... and the documentation pages, one per published document
 const tracked = spawnSync(
   "git",
   ["-C", join(import.meta.dirname, ".."), "ls-files", "-z"],

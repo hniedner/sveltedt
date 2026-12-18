@@ -70,8 +70,8 @@ updates:
       npm-security:
         applies-to: security-updates
         patterns: ["*"]
-  # The consumer project has its own manifest and lockfile, which the entry above does not cover
-  #. Same cooldown as the root's npm entry.
+  # The consumer project has its own manifest and lockfile, which the entry above does not cover. Same cooldown as
+  # the root's npm entry.
   - package-ecosystem: npm
     directory: /consumer
     schedule:

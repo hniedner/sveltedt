@@ -1,6 +1,6 @@
 // The consumer project's statements in a real browser (CON-06 to CON-08, CON-10, CON-12, CON-13,
 // CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-58, and the
-// last row of ROWS-04 in spec/table.md), with the servers' answers and the build read without
+// last row of ROWS-04), with the servers' answers and the build read without
 // a browser (CON-02 to CON-05, CON-14, CON-21 to CON-24, CON-32 to CON-35, CON-43), in each
 // engine of playwright.config.ts, from one copy that the packed package is installed into (scripts/consumer.sh):
 // the Tailwind 4 app's production server on 4174 and its development server on 4175, which runs the copy without the

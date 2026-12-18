@@ -274,7 +274,7 @@ const ALIGNS: readonly unknown[] = Object.keys({
   center: true,
   end: true,
 } satisfies Record<NonNullable<DataTableColumn<unknown>["align"]>, true>);
-// A setting given as undefined or null counts as not given (sections 17 and 18 of the spec)
+// A setting given as undefined or null counts as not given (the class hooks and the tokens)
 const given = (value: unknown): boolean =>
   value !== undefined && value !== null;
 

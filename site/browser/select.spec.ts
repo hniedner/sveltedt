@@ -66,7 +66,7 @@ const pageBox = (page: Page) =>
   });
 const rowBox = (page: Page, name: string) =>
   page.getByRole("checkbox", { name: `Select row ${name}`, exact: true });
-// What a box shows: `checked`, and `mixed` for `indeterminate` (section 13: mixed is indeterminate and not checked)
+// What a box shows: `checked`, and `mixed` for `indeterminate` (mixed is indeterminate and not checked)
 const shown = (box: Locator) =>
   box.evaluate((el: HTMLInputElement) => ({
     checked: el.checked,

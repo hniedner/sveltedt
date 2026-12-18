@@ -46,12 +46,12 @@ test.describe("POL-04", () => {
         await expect(
           page.getByRole("table").locator("tbody").getByRole("row"),
         ).toHaveCount(25);
-      // The new page lists the release's features and holds no table (section 10)
+      // The new page lists the release's features and holds no table
       else if (file === "new.html")
         await expect(
           page.getByRole("heading", { level: 1, name: "New in this release" }),
         ).toBeVisible();
-      // The gallery's index holds no table either: its navigation (section 14)
+      // The gallery's index holds no table either: its navigation
       else if (file === "gallery/index.html")
         await expect(
           page.getByRole("navigation", { name: "Examples" }),
@@ -61,7 +61,7 @@ test.describe("POL-04", () => {
         await expect(
           page.getByRole("heading", { level: 1, name: "Local source memory" }),
         ).toBeVisible();
-      // A documentation page holds no table either: the level-1 heading its title names (section 15)
+      // A documentation page holds no table either: the level-1 heading its title names
       else if (file.startsWith("gallery/docs/")) {
         // The title is the served file's own: it builds the heading's name, it is not the state asserted
         const title = await page.title();

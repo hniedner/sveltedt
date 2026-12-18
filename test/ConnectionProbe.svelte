@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The probe of the connection helper's tests (see Conventions, Layer, in spec/connection.md): it calls
+  // The probe of the connection helper's tests (the component layer): it calls
   // createConnection in its script, as an application's component does, so the helper's onMount runs during this
   // component's initialisation; it hands what the helper returns to `onconnect` and renders DataTable with its table
   // props and, once the pager props are given, Pagination with them. With `follow`, an effect writes the query it

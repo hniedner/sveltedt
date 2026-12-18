@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-// spec/local.md's example, run in a plain Node process: no bundler, no Svelte, no test runner
+// The local data source's example, run in a plain Node process: no bundler, no Svelte, no test runner
 const script = (url: string) => `
 import { createLocalQuery } from ${JSON.stringify(url)};
 const rows = Array.from({ length: 25 }, (_, i) => ({ id: 'r' + i }));

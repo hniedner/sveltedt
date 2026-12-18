@@ -272,7 +272,7 @@ jobs:
           path: test-results/
           if-no-files-found: error
 
-  # PRD-P2's and PRD-P4's time budgets (TIME-01, TIME-02; spec/local.md LOCAL-47, LOCAL-48): the specs
+  # PRD-P2's and PRD-P4's time budgets (TIME-01, TIME-02, LOCAL-47, LOCAL-48): the specs
   # under site/browser/budget/ in Playwright's pinned Chromium, in Playwright's image as the browser job, on a runner
   # label pinned to the class the budgets are calibrated on, so a new runner image major comes only with an edit here
   # and its recalibration (docs/engineering/gates.md). The figures of every run go to the job summary and to the

@@ -75,7 +75,7 @@ export function build(
     mkdirSync(dirname(join(pkg, path)), { recursive: true });
     writeFileSync(join(pkg, path), bytes);
   }
-  // The documentation pages are built from the checkout itself, whose git names their files and commit (section 15)
+  // The documentation pages are built from the checkout itself, whose git names their files and commit
   const vite = run(
     join(root, "node_modules", ".bin", "vite"),
     ["build", "--config", "site/vite.config.ts"],

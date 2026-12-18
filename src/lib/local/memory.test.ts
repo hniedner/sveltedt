@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 
-// LOCAL-51 (section 9): between queries the local query function keeps its lists as Int32Arrays and
+// LOCAL-51: between queries the local query function keeps its lists as Int32Arrays and
 // nothing else in array buffers: the ranks of each column sorted so far, the order and, while a filter leaves some
 // rows out, the positions of those that pass. Counted after a full collection in Node's V8, over the steps of
 // LOCAL-49's sequence (memory.spec.ts): the live Int32Arrays and the bytes of array buffers.
