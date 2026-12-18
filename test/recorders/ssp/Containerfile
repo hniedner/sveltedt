@@ -1,32 +1,18 @@
 # The ssp.class.php backend for the recording of test/fixtures/backends/ssp.json (PRD-W11), run by hand only: PHP's
-# built-in server, SQLite over PRD-W3's synthetic rows, DataTables' own ssp.class.php at a pinned commit, and the
-# pinned DataTables client the recorder drives. Nothing of the third-party code is committed; each download is checked
-# against the hash written here. The base image is pinned by digest; test/recorders/record.ts writes the image and the
-# client's pins into the fixture.
+# built-in server, SQLite over PRD-W3's synthetic rows and DataTables' own ssp.class.php at a pinned commit, checked
+# against the hash written here (no third-party code is committed). The base image is pinned by digest;
+# test/recorders/record.ts writes it into the fixture.
 FROM docker.io/library/php:8.4-cli@sha256:97629426f6d3c1ba775118d436d47081b91b2be1e78f5d2beddf379c845ab990
 
 ARG SSP_COMMIT=5e93eba2ebb3bfeb97c9dc01c66741dc5400e873
 ARG SSP_SHA256=0435842ca7d38bc1c6da0f2b009922dcdc803b73801dc384b7db5f341136be10
-ARG DATATABLES=2.3.8
-ARG DATATABLES_SHA512=uhViowhlDlheAuo5a8TrkQqADsjrtGeOyvrigvr4t0+K3MyAWqClORXWAYIcN9VLX6iIX0C8O9gwJNd01hITRg==
-ARG JQUERY=3.7.1
-ARG JQUERY_SHA512=m4avr8yL8kmFN8psrbFFFmB/If14iN5o9nw/NgnnM+kybDJpRsAynV2BsfpTYrTRysYUdADVD7CkUUizgkpLfg==
 
 WORKDIR /srv
 RUN curl -fsSL -o ssp.class.php \
       "https://raw.githubusercontent.com/DataTables/DataTablesSrc/${SSP_COMMIT}/examples/server_side/scripts/ssp.class.php" \
- && echo "${SSP_SHA256}  ssp.class.php" | sha256sum -c - \
- && curl -fsSL -o dt.tgz "https://registry.npmjs.org/datatables.net/-/datatables.net-${DATATABLES}.tgz" \
- && echo "${DATATABLES_SHA512}" | base64 -d | od -An -tx1 | tr -d ' \n' > dt.expected \
- && sha512sum dt.tgz | cut -d' ' -f1 | tr -d '\n' | cmp - dt.expected \
- && curl -fsSL -o jq.tgz "https://registry.npmjs.org/jquery/-/jquery-${JQUERY}.tgz" \
- && echo "${JQUERY_SHA512}" | base64 -d | od -An -tx1 | tr -d ' \n' > jq.expected \
- && sha512sum jq.tgz | cut -d' ' -f1 | tr -d '\n' | cmp - jq.expected \
- && mkdir dt jq && tar -xzf dt.tgz -C dt && tar -xzf jq.tgz -C jq \
- && cp dt/package/js/dataTables.min.js datatables.js && cp jq/package/dist/jquery.min.js jquery.js \
- && rm -rf dt jq dt.tgz jq.tgz dt.expected jq.expected
+ && echo "${SSP_SHA256}  ssp.class.php" | sha256sum -c -
 
-COPY server.php page.html rows.json ./
+COPY server.php rows.json ./
 RUN php -r 'require "server.php";' load
 EXPOSE 8080
 CMD ["php", "-S", "0.0.0.0:8080", "server.php"]

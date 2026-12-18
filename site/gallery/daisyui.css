@@ -13,7 +13,8 @@
 
    Two places the map leaves daisyUI's look, each for a contrast the table must keep:
    - daisyUI draws a field's border in base-content at 20% (1.62:1 on base-100) and its placeholder at 50% (under
-     4.5:1); the table's --sdt-control-border is base-content at 45% (3.31:1 light, 3.69:1 dark), for a border's 3:1,
+     4.5:1); the table's --sdt-control-border is base-content at 52% (4.11:1 light, 4.52:1 dark on the surface), for a
+     border's 3:1 on every row surface too (a details button's, the selected row's the lowest at 3.26:1 light),
      and --sdt-control-muted, the placeholder and the muted marks, at 55% (4.55:1 light, 4.94:1 dark), for 4.5:1.
    - The pager's current page is daisyUI's neutral button, not its primary one: in the dark theme primary-content on
      primary is 4.14:1, under WCAG's 4.5:1 for text, so a primary current page would fail there. Keep it neutral.
@@ -96,7 +97,7 @@
   --sdt-progress: var(--color-primary);
   --sdt-control-border: color-mix(
     in oklab,
-    var(--color-base-content) 45%,
+    var(--color-base-content) 52%,
     var(--color-base-100)
   );
   --sdt-control-muted: color-mix(

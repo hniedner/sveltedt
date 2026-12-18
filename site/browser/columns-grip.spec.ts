@@ -4,8 +4,10 @@
 // applies every `oncolumnstate` unless `?still` is given and records each call; `?nostate` passes no `oncolumnstate`.
 import { expect, test, type Page } from "@playwright/test";
 import {
+  announcements as status,
   beginDrag,
   calls,
+  cancelPointer,
   centreOf,
   columnsButton,
   expectEmitted,
@@ -13,7 +15,8 @@ import {
   gripOf,
   headerOf,
   set,
-  announcements as status,
+  touchDrag,
+  watchPress,
 } from "./columns-page.ts";
 import {
   computed,
@@ -614,25 +617,10 @@ test.describe("COL-17, a drag whose pointer is cancelled or whose column goes en
   }) => {
     await start(page);
     const grip = gripOf(page, "Name");
-    // The id of the pointer that presses, read from the press itself
-    await grip.evaluate((el) => {
-      el.addEventListener("pointerdown", (event) => {
-        (window as unknown as { __pid: number }).__pid = (
-          event as PointerEvent
-        ).pointerId;
-      });
-    });
+    await watchPress(grip);
     const drag = await beginDrag(page, grip);
     await drag.moveTo(await centreOf(headerOf(page, "Date")));
-    const pointerId = await page.evaluate(
-      () => (window as unknown as { __pid?: number }).__pid,
-    );
-    expect(pointerId, "could not check: no pointerdown was seen").toBeDefined();
-    await grip.evaluate((el, id) => {
-      el.dispatchEvent(
-        new PointerEvent("pointercancel", { pointerId: id, bubbles: true }),
-      );
-    }, pointerId);
+    await cancelPointer(page, grip);
     await drag.release();
     await expectNoEmit(page);
   });
@@ -719,25 +707,7 @@ test.describe("COL-19, the grip takes touch drags for itself and a touch drag em
     if (testInfo.project.name !== "chromium") return;
     const from = await centreOf(gripOf(page, "Name"));
     const to = await centreOf(headerOf(page, "Date"));
-    const cdp = await context.newCDPSession(page);
-    const at = (x: number, y: number) => [{ x, y }];
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: at(from.x, from.y),
-    });
-    const steps = Math.max(1, Math.ceil(Math.abs(to.x - from.x) / 10));
-    for (let step = 1; step <= steps; step += 1)
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: at(
-          from.x + ((to.x - from.x) * step) / steps,
-          from.y + ((to.y - from.y) * step) / steps,
-        ),
-      });
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchEnd",
-      touchPoints: [],
-    });
+    await touchDrag(page, context, from, to);
     await expectEmittedOnce(page, {
       hidden: [],
       order: ["code", "date", "name"],

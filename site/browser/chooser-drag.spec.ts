@@ -1,24 +1,21 @@
 // The column chooser's grip ("Column order: the chooser's grip", #895) against
 // site/columns.html, and site/full.html where Name is sticky (FULL-05): the grip in each entry (COL-49), the drop that
 // emits once (COL-50), Escape and the other ends (COL-51), the marks (COL-52), the announcement and focus (COL-53).
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
-  expect,
-  test,
-  type BrowserContext,
-  type Locator,
-  type Page,
-} from "@playwright/test";
-import {
+  announcements as status,
   beginDrag,
   box,
   calls,
+  cancelPointer,
   centreOf,
   chooser,
   columnsButton,
   expectEmitted,
   expectEmittedOnce,
   set,
-  announcements as status,
+  touchDrag,
+  watchPress,
 } from "./columns-page.ts";
 import { computed, contrast, EDGE, headerBackground } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
@@ -74,26 +71,6 @@ const isOpen = (page: Page) =>
   page.evaluate(() =>
     Boolean(document.querySelector(".sdt-dialog:popover-open")),
   );
-// Readies a grip so that `cancel` dispatches `pointercancel` on it for the pointer that pressed it, read from the
-// press itself (as COL-17's rows)
-async function cancelling(grip: Locator) {
-  await grip.evaluate((el) => {
-    el.addEventListener("pointerdown", (event) => {
-      (window as unknown as { __pid: number }).__pid = (
-        event as PointerEvent
-      ).pointerId;
-    });
-  });
-  return () =>
-    grip.evaluate((el) => {
-      el.dispatchEvent(
-        new PointerEvent("pointercancel", {
-          pointerId: (window as unknown as { __pid: number }).__pid,
-          bubbles: true,
-        }),
-      );
-    });
-}
 const expectNoEmit = (page: Page, message?: string) =>
   expectEmitted(page, [], message);
 
@@ -140,10 +117,10 @@ test.describe("COL-51, Escape during a drag of an entry's grip ends it and keeps
   }) => {
     await open(page);
     const grip = gripIn(page, "Name");
-    const cancel = await cancelling(grip);
+    await watchPress(grip);
     const drag = await beginDrag(page, grip);
     await drag.moveTo(await centreOf(entryOf(page, "Date")));
-    await cancel();
+    await cancelPointer(page, grip);
     await drag.release();
     await expectNoEmit(page);
   });
@@ -694,7 +671,7 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     test(`the drag ended by ${by}: no mark`, async ({ page }) => {
       await open(page, "/columns.html?still");
       const grip = gripIn(page, "Name");
-      const cancel = await cancelling(grip);
+      await watchPress(grip);
       const drag = await beginDrag(page, grip);
       await drag.moveTo(await centreOf(entryOf(page, "Date")));
       await expect(
@@ -703,7 +680,7 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
       ).toHaveClass(/sdt-drop-end/);
       if (end === "below") await drag.moveTo(await below(page));
       if (end === "escape") await page.keyboard.press("Escape");
-      if (end === "cancel") await cancel();
+      if (end === "cancel") await cancelPointer(page, grip);
       await drag.release();
       await expect.poll(() => marks(page, LABELS)).toEqual(["", "", ""]);
     });
@@ -785,38 +762,6 @@ test.describe("COL-53, a drop is announced once as a move, and focus is on the d
 // the dialog. The trusted touch goes through the Chrome DevTools Protocol in the bundled Chromium, as COL-19's does
 // @spec("COL-53")
 test.describe("COL-53, the grip takes touch drags for itself, and the chooser scrolls by touch elsewhere", () => {
-  // A trusted touch from `from` to `to` in steps of at most 10 px
-  async function touch(
-    page: Page,
-    context: BrowserContext,
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-  ) {
-    const cdp = await context.newCDPSession(page);
-    const at = (x: number, y: number) => [{ x, y }];
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: at(from.x, from.y),
-    });
-    const steps = Math.max(
-      1,
-      Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 10),
-    );
-    for (let step = 1; step <= steps; step += 1)
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: at(
-          from.x + ((to.x - from.x) * step) / steps,
-          from.y + ((to.y - from.y) * step) / steps,
-        ),
-      });
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchEnd",
-      touchPoints: [],
-    });
-    await cdp.detach();
-  }
-
   test("each grip's touch-action is none; Name's label, its entry and the dialog have auto", async ({
     page,
   }) => {
@@ -835,7 +780,7 @@ test.describe("COL-53, the grip takes touch drags for itself, and the chooser sc
   }, testInfo) => {
     if (testInfo.project.name !== "chromium") return;
     await open(page, "/columns.html?many=30");
-    await touch(
+    await touchDrag(
       page,
       context,
       await centreOf(gripIn(page, "Name")),
@@ -866,7 +811,7 @@ test.describe("COL-53, the grip takes touch drags for itself, and the chooser sc
       from.y,
       "could not check: the swipe would leave the viewport",
     ).toBeGreaterThan(160);
-    await touch(page, context, from, { x: from.x, y: from.y - 150 });
+    await touchDrag(page, context, from, { x: from.x, y: from.y - 150 });
     await expect
       .poll(() => chooser(page).evaluate((dialog) => dialog.scrollTop))
       .toBeGreaterThan(0);

@@ -4,7 +4,7 @@
 // `/ssp` answers DataTables' server-side request with ssp.class.php's SSP::simple over it, as DataTables' own
 // server-side examples do; `/ssp-broken` passes SSP::simple the examples' MySQL connection details instead, and as the
 // image has no MySQL driver for PDO the connection fails and ssp.class.php answers with its error body; every other
-// path is a file of this folder (the page, the pinned client).
+// path is not found (the recorder serves the page and the client itself).
 require __DIR__ . '/ssp.class.php';
 
 $database = __DIR__ . '/people.sqlite';
@@ -44,4 +44,5 @@ if ($path === '/ssp' || $path === '/ssp-broken') {
     echo json_encode(SSP::simple($_GET, $db, 'people', 'id', $columns));
     return true;
 }
-return false;
+http_response_code(404);
+return true;

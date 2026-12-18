@@ -1,13 +1,15 @@
 // The gallery's daisyUI page against the site's own server (GAL-16 and GAL-17), in each
-// engine of playwright.config.ts, in the light and the dark scheme. The stylesheet is read from disk by the test.
-import { join } from "node:path";
+// engine of playwright.config.ts, in the light and the dark scheme. The source tabs' files are read from disk by the
+// test.
+import { basename } from "node:path";
 import { test } from "@playwright/test";
 import {
-  expectStylesheetTab,
+  expectTab,
   lookAxe,
   lookPairs,
   lookPairsChosen,
   lookPolicy,
+  sourceTabs,
 } from "./gallery-look.ts";
 
 const DAISY = "/gallery/daisyui.html";
@@ -29,12 +31,8 @@ test.describe("GAL-16: the daisyUI page meets PRD-A1 in both schemes, with no po
 });
 
 // @spec("GAL-17")
-test("GAL-17: the Stylesheet tab holds exactly the text of daisyui.css", async ({
-  page,
-}) => {
-  await expectStylesheetTab(
-    page,
-    DAISY,
-    join(import.meta.dirname, "..", "gallery", "daisyui.css"),
-  );
+test.describe("GAL-17: each source tab holds exactly its file's text", () => {
+  for (const [label, file] of sourceTabs("daisyui.css", "StaffExample.svelte"))
+    test(`${label}: ${basename(file)}`, ({ page }) =>
+      expectTab(page, DAISY, label, file));
 });

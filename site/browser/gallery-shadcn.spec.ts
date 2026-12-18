@@ -1,13 +1,15 @@
 // The gallery's shadcn-svelte page against the site's own server (GAL-14 and GAL-15), in each
-// engine of playwright.config.ts, in the light and the dark scheme. The stylesheet is read from disk by the test.
-import { join } from "node:path";
+// engine of playwright.config.ts, in the light and the dark scheme. The source tabs' files are read from disk by the
+// test.
+import { basename } from "node:path";
 import { test } from "@playwright/test";
 import {
-  expectStylesheetTab,
+  expectTab,
   lookAxe,
   lookPairs,
   lookPairsChosen,
   lookPolicy,
+  sourceTabs,
 } from "./gallery-look.ts";
 
 const SHADCN = "/gallery/shadcn.html";
@@ -29,12 +31,8 @@ test.describe("GAL-14: the shadcn-svelte page meets PRD-A1 in both schemes, with
 });
 
 // @spec("GAL-15")
-test("GAL-15: the Stylesheet tab holds exactly the text of shadcn.css", async ({
-  page,
-}) => {
-  await expectStylesheetTab(
-    page,
-    SHADCN,
-    join(import.meta.dirname, "..", "gallery", "shadcn.css"),
-  );
+test.describe("GAL-15: each source tab holds exactly its file's text", () => {
+  for (const [label, file] of sourceTabs("shadcn.css", "StaffExample.svelte"))
+    test(`${label}: ${basename(file)}`, ({ page }) =>
+      expectTab(page, SHADCN, label, file));
 });
