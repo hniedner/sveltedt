@@ -21,7 +21,7 @@ and `docs/engineering/gates.md` (how each check works). Where this page and the 
 7. Library first: a one-page evaluation before building anything reusable, and the fetched practice of the leading
    libraries or the standard before any non-trivial decision (section 8).
 8. Public repository: synthetic data only; no secret, private name, host or path; the secret scan runs in CI on
-   every push and pull request, and in the optional hooks at commit (section 9).
+   every pull request and every push to main, and in the optional hooks at commit (section 9).
 9. CI's `gate` check is the record that counts; run `pnpm gate:push` before a pull request; merge commits only;
    nothing merges automatically (section 10).
 10. Report only what a command proved; a change that would reverse an owner decision goes to the owner first
