@@ -16,7 +16,7 @@ interface Item {
 
 const rows: Item[] = [{ id: "r1", name: "Alpha" }];
 
-// A table of the spec's section 11 with the search given unless the test says otherwise
+// A table of the filter statements with the search given unless the test says otherwise
 function props(extra: Partial<DataTableProps<Item>> = {}) {
   const all: DataTableProps<Item> = {
     rows,

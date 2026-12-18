@@ -12,7 +12,7 @@ import { plant, serverBody } from "../../../test/server-html.ts";
 import { wanted } from "../../../test/wanted.svelte.ts";
 import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
 
-// The tests of the local source's query, read and written (spec/local.md, section 7, LOCAL-52 to LOCAL-56), and the two
+// The tests of the local source's query, read and written (LOCAL-52 to LOCAL-56), and the two
 // example rows of LOCAL-35 and LOCAL-37 that name it. Each row first asserts what only the source's own `query` gives
 // (its defaults filled, or the page a write shows), so it is red while `query` is a plain property of the source.
 const R = (n = 25): Row[] =>

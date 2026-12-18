@@ -1,4 +1,4 @@
-// The consumer's address page keeps the connection helper's query in its address (spec/package.md CON-52, its contract check):
+// The consumer's address page keeps the connection helper's query in its address (CON-52, its contract check):
 // `format` writes a query as address parameters and `parse` reads them back, as untrusted text. No page: Playwright's
 // loader runs the consumer's module, which Vitest cannot (its transform reads consumer/tsconfig.json, whose base
 // SvelteKit writes only in the consumer's install). The module is typed by the consumer's own check (CON-09), where

@@ -7,7 +7,7 @@ import HookHost from "../../test/HookHost.svelte";
 import DataTable from "./DataTable.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
-// Section 17 of spec/table.md, part B (the function hooks): r1 and r2, and the columns Name and Code
+// The function class hooks: r1 and r2, and the columns Name and Code
 interface Item {
   id: string;
   name: string;

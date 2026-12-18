@@ -1,4 +1,4 @@
-// The accessible names the component gives its own controls are unique within it (spec/table.md A11Y-44), on
+// The accessible names the component gives its own controls are unique within it (A11Y-44), on
 // site/full.html with every dialog opened in turn. Read per role: a chooser box shares its column's label with the
 // column's sort button (COL-02), and a screen reader's list of controls says the role with the name. The page's
 // Pagination is a component of its own, after the table's root: its names are not the table's and are not read.

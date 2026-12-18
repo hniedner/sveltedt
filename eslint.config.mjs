@@ -331,7 +331,7 @@ const siteExports = {
     "SvelteDT from outside its exports (IMP-01, PRD-W1): the site imports it as a consumer does, from @coding_doc/sveltedt or a subpath its exports field names",
 };
 
-// GATE-14 (spec/gate.md): a browser spec reads the browser's state only through a web-first assertion or expect.poll,
+// GATE-14: a browser spec reads the browser's state only through a web-first assertion or expect.poll,
 // which retry until the browser settles. An await anywhere inside expect(...) or expect.soft(...), or inside the
 // matcher call after it (.toBe(await read()), also after .not, .resolves or .rejects), reads once right after an input
 // and fails when an engine settles late (run 49180725498). An await inside a function there is left alone:
@@ -593,7 +593,7 @@ export default [
       ],
     },
   },
-  // GATE-14 (spec/gate.md): the read ban above for every browser file, budget/ included, with no exception
+  // GATE-14: the read ban above for every browser file, budget/ included, with no exception
   {
     files: ["site/browser/**/*.ts"],
     rules: { "no-restricted-syntax": ["error", ...scriptBans, readBan] },
@@ -616,7 +616,7 @@ export default [
     files: ["**/*.test-d.ts"],
     rules: { "vitest/expect-expect": "off" },
   },
-  // GATE-14 (spec/gate.md): Playwright's own rules (eslint-plugin-playwright) for every browser file, budget/ included.
+  // GATE-14: Playwright's own rules (eslint-plugin-playwright) for every browser file, budget/ included.
   // Only site/browser/: the plugin knows test and expect by name, so it would read Vitest files too. Not enabled:
   // no-conditional-in-test (an engine limit returns early, as a test.skip is refused by no-skipped-test, and
   // data rows branch) and expect-expect (rows assert through helpers; review holds it).

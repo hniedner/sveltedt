@@ -1,8 +1,8 @@
 # What SvelteDT does
 
-What SvelteDT does, part by part, with what proves it and its limits; [the component spec](../spec/table.md) states each
-part sentence by sentence. Below 1.0 a minor release may break; the release notes say when. What it does not do yet
-is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
+What SvelteDT does, part by part, with what proves it and its limits. An id such as FILT-07 names the tests that carry
+it: search the repository for the id to find them. Below 1.0 a minor release may break; the release notes say when.
+What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 
 - the read-only table: rows in the order given, text or snippet cells, a caption and a labelled region; every
   function and snippet it calls for a row or a cell takes one object (`value({ row })`, `getRowId({ row })`, a
@@ -329,7 +329,7 @@ compiled templates do, through that policy. Under `require-trusted-types-for 'sc
 svelte-trusted-html` the test site raises no violation (measured with Svelte 5.60.0 in Chromium, Firefox, WebKit and
 Google Chrome): the tests load a gallery example, sort the list page and open a filter dialog; every other page of the
 site was measured once, after it loaded (PRD-S6). The three consumer apps (measured on 2026-12-14 with SvelteKit 3.4.1 and Svelte 5.57.1) raise no
-violation on every page the tests open (CON-57 of the package spec) either, after a first load and a
+violation on every page the tests open (CON-57) either, after a first load and a
 client-side navigation to another page and back, in the same four engines, with those directives added to the header
 the app sends. They register no service worker, so SvelteKit creates no `sveltekit-trusted-url` policy and the list
 does not need its name (read in SvelteKit's source and in the apps' files, not measured). An app that sets the

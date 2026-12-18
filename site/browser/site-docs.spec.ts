@@ -1,4 +1,4 @@
-// The documentation pages in a browser (spec/site.md, section 15, SITEDOC-03 and SITEDOC-04), in each engine of
+// The documentation pages in a browser (SITEDOC-03 and SITEDOC-04), in each engine of
 // playwright.config.ts.
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoPolicyBreak, open } from "./csp.ts";

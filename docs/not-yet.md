@@ -18,8 +18,8 @@ Planned, in this order:
   tests use the answers of one backend, datatables-backend, not recordings of four.
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
-  written; until the section is, the [connection spec](../spec/connection.md) states the requests the helper sends
-  and the answers it reads.
+  written, and the server guide states [the requests the helper sends and the answers it
+  reads](guides/connect-a-server.md#the-request-and-the-answer).
 - **A header hover outline token** (PRD-T9, a should; [#1325]): PRD-T9 names a colour token for an outline on a header
   cell under the pointer, among those that match DataTables'. The header has no such outline and the stylesheet has no
   such token (`--sdt-selected`, `--sdt-selected-text` and `--sdt-progress`, the others PRD-T9 names, exist), so the

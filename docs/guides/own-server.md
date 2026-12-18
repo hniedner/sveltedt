@@ -38,8 +38,8 @@ the filters and the search, and `unfilteredTotal`, all rows, which the informati
 
 The connection helper sends the same query in DataTables' request: `start` and `length` for the offset and the
 limit, `order[i]` for each sort entry, `columns[i][search][value]` for each column's filter (a categorical one as an
-anchored pattern of the selected values) and `search[value]` for the search. Its [spec](../../spec/connection.md),
-section 1, states each pair.
+anchored pattern of the selected values) and `search[value]` for the search. Its guide states
+[each pair and the answers it takes](connect-a-server.md#the-request-and-the-answer).
 
 ## The page
 

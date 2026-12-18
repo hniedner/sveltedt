@@ -14,7 +14,7 @@
     type Person,
   } from "./dataset.ts";
 
-  // PRD-P4's local reference page (spec/local.md section 8, LOCAL-47, LOCAL-48): the local data source over 10,000 rows
+  // PRD-P4's local reference page (LOCAL-47, LOCAL-48): the local data source over 10,000 rows
   // of the site's dataset (`?rows=100000`: 100,000), all 16 fields as columns, pages of 1000 rows, Name sortable,
   // Department filtered by its 8 values, and the pager. A test presses Next page or Previous page, Name, or a
   // Department option.

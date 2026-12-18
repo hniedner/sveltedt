@@ -1,4 +1,4 @@
-// What A11Y-11's rows (spec/table.md) read in Chromium's forced-colours emulation: the shots, and the checks that each
+// What A11Y-11's rows read in Chromium's forced-colours emulation: the shots, and the checks that each
 // run also on a planted break of the same element, which they must fail (the statement's canary rule). The same
 // checks as windows/contrast.ts, which runs them under a real Windows contrast theme: the checks themselves are
 // written once, in forced-checks.ts, and this file gives them Chromium's `expect` and the comparison of two shots,

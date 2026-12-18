@@ -1,4 +1,4 @@
-// The highlighted exchange (spec/site.md, section 14; GAL-28): the staff page's "Request" and "Response" as JSON,
+// The highlighted exchange (GAL-28): the staff page's "Request" and "Response" as JSON,
 // split in the browser into tokens of the shape Tabs.svelte renders, `[text, class?]`, joined their text. JSON from
 // `JSON.stringify` needs no grammar: a string followed by a colon is a key, then strings, numbers (with true, false
 // and null), and the punctuation between; white space has no class.

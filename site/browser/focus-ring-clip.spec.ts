@@ -1,4 +1,4 @@
-// THEME-71 (spec/table.md section 18): THEME-70's ring is painted whole. For each row of the statement's table the test
+// THEME-71: THEME-70's ring is painted whole. For each row of the statement's table the test
 // takes a screenshot of a clip around the element focused and one of the same clip blurred, decodes both, and reads the
 // one-pixel line through the middle of the ring on each of the four sides (corners left out): a side is painted when at
 // least 90 % of its pixels differ by more than 2 levels in some channel. A side outside the viewport is "could not

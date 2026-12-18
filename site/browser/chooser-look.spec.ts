@@ -1,5 +1,5 @@
 // COL-40: the open column chooser lies under "Columns" with its inline-end edge at the button's and has the filter
-// dialog's look; COL-42: how its entries are laid out (spec/table.md section 12), against site/columns.html. "Widths
+// dialog's look; COL-42: how its entries are laid out, against site/columns.html. "Widths
 // given" sets `columnState.widths` `{}`.
 import { expect, test, type Page } from "@playwright/test";
 import {

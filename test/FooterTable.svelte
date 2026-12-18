@@ -1,7 +1,8 @@
 <script lang="ts">
-  // Section 20's fixture: the columns Name, Code and Date over r1 and r2, with the footers a test gives as plain data
-  // (so the same props also go through the server renderer) and the footer snippets declared in markup, as a consumer
-  // writes them. `footers` is each column's `footer`, as given (a test passes what a plain JavaScript caller might);
+  // The footer statements' fixture: the columns Name, Code and Date over r1 and r2, with the footers a test gives as
+  // plain data (so the same props also go through the server renderer) and the footer snippets declared in markup, as
+  // a consumer writes them. `footers` is each column's `footer`, as given (a test passes what a plain JavaScript
+  // caller might);
   // `snippets` lists the columns whose footer is the snippet `total`, which renders <strong>2 codes</strong>; `identity`
   // adds to it the id of the given column it got, or "another column" for an object not given; `extra` adds props to a column (class, align, headerClass);
   // `withBox` adds `selection` (the box column), `withDetails` adds `detail` (the details column); every other prop

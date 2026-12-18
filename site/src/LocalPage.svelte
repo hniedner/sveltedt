@@ -9,7 +9,7 @@
   import { createLocalSource } from "@coding_doc/sveltedt/local";
   import { items, type Item } from "./items.ts";
 
-  // The local data source over the page's items (spec/site.md, section 11): it sorts, filters, searches and pages them
+  // The local data source over the page's items: it sorts, filters, searches and pages them
   // in the browser, with the same table and pager props as the connection helper and no request
   const amount = (row: Item): string => row.amount.toFixed(2);
   const columns: DataTableColumn<Item>[] = [

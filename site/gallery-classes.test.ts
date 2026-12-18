@@ -1,5 +1,5 @@
 // @vitest-environment node
-// The styling examples name only the public classes (spec/site.md, GAL-10): every `sdt-` class of their stylesheets'
+// The styling examples name only the public classes (GAL-10): every `sdt-` class of their stylesheets'
 // selectors, and of the class strings of the Tailwind 4 example's components, is one of the seven of the styling
 // guide's "Classes"
 import { readFileSync } from "node:fs";

@@ -1,4 +1,4 @@
-// The second fixed list of the full page (spec/site.md section 6): 30 rows r1 to r30, sorted by no column. Name holds
+// The second fixed list of the full page: 30 rows r1 to r30, sorted by no column. Name holds
 // 10 values three times each, r1 and r2 the smallest ("Ash"); Code one of five values; Date a day of April 2026, each
 // once; r2's Code cell shows four more lines under its code (`lines`), five lines in all
 export interface FullRow {

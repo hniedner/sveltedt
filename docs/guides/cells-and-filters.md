@@ -111,8 +111,7 @@ props from the [connection helper](connect-a-server.md) or [your own server](own
 named in its script, so the column takes it as `cell: orderLink`. The table calls it with one argument,
 `{ row, column }`; type it in the snippet's header, `{ row }: { readonly row: Sale }`, and the column list's type,
 `DataTableColumn<Sale>[]`, checks that the snippet takes the rows the table shows. A column has `value`, `cell` or
-both; the cell shows the snippet when there is one, else `value`'s text (RND-02 and RND-08 of
-[the table's spec](../../spec/table.md)). What a sort, a filter and the search read is the data source's business:
+both; the cell shows the snippet when there is one, else `value`'s text (RND-02 and RND-08). What a sort, a filter and the search read is the data source's business:
 here the local source's column map.
 
 **Sort and search by the value, not the shown text.** The cell shows "$875.00" for the number 875. The local source's

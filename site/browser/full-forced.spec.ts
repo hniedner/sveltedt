@@ -1,4 +1,4 @@
-// A11Y-11 (spec/table.md, PRD-A8) in Chromium's forced-colours emulation, on the full page (spec/site.md FULL-01, and
+// A11Y-11 (PRD-A8) in Chromium's forced-colours emulation, on the full page (FULL-01, and
 // FULL-07 for its loading and stopped states) and, for the region, on A11Y-07's 30-column table: focus indicators, box
 // states, sort marks, a column separator, the progress indicator, "Still loading", "Cancel" and "Try again" stay
 // visible. Each row's check also runs on a planted break of the same element, which it must fail (forced.ts).

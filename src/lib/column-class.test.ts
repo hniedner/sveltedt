@@ -4,7 +4,7 @@ import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
-// Section 17 of spec/table.md: r1 and r2, and the columns Name and Code
+// The class-hook statements: r1 and r2, and the columns Name and Code
 interface Item {
   id: string;
   name: string;
@@ -98,7 +98,7 @@ describe("THEME-27", () => {
 });
 
 // THEME-26's alignment is its real-browser test; this test reads only the alignment classes, so the markup's mutants
-// can be killed (the Queries convention of spec/table.md)
+// can be killed (the Queries convention)
 const ALIGNS = ["sdt-center", "sdt-end"];
 const aligned = (classes: string[]): string[] =>
   classes.filter((name) => ALIGNS.includes(name));

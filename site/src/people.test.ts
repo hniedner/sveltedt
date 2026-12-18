@@ -6,7 +6,7 @@ import { syntheticRows, type Person } from "./dataset.ts";
 import { answerPeople, type PeopleRow } from "./people.ts";
 import { LAST, OFFICES, POSITIONS } from "./staff.ts";
 
-// The people handler's tests (spec/site.md, section 7, API-06 to API-09). The 50,000 rows are built once for the file;
+// The people handler's tests (API-06 to API-09). The 50,000 rows are built once for the file;
 // the request is P of test/people-request.ts, written out because the helper's request builder is not exported.
 let rows: readonly Person[];
 beforeAll(() => {

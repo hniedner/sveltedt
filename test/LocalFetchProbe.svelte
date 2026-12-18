@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The probe of LOCAL-43 (spec/local.md): rows that arrive later, in the pattern of docs/guides/local-rows.md. The rows
+  // The probe of LOCAL-43: rows that arrive later, in the pattern of docs/guides/local-rows.md. The rows
   // start as an empty list; until the test's `load` settles the page passes `DataTable` the `status` `'loading'` and
   // shows no pager, then the source's own status and pager once the rows are there, or `'failed'` when `load` rejects.
   import { onMount, untrack } from "svelte";

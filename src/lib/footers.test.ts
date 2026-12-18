@@ -7,7 +7,7 @@ import FooterTable from "../../test/FooterTable.svelte";
 import { plant, serverBody } from "../../test/server-html.ts";
 import type { DataTableStatus } from "./types.ts";
 
-// Section 20 of spec/table.md: the columns Name, Code and Date over r1 and r2. The fixture test/FooterTable.svelte takes
+// The footer statements: the columns Name, Code and Date over r1 and r2. The fixture test/FooterTable.svelte takes
 // each column's footer as plain data (so the server renderer gets the same props) and declares the footer snippet in
 // markup. `·` of the spec's tables is an empty cell, written "" here.
 type Props = Record<string, unknown>;
@@ -406,7 +406,7 @@ describe("FTR-08", () => {
 });
 
 // No marker: FILT-30 is tested in filter-controls.test.ts; its words ("whatever the table is shown or not") reach the
-// footer fault, so the build adds this row to that test (spec/table.md section 20, "Covered by earlier statements")
+// footer fault, so the build adds this row to that test ("Covered by earlier statements")
 describe("FILT-30, with a footerInvalid input", () => {
   it("shows 'Reset table' beside the alert with Code sortable and onreset given", () => {
     mount({
@@ -424,7 +424,7 @@ describe("FILT-30, with a footerInvalid input", () => {
 });
 
 // No marker: RND-13 is tested in DataTable.test.ts; its words ("in every state") reach the footers, so the build adds
-// this row to that test (spec/table.md section 20)
+// this row to that test
 describe("RND-13, with a footerInvalid input and footers given", () => {
   it.each<[DataTableStatus, boolean]>([
     ["ready", false],

@@ -1,5 +1,5 @@
-// The full page's Tab order with every feature on (spec/table.md A11Y-54) and what its controls show on hover or focus
-// (A11Y-55), on site/full.html at three rows a page (spec/site.md FULL-01, FULL-04, FULL-07).
+// The full page's Tab order with every feature on (A11Y-54) and what its controls show on hover or focus
+// (A11Y-55), on site/full.html at three rows a page (FULL-01, FULL-04, FULL-07).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";

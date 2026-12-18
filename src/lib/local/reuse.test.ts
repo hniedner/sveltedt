@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 
-// The examples of spec/local.md part 6: rows a { v: 2, w: 'x' }, b { v: 1, w: 'y' }, c { v: 3, w: 'x' }; the map
+// The examples part 6: rows a { v: 2, w: 'x' }, b { v: 1, w: 'y' }, c { v: 3, w: 'x' }; the map
 // { v: { sortValue: Sv, filterValue: Fv }, w: { sortValue: Sw, filterValue: Fw } }, each function returning the row's
 // v or w (Fv as text) and counting its calls; the locale 'en'; limit 2 unless a query gives it.
 type Row = { id: string; v?: unknown; w?: unknown };

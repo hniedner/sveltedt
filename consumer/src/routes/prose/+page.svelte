@@ -1,5 +1,5 @@
 <script lang="ts">
-  // CON-58 of spec/package.md (PRD-D9 on the Tailwind 4 host): the table three times: as it stands, inside the
+  // CON-58 (PRD-D9 on the Tailwind 4 host): the table three times: as it stands, inside the
   // typography plugin's `prose` wrapper, and inside a `not-prose` block within it; the application's own unlayered
   // `th` rule is in the style block below
   import "./prose.css";

@@ -1,4 +1,4 @@
-// The checks every styling example of the gallery shares (spec/site.md, section 14: GAL-08, GAL-12, GAL-14, GAL-16 and
+// The checks every styling example of the gallery shares (GAL-08, GAL-12, GAL-14, GAL-16 and
 // GAL-18, the stylesheet tabs GAL-09, GAL-13, GAL-15, GAL-17 and GAL-19): axe, the styling guide's token pairs against
 // their ratios, the body cells in the scheme's lightness and the policy, in the light and the dark scheme; and a tab
 // that holds a file's exact text.
@@ -10,7 +10,7 @@ import { expectNoPolicyBreak, open } from "./csp.ts";
 import { axeNone } from "./reads.ts";
 
 // The styling guide's token-pair table (docs/styling.md, "Token pairs"; kept in step with it by hand): the row's
-// role, foreground, background ("page": what the table stands on, spec/site.md section 14), ratio
+// role, foreground, background ("page": what the table stands on), ratio
 const PAIRS: [string, string, string, number][] = [
   ["body text", "--sdt-text", "--sdt-surface", 4.5],
   ["body text on the stripe", "--sdt-text", "--sdt-stripe", 4.5],
@@ -103,6 +103,15 @@ const colours = (page: Page) =>
       read.page = background(under);
       const cell = document.querySelector("tbody td");
       read.cell = cell === null ? "" : background(cell);
+      // What the header row's marks stand on: the first opaque background from the first header cell up, a surface an
+      // example paints on its header row included
+      let header = document.querySelector("thead th");
+      if (header === null) throw new Error("could not check: no header cell");
+      while (header !== null && !background(header).endsWith(", 1)"))
+        header = header.parentElement;
+      if (header === null)
+        throw new Error("could not check: nothing paints under the header");
+      read.header = background(header);
       const current = document.querySelector(
         'nav.sdt-pager button[aria-current="page"]',
       );
@@ -175,6 +184,14 @@ async function expectPairs(
   const low = [
     ...PAIRS,
     ["the pager's current page", "current", "currentBackground", 4.5] as const,
+    // The muted marks where they are drawn: on the header row's own surface where an example paints one (the guide's
+    // pairs name the page and the surface)
+    [
+      "a sort mark at rest on the header row",
+      "--sdt-control-muted",
+      "header",
+      3,
+    ] as const,
   ]
     .map(([role, one, two, ratio]) => ({
       pair: `${role}: ${one} on ${two}`,

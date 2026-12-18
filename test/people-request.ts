@@ -1,4 +1,4 @@
-// P of spec/site.md, section 7 ("The people route"): the request the connection helper builds for the six people
+// P ("The people route"): the request the connection helper builds for the six people
 // columns, each mapped as `{ data, name, id }` with its column's name, the query `{ limit: 10 }` and draw 1, as the
 // pairs it sends. The helper's request builder is not in the package's exports (only `createConnection` is), so P is
 // written out as `buildRequest` and `toParams` of src/lib/connection/request.ts produce it: draw, start, length,

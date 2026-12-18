@@ -1,4 +1,4 @@
-// The column widths' statements that need an engine (spec/table.md: COL-21, COL-22's right-to-left row, COL-33, COL-35's
+// The column widths' statements that need an engine (COL-21, COL-22's right-to-left row, COL-33, COL-35's
 // key row and COL-36's `columnWidth`) against site/columns.html?widths: the page whose region is 600 px wide, whose
 // first column has no left padding (COL-27's padding would add 320 px to Name) and whose row 1 holds the one word
 // "Supercalifragilisticexpialidocious" in Name. `?still` applies no emitted state. The separator is found by its role

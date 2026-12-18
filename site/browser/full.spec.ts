@@ -1,5 +1,5 @@
 // The full page's views by URL parameter, its rows, its sticky Name column, its states, its direction, its spacing
-// view, its policy and its sticky header (spec/site.md section 6: FULL-03 to FULL-09, FULL-16), on site/full.html:
+// view, its policy and its sticky header (FULL-03 to FULL-09, FULL-16), on site/full.html:
 // the second fixed list (site/src/full-list.ts) with every feature on, a box and a details column before Name.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { computed } from "./colours.ts";

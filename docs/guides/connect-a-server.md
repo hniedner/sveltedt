@@ -140,6 +140,62 @@ else `null`; an HTTP error arrives as what your `send` throws, so give that erro
 throws a plain `Error` that names the status). What each change asks of the server, answers that arrive out of order,
 and "Cancel" and "Try again" are in [Answer the table from your own server](own-server.md).
 
+## The request and the answer
+
+This section states every pair the helper sends and every answer it accepts, so a backend can be written or checked
+against it. `test/fixtures/connection-requests.json` holds the requests it sends for a set of table states, in each
+form, and its tests check them.
+
+**The request.** Each request holds `draw`, `start`, `length`, `search[value]` and `search[regex]`; for every entry `i`
+of the column map, the hidden columns' entries included and in the map's order, `columns[i][data]`,
+`columns[i][name]` (`""` when the entry has none), `columns[i][searchable]`, `columns[i][orderable]` (both `true`
+unless the entry says `false`), `columns[i][search][value]` and `columns[i][search][regex]`; and for every sort entry
+`i`, the lead first, `order[i][column]`, `order[i][dir]` and `order[i][name]`. Each key appears once.
+
+- `draw` is 1 in the first request and one more in each later one.
+- `start` is the query's offset and `length` its limit.
+- `order[i][column]` is the index of the map entry that serves the sorted column (the first entry whose `id` is the
+  column's id), `order[i][dir]` is `asc` or `desc`, and `order[i][name]` is that entry's `name`. No sort sends no
+  `order` key.
+- A text filter sends its text as the user applied it, with `regex=false`. A categorical filter with options selected
+  sends `^(v1|v2|…)$`, the selected values in the order of `selected`, each of `/ . * + ? | ( ) [ ] { } \ $ ^ -`
+  escaped by a backslash, with `regex=true`. A column with nothing applied sends `""` and `false`.
+- The global search sends its text in `search[value]`, with `search[regex]=false`.
+
+`form` chooses how `send` receives it. `'bracketed'` (the default) gives a `URLSearchParams` with the keys above,
+booleans as `true` and `false` and numbers as their digits. `'dotted'` gives the same values under keys that keep the
+list indexes in brackets and join the rest with a dot (`columns[0].search.value`, `order[0].column`), the form
+spring-data-jpa-datatables reads, since Spring MVC cannot bind the bracketed one. `'json'` gives the plain object a
+DataTables 2.x or 3.x client builds, without its `fixed` and `groups` keys, with numbers and booleans as such; your
+`send` stringifies it and sets its own content type.
+
+**The answer.** `send` resolves with the parsed body. The helper takes it when it is an object with:
+
+- `data`, a list: the rows of the page, passed to the table as they are;
+- `recordsFiltered` and `recordsTotal`, each a whole number from 0 up to `Number.MAX_SAFE_INTEGER`, or its digits as
+  text (`'57'`): the pager's `total` and `unfilteredTotal`;
+- `draw`, when present, the number sent or its digits as text;
+- no `error` that is true as a JavaScript condition (`""`, `null`, `false` and `0` are no error).
+
+Other fields are ignored. Any other answer is a failure; so is an answer whose `error` is true, whatever its counts
+and rows hold, and a `send` that rejects or throws: the table shows its failed state with "Try again", its rows stay
+as they were, and `onerror` is called once. For an answer the error names the first check that failed and holds no
+value from the answer but `code` (the answer's `errorCode` when that is a string, else `null`); for a rejection it is
+the rejection itself. No text from the answer is shown.
+
+A query on a column id that no map entry serves, in the sort or the filters, sends nothing: the query stays as it was
+and `onerror` is called once with an error that names the id.
+
+**Answers in time.** A new request aborts the `signal` of the one still running, and so do "Cancel" and unmounting the
+component; the answer or rejection of an aborted or superseded request changes nothing and calls no `onerror`. While a
+request runs, the table is busy and keeps the rows on screen, or shows its loading state when it has none yet. `pager`
+is `undefined` until the first answer is mapped. `reload()` and "Try again" send the current query again with the
+next `draw`.
+
+When a request fails, the table is in its failed state before `onerror` is called, so a call from `onerror`, such as
+`reload()`, takes effect. Bound a retry from `onerror`: a refused query is refused again until it changes, and a
+`send` that throws at once, retried from `onerror`, repeats until the stack overflows.
+
 ## The first page from the server
 
 With server rendering, the server can load the first page, so its HTML already shows rows and the browser sends no
@@ -231,25 +287,25 @@ export async function firstAnswer(
     return fail("the orders route's answer is not an object");
   const { data, recordsTotal, recordsFiltered, error, errorCode } =
     body as Record<string, unknown>;
-  // An answer that reports an error is the backend's own failure: the page shows it, with "Try again"
-  if (error)
+  // An answer that reports an error is the backend's own failure: the page shows it, with "Try again"; its rows and
+  // counts are not read, so none of what the backend put there reaches the page
+  if (error) {
     console.error("The first page is an error answer of the orders route.");
+    return {
+      data: [],
+      error: true,
+      errorCode: typeof errorCode === "string" ? errorCode : undefined,
+    };
+  }
   // One that is no page (a list of rows and two counts) is malformed: the browser asks for the first page itself
-  else if (
+  if (
     !Array.isArray(data) ||
     !isCount(recordsTotal) ||
     !isCount(recordsFiltered)
   )
     return fail("the orders route's answer is not a page of rows");
-  // What a load returns is written into the page's HTML: only the fields the helper reads, whether the answer
-  // reports an error and its code, never the backend's text
-  return {
-    data,
-    recordsTotal,
-    recordsFiltered,
-    error: Boolean(error),
-    errorCode: typeof errorCode === "string" ? errorCode : undefined,
-  };
+  // What a load returns is written into the page's HTML: only the fields the helper reads, never the backend's text
+  return { data, recordsTotal, recordsFiltered, error: false };
 }
 
 // A count as the helper reads one: a whole number, 0 or more, or its digits as text

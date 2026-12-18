@@ -10,8 +10,8 @@ import type {
   DataTableSelection,
 } from "./types.ts";
 
-// Section 15's examples: r1 Beta and r2 alpha, in that order; buttons named "Details for " and the row's name, a
-// `detail` snippet, `onexpand` passed. Name, Code and Date are the three given columns
+// The child-row statements' examples: r1 Beta and r2 alpha, in that order; buttons named "Details for " and the row's
+// name, a `detail` snippet, `onexpand` passed. Name, Code and Date are the three given columns
 interface Item {
   id: string;
   name: string;

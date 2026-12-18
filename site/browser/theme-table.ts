@@ -1,4 +1,4 @@
-// THEME-10's literal table (spec/table.md section 6) and its measure, shared by every host: the none and Bootstrap 5.3
+// THEME-10's literal table and its measure, shared by every host: the none and Bootstrap 5.3
 // pages of the test site (host.spec.ts) and the consumer's Tailwind 4 and Bootstrap apps (consumer.spec.ts, CON-12 and
 // CON-40); and THEME-11's measure of the cell padding, shared by host.spec.ts and CON-41.
 import { expect, type Page } from "@playwright/test";

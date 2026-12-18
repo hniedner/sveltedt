@@ -1,4 +1,4 @@
-// The statements of the wide table's keyboard and focus that need an engine (spec/table.md: A11Y-12, I18N-03), against
+// The statements of the wide table's keyboard and focus that need an engine (A11Y-12, I18N-03), against
 // site/table.html: its tables overflow only because every column is at least 120 px wide (site/src/table.css).
 // MEASURED when A11Y-08 was built, not a proof on the current head: with the effect's attribute writes deleted by hand,
 // A11Y-12's five rows in three engines gave Chromium failing row 5 (a cell link), WebKit failing rows 2-5, and Firefox

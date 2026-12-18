@@ -10,7 +10,7 @@ import { plant, serverBody } from "../../test/server-html.ts";
 import DataTable from "./DataTable.svelte";
 import type { DataTableProps, DataTableStatus } from "./types.ts";
 
-// The spec's frames and waits for them (section 19) are fake here: Vitest's fake timers also fake requestAnimationFrame
+// A large page's frames and the waits for them are fake here: Vitest's fake timers also fake requestAnimationFrame
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 // Props change and clicks go through flushSync, never Testing Library's `rerender` and `fireEvent`, which await Svelte's

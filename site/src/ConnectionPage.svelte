@@ -15,7 +15,7 @@
       sortable: ["asc", "desc"],
     },
   ];
-  // The page's transport (spec/site.md, section 8): the request goes to the site's route in the bracketed form and the
+  // The page's transport: the request goes to the site's route in the bracketed form and the
   // parsed body comes back. It rejects on a non-2xx answer, a network failure or a body that is not JSON; a rejection
   // shows the table's failed state and reaches `onerror`, which this page logs to the console.
   // With ?fail the first call rejects before sending anything, so "Try again" can be seen recovering (CPAGE-06)

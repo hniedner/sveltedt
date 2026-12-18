@@ -286,7 +286,7 @@ The data table. Its props are {@link DataTableProps}.
     box.checked = allSelected;
     box.indeterminate = mixed;
   }
-  // The sticky columns' ids, in their given order (section 14): they come first and do not move (STK-07).
+  // The sticky columns' ids, in their given order: they come first and do not move (STK-07).
   // Read only while the input is valid: in the ordering below and by a grip, which shows only then
   const pinned = $derived(
     columns.filter((column) => column.sticky === true).map(({ id }) => id),
@@ -322,7 +322,7 @@ The data table. Its props are {@link DataTableProps}.
   // The number of the box and details columns given
   const controls = $derived((selection ? 1 : 0) + (detail ? 1 : 0));
   // The number of the shown sticky columns, which come first; the box and details columns stick before them whenever
-  // one does (section 14). The leading cells of each header, body and footer row are the sticky ones. None with a
+  // one does. The leading cells of each header, body and footer row are the sticky ones. None with a
   // fault, where the columns may be no list and no table is drawn
   const shownPinned = $derived(
     fault === null

@@ -1,4 +1,4 @@
-// The real-browser statements of the sticky columns (spec/table.md section 14: STK-03, STK-05, STK-06, STK-07, STK-13,
+// The real-browser statements of the sticky columns (STK-03, STK-05, STK-06, STK-07, STK-13,
 // STK-17, STK-18, STK-19), against site/sticky.html (the page's parameters are listed at the top of
 // site/src/StickyPage.svelte): 200 rows, the columns Name, Code and Date, 30 columns with `cols=30`, Name and Code
 // `sticky` with `stickyCols=name,code`, the document scrolling, the viewport 1280 by 800 CSS px. The statements of the

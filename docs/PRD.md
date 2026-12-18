@@ -31,7 +31,7 @@
   consequences of PRD-B20: in PRD-B20 the column map's optional `searchable`, `orderable` and column id, the JSON
   body's shape, the page after a sort, filter, search or page-size change, what "Reset table" restores, the `error`
   and `draw` failures and `onerror`'s `error_code`. Two of them are no product choice: "Reset table" keeps the page
-  size because it exists only for sort and filters (RND-12, FILT-30 of `spec/table.md`) and the page size is
+  size because it exists only for sort and filters (RND-12, FILT-30) and the page size is
   neither; `error_code` is passed on as the server sent it, adding nothing (the alignment the owner ordered on
   2026-11-20). Both were reported to the owner, whose they are to reverse.
   Amended by the owner on 2026-11-20 ("yes for 1.0 on the empty row filter"): PRD-B7's option for "no value"; as its
@@ -170,7 +170,13 @@
   Amended by the owner on 2026-12-17 ("Drop branded, keep macOS (Recommended)": "Remove the branded-Chrome job; keep
   WebKit on macOS as the Safari proxy. PRD-E1 amended with your words."): PRD-E1's CI no longer runs the browser specs
   in the branded Chrome channel; Playwright's Chromium stands for Chrome and Edge.
-  Order: PRD (approved) -> spec -> plan -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
+  Amended by the owner on 2026-12-17 ("run this by the advisor with your rationale - I will apporve your consensus -
+  always consider unforeseen negative consequences - but at the end of the day - the spec will not help adoption (or
+  is this wrong) - the impplemented code/features does/do."): the spec files are retired, kept at commit 2d664e77;
+  release criteria 1 and 2, section 10, PRD-D7, R3, R4 and R14 and the lines that named a spec file no longer rely on
+  them, and a test written since names its requirement's id; PRD-G3 no longer names the commit-header check, retired
+  with commitlint (#1647).
+  Order: PRD (approved) -> issue -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
 - **Priority (owner, binding):** quality over speed: architecture and engineering quality, accessibility,
@@ -370,7 +376,7 @@ criteria after the badges (section 5.2).
 A separate pager: offset-based, at most seven numbered places, page sizes from the consumer. Its rows-per-page select is
 also a part of its own, apart from the page buttons; the docs and the test site place it at the start of the line above
 the table, where DataTables' zero-configuration example shows its length menu (seen 2026-12-05), and the pager's own
-line then holds the information and the page buttons (PRD-T17). The spec names the part. For totals 0, 1, limit,
+line then holds the information and the page buttons (PRD-T17). For totals 0, 1, limit,
 limit + 1 and 2^53 - 1 it shows no NaN and never "Page 0"; a total or offset that is not a safe non-negative integer
 renders an alert instead.
 
@@ -533,12 +539,12 @@ global search (PRD-B25) matches a row by the same smart search over the search t
 is the exact reverse of ascending, ties within one column included, and empty values sort first ascending. Four
 differences, each listed with its reason in the departure list of PRD-D8 (`docs/departures.md`): (1) text in every
 column is compared by a collator for an explicitly given locale that orders digit groups by value and ignores case,
-width and kana differences (the exact list, compatibility forms such as ligatures included, in B21's spec) (DataTables
+width and kana differences (as the collator for that locale defines them) (DataTables
 uses a collator only for columns holding non-ASCII text, with the browser's locale, `numeric: true` and
 `ignorePunctuation: true`, and plain lowercased order otherwise; READ, DataTables 3.1.5), so ASCII text also orders by
 digit groups while spaces, punctuation and accents still count ("item2" before "item10", where DataTables puts "item10"
 first; "a b" before "ab", where DataTables' non-ASCII rule ties them; "e" before "é"), and values differing in case,
-width or kana (the full list in B21's spec) tie in that locale ("Apple" and "apple"; "１０" and "10"; in Turkish "IŞIK"
+width or kana tie in that locale ("Apple" and "apple"; "１０" and "10"; in Turkish "IŞIK"
 and "ışık", while "Istanbul" and "istanbul" differ, because a capital I pairs with the dotless ı), all MEASURED
 2026-11-18, and server and browser order alike where their ICU data agree (INFERRED); (2) nothing is detected from
 strings: a column without a declared type is compared by each value's own type (numbers and bigints by value, dates by
@@ -548,7 +554,7 @@ declared type or a sort value; (3) search treats the dotted and the dotless i al
 "IŞIK" and "DIYARBAKIR" finds "Diyarbakır" (MEASURED 2026-11-18 on the probe's search); (4) newlines and the Unicode
 line and paragraph separators become spaces in search text (in DataTables 3.1.5 a row holding U+2029 never matches,
 MEASURED 2026-11-17). The exact rules (the types, the order between values of different types, ties across several sort
-columns, empty values in search) are stated in B21's spec; the source keeps the order of its sorted and filtered rows
+columns, empty values in search) are held by B21's tests; the source keeps the order of its sorted and filtered rows
 (positions, not rows; PRD-P4's memory sentence) between page changes and recomputes what depends on a changed input (a
 change of the rows: all of it; of the sort: the order, the ranks of a newly sorted column, and the positions; of the
 filters: the positions) (this is the local data source's own cache, not a response cache of the component).
@@ -927,7 +933,7 @@ names MP as not yet done for that reader. Rule 4.0 applies to every row.
 *320 view* is 320 x 256 CSS px at factor 4 (400 % of a 1280 x 1024 window, the size WCAG's reflow criterion names).
 *Spacing view:* a URL parameter makes the site link a same-origin stylesheet with the WCAG text-spacing values (allowed
 by `style-src 'self'`), so the policy listener stays on and no policy bypass is used. The spacing stylesheet sets the
-values with `!important` (as the WCAG text-spacing bookmarklet does, INFERRED; fetched before the spec states it), and
+values with `!important` (as the WCAG text-spacing bookmarklet does, INFERRED; fetched before the spec stated it), and
 the test first asserts that a body cell's computed `line-height` and `letter-spacing` equal the spacing values, so an
 unlayered class rule of ours cannot make the check pass without checking. *Variant views:* the browser views run on
 pages W5 and W6 twice: density normal with the default variants (`striped` and `hover` on, the others off), and the
@@ -1124,7 +1130,7 @@ value with a canary file checks it, and the canary includes a gradient.
   Chromium, found its stylesheet already using `inherit` and a zero-width solid border (READ). A mix of system colours
   gives the light rules and stripes of PRD-T17 with no token and still follows the user's colour scheme; forced colours
   replace it like any other colour (INFERRED). `color-mix()` is in every browser of PRD-E1's floor (Chrome 111, Firefox
-  113, Safari 16.2; INFERRED from release notes, checked when the spec states it).
+  113, Safari 16.2; INFERRED from release notes, checked when the spec stated it).
 - **Priority:** must
 
 #### PRD-T2
@@ -1142,8 +1148,8 @@ line for an application without Tailwind and the layered import for a Tailwind 4
 then the package's stylesheet with `layer(components)`: MEASURED 2026-11-18 for a relative file, in Chromium, in a probe
 of 2026-11-18 on the seed table (a table, caption, rows and cells only: no sticky header, focus ring, variants, controls
 or dialogs); the package specifier through `exports` (`style` and `default` conditions) resolved in a probe of packed
-stubs with Vite and Tailwind 4 (MEASURED 2026-11-18), on which the spec names it, and the consumer project proves it
-(CON-10 of `spec/package.md`)).
+stubs with Vite and Tailwind 4 (MEASURED 2026-11-18), on which the spec named it, and the consumer project proves it
+(CON-10)).
 
 - **Reason:** One file for every application; unlayered so an unlayered element-level reset cannot undo it (MEASURED
   2026-11-18, Chromium, seed table: the unlayered file held under Bootstrap 5.3's unlayered reboot, a layered copy of it
@@ -1177,7 +1183,7 @@ sort and focus keep their own non-colour marks (PRD-A8).
 
 - **Reason:** DataTables' `stripe`, `hover`, `cell-border` (FETCHED 2026-11-18, the DataTables 3.1.5 styling classes).
   `striped` and `hover` are on by default because DataTables' examples use its `display` class, the look the owner
-  approved on 2026-12-05 (PRD-T17); `cellBorders` stays off, as in DataTables. Spec STATE-03 puts the empty text in a
+  approved on 2026-12-05 (PRD-T17); `cellBorders` stays off, as in DataTables. STATE-03 puts the empty text in a
   body row, so the stripe must not count it. It was a should until PRD-T17's default look needed `striped` and
   `hover`; `cellBorders`, stylesheet only, ships with them.
 - **Priority:** must
@@ -1236,7 +1242,7 @@ stylesheet), Bootstrap 5.3 loaded unlayered first, then the stylesheet, then the
 4 application with Preflight importing it as PRD-T3 says; every element the full table renders (the table and its parts,
 the controls, fields, sort marks, the chooser and dialogs, the pager, the progress indicator) has, for a named set of
 properties (box model, `display`, `position`, `box-sizing`, the visually-hidden rule's properties, `appearance`, font
-inheritance, `border-collapse`, `caption-side`, `text-align`), the values of a literal table the spec states; the hidden
+inheritance, `border-collapse`, `caption-side`, `text-align`), the values of a literal table its tests state; the hidden
 caption measures at most 1 by 1 CSS px on all three (as CON-10).
 
 (b) Overrides: on every host, an application rule of a class and an element on a body cell (`.app td { padding: 4px }`)
@@ -1320,7 +1326,7 @@ variant turned on paints its stripe, hover or borders, and one turned off paints
 its literal table, equal on its three hosts), PRD-T16 and PRD-A1. The README's image is taken by
 `scripts/readme-screenshot.ts` with the example token set (PRD-T4), not with a test page's class hooks.
 
-Proof: the spec gives each point a measured value, tested in a real browser in three engines; the owner approved the
+Proof: each point has a measured value, tested in a real browser in three engines; the owner approved the
 look on a mock on 2026-12-05 and accepts it as a whole at each release preview.
 
 - **Reason:** The owner, 2026-12-05: "I would expect that we have some default styling that could be used out of the
@@ -1375,13 +1381,13 @@ about 2 ms of script and 8 ms of paint, the rest is the frame wait, which no com
 replaced 50 ms, RAIL's "process input within 50 ms"); mount 500 ms (INP's "needs improvement" upper bound, used as an
 INFERRED target since no standard covers a component mount).
 
-**Budgets (test-first exception, owner-visible):** no SvelteDT table exists when the P2 statements are written, so the
-statements carry the targets, and the budgets are fixed once, from SvelteDT's own first implementation that can run the
-full scenario on that runner class: the median of 30 runs x 1.5, rounded up to 50 ms (mount, page swap) or 10 ms
+**Budgets (test-first exception, owner-visible):** no SvelteDT table existed when the P2 statements were written, so the
+statements carried the targets, and the budgets are fixed once, from SvelteDT's own first implementation that can run
+the full scenario on that runner class: the median of 30 runs x 1.5, rounded up to 50 ms (mount, page swap) or 10 ms
 (selection change), recorded with the runner image and Chromium versions in `docs/decisions/`. The P2 tests assert the
 targets until that record exists and the budgets from then on. The budgets are calibrated on no table other than
-SvelteDT's own. If a budget exceeds its target (mount 500 ms, page swap 200 ms, selection change 70 ms), work stops and
-goes to the owner.
+SvelteDT's own. If a budget exceeds its target (mount 500 ms, page swap 200 ms, selection change 70 ms), work stops
+and goes to the owner.
 
 **Planted slowdowns, one per measured action:** site views add busy work equal to that action's budget to the first
 render of the cells (mount), to the rendering of new rows (page swap) and to the selection callback that reruns on a
@@ -1541,7 +1547,7 @@ that CI runs and that provides per-instance ids stable across hydration: 5.59.2 
 past every Svelte advisory known that day, both fixed in 5.59.2 (READ, the advisories of `sveltejs/svelte`; not yet
 in GitHub's advisory database, so `pnpm audit` does not report them), and above 5.57.1, the lowest that SvelteKit
 3.4.0 accepts (MEASURED: with 5.20.0 its build stops on a missing `parseCss`); the stylesheet has its own export path `./styles.css` with the conditions `style` and `default` (the `style`
-condition is INFERRED, probed in the consumer project before the spec names it) and no `types`: the rule for a path with
+condition is INFERRED, probed in the consumer project before the spec named it) and no `types`: the rule for a path with
 no Svelte code applies to JavaScript paths; `package.json` has no `sideEffects` field, so a bundler keeps a bare
 import of the stylesheet (READ 2026-12-05); `publint` passes, and the consumer project's type check
 (PRD-W8) passes against the packed package.
@@ -1621,7 +1627,7 @@ One local command, `pnpm gate`, runs format, lint, types, all tests (real-browse
 WebKit) and coverage; the size, API report and docs test checks join it when they are built (PRD-P3 to P5,
 PRD-K1, PRD-D2); the time budgets of PRD-P2, which hold only on CI's runner class, are a step of CI's gate, not of the
 local command. CI (GitHub Actions on every pull request and on main, required by the main ruleset) runs the same
-plus the secret scan and the commit-header check; mutation runs by hand (PRD-G2).
+plus the secret scan; mutation runs by hand (PRD-G2).
 
 - **Reason:** The gate record that counts is the one GitHub writes.
 - **Priority:** must
@@ -1694,8 +1700,8 @@ the bracketed request (FETCHED 2026-11-18), named as expected to work but not re
 
 #### PRD-D7
 
-Contributor guide (`CONTRIBUTING.md`): the gate, the test layers, red first, statement ids, the mutation
-rule, synthetic data only. It cites only files in the repo.
+Contributor guide (`CONTRIBUTING.md`): the gate, the test layers, red first, the ids a test names, the mutation
+run, synthetic data only. It cites only files in the repo.
 
 - **Reason:** Public contributors cannot read private documents.
 - **Priority:** must
@@ -1753,7 +1759,7 @@ MIT: `LICENSE` with the full text and the line "Copyright (c) 2026 R. Hannes Nie
 
 ### 4.7 The test site and consumer project (W): part of the product
 W1-W9 are the minimum needed to prove the musts; the test pages stay very simple beyond that, and the public site (W10) is built from them. They are (a) where the
-real-browser statements run, (b) the consumer smoke test from the **packed** package, (c) the docs' live examples.
+real-browser tests run, (b) the consumer smoke test from the **packed** package, (c) the docs' live examples.
 Where and in what language: section 5.3. What they are not: no users, sign-in, roles or tiers; no real or realistic
 personal data; no application code (the ported table is component code, section 7); no persistence (state lives in the URL); no export; not a template for a
 production server.
@@ -1913,7 +1919,7 @@ viewport (the document scrolls) or to the table's own scroll box, not to both.
 
 - **Design D (chosen for 1.0).** With `stickyHeader`, the region is no scroll container. The document scrolls in both
   directions; the header row sticks at `stickyTop` CSS px below the viewport top (the height of the consumer's fixed app
-  bar), and sticky columns stick to the viewport's inline start. The spec's sticky-header statements pass as written: scroll the window
+  bar), and sticky columns stick to the viewport's inline start. The sticky-header tests check it: scroll the window
   3000 px, and the header's top is within 1 px of `stickyTop`. A new page leaves the window's scroll where it is.
   Consumer duty (D3): no ancestor of the table may set `overflow` other than `visible` or `clip`, and no fixed bar may
   sit at the inline start; a development-only warning names the ancestor when it detects that the header cannot stick.
@@ -1954,11 +1960,11 @@ module runs in the browser, since Pages has no server.
 
 ## 6. What "perfected" means: release criteria for 1.0
 
-1. Every must is met: its spec statements' tests pass in CI in every engine they name (the release review finds them by
-   searching `spec/` for the must's id). What a must leaves out is named where an adopter reads it, in
-   `docs/not-yet.md` or as a stated limit of its statement (held by review). No skipped test and no open check result
-   (rule 4.0).
-2. Q1-Q7 are answered and in the spec.
+1. Every must is met: the tests of its behaviour pass in CI in every engine it applies to. The release review finds
+   them through the must's id: in the spec files as last held, at commit 2d664e77, for behaviour built before then,
+   and in the test's title after. What a must leaves out is named where an adopter reads it (`docs/not-yet.md` or
+   `docs/features.md`). No skipped test and no open check result (rule 4.0).
+2. Q1-Q7 are answered, and the requirements carry the answers.
 3. `pnpm gate` and CI green at the release commit: G1 coverage, P2-P5 budgets, K1 API report reviewed, K2 checks, D2
    docs test; the G2 mutation run, started by hand on the release commit, leaves no survivor without a recorded
    reason.
@@ -2090,8 +2096,8 @@ an open question.
 |---|---|---|
 | R1 | A Svelte upgrade emits static `style` attributes or changes template internals. | S1 on every pull request and Dependabot bump, three engines, client and server rendered. |
 | R2 | Trusted Types cannot be met because of Svelte itself. | S6 measures first; no claim before. |
-| R3 | jsdom differs from engines for focus, layout and scroll. | Those statements are BT in three engines. |
-| R4 | Screen readers announce sort, live regions and separators differently. | A5 with expected announcements; findings become statements. |
+| R3 | jsdom differs from engines for focus, layout and scroll. | Those behaviours are tested in a real browser in three engines. |
+| R4 | Screen readers announce sort, live regions and separators differently. | A5 with expected announcements; findings become tests. |
 | R5 | Tab cost of the table pattern (figures in A9). | Skip link (A9); revisit only if editing arrives (non-goal). |
 | R6 | Consumers forget the stylesheet import, or import it unlayered in a Tailwind app and cannot restyle with bare utilities. | T2 fallbacks; D1 shows both lines; the consumer apps test both (W8). |
 | R7 | Effort (excluding B20-B24, P4, P5, D8 and W11, added after this estimate): 109 statements plus about 40-70 for the uncovered musts (INFERRED), at the method's unmeasured 60-120 min each: about 150-360 hours. An earlier estimate, made before this PRD, was 12-18 plan-days. | Reported, never a reason to cut. The reuse decision lowers it: about 1,300 lines of table code and 1,700 lines of tests are ported instead of rewritten (READ, a count of the owner's earlier table); the plan re-prices after the spec. |
@@ -2101,7 +2107,7 @@ an open question.
 | R11 | The browser floor is not run, only checked statically; WebKit has no rendered forced-colours proof. | Stated in the support and accessibility statements (E1, D3). |
 | R12 | Guidepup on hosted runners proves unreliable. | The release statement names the reader runs not yet done; the automated checks in three engines stand. |
 | R13 | A StrykerJS move to Svelte's modern AST, or Svelte 6, changes what is mutated. | Pinned version; the recorded per-file mutant counts of G2 fail an upgrade that drops mutants. |
-| R14 | The DataTables server-side protocol changes in a new major. | W11's fixtures name the major they record; the connection helper's spec names the major it covers; a new major is a new recording and a new spec part. |
+| R14 | The DataTables server-side protocol changes in a new major. | W11's fixtures name the major they record; the connection guide names the majors it covers; a new major is a new recording and new tests. |
 | R15 | Client-side processing of 100,000 rows blocks the main thread or holds too much memory on a modest device. | P4 budgets the time of a new sort or filter at 10,000 rows (500 ms) and bounds what the local data source adds per row (integer arrays only, no text cache, tested); 100,000 rows are measured and published (P4); the documentation publishes a table by data size (the rows' own and JSON megabytes beside the source's added megabytes) and advises server-side processing beyond the recommended size. |
 | R16 | A backend answers differently from the recorded fixtures (W11). | The helper reports what it cannot map as a failure (`onerror`) instead of showing wrong rows; a new backend or a backend upgrade is a new recording. |
 | R17 | Hand-written selectors drift from the markup. | The stylesheet's lint rules (one class per selector, tokens only) and the variant and state views in three engines. |
@@ -2109,6 +2115,8 @@ an open question.
 
 ## 10. Trace
 
-The trace is each spec statement's `- Traces:` line, naming its requirements. A must's statements are found by
-searching `spec/` for its id; the spec files keep no hand-written trace table (owner, 2026-12-15). This repository
-holds no earlier draft to trace against.
+A requirement is traced to its tests by its id. Behaviour built before the spec files were retired (2026-12-17) is
+traced through their statements: each named its requirements in a `- Traces:` line, the files are kept at commit
+2d664e77 (https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec), and each test
+still carries its statement's id. A test written since names its requirement's id in its title. This repository holds
+no earlier draft to trace against.

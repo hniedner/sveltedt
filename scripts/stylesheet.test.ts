@@ -1,5 +1,5 @@
 // The package stylesheet's lint rules, each row a stylesheet the config must flag or pass: stylelint.config.mjs
-// (THEME-01, 04, 12, 46, 57 and EXP-07 of spec/table.md) and eslint.css.config.mjs (the PRD-E1 floor, THEME-57).
+// (THEME-01, 04, 12, 46, 57 and EXP-07) and eslint.css.config.mjs (the PRD-E1 floor, THEME-57).
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";

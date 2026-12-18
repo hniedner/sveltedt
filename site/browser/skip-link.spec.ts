@@ -1,5 +1,5 @@
-// The "Skip past table" link of spec/table.md section 16 (A11Y-36, A11Y-48, A11Y-46): on site/table.html for its
-// place before the snippets' controls, and on the full page (spec/site.md FULL-01), whose `Pagination` follows the
+// The "Skip past table" link (A11Y-36, A11Y-48, A11Y-46): on site/table.html for its
+// place before the snippets' controls, and on the full page (FULL-01), whose `Pagination` follows the
 // table, for where its press leaves focus and how it shows.
 import { expect, test, type Page } from "@playwright/test";
 import { open } from "./csp.ts";

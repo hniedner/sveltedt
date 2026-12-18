@@ -1,4 +1,4 @@
-// A11Y-52 (spec/table.md): the component does not widen the page, on the full page (spec/site.md FULL-01) and the sort
+// A11Y-52: the component does not widen the page, on the full page (FULL-01) and the sort
 // page, and on the full page stopped (FULL-07), whose cell shows the stopped words; in the default view and the 320
 // view; as served and as a right-to-left table in the left-to-right page. Firefox lays a 1 by 1 hidden element out past
 // the edge without counting it in the document's scrollWidth, so the boxes are read too: of every element in the root

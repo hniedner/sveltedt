@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Tailwind 4 page (spec/site.md, section 14): the Tailwind example styled by tailwind.css, beside the gallery's
+  // The Tailwind 4 page: the Tailwind example styled by tailwind.css, beside the gallery's
   // frame, and in tabs the stylesheet, the example's source and the handler that answers
   import handler from "../src/people.ts?highlight";
   import { createStaticSend } from "../src/static-send.ts";

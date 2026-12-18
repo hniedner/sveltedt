@@ -18,7 +18,7 @@ class (PRD-G3), so run on a laptop it informs, and a red there on a slow machine
 A standard tool is judged by its exit code. A script of our own (`scripts/consumer.sh`, `scripts/pack.sh`,
 `scripts/deps.jq`, `scripts/check-quickstart.ts`, `scripts/check-migration.ts`) exits non-zero on a finding and when
 it cannot read what it checks, so a run that read nothing never passes. A planted canary is kept where a PRD
-statement asks for one: the stylesheet lint rows (`scripts/stylesheet.test.ts`, PRD-E1 and the theming statements),
+requirement asks for one: the stylesheet lint rows (`scripts/stylesheet.test.ts`, PRD-E1 and the theming ids),
 the ESLint bans (`scripts/lint-bans.test.ts`) and the consumer's development plants (`scripts/consumer.sh`).
 
 **The size budgets.** size-limit holds the probes `scripts/size-probes.ts` builds to `.size-limit.json` (PRD-P3,
@@ -41,8 +41,8 @@ Vite, Rolldown or Lightning CSS shows its effect in that step's figures.
 ## G4. Coverage
 
 - `pnpm test`'s Vitest run (`--coverage`) measures V8 coverage as `vitest.config.ts` says: `src/**/*.{ts,svelte}`,
-  test files left out, so a file no test imports counts at 0 %; a line threshold of 95 % (PRD-G1, GATE-02 of
-  `spec/gate.md`) fails the run with Vitest's own line. The summary is printed and the lcov
+  test files left out, so a file no test imports counts at 0 %; a line threshold of 95 % (PRD-G1, GATE-02) fails
+  the run with Vitest's own line. The summary is printed and the lcov
   report kept under `reports/test/coverage/`. There is no changed-line gate: a change's new lines are read in its
   review, and mutation (G8) is the stronger proof.
 - The browser specs are not measured. Vitest alone covered 99.7 % of `src/`'s lines on 2026-12-17 (MEASURED,
@@ -50,7 +50,9 @@ Vite, Rolldown or Lightning CSS shows its effect in that step's figures.
 
 ## G8. `mutation` (by hand)
 
-GATE-06 and GATE-07 of `spec/gate.md` state the run and the handling of its survivors.
+Started by hand, the mutation workflow runs StrykerJS over every `.ts`, `.svelte.ts` and `.svelte` file of the
+library and uploads each shard's HTML and JSON report; it gates no pull request (GATE-06). A survived or uncovered
+mutant is killed by a test or recorded as equivalent with its reason in the review of the fix (GATE-07).
 
 - StrykerJS with the Vitest runner (`stryker.config.mjs`) mutates `src/lib/**/*.ts` and `*.svelte`, tests excluded,
   in Stryker's sandbox copy. A mutant's tests may run 1.5 times their unmutated time plus 30 s (`timeoutMS`), so a
@@ -125,8 +127,8 @@ $0 budget, no self-hosted runners.
   - `webkit-macos`: the WebKit project on a `macos-15` runner, the specs in Playwright's WebKit, the
     closest run to Safari that Playwright offers *(fetched, playwright-browsers)*; Playwright cannot drive real Safari,
     so WebKit stands for it (PRD-E1, owner 2026-12-04). The job writes the macOS version to its summary.
-  - `budget`: `pnpm run budget`, PRD-P2's time budgets (TIME-01 and TIME-02 of `spec/table.md`) and PRD-P4's
-    (LOCAL-47 of `spec/local.md`, with LOCAL-48's figures at 100,000 rows, which have no budget), and PRD-P4's memory
+  - `budget`: `pnpm run budget`, PRD-P2's time budgets (TIME-01 and TIME-02) and PRD-P4's
+    (LOCAL-47, with LOCAL-48's figures at 100,000 rows, which have no budget), and PRD-P4's memory
     test (LOCAL-49 and LOCAL-50, which fail "could not check" when the heap readings do not settle or the heap figure
     lacks the arrays' storage): the specs
     under `site/browser/budget/`, with their own `playwright.budget.config.ts` (Chromium only, the site's server only,
@@ -168,7 +170,7 @@ files) in both repos, plus `python` or `rust` where the server or a component us
   queries repeat what the linters in `static` already fail on (method §5, one source);
 - default setup has no workflow file to pin and update, and its whole state reads back in one call (G13 row C1).
 
-A repo moves to advanced setup only when a spec statement needs a custom query or a build step, recorded as a
+A repo moves to advanced setup only when a requirement needs a custom query or a build step, recorded as a
 library-first decision (method §8). The ruleset's `code_scanning` rule blocks a merge while CodeQL reports an alert
 at or above its threshold, while its analysis is running, or when it is not configured *(fetched, rulesets in G11)*.
 Default setup scans pull requests against the default branch or a protected branch, excluding pull requests from

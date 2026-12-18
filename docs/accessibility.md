@@ -1,11 +1,11 @@
 # Accessibility statement
 
 What SvelteDT claims for accessibility, the conditions the claim holds under, how far each WCAG 2.2 AA criterion is
-proved today, what your application must supply, the one policy allowance SvelteKit needs, and the known limits. The
-ids name requirements of the [product requirements](PRD.md) and statements of the specs:
-[the component spec](../spec/table.md), [the test site spec](../spec/site.md),
-[the package spec](../spec/package.md) and [the release spec](../spec/release.md). Each statement is proved by the test
-that names it.
+proved today, what your application must supply, the one policy allowance SvelteKit needs, and the known limits. An id
+that begins with PRD- names a requirement of the [product requirements](PRD.md). An id such as FILT-07 names the tests
+that carry it: search the repository for the id to find them. The sentence each id stood for is in the retired spec
+files, [as they were last
+held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec).
 
 ## The claim
 

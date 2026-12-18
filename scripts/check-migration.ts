@@ -1,4 +1,4 @@
-// DOC-07 to DOC-09 of spec/package.md: the migration guide from DataTables gives every entry of the snapshot of
+// DOC-07 to DOC-09: the migration guide from DataTables gives every entry of the snapshot of
 // DataTables' reference index (core and the extensions it holds) and every departure once, answered or listed as not
 // answered yet, and the snapshot holds DataTables' licence notice with each extension's copyright line, its six core
 // kinds and no empty or repeated kind.

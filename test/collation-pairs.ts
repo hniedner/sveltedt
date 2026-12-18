@@ -1,4 +1,4 @@
-// LOCAL-11's table (spec/local.md), the one copy that LOCAL-11's test in Node (src/lib/local/order.test.ts) and
+// LOCAL-11's table, the one copy that LOCAL-11's test in Node (src/lib/local/order.test.ts) and
 // LOCAL-42's in each browser (site/browser/local-collation.spec.ts) both read. Outside src/lib: the package packs that.
 export type Result = "before" | "tie";
 /** First value, second value, the locale, and the result of ordering the two ascending. */

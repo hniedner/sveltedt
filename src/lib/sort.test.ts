@@ -116,7 +116,7 @@ describe("SORT-28", () => {
     );
   });
 
-  // The column statements' row (section 12): the only sortable column hidden shows no sort button
+  // The column chooser statements' row: the only sortable column hidden shows no sort button
   it("holds no sentence while the only sortable column is hidden", () => {
     mount({ columns: [name, note], columnState: { hidden: ["name"] } });
     expect(screen.queryByRole("button", { name: "Name" })).toBeNull();

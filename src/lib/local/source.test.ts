@@ -15,7 +15,7 @@ import { unit } from "../../../test/unit-flag.svelte.ts";
 import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
 import { isQueryRefusal } from "./query.ts";
 
-// The examples of spec/local.md, section 7: R, the map and the locale 'en' are the probe's
+// The examples: R, the map and the locale 'en' are the probe's
 const R = (n = 25): Row[] =>
   Array.from({ length: n }, (_, i) => ({ id: `r${i}` }));
 const errors = useConsoleErrors();

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// The time budgets of PRD-P2 (spec/table.md section 21): the specs under site/browser/budget/ in Playwright's pinned
+// The time budgets of PRD-P2: the specs under site/browser/budget/ in Playwright's pinned
 // Chromium, against the site's build served by its own server. Run by `pnpm run budget`, which CI runs in a
 // job of its own on the runner class the budgets are calibrated on (docs/engineering/gates.md). No consumer servers:
 // they would run beside the measurement. 30 runs per test, a planted one holding 30 times its budget of busy work, so

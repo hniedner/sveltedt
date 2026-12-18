@@ -20,7 +20,7 @@ import { useConsoleErrors } from "../../../test/console-spy.ts";
 // The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
 useConsoleErrors({ faultsOnly: true });
 
-// The tests of section 5 of spec/connection.md: the query, read and written. Each row first asserts what only the
+// The tests of the query, read and written. Each row first asserts what only the
 // helper's own `query` gives (its defaults filled), so it is red while `query` is no accessor of the helper.
 
 // A query with every field, its defaults filled
@@ -477,6 +477,20 @@ describe("CONN-51", () => {
     probe.unmount();
     probe.connection.query = { limit: 25 };
     expect(probe.connection.query).toEqual(full({ limit: 25 }));
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
+  // Only a query that breaks its type is stopped then: no column id is checked, as nothing is sent
+  it("holds a query written after unmount whose sort names a column no entry serves", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.unmount();
+    const written = {
+      sort: [{ id: "zzz", direction: "asc" as const }],
+      limit: 10,
+    };
+    probe.connection.query = written;
+    expect(probe.connection.query).toEqual(full(written));
     expect(probe.send).toHaveBeenCalledTimes(1);
     expect(probe.onerror).not.toHaveBeenCalled();
   });

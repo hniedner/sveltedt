@@ -1,4 +1,4 @@
-// THEME-25 and THEME-41 (spec/table.md section 18): the sorted-column surface of each rank and the one opaque surface
+// THEME-25 and THEME-41: the sorted-column surface of each rank and the one opaque surface
 // of every body cell with the selected and sorted-column surfaces added, on the full page (site/src/full.ts, which
 // takes `orderColumn` from its URL). The token values are read from the example token set, as full.spec.ts reads them.
 import { expect, test, type Locator, type Page } from "@playwright/test";

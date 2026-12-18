@@ -1,4 +1,4 @@
-// The clipping check of PRD section 4.3 as spec/table.md section 16's views paragraph words it, with that spec's
+// The clipping check of PRD section 4.3 as the accessibility statements' views paragraph worded it, with its
 // readings: the visually hidden parts (the caption, the live regions and the texts the class hides) are left out and
 // each asserted hidden; a cell's text range leaves out an open dialog inside it; part (c) compares the dialog's
 // controls among themselves and the page's among themselves, each dialog control drawn on top, and does not compare a

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The staff example (spec/site.md, section 14): six columns of staff over the connection helper, which sends each
+  // The staff example: six columns of staff over the connection helper, which sends each
   // sort, search and page to a server speaking the DataTables server-side protocol. `send` carries a request there
   // and resolves with the answer's body; on the gallery it answers in the browser. With a real server it is:
   //

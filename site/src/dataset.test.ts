@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { syntheticRows } from "./dataset.ts";
 import { FIRST, LAST, OFFICES, POSITIONS } from "./staff.ts";
 
-// The dataset's tests (spec/site.md, section 13). The 50,000 rows are built once for the file.
+// The dataset's tests. The 50,000 rows are built once for the file.
 let rows: ReturnType<typeof syntheticRows>;
 beforeAll(() => {
   rows = syntheticRows(50_000);

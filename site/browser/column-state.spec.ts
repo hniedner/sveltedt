@@ -1,4 +1,4 @@
-// The consumer's column-state page reads a stored column state field by field (spec/package.md CON-55, its contract
+// The consumer's column-state page reads a stored column state field by field (CON-55, its contract
 // check). No page: Playwright's loader runs the consumer's module, as for url-query.spec.ts, with the types its export
 // promises.
 import type { DataTableColumnState } from "@coding_doc/sveltedt";

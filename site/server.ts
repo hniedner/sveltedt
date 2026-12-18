@@ -171,7 +171,7 @@ function refuse(cause: string): null {
 
 /**
  * The site's start: listens on 127.0.0.1 port 4173 only and writes its address, or refuses with the cause when the
- * build folder is missing or holds no file, or the port is in use (spec/site.md, SRV-05 to SRV-07).
+ * build folder is missing or holds no file, or the port is in use (SRV-05 to SRV-07).
  */
 export function startSite(buildFolder: string): Promise<Server | null> {
   if (!existsSync(buildFolder))

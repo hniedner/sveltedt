@@ -1,4 +1,4 @@
-// The local data source's query function (PRD-B21, spec/local.md): rows the application holds in, one page out. Pure
+// The local data source's query function (PRD-B21): rows the application holds in, one page out. Pure
 // and free of module state, so a server shares nothing between requests. One file whose relative imports are
 // type-only, so a plain Node process loads it from source (LOCAL-07).
 /**
@@ -112,7 +112,7 @@ const isSortEntry = (entry: unknown): entry is { id: string } =>
   (entry.direction === "asc" || entry.direction === "desc");
 
 // A well-formed BCP 47 tag: Intl reads it, where a malformed one makes it throw (for a string, only a RangeError, by
-// ECMA-402); whether a collator supports it is the order's (spec/local.md part 2)
+// ECMA-402); whether a collator supports it is the order's (part 2)
 function isLocale(value: unknown): boolean {
   if (typeof value !== "string") return false;
   try {

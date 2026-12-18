@@ -1,4 +1,4 @@
-// The package stylesheet's theming rules (spec/table.md): adopters theme it with --sdt-* tokens and override it with
+// The package stylesheet's theming rules: adopters theme it with --sdt-* tokens and override it with
 // one class, so it defines no token, raises no selector above one class and paints no colour of its own.
 import { selectorSpecificity } from "@csstools/selector-specificity";
 import selectorParser from "postcss-selector-parser";

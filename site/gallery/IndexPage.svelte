@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The entry page (spec/site.md, section 14): one tile per example, its preview in the scheme in effect, the name of
+  // The entry page: one tile per example, its preview in the scheme in effect, the name of
   // its styling stack and a line on how it is styled; the whole tile is the link
   import SchemeSwitch from "./SchemeSwitch.svelte";
 

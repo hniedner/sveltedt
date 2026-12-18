@@ -1,4 +1,4 @@
-// The gallery's shadcn-svelte page against the site's own server (spec/site.md, section 14, GAL-14 and GAL-15), in each
+// The gallery's shadcn-svelte page against the site's own server (GAL-14 and GAL-15), in each
 // engine of playwright.config.ts, in the light and the dark scheme. The stylesheet is read from disk by the test.
 import { join } from "node:path";
 import { test } from "@playwright/test";
