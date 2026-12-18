@@ -16,8 +16,8 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   stylesheet, the site's layout rules and no token), whose focus ring also shows; axe's incomplete (undecidable) items
   are left to manual review. Mounting, new rows, state changes and unmounting leave the window where it was (observed
   for two frames). Limits: "loading" is read at whatever moment the real clock gives (A11Y-25 owns its sub-states); a
-  focused region that stops overflowing loses its Tab stop and focus is not moved (not tested); the stop follows widths,
-  not the stylesheet (without the package stylesheet the region is no scroll container, yet a table wider than it still
+  focused region that stops overflowing loses its Tab stop and focus is not moved (tested in a simulated DOM, not in a
+  real browser); the stop follows widths, not the stylesheet (without the package stylesheet the region is no scroll container, yet a table wider than it still
   makes it a stop); a height cap on the region is not supported (the region would scroll vertically without a stop);
   without `ResizeObserver` (a jsdom test) the region is never a stop;
 - the "Skip past table" link: the component's first Tab stop, hidden until it has focus and then shown over the
