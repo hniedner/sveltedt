@@ -1,16 +1,40 @@
 // @vitest-environment node
 import { createLocalQuery } from "@coding_doc/sveltedt/query";
 import { beforeAll, describe, expect, it } from "vitest";
-import { peopleQuery } from "../../test/people-request.ts";
+import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
+import { COLUMNS, P, peopleQuery } from "../../test/people-request.ts";
 import { syntheticRows, type Person } from "./dataset.ts";
 import { answerPeople, type PeopleRow } from "./people.ts";
 import { LAST, OFFICES, POSITIONS } from "./staff.ts";
 
-// The people handler's tests (API-06 to API-09). The 50,000 rows are built once for the file;
-// the request is P of test/people-request.ts, written out because the helper's request builder is not exported.
+// The people handler's tests (API-06 to API-09). The expected answer of a search is the query function's over the same
+// rows and the six columns, so a test is about what the handler hands it. The request is P of test/people-request.ts,
+// written out and checked against the package's own request builder below.
+
+// The 50,000 rows, built once for the file's tests, and the query function over them; the handler builds its own when
+// it is imported
 let rows: readonly Person[];
+let query: ReturnType<typeof createLocalQuery<Person>>;
 beforeAll(() => {
   rows = syntheticRows(50_000);
+  query = createLocalQuery({
+    rows,
+    columns: {
+      name: {},
+      position: {},
+      office: {},
+      age: { type: "number" },
+      start: { type: "date" },
+      salary: { type: "number" },
+    },
+    locale: "en",
+  });
+});
+
+// P, written out, is the request the package's builder gives for the six columns and `{ limit: 10 }`
+it("P equals createConnectionRequest's request for the people columns", () => {
+  const columns = COLUMNS.map((name) => ({ data: name, name, id: name }));
+  expect([...createConnectionRequest({ columns }, { limit: 10 })]).toEqual(P);
 });
 
 // The seven keys of a row of the answer, with the dataset row's values
@@ -181,20 +205,6 @@ describe("API-07", () => {
   });
 });
 
-// The expected answer of a search: the query function over the same rows and the six columns, so the test is about what
-// the handler hands it
-const query = createLocalQuery({
-  rows: syntheticRows(50_000),
-  columns: {
-    name: {},
-    position: {},
-    office: {},
-    age: { type: "number" },
-    start: { type: "date" },
-    salary: { type: "number" },
-  },
-  locale: "en",
-});
 const OFFICE = OFFICES[5];
 const POSITION = POSITIONS[1];
 // The words of the plain-filter rows: a salary's and an age's digits, a last name, a start month, an office, a position

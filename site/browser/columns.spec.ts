@@ -15,7 +15,7 @@ import {
 } from "./columns-page.ts";
 import {
   aroundCount,
-  settled as frames,
+  settled,
   listenAround,
   openBy,
   shiftTabKey,
@@ -122,7 +122,7 @@ test.describe("COL-27, the column chooser closes as a filter dialog closes", () 
       // Two frames after the chooser closed, so a focus the table moved late would be there: not in the dialog and not
       // on "Columns". Read once: a poll would pass on a focus that passes through the page on its way to "Columns"
       focused: async (page) => {
-        await frames(page);
+        await settled(page);
         await expect(
           readOnce(() =>
             page.evaluate(() => {
@@ -291,7 +291,7 @@ test.describe("COL-28, an Escape that closes the column chooser does not reach t
       ).toHaveCount(row.open ? 1 : 0);
       await page.keyboard.press("Escape");
       await expect(chooser(page)).toHaveCount(0);
-      await frames(page);
+      await settled(page);
       await expect(readOnce(() => counted(page))).resolves.toBe(row.counted);
     });
 });

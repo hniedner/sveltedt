@@ -2,16 +2,9 @@
 // parameter), on the list page (its first page of 25 data rows, LIST-01, one column), and the message rows on the
 // table page, which defines no token. The token values are read from the example token set, as VIEW-01 reads them.
 import { expect, test, type Page } from "@playwright/test";
-import { sets } from "./tokens.ts";
+import { setValue as value } from "./tokens.ts";
 import { channels, computed, contrast, STRIPE } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
-
-const value = (name: string, set: "light" | "dark" = "light"): string => {
-  const found = sets[set].get(name);
-  if (found === undefined)
-    throw new Error(`could not check: ${name} not in the ${set} set`);
-  return found;
-};
 
 // The light set's surface and stripe as the page computes them; a test that could not tell them apart proves nothing
 async function light(page: Page): Promise<{ surface: string; stripe: string }> {
@@ -321,6 +314,37 @@ test.describe("THEME-64", () => {
         ["rgba(0, 0, 0, 0)", true],
         ["rgba(0, 0, 0, 0)", true],
       ]);
+      // Nor do the caption and the controls (a sort button, an enabled page button other than the current one, the
+      // page-size select): none has a background, and the caption has the text colour of the element it sits in
+      const rest = await page.evaluate(() =>
+        [
+          ".sdt-caption",
+          ".sdt-th button",
+          ".sdt-pager button:not([aria-disabled='true']):not([aria-current])",
+          ".sdt-pager select",
+        ].map((selector) => {
+          const element = document.querySelector(selector);
+          const parent = element?.parentElement;
+          return {
+            selector,
+            background: element
+              ? getComputedStyle(element).backgroundColor
+              : "missing",
+            inheritsText:
+              !!element &&
+              !!parent &&
+              getComputedStyle(element).color ===
+                getComputedStyle(parent).color,
+          };
+        }),
+      );
+      expect(rest[0]).toEqual({
+        selector: ".sdt-caption",
+        background: "rgba(0, 0, 0, 0)",
+        inheritsText: true,
+      });
+      for (const { selector, background } of rest.slice(1))
+        expect(background, `${selector}'s background`).toBe("rgba(0, 0, 0, 0)");
     });
 });
 

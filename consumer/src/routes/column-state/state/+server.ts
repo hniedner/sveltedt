@@ -18,7 +18,10 @@ function parse(text: string): unknown {
 }
 
 export const POST: RequestHandler = async ({ cookies, request }) => {
-  if (request.headers.get("content-type") !== "application/json")
+  // The media type, before any parameter (`; charset=utf-8`), in any case: it is JSON all the same, and a page of
+  // another site still needs the preflight for it
+  const type = request.headers.get("content-type")?.split(";")[0].trim();
+  if (type?.toLowerCase() !== "application/json")
     error(415, "Send the column state as JSON.");
   // The body's declared length, before it is read: 16,000 bytes hold the state of 100 columns whose ids
   // have up to 40 characters. A body sent without

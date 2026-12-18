@@ -1,6 +1,6 @@
 // @vitest-environment node
 // The styling examples name only the public classes (GAL-10): every `sdt-` class of their stylesheets'
-// selectors, and of the class strings of the Tailwind 4 example's components, is one of the seven of the styling
+// selectors, and of the class strings of the Tailwind 4 example's components, is one of the nine of the styling
 // guide's "Classes"
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,6 +14,8 @@ const PUBLIC = [
   "sdt-row",
   "sdt-cell",
   "sdt-pager",
+  "sdt-control",
+  "sdt-box",
 ];
 const FILE = join(import.meta.dirname, "gallery", "plain.css");
 
@@ -57,7 +59,7 @@ const TAILWIND = [
 ].map((file) => join(import.meta.dirname, "gallery", file));
 
 // @spec("GAL-10")
-describe("GAL-10: the styling examples name no sdt- class but the seven public ones", () => {
+describe("GAL-10: the styling examples name no sdt- class but the nine public ones", () => {
   const css = readFileSync(FILE, "utf8");
 
   test("plain.css as it is passes", () => {

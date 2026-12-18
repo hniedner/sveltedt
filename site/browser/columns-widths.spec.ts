@@ -19,8 +19,9 @@ import {
   openChooser,
   set,
   type Point,
+  separator,
 } from "./columns-page.ts";
-import { settled as frames, openBy, tabKey } from "./reads.ts";
+import { settled, openBy, tabKey } from "./reads.ts";
 
 type Dir = "ltr" | "rtl";
 type Box = { x: number; y: number; width: number; height: number };
@@ -29,8 +30,6 @@ type Box = { x: number; y: number; width: number; height: number };
 const stateOf = (widths: object | null) => ({ hidden: [], widths });
 const WIDTHS = { name: 200, code: 120, date: 120 };
 
-const separator = (page: Page, label: string) =>
-  page.getByRole("separator", { name: `${label} width`, exact: true });
 const region = (page: Page) => page.getByRole("region");
 const table = (page: Page) => page.getByRole("table");
 
@@ -289,7 +288,7 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
       "could not check: the word did not wrap",
     ).toBeGreaterThan(1);
     expect(wrap.within).toBe(true);
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => cutCells(page))).resolves.toBe(0);
     await expect.poll(() => nameControlFaults(page)).toEqual([]);
   });
@@ -310,7 +309,7 @@ test.describe("COL-33, each column is drawn at its width, the table as wide as t
     await expect
       .poll(async () => Math.abs((await boxOf(table(page))).width - 600))
       .toBeLessThanOrEqual(1);
-    await frames(page);
+    await settled(page);
     await expect
       .poll(
         () => region(page).evaluate((el) => el.scrollWidth <= el.clientWidth),

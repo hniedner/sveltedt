@@ -25,10 +25,10 @@ export const release: Release = {
     {
       name: "The page-size select is at least 24 px high in every engine",
       sentence:
-        "The page-size select is at least 24 px high in every engine, where Safari drew it 23 px high: on the example page, the select that sets the rows per page is 24 px high or more, in Safari too.",
+        "The page-size select is at least 24 px high in every engine, where Safari drew it 23 px high: on the list page, the select that sets the rows per page is 24 px high or more, in Safari too.",
       views: [
         {
-          label: "The example page",
+          label: "The list page",
           href: "/",
           shows: "Order 07",
         },

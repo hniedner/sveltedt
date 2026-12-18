@@ -3,15 +3,7 @@
 // example token set, as VIEW-01 reads them. THEME-37 runs in the no-token view: the list page with `tokens=none`, and
 // the filter page, which loads no token set, for the filter field.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { sets } from "./tokens.ts";
-
-const light = sets.light;
-const token = (name: string): string => {
-  const found = light.get(name);
-  if (found === undefined)
-    throw new Error(`could not check: ${name} not in the light set`);
-  return found;
-};
+import { px, token } from "./view-checks.ts";
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
 const padding = (cell: Locator) =>
@@ -21,17 +13,6 @@ const padding = (cell: Locator) =>
       parseFloat(style.getPropertyValue(`padding-${side}`)),
     );
   }, SIDES);
-// A length as the page computes it, in CSS px
-const px = (page: Page, length: string) =>
-  page.evaluate((value) => {
-    const element = document.createElement("div");
-    element.style.width = value;
-    document.body.append(element);
-    const result = parseFloat(getComputedStyle(element).width);
-    element.remove();
-    return result;
-  }, length);
-
 // THEME-10's named set (PRD-T11), per element, but a cell's padding, which density sets
 const REGION = [
   "display",

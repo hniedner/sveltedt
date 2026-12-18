@@ -44,8 +44,8 @@ fetched or measured.
   - A child that ignores SIGTERM survives its parent's exit, because the exit handler only signals; `stop` escalates to
     SIGKILL, the exit handler does not.
   - A program that starts a detached child and then returns normally does not exit while the child holds its pipes, so
-    its `exit` handler never runs; `--test-force-exit` would cover that case for test files (nothing uses it today; #241
-    adds it).
+    its `exit` handler never runs; `--test-force-exit` would cover that case for test files (nothing uses it: #241
+    closed without it, and the limit stands).
   - `close` waits for a child's stdio to end, so a grandchild that holds the pipes defers `readyLine`'s rejection and
     the close handler's SIGTERM to the group.
 - A child with no pid (a spawn that failed) is not registered, but no test can show that check missing: `groupGone` and

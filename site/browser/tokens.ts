@@ -31,6 +31,16 @@ export const sets = {
   light: new Map<string, string>(),
   dark: new Map<string, string>(),
 };
+// A token's value in the example set (the light one unless named)
+export const setValue = (
+  name: string,
+  set: "light" | "dark" = "light",
+): string => {
+  const found = sets[set].get(name);
+  if (found === undefined)
+    throw new Error(`could not check: ${name} not in the ${set} set`);
+  return found;
+};
 for (const rule of postcss.parse(
   readFileSync(join(ROOT, "site/src/example-tokens.css"), "utf8"),
 ).nodes)

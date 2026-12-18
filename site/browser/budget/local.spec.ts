@@ -16,7 +16,16 @@ import { syntheticRows } from "../../src/dataset.ts";
 import { open } from "../csp.ts";
 import { openBy } from "../reads.ts";
 import { LOCAL_BUDGETS, LOCAL_TARGETS, SVELTE } from "./budgets.ts";
-import { RUNS, idle, median, report } from "./harness.ts";
+import {
+  FIRST,
+  PART,
+  ROWS,
+  RUNS,
+  allDrawn,
+  idle,
+  median,
+  report,
+} from "./harness.ts";
 
 type Action = keyof typeof LOCAL_TARGETS;
 // One press, in ms on the page's clock, and what the frame it ended on held
@@ -39,10 +48,6 @@ type Logged = Window & {
   __presses: Press[];
 };
 
-const ROWS = 1000;
-// The table's first part and the parts after it (ROWS-02, ROWS-03)
-const FIRST = 100;
-const PART = 250;
 // The page's first Department option, the filter's press
 const DEPARTMENT = "Engineering";
 const url = (count: number, plant: string): string =>
@@ -109,12 +114,6 @@ function install(): void {
     { capture: true },
   );
 }
-
-const allDrawn = (page: Page): Promise<unknown> =>
-  page.waitForFunction(
-    (rows) => document.querySelectorAll("tbody tr").length === rows,
-    ROWS,
-  );
 
 // Arms the log, presses, and returns the press once its frame is logged
 async function press(

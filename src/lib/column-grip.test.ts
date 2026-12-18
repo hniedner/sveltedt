@@ -155,7 +155,7 @@ describe("a drag of the grip (COL-14, COL-15)", () => {
     expect(name.set).not.toHaveBeenCalled();
     expect(down.defaultPrevented).toBe(false);
     expect(document.activeElement).not.toBe(name.grip);
-    // No drag was held, so the release moves nothing and a later drag starts
+    // No drag was held, so the release moves nothing
     stubPoint();
     over(headerCell(table, "Date"));
     name.grip.dispatchEvent(pointer("pointerup"));
@@ -839,7 +839,7 @@ describe("the drop line's place (COL-39)", () => {
   );
 });
 
-// The edge scroll of a drag (COL-47; the scrolling itself: columns-edge-scroll.spec.ts), its loop and the band it reads
+// The edge scroll of a drag (COL-47; the scrolling itself: columns-scroll.spec.ts), its loop and the band it reads
 // in the simulated DOM, which lays nothing out and draws no frames: a row gives the boxes a browser would, in viewport
 // px, runs each frame itself at the time it names, and records the scrolls asked for. The viewport is 1024 x 768. The
 // region's box is x 100 to 700 (600 px, no border) and y 40 to 300; the table spans x 0 to 1000 and y 50 to 250. So
@@ -1214,7 +1214,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
     drag.press(400);
     drag.move(x);
     ramp();
-    // Not the scroll that brings the focused grip clear of the sticky column (STK-07), which names a top too
+    // Not the scroll that brings the focused grip clear of the sticky column (STK-08), which names a top too
     const moved = drag
       .scrolls()
       .filter((step) => !("top" in step))
