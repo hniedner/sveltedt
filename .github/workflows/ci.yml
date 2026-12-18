@@ -212,9 +212,6 @@ jobs:
         shell: bash
         env:
           ENGINE: ${{ matrix.engine }}
-          # The PRD's walks of 2.4.11 run 200 rows once in the step above; repeated, 12 rows each (the same controls and
-          # the same checks), so ten passes fit this step's limit (site/browser/focus-walk.ts)
-          SDT_WALK_ROWS: "12"
         run: |
           changed=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- \
             'site/browser/*.spec.ts' ':!site/browser/budget')

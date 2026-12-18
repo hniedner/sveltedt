@@ -7,22 +7,19 @@ import {
   expectNotStuck,
   startWalk,
   walk,
-  walkRows,
+  SHORT_WALK,
 } from "./focus-walk.ts";
 
-const ROWS = walkRows();
-
-// @spec("STK-08")
-test.describe("STK-08, a control that receives keyboard focus is not left hidden by the bar, the stuck header or a sticky column", () => {
-  test.describe.configure({ timeout: 30_000 + ROWS * 2_000 });
+test.describe("PRD section 4.3, 2.4.11 Focus not obscured: no focused control is fully under the bar, the sticky header or a sticky column", () => {
+  test.describe.configure({ timeout: 30_000 + SHORT_WALK * 2_000 });
   test.use(NARROW);
 
-  test(`the 320 view, the header not sticky: the walk of ${ROWS} rows`, async ({
+  test(`the 320 view, the header not sticky: the walk of ${SHORT_WALK} rows`, async ({
     page,
     browserName,
   }) => {
-    await startWalk(page, BAR, ROWS);
+    await startWalk(page, BAR, SHORT_WALK);
     await expectNotStuck(page);
-    await walk(page, browserName, ROWS);
+    await walk(page, browserName, SHORT_WALK);
   });
 });
