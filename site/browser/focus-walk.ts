@@ -84,25 +84,6 @@ export async function scrollWindow(
 export const scrolls = (page: Page) =>
   page.evaluate(() => ({ x: scrollX, y: scrollY }));
 
-// Two animation frames, as the statement says: the component measures a frame after the browser's own focus scroll. With
-// `smooth`, then on until the window's scroll position is the same in two frames in a row (the animation has ended),
-// failing after 300 frames
-export const frames = (page: Page, smooth = false) =>
-  page.evaluate(async (wait) => {
-    const frame = () =>
-      new Promise<void>((done) => requestAnimationFrame(() => done()));
-    await frame();
-    await frame();
-    let last = `${scrollX},${scrollY}`;
-    for (let same = 0, left = 300; wait && same < 2; left -= 1) {
-      if (left === 0) throw new Error("the scroll never settled in 300 frames");
-      await frame();
-      const now = `${scrollX},${scrollY}`;
-      same = now === last ? same + 1 : 0;
-      last = now;
-    }
-  }, smooth);
-
 // A walk's page scrolled down 300 px: the table's header, whose top is 96 px below the page's top in the larger views
 // and 120 px in the 320 view, is then out of view, and the page has room for it (startWalk())
 export const DOWN = 300;
@@ -145,14 +126,20 @@ export async function expectNotStuck(page: Page): Promise<void> {
 }
 
 type Reading = { name: string; problems: string[] } | null;
-// The focused control, or null when it is not inside the component. `block` checks the box lies in the viewport and
+// The focused control, or null when it is not inside the component (or when `check` is false: the wait only). `block` checks the box lies in the viewport and
 // its start side is not above the bar's end side nor, in a body or footer row while the header is stuck, above the
 // header row's; the inline check is a control in a non-sticky cell of a row that has a sticky cell, whose start side is
 // not before the end side of that row's last sticky cell. A sticky cell is read by its computed position (a body cell
 // of a column that is not sticky is static, also with the sticky header)
-const read = (page: Page, block: boolean, rtl: boolean, smooth = false) =>
+const read = (
+  page: Page,
+  block: boolean,
+  rtl: boolean,
+  smooth = false,
+  check = true,
+) =>
   page.evaluate(
-    async ({ block, rtl, smooth }): Promise<Reading> => {
+    async ({ block, rtl, smooth, check }): Promise<Reading> => {
       // Two animation frames first, as the statement says; with `smooth`, then on until the window's scroll position is
       // the same in two frames in a row, failing after 300 frames. One call per key: the wait and the read together
       const frame = () =>
@@ -168,6 +155,7 @@ const read = (page: Page, block: boolean, rtl: boolean, smooth = false) =>
         same = now === last ? same + 1 : 0;
         last = now;
       }
+      if (!check) return null;
       const focused = document.activeElement;
       if (!focused || !document.querySelector(".sdt")?.contains(focused))
         return null;
@@ -229,8 +217,15 @@ const read = (page: Page, block: boolean, rtl: boolean, smooth = false) =>
       inlineChecks();
       return { name, problems };
     },
-    { block, rtl, smooth },
+    { block, rtl, smooth, check },
   );
+
+// Two animation frames, as the statement says: the component measures a frame after the browser's own focus scroll. With
+// `smooth`, then on until the window's scroll position is the same in two frames in a row (the animation has ended),
+// failing after 300 frames. The wait of read(), without its check
+export const frames = async (page: Page, smooth = false): Promise<void> => {
+  await read(page, false, false, smooth, false);
+};
 
 // One direction of the walk: `key` until the focus has left the component, a check after each key. The first Shift+Tab
 // of the way back lands on the last control from outside it, so the way back is checked from the last control on
