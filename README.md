@@ -282,7 +282,8 @@ says so in its upgrade impact. [The milestones](https://github.com/hniedner/svel
 
 Report a bug or ask for a feature in [the issue tracker](https://github.com/hniedner/sveltedt/issues). Contributions
 follow [the contributing guide](CONTRIBUTING.md), which also sets up the checks (`pnpm gate`). Report a vulnerability
-privately as [the security policy](SECURITY.md) says.
+privately as [the security policy](SECURITY.md) says. Everyone taking part follows
+[the code of conduct](CODE_OF_CONDUCT.md).
 
 ## Licence
 
