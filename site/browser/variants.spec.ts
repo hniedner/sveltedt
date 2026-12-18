@@ -2,16 +2,9 @@
 // parameter), on the list page (its first page of 25 data rows, LIST-01, one column), and the message rows on the
 // table page, which defines no token. The token values are read from the example token set, as VIEW-01 reads them.
 import { expect, test, type Page } from "@playwright/test";
-import { sets } from "./tokens.ts";
+import { setValue as value } from "./tokens.ts";
 import { channels, computed, contrast, STRIPE } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
-
-const value = (name: string, set: "light" | "dark" = "light"): string => {
-  const found = sets[set].get(name);
-  if (found === undefined)
-    throw new Error(`could not check: ${name} not in the ${set} set`);
-  return found;
-};
 
 // The light set's surface and stripe as the page computes them; a test that could not tell them apart proves nothing
 async function light(page: Page): Promise<{ surface: string; stripe: string }> {

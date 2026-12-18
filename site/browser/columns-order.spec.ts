@@ -14,19 +14,19 @@ import {
   emitted,
   expectEmitted,
   expectEmittedOnce,
-  settled as emittedAfterFrame,
+  emittedAfterFrame,
   lineButton,
   more,
   openChooser,
   set,
+  announcements as status,
 } from "./columns-page.ts";
-import { settled as frames, openBy, watchAdditions } from "./reads.ts";
+import { settled, openBy, watchAdditions } from "./reads.ts";
 
 const START = new Date("2026-01-01T00:00:00Z");
 const move = (page: Page, name: string) =>
   chooser(page).getByRole("button", { name, exact: true });
 // The status region of A11Y-14: outside the filter dialogs, which hold their own
-const status = (page: Page) => page.locator('[role="status"]:not([popover] *)');
 // The label of the chooser's box at `index`: the entry that holds a move button is the one whose box is there
 const boxAt = (page: Page, index: number) =>
   chooser(page).getByRole("checkbox").nth(index);
@@ -250,7 +250,7 @@ test.describe("COL-10, the first column's Move to start and Move earlier and the
       await pressDisabled(button);
       await expect(button).toBeFocused();
     }
-    await frames(page);
+    await settled(page);
     // The control: a press on an enabled button does emit, and the list holds that call alone
     await move(page, "Move later Name").click();
     await expectEmittedOnce(page, {
@@ -386,7 +386,7 @@ test.describe("COL-11, focus stays on the pressed button of the moved column", (
       code,
       "could not check: the application's state did not reach the chooser",
     ).not.toBeChecked();
-    await frames(page);
+    await settled(page);
     await expect(code).toBeFocused();
   });
 });
@@ -411,7 +411,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await openChooser(page);
     await move(page, "Move later Name").click();
     await expect(region).toContainText("Name moved to position 2 of 3");
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => seen.added())).resolves.toBe(1);
   });
 
@@ -461,7 +461,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
       columnState: { hidden: [], order: ["code", "name", "date"] },
     });
     await headers(page, ["Code", "Name", "Date"]);
-    await frames(page);
+    await settled(page);
     await expect(region).not.toContainText("moved to position");
     await expect(readOnce(() => seen.added())).resolves.toBe(0);
   });
@@ -476,7 +476,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await openChooser(page);
     await (await lineButton(page, "Move to start Date")).click();
     await expect(region).toContainText("Date moved to position 1 of 3");
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => seen.added())).resolves.toBe(1);
   });
 
@@ -518,7 +518,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
     await move(page, "Move later Name").click();
     await expect(region).toContainText("Name moved to position 3 of 3");
     await expect(region).not.toContainText("position 2 of 3");
-    await frames(page);
+    await settled(page);
     await expect(readOnce(() => seen.added())).resolves.toBe(1);
   });
 
@@ -535,7 +535,7 @@ test.describe("COL-12, a move is announced once in the status region, when colum
       columnState: { hidden: [], order: ["code", "name", "date"] },
     });
     await headers(page, ["Code", "Name", "Date"]);
-    await frames(page);
+    await settled(page);
     await expect(region).not.toContainText("moved to position");
     await expect(readOnce(() => seen.added())).resolves.toBe(0);
   });

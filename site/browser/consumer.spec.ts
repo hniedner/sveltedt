@@ -1746,15 +1746,6 @@ test.describe("CON-56: the guide's GuardedTable shows its fallback when a column
     page.getByRole("alert").filter({ hasText: "The orders cannot be shown." });
   const bodyRows = (page: Page) =>
     page.getByRole("table", { name: "Orders" }).locator("tbody tr");
-  // Two frames, so a throw from a later part (ROWS-02) has reached the page before its errors are read
-  const settled = (page: Page) =>
-    page.evaluate(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(done)),
-        ),
-    );
-
   test("without a throw: the table, 1000 rows", async ({ page }) => {
     const errors = uncaught(page);
     await page.goto(`${PROD}/guarded`);
