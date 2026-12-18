@@ -1,6 +1,11 @@
 // What the column specs share: the page's window, the calls it recorded, the table's props a test sets, and the
 // chooser's controls, against site/columns.html
-import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { readOnce } from "./exempt.ts";
 import { openBy } from "./reads.ts";
 
@@ -171,6 +176,59 @@ export const headerOf = (page: Page, label: string) =>
 // The same, for a label that another label starts with (on `?many`, "Extra 1" and "Extra 10"): no digit follows it
 export const exactHeaderOf = (page: Page, label: string) =>
   page.getByRole("columnheader", { name: new RegExp(`^${label}(?!\\d)`) });
+// The id of the pointer that presses, read from the press itself: ready the target before the press, then
+// `cancelPointer` sends a `pointercancel` of that pointer
+export async function watchPress(target: Locator) {
+  await target.evaluate((el) => {
+    el.addEventListener("pointerdown", (event) => {
+      (window as unknown as { __pid: number }).__pid = (
+        event as PointerEvent
+      ).pointerId;
+    });
+  });
+}
+export async function cancelPointer(page: Page, target: Locator) {
+  const id = await page.evaluate(
+    () => (window as unknown as { __pid?: number }).__pid,
+  );
+  expect(id, "could not check: no pointerdown was seen").toBeDefined();
+  await target.evaluate((el, pointerId) => {
+    el.dispatchEvent(
+      new PointerEvent("pointercancel", { pointerId, bubbles: true }),
+    );
+  }, id);
+}
+// A trusted touch (the Chrome DevTools Protocol, bundled Chromium only) from `from` to `to` in steps of at most 10 px
+export async function touchDrag(
+  page: Page,
+  context: BrowserContext,
+  from: Point,
+  to: Point,
+) {
+  const cdp = await context.newCDPSession(page);
+  const at = (point: Point) => [{ x: point.x, y: point.y }];
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: at(from),
+  });
+  const steps = Math.max(
+    1,
+    Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 10),
+  );
+  for (let step = 1; step <= steps; step += 1)
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: at({
+        x: from.x + ((to.x - from.x) * step) / steps,
+        y: from.y + ((to.y - from.y) * step) / steps,
+      }),
+    });
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await cdp.detach();
+}
 // A column's separator: the width control of its header cell, named by its label
 export const separator = (page: Page, label: string) =>
   page.getByRole("separator", { name: `${label} width`, exact: true });
