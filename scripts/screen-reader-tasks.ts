@@ -21,8 +21,30 @@ export const DRIVEN = {
 export interface Task {
   /** The phrases of the row's Phrases cell, each in backticks there. */
   phrases: string[];
-  /** The row's mark, `not run: #N`, or null when the row is checked. */
+  /** The row's mark, `not run: #N` or `not run in <browser>: #N`, or null when the row is checked. */
   skip: string | null;
+  /** The Playwright project of the one browser the mark holds in, or null when it holds in every browser. */
+  browser: string | null;
+}
+
+// The browsers a mark may name, as the table writes them, and their Playwright projects (windows/nvda-tasks.ts)
+const BROWSERS = new Map([
+  ["Firefox", "firefox"],
+  ["Chrome", "chrome"],
+  ["Edge", "msedge"],
+]);
+
+/** Row `id`'s Mark cell as the task's `skip` and `browser`; any other text than a mark throws. */
+function readMark(id: string, mark: string): Pick<Task, "skip" | "browser"> {
+  if (!mark) return { skip: null, browser: null };
+  const parts = /^not run(?: in (\w+))?: #\d+$/.exec(mark);
+  const named = parts?.[1];
+  const browser = named === undefined ? null : BROWSERS.get(named);
+  if (!parts || browser === undefined)
+    throw new Error(
+      `${id}: the mark "${mark}" is not "not run: #N" or "not run in Firefox|Chrome|Edge: #N"`,
+    );
+  return { skip: mark, browser };
 }
 
 /** The rows of the task table by id; the ids must be those of DRIVEN, in its order. */
@@ -43,17 +65,23 @@ export function readTasks(text: string): Map<string, Task> {
     const phrases = [...cell.matchAll(/`([^`]+)`/g)].map(
       (match) => match[1] ?? "",
     );
-    const mark = cells[7] ?? "";
     if (!phrases.length) throw new Error(`${id}: no phrase`);
-    if (mark && !/^not run: #\d+$/.test(mark))
-      throw new Error(`${id}: the mark "${mark}" is not "not run: #N"`);
-    tasks.set(id, { phrases, skip: mark || null });
+    tasks.set(id, { phrases, ...readMark(id, cells[7] ?? "") });
   }
   const ids = [...tasks.keys()].join();
   if (ids !== driven.join())
     throw new Error(`the table has ${ids}, the test drives ${driven.join()}`);
-  if ([...tasks.values()].every((task) => task.skip))
-    throw new Error("every row is marked not run");
+  // Each browser must check a row: a run that skips every row would pass by checking nothing
+  for (const project of [null, ...BROWSERS.values()])
+    if (
+      [...tasks.values()].every(
+        (task) =>
+          task.skip && (task.browser === null || task.browser === project),
+      )
+    )
+      throw new Error(
+        `every row is marked not run${project ? ` in ${project}` : ""}`,
+      );
   return tasks;
 }
 
