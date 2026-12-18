@@ -6547,7 +6547,8 @@ page (`spec/site.md` FULL-01 and FULL-02).
 
 **A11Y-37** After every intent, focus MUST be on the control that acted or elsewhere inside the component, never on the
 page body.
-- Examples (the test runs every row by keyboard, but the page-size choice, which it makes by script, since engines differ on the keys of a closed select; `document.activeElement` after the application's state follows):
+- Examples (the test runs every row by keyboard except the page-size choice, which it makes by script, since engines
+  differ on the keys of a closed select; `document.activeElement` after the application's state follows):
 
   | Intent |
   |---|
