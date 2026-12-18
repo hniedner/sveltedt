@@ -8162,7 +8162,7 @@ in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/e
   swap end on the frame with the first part, as PRD-P2 says for the swap; the time to the frame with all 1000 rows
   and Chromium's Element Timing of the first new cell are written beside the figures and asserted by no test.
 - Reason: PRD-P2's three figures, on its reference, with a planted slowdown per action that must turn its test red.
-  The budgets are decision record 020's, which recalibrated record 016's by its rule from CI's measured runs (the
+  The budgets are decision record 023's, which recalibrated record 020's by its rule from CI's measured runs (the
   median × 1.5, rounded up to 50 ms for mount and swap and to 10 ms for a selection change); no budget is over its
   target.
 - Layer: real browser (Chromium, in CI's `budget` job).
@@ -8171,8 +8171,8 @@ in CI's `budget` job, on the runner class the budgets are calibrated on (`docs/e
 **TIME-02** The `budget` job MUST run on the runner label, Chromium major and Svelte minor its budgets' decision records
 name, and the budgets TIME-01 and LOCAL-47 (`spec/local.md`) assert and the tolerance LOCAL-49 asserts MUST be their
 records'.
-- Examples: record 020 (TIME-01, LOCAL-47 and LOCAL-49) names `ubuntu-24.04`, Chromium 159 and Svelte 5.60. A
-  Playwright update that brings Chromium 160, a Svelte 5.61, or the job moved to `ubuntu-26.04` turns the test
+- Examples: record 023 (TIME-01, LOCAL-47 and LOCAL-49) names `ubuntu-24.04`, Chromium 160 and Svelte 5.60. A
+  Playwright update that brings Chromium 161, a Svelte 5.61, or the job moved to `ubuntu-26.04` turns the test
   red until a new record measures the budgets again and names the new versions; so does a budget, tolerance, label or
   version edited in the test's figures without the record that names it.
 - Reason: PRD-P2 recalibrates the budgets, through a record, when the runner image's major, Chromium's major or

@@ -162,10 +162,10 @@ Rows from a SvelteKit `load` function need none of this: the server-rendered pag
 
 **How many rows.** 10,000 rows is the size the local source is budgeted for. With 10,000 rows of 16 columns in pages of
 1000, on a standard 4-CPU GitHub runner in Chromium, CI's budget job holds the median of 30 presses, from the press to
-the painted frame that shows the new rows, to 200 ms for a page change, 300 ms for a new sort and 250 ms for a new
-filter; the measured medians were 112.15, 178.30 and 153.35 ms
-([decision record 020](../decisions/020-recalibration-svelte-5-60.md)). 100,000 rows is beyond the recommended size:
-there the same actions took 119.80, 337.15 and 176.85 ms, with no budget held. The sort is the first sort of a text
+the painted frame that shows the new rows, to 150 ms for a page change, 250 ms for a new sort and 200 ms for a new
+filter; the measured medians were 98.30, 154.15 and 127.25 ms
+([decision record 023](../decisions/023-recalibration-chromium-160.md)). 100,000 rows is beyond the recommended size:
+there the same actions took 97.90, 274.60 and 153.85 ms, with no budget held. The sort is the first sort of a text
 column, which ranks every row, and the filter the first filter of the page; a slower device takes longer.
 
 **How much memory.** Beside your rows, the page and the query, the local source keeps only lists of 4-byte integers:
@@ -174,17 +174,17 @@ So what it adds grows by at most 4 bytes per row times (the columns sorted so fa
 have run, beside a fixed part that does not grow with the rows (the page of 1,000, the query and the source's own
 objects; about 0.3 MB for the test site's dataset below), and it keeps no copy of a row, a value or a text. CI's
 budget job holds the growth per row between 10,000 and 100,000 rows to that in Chromium ([decision record
-020](../decisions/020-recalibration-svelte-5-60.md)): in the table below, 0.47 MB at 10,000 rows and 2.03 MB at
+023](../decisions/023-recalibration-chromium-160.md)): in the table below, 0.49 MB at 10,000 rows and 2.05 MB at
 100,000 rows are about 17 bytes more per row, under the limit of 20 (4 × (3 + 2)) for three sorted columns. For the
 test site's dataset, 16 columns of short texts and numbers, after three sorted columns, two filters and twelve changes
 of them:
 
 | Rows    | The rows' own memory | The rows as JSON | Cells     | Added by the source |
 | ------- | -------------------- | ---------------- | --------- | ------------------- |
-| 10,000  | 4.08 MB              | 3.24 MB          | 160,000   | 0.47 MB             |
-| 100,000 | 40.06 MB             | 32.52 MB         | 1,600,000 | 2.03 MB             |
+| 10,000  | 4.08 MB              | 3.24 MB          | 160,000   | 0.49 MB             |
+| 100,000 | 40.06 MB             | 32.52 MB         | 1,600,000 | 2.05 MB             |
 
-The first sort of a column at 100,000 rows allocates up to about 12 MB while it ranks the rows (8.5 MB for Name, 12.3 MB
+The first sort of a column at 100,000 rows allocates up to about 13 MB while it ranks the rows (8.5 MB for Name, 12.6 MB
 for Start, a date written as text), which the browser collects afterwards. These figures are for that dataset: your own
 rows' size as JSON is a guide to theirs, not a limit.
 
