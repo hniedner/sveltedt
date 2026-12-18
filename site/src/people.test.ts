@@ -8,10 +8,11 @@ import { answerPeople, type PeopleRow } from "./people.ts";
 import { LAST, OFFICES, POSITIONS } from "./staff.ts";
 
 // The people handler's tests (API-06 to API-09). The expected answer of a search is the query function's over the same
-// rows and the six columns, so a test is about what the handler hands it. The request is P of test/people-request.ts, which is written out and
-// checked against the package's own request builder below.
-// The 50,000 rows, built once for the file's tests, and the query function over them (below); the handler builds its
-// own when it is imported
+// rows and the six columns, so a test is about what the handler hands it. The request is P of test/people-request.ts,
+// written out and checked against the package's own request builder below.
+
+// The 50,000 rows, built once for the file's tests, and the query function over them; the handler builds its own when
+// it is imported
 let rows: readonly Person[];
 let query: ReturnType<typeof createLocalQuery<Person>>;
 beforeAll(() => {
