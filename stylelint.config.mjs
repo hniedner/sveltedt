@@ -41,16 +41,19 @@ const SYSTEM = new Set(
 );
 const COLOUR_FUNCTION =
   /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|device-cmyk)$/i;
-// A var() read in one of these is a colour even when its fallback holds none
-const COLOUR_PROPERTY =
-  /color$|^(background(-image)?|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?|outline|fill|stroke|box-shadow|text-shadow|text-decoration|column-rule)$/i;
+// A var() read in a *-color property is a colour. In one of these shorthands it is one when its chain ends in a colour
+// or in no fallback (a width or style token passes: var(--sdt-w, 1px))
+const BORDER =
+  /^(border(-(top|right|bottom|left|block|inline)(-(start|end))?)?|outline)$/i;
+const SHORTHAND =
+  /^(background(-image)?|fill|stroke|box-shadow|text-shadow|text-decoration|column-rule)$/i;
 const { comma, space } = postcss.list;
 const call = (token) => /^([\w-]+)\(([\s\S]*)\)$/.exec(token);
 const isSystem = (word) => SYSTEM.has(word.toLowerCase());
 // A mix operand: one system colour or transparent, with at most one percentage before or after it
 const mixOperand = (operand) => {
   const words = space(operand);
-  const colours = words.filter((w) => !/^\d+(\.\d+)?%$/.test(w));
+  const colours = words.filter((w) => !/^(\d+(\.\d+)?|\.\d+)%$/.test(w));
   return (
     words.length - colours.length <= 1 &&
     colours.length === 1 &&
@@ -85,6 +88,12 @@ function lastFallback(value) {
     return undefined;
   return lastFallback(read.fallback);
 }
+/** The value a var() chain ends in, through any names; undefined where one has no fallback. */
+function endOf(value) {
+  const read = varOf(value);
+  if (!read) return value;
+  return read.fallback === undefined ? undefined : endOf(read.fallback);
+}
 /** The colour values in a declaration's value that do not read a --sdt-* property with a system-colour fallback. */
 function rawColours(prop, value) {
   return comma(value).flatMap((part) =>
@@ -98,7 +107,9 @@ function rawColours(prop, value) {
           read.fallback !== undefined &&
           systemFallback(lastFallback(read.fallback) ?? "");
         const colour =
-          COLOUR_PROPERTY.test(prop) ||
+          /color$/i.test(prop) ||
+          ((BORDER.test(prop) || SHORTHAND.test(prop)) &&
+            endOf(token) === undefined) ||
           rawColours(prop, read.fallback ?? "").length > 0;
         return !fine && colour ? [token] : [];
       }
@@ -118,7 +129,7 @@ const inForcedColours = (node) => {
   return false;
 };
 const zeroWidth = (decl) =>
-  /^(border|outline)/i.test(decl.prop) &&
+  BORDER.test(decl.prop) &&
   space(decl.value).some((w) => /^0(\.0+)?[a-z]*$/i.test(w));
 const tokenColour = stylelint.createPlugin(
   TOKEN_COLOUR,

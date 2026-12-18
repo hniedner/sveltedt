@@ -205,20 +205,37 @@ const classBans = [
 // expression a string, a template's text or an object's key, at any depth of an array, &&, ||, ?? or ?:. A value from a
 // hook prop (column.class, headerClass, rowClass, cellClass) is no literal and passes; a class: directive is banned
 // in markupBans. Svelte copies the markup into the built package as written, so the source holds the package too.
-const SDT = "/^\\s*(sdt(-[a-z0-9-]+)?(\\s+sdt(-[a-z0-9-]+)?)*)?\\s*$/";
+// Text beside a {value} or ${value} is read by its place: before one it may end in a name's sdt- start (sdt-{kind}),
+// after one it may go on with the value's name (sdt-{x}-end); every whole name in it is sdt or sdt-*.
+const N = "sdt(-[a-z0-9-]+)?";
+const START = "sdt-[a-z0-9-]*";
+const GOES_ON = "[a-z0-9-]*";
+const SDT = `/^\\s*(${N}(\\s+${N})*)?\\s*$/`;
+const textBans = (node, attribute) =>
+  [
+    [":first-child:last-child", SDT],
+    [":first-child:not(:last-child)", `/^\\s*(${N}\\s+)*(${START})?$/`],
+    [":last-child:not(:first-child)", `/^${GOES_ON}(\\s+${N})*\\s*$/`],
+    [
+      ":not(:first-child):not(:last-child)",
+      `/^${GOES_ON}(\\s+${N})*(\\s+(${START})?)?$/`,
+    ],
+  ].map(([at, re]) => `${node}${at}:not([${attribute}=${re}])`);
 const inClass = "SvelteAttribute[key.name=/^class$/i]";
+const OBJECT =
+  ":matches(SvelteMustacheTag, ArrayExpression, LogicalExpression, ConditionalExpression) > ObjectExpression > Property";
 const classLiterals = [
-  `${inClass} > SvelteLiteral:not([value=${SDT}])`,
+  ...textBans(`${inClass} > SvelteLiteral`, "value"),
+  ...textBans(`${inClass} TemplateLiteral > TemplateElement`, "value.cooked"),
   ...[
     "SvelteMustacheTag > Literal.expression",
     "ArrayExpression > Literal",
-    "LogicalExpression > Literal.right",
+    "LogicalExpression > Literal",
     "ConditionalExpression > Literal.consequent",
     "ConditionalExpression > Literal.alternate",
-    ":matches(SvelteMustacheTag, ArrayExpression) > ObjectExpression > Property > Literal.key",
+    `${OBJECT} > Literal.key`,
   ].map((at) => `${inClass} ${at}[value=type(string)]:not([value=${SDT}])`),
-  `${inClass} :matches(SvelteMustacheTag, ArrayExpression) > ObjectExpression > Property[computed=false] > Identifier.key:not([name=${SDT}])`,
-  `${inClass} TemplateLiteral > TemplateElement:not([value.cooked=${SDT}])`,
+  `${inClass} ${OBJECT}[computed=false] > Identifier.key:not([name=${SDT}])`,
 ].map((selector) => ({
   selector,
   message:

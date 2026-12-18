@@ -134,6 +134,23 @@ const T1: Row[] = [
     ".sdt-x { background-image: linear-gradient(var(--sdt-a, Canvas), transparent) }",
     false,
   ],
+  // a token read for something other than a colour is not PRD-T1's, in a shorthand too; with no fallback it may be one
+  [
+    ".sdt-x { border: var(--sdt-bw, 1px) solid var(--sdt-c, CanvasText) }",
+    false,
+  ],
+  [
+    ".sdt-x { box-shadow: 0 0 0 var(--sdt-ring, 2px) var(--sdt-c, CanvasText) }",
+    false,
+  ],
+  [".sdt-x { text-decoration: var(--sdt-deco, underline) }", false],
+  [".sdt-x { border: 1px solid var(--sdt-c) }", true],
+  [
+    ".sdt-x { color: var(--sdt-a, color-mix(in srgb, CanvasText .5%, Canvas)) }",
+    false,
+  ],
+  // only a border or outline of width 0 is left out, not a 0 of another border property
+  [".sdt-x { border-image: linear-gradient(Canvas, Canvas) 0 0 1 0 }", true],
   // a token read for something other than a colour is not PRD-T1's
   [".sdt-x { padding-block: var(--sdt-pad, 0.25rem) }", false],
 ];
