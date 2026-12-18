@@ -21,7 +21,7 @@ const table = (bend: Record<string, string> = {}): string =>
     "\n",
   );
 
-test("the task table of docs/screen-reader-tasks.md reads: every driven row, each with a phrase, only N15 marked (#753)", () => {
+test("the task table of docs/screen-reader-tasks.md reads: every driven row, each with a phrase, none marked not run", () => {
   const tasks = readTasks(DOC);
   assert.deepEqual([...tasks.keys()], IDS);
   assert.deepEqual(tasks.get("N2"), {
@@ -30,7 +30,7 @@ test("the task table of docs/screen-reader-tasks.md reads: every driven row, eac
   });
   for (const [id, task] of tasks) {
     assert.ok(task.phrases.length, id);
-    assert.equal(task.skip, id === "N15" ? "not run: #753" : null, id);
+    assert.equal(task.skip, null, id);
   }
 });
 test("a row may be marked not run with its issue; every other mark, and every row marked, throws", () => {

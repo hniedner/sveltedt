@@ -29,7 +29,7 @@ const statusButton = (page: Page) =>
   page.getByRole("button", { name: "Filter Status", exact: true });
 
 // @spec("FILT-11")
-test.describe("FILT-11, a filter button's aria-expanded is true exactly while its dialog is open", () => {
+test.describe("FILT-11, a filter button carries no aria-expanded: its popovertarget gives the state, open exactly while its dialog is", () => {
   const rows: {
     title: string;
     steps: (page: Page, browserName: string) => Promise<void>;
@@ -93,10 +93,11 @@ test.describe("FILT-11, a filter button's aria-expanded is true exactly while it
     test(row.title, async ({ page, browserName }) => {
       await page.goto("/filter-dialog.html");
       await row.steps(page, browserName);
-      await expect(nameButton(page)).toHaveAttribute(
-        "aria-expanded",
-        row.expanded,
-      );
+      await expect(nameButton(page)).not.toHaveAttribute("aria-expanded");
+      // The browser gives the expanded state from popovertarget and the dialog; Playwright's snapshot does not
+      await expect(
+        page.getByRole("dialog", { name: "Name filter", exact: true }),
+      ).toHaveCount(row.expanded === "true" ? 1 : 0);
     });
 });
 
@@ -379,7 +380,7 @@ test.describe("FILT-63, a press on the filter button of its open dialog closes i
       await row.press(page, browserName);
       await expect(openDialogs(page)).toHaveCount(0);
       await expect(nameButton(page)).toBeFocused();
-      await expect(nameButton(page)).toHaveAttribute("aria-expanded", "false");
+      await expect(nameButton(page)).not.toHaveAttribute("aria-expanded");
     });
 });
 

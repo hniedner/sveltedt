@@ -21,7 +21,8 @@ export function keepFormOnEnter(event: KeyboardEvent): void {
 // so they keep `this` when passed bare.
 export class Popover {
   // The browser holds whether the dialog is open; this mirrors it from the event that precedes every change, so the
-  // dialog's content exists only while it is open and goes with it, and the button's aria-expanded follows it (FILT-11)
+  // dialog's content exists only while it is open and goes with it, and the chooser button's aria-expanded follows it (the
+  // filter button has none: its popovertarget gives the state, FILT-11)
   open = $state(false);
   button!: HTMLButtonElement;
   dialog!: HTMLElement;

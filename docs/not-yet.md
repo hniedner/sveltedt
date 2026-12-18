@@ -10,10 +10,10 @@ Planned, in this order:
 
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#753]): NVDA runs the first part of the [screen-reader
   task script](screen-reader-tasks.md) in Chrome and Edge in the Windows workflow (Firefox, until the last milestone
-  before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is not a required check; one filter row (a
-  closed dialog's button heard as collapsed) is not run in any browser while Firefox says "expanded", VoiceOver is not
-  driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
-  and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
+  before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is not a required check; in Firefox NVDA
+  first echoes a filter button's old state on a close ("expanded") and then settles on "collapsed" ([#753]), and the
+  task of a slow load's Try again (N27) fails there ([#581]), VoiceOver is not driven in CI, and no screen reader is run
+  by hand before the 1.0 release. Each release's summary names the reader runs and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
 - **A header hover outline token** (PRD-T9, a should; [#1325]): PRD-T9 names a colour token for an outline on a header
   cell under the pointer, among those that match DataTables'. The header has no such outline and the stylesheet has no
   such token (`--sdt-selected`, `--sdt-selected-text` and `--sdt-progress`, the others PRD-T9 names, exist), so the
@@ -40,5 +40,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#181]: https://github.com/hniedner/sveltedt/issues/181
 [#611]: https://github.com/hniedner/sveltedt/issues/611
 [#753]: https://github.com/hniedner/sveltedt/issues/753
+[#581]: https://github.com/hniedner/sveltedt/issues/581
 [#760]: https://github.com/hniedner/sveltedt/issues/760
 [#1325]: https://github.com/hniedner/sveltedt/issues/1325
