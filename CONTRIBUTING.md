@@ -5,6 +5,8 @@ where the work stands, and [See it running](docs/guides/see-it-running.md) start
 [the engineering method](docs/engineering/method.md); [the companion](docs/engineering/gates.md) says how each check
 works. This page is the short version (PRD-D7).
 
+Everyone taking part in the project follows [the code of conduct](CODE_OF_CONDUCT.md).
+
 ## The gate
 
 An unreviewed branch's `pnpm install` and `pnpm gate` run its code as you, wherever they run: leave them to CI, which
