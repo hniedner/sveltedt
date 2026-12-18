@@ -658,6 +658,21 @@ export default [
     ),
   },
   {
+    // test.fail passes when its test fails: an expected failure is a defect to fix, not a result
+    files: ["site/browser/**/*.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "test",
+          property: "fail",
+          message:
+            "test.fail passes on a failing test: fix the test or the code",
+        },
+      ],
+    },
+  },
+  {
     // The two calls a few rows need, each behind one helper whose comment says why; its users are a frozen list in
     // scripts/lint-bans.test.ts
     files: ["site/browser/exempt.ts"],

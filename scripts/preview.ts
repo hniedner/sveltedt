@@ -176,13 +176,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log("USAGE preview: node scripts/preview.ts [--root <dir>]");
     process.exitCode = 2;
   } else {
-    const r = await preview(
-      dir ? resolve(dir) : join(import.meta.dirname, ".."),
-    );
-    for (const d of r.details) console.log(`  ${d}`);
-    console.log(
-      `${r.code === PASS ? "PASS" : "COULD NOT CHECK"} preview: ${r.summary}`,
-    );
-    process.exitCode = r.code;
+    try {
+      const r = await preview(
+        dir ? resolve(dir) : join(import.meta.dirname, ".."),
+      );
+      for (const d of r.details) console.log(`  ${d}`);
+      console.log(
+        `${r.code === PASS ? "PASS" : "COULD NOT CHECK"} preview: ${r.summary}`,
+      );
+      process.exitCode = r.code;
+    } catch (e) {
+      console.log(`USAGE preview: crashed: ${(e as Error).stack ?? String(e)}`);
+      process.exitCode = 2;
+    }
   }
 }

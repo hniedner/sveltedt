@@ -12,8 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { packed } from "./pack.ts";
-import { childEnv } from "./pack.ts";
+import { childEnv, packed } from "./pack.ts";
 import { build, CANNOT, versionLine } from "./preview.ts";
 
 const ROOT = join(import.meta.dirname, "..");

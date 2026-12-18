@@ -28,7 +28,9 @@ installs the consumer apps' packages from the npm registry or a warm pnpm store.
 `pnpm gate` is `pnpm gate:push` followed by `pnpm run test:browser`. Each is a script in `package.json`:
 
 - `pnpm run static`: Prettier, ESLint (with the Vitest, Playwright, Svelte and browser-floor rules in
-  `eslint.config.mjs`, which refuse a skipped or focused test; inline configuration is ignored), stylelint over the
+  `eslint.config.mjs`, which refuse a skipped, focused, `todo`, `fixme` or `test.fail` test written in the source; a
+  skip decided at run time, such as Vitest's `skipIf` or a `node:test` skip under `scripts/`, is held by review;
+  inline configuration is ignored), stylelint over the
   package stylesheet (`stylelint.config.mjs`: the theming rules THEME-01, 04, 12, 46 and 57 and EXP-07) and
   `@eslint/css`'s Baseline rule over it (`eslint.css.config.mjs`, the PRD-E1 floor), a scan for comments that switch a
   check off (`pnpm run suppressions`), tsc over `scripts/`, svelte-check over everything else, jscpd (`.jscpd.json`),
