@@ -716,10 +716,11 @@
   touch-action: none;
 }
 
-/* The grip's mark is muted until the grip is in use (PRD-T17): it is the grip's border, in the controls' muted colour
-   (`--sdt-control-muted`, else the border's), which keeps 3:1 against the header; full, its header cell's colour, while
-   the pointer is over the cell and while it holds a drag. Not by focus: the grip is no Tab stop, and the focus a press
-   gives it (COL-16) stays after the release. The two rules after it tie with it, so they win by order */
+/* The grip's mark is muted until the grip is in use (PRD-T17): it is its ::before's border, in the controls' muted
+   colour (`--sdt-control-muted`, else the border's), which keeps 3:1 against the header; full, its header cell's
+   colour, while the pointer is over the cell and while it holds a drag. Not by focus: the grip is no Tab stop, and
+   the focus a press gives it (COL-16) stays after the release. The two rules after it tie with it, so they win by
+   order */
 /* @spec("COL-13") */
 .sdt-grip {
   color: var(
@@ -1084,8 +1085,8 @@
 }
 
 /* A dialog's box has no margin and its parent's font, as a framework's reset gives it and the engine's own style does
-   not, and no border style, as the engine's own style gives it and Tailwind's Preflight does not (in Firefox), so it
-   looks the same whatever the application loaded first */
+   not, and no border style, as the engine's own style gives it and Tailwind's Preflight (`border: 0 solid`) overrides
+   in Firefox, so it looks the same whatever the application loaded first */
 /* @spec("THEME-16") */
 .sdt-option :where(input[type="checkbox"]) {
   margin: 0;
