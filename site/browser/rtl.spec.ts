@@ -3,6 +3,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { eachLine, more } from "./columns-page.ts";
 import { tabKey } from "./reads.ts";
+import { pressTab } from "./tab-walk.ts";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -55,7 +56,7 @@ async function walk(
       (await stops.evaluate((list) => list.length)) >= count
     )
       ended = true;
-    if (!ended) await page.keyboard.press(tab);
+    if (!ended) await pressTab(page, tab, `stop ${step + 1}`);
   }
   expect(entered, "could not check: focus never entered the scope").toBe(true);
   expect(ended, "could not check: more than 200 Tab stops").toBe(true);

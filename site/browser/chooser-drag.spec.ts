@@ -16,6 +16,7 @@ import {
   chooser,
   columnsButton,
   expectEmitted,
+  expectEmittedOnce,
   set,
 } from "./columns-page.ts";
 import { computed, contrast, EDGE, headerBackground } from "./colours.ts";
@@ -95,8 +96,6 @@ async function cancelling(grip: Locator) {
 }
 const expectNoEmit = (page: Page, message?: string) =>
   expectEmitted(page, [], message);
-const expectEmittedOnce = (page: Page, next: object) =>
-  expectEmitted(page, [next]);
 
 // @spec("COL-51")
 test.describe("COL-51, Escape during a drag of an entry's grip ends it and keeps the chooser; other ends", () => {
