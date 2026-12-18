@@ -1,5 +1,5 @@
 <script lang="ts">
-  // CON-17 of spec/package.md: a table rendered on the server with `status` loading, or with ?busy a ready table of the
+  // CON-17: a table rendered on the server with `status` loading, or with ?busy a ready table of the
   // list page's orders with `busy` true; neither ever settles, so the test reads it before and after hydration
   import { page } from "$app/state";
   import { DataTable } from "@coding_doc/sveltedt";

@@ -1,4 +1,4 @@
-// The statements of spec/table.md section 19 that need an engine (ROWS-01, ROWS-02), against site/table.html with
+// The statements that need an engine (ROWS-01, ROWS-02), against site/table.html with
 // ?cols=15: a table of 1000 rows, read frame by frame. A frame is one callback of a ResizeObserver on the body, as the
 // section defines it, installed before the page loads and on every tbody that appears; each one logs the first cell of
 // every body row it saw. The tests assert on that log, never on a time.

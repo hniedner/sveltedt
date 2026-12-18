@@ -35,7 +35,7 @@
 }
 
 /* No border of its own, also under a reset that gives every element a solid zero border, as Tailwind's Preflight does
-   (CON-12 of spec/package.md) */
+   (CON-12) */
 /* @spec("THEME-10") */
 .sdt-region {
   position: relative;

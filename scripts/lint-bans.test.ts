@@ -1,4 +1,4 @@
-// THEME-07 (spec/table.md): the component source gives no element a style attribute, in markup or through
+// THEME-07: the component source gives no element a style attribute, in markup or through
 // setAttribute, nor a style: directive. THEME-08, its script half: the library's source writes no class from a script.
 // RND-04: no raw-HTML path. FOOT-04: no injected style, link or script element, style sheet or head content.
 // The mechanism is the no-restricted-syntax bans of eslint.config.mjs (and, for {@html}, eslint-plugin-svelte's
@@ -144,7 +144,7 @@ test("THEME-07: setting one property of el.style stays allowed", async () => {
   );
 });
 
-// THEME-08 (spec/table.md): every class the library writes stays in its markup, so its own source may not handle one
+// THEME-08: every class the library writes stays in its markup, so its own source may not handle one
 // from a script at all.
 const CLASS_WRITE =
   "classList, className or a class attribute set from a script (THEME-08";
@@ -256,7 +256,7 @@ test("THEME-08: every tracked component source file is linted with the class-wri
   await everySourceHas(() => [CLASS_WRITE]);
 });
 
-// RND-04 and FOOT-04 (spec/table.md): each row of the statement, and each further form the config bans, is a finding
+// RND-04 and FOOT-04: each row of the statement, and each further form the config bans, is a finding
 // of the ban named (the start of its message, or the rule id for {@html}) in the file kind it is written for.
 const ASSIGN = "assigning innerHTML, outerHTML or srcdoc (PRD-S2)";
 const IN_OBJECT =
@@ -547,7 +547,7 @@ test("GATE-03: no site component carries the spread ban, and each keeps every ot
   }
 });
 
-// EXP-07 (spec/table.md, PRD-S3): the library's source starts no request, sets no cookie, uses no web storage and
+// EXP-07 (PRD-S3): the library's source starts no request, sets no cookie, uses no web storage and
 // starts no download. Each row is a finding of the ban in the file kind it is written for; the globals `open` and
 // `history` are no-restricted-globals', the rest no-restricted-syntax's. Its own lists, as BANNED's rows are bans
 // every component keeps, and the site fetches.
@@ -929,7 +929,7 @@ test("EXP-07: the library's tests, the site and the scripts carry no request ban
   }
 });
 
-// IMP-01 (spec/site.md, PRD-W1): the site imports SvelteDT only through the package's exports. Its harness lints with
+// IMP-01 (PRD-W1): the site imports SvelteDT only through the package's exports. Its harness lints with
 // no-restricted-imports as a real site file computes it, a .ts and a .svelte one.
 for (const file of ["site/src/main.ts", "site/src/ListPage.svelte"])
   assert.ok(
@@ -1061,7 +1061,7 @@ test("IMP-01: every tracked site source file is linted with the exports ban and 
   }
 });
 
-// GATE-14 (spec/gate.md): a browser spec reads the browser's state only through a web-first assertion or expect.poll, which retry
+// GATE-14: a browser spec reads the browser's state only through a web-first assertion or expect.poll, which retry
 // until the browser settles; `expect(await read())` reads once, right after an input, and fails when an engine settles
 // late (run 49180725498: the skip link's scroll in Linux WebKit). The harness lints with no-restricted-syntax as the
 // real config computes it for a browser spec; every browser file has the ban, with no exception (the test below).
@@ -1164,7 +1164,7 @@ test("POL-06: only the insertAdjacentHTML ban is lifted, and only for POL-06's s
       `${file} lacks the insertAdjacentHTML ban`,
     );
 });
-// GATE-14 (spec/gate.md): Playwright's own rules, from eslint-plugin-playwright, each an error in every browser file
+// GATE-14: Playwright's own rules, from eslint-plugin-playwright, each an error in every browser file
 const PLAYWRIGHT_RULES = [
   "missing-playwright-await",
   "no-element-handle",

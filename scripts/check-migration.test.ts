@@ -1,4 +1,4 @@
-// DOC-07 to DOC-09 of spec/package.md: the real repo passes, and each canary row gives its finding.
+// DOC-07 to DOC-09: the real repo passes, and each canary row gives its finding.
 // Every row breaks the passing plant by one line (the `edit`); a finding is matched by the words it must hold.
 import assert from "node:assert/strict";
 import { join } from "node:path";

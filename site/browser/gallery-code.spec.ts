@@ -1,4 +1,4 @@
-// The gallery's highlighted source and "Copy" (spec/site.md, section 14, GAL-24 to GAL-26) against the site's own
+// The gallery's highlighted source and "Copy" (GAL-24 to GAL-26) against the site's own
 // server, in each engine of playwright.config.ts; the forced-colours row in Chromium alone (A11Y-11's stated limits).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

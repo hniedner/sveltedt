@@ -4,7 +4,7 @@ import { useConsoleErrors } from "../../test/console-spy.ts";
 import DataTable from "./DataTable.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
-// THEME-61: the variants `striped` and `hover` (spec/table.md section 18). Their surfaces are the real-browser tests'
+// THEME-61: the variants `striped` and `hover`. Their surfaces are the real-browser tests'
 // (site/browser/variants.spec.ts); this file reads the classes that carry them and the faults
 interface Item {
   id: string;

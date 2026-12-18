@@ -1,4 +1,4 @@
-// The statements of the global search that need an engine (spec/table.md, the global search: FILT-65, FILT-67 and
+// The statements of the global search that need an engine (the global search: FILT-65, FILT-67 and
 // FILT-68), against site/filter-dialog.html with `?search`, which shows the search field. The real clock runs: a test
 // waits for a call rather than moving time; where only Enter may apply, `?delay=60000` keeps the pause from applying.
 import AxeBuilder from "@axe-core/playwright";

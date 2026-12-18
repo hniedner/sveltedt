@@ -1,5 +1,5 @@
 // The slow page's reads that the site's slow-load tests and the consumer's A11Y-28 row at the peer floor share
-// (CON-49 of spec/package.md): both pages take the consumer's next props through window.__table.
+// (CON-49): both pages take the consumer's next props through window.__table.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { readOnce } from "./exempt.ts";
 

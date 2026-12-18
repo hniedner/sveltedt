@@ -1,4 +1,4 @@
-// The views by URL parameter (spec/site.md section 5), read the same way by the list page (main.ts), the full page
+// The views by URL parameter, read the same way by the list page (main.ts), the full page
 // (full.ts) and the table page (TablePage.svelte, VIEW-06); the direction (FULL-08) by the full page alone
 
 // The token set by URL (VIEW-01): `light` or `dark` marks the root element for the example token set; `none` defines no

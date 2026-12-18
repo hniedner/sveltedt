@@ -11,7 +11,7 @@ import { createLocalQuery } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
 
-// The examples of spec/local.md part 4: rows { id, v } named a, b, c, ... in the given order, the map { v: {} }, the
+// The examples part 4: rows { id, v } named a, b, c, ... in the given order, the map { v: {} }, the
 // locale 'en', the query { sort: [{ id: 'v', direction }], limit: 100 }
 type Row = { id: string; v?: unknown; [key: string]: unknown };
 type Direction = "asc" | "desc";

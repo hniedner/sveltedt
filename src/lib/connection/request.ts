@@ -82,7 +82,7 @@ function searchOf(filter: DataTableFilterState | undefined) {
 }
 
 // The request for one query as the plain object: the paging and search keys, the column entries, then one order entry
-// per sort entry (spec/connection.md, section 1)
+// per sort entry
 export function buildRequest(
   columns: readonly ConnectionColumn[],
   query: Required<ConnectionQuery>,

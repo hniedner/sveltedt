@@ -1,4 +1,4 @@
-// After every intent focus stays in the table and the window does not scroll (spec/table.md A11Y-37, A11Y-38), on
+// After every intent focus stays in the table and the window does not scroll (A11Y-37, A11Y-38), on
 // site/full.html at three rows a page: every filter below keeps three rows on the page (each code holds 6 of the 30
 // rows; "e" in Name or in the search matches more than 3) and changes the rows shown (r1 to r3 hold no "e"), so the
 // row count stays the same while new rows are drawn.

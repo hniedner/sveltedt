@@ -1,4 +1,4 @@
-// TIME-02 of spec/table.md (section 21): the budgets hold only where they were calibrated, the runner label, Chromium
+// TIME-02 (section 21): the budgets hold only where they were calibrated, the runner label, Chromium
 // major and Svelte minor of their decision records (RECORD for TIME-01's, LOCAL_RECORD for LOCAL-47's, MEMORY_RECORD
 // for LOCAL-49's tolerance), and only with those records' figures. A change to any of them turns this test red until
 // a new record recalibrates the budgets (PRD-P2's recalibration).

@@ -1,4 +1,4 @@
-// The sort mark's look (spec/table.md SORT-29) against site/sort-plain.html, which defines no token: DataTables'
+// The sort mark's look (SORT-29) against site/sort-plain.html, which defines no token: DataTables'
 // stacked triangles, the borders of the mark's `::before` (up) and `::after` (down) clipped to triangles, muted or full,
 // and the rank in the place of the missing triangle in an order of more than one column. The mark is the one hidden
 // element of the header cell (SORT-13).

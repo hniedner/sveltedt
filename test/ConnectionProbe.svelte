@@ -3,7 +3,7 @@
   // createConnection in its script, as an application's component does, so the helper's onMount runs during this
   // component's initialisation; it hands what the helper returns to `onconnect` and renders DataTable with its table
   // props and, once the pager props are given, Pagination with them. With `follow`, an effect writes the query it
-  // returns to the helper, as a page that keeps its query in the URL does (spec/connection.md, section 5). With
+  // returns to the helper, as a page that keeps its query in the URL does. With
   // `columnState`, the table shows that column state, which the helper never reads (CONN-56).
   import { untrack } from "svelte";
   import DataTable from "../src/lib/DataTable.svelte";

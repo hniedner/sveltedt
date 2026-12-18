@@ -1,4 +1,4 @@
-// The gallery's daisyUI page against the site's own server (spec/site.md, section 14, GAL-16 and GAL-17), in each
+// The gallery's daisyUI page against the site's own server (GAL-16 and GAL-17), in each
 // engine of playwright.config.ts, in the light and the dark scheme. The stylesheet is read from disk by the test.
 import { join } from "node:path";
 import { test } from "@playwright/test";

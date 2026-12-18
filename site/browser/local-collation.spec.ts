@@ -1,4 +1,4 @@
-// LOCAL-42 (spec/local.md): LOCAL-11's table in each engine of playwright.config.ts, the only thing that can differ
+// LOCAL-42: LOCAL-11's table in each engine of playwright.config.ts, the only thing that can differ
 // from Node being the engine's own ICU data.
 import { expect, test, type Page } from "@playwright/test";
 import {

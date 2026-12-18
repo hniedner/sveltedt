@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Bootstrap 5.3 page (spec/site.md, section 14): the staff example styled by bootstrap.css alone, beside the
+  // The Bootstrap 5.3 page: the staff example styled by bootstrap.css alone, beside the
   // package's stylesheet and the gallery's frame, and in tabs the stylesheet, the example's source and the handler that
   // answers
   import handler from "../src/people.ts?highlight";

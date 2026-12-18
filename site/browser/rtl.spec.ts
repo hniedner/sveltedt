@@ -1,5 +1,5 @@
-// Right to left on the full page (spec/table.md I18N-02), in the default view of section 16 with the page's `dir=rtl`
-// view (spec/site.md FULL-08): the reading order follows the document order and the layout mirrors.
+// Right to left on the full page (I18N-02), in the default view of section 16 with the page's `dir=rtl`
+// view (FULL-08): the reading order follows the document order and the layout mirrors.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { eachLine, more } from "./columns-page.ts";
 import { tabKey } from "./reads.ts";

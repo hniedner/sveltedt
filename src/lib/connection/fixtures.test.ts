@@ -18,7 +18,7 @@ import type {
 // The fixture set of CONN-37: datatables-backend's gate reads this file at a pinned commit. Rewrite it with
 // `pnpm test src/lib/connection/fixtures.test.ts -u` and review the diff.
 
-// The map M of spec/connection.md, and a fourth entry without name or id whose booleans are false
+// The map M, and a fourth entry without name or id whose booleans are false
 const COLUMNS: ConnectionColumn[] = [
   { data: "name", name: "n", id: "name" },
   { data: "code", name: "c", id: "code" },
@@ -30,7 +30,7 @@ const status = (...selected: string[]) => ({
   status: { kind: "categorical" as const, selected },
 });
 
-// One state of CONN-37's example table: Q0 of spec/connection.md with the given parts replaced
+// One state of CONN-37's example table: Q0 with the given parts replaced
 const state = (name: string, query: Partial<ConnectionQuery> = {}) => ({
   name,
   query: {

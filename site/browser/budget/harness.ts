@@ -1,4 +1,4 @@
-// What the budget specs share on the test's side (TIME-01 of spec/table.md, LOCAL-47 to LOCAL-50 of spec/local.md):
+// What the budget specs share on the test's side (TIME-01, LOCAL-47 to LOCAL-50):
 // the time specs' run count and pause before a run, the median and the report each test writes. What runs in the page
 // is each spec's own init script: Playwright serialises it into the page, so it can import nothing.
 import type { Page, TestInfo } from "@playwright/test";

@@ -8,7 +8,7 @@
   import { createLocalSource } from "@coding_doc/sveltedt/local";
   import { staff, type Staff } from "./staff.ts";
 
-  // The table the README shows (spec/site.md, section 12), in the manner of DataTables' zero-configuration example:
+  // The table the README shows, in the manner of DataTables' zero-configuration example:
   // six columns of staff, sorted, searched and paged in the browser by the local data source
   const salary = (row: Staff): string => `$${row.salary.toLocaleString("en")}`;
   const both = ["asc", "desc"] as const;

@@ -1,5 +1,5 @@
 // The full page's Shift range, its row and cell class rules, its footer row and its criteria and actions snippets
-// (spec/site.md section 6: FULL-10 to FULL-14), on site/full.html: the second fixed list (site/src/full-list.ts), a box
+// (FULL-10 to FULL-14), on site/full.html: the second fixed list (site/src/full-list.ts), a box
 // and a details column before Name.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fullList } from "../src/full-list.ts";

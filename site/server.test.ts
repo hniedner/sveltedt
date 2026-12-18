@@ -197,7 +197,7 @@ describe("SRV-02", () => {
   );
 });
 
-// B of spec/site.md section 7: the request the helper builds for the columns id and name, the query { limit: 10 } and
+// B: the request the helper builds for the columns id and name, the query { limit: 10 } and
 // draw 1, as pairs in the helper's own encoding. A change replaces a pair, adds one, or removes it (null).
 const B: [string, string][] = [
   ["draw", "1"],

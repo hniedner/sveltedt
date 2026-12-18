@@ -21,7 +21,7 @@ const packageStylesheet = (): Plugin => ({
   },
 });
 
-// Builds the gallery (spec/site.md, section 14) once the site's own build has written its files, so every build of the
+// Builds the gallery once the site's own build has written its files, so every build of the
 // site (`pnpm site:build`, the gate's site step, the release preview) writes the gallery too,
 // into the folder `gallery` of the site's output folder. `writeBundle` runs only after a write that succeeded, so a
 // failed site build is reported as itself. Only in a build: the hook does not run under the dev server.

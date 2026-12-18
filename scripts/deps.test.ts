@@ -1,4 +1,4 @@
-// SUP-04 of spec/release.md: `pnpm run deps` (scripts/deps.jq) passes the real package.json and finds each planted row.
+// SUP-04: `pnpm run deps` (scripts/deps.jq) passes the real package.json and finds each planted row.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

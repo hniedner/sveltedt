@@ -1,4 +1,4 @@
-// The list page statements that need a real engine (spec/site.md section 3), against the site's index.html.
+// The list page statements that need a real engine, against the site's index.html.
 import { expect, test } from "@playwright/test";
 
 // The first 1000 of the long list of LIST-01: the fixed list of LIST-02, then "Order 21" onwards in ascending order

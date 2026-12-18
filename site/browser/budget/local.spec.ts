@@ -1,4 +1,4 @@
-// LOCAL-47 and LOCAL-48 of spec/local.md (section 8), PRD-P4's time figures on the local reference page,
+// LOCAL-47 and LOCAL-48 (section 8), PRD-P4's time figures on the local reference page,
 // site/budget-local.html: the median of 30 runs of a page change, a new sort and a new filter, each from the press (the
 // click's time stamp) to the end of the first frame after it, at 10,000 rows within their budgets and with the page's
 // planted slowdown over them, and at 100,000 rows measured with no budget. A run ends as a run of TIME-01 ends

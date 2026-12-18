@@ -1,4 +1,4 @@
-// The chooser entry's "More actions" (COL-41, spec/table.md section 12) against site/columns.html, and against
+// The chooser entry's "More actions" (COL-41) against site/columns.html, and against
 // site/sticky.html for the sticky columns: the disclosure button's state, the line it opens ("Move to start", "Move to
 // end", then "Narrower" and "Wider" while the columns are resizable), one line open at a time, the line following its
 // column across a move, and every line closed in a chooser opened again. The words are the English defaults.

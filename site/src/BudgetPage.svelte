@@ -7,7 +7,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { syntheticRows, type Person } from "./dataset.ts";
 
-  // PRD-P2's reference page (spec/table.md section 21, TIME-01): a table of 1000 rows by 15 columns of the site's
+  // PRD-P2's reference page (TIME-01): a table of 1000 rows by 15 columns of the site's
   // dataset, with selection applied as an application applies it. Two pages of 1000 rows with ids of their own, so a
   // swap gives the table 1000 new rows. A test mounts the table and swaps the page through window.__budget.set;
   // `?defer` leaves the table unmounted until it does.

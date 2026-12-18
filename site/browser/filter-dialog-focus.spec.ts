@@ -1,4 +1,4 @@
-// The filter dialog's opening, closing and focus statements (spec/table.md section 11), against
+// The filter dialog's opening, closing and focus statements, against
 // site/filter-dialog.html. A dialog is counted by its role and name, never by whether it is visible: an empty popover
 // has no box.
 import { expect, test, type Locator, type Page } from "@playwright/test";

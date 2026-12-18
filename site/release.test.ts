@@ -1,4 +1,4 @@
-// NEW-02 (spec/site.md, section 10): every entry of the release list has a link, and every link is a site path naming
+// NEW-02: every entry of the release list has a link, and every link is a site path naming
 // an HTML page of the site's real build folder (site/dist, written by `pnpm site:build`).
 import { existsSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";

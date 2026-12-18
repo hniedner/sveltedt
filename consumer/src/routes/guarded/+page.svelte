@@ -1,6 +1,6 @@
 <script lang="ts">
-  // CON-56 of spec/package.md: the guide's GuardedTable over 1000 orders the browser gives at once, so the table adds
-  // them in parts (ROWS-02 of spec/table.md). ?throwAt=<n> makes the Order value throw for order n; ?fixAt=<n> does
+  // CON-56: the guide's GuardedTable over 1000 orders the browser gives at once, so the table adds
+  // them in parts (ROWS-02). ?throwAt=<n> makes the Order value throw for order n; ?fixAt=<n> does
   // the same until "Fix the orders" replaces the rows with ones that draw. Each throw adds one to the body's
   // data-throws, outside Svelte's state, so a test sees a draw that threw again
   import { onMount } from "svelte";

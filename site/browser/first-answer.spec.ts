@@ -1,4 +1,4 @@
-// The consumer's firstAnswer (spec/package.md CON-53, its contract check): each failure of the orders route gives no
+// The consumer's firstAnswer (CON-53, its contract check): each failure of the orders route gives no
 // answer and one log line that names the kind of failure, never the body or an address. No page, as for
 // url-query.spec.ts: Playwright's loader runs the consumer's module, which the consumer's own check types (CON-09).
 import { expect, test } from "@playwright/test";

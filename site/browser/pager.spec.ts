@@ -1,4 +1,4 @@
-// The pager statements about speed, focus, scroll and look that need a real engine (spec/table.md section 8), against
+// The pager statements about speed, focus, scroll and look that need a real engine, against
 // site/pager.html and, with no token defined, site/pager-plain.html: a test passes the consumer's steps through
 // window.__pager and reads the emits from window.__pages and window.__sizes.
 import {

@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-// The real-browser layer (spec/site.md): the site's build served by its own server on its one address, in the three
+// The real-browser layer: the site's build served by its own server on its one address, in the three
 // engines (`pnpm run test:browser` runs all three; each CI browser job one, by --project). A test that
 // needs another setting (reduced motion, say) sets it for its describe with `test.use`, in each of the three engines.
 const ENGINES = [

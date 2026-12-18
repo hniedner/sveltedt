@@ -1,4 +1,4 @@
-// The consumer project's statements in a real browser (spec/package.md CON-06 to CON-08, CON-10, CON-12, CON-13,
+// The consumer project's statements in a real browser (CON-06 to CON-08, CON-10, CON-12, CON-13,
 // CON-15, CON-17, CON-18, CON-19, CON-28 to CON-30, CON-39 to CON-41, CON-45, CON-46, CON-48 to CON-58, and the
 // last row of ROWS-04 in spec/table.md), with the servers' answers and the build read without
 // a browser (CON-02 to CON-05, CON-14, CON-21 to CON-24, CON-32 to CON-35, CON-43), in each
@@ -256,7 +256,7 @@ test("CON-18: the production list page sorts its rows by the Order header and pa
   const sort = page.getByRole("button", { name: "Order", exact: true });
   // PageSize, in the table's actions snippet above the table; the pager holds no select (PRD-B9)
   const size = page.getByRole("combobox", { name: "rows per page" });
-  // The fixed list's order (CON-02, LIST-02 of spec/site.md): neither ascending nor descending
+  // The fixed list's order (CON-02, LIST-02): neither ascending nor descending
   await expect(rows).toHaveText(
     "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08"
       .split(" ")
@@ -2202,7 +2202,7 @@ test("ROWS-04: the production /theme?rows=1000 holds its 1000 rows in the server
   await expect(page.locator("tbody tr")).toHaveCount(1000);
 });
 
-// STK-10 of spec/table.md, in the Tailwind 4 app's development server (esm-env's DEV true; one row in its production
+// STK-10, in the Tailwind 4 app's development server (esm-env's DEV true; one row in its production
 // server, DEV false): the /sticky route mounts its table in main > div#wrap.card only when "Mount" is pressed, so the
 // styles a row names are in place first.
 // A warning is a console.warn call; the page's console is read over the whole test, so a second warning is seen too.

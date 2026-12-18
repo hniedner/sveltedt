@@ -1,4 +1,4 @@
-// The column chooser's grip (spec/table.md section 12, "Column order: the chooser's grip", #895) against
+// The column chooser's grip ("Column order: the chooser's grip", #895) against
 // site/columns.html, and site/full.html where Name is sticky (FULL-05): the grip in each entry (COL-49), the drop that
 // emits once (COL-50), Escape and the other ends (COL-51), the marks (COL-52), the announcement and focus (COL-53).
 import {

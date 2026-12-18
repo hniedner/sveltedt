@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The plain CSS page (spec/site.md, section 14): the staff example styled by plain.css alone, beside the package's
+  // The plain CSS page: the staff example styled by plain.css alone, beside the package's
   // stylesheet and the gallery's frame, and in tabs the stylesheet, the example's source and the handler that answers
   import handler from "../src/people.ts?highlight";
   import { createStaticSend } from "../src/static-send.ts";

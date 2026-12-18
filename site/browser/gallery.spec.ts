@@ -1,4 +1,4 @@
-// The gallery's staff page and index against the site's own server (spec/site.md, section 14, GAL-02 to GAL-06, and
+// The gallery's staff page and index against the site's own server (GAL-02 to GAL-06, and
 // GAL-20 for the staff page's name; GAL-27, the way back, on every example page), in each engine of
 // playwright.config.ts. The source files are read from disk by the test, never through the page's code.
 import { readFileSync } from "node:fs";

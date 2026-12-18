@@ -1,4 +1,4 @@
-// LOCAL-49 and LOCAL-50 of spec/local.md (section 9), PRD-P4's memory test: the local data source's reactive wrapper
+// LOCAL-49 and LOCAL-50 (section 9), PRD-P4's memory test: the local data source's reactive wrapper
 // on its own page (site/budget-memory.html), held alive, over 10,000 and 100,000 rows of the site's dataset. After
 // each step of a fixed sequence of sorts and filters the heap is read after forced collection until two readings
 // agree; what the source adds per row between the two sizes (the median of five runs at each) must equal what its

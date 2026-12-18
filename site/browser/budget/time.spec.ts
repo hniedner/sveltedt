@@ -1,4 +1,4 @@
-// TIME-01 of spec/table.md (section 21), PRD-P2's time budgets on its reference page, site/budget.html: the median of
+// TIME-01 (section 21), PRD-P2's time budgets on its reference page, site/budget.html: the median of
 // 30 runs of a mount, a page swap and a selection change, each from its start to the end of the first frame after it,
 // and the same runs with the page's planted slowdown, which must go over the budget. Run by the `budget` step in
 // Chromium (playwright.budget.config.ts). The frame log is the one of ROWS-01 and ROWS-02 (rows.spec.ts): a

@@ -1,4 +1,4 @@
-// GitHub's heading anchors, for the documentation pages' heading ids (spec/site.md, section 15), so a fragment that
+// GitHub's heading anchors, for the documentation pages' heading ids, so a fragment that
 // resolves on GitHub resolves on the site. It imports nothing from
 // scripts/, which the release preview's copy does not hold.
 import type { Token } from "markdown-it";

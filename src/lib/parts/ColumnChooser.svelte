@@ -288,7 +288,7 @@
 {/snippet}
 
 <!-- The button "Columns" and the column chooser, a popover dialog named "Columns" that follows it in the document
-     (section 12 of spec/table.md): one box per given column, in the columns' order, checked while it is shown (COL-02),
+     (section 12): one box per given column, in the columns' order, checked while it is shown (COL-02),
      and over 10 columns a find field above them and a status line below (COL-44, COL-46). The boxes exist only while
      the dialog is open, as a filter dialog's fields. tabindex -1: a press inside the dialog
      that lands on no box keeps focus in it, where Escape is heard (COL-28, as FILT-36) -->

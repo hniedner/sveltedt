@@ -1,4 +1,4 @@
-// THEME-70 (spec/table.md section 18): the component's own focus ring. Each view of the statement's table walks the
+// THEME-70: the component's own focus ring. Each view of the statement's table walks the
 // component's Tab stops with A11Y-45's walk (tab-walk.ts), opens each dialog in turn, and reads the ring of every stop;
 // the elements only script can focus (the region, the table, a grip, the skip link's target) are read the same way.
 import {

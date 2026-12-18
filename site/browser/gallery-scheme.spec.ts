@@ -1,4 +1,4 @@
-// The gallery's scheme switch (spec/site.md, section 14, GAL-11) on each example page, in each engine of
+// The gallery's scheme switch (GAL-11) on each example page, in each engine of
 // playwright.config.ts. The scheme is read from the table's first body cell, as the browser paints it.
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoPolicyBreak, open } from "./csp.ts";

@@ -1,4 +1,4 @@
-// The scroll while a grip is dragged near an inline edge of the table's scroller (spec/table.md COL-47), against
+// The scroll while a grip is dragged near an inline edge of the table's scroller (COL-47), against
 // site/columns.html (`?many=<n>` adds n columns "Extra 1" ..., so the region scrolls sideways; a bare `?many` adds
 // 997, so a held drag scrolls for longer than any row waits; `?stickyHeader` makes the document the scroller, STK-09)
 // and site/full.html (Name sticky, FULL-05). "Held" is a still pointer 25 px inside a zone's outer line, at the header

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The staff page (spec/site.md, section 14): the staff example answered in the browser by the static data mode, and
+  // The staff page: the staff example answered in the browser by the static data mode, and
   // in tabs the example's source, the handler that answers, and the last request and its response, each highlighted
   import handler from "../src/people.ts?highlight";
   import { createStaticSend, type Exchange } from "../src/static-send.ts";

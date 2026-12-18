@@ -56,7 +56,7 @@ test.describe("POL-04", () => {
         await expect(
           page.getByRole("navigation", { name: "Examples" }),
         ).toBeVisible();
-      // The local source's memory page holds no table either: its heading (spec/local.md section 9)
+      // The local source's memory page holds no table either: its heading
       else if (file === "budget-memory.html")
         await expect(
           page.getByRole("heading", { level: 1, name: "Local source memory" }),

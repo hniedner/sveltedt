@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the packed package into a copy of consumer/ and builds the copy for consumer.spec.ts (spec/package.md, CON):
+# Installs the packed package into a copy of consumer/ and builds the copy for consumer.spec.ts (CON):
 # the Tailwind 4 app at its root, the plain app in plain/ and the Bootstrap app in bootstrap/ (PRD-W8). Checks on the
 # way: each app's type check with the package's types (CON-09, CON-25, CON-36), no peer issue naming the package
 # (CON-11), each app at the Svelte floor of the package's peer range (CON-16), and the built stylesheets (CON-27,

@@ -1,4 +1,4 @@
-// The real-browser statements of row selection and child rows (spec/table.md sections 13 and 15), and THEME-20, against
+// The real-browser statements of row selection and child rows, and THEME-20, against
 // site/select.html: rows r1 "Beta" and r2 "alpha", the columns Name, Code and Date, a box column and a details column.
 // The page applies every callback as an application does, unless `?still` is given, where the selection callbacks
 // change nothing; `?nodetail` drops the details column. A test sets `rows`, `selected`, `expanded` and `columnState`.

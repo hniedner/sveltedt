@@ -1,4 +1,4 @@
-// The column order's statements (spec/table.md section 12, "Column order: the chooser's move buttons and their
+// The column order's statements ("Column order: the chooser's move buttons and their
 // announcement") against site/columns.html: the order the table and the chooser show, the buttons "Move earlier" and
 // "Move later" of each chooser entry, focus after a move, the announcement in the status region, and the words. The
 // page applies every `oncolumnstate` as an application does, unless `?still` is given, and records each call; `?reset`

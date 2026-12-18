@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The tabs pattern of the ARIA Authoring Practices with automatic activation (spec/site.md, section 14): the selected
+  // The tabs pattern of the ARIA Authoring Practices with automatic activation: the selected
   // tab alone is in the tab sequence; the arrows, Home and End select and focus a tab. Each panel, focusable as the
   // scroller of its text, holds "Copy" and its status above the text, shown as text in a pre; a highlighted tab
   // (highlight.ts, exchange.ts) has tokens, each shown as text in a span with its class (a line break has none), its

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The documentation pages' static checks (SITEDOC-01, SITEDOC-02 of spec/site.md), over the real build folder
+// The documentation pages' static checks (SITEDOC-01, SITEDOC-02), over the real build folder
 // (site/dist/gallery, written by `pnpm site:build`) and over documents of a temporary folder built by the same render.
 import { spawnSync } from "node:child_process";
 import {

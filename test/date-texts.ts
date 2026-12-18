@@ -1,4 +1,4 @@
-// LOCAL-16's tables of date texts (spec/local.md), read by its tests in Node (order.test.ts) and in each browser
+// LOCAL-16's tables of date texts, read by its tests in Node (order.test.ts) and in each browser
 // (site/browser/local-engines.spec.ts), so both run the same rows.
 
 /** Each text that reads as a time, and that time. */

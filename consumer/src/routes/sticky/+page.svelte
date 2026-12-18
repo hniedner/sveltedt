@@ -1,5 +1,5 @@
 <script lang="ts">
-  // STK-10 of spec/table.md: the table sits in main > div#wrap.card and mounts only when "Mount" is pressed, so a test's
+  // STK-10: the table sits in main > div#wrap.card and mounts only when "Mount" is pressed, so a test's
   // styles are in place before the check runs. `?sticky=off` mounts it without `stickyHeader`; "Toggle stickyHeader"
   // flips it; "New rows" gives the table another set of rows.
   import { page } from "$app/state";

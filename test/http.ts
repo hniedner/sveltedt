@@ -1,4 +1,4 @@
-// The site's HTTP tests' one request helper (spec/site.md, layer HTTP): a request to a server listening on 127.0.0.1,
+// The site's HTTP tests' one request helper (layer HTTP): a request to a server listening on 127.0.0.1,
 // read as status, content type, body and every Content-Security-Policy header.
 import { request, type Server } from "node:http";
 

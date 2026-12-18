@@ -1,4 +1,4 @@
-// PREV-01 and PREV-02 (spec/site.md, section 10): the preview builds the site from the tarball and names its version.
+// PREV-01 and PREV-02: the preview builds the site from the tarball and names its version.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {

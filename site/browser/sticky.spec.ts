@@ -1,4 +1,4 @@
-// The real-browser statements of the sticky header (spec/table.md section 14: STK-01, STK-04, STK-09, STK-16), against
+// The real-browser statements of the sticky header (STK-01, STK-04, STK-09, STK-16), against
 // site/sticky.html: 200 rows, the columns Name (sortable), Code and Date (a link "Go <row>" in each cell), the
 // document scrolling, the viewport 1280 by 800 CSS px unless a describe names the zoom view (640 by 400 at factor 2)
 // or the 320 view (320 by 256 at factor 4) of PRD section 4.3. The query turns on `stickyHeader`, sets `stickyTop`,
