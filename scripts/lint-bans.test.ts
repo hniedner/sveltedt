@@ -197,6 +197,65 @@ test("THEME-08: reading className (destructured too) or the class attribute, and
   );
 });
 
+// PRD-T15: every class the library's markup writes as a literal is sdt or sdt-*: a class attribute's text, a string,
+// template or object key in its expression, at any depth of an array, &&, || or ?:; a value from a hook prop is no
+// literal and passes. A class: directive is banned outright (GATE-03 below).
+const T15 = "a class that is not sdt or sdt-* (PRD-T15)";
+const T15_FOUND = [
+  '<td class="app-x"></td>',
+  '<td class="sdt-cell app-x"></td>',
+  '<td CLASS="app-x"></td>',
+  '<td class="x-{kind}"></td>',
+  "<td class={`x-${kind}`}></td>",
+  "<td class={`sdt-a x-${kind}`}></td>",
+  '<td class={"app-x"}></td>',
+  '<td class={["sdt-cell", "app-x"]}></td>',
+  '<td class={["sdt-cell", on && "app-x"]}></td>',
+  '<td class={["sdt-cell", x || "app-x"]}></td>',
+  '<td class={on ? "sdt-a" : "app-x"}></td>',
+  '<td class={[on ? "app-x" : undefined]}></td>',
+  '<td class={[["sdt-a", "app-x"]]}></td>',
+  '<td class={{ "app-x": on }}></td>',
+  "<td class={{ appX: on }}></td>",
+  '<td class={["sdt-a", { "app-x": on }]}></td>',
+  '<td class="sdt{x}"></td>',
+  '<td class="{x}app-y sdt-z app-w"></td>',
+  '<td class="sdt-a {x} app-y"></td>',
+  '<td class={[x ?? "app-x"]}></td>',
+  '<td class={["app-x" || x]}></td>',
+  '<td class={on ? { "app-x": true } : "sdt-a"}></td>',
+  '<td class={[on && { "app-x": true }]}></td>',
+  '<Cell class="app-x" />',
+  '<svelte:element this="td" class="app-x"></svelte:element>',
+];
+// @spec("PRD-T15")
+for (const text of T15_FOUND)
+  test(`PRD-T15 row: ${text} is a finding of "${T15}"`, async () => {
+    const found = await messages(text, "src/lib/Canary.svelte");
+    assert.ok(
+      found.some((m) => m.message.startsWith(T15)),
+      JSON.stringify(found.map((m) => m.message.slice(0, 50))),
+    );
+  });
+test("PRD-T15: sdt and sdt-* literals, hook props and other attributes stay allowed", async () => {
+  assert.deepEqual(
+    await messages(
+      [
+        '<td class="sdt sdt-cell  sdt-a-1"></td>',
+        '<td class={["sdt-th sdt-control", column.align === "end" && "sdt-end", column.class, cellClass?.({ row, column }), on ? "sdt-a" : "", [x && "sdt-b"]]}></td>',
+        '<td class={{ "sdt-a": on, sdt: x }}></td>',
+        "<td class={`sdt-a ${column.class}`}></td>",
+        "<td class={x}></td>",
+        '<td class="sdt-{kind} sdt-a-{x}-b {y} sdt-c"></td>',
+        "<td class={[`sdt-${x}`, `sdt-align-${a} sdt-b`, `${y}`]}></td>",
+        '<p data-class="app-x" title="app-x" aria-label={on ? "app-x" : "y"}></p>',
+      ].join(""),
+      "src/lib/Canary.svelte",
+    ),
+    [],
+  );
+});
+
 // The linted source files: the gate's planted canaries are not (ESLint ignores scripts/canaries/)
 const tracked = (...paths: string[]) =>
   execFileSync("git", ["ls-files", ...paths], { cwd: ROOT, encoding: "utf8" })
@@ -254,6 +313,10 @@ test("THEME-07: every tracked component source file is linted with the style ban
 // @spec("THEME-08")
 test("THEME-08: every tracked component source file is linted with the class-write ban", async () => {
   await everySourceHas(() => [CLASS_WRITE]);
+});
+// @spec("PRD-T15")
+test("PRD-T15: every tracked component is linted with the class-literal ban", async () => {
+  await everySourceHas((file) => (file.endsWith(".svelte") ? [T15] : []));
 });
 
 // RND-04 and FOOT-04: each row of the statement, and each further form the config bans, is a finding

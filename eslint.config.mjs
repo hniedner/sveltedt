@@ -179,10 +179,10 @@ const scriptBans = [
   ],
 ].map(([selector, message]) => ({ selector, message }));
 
-// THEME-08: classes handled from a script, out of the classes scan's sight; for the library's source only (below).
+// THEME-08: classes handled from a script, out of sight of the class-literal ban below; for the library's source only.
 // A name is matched as a string or as a template without substitutions (quasis.0 is then the whole name).
 const classFromScript =
-  "classList, className or a class attribute set from a script (THEME-08: the classes scan reads markup only): write the class in the markup's class attribute, from state (an sdt- class or a hook prop's value)";
+  "classList, className or a class attribute set from a script (THEME-08: the class-literal ban of PRD-T15 reads markup only): write the class in the markup's class attribute, from state (an sdt- class or a hook prop's value)";
 const named = (path, re) =>
   `:matches([${path}.value=${re}], [${path}.expressions.length=0][${path}.quasis.0.value.cooked=${re}])`;
 const classBans = [
@@ -200,6 +200,47 @@ const classBans = [
     `CallExpression[callee.property.name='setAttributeNS']${named("arguments.1", "/^class$/i")}`,
   ],
 ].map(([selector]) => ({ selector, message: classFromScript }));
+
+// PRD-T15: every class the library's markup writes as a literal is sdt or sdt-*: a class attribute's text, and in its
+// expression a string, a template's text or an object's key, at any depth of an array, &&, ||, ?? or ?:. A value from a
+// hook prop (column.class, headerClass, rowClass, cellClass) is no literal and passes; a class: directive is banned
+// in markupBans. Svelte copies the markup into the built package as written, so the source holds the package too.
+// Text beside a {value} or ${value} is read by its place: before one it may end in a name's sdt- start (sdt-{kind}),
+// after one it may go on with the value's name (sdt-{x}-end); every whole name in it is sdt or sdt-*.
+const N = "sdt(-[a-z0-9-]+)?";
+const START = "sdt-[a-z0-9-]*";
+const GOES_ON = "[a-z0-9-]*";
+const SDT = `/^\\s*(${N}(\\s+${N})*)?\\s*$/`;
+const textBans = (node, attribute) =>
+  [
+    [":first-child:last-child", SDT],
+    [":first-child:not(:last-child)", `/^\\s*(${N}\\s+)*(${START})?$/`],
+    [":last-child:not(:first-child)", `/^${GOES_ON}(\\s+${N})*\\s*$/`],
+    [
+      ":not(:first-child):not(:last-child)",
+      `/^${GOES_ON}(\\s+${N})*(\\s+(${START})?)?$/`,
+    ],
+  ].map(([at, re]) => `${node}${at}:not([${attribute}=${re}])`);
+const inClass = "SvelteAttribute[key.name=/^class$/i]";
+const OBJECT =
+  ":matches(SvelteMustacheTag, ArrayExpression, LogicalExpression, ConditionalExpression) > ObjectExpression > Property";
+const classLiterals = [
+  ...textBans(`${inClass} > SvelteLiteral`, "value"),
+  ...textBans(`${inClass} TemplateLiteral > TemplateElement`, "value.cooked"),
+  ...[
+    "SvelteMustacheTag > Literal.expression",
+    "ArrayExpression > Literal",
+    "LogicalExpression > Literal",
+    "ConditionalExpression > Literal.consequent",
+    "ConditionalExpression > Literal.alternate",
+    `${OBJECT} > Literal.key`,
+  ].map((at) => `${inClass} ${at}[value=type(string)]:not([value=${SDT}])`),
+  `${inClass} ${OBJECT}[computed=false] > Identifier.key:not([name=${SDT}])`,
+].map((selector) => ({
+  selector,
+  message:
+    "a class that is not sdt or sdt-* (PRD-T15): the library's own classes start with sdt-; an application's class comes from a hook prop (column.class, headerClass, rowClass, cellClass)",
+}));
 
 // EXP-07 (PRD-S3): the library's source (its tests aside) starts no request, sets no cookie, uses no web storage and
 // starts no download; data comes in through the props and goes out through the application's `send`. A name below is
@@ -501,6 +542,7 @@ export default [
         ...markupBans,
         spreadBan,
         ...classBans,
+        ...classLiterals,
         ...requestBans,
         ...requestMarkupBans,
       ],
