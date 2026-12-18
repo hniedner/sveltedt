@@ -7,7 +7,7 @@
   "form": "json",
   "versions": "/api/versions",
   "reads": "^(draw|start|length|search\\.(value|regex)|columns\\.\\d+\\.(data|searchable|orderable)|columns\\.\\d+\\.search\\.(value|regex)|order\\.\\d+\\.(column|dir))$",
-  "adds": "searchPanes and error in every answer, both null unless used; an error is HTTP 200 with error (the exception's text), data [], recordsFiltered 0 and recordsTotal. Rows that tie on the sort key come in no fixed order (H2): a rerun may give them in another order",
+  "adds": "searchPanes and error in every answer, both null unless used; an error is HTTP 200 with error (the exception's text), data [], recordsFiltered 0 and recordsTotal. Rows that tie on the sort key come in no fixed order (H2): a rerun may give them in another order, and a page that ends among tied rows other ones of them",
   "error": {
     "how": "the same request on a route that renames the first column's data to an attribute the people do not have: the repository's query fails, and the backend answers its error output",
     "client": {
