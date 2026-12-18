@@ -80,7 +80,6 @@
   bind:this={pop.button}
   type="button"
   aria-label={words.filterButton(label)}
-  aria-expanded={pop.open}
   popovertarget={dialogId}
   onfocusout={pop.closeOnLeave}
   onclick={pop.keepFocusOnClose}

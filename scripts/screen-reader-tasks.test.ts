@@ -21,7 +21,7 @@ const table = (bend: Record<string, string> = {}): string =>
     "\n",
   );
 
-test("the task table of docs/screen-reader-tasks.md reads: every driven row, each with a phrase, N15 and N27 marked in Firefox only (#753, #1714)", () => {
+test("the task table of docs/screen-reader-tasks.md reads: every driven row, each with a phrase, only N27 marked, in Firefox only (#1714)", () => {
   const tasks = readTasks(DOC);
   assert.deepEqual([...tasks.keys()], IDS);
   assert.deepEqual(tasks.get("N2"), {
@@ -30,7 +30,6 @@ test("the task table of docs/screen-reader-tasks.md reads: every driven row, eac
     browser: null,
   });
   const marked: Record<string, [string, string | null]> = {
-    N15: ["not run in Firefox: #753", "firefox"],
     N27: ["not run in Firefox: #1714", "firefox"],
   };
   for (const [id, task] of tasks) {

@@ -398,7 +398,16 @@ test("a filter: its button, its dialog, an option and its badge", async ({
     await nvda.press("Escape");
     const closed = await nvda.lastSpokenPhrase();
     check(rows, "N14", closed);
-    check(rows, "N15", closed);
+    // NVDA with Firefox first echoes the state the button had ("Name, button, expanded, Filter Name") and then settles
+    // on the real one after the last ". ": the settled part is what a later focus on the button repeats. It must not
+    // say "expanded" (#753); the echo before it is a Firefox and NVDA quirk and not checked
+    if (check(rows, "N15", closed))
+      expect
+        .soft(
+          closed.split(". ").at(-1),
+          'N15: the settled phrase is not "expanded"',
+        )
+        .not.toMatch(words("expanded"));
     await nvda.press("Tab");
     await nvda.press("Enter");
     check(rows, "N16", await nvda.lastSpokenPhrase());

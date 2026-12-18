@@ -521,7 +521,7 @@ test.describe("THEME-51", () => {
         page.getByRole("dialog", { name: "Id filter" }).getByRole("searchbox"),
       ).toBeFocused();
       await page.mouse.move(0, 0);
-      await expect(button).toHaveAttribute("aria-expanded", "true");
+      await expect(button).not.toHaveAttribute("aria-expanded");
       await expect
         .poll(() => states(button), {
           message: "could not check: the button is pointed at or focused",

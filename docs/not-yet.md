@@ -10,13 +10,13 @@ Planned, in this order:
 
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#753]): NVDA runs the first part of the [screen-reader
   task script](screen-reader-tasks.md) in Chrome and Edge in the Windows workflow (Firefox, until the last milestone
-  before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is not a required check; one filter row (a
-  closed dialog's button heard as collapsed) is not run in Firefox while it says "expanded", VoiceOver is not
-  driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
-  and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
-  NVDA with Firefox may announce the table's previous busy state when focus moves to it after Try again or Cancel,
-  because Firefox reports a focus before the state change it queued at the same time (a Firefox limitation, [#1714]);
-  Chrome and Edge announce the current state.
+  before 1.0.0, only on a workflow dispatch with `firefox`, #789), which is not a required check; in Firefox NVDA
+  first echoes a filter button's old state on a close ("expanded") and then settles on "collapsed" ([#753]), VoiceOver
+  is not driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the
+  reader runs and their versions; they are copied by hand, and the check holds their shape, not that they are the
+  run's ([#760]). NVDA with Firefox may announce the table's previous busy state when focus moves to it after Try
+  again or Cancel, because Firefox reports a focus before the state change it queued at the same time (a Firefox
+  limitation, [#1714]); Chrome and Edge announce the current state.
 - **A header hover outline token** (PRD-T9, a should; [#1325]): PRD-T9 names a colour token for an outline on a header
   cell under the pointer, among those that match DataTables'. The header has no such outline and the stylesheet has no
   such token (`--sdt-selected`, `--sdt-selected-text` and `--sdt-progress`, the others PRD-T9 names, exist), so the
