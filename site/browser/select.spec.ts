@@ -293,6 +293,19 @@ test("SEL-04, Shift and Space with focus on Select row alpha emits one range eve
   });
 });
 
+// The route docs/features.md gives Firefox users, where a Shift press on the label is no range (A11Y-39 below)
+test("PRD-B13, Shift and a press on Select row alpha's box itself emits one range event", async ({
+  page,
+}) => {
+  await page.goto("/select.html?still");
+  await rowBox(page, "alpha").click({ modifiers: ["Shift"] });
+  const { onselectrow, onselectpage } = await calls(page);
+  expect({ onselectrow, onselectpage }).toEqual({
+    onselectrow: [{ rowId: "r2", selected: true, range: true }],
+    onselectpage: [],
+  });
+});
+
 // @spec("A11Y-39")
 test.describe("A11Y-39, a box's label is its target: a press on it is the box's, once", () => {
   test("a press on the label of Select row alpha emits one event", async ({
