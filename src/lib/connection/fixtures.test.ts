@@ -205,7 +205,8 @@ interface AnswerSet {
 
 // The connection after its first request, over the map `columns` (CONN-38's by default), was answered by `reply`
 // through a transport that, as a real `send` does, resolves with the body of a 2xx status and rejects for any
-// other. The request is CONN-38's first state, sorted by `name`: the answer is read the same for any request with draw 1
+// other. The request is CONN-38's first state, sorted by `name`: the answer is read the same for any request with
+// draw 1
 async function answered(
   { status, body }: Reply,
   columns: readonly ConnectionColumn[] = COLUMNS,
@@ -295,8 +296,9 @@ describe("CONN-38", () => {
 // state and the backend's answer, recorded by hand with test/recorders/record.ts. The helper must send what the client
 // sent on every key the backend reads (`reads`, from the backend's source), and map each answer as it maps its own
 // backend's: the rows and counts, or an error (a body that reports one, or a status other than 2xx) as a failure. Each
-// set holds PRD-W11's states by these names, then the states its backend adds (`states`). The request is compared as a query string, the bracketed form; a backend that reads the dotted or the
-// JSON form adds its form to the set and to the comparison.
+// set holds PRD-W11's states by these names, then the states its backend adds (`states`). The request is compared in
+// the form the backend reads (`form`): the query string's pairs, or the JSON body's leaves by their dotted paths, each
+// value with its JSON type; `reads` names the keys in that form's syntax.
 const W11_STATES = [
   "first page",
   "a sort",
@@ -312,10 +314,38 @@ interface Exchange extends Reply {
 }
 interface BackendSet {
   reads: string;
+  form?: "json";
   states?: { state: string }[];
+  departures?: Record<string, string>;
   columns: ConnectionColumn[];
   exchanges: Exchange[];
 }
+
+// The leaves of a JSON value by their dotted paths (`columns.0.search.value`), each with its JSON value
+const leaves = (value: unknown, path = ""): [string, unknown][] =>
+  typeof value === "object" && value !== null
+    ? Object.entries(value).flatMap(([key, child]) =>
+        leaves(child, path === "" ? key : `${path}.${key}`),
+      )
+    : [[path, value]];
+
+// What the helper sends for `query` and what the client sent (`request`), as the backend's form has them
+function sentPairs(
+  { form, columns }: BackendSet,
+  { query, request }: Exchange,
+): { helper: [string, unknown][]; client: [string, unknown][] } {
+  if (form === "json")
+    return {
+      helper: leaves(createConnectionRequest({ columns, form }, query)),
+      client: leaves(JSON.parse(request)),
+    };
+  return {
+    helper: [...createConnectionRequest({ columns }, query)],
+    client: [...new URLSearchParams(request)],
+  };
+}
+// A column search's regex flag set, in either form
+const REGEX_FLAG = /^columns(\[\d+\]\[search\]\[regex\]|\.\d+\.search\.regex)$/;
 
 // @spec("PRD-W11")
 describe("PRD-W11", () => {
@@ -340,7 +370,8 @@ describe("PRD-W11", () => {
     ]);
   });
 
-  describe.each(sets)("%s", (_, { reads, states = [], columns, exchanges }) => {
+  describe.each(sets)("%s", (_, set) => {
+    const { reads, states = [], departures = {}, columns, exchanges } = set;
     it("holds PRD-W11's states, only the error state as an error answer", () => {
       expect(exchanges.map((e) => e.state)).toEqual([
         ...W11_STATES,
@@ -352,37 +383,52 @@ describe("PRD-W11", () => {
     });
 
     // A backend that reads a column search's regex flag is asked a regular expression (the categorical filter's
-    // anchored alternation, CONN-10) and must answer it as one: some rows match, not all, where a text match finds none
-    it.runIf(new RegExp(reads).test("columns[0][search][regex]"))(
-      "answers a column search sent as a regular expression",
-      () => {
-        const regex = exchanges.filter((e) =>
-          [...new URLSearchParams(e.request)].some(
-            ([key, value]) =>
-              /^columns\[\d+\]\[search\]\[regex\]$/.test(key) &&
-              value === "true",
-          ),
-        );
-        expect(regex).not.toEqual([]);
-        for (const { body } of regex) {
-          expect(body.recordsFiltered).toBeGreaterThan(0);
-          expect(body.recordsFiltered).toBeLessThan(body.recordsTotal ?? 0);
-        }
-      },
-    );
+    // anchored alternation, CONN-10) and must answer it as one: some rows match, not all, where a text match finds
+    // none; unless the set lists the state as a departure from the helper's statements
+    it.runIf(
+      new RegExp(reads).test(
+        set.form === "json"
+          ? "columns.0.search.regex"
+          : "columns[0][search][regex]",
+      ),
+    )("answers a column search sent as a regular expression", () => {
+      const regex = exchanges.filter((e) =>
+        sentPairs(set, e).client.some(
+          ([key, value]) => REGEX_FLAG.test(key) && String(value) === "true",
+        ),
+      );
+      expect(regex).not.toEqual([]);
+      const found = regex
+        .filter((e) => !(e.state in departures))
+        .map(({ state, body }) => ({
+          state,
+          some: (body.recordsFiltered ?? 0) > 0,
+          notAll: (body.recordsFiltered ?? 0) < (body.recordsTotal ?? 0),
+        }));
+      expect(found.filter((a) => !a.some || !a.notAll)).toEqual([]);
+    });
+
+    it("lists departures only for states it holds", () => {
+      const held = exchanges.map((e) => e.state);
+      expect(Object.keys(departures).filter((s) => !held.includes(s))).toEqual(
+        [],
+      );
+    });
 
     it.each(exchanges.map((e) => [e.state, e] as const))(
       "the helper sends what the client sent in %s, on every key the backend reads",
-      (_, { query, request }) => {
-        const helper = createConnectionRequest({ columns }, query);
-        const client = new URLSearchParams(request);
-        const keys = [...new Set([...helper.keys(), ...client.keys()])].filter(
-          (key) => new RegExp(reads).test(key),
-        );
+      (_, exchange) => {
+        const { helper, client } = sentPairs(set, exchange);
+        const keys = [
+          ...new Set([...helper, ...client].map(([key]) => key)),
+        ].filter((key) => new RegExp(reads).test(key));
         // At least draw, start, length, the global search and each column's data, flags and search
         expect(keys.length).toBeGreaterThanOrEqual(4 + 4 * columns.length);
-        const values = (params: URLSearchParams) =>
-          keys.map((key) => [key, params.getAll(key)]);
+        const values = (pairs: [string, unknown][]) =>
+          keys.map((key) => [
+            key,
+            pairs.filter(([k]) => k === key).map(([, v]) => v),
+          ]);
         expect(values(helper)).toEqual(values(client));
       },
     );
