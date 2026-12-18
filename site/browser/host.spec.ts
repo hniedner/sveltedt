@@ -147,6 +147,46 @@ test.describe("THEME-11", () => {
   });
 });
 
+// The application file's .app-token (site/public/host-app.css) sets the row tokens and the inline cell padding token;
+// ?token gives it to r1's row by rowClass and to r2's Name cell by cellClass
+const TOKEN_SURFACE = "rgb(20, 40, 60)";
+const TOKEN_TEXT = "rgb(240, 240, 240)";
+const cellLooks = (page: Page): Promise<string[][]> =>
+  page
+    .getByRole("region", { name: "Orders table" })
+    .getByRole("cell")
+    .evaluateAll((cells) =>
+      cells.map((cell) => {
+        const style = getComputedStyle(cell);
+        return [style.backgroundColor, style.color, style.paddingInlineStart];
+      }),
+    );
+
+test.describe("PRD-D9, tokens set by a hook class", () => {
+  for (const [page, order] of [
+    ["host-none-app", "after"],
+    ["host-none-app-first", "before"],
+  ])
+    test(`in a file loaded ${order} the stylesheet: a row class's tokens reach the row's cells; a cell class's reach only what the cell reads`, async ({
+      page: tab,
+    }) => {
+      await tab.goto(`/${page}.html?token`);
+      await expect(tab.getByRole("table", { name: "Orders" })).toBeAttached();
+      const surface = await computed(tab, "Canvas");
+      const text = await computed(tab, "CanvasText");
+      // r1 (Id, Name) by its row: surface, text and padding; r2's Name cell by its cell: the padding only, as the
+      // surface and text tokens are read on the row; r2's Id cell keeps the stylesheet's
+      await expect
+        .poll(() => cellLooks(tab))
+        .toEqual([
+          [TOKEN_SURFACE, TOKEN_TEXT, "3px"],
+          [TOKEN_SURFACE, TOKEN_TEXT, "3px"],
+          [surface, text, "10px"],
+          [surface, text, "3px"],
+        ]);
+    });
+});
+
 // The computed text-align of a column's header cell and its data cells in the table "Orders"
 const alignOf = (page: Page, label: string): Promise<string[]> =>
   page.getByRole("table", { name: "Orders" }).evaluate((table, name) => {

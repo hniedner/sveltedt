@@ -77,3 +77,7 @@ error answer's rows and counts to the page.
 - a045ee1: The reference and the local-rows guide now say when a table column's `value` is read again: at every change of the
   filters or the search while the global search or a text filter on that column reads it, once per row for each of the
   two; they said "at the next search" and "once per row".
+
+## Earlier releases
+
+The notes of 0.1.0 to 0.18.0 are on [the GitHub releases page](https://github.com/hniedner/sveltedt/releases).

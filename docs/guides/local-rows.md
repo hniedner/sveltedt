@@ -105,7 +105,10 @@ plain module that both your page and your server import, and the `cell` snippets
 **Rows that arrive later.** The source answers the rows it is given at once, so an empty list shows as an empty, ready
 table. While your rows are on their way, pass `DataTable` the `status` `"loading"` in place of the source's, and leave
 the pager out (until then it would read "Showing 0 to 0 of 0 rows"); when the rows never arrive, pass `"failed"`
-(proved by LOCAL-43):
+(proved by LOCAL-43). The consumer project's page `src/routes/later/+page.svelte` fetches its rows from the
+route `src/routes/orders.json/+server.ts`:
+
+<!-- quick start: consumer/src/routes/later/+page.svelte -->
 
 ```svelte
 <script lang="ts">

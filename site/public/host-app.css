@@ -13,3 +13,12 @@ th {
 .app-mark {
   background-color: rgb(200, 230, 255);
 }
+
+/* PRD-D9: a hook class that sets tokens; the stylesheet reads the surface and text tokens on the row, the padding on
+   the cell */
+.app-token {
+  --sdt-surface: rgb(20, 40, 60);
+  --sdt-stripe: rgb(20, 40, 60);
+  --sdt-text: rgb(240, 240, 240);
+  --sdt-cell-padding-inline: 3px;
+}
