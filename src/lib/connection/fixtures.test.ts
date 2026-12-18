@@ -358,13 +358,15 @@ describe("PRD-W11", () => {
         JSON.parse(bytes(BACKENDS + file).toString("utf8")) as BackendSet,
       ] as const,
   );
-  // An error answer: a status other than 2xx, or a body that reports an error
+  // An error answer: a status other than 2xx, or a body that reports an error (an `error` that is set: a backend may
+  // send `"error": null` with every answer, as the helper reads it)
   const failed = (e: Exchange) =>
-    e.status < 200 || e.status >= 300 || "error" in e.body;
+    e.status < 200 || e.status >= 300 || Boolean(e.body.error);
 
   it("there is a set for each backend recorded so far", () => {
     expect(sets.map(([file]) => file)).toEqual([
       "drf.json",
+      "spring.json",
       "ssp.json",
       "yajra.json",
     ]);
@@ -455,7 +457,7 @@ describe("PRD-W11", () => {
         );
         expect(pager).toEqual(bare.pager);
         // A body's error is the helper's failure; a status is the transport's rejection
-        if ("error" in e.body)
+        if (e.body.error)
           expect(onerror).toHaveBeenCalledExactlyOnceWith(
             expect.objectContaining({
               message: "The answer reports an error.",

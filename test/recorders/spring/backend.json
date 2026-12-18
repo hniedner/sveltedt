@@ -7,7 +7,7 @@
   "form": "json",
   "versions": "/api/versions",
   "reads": "^(draw|start|length|search\\.(value|regex)|columns\\.\\d+\\.(data|searchable|orderable)|columns\\.\\d+\\.search\\.(value|regex)|order\\.\\d+\\.(column|dir))$",
-  "adds": "",
+  "adds": "searchPanes and error in every answer, both null unless used; an error is HTTP 200 with error (the exception's text), data [], recordsFiltered 0 and recordsTotal. Rows that tie on the sort key come in no fixed order (H2): a rerun may give them in another order",
   "error": {
     "how": "the same request on a route that renames the first column's data to an attribute the people do not have: the repository's query fails, and the backend answers its error output",
     "client": {
@@ -37,5 +37,7 @@
       }
     }
   ],
-  "limits": {}
+  "limits": {
+    "a categorical filter": "spring-data-jpa-datatables does not read a column search's regex flag: it matches the helper's anchored alternation (^(New York|Tokyo)$, CONN-10) as text and finds no row; its own multi-value search is the values joined by +. With this backend, serve a categorical filter with a custom search on the server that reads the column's search value as the alternation the helper sends and matches its values."
+  }
 }
