@@ -914,6 +914,7 @@ describe("CONN-54", () => {
     ["null", null, "not an object", FAILED],
     ["a number", 5, "not an object", FAILED],
     ["a text", "limit=10", "not an object", FAILED],
+    ["a list", [], "not an object", FAILED],
   ];
   // The refusal createConnectionRequest throws for the same query, with the same columns (CONN-54's closing sentence)
   const thrownFor = (query: unknown): string => {
@@ -941,7 +942,7 @@ describe("CONN-54", () => {
       // Read as given, its defaults filled; a query that is no object is held as the empty one
       expect(probe.connection.query).toEqual(
         full(
-          (typeof query === "object" && query !== null
+          (typeof query === "object" && query !== null && !Array.isArray(query)
             ? query
             : {}) as DataTableQuery,
         ),

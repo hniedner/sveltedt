@@ -15,6 +15,7 @@ import {
   sameQuery,
 } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
+import { isObject } from "../checks.js";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
 import { buildRequest, refusal, refusalOf, toParams } from "./request.js";
@@ -25,17 +26,15 @@ import type {
   ConnectionRequest,
 } from "./types.js";
 
-// The initial query held: a query that is not an object is held as the empty one, so nothing throws at creation, with
-// the refusal createConnectionRequest and a written query give it (CONN-54)
+// The initial query held: a query that is not an object (a list included) is held as the empty one, so nothing throws
+// at creation, with the refusal createConnectionRequest and a written query give it (CONN-54)
 function holdInitial(initial: unknown): {
   first: HeldQuery;
   notObject: Error | undefined;
 } {
-  if (typeof initial === "object" && initial !== null)
-    return { first: hold(initial as DataTableQuery), notObject: undefined };
-  const refused = misfit(initial);
+  const refused = isObject(initial) ? undefined : misfit(initial);
   return {
-    first: hold({} as DataTableQuery),
+    first: hold((refused === undefined ? initial : {}) as DataTableQuery),
     notObject: refused instanceof Error ? refused : undefined,
   };
 }

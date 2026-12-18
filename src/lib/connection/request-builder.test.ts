@@ -208,6 +208,7 @@ describe("CONN-45", () => {
       "search",
     ],
     ["null", null, "object"],
+    ["a list", [], "object"],
   ];
   it.each(
     misfits.flatMap((row) => FORMS.map((form) => [form, ...row] as const)),
