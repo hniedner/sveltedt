@@ -12,6 +12,7 @@ import {
 } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
 import { expectNoToken, settled, type TableWindow } from "./reads.ts";
+import { alike } from "./forced-checks.ts";
 
 type Order = { id: string; direction: "asc" | "desc" }[];
 
@@ -365,7 +366,7 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
       // Each difference must hold once painted: read once after two frames, since a poll would pass a passing frame
       await settled(page);
       await expect(
-        readOnce(async () => shown.equals(await shot(box))),
+        readOnce(async () => alike(shown, await shot(box))),
         "the mark is not drawn",
       ).resolves.toBe(false);
       await mark.evaluate((element) => {
@@ -374,7 +375,7 @@ test.describe("SORT-29, the sort mark: DataTables' stacked triangles, muted or f
       await show(page, two);
       await settled(page);
       await expect(
-        readOnce(async () => first.equals(await shot(header))),
+        readOnce(async () => alike(first, await shot(header))),
         `[${one}] and [${two}] look the same`,
       ).resolves.toBe(false);
       await expectTriangles(page, mark);

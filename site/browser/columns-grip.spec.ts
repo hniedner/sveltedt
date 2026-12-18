@@ -35,6 +35,7 @@ import {
   watchAdditions,
 } from "./reads.ts";
 import { pressTab } from "./tab-walk.ts";
+import { alike } from "./forced-checks.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
 // A cell of Date, in the first body row (the default order shows Name, Code, Date)
@@ -213,7 +214,7 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
       (el as HTMLElement).style.visibility = "hidden";
     });
     const hidden = await shot();
-    expect(shown.equals(hidden)).toBe(false);
+    expect(alike(shown, hidden)).toBe(false);
   });
 });
 
