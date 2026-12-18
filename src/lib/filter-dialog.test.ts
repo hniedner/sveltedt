@@ -255,10 +255,6 @@ describe("FILT-65, Enter on a checkbox of a filter dialog in the simulated DOM",
 });
 
 describe("FILT-17, a categorical filter's checkboxes in the simulated DOM", () => {
-  const boxes = (table: { container: HTMLElement }) =>
-    [...table.container.querySelectorAll<HTMLInputElement>("[popover] input")]
-      .filter((box) => box.type === "checkbox")
-      .map((box) => [box.labels?.[0]?.textContent?.trim(), box.checked]);
   const withSelected = (...selected: string[]) => ({
     filters: { status: { kind: "categorical" as const, selected } },
   });
@@ -266,7 +262,9 @@ describe("FILT-17, a categorical filter's checkboxes in the simulated DOM", () =
   it("are absent from a text column's dialog", async () => {
     const table = mount();
     await toggle(table, 0, "open");
-    expect(boxes(table)).toEqual([]);
+    expect(
+      table.container.querySelectorAll('[popover] input[type="checkbox"]'),
+    ).toHaveLength(0);
   });
 
   // A press on an unselected option checks it at once, while filters is unchanged (FILT-62)
