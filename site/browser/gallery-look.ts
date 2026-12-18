@@ -26,6 +26,9 @@ const PAIRS: [string, string, string, number][] = pairTable(
     row.background === "none" ? "page" : row.background,
     row.ratio,
   ]);
+// A table the parser could not find, or a ratio that is no number, would let every row pass
+if (PAIRS.length < 30 || PAIRS.some(([, , , ratio]) => !(ratio >= 1)))
+  throw new Error("could not check: the guide's token-pair table");
 
 // What the stylesheet paints for a token a page leaves unset: the fallback of the token's first var() in
 // src/lib/styles.css (the selected and sorted surfaces, the selected text and the focus ring have one; most tokens
