@@ -17,6 +17,7 @@ import {
   readTasks,
   words,
 } from "../scripts/screen-reader-tasks.ts";
+import { nextSpoken } from "../scripts/nvda-repress.ts";
 
 // The task script of PRD-A5 with NVDA (docs/screen-reader-tasks.md). The table there holds every expected phrase,
 // read by scripts/screen-reader-tasks.ts; this file holds the keys. Each row is checked on the one announcement its
@@ -38,6 +39,8 @@ const TASKS = readTasks(
 interface Rows {
   handled: string[];
   skipped: string[];
+  /** The steps whose key NVDA never answered and that were pressed once more (#730); kept in the phrase log */
+  repressed?: string[];
   front: Record<string, Front>;
 }
 
@@ -151,7 +154,8 @@ function check(rows: Rows, id: string, said: string): boolean {
     return false;
   }
   // "" after the patched capture's wait: NVDA spoke nothing for 15 s after the key, its core busy or the key lost.
-  // Each such key costs 15 s: the pager test's dozen keys all silent add 3 min, inside the 5 min test timeout
+  // Each such key costs 15 s, and the pager's keys are pressed once more when silent: its eight keys all silent twice
+  // would add 4 min to the test, which the 5 min test timeout then ends; a run like that fails anyway
   const silent =
     said === "" ? " (NVDA spoke nothing within 15 s of the key, #730)" : "";
   for (const phrase of task.phrases)
@@ -352,7 +356,8 @@ test("the pager, a blocked step and the current page", async ({
   nvda,
   browser,
 }, testInfo) => {
-  const rows: Rows = { handled: [], skipped: [], front: {} };
+  const repressed: string[] = [];
+  const rows: Rows = { handled: [], skipped: [], repressed, front: {} };
   try {
     await open(page, nvda, "/pager-plain.html", rows, testInfo);
     // The reader starts in main, at the page's heading, so the first D reaches the pager's navigation (first run)
@@ -363,10 +368,11 @@ test("the pager, a blocked step and the current page", async ({
     await nvda.press("Tab");
     check(rows, "N9", await nvda.lastSpokenPhrase());
     // Browse mode reads on from the focused button, across the whitespace before the page numbers (#543)
-    await nvda.next();
+    await nextSpoken(nvda, repressed, "N10");
     check(rows, "N10", await nvda.lastSpokenPhrase());
     // Seven items to the last button: a stop between any two of them would leave the seventh key short (#543)
-    for (let i = 0; i < 7; i++) await nvda.next();
+    for (let i = 0; i < 7; i++)
+      await nextSpoken(nvda, repressed, `N11 key ${i + 1}`);
     check(rows, "N11", await nvda.lastSpokenPhrase());
     requireFront(rows, "after the last key", testInfo, await settled());
     handledAll(rows, DRIVEN.pager);
