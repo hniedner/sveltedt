@@ -145,7 +145,9 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   Tab skips buttons by default). The dialog is a popover, so the region never clips it (all proved in Chromium,
   Firefox and WebKit on the filter dialog page). An Escape that cancels an input method's composition is left alone:
   the dialog stays open and the key reaches the page (proved by component tests). A clearable badge for each applied
-  filter, whose press moves focus to the column's filter button (proved on that page too), "Clear column filters",
+  filter, whose press moves focus to the column's filter button (proved on that page too), or, for a hidden column,
+  which has no filter button, to the table's region without scrolling the window (proved in Chromium, Firefox and
+  WebKit), "Clear column filters",
   "Reset table" (while `onreset` is given) and the application's own `criteria` snippet, every header cell named by
   its column label alone (proved in Chromium, Firefox and WebKit on the test site's filter page), and an invalid
   filter, `search`, `searchDelay` or `maxLength` prop gets the alert. Every filter change, a badge press and "Clear

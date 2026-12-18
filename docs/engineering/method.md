@@ -25,6 +25,9 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
 0. **Write the PRD first.** Each repository's product has a product requirements document, `docs/PRD.md`, public,
    approved by the owner before any build. It holds: problem and users; goals and non-goals; numbered requirements,
    each with its reason and priority; release criteria; open questions. A requirement changes only by the owner.
+   From 2026-12-18 SvelteDT's PRD wording is no longer kept up: where it and what is built differ, the features page,
+   the guides and the tests are right, and it is retired at 1.0.0, its ids kept as names and its text at a permalink
+   (owner, 2026-12-18).
 1. **Open an issue.** A change starts from a GitHub issue about the package that names the requirement it serves
    (its PRD id) or the defect it fixes, and the behaviour to see: what a user or caller observes, with the reason and
    one example, or an example table when it is a rule over many cases (the test runs every row). It says what

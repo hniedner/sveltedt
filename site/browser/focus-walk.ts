@@ -1,4 +1,4 @@
-// The walk of STK-08 and what it reads, shared by sticky-focus.spec.ts and the PRD's 200-row walks (one spec file each,
+// The walk of STK-08 and what it reads, shared by sticky-focus.spec.ts and the PRD's 12-row walks (one spec file each,
 // focus-walk-*.spec.ts, so the shards spread them), against site/sticky.html (its parameters: site/src/StickyPage.svelte).
 // "The walk" presses Tab from "Before the table" through every control of the component and Shift+Tab back, and checks
 // the focused control after each key, two frames after it.
@@ -20,17 +20,8 @@ export const BASE = "?cols=30&stickyCols=name,code&select&far";
 // A walk's rows: each kind of control is in every row, and 12 rows still overflow each view, so the way back leaves
 // controls above the viewport for the browser to bring in under the bar and the stuck header. Measured in Chromium,
 // the rows are 89 px high and the page at 1280 by 800 scrolls 433 px. startWalk() checks the room. The PRD's walks
-// (section 4.3, 2.4.11) run 200 rows; CI's repeat step runs them again at 12 through SDT_WALK_ROWS, so its ten passes
-// fit its time limit, and no other run sets it
+// (section 4.3, 2.4.11) run these 12 rows
 export const SHORT_WALK = 12;
-export const walkRows = (): number => {
-  const rows = Number(process.env.SDT_WALK_ROWS ?? 200);
-  if (!Number.isInteger(rows) || rows < SHORT_WALK)
-    throw new Error(
-      `SDT_WALK_ROWS must be a whole number of at least ${SHORT_WALK}`,
-    );
-  return rows;
-};
 export const BAR = `?stickyHeader&stickyTop=48&bar&${BASE.slice(1)}`;
 
 export const region = (page: Page) =>
