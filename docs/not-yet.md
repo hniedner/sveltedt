@@ -14,8 +14,10 @@ Planned, in this order:
   closed dialog's button heard as collapsed) is not run in any browser while Firefox says "expanded", VoiceOver is not
   driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
   and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
-- **Recorded exchanges with four DataTables backends** (PRD-W11; [#248] to [#250], [#252]): the connection helper's
-  tests use the answers of one backend, datatables-backend, not recordings of four.
+- **The recorded exchange with spring-data-jpa-datatables** (PRD-W11; [#252]): the connection helper's tests replay
+  the recorded exchanges of three of the four DataTables backends: `yajra/laravel-datatables-oracle`, the
+  `ssp.class.php` helper and django-rest-framework-datatables. The fourth, spring-data-jpa-datatables, is not recorded
+  yet.
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written, and the server guide states [the requests the helper sends and the answers it
@@ -44,8 +46,6 @@ Not planned (owner's decisions; each may follow if adopters ask):
   it.
 
 [#181]: https://github.com/hniedner/sveltedt/issues/181
-[#248]: https://github.com/hniedner/sveltedt/issues/248
-[#250]: https://github.com/hniedner/sveltedt/issues/250
 [#252]: https://github.com/hniedner/sveltedt/issues/252
 [#611]: https://github.com/hniedner/sveltedt/issues/611
 [#645]: https://github.com/hniedner/sveltedt/issues/645
