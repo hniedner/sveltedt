@@ -1,0 +1,14 @@
+{
+  "backend": "ssp.class.php, the helper of DataTables' server-side examples (github.com/DataTables/DataTablesSrc, examples/server_side/scripts/ssp.class.php), its SSP::simple over one SQLite table",
+  "version": "5e93eba2ebb3bfeb97c9dc01c66741dc5400e873",
+  "licence": "MIT",
+  "notice": "The MIT License (MIT)\n\nCopyright (C) 2008-present, SpryMedia Ltd.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
+  "reads": "^(json|draw|start|length|search\\[value\\]|columns\\[\\d+\\]\\[(data|searchable|orderable)\\]|columns\\[\\d+\\]\\[search\\]\\[value\\]|order\\[\\d+\\]\\[(column|dir)\\])$",
+  "adds": "no answer field beyond the protocol's: an answer is draw, recordsTotal, recordsFiltered and data (each row keyed by the column's data, plus id); an error is {\"error\": message} with HTTP 200",
+  "error": {
+    "how": "the same request on a route that passes SSP::simple the examples' MySQL connection details for a database the container does not have: ssp.class.php's fatal() answers the connection error",
+    "client": {
+      "ajax": "/ssp-broken"
+    }
+  }
+}

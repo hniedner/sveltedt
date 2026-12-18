@@ -1,0 +1,556 @@
+{
+  "about": "ssp's answers to the pinned DataTables client (PRD-W11), recorded by test/recorders/record.ts over PRD-W3's first 1,000 synthetic rows; each request is the client's first on a fresh page, as sent less jQuery's `_` time stamp, and each answer is the status and body the backend returned.",
+  "backend": "ssp.class.php, the helper of DataTables' server-side examples (github.com/DataTables/DataTablesSrc, examples/server_side/scripts/ssp.class.php), its SSP::simple over one SQLite table",
+  "version": "5e93eba2ebb3bfeb97c9dc01c66741dc5400e873",
+  "licence": "MIT",
+  "notice": "The MIT License (MIT)\n\nCopyright (C) 2008-present, SpryMedia Ltd.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
+  "reads": "^(json|draw|start|length|search\\[value\\]|columns\\[\\d+\\]\\[(data|searchable|orderable)\\]|columns\\[\\d+\\]\\[search\\]\\[value\\]|order\\[\\d+\\]\\[(column|dir)\\])$",
+  "adds": "no answer field beyond the protocol's: an answer is draw, recordsTotal, recordsFiltered and data (each row keyed by the column's data, plus id); an error is {\"error\": message} with HTTP 200",
+  "error": {
+    "how": "the same request on a route that passes SSP::simple the examples' MySQL connection details for a database the container does not have: ssp.class.php's fatal() answers the connection error",
+    "client": {
+      "ajax": "/ssp-broken"
+    }
+  },
+  "image": "docker.io/library/php:8.4-cli@sha256:97629426f6d3c1ba775118d436d47081b91b2be1e78f5d2beddf379c845ab990",
+  "runtime": "PHP/8.4.29",
+  "client": {
+    "datatables": "2.3.8",
+    "jquery": "3.7.1"
+  },
+  "columns": [
+    {
+      "data": "name",
+      "id": "name"
+    },
+    {
+      "data": "position",
+      "id": "position"
+    },
+    {
+      "data": "office",
+      "id": "office"
+    },
+    {
+      "data": "age",
+      "id": "age"
+    },
+    {
+      "data": "start",
+      "id": "start"
+    },
+    {
+      "data": "salary",
+      "id": "salary"
+    }
+  ],
+  "exchanges": [
+    {
+      "state": "first page",
+      "client": {},
+      "query": {
+        "sort": [
+          {
+            "id": "name",
+            "direction": "asc"
+          }
+        ],
+        "filters": {},
+        "search": "",
+        "offset": 0,
+        "limit": 10
+      },
+      "method": "GET",
+      "request": "draw=1&columns%5B0%5D%5Bdata%5D=name&columns%5B0%5D%5Bname%5D=&columns%5B0%5D%5Bsearchable%5D=true&columns%5B0%5D%5Borderable%5D=true&columns%5B0%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B0%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B1%5D%5Bdata%5D=position&columns%5B1%5D%5Bname%5D=&columns%5B1%5D%5Bsearchable%5D=true&columns%5B1%5D%5Borderable%5D=true&columns%5B1%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B1%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B2%5D%5Bdata%5D=office&columns%5B2%5D%5Bname%5D=&columns%5B2%5D%5Bsearchable%5D=true&columns%5B2%5D%5Borderable%5D=true&columns%5B2%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B2%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B3%5D%5Bdata%5D=age&columns%5B3%5D%5Bname%5D=&columns%5B3%5D%5Bsearchable%5D=true&columns%5B3%5D%5Borderable%5D=true&columns%5B3%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B3%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B4%5D%5Bdata%5D=start&columns%5B4%5D%5Bname%5D=&columns%5B4%5D%5Bsearchable%5D=true&columns%5B4%5D%5Borderable%5D=true&columns%5B4%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B4%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B5%5D%5Bdata%5D=salary&columns%5B5%5D%5Bname%5D=&columns%5B5%5D%5Bsearchable%5D=true&columns%5B5%5D%5Borderable%5D=true&columns%5B5%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B5%5D%5Bsearch%5D%5Bregex%5D=false&order%5B0%5D%5Bcolumn%5D=0&order%5B0%5D%5Bdir%5D=asc&order%5B0%5D%5Bname%5D=&start=0&length=10&search%5Bvalue%5D=&search%5Bregex%5D=false",
+      "status": 200,
+      "body": {
+        "draw": 1,
+        "recordsTotal": 1000,
+        "recordsFiltered": 1000,
+        "data": [
+          {
+            "name": "Aiko Ashford",
+            "position": "Data Analyst",
+            "office": "Singapore",
+            "age": 51,
+            "start": "2003-09-23",
+            "salary": 109500,
+            "id": "p000179"
+          },
+          {
+            "name": "Aiko Ashford",
+            "position": "Designer",
+            "office": "London",
+            "age": 65,
+            "start": "2022-03-06",
+            "salary": 183500,
+            "id": "p000233"
+          },
+          {
+            "name": "Aiko Ashford",
+            "position": "Support Lead",
+            "office": "Berlin",
+            "age": 68,
+            "start": "2015-09-20",
+            "salary": 145000,
+            "id": "p000240"
+          },
+          {
+            "name": "Aiko Ashford",
+            "position": "Support Lead",
+            "office": "London",
+            "age": 33,
+            "start": "2007-11-16",
+            "salary": 32500,
+            "id": "p000297"
+          },
+          {
+            "name": "Aiko Ashford",
+            "position": "Sales Manager",
+            "office": "Singapore",
+            "age": 23,
+            "start": "2006-06-24",
+            "salary": 95000,
+            "id": "p000554"
+          },
+          {
+            "name": "Aiko Ashford",
+            "position": "Marketing Lead",
+            "office": "Toronto",
+            "age": 34,
+            "start": "2004-01-14",
+            "salary": 45000,
+            "id": "p000570"
+          },
+          {
+            "name": "Aiko Ashford",
+            "position": "Data Analyst",
+            "office": "Sydney",
+            "age": 60,
+            "start": "2024-04-07",
+            "salary": 71000,
+            "id": "p000571"
+          },
+          {
+            "name": "Aiko Ashford",
+            "position": "Marketing Lead",
+            "office": "Tokyo",
+            "age": 27,
+            "start": "2014-10-17",
+            "salary": 81000,
+            "id": "p000645"
+          },
+          {
+            "name": "Aiko Ashford",
+            "position": "Product Owner",
+            "office": "New York",
+            "age": 38,
+            "start": "2013-07-27",
+            "salary": 232500,
+            "id": "p000732"
+          },
+          {
+            "name": "Aiko Ashford",
+            "position": "Sales Manager",
+            "office": "Tokyo",
+            "age": 18,
+            "start": "2008-06-22",
+            "salary": 64000,
+            "id": "p000915"
+          }
+        ]
+      }
+    },
+    {
+      "state": "a sort",
+      "client": {
+        "order": [[1, "desc"]]
+      },
+      "query": {
+        "sort": [
+          {
+            "id": "position",
+            "direction": "desc"
+          }
+        ],
+        "filters": {},
+        "search": "",
+        "offset": 0,
+        "limit": 10
+      },
+      "method": "GET",
+      "request": "draw=1&columns%5B0%5D%5Bdata%5D=name&columns%5B0%5D%5Bname%5D=&columns%5B0%5D%5Bsearchable%5D=true&columns%5B0%5D%5Borderable%5D=true&columns%5B0%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B0%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B1%5D%5Bdata%5D=position&columns%5B1%5D%5Bname%5D=&columns%5B1%5D%5Bsearchable%5D=true&columns%5B1%5D%5Borderable%5D=true&columns%5B1%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B1%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B2%5D%5Bdata%5D=office&columns%5B2%5D%5Bname%5D=&columns%5B2%5D%5Bsearchable%5D=true&columns%5B2%5D%5Borderable%5D=true&columns%5B2%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B2%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B3%5D%5Bdata%5D=age&columns%5B3%5D%5Bname%5D=&columns%5B3%5D%5Bsearchable%5D=true&columns%5B3%5D%5Borderable%5D=true&columns%5B3%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B3%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B4%5D%5Bdata%5D=start&columns%5B4%5D%5Bname%5D=&columns%5B4%5D%5Bsearchable%5D=true&columns%5B4%5D%5Borderable%5D=true&columns%5B4%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B4%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B5%5D%5Bdata%5D=salary&columns%5B5%5D%5Bname%5D=&columns%5B5%5D%5Bsearchable%5D=true&columns%5B5%5D%5Borderable%5D=true&columns%5B5%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B5%5D%5Bsearch%5D%5Bregex%5D=false&order%5B0%5D%5Bcolumn%5D=1&order%5B0%5D%5Bdir%5D=desc&order%5B0%5D%5Bname%5D=&start=0&length=10&search%5Bvalue%5D=&search%5Bregex%5D=false",
+      "status": 200,
+      "body": {
+        "draw": 1,
+        "recordsTotal": 1000,
+        "recordsFiltered": 1000,
+        "data": [
+          {
+            "name": "Ben Ellison",
+            "position": "Support Lead",
+            "office": "Singapore",
+            "age": 27,
+            "start": "2015-11-25",
+            "salary": 219500,
+            "id": "p000013"
+          },
+          {
+            "name": "Mateo Dalton",
+            "position": "Support Lead",
+            "office": "Tokyo",
+            "age": 32,
+            "start": "2012-05-10",
+            "salary": 148500,
+            "id": "p000015"
+          },
+          {
+            "name": "Elif Haddad",
+            "position": "Support Lead",
+            "office": "Singapore",
+            "age": 69,
+            "start": "2007-03-10",
+            "salary": 56000,
+            "id": "p000019"
+          },
+          {
+            "name": "Farah Ashford",
+            "position": "Support Lead",
+            "office": "Berlin",
+            "age": 24,
+            "start": "2008-10-12",
+            "salary": 221500,
+            "id": "p000032"
+          },
+          {
+            "name": "Farah Haddad",
+            "position": "Support Lead",
+            "office": "Sydney",
+            "age": 44,
+            "start": "2004-12-02",
+            "salary": 75500,
+            "id": "p000038"
+          },
+          {
+            "name": "Lena Castillo",
+            "position": "Support Lead",
+            "office": "Singapore",
+            "age": 62,
+            "start": "2010-08-10",
+            "salary": 225000,
+            "id": "p000043"
+          },
+          {
+            "name": "Mateo Okafor",
+            "position": "Support Lead",
+            "office": "Sydney",
+            "age": 60,
+            "start": "2005-02-19",
+            "salary": 117000,
+            "id": "p000056"
+          },
+          {
+            "name": "Chen Lindqvist",
+            "position": "Support Lead",
+            "office": "Singapore",
+            "age": 37,
+            "start": "2021-03-09",
+            "salary": 195500,
+            "id": "p000063"
+          },
+          {
+            "name": "Jonas Mensah",
+            "position": "Support Lead",
+            "office": "Toronto",
+            "age": 56,
+            "start": "2007-08-26",
+            "salary": 53000,
+            "id": "p000077"
+          },
+          {
+            "name": "Kofi Fischer",
+            "position": "Support Lead",
+            "office": "Berlin",
+            "age": 18,
+            "start": "2008-04-13",
+            "salary": 189500,
+            "id": "p000081"
+          }
+        ]
+      }
+    },
+    {
+      "state": "a column search",
+      "client": {
+        "searchCols": [
+          null,
+          null,
+          {
+            "search": "New York"
+          }
+        ]
+      },
+      "query": {
+        "sort": [
+          {
+            "id": "name",
+            "direction": "asc"
+          }
+        ],
+        "filters": {
+          "office": {
+            "kind": "text",
+            "text": "New York"
+          }
+        },
+        "search": "",
+        "offset": 0,
+        "limit": 10
+      },
+      "method": "GET",
+      "request": "draw=1&columns%5B0%5D%5Bdata%5D=name&columns%5B0%5D%5Bname%5D=&columns%5B0%5D%5Bsearchable%5D=true&columns%5B0%5D%5Borderable%5D=true&columns%5B0%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B0%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B1%5D%5Bdata%5D=position&columns%5B1%5D%5Bname%5D=&columns%5B1%5D%5Bsearchable%5D=true&columns%5B1%5D%5Borderable%5D=true&columns%5B1%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B1%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B2%5D%5Bdata%5D=office&columns%5B2%5D%5Bname%5D=&columns%5B2%5D%5Bsearchable%5D=true&columns%5B2%5D%5Borderable%5D=true&columns%5B2%5D%5Bsearch%5D%5Bvalue%5D=New%20York&columns%5B2%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B3%5D%5Bdata%5D=age&columns%5B3%5D%5Bname%5D=&columns%5B3%5D%5Bsearchable%5D=true&columns%5B3%5D%5Borderable%5D=true&columns%5B3%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B3%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B4%5D%5Bdata%5D=start&columns%5B4%5D%5Bname%5D=&columns%5B4%5D%5Bsearchable%5D=true&columns%5B4%5D%5Borderable%5D=true&columns%5B4%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B4%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B5%5D%5Bdata%5D=salary&columns%5B5%5D%5Bname%5D=&columns%5B5%5D%5Bsearchable%5D=true&columns%5B5%5D%5Borderable%5D=true&columns%5B5%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B5%5D%5Bsearch%5D%5Bregex%5D=false&order%5B0%5D%5Bcolumn%5D=0&order%5B0%5D%5Bdir%5D=asc&order%5B0%5D%5Bname%5D=&start=0&length=10&search%5Bvalue%5D=&search%5Bregex%5D=false",
+      "status": 200,
+      "body": {
+        "draw": 1,
+        "recordsTotal": 1000,
+        "recordsFiltered": 161,
+        "data": [
+          {
+            "name": "Aiko Ashford",
+            "position": "Product Owner",
+            "office": "New York",
+            "age": 38,
+            "start": "2013-07-27",
+            "salary": 232500,
+            "id": "p000732"
+          },
+          {
+            "name": "Aiko Haddad",
+            "position": "Product Owner",
+            "office": "New York",
+            "age": 21,
+            "start": "2013-04-08",
+            "salary": 250000,
+            "id": "p000462"
+          },
+          {
+            "name": "Aiko Haddad",
+            "position": "Office Manager",
+            "office": "New York",
+            "age": 30,
+            "start": "2013-09-17",
+            "salary": 32000,
+            "id": "p000714"
+          },
+          {
+            "name": "Aiko Lindqvist",
+            "position": "Software Engineer",
+            "office": "New York",
+            "age": 66,
+            "start": "2015-02-27",
+            "salary": 121500,
+            "id": "p000950"
+          },
+          {
+            "name": "Aiko Mensah",
+            "position": "Data Analyst",
+            "office": "New York",
+            "age": 23,
+            "start": "2020-07-14",
+            "salary": 100500,
+            "id": "p000892"
+          },
+          {
+            "name": "Aiko Novak",
+            "position": "Accountant",
+            "office": "New York",
+            "age": 39,
+            "start": "2002-04-21",
+            "salary": 158500,
+            "id": "p000592"
+          },
+          {
+            "name": "Amara Ashford",
+            "position": "Software Engineer",
+            "office": "New York",
+            "age": 37,
+            "start": "2019-08-08",
+            "salary": 124000,
+            "id": "p000007"
+          },
+          {
+            "name": "Amara Brooks",
+            "position": "Software Engineer",
+            "office": "New York",
+            "age": 30,
+            "start": "2019-02-06",
+            "salary": 217500,
+            "id": "p000115"
+          },
+          {
+            "name": "Amara Brooks",
+            "position": "Software Engineer",
+            "office": "New York",
+            "age": 48,
+            "start": "2001-01-14",
+            "salary": 30500,
+            "id": "p000564"
+          },
+          {
+            "name": "Amara Castillo",
+            "position": "Office Manager",
+            "office": "New York",
+            "age": 25,
+            "start": "2006-03-14",
+            "salary": 86000,
+            "id": "p000713"
+          }
+        ]
+      }
+    },
+    {
+      "state": "a global search",
+      "client": {
+        "search": {
+          "search": "chen"
+        }
+      },
+      "query": {
+        "sort": [
+          {
+            "id": "name",
+            "direction": "asc"
+          }
+        ],
+        "filters": {},
+        "search": "chen",
+        "offset": 0,
+        "limit": 10
+      },
+      "method": "GET",
+      "request": "draw=1&columns%5B0%5D%5Bdata%5D=name&columns%5B0%5D%5Bname%5D=&columns%5B0%5D%5Bsearchable%5D=true&columns%5B0%5D%5Borderable%5D=true&columns%5B0%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B0%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B1%5D%5Bdata%5D=position&columns%5B1%5D%5Bname%5D=&columns%5B1%5D%5Bsearchable%5D=true&columns%5B1%5D%5Borderable%5D=true&columns%5B1%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B1%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B2%5D%5Bdata%5D=office&columns%5B2%5D%5Bname%5D=&columns%5B2%5D%5Bsearchable%5D=true&columns%5B2%5D%5Borderable%5D=true&columns%5B2%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B2%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B3%5D%5Bdata%5D=age&columns%5B3%5D%5Bname%5D=&columns%5B3%5D%5Bsearchable%5D=true&columns%5B3%5D%5Borderable%5D=true&columns%5B3%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B3%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B4%5D%5Bdata%5D=start&columns%5B4%5D%5Bname%5D=&columns%5B4%5D%5Bsearchable%5D=true&columns%5B4%5D%5Borderable%5D=true&columns%5B4%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B4%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B5%5D%5Bdata%5D=salary&columns%5B5%5D%5Bname%5D=&columns%5B5%5D%5Bsearchable%5D=true&columns%5B5%5D%5Borderable%5D=true&columns%5B5%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B5%5D%5Bsearch%5D%5Bregex%5D=false&order%5B0%5D%5Bcolumn%5D=0&order%5B0%5D%5Bdir%5D=asc&order%5B0%5D%5Bname%5D=&start=0&length=10&search%5Bvalue%5D=chen&search%5Bregex%5D=false",
+      "status": 200,
+      "body": {
+        "draw": 1,
+        "recordsTotal": 1000,
+        "recordsFiltered": 74,
+        "data": [
+          {
+            "name": "Chen Ashford",
+            "position": "Marketing Lead",
+            "office": "Berlin",
+            "age": 68,
+            "start": "2013-07-15",
+            "salary": 234000,
+            "id": "p000053"
+          },
+          {
+            "name": "Chen Ashford",
+            "position": "Support Lead",
+            "office": "New York",
+            "age": 60,
+            "start": "2019-11-02",
+            "salary": 100500,
+            "id": "p000262"
+          },
+          {
+            "name": "Chen Ashford",
+            "position": "Accountant",
+            "office": "Sydney",
+            "age": 34,
+            "start": "2019-04-23",
+            "salary": 70000,
+            "id": "p000419"
+          },
+          {
+            "name": "Chen Ashford",
+            "position": "Product Owner",
+            "office": "New York",
+            "age": 19,
+            "start": "2012-07-09",
+            "salary": 249000,
+            "id": "p000626"
+          },
+          {
+            "name": "Chen Ashford",
+            "position": "Support Lead",
+            "office": "Sydney",
+            "age": 61,
+            "start": "2014-11-02",
+            "salary": 135000,
+            "id": "p000674"
+          },
+          {
+            "name": "Chen Ashford",
+            "position": "Marketing Lead",
+            "office": "Toronto",
+            "age": 33,
+            "start": "2022-03-05",
+            "salary": 95500,
+            "id": "p000706"
+          },
+          {
+            "name": "Chen Brooks",
+            "position": "Product Owner",
+            "office": "London",
+            "age": 45,
+            "start": "2007-06-15",
+            "salary": 189500,
+            "id": "p000018"
+          },
+          {
+            "name": "Chen Brooks",
+            "position": "Sales Manager",
+            "office": "Sydney",
+            "age": 35,
+            "start": "2009-06-17",
+            "salary": 65000,
+            "id": "p000579"
+          },
+          {
+            "name": "Chen Brooks",
+            "position": "Office Manager",
+            "office": "London",
+            "age": 61,
+            "start": "2025-02-09",
+            "salary": 208500,
+            "id": "p000890"
+          },
+          {
+            "name": "Chen Castillo",
+            "position": "Support Lead",
+            "office": "New York",
+            "age": 28,
+            "start": "2022-02-13",
+            "salary": 142500,
+            "id": "p000117"
+          }
+        ]
+      }
+    },
+    {
+      "state": "an error",
+      "client": {
+        "ajax": "/ssp-broken"
+      },
+      "query": {
+        "sort": [
+          {
+            "id": "name",
+            "direction": "asc"
+          }
+        ],
+        "filters": {},
+        "search": "",
+        "offset": 0,
+        "limit": 10
+      },
+      "method": "GET",
+      "request": "draw=1&columns%5B0%5D%5Bdata%5D=name&columns%5B0%5D%5Bname%5D=&columns%5B0%5D%5Bsearchable%5D=true&columns%5B0%5D%5Borderable%5D=true&columns%5B0%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B0%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B1%5D%5Bdata%5D=position&columns%5B1%5D%5Bname%5D=&columns%5B1%5D%5Bsearchable%5D=true&columns%5B1%5D%5Borderable%5D=true&columns%5B1%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B1%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B2%5D%5Bdata%5D=office&columns%5B2%5D%5Bname%5D=&columns%5B2%5D%5Bsearchable%5D=true&columns%5B2%5D%5Borderable%5D=true&columns%5B2%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B2%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B3%5D%5Bdata%5D=age&columns%5B3%5D%5Bname%5D=&columns%5B3%5D%5Bsearchable%5D=true&columns%5B3%5D%5Borderable%5D=true&columns%5B3%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B3%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B4%5D%5Bdata%5D=start&columns%5B4%5D%5Bname%5D=&columns%5B4%5D%5Bsearchable%5D=true&columns%5B4%5D%5Borderable%5D=true&columns%5B4%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B4%5D%5Bsearch%5D%5Bregex%5D=false&columns%5B5%5D%5Bdata%5D=salary&columns%5B5%5D%5Bname%5D=&columns%5B5%5D%5Bsearchable%5D=true&columns%5B5%5D%5Borderable%5D=true&columns%5B5%5D%5Bsearch%5D%5Bvalue%5D=&columns%5B5%5D%5Bsearch%5D%5Bregex%5D=false&order%5B0%5D%5Bcolumn%5D=0&order%5B0%5D%5Bdir%5D=asc&order%5B0%5D%5Bname%5D=&start=0&length=10&search%5Bvalue%5D=&search%5Bregex%5D=false",
+      "status": 200,
+      "body": {
+        "error": "An error occurred while connecting to the database. The error reported by the server was: could not find driver"
+      }
+    }
+  ]
+}
