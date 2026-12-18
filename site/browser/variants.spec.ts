@@ -314,6 +314,37 @@ test.describe("THEME-64", () => {
         ["rgba(0, 0, 0, 0)", true],
         ["rgba(0, 0, 0, 0)", true],
       ]);
+      // Nor do the caption and the controls (a sort button, an enabled page button other than the current one, the
+      // page-size select): none has a background, and the caption has the text colour of the element it sits in
+      const rest = await page.evaluate(() =>
+        [
+          ".sdt-caption",
+          ".sdt-th button",
+          ".sdt-pager button:not([aria-disabled='true']):not([aria-current])",
+          ".sdt-pager select",
+        ].map((selector) => {
+          const element = document.querySelector(selector);
+          const parent = element?.parentElement;
+          return {
+            selector,
+            background: element
+              ? getComputedStyle(element).backgroundColor
+              : "missing",
+            inheritsText:
+              !!element &&
+              !!parent &&
+              getComputedStyle(element).color ===
+                getComputedStyle(parent).color,
+          };
+        }),
+      );
+      expect(rest[0]).toEqual({
+        selector: ".sdt-caption",
+        background: "rgba(0, 0, 0, 0)",
+        inheritsText: true,
+      });
+      for (const { selector, background } of rest.slice(1))
+        expect(background, `${selector}'s background`).toBe("rgba(0, 0, 0, 0)");
     });
 });
 

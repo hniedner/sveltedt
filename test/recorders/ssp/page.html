@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ssp.class.php recording</title>
+  </head>
+  <body>
+    <!-- The pinned DataTables client over the six people columns, server-side, as DataTables' server-side examples
+         set it up. The recorder opens it once per recorded state with the state's initial options as JSON in the
+         address's fragment, so each state is the client's first request (draw 1) -->
+    <table id="people">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Position</th>
+          <th>Office</th>
+          <th>Age</th>
+          <th>Start date</th>
+          <th>Salary</th>
+        </tr>
+      </thead>
+    </table>
+    <script src="jquery.js"></script>
+    <script src="datatables.js"></script>
+    <script>
+      // An error answer stays off screen (no alert), the recorder reads it from the network
+      DataTable.ext.errMode = "none";
+      new DataTable("#people", {
+        serverSide: true,
+        ajax: "/ssp",
+        columns: [
+          { data: "name" },
+          { data: "position" },
+          { data: "office" },
+          { data: "age" },
+          { data: "start" },
+          { data: "salary" },
+        ],
+        ...JSON.parse(decodeURIComponent(location.hash.slice(1)) || "{}"),
+      });
+    </script>
+  </body>
+</html>

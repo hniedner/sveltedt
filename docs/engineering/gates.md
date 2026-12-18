@@ -114,9 +114,10 @@ $0 budget, no self-hosted runners.
     `pnpm run static`, the package (`scripts/pack.sh`), the API reference's diff, `pnpm run deps`,
     `pnpm site:build`, `pnpm test` and `pnpm run size`. The reports (`reports/`) are uploaded as one artifact, also when
     the job fails.
-  - `browser`: real-browser component tests and journey tests, `pnpm exec playwright test --project <engine>` after
-    `pnpm run consumer` and `pnpm site:build`, one job for each of Playwright's three projects `chromium`, `firefox`
-    and `webkit` (a matrix, each job running to its end). On a pull request a second step reruns
+  - `browser`: real-browser component tests and journey tests, `pnpm exec playwright test --project <engine>
+    --shard <n>/<shards>` after `pnpm run consumer` and `pnpm site:build`, for each of Playwright's three projects
+    `chromium`, `firefox` and `webkit`: three shards for Firefox, the slowest, two for the others (a matrix, each job
+    running to its end). On a pull request shard 1's second step reruns
     the spec files the pull request adds or changes in the job's engine, ten times or as often as 600 test runs
     allow, with retries off; over 300 tests it only warns, and a change to a helper, page or `src/lib` file selects
     no spec (owner 2026-12-13). The jobs run in Playwright's own image
@@ -126,7 +127,8 @@ $0 budget, no self-hosted runners.
     in each job that runs it (`browser`, `budget`).
   - `webkit-macos`: the WebKit project on a `macos-15` runner, the specs in Playwright's WebKit, the
     closest run to Safari that Playwright offers *(fetched, playwright-browsers)*; Playwright cannot drive real Safari,
-    so WebKit stands for it (PRD-E1, owner 2026-12-04). The job writes the macOS version to its summary.
+    so WebKit stands for it (PRD-E1, owner 2026-12-04), in two shards as `browser`. Each job writes the macOS version
+    to its summary.
   - `budget`: `pnpm run budget`, PRD-P2's time budgets (TIME-01 and TIME-02) and PRD-P4's
     (LOCAL-47, with LOCAL-48's figures at 100,000 rows, which have no budget), and PRD-P4's memory
     test (LOCAL-49 and LOCAL-50, which fail "could not check" when the heap readings do not settle or the heap figure
