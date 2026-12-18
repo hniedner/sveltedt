@@ -88,13 +88,18 @@ notes come from changesets (below).
 
 ## How a change is made
 
-- **Requirements first.** A change starts from an issue that names the requirement of [the product
-  requirements](docs/PRD.md) it serves, or the defect it fixes (method section 2). The PRD, the issue and the tests
-  bind; from 2026-12-18 the PRD's wording is no longer kept up, so where its text and what is built differ, [the
-  features page](docs/features.md), the guides and the tests are right, and it is retired at 1.0.0. The spec files were
-  retired on 2026-12-17; their statements, [as last
+- **An issue first.** A change starts from an issue that names the behaviour it adds or the defect it fixes (method
+  section 2). The issue and the tests bind; [the features page](docs/features.md) and the guides say what is built. The
+  product requirements set the requirements up to 1.0.0 and were retired then; an id that begins with PRD- still names
+  one of them in tests and docs, and their text is kept [as last
+  held](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md). The spec files
+  were retired on 2026-12-17; their statements, [as last
   held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec), are history and bind
   nothing.
+- **Every check reports pass, fail or could not check.** Could not check blocks like a fail and never shows as a pass:
+  a check that cannot run or finds nothing to scan. Where an engine or tool cannot decide a criterion (axe's incomplete
+  items among them), a named manual step decides it, and the release pull request's description records its pass or
+  fail (below); a manual step not recorded is could not check.
 - **Test first, from the outside in.** The acceptance test is written at the outermost layer that can prove the
   behaviour and is shown failing for the right reason before the code is written; the commit message names the break
   that turned it red (method section 2, steps 4-6).
