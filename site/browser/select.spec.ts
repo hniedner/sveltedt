@@ -866,6 +866,23 @@ test("SEL-14 and CHILD-20, an application rule of a class and an element sets th
     expect(Math.abs(width - 64)).toBeLessThanOrEqual(1);
 });
 
+// The same rule while the columns are resizable: the component pins both control columns' header cells to its own 40 px,
+// which wins over the application's rule (the styling guide says so)
+test("an application rule on the control columns' width does not move them while the columns are resizable", async ({
+  page,
+}) => {
+  await page.route("**/assets/app-*.css", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({
+      response: answer,
+      body: `${await answer.text()}\ntd.sdt-control, th.sdt-control { inline-size: 4rem }`,
+    });
+  });
+  await resizable(page);
+  await expectWidth(boxHead(page), 40);
+  await expectWidth(detailsHead(page), 40);
+});
+
 // @spec("CHILD-08")
 test.describe("CHILD-08, the details column stays directly after the box column", () => {
   test('press "Columns": the chooser holds no checkbox for the details column', async ({

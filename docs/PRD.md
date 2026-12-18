@@ -176,6 +176,9 @@
   release criteria 1 and 2, section 10, PRD-D7, R3, R4 and R14 and the lines that named a spec file no longer rely on
   them, and a test written since names its requirement's id; PRD-G3 no longer names the commit-header check, retired
   with commitlint (#1647).
+  Amended by the owner on 2026-12-17 ("unless there is a reason for it to stay private sdt-control becomes public";
+  "okay make sdt-box public", relayed through the advisor; confirmed in the reviewer's session: "Yes, both public"):
+  PRD-K3's public classes are nine, `sdt-control` and `sdt-box` joining the seven (#1448).
   Order: PRD (approved) -> issue -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
 - **Date:** 2026-11-17.
@@ -1560,9 +1563,11 @@ import of the stylesheet (READ 2026-12-05); `publint` passes, and the consumer p
 Semver. Breaking: removing an `exports` path or condition (READ); removing or renaming a prop, callback, snippet,
 message key or token; changing a payload shape, a default role or a default English accessible name; raising the Svelte
 or browser floor; removing or renaming a public class or moving it to another element; removing a documented ARIA state
-selector; changing a variant's default or the element a hook lands on. The public classes are seven: `sdt` (the
+selector; changing a variant's default or the element a hook lands on. The public classes are nine: `sdt` (the
 component's root element), `sdt-table` (the `table`), `sdt-head-row` (the header row), `sdt-th` (every header cell),
-`sdt-row` (every body data row), `sdt-cell` (every body cell), `sdt-pager` (the pager's `nav`). For state, these ARIA
+`sdt-row` (every body data row), `sdt-cell` (every body cell), `sdt-pager` (the pager's `nav`), `sdt-control` (the
+header and body cells of the selection column and the details column) and `sdt-box` (the label around each row's
+selection box and around the header box). For state, these ARIA
 attributes are documented as stable selectors instead of state classes: `aria-sort` on the lead sorted header (PRD-A2),
 `aria-busy` on the table while loading (PRD-B15), and `aria-current="page"` on the pager's current numbered place
 (guaranteed by this row; PRD-B9). Every other `sdt-*` class is internal, and the docs say so. A change to a token's
@@ -1864,7 +1869,7 @@ and, in tabs, the component code, the server handler and the last request and re
 With 1.0.0 the gallery also holds the styling examples, and the README links to them: one page per way of styling,
 each a very attractive, professional table in light and dark, with its styling source shown. The five ways are plain
 CSS, Tailwind 4 utilities, and the themes of shadcn-svelte, daisyUI and Bootstrap 5.3, each library's theme mapped onto
-the `--sdt-*` tokens. Each page styles the table only through what PRD-K3 guarantees (the tokens, the seven public
+the `--sdt-*` tokens. Each page styles the table only through what PRD-K3 guarantees (the tokens, the nine public
 classes, the documented ARIA state selectors and the class hooks), never through an internal `sdt-*` class, and loads
 only its own styling, so no page changes another's look. Each page meets PRD-A1 and PRD-S1. Whether the pages are very
 attractive and professional is judged by the owner's acceptance of the release preview (PRD-S7).
