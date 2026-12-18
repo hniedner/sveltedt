@@ -177,11 +177,11 @@ DataTables 2.x or 3.x client builds, without its `fixed` and `groups` keys, with
 - `draw`, when present, the number sent or its digits as text;
 - no `error` that is true as a JavaScript condition (`""`, `null`, `false` and `0` are no error).
 
-Other fields are ignored. Any other answer is a failure, and so is a `send` that rejects or throws: the table shows
-its failed state with "Try again", its rows stay as they were, and `onerror` is called once. For an answer the error
-names the first check that failed and holds no value from the answer but `code` (the answer's `errorCode` when that
-is a string, else `null`); for a rejection it is the rejection itself. No
-text from the answer is shown.
+Other fields are ignored. Any other answer is a failure; so is an answer whose `error` is true, whatever its counts
+and rows hold, and a `send` that rejects or throws: the table shows its failed state with "Try again", its rows stay
+as they were, and `onerror` is called once. For an answer the error names the first check that failed and holds no
+value from the answer but `code` (the answer's `errorCode` when that is a string, else `null`); for a rejection it is
+the rejection itself. No text from the answer is shown.
 
 A query on a column id that no map entry serves, in the sort or the filters, sends nothing: the query stays as it was
 and `onerror` is called once with an error that names the id.
