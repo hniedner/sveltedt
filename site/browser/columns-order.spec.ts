@@ -26,7 +26,6 @@ import { settled, openBy, watchAdditions } from "./reads.ts";
 const START = new Date("2026-01-01T00:00:00Z");
 const move = (page: Page, name: string) =>
   chooser(page).getByRole("button", { name, exact: true });
-// The status region of A11Y-14: outside the filter dialogs, which hold their own
 // The label of the chooser's box at `index`: the entry that holds a move button is the one whose box is there
 const boxAt = (page: Page, index: number) =>
   chooser(page).getByRole("checkbox").nth(index);

@@ -31,7 +31,6 @@ import {
 } from "./reads.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
-// The status region of A11Y-14: outside the dialogs, which hold their own
 // A point below the chooser, over the page: the dialog opens under "Columns" and is shorter than the viewport
 const below = async (page: Page) => {
   const found = await chooser(page).boundingBox();

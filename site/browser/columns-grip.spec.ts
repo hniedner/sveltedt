@@ -34,7 +34,6 @@ import {
 import { pressTab } from "./tab-walk.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
-// The status region of A11Y-14: outside the filter dialogs, which hold their own
 // A cell of Date, in the first body row (the default order shows Name, Code, Date)
 const dateCell = (page: Page) =>
   page.getByRole("row").nth(1).getByRole("cell").nth(2);
