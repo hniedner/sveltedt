@@ -23,7 +23,7 @@ export const release: Release = {
   version: "0.18.1",
   features: [
     {
-      name: "The page-size select meets the 24 px target size in Safari",
+      name: "The page-size select is at least 24 px high in every engine",
       sentence:
         "The page-size select is at least 24 px high in every engine, where Safari drew it 23 px high: on the example page, the select that sets the rows per page is 24 px high or more, in Safari too.",
       views: [

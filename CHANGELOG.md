@@ -2,12 +2,13 @@
 
 ## 0.18.1
 
-A patch release of fixes and corrections from a full review of the code base, with nothing an application has to
-change. The pager's page-size select meets the 24 px target size in Safari; the local data source reads a time after a
+A patch release of fixes and corrections from a full review of the code base. The pager's page-size select is now at
+least 24 px high in every engine (Safari drew it 23 px high, under the 24 px target size); a rule of yours that changes
+its padding or border now sets `block-size` too, as its entry below says. The local data source reads a time after a
 year or a year and month as a date; a starting `query` given to `createConnection` that is not an object now gets the
 message "The query is not an object.", as `createConnectionRequest` gives; and the reference and the guides now say
-exactly when requests are sent and values read again, with the connect-a-server guide's server load no longer passing
-an error answer's rows and counts to the page.
+exactly when requests are sent and values read again, with the connect-a-server guide's server load no longer passing an
+error answer's rows and counts to the page.
 
 ### Patch Changes
 
