@@ -176,12 +176,13 @@
   release criteria 1 and 2, section 10, PRD-D7, R3, R4 and R14 and the lines that named a spec file no longer rely on
   them, and a test written since names its requirement's id; PRD-G3 no longer names the commit-header check, retired
   with commitlint (#1647).
-  Amended on 2026-12-18, wording that carries out decisions already made, as agreed with the reviewer (the owner reads
+  Amended on 2026-12-17, wording that carries out decisions already made, as agreed with the reviewer (the owner reads
   the diff): the fact labels define FETCHED and dated facts; PRD-B2's list names the chooser's open "More actions" line
   and find text, and drops "Next page", which never vanishes; PRD-B21's empty values include NaN and an invalid date;
   PRD-B26 reads the limit, not rows; section 4.3's 2.4.6 measure is A11Y-44's; PRD-T14 aligns the footer cell; PRD-T17
   and PRD-W10 hold to a preview review only when the owner reviews one (PRD-S7, 2026-12-08); D1-D9 in PRD-W10 and
-  criterion 7; section 4.7 names the column-state page's cookie (PRD-B33); R13 names what holds; "the release record"
+  criterion 7; section 4.7 names the column-state page's cookie (PRD-B33); R13 follows PRD-G2's by-hand run (owner,
+  2026-12-17), so no check fails an upgrade that drops mutants and the run's reports show it; "the release record"
   is the release pull request's description (Changesets, 2026-12-17); and finished work is written as done.
   Order: PRD (approved) -> issue -> tests -> code. Order of work (owner): first perfect SvelteDT with its test
   site, only then move on; the first app starts on 1.0.
@@ -198,9 +199,9 @@
   and draw on no organisation's minutes); CI on: GitHub Actions in full and every Dependabot option; releases through a
   CI workflow with npm provenance (PRD-S7 gives the one-time first-publish order and the break-glass).
 - **Fact labels:** READ (a document or source file read), FETCHED (a web page fetched and read, with its address),
-  MEASURED (a command or browser run), INFERRED (reasoning or estimate; to be checked before relying on it). A label
-  without a date is of 2026-11-17, from an evaluation of candidate libraries or a mutation-testing probe done before
-  this document; any other carries its own date.
+  MEASURED (a command or browser run), INFERRED (reasoning or estimate; to be checked before relying on it). Dates are
+  given where known; the facts of the first approved text are of 2026-11-17, from an evaluation of candidate libraries
+  or a mutation-testing probe done before this document.
 
 ## 1. The problem and who has it
 
