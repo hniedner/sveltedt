@@ -207,8 +207,8 @@ first one.
   group `release-<the tag's ref>`, `cancel-in-progress: false`, so a publish is never cut off halfway; runs on two
   tags run side by side; ci.yml's release job, which starts them, runs one at a time (`concurrency: release-tag`)
   and starts none while a release run is still open.
-- - Artifacts: every test and report job uploads its reports with `actions/upload-artifact` under `if: ${{
-  !cancelled() }}` (the scorecard job under `always()`), so a failed run keeps them *(fetched pattern,
+- Artifacts: every test and report job uploads its reports with `actions/upload-artifact` under
+  `if: ${{ !cancelled() }}` (the scorecard job under `always()`), so a failed run keeps them *(fetched pattern,
   playwright-ci)*: coverage, browser reports and traces, the mutation report. Retention stays at the default 90 days,
   the most a public repo allows *(fetched, actions-settings)*.
 
