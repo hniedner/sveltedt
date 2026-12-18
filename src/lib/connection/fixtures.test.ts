@@ -165,9 +165,10 @@ describe("CONN-37", () => {
 });
 
 // The answer set of CONN-38: datatables-backend's answers to the requests of CONN-37, copied byte for byte from that
-// repository at the pin CONN-38 names (hniedner/datatables-backend 49afc7122650a4629018e67a489aa2d21c91a21b,
-// tests/fixtures/sveltedt/answers.json). To take a new set: copy the file from the new pin, then update this checksum,
-// the commit above and the statement.
+// repository at its pin (hniedner/datatables-backend v1.0.0, commit cf30b7415d550284868af98e795d42d1cf4121c4,
+// tests/fixtures/sveltedt/answers.json). The pin is a full commit hash, moved on purpose only, never a branch; it moved
+// to v1.0.0 on 2026-12-18, whose file is unchanged from the earlier pin. To take a new set: copy the file from the new
+// pin, then update this checksum and the commit above.
 const ANSWERS = "../../../test/fixtures/datatables-backend-answers.json";
 const PINNED_SHA256 =
   "bbf66c48e87fe958786f52cf5755a03a0e133ef218f690a488e34b762055537b";
