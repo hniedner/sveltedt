@@ -314,6 +314,44 @@ test.describe("THEME-64", () => {
         ["rgba(0, 0, 0, 0)", true],
         ["rgba(0, 0, 0, 0)", true],
       ]);
+      // Nor do the caption and the controls (a sort button, a page button, the page-size select): the caption has no
+      // background and the text colour of the element it sits in; a control's own surface is none of the three the
+      // rules paint
+      const rest = await page.evaluate(() =>
+        [
+          ".sdt-caption",
+          ".sdt-th button",
+          ".sdt-pager button:not([aria-disabled='true'])",
+          ".sdt-pager select",
+        ].map((selector) => {
+          const element = document.querySelector(selector);
+          const parent = element?.parentElement;
+          return {
+            selector,
+            background: element
+              ? getComputedStyle(element).backgroundColor
+              : "missing",
+            inheritsText:
+              !!element &&
+              !!parent &&
+              getComputedStyle(element).color ===
+                getComputedStyle(parent).color,
+          };
+        }),
+      );
+      expect(rest.map(({ selector }) => selector)).toHaveLength(4);
+      expect(rest[0]).toEqual({
+        selector: ".sdt-caption",
+        background: "rgba(0, 0, 0, 0)",
+        inheritsText: true,
+      });
+      for (const { selector, background } of rest.slice(1)) {
+        expect(background, `${selector} is there`).not.toBe("missing");
+        expect(
+          Object.values(surfaces),
+          `${selector}'s own surface`,
+        ).not.toContain(background);
+      }
     });
 });
 
