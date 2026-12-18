@@ -196,6 +196,65 @@ When a request fails, the table is in its failed state before `onerror` is calle
 `reload()`, takes effect. Bound a retry from `onerror`: a refused query is refused again until it changes, and a
 `send` that throws at once, retried from `onerror`, repeats until the stack overflows.
 
+## A DataTables backend
+
+A project leaving DataTables keeps its server-side backend: the helper sends DataTables' request and reads its
+answer. Four backends are recorded with the pinned DataTables client over the same synthetic rows, and the helper's
+tests replay each recording: what the helper sends equals what the client sent, on every key the backend reads, and
+each answer maps as below. Each recording names the backend's version, its licence and how it was run; a newer
+version is recorded again.
+
+- **The `ssp.class.php` helper of DataTables' server-side examples** ([ssp.json][ssp-set]): the bracketed form, the
+  default, as a query string. It adds no answer field. Its error is HTTP 200 with a body that holds only `error`; the
+  helper shows the failed state and calls `onerror` with "The answer reports an error.". It does not read a column
+  search's `regex`, so a categorical filter finds no row: give such a column your own search on the server, as for
+  spring-data-jpa-datatables below.
+- **django-rest-framework-datatables** ([drf.json][drf-set]): the bracketed form, sent to the view's address with
+  `?format=datatables`, so `send` appends the pairs with `&`. It reads `columns[i][name]` and falls back to `data`
+  when the name is empty, and it honours `regex`. It adds no answer field; each row holds the fields of the requested
+  columns and those the serializer keeps (`datatables_always_serialize`, for the row id). A page past the last row is
+  HTTP 404: `send` rejects, and `onerror` receives that rejection.
+- **yajra/laravel-datatables-oracle** ([yajra.json][yajra-set]): the bracketed form. It honours a column search's
+  `regex` (on SQLite only with a `REGEXP` function the application registers). It adds `disableOrdering`, which the
+  helper ignores. Its error, with `datatables.error` set as its configuration advises for production, is HTTP 200 with
+  the configured message in `error`, `recordsTotal` `null` and no rows; the helper shows the failed state and reads
+  none of the counts. Without that setting, Laravel answers HTTP 500, which `send` rejects.
+- **spring-data-jpa-datatables** ([spring.json][spring-set]): Spring MVC cannot bind the bracketed form. Use
+  `form: 'json'` and post the object as a JSON body (its README's "POST requests"), or `'dotted'` for its GET binding
+  (not recorded). Every answer carries `"error": null` and `"searchPanes": null`; neither is an error to the helper. Its
+  error is HTTP 200 with the exception's text in `error`. It does not read a column search's `regex`: a categorical
+  filter's `^(v1|v2)$` is matched as text and finds no row (its own multi-value search is the values joined by `+`).
+  With this backend, serve a categorical filter with a custom search on the server that reads the column's search
+  value as the alternation the helper sends and matches its values.
+
+A `send` for the JSON body:
+
+```ts
+const send = async ({
+  request,
+  signal,
+}: {
+  request: object;
+  signal: AbortSignal;
+}) => {
+  const answer = await fetch("/api/people", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    signal,
+  });
+  if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
+  return answer.json();
+};
+```
+
+ajax-datatables-rails speaks the 1.10 form in the bracketed request and is expected to work, but it is not recorded.
+
+[ssp-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/ssp.json
+[drf-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/drf.json
+[yajra-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/yajra.json
+[spring-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/spring.json
+
 ## The first page from the server
 
 With server rendering, the server can load the first page, so its HTML already shows rows and the browser sends no
