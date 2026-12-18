@@ -153,11 +153,14 @@ jobs:
   # Run in Playwright's own image (browsers and system packages inside, the example of playwright.dev/docs/ci): an apt
   # mirror stall in the install step made runs flaky. The tag must equal the pinned @playwright/test (Dependabot moves
   # both).
+  # Each engine's specs run in two shards, two jobs of about half the time each (Playwright's --shard splits the test
+  # files); the repeat step runs once per engine, in shard 1
   browser:
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit]
+        shard: [1, 2]
     runs-on: ubuntu-latest
     # The slowest engine: Firefox 23m43 with a repeat of 585 test runs (5m54), run 49104860309 (the others' longest:
     # WebKit 19m17, Chromium 14m19)
@@ -186,15 +189,16 @@ jobs:
       - name: Build the site and run the engine's specs
         env:
           ENGINE: ${{ matrix.engine }}
+          SHARD: ${{ matrix.shard }}
         run: |
           pnpm run site:build
-          pnpm exec playwright test --project "${ENGINE}"
+          pnpm exec playwright test --project "${ENGINE}" --shard "${SHARD}/2"
       # Most flaky tests are flaky from the commit that adds them (Lam et al., OOPSLA 2020): the spec files the pull
       # request adds or changes run again, ten times or as often as 600 test runs allow, retries off. HEAD^1 of the
       # pull request's merge commit is its base. Neither git nor Playwright is read
       # through a pipe, so an error of either fails the step instead of reading as no test.
       - name: Repeat the new and changed specs
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && matrix.shard == 1
         timeout-minutes: 15
         shell: bash
         env:
@@ -228,7 +232,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-results-${{ matrix.engine }}-${{ github.run_attempt }}
+          name: browser-results-${{ matrix.engine }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: test-results/
           if-no-files-found: error
 
@@ -236,6 +240,10 @@ jobs:
   # Safari, so WebKit stands for it (PRD-E1, owner 2026-12-04). No container on macOS: WebKit comes from Playwright's CDN
   # at the locked version, over TLS without a checksum; the job holds a read-only token and no secret.
   webkit-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: macos-15
     # 23m29, run 48875750670; the run cancelled at 25 minutes (48896130982) was 24m12 into its webkit step
     timeout-minutes: 47
@@ -261,14 +269,16 @@ jobs:
       - name: Prepare the consumer
         run: pnpm run consumer
       - name: Build the site and run the WebKit specs
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           pnpm run site:build
-          pnpm exec playwright test --project webkit
+          pnpm exec playwright test --project webkit --shard "${SHARD}/2"
       - name: Upload the WebKit specs' results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: webkit-macos-results-${{ github.run_attempt }}
+          name: webkit-macos-results-${{ matrix.shard }}-${{ github.run_attempt }}
           path: test-results/
           if-no-files-found: error
 
@@ -346,7 +356,10 @@ jobs:
           if-no-files-found: error
 
   # The one check the main ruleset requires: it fails unless every job above succeeded (a skipped or cancelled job
-  # is not a success).
+  # is not a success). `if: always()` must stay: without it a failed needed job skips `gate`, and GitHub counts a
+  # skipped check as passing ("Successful check statuses are success, skipped, and neutral"; a job whose dependency
+  # failed "is skipped and may not block merging", READ 2026-12-18 in GitHub's "Troubleshooting required status
+  # checks"), so the ruleset would let the pull request merge (#1066).
   gate:
     needs: [static, browser, webkit-macos, budget]
     if: always()
