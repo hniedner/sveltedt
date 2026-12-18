@@ -91,6 +91,7 @@ test.describe("CON-53, firstAnswer", () => {
       expect(logged).toEqual([[line]]);
     });
 
+  // Its data and counts go nowhere either, whatever the backend put in them
   test("an error answer is the backend's own failure: it goes to the page, with one line and none of its text", async () => {
     const logged: unknown[][] = [];
     const error = console.error;
@@ -99,7 +100,13 @@ test.describe("CON-53, firstAnswer", () => {
       await expect(
         firstAnswer(
           answering(() =>
-            Response.json({ error: SECRET, errorCode: "E_DOWN", data: [] }),
+            Response.json({
+              error: SECRET,
+              errorCode: "E_DOWN",
+              data: SECRET,
+              recordsTotal: SECRET,
+              recordsFiltered: { backend: SECRET },
+            }),
           ),
           new URLSearchParams(),
         ),

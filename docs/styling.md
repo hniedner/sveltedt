@@ -185,7 +185,9 @@ it. Where `--sdt-control-muted` is not set, `--sdt-control-border` paints the mu
 placeholder text among them, so it then needs 4.5:1 against the page, not the border's 3:1.
 
 The header row paints no surface of its own: its marks and the filter buttons' borders stand on the page, and on the
-surface under a sticky header or sticky columns. The third sorted column's surface is also every later one's.
+surface under a sticky header or sticky columns. Where your page paints a surface on the header row (two of the
+gallery's examples do), check the muted marks against that surface too, at 3:1. The third sorted column's surface is
+also every later one's.
 
 ## Variants
 

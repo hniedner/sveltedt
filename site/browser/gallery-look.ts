@@ -103,6 +103,15 @@ const colours = (page: Page) =>
       read.page = background(under);
       const cell = document.querySelector("tbody td");
       read.cell = cell === null ? "" : background(cell);
+      // What the header row's marks stand on: the first opaque background from the first header cell up, a surface an
+      // example paints on its header row included
+      let header = document.querySelector("thead th");
+      if (header === null) throw new Error("could not check: no header cell");
+      while (header !== null && !background(header).endsWith(", 1)"))
+        header = header.parentElement;
+      if (header === null)
+        throw new Error("could not check: nothing paints under the header");
+      read.header = background(header);
       const current = document.querySelector(
         'nav.sdt-pager button[aria-current="page"]',
       );
@@ -175,6 +184,14 @@ async function expectPairs(
   const low = [
     ...PAIRS,
     ["the pager's current page", "current", "currentBackground", 4.5] as const,
+    // The muted marks where they are drawn: on the header row's own surface where an example paints one (the guide's
+    // pairs name the page and the surface)
+    [
+      "a sort mark at rest on the header row",
+      "--sdt-control-muted",
+      "header",
+      3,
+    ] as const,
   ]
     .map(([role, one, two, ratio]) => ({
       pair: `${role}: ${one} on ${two}`,
