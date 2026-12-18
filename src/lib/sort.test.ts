@@ -282,8 +282,7 @@ describe("SORT-02, key-click rows", () => {
     expect(onsort.mock.calls).toEqual([withoutShift]);
   });
 });
-// SORT-03's click row. Its Enter and Space rows are in site/browser/sort.spec.ts (a real browser), so the statement
-// carries no marker here.
+// SORT-03's click row. Its Enter and Space rows are in site/browser/sort.spec.ts (a real browser).
 describe("SORT-03, click row", () => {
   it("one click on Name with the order [] emits exactly one onsort", async () => {
     const { onsort } = mount();

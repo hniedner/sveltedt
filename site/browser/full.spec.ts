@@ -70,7 +70,7 @@ test.describe("FULL-03, the full page takes the tokens, the density and the vari
       await expect.poll(() => tokensOn(page)).toEqual(row.expected);
     });
 
-  test(`${VARIANTS}: the compact padding, the stripe and the borders (VIEW-02)`, async ({
+  test(`${VARIANTS}: the compact padding, the stripe and the borders (THEME-19, THEME-62, THEME-36)`, async ({
     page,
   }) => {
     await page.goto(VARIANTS);

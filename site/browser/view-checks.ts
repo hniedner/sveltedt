@@ -1,4 +1,4 @@
-// The views' shared reads (VIEW-02 on the full page and the table page) and the compact view
+// The views' shared reads (THEME-19, THEME-62 and THEME-36 on the full page and the table page) and the compact view
 // (THEME-22 and THEME-42 to THEME-45): its URL, its token sets and its precondition.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { sets } from "./tokens.ts";
@@ -28,9 +28,9 @@ const style = (cell: Locator, property: string) =>
     property,
   );
 
-// VIEW-02's reads with the light set, on two body cells of one column, the first row's and the second's: the compact
-// padding of THEME-19 from its own tokens, the stripe of THEME-62 on the first and the surface on the second, and the
-// borders of THEME-36 (a drawn border of at least 1 px on the first cell's inline end and block end)
+// The computed-style reads with the light set, on two body cells of one column, the first row's and the second's: the
+// compact padding of THEME-19 from its own tokens, the stripe of THEME-62 on the first and the surface on the second,
+// and the borders of THEME-36 (a drawn border of at least 1 px on the first cell's inline end and block end)
 export async function expectCompactStripeBorders(
   page: Page,
   [first, second]: [Locator, Locator],
@@ -67,7 +67,7 @@ export async function expectCompactStripeBorders(
   }
 }
 
-// The compact view of section 18: density 'compact' and every variant on, with the light, the dark and the no-token
+// The compact view: density 'compact' and every variant on, with the light, the dark and the no-token
 // sets (the dark set's `color-scheme: dark` draws the browser's own controls dark, so its geometry is measured too)
 export const SETS = ["light", "dark", "none"] as const;
 export const compact = (tokens: string) =>
