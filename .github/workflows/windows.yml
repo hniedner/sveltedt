@@ -12,8 +12,9 @@ name: Windows
 # built on ubuntu (the repository is not built on Windows) and served on Windows by the site's own server. Guidepup
 # comes from windows/'s own lockfile, and the contrast checks' Playwright from the same; nothing of it enters the
 # root's.
-# By hand: `jobs` picks nvda, contrast or both, and `replicas` 3 runs each NVDA job three times, each on a fresh runner (PRD-A5's three agreeing runs in one dispatch). A newer dispatch on the same
-# branch cancels the older, whatever its inputs.
+# By hand: `jobs` picks nvda, contrast or both, and `replicas` 3 runs each NVDA job three times, each on a fresh
+# runner (PRD-A5's three agreeing runs in one dispatch). A newer dispatch on the same branch cancels the older,
+# whatever its inputs.
 on:
   push:
     branches: [main]
