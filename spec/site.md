@@ -376,7 +376,6 @@ time it has loaded and shows what its row below names.
   | `new.html`, the new page of section 10 (it holds no table) | the heading "New in this release" |
   | `gallery/index.html`, the gallery's index of section 14 (it holds no table) | its navigation "Examples" |
   | `budget-memory.html`, the memory page of `spec/local.md` section 9 (it holds no table) | the heading "Local source memory" |
-  | `pager.html` and `pager-plain.html`, the pager pages (they hold a pager and no table) | the pager's navigation |
   | each `.html` file under `gallery/docs/`, the documentation pages of section 15 (they hold no table) | the level-1 heading its title names (SITEDOC-01) |
   | any other `.html` file of the build except `canary.html`, at its path | at least one region of a table (A11Y-09) or the alert of RND-05 |
 

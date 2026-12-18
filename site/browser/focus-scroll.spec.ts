@@ -103,7 +103,7 @@ const FIRST: Intent[] = [
       expect(button(page, "Page 2")).toHaveAttribute("aria-current", "page"),
   },
   {
-    // Made by script: the keys of a closed select differ by engine (the statement says so)
+    // Made by script: the keys of a closed select differ by engine
     name: "a page-size choice",
     control: (page) => page.getByRole("combobox", { name: "rows per page" }),
     act: (control) => control.selectOption("30"),

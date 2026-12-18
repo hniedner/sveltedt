@@ -6547,8 +6547,7 @@ page (`spec/site.md` FULL-01 and FULL-02).
 
 **A11Y-37** After every intent, focus MUST be on the control that acted or elsewhere inside the component, never on the
 page body.
-- Examples (the test runs every row by keyboard except the page-size choice, which it makes by script, since engines
-  differ on the keys of a closed select; `document.activeElement` after the application's state follows):
+- Examples (the test runs every row, by keyboard; `document.activeElement` after the application's state follows):
 
   | Intent |
   |---|
@@ -6558,7 +6557,7 @@ page body.
   | a chooser checkbox; "Move later Code" (Name is sticky, STK-07); "Wider Name"; Right on a separator |
   | a filter button (its dialog opens); Escape in an open filter dialog; "Columns"; "More actions Code"; Escape in the open chooser |
   | a row box; the header box; a details button |
-  | "Cancel" while loading; "Try again" in the stopped state (FULL-07) |
+  | "Cancel" while loading; "Try again" after a failure |
 
 - Reason: a focus that falls to the body throws the keyboard user back to the start of the page (PRD-A3, WCAG 2.4.3).
 - Layer: real browser (Chromium, Firefox, WebKit).
