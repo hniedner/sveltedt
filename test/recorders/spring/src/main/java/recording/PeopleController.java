@@ -36,13 +36,14 @@ public class PeopleController {
     return people.findAll(input);
   }
 
-  // Each line "group:artifact:type:version:scope" of the dependency list, as artifact by version
+  // Each line of the dependency list, "group:artifact:type[:classifier]:version:scope", as artifact by version: the
+  // version is the second field from the end either way
   @GetMapping("/api/versions")
   public Map<String, String> versions() throws IOException {
     Map<String, String> versions = new TreeMap<>();
     for (String line : Files.readAllLines(Path.of("versions.txt"))) {
       String[] parts = line.trim().split(":");
-      if (parts.length >= 5) versions.put(parts[0] + "/" + parts[1], parts[3]);
+      if (parts.length >= 5) versions.put(parts[0] + "/" + parts[1], parts[parts.length - 2]);
     }
     return versions;
   }
