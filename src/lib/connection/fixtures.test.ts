@@ -332,7 +332,7 @@ describe("PRD-W11", () => {
     e.status < 200 || e.status >= 300 || "error" in e.body;
 
   it("there is a set for each backend recorded so far", () => {
-    expect(sets.map(([file]) => file)).toEqual(["ssp.json"]);
+    expect(sets.map(([file]) => file)).toEqual(["drf.json", "ssp.json"]);
   });
 
   describe.each(sets)("%s", (_, { reads, columns, exchanges }) => {
