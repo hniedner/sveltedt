@@ -724,20 +724,33 @@ The data table. Its props are {@link DataTableProps}.
         held?.focus();
     });
   });
-  // The sticky columns' offsets and the focus scroll (STK-03, STK-05, STK-08)
+  // The sticky columns' offsets and the focus scroll (STK-03, STK-05, STK-08). Stryker's runner has no ResizeObserver
+  // and no layout, so the host's mutants disabled below are held in the browser, each shown by planting it. A getter
+  // made `() => undefined` fails STK-03's rows (sticky-columns.spec.ts) for headRow and table, and THEME-71's
+  // (focus-ring-clip.spec.ts) or STK-08's (sticky-focus.spec.ts) for table, region, flow, stuck and top. `cells`
+  // emptied fails STK-05's "columns given with Code before Name", `drawn` emptied its "the rows replaced by rows of
+  // other ids" (sticky-columns.spec.ts). Vitest kills stickyCount's getter made `() => undefined`, so it has none
   const stickyCells = new StickyCells({
+    // Stryker disable next-line ArrowFunction: see above
     headRow: () => header.headRow,
+    // Stryker disable next-line ArrowFunction: see above
     table: () => table,
+    // Stryker disable next-line ArrowFunction: see above
     region: () => region,
     stickyCount: () => stickyCount,
+    // Stryker disable next-line ArrowFunction: see above
     flow: () => flow,
+    // Stryker disable next-line ArrowFunction: see above
     stuck: () => header.stuck,
+    // Stryker disable next-line ArrowFunction: see above
     top: () => header.top,
+    // Stryker disable next-line BlockStatement: see above
     cells: () => {
       void shownColumns;
       void selection;
       void detail;
     },
+    // Stryker disable next-line BlockStatement: see above
     drawn: () => {
       void shownRows.current;
       void shownColumns;
