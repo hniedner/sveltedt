@@ -141,7 +141,7 @@ changeset out of `CHANGELOG.md`).
 
   ```sh
   d=$(mktemp -d)
-  gh run download <id> -p 'browser-results-*-<a>' -p 'webkit-macos-results-<a>' -D "$d"
+  gh run download <id> -p 'browser-results-*-<a>' -p 'webkit-macos-results-*-<a>' -D "$d"
   find "$d" -name 'axe-incomplete-*.json' -not -path '*/repeat/*' -exec jq -r '.[] | .id as $rule | .nodes[] |
     [$rule, (.target | tostring), ([(.any, .all, .none)[]? | .data.messageKey? // empty] | join(","))] | @tsv' {} + |
     sort | uniq -c
