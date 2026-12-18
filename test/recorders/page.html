@@ -6,8 +6,9 @@
   </head>
   <body>
     <!-- The pinned DataTables client over the six people columns, server-side, as DataTables' server-side examples
-         set it up. The recorder opens it once per recorded state with the state's initial options as JSON in the
-         address's fragment, so each state is the client's first request (draw 1) -->
+         set it up; record.ts serves it at the backend's origin. The recorder opens it once per recorded state with the
+         backend's route (`ajax`) and the state's initial options as JSON in the address's fragment, so each state is
+         the client's first request (draw 1) -->
     <table id="people">
       <thead>
         <tr>
@@ -27,7 +28,6 @@
       DataTable.ext.errMode = "none";
       new DataTable("#people", {
         serverSide: true,
-        ajax: "/ssp",
         columns: [
           { data: "name" },
           { data: "position" },

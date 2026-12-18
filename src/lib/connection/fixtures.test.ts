@@ -327,14 +327,16 @@ describe("PRD-W11", () => {
         JSON.parse(bytes(BACKENDS + file).toString("utf8")) as BackendSet,
       ] as const,
   );
-  const failed = (e: Exchange) => "error" in e.body;
+  // An error answer: a status other than 2xx, or a body that reports an error
+  const failed = (e: Exchange) =>
+    e.status < 200 || e.status >= 300 || "error" in e.body;
 
   it("there is a set for each backend recorded so far", () => {
     expect(sets.map(([file]) => file)).toEqual(["ssp.json"]);
   });
 
   describe.each(sets)("%s", (_, { reads, columns, exchanges }) => {
-    it("holds PRD-W11's states, the error as an error body", () => {
+    it("holds PRD-W11's states, only the error state as an error answer", () => {
       expect(exchanges.map((e) => e.state)).toEqual(
         expect.arrayContaining(W11_STATES),
       );
@@ -373,12 +375,16 @@ describe("PRD-W11", () => {
     it.each(exchanges.filter(failed).map((e) => [e.state, e] as const))(
       "the answer to %s is a failure",
       async (_, e) => {
-        const { table, onerror } = await answered(e, columns);
+        const { table, onerror, rejection } = await answered(e, columns);
         expect(table.status).toBe("failed");
-        expect(onerror).toHaveBeenCalledOnce();
-        expect(onerror.mock.calls[0]?.[0]).toMatchObject({
-          message: "The answer reports an error.",
-        });
+        // A body's error is the helper's failure; a status is the transport's rejection
+        if ("error" in e.body)
+          expect(onerror).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              message: "The answer reports an error.",
+            }),
+          );
+        else expect(onerror).toHaveBeenCalledExactlyOnceWith(rejection);
       },
     );
   });

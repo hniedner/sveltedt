@@ -1,0 +1,14 @@
+# The django-rest-framework-datatables backend for the recording of test/fixtures/backends/drf.json (PRD-W11), run by
+# hand only: Django's server over SQLite holding PRD-W3's synthetic rows, the backend set up as its README says. The
+# packages are pinned with their hashes in requirements.txt (no third-party code is committed). The base image is
+# pinned by digest; test/recorders/record.ts writes it into the fixture.
+FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+
+WORKDIR /srv
+COPY requirements.txt ./
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
+
+COPY people.py rows.json ./
+RUN python people.py load
+EXPOSE 8080
+CMD ["python", "people.py", "runserver", "0.0.0.0:8080", "--noreload"]

@@ -1,0 +1,7 @@
+# The django-rest-framework-datatables backend's packages, each pinned to a version and the sha256 of its PyPI wheel
+# (pip install --require-hashes): the backend, Django REST framework and Django, and Django's two dependencies
+djangorestframework-datatables==0.8.0 --hash=sha256:c59fd7144646c774916ddd006d8a22ff8fa58fb2cec892be1cd3980f62a2bc48
+djangorestframework==3.18.3 --hash=sha256:8544bb674846731b1e3c9b309236ee1dc412905a0aa725be2ec193ca950a7d12
+django==6.1.4 --hash=sha256:941282c664a01ab88c5d895c53ddcd30bb171df880a8f21cae526823ee6ce57b
+asgiref==3.14.0 --hash=sha256:45b323f140cf35211151344b25541a7221a54ac103353dff0eb9ef3a70817bf9
+sqlparse==0.6.1 --hash=sha256:3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f
