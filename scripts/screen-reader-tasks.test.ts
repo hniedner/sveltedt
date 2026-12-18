@@ -21,16 +21,23 @@ const table = (bend: Record<string, string> = {}): string =>
     "\n",
   );
 
-test("the task table of docs/screen-reader-tasks.md reads: every driven row, each with a phrase, only N15 marked (#753)", () => {
+test("the task table of docs/screen-reader-tasks.md reads: every driven row, each with a phrase, only N15 marked (#753) and N27 in Firefox (#1714)", () => {
   const tasks = readTasks(DOC);
   assert.deepEqual([...tasks.keys()], IDS);
   assert.deepEqual(tasks.get("N2"), {
     phrases: ["row 1", "column 1", "Name"],
     skip: null,
+    browser: null,
   });
+  const marked: Record<string, [string, string | null]> = {
+    N15: ["not run: #753", null],
+    N27: ["not run in Firefox: #1714", "firefox"],
+  };
   for (const [id, task] of tasks) {
     assert.ok(task.phrases.length, id);
-    assert.equal(task.skip, id === "N15" ? "not run: #753" : null, id);
+    const [skip, browser] = marked[id] ?? [null, null];
+    assert.equal(task.skip, skip, id);
+    assert.equal(task.browser, browser, id);
   }
 });
 test("a row may be marked not run with its issue; every other mark, and every row marked, throws", () => {
@@ -39,6 +46,27 @@ test("a row may be marked not run with its issue; every other mark, and every ro
       table({ N3: "| N3 | p | t | k | `x` | s | not run: #414 |" }),
     ).get("N3")?.skip,
     "not run: #414",
+  );
+  // A mark may hold in one browser only: the row runs in the others. Its browser is the Playwright project's name
+  for (const [name, project] of [
+    ["Firefox", "firefox"],
+    ["Chrome", "chrome"],
+    ["Edge", "msedge"],
+  ])
+    assert.deepEqual(
+      readTasks(
+        table({
+          N3: `| N3 | p | t | k | \`x\` | s | not run in ${name}: #414 |`,
+        }),
+      ).get("N3"),
+      { phrases: ["x"], skip: `not run in ${name}: #414`, browser: project },
+    );
+  assert.throws(
+    () =>
+      readTasks(
+        table({ N3: "| N3 | p | t | k | `x` | s | not run in Safari: #414 |" }),
+      ),
+    /N3: the mark "not run in Safari: #414"/,
   );
   assert.throws(
     () => readTasks(table({ N3: "| N3 | p | t | k | `x` | s | skip |" })),
@@ -52,6 +80,14 @@ test("a row may be marked not run with its issue; every other mark, and every ro
     IDS.map((id) => [id, `| ${id} | p | t | k | \`x\` | s | not run: #1 |`]),
   );
   assert.throws(() => readTasks(table(allMarked)), /every row is marked/);
+  // Every row marked in one browser still runs in the others
+  const allMarkedInFirefox = Object.fromEntries(
+    IDS.map((id) => [
+      id,
+      `| ${id} | p | t | k | \`x\` | s | not run in Firefox: #1 |`,
+    ]),
+  );
+  assert.equal(readTasks(table(allMarkedInFirefox)).size, IDS.length);
 });
 test("a row without a phrase, with text outside backticks, with another cell count, a second row of an id, or ids other than the driven ones throws", () => {
   assert.throws(

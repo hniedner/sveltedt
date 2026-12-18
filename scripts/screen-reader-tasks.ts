@@ -21,9 +21,18 @@ export const DRIVEN = {
 export interface Task {
   /** The phrases of the row's Phrases cell, each in backticks there. */
   phrases: string[];
-  /** The row's mark, `not run: #N`, or null when the row is checked. */
+  /** The row's mark, `not run: #N` or `not run in <browser>: #N`, or null when the row is checked. */
   skip: string | null;
+  /** The Playwright project of the one browser the mark holds in, or null when it holds in every browser. */
+  browser: string | null;
 }
+
+// The browsers a mark may name, as the table writes them, and their Playwright projects (windows/nvda-tasks.ts)
+const BROWSERS: Record<string, string> = {
+  Firefox: "firefox",
+  Chrome: "chrome",
+  Edge: "msedge",
+};
 
 /** The rows of the task table by id; the ids must be those of DRIVEN, in its order. */
 export function readTasks(text: string): Map<string, Task> {
@@ -45,14 +54,22 @@ export function readTasks(text: string): Map<string, Task> {
     );
     const mark = cells[7] ?? "";
     if (!phrases.length) throw new Error(`${id}: no phrase`);
-    if (mark && !/^not run: #\d+$/.test(mark))
-      throw new Error(`${id}: the mark "${mark}" is not "not run: #N"`);
-    tasks.set(id, { phrases, skip: mark || null });
+    const parts = /^not run(?: in (\w+))?: #\d+$/.exec(mark);
+    const named = parts?.[1];
+    if (mark && (!parts || (named !== undefined && !BROWSERS[named])))
+      throw new Error(
+        `${id}: the mark "${mark}" is not "not run: #N" or "not run in Firefox|Chrome|Edge: #N"`,
+      );
+    tasks.set(id, {
+      phrases,
+      skip: mark || null,
+      browser: named === undefined ? null : (BROWSERS[named] ?? null),
+    });
   }
   const ids = [...tasks.keys()].join();
   if (ids !== driven.join())
     throw new Error(`the table has ${ids}, the test drives ${driven.join()}`);
-  if ([...tasks.values()].every((task) => task.skip))
+  if ([...tasks.values()].every((task) => task.skip && !task.browser))
     throw new Error("every row is marked not run");
   return tasks;
 }

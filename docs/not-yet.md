@@ -14,6 +14,9 @@ Planned, in this order:
   closed dialog's button heard as collapsed) is not run in any browser while Firefox says "expanded", VoiceOver is not
   driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
   and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
+  NVDA with Firefox may announce the table's previous busy state when focus moves to it after Try again or Cancel,
+  because Firefox reports a focus before the state change it queued at the same time (a Firefox limitation, [#1714]);
+  Chrome and Edge announce the current state.
 - **A header hover outline token** (PRD-T9, a should; [#1325]): PRD-T9 names a colour token for an outline on a header
   cell under the pointer, among those that match DataTables'. The header has no such outline and the stylesheet has no
   such token (`--sdt-selected`, `--sdt-selected-text` and `--sdt-progress`, the others PRD-T9 names, exist), so the
@@ -42,3 +45,4 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#753]: https://github.com/hniedner/sveltedt/issues/753
 [#760]: https://github.com/hniedner/sveltedt/issues/760
 [#1325]: https://github.com/hniedner/sveltedt/issues/1325
+[#1714]: https://github.com/hniedner/sveltedt/issues/1714

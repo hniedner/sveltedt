@@ -136,13 +136,17 @@ test.beforeAll(() => {
 });
 
 /** Checks row `id` on `said`, the announcement of its last key; soft, so one run reports every missing phrase. A row
- * marked not run is skipped, and its mark shows in the phrase log (the list reporter prints no annotation). Returns
- * whether the row was checked, so a test's own check of what the reader said runs only then. */
+ * marked not run, in every browser or in this test's, is skipped, and its mark shows in the phrase log (the list
+ * reporter prints no annotation). Returns whether the row was checked, so a test's own check of what the reader said
+ * runs only then. */
 function check(rows: Rows, id: string, said: string): boolean {
   const task = TASKS.get(id);
   if (!task) throw new Error(`${id}: no row in the task table`);
   rows.handled.push(id);
-  if (task.skip) {
+  if (
+    task.skip &&
+    (task.browser === null || task.browser === test.info().project.name)
+  ) {
     rows.skipped.push(`${id}: ${task.skip}`);
     return false;
   }
@@ -518,7 +522,15 @@ test("a slow load: loading, Cancel, the stopped state, Try again and a failed lo
       await set({ status: "stopped" });
       await page.waitForTimeout(2000);
     });
-    check(rows, "N25", stopped.spokenPhrase);
+    // The stopped table is not busy (STATE-04). Not checked in Firefox, which reports the focus before the busy state
+    // change it queued with it, so NVDA there says the table's earlier "busy" (#1714)
+    if (
+      check(rows, "N25", stopped.spokenPhrase) &&
+      test.info().project.name !== "firefox"
+    )
+      expect
+        .soft(stopped.spokenPhrase, 'N25: not "busy"')
+        .not.toMatch(words("busy"));
     // Cancel went while it had focus: focus is on the table (A11Y-28), which the heard "Orders, table" reads
     await expect
       .soft(
@@ -537,7 +549,8 @@ test("a slow load: loading, Cancel, the stopped state, Try again and a failed lo
       await page.waitForTimeout(2000);
     });
     check(rows, "N27", again.spokenPhrase);
-    // Try again went while it had focus: focus is on the table (A11Y-30), still loading, so "busy" (STATE-04)
+    // Try again went while it had focus: focus is on the table (A11Y-30), still loading, so "busy" (STATE-04); the row
+    // is not run in Firefox, where NVDA says the table's earlier state (#1714, as N25)
     await expect
       .soft(
         page.getByRole("table", { name: "Orders" }),
