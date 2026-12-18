@@ -163,9 +163,10 @@ BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.
 PSF-2.0, Python-2.0. Another
 Category A licence or a listed Category B one
 joins both in one commit. Measured with `pnpm licenses list` on 2026-11-17: every development dependency is one of these.
-CI fails a licence pnpm cannot detect (ci.yml, since 2026-12-01; dependency-review only reports one). The list is
-matched by dependency-review's `allow-licenses`, which reads SPDX expressions (`MIT OR CC0-1.0`); no check compares
-the two lists, so review keeps them equal.
+CI fails a licence pnpm cannot detect (ci.yml, since 2026-12-01; dependency-review only reports one), in the root
+lockfile's packages only: `consumer/` and `windows/` keep lockfiles of their own, which that job does not install. The
+list is matched by dependency-review's `allow-licenses`, which reads SPDX expressions (`MIT OR CC0-1.0`); no check
+compares the two lists, so review keeps them equal.
 
 One package is exempt from the licence check by the owner's decision, 2026-12-05: xmlbuilder, in the versions 11.0.1 and
 15.1.1 only, written in `dependency-review.yml` as `allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1,
@@ -333,14 +334,15 @@ Development dependencies on the same terms as the test toolchain.
   and re-keys vite's optional `yaml` peer in its dependants (59 lockfile lines). Since #474, zizmor in CI
   (`--strict-collection .`: the workflows, every action and the Dependabot file) is the only reader of what
   the scan handed over: SHA pins (`unpinned-uses`) and Dependabot's cooldown (`dependabot-cooldown`, 7 days,
-  `.github/zizmor.yml`); `pnpm run suppressions` refuses an inline zizmor ignore comment for either audit or for
-  `excessive-permissions`, and any tracked file that `.gitignore` hides, which zizmor would skip; a change to
-  `.github/zizmor.yml` (an audit disabled or given an `ignore` list) is held by review. As a standard tool it is judged
-  by its exit code, with no canaries (G1), and is not in `pnpm gate`. MEASURED with 1.32.0 on planted copies: an action
-  `@v4` fails (exit 14); a top-level `contents`, `id-token`, `pull-requests` or `issues` write that a job without
-  `permissions` of its own inherits fails (14) in a workflow of two jobs, but passes (0) when that job is the workflow's
-  only one, so review judges the grant each job inherits (the supply scan did until 2026-12-17); a job under no top-level block fails (13); `default-days: 6`
-  fails (13); a Dependabot file that breaks its schema fails under `--strict-collection` (1) and passes without it.
+  `.github/zizmor.yml`); `pnpm run suppressions` refuses an inline zizmor ignore comment (for any audit since
+  2026-12-18, #1212; before, for either audit or `excessive-permissions`), and any tracked file that `.gitignore`
+  hides, which zizmor would skip; a change to `.github/zizmor.yml` (an audit disabled or given an `ignore` list) is
+  held by review. As a standard tool it is judged by its exit code, with no canaries (G1), and is not in `pnpm gate`.
+  MEASURED with 1.32.0 on planted copies: an action `@v4` fails (exit 14); a top-level `contents`, `id-token`,
+  `pull-requests` or `issues` write that a job without `permissions` of its own inherits fails (14) in a workflow of
+  two jobs, but passes (0) when that job is the workflow's only one, so review judges the grant each job inherits (the
+  supply scan did until 2026-12-17); a job under no top-level block fails (13); `default-days: 6` fails (13); a
+  Dependabot file that breaks its schema fails under `--strict-collection` (1) and passes without it.
 
 ## Real-browser toolchain (build 2a)
 
