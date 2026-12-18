@@ -5,7 +5,7 @@ pages named, or measured with the command named.
 
 **2026-12-01 (owner, the streamlining plan):** the gate now calls the standard tools directly and keeps wrappers only
 for its own checks (gates.md). The hooks are optional and checked by nobody; the licence check is
-dependency-review's allow list; the commit header rule is commitlint (below). The sections are kept as the record of
+dependency-review's allow list; the commit header rule was commitlint (below; removed 2026-12-17). The sections are kept as the record of
 each choice.
 
 **2026-12-17 (the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the reviewer):** the gate is
@@ -54,7 +54,7 @@ says so and names what holds the rule now.
     function; PRD-G2 and record 004 put logic in `.ts` and `.svelte.ts` modules, which keeps it where the rule scores
     it.
   - PRD-S1's rules (`no-eval`, `no-new-func` and typescript-eslint's `no-implied-eval`) are errors for `.ts`,
-    `.svelte.ts` and `.svelte` (#276); the built package's own scan for `eval` is `scripts/pack.sh`'s.
+    `.svelte.ts` and `.svelte` (#276).
   - Every ban message reads `<what> (<why>): <what to write instead>` (#276; the reader is often a coding agent).
   - No test reads the `complexity` levels, plants `eval` in each file kind or checks the ban messages' form: the lint
     step and its canaries were removed on 2026-12-01, so review of a change to `eslint.config.mjs` holds them.
@@ -181,7 +181,7 @@ names is a finding, and so is a tracked lockfile of another package manager (`pa
 `npm-shrinkwrap.json`, `yarn.lock`, `bun.lock`, `bun.lockb`).
 
 Python-2.0 joined the list by the owner's decision, 2026-12-01, for argparse 2.0.1 (through js-yaml under
-commitlint; development only), matching datatables-backend's list. The Python Software Foundation License is
+commitlint at the time; development only), matching datatables-backend's list. The Python Software Foundation License is
 Category A (FETCHED, apache.org/legal/resolved.html, 2026-12-01). PSF-2.0, the same licence under the SPDX id that
 argparse 3.0.4 declares (through markdown-it 15 under the link check; development only), joined by the owner's decision,
 2026-12-05.
@@ -327,7 +327,7 @@ Development dependencies on the same terms as the test toolchain.
 
 - **yaml 2.9.1** (ISC, exact pin, no dependencies, its own types; owner's approval 2026-12-02): taken for the
   supply scan (removed 2026-12-17), which read the workflows as YAML 1.2 with unique keys, with the parser GitHub's own `@actions/workflow-parser` uses; a misread file in a
-  supply-chain check would be a false pass, so no hand parser. js-yaml 4.3.2, already in the tree through commitlint,
+  supply-chain check would be a false pass, so no hand parser. js-yaml 4.3.2, then in the tree through commitlint,
   would need `@types/js-yaml` and is not the parser GitHub's tooling uses. Today the budget calibration spec reads
   its record with it. Measured 2026-12-02: the pin adds one package
   and re-keys vite's optional `yaml` peer in its dependants (59 lockfile lines). Since #474, zizmor in CI
