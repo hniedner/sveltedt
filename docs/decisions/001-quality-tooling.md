@@ -325,7 +325,7 @@ Development dependencies on the same terms as the test toolchain.
   supply-chain check would be a false pass, so no hand parser. js-yaml 4.3.2, already in the tree through commitlint,
   would need `@types/js-yaml` and is not the parser GitHub's tooling uses. Measured 2026-12-02: the pin adds one package
   and re-keys vite's optional `yaml` peer in its dependants (59 lockfile lines). Since #474, zizmor in CI
-  (`--offline --strict-collection .`: the workflows, every action and the Dependabot file) is the only reader of what
+  (`--strict-collection .`: the workflows, every action and the Dependabot file) is the only reader of what
   the scan handed over: SHA pins (`unpinned-uses`) and Dependabot's cooldown (`dependabot-cooldown`, 7 days,
   `.github/zizmor.yml`); `pnpm run suppressions` refuses an inline zizmor ignore comment for either audit or for
   `excessive-permissions`, and any tracked file that `.gitignore` hides, which zizmor would skip; a change to
@@ -413,9 +413,11 @@ shows it. The earlier override (minimatch 11.0.8 under typescript-estree) came o
 
 ## Pinned programs
 
-- **zizmor runs offline** (`--offline`): its online audits (does a pinned SHA belong to its tag, is an action known
-  to be vulnerable) do not run, and the `pins` step checks a pin's shape only. Whether CI runs it online with the
-  workflow token is a later ruling.
+- **zizmor runs online** (since 2026-12-17, agreed with the reviewer; before, `--offline`): CI passes the job's
+  read-only workflow token, so its online audits run too: does a pinned SHA belong to the action's repository and to
+  the tag its comment names (`impostor-commit`, `ref-version-mismatch`), and is the action known to be vulnerable
+  (`known-vulnerable-actions`), among them. One run makes about 60 API requests (MEASURED 2026-12-17, zizmor 1.33.1
+  debug log), against the workflow token's 1,000 an hour per repository.
 - **The `scripts/<name>.version` pins** (actionlint, zizmor, gitleaks) are not watched by Dependabot. A maintainer
   moves one by hand, in a `build:` commit that changes the version and its sha256 lines together, when a release
   is at least 7 days old (the actions' cooldown) or at once for a security fix. A zizmor bump re-runs it over the real

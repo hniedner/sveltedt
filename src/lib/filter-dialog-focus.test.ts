@@ -395,16 +395,21 @@ describe("FILT-24, a badge press in the simulated DOM", () => {
     );
   });
 
-  // #470: a cell before the data cells of every row, as a selection box column puts there (SEL-01), shifts no focus
-  it("Status's badge moves focus to Filter Status behind a leading non-data cell", () => {
+  // #470: the box column's cell before the data cells of every row (SEL-01) shifts no focus
+  it("Status's badge moves focus to Filter Status behind the box column", () => {
     const table = mount({
       filters: {
         name: { kind: "text", text: "Beta" },
         status: { kind: "categorical", selected: ["active"] },
       },
+      selection: {
+        isSelected: () => false,
+        name: ({ row }) => `Select ${row.name}`,
+      },
+      onselectrow: () => undefined,
+      onselectpage: () => undefined,
     });
-    for (const row of table.container.querySelectorAll("tr"))
-      row.prepend(document.createElement(row.closest("thead") ? "th" : "td"));
+    expect(within(table.container).getAllByRole("checkbox")).toHaveLength(2);
     within(table.container)
       .getByRole("button", { name: "Clear filter Status: Active" })
       .click();

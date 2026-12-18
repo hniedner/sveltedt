@@ -14,9 +14,10 @@ import type {
   DataTableProps,
 } from "./types.ts";
 import { useConsoleErrors } from "../../test/console-spy.ts";
+import { KEEPS_RESET } from "./faults.ts";
 
 // The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
-useConsoleErrors({ faultsOnly: true });
+const errors = useConsoleErrors({ faultsOnly: true });
 
 interface Item {
   id: string;
@@ -31,7 +32,8 @@ const rows: Item[] = [
 ];
 
 type Field = "name" | "code" | "status" | "note";
-// The spec's columns of section 11: Name (text filter), Code (sortable, text filter), Status (categorical), Note (none)
+// The spec's columns of section 11 (Name with a text filter, Status categorical, Note none), and a Code that is
+// sortable and, beyond the spec, has a text filter
 function column(
   id: Field,
   label: string,
@@ -220,52 +222,6 @@ describe("FILT-30", () => {
       { columns: [noteColumn], onreset: vi.fn() },
       0,
     ],
-    [
-      "Code sortable, onreset given, and a fault of filters (the alert of RND-05)",
-      {
-        columns: [sortableCode],
-        onreset: vi.fn(),
-        filters: { zzz: { kind: "text", text: "x" } },
-      },
-      1,
-    ],
-    [
-      "Code sortable, onreset given, and a fault of the sort (the alert of RND-05)",
-      {
-        columns: [sortableCode],
-        onreset: vi.fn(),
-        sort: [{ id: "nope", direction: "asc" }],
-      },
-      1,
-    ],
-    // Section 17 of the spec: a class or alignment fault keeps it, the columns having passed RND-05's checks
-    [
-      "Code sortable, onreset given, and a class fault of THEME-31",
-      {
-        columns: [{ ...sortableCode, class: 5 as unknown as string }],
-        onreset: vi.fn(),
-      },
-      1,
-    ],
-    [
-      "Code sortable, onreset given, and an alignment fault of THEME-31",
-      {
-        columns: [{ ...sortableCode, align: "left" as unknown as "start" }],
-        onreset: vi.fn(),
-      },
-      1,
-    ],
-    [
-      "Code sortable, onreset given, and a cellClass that throws (THEME-56)",
-      {
-        columns: [sortableCode],
-        onreset: vi.fn(),
-        cellClass: () => {
-          throw new Error("boom");
-        },
-      },
-      1,
-    ],
   ])(
     "with %s shows the button as often as the row says",
     (_row, props, shown) => {
@@ -274,44 +230,122 @@ describe("FILT-30", () => {
     },
   );
 
-  // A variant or density fault (THEME-61, THEME-38) keeps it too; the alert is asserted, since a prop the table ignored
-  // would show the button
-  it.each<[string, Partial<DataTableProps<Item>>]>([
-    ["a variant fault", { striped: "yes" as unknown as boolean }],
-    ["a density fault", { density: "dense" as unknown as "compact" }],
-  ])("shows the button beside the alert of %s", (_row, fault) => {
-    mount({ columns: [sortableCode], onreset: vi.fn(), ...fault });
+  // Section 17 of the spec: a cellClass that throws (THEME-56) keeps it, the columns having passed RND-05's checks
+  it("shows the button beside the alert of a cellClass that throws", () => {
+    mount({
+      columns: [sortableCode],
+      onreset: vi.fn(),
+      cellClass: () => {
+        throw new Error("boom");
+      },
+    });
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(resetButtons()).toHaveLength(1);
   });
 
-  // A fault of the rows or the answer (RND-05's rows after the column checks), which a server answer most plausibly
-  // causes, keeps it too: the columns have passed their checks, and it is the user's way back
-  it.each<[string, Partial<DataTableProps<Item>>]>([
-    ["an unknown status", { status: "nope" as unknown as "ready" }],
-    ["rows that are not a list", { rows: "x" as unknown as Item[] }],
+  // Every code KEEPS_RESET lists, one input each, Code sortable and onreset given: the alert shows, its code is the one
+  // logged, and "Reset table" stays, so a code added to or dropped from the list shows here
+  const sortOnly = (directions: ("asc" | "desc")[]) =>
+    column("code", "Code", {
+      sortable: directions as ["asc" | "desc", ...("asc" | "desc")[]],
+    });
+  const bad = <T>(value: unknown): T => value as T;
+  const twoRows = [rows[0], { ...rows[0], id: "r2" }];
+  const keptFaults: [string, Partial<DataTableProps<Item>>][] = [
+    ["statusUnknown", { status: bad("x") }],
+    ["rowsNotList", { rows: bad("x") }],
+    ["pageInfoInvalid", { pageInfo: { offset: -1, limit: 10, total: 1 } }],
+    ["rowIdEmpty", { getRowId: () => "" }],
+    ["rowIdDuplicate", { rows: twoRows, getRowId: () => "same" }],
     [
-      "a page position that is not valid",
-      { pageInfo: { offset: -1, limit: 10, total: 2 } },
-    ],
-    ["an empty row id", { getRowId: () => "" }],
-    [
-      "two rows sharing an id",
-      { rows: [...rows, { ...rows[0], id: "r2" }], getRowId: () => "same" },
-    ],
-    [
-      "a row id that cannot be read",
+      "rowIdUnreadable",
       {
         getRowId: () => {
-          throw new Error("unreadable");
+          throw new Error("x");
         },
       },
     ],
-  ])("shows the button beside the alert of %s", (_row, fault) => {
-    mount({ columns: [sortableCode], onreset: vi.fn(), ...fault });
-    expect(screen.getByRole("alert")).toBeTruthy();
-    expect(resetButtons()).toHaveLength(1);
+    [
+      "sortableInvalid",
+      {
+        columns: [sortableCode, column("note", "Note", { sortable: bad([]) })],
+      },
+    ],
+    ["sortHandlerMissing", { onsort: undefined }],
+    ["sortInvalid", { sort: bad("x") }],
+    ["sortColumnUnknown", { sort: [{ id: "zzz", direction: "asc" }] }],
+    [
+      "sortColumnNotSortable",
+      {
+        columns: [sortableCode, noteColumn],
+        sort: [{ id: "note", direction: "asc" }],
+      },
+    ],
+    [
+      "sortDirectionNotAllowed",
+      {
+        columns: [sortOnly(["asc"])],
+        sort: [{ id: "code", direction: "desc" }],
+      },
+    ],
+    [
+      "sortColumnDuplicate",
+      {
+        sort: [
+          { id: "code", direction: "asc" },
+          { id: "code", direction: "desc" },
+        ],
+      },
+    ],
+    [
+      "filterInvalid",
+      {
+        columns: [
+          sortableCode,
+          column("name", "Name", { filter: bad({ kind: "x" }) }),
+        ],
+      },
+    ],
+    [
+      "filterHandlerMissing",
+      { columns: [sortableCode, nameColumn], onfilters: undefined },
+    ],
+    ["filterStateInvalid", { filters: bad([]) }],
+    // The entry-level check of the same code: a filter naming no column
+    ["filterStateInvalid", { filters: { zzz: { kind: "text", text: "x" } } }],
+    ["searchInvalid", { onsearch: vi.fn(), search: bad(5) }],
+    ["searchDelayInvalid", { onsearch: vi.fn(), searchDelay: -1 }],
+    ["maxLengthInvalid", { onsearch: vi.fn(), maxLength: 0 }],
+    [
+      "columnStateInvalid",
+      { columnState: bad({ hidden: "x" }), oncolumnstate: vi.fn() },
+    ],
+    ["selectionInvalid", { selection: bad(5) }],
+    ["detailInvalid", { detail: bad(5) }],
+    ["classInvalid", { columns: [{ ...sortableCode, class: bad(5) }] }],
+    ["alignInvalid", { columns: [{ ...sortableCode, align: bad("left") }] }],
+    ["footerInvalid", { columns: [{ ...sortableCode, footer: bad(5) }] }],
+    ["densityInvalid", { density: bad("dense") }],
+    ["variantInvalid", { striped: bad("yes") }],
+    ["stickyTopInvalid", { stickyHeader: true, stickyTop: -1 }],
+  ];
+  it("has one row per code KEEPS_RESET lists", () => {
+    expect([...new Set(keptFaults.map(([code]) => code))].sort()).toEqual(
+      [...KEEPS_RESET].sort(),
+    );
   });
+  it.each(keptFaults)(
+    "keeps the button beside the alert of %s",
+    (code, fault) => {
+      mount({ columns: [sortableCode], onreset: vi.fn(), ...fault });
+      expect(screen.getByRole("alert")).toBeTruthy();
+      const written = errors();
+      expect(written.length).toBeGreaterThan(0);
+      for (const line of written)
+        expect(line).toMatch(new RegExp(`^SvelteDT: ${code}\\b`));
+      expect(resetButtons()).toHaveLength(1);
+    },
+  );
 
   it("shows no button while the alert is a fault of the columns, though onreset is given and a column is sortable", () => {
     mount({
@@ -564,8 +598,16 @@ describe("EXP-04", () => {
 describe("EXP-06", () => {
   it("renders the panels by the same elements through the alert, a load, a failure, a busy and a stopped state and back", async () => {
     const beta = { name: { kind: "text", text: "Beta" } } as const;
+    // Each step is the whole state of the example: a rerender merges into the props before it
     const props = (next: Partial<DataTableProps<Item>>) => ({
-      ...fixture({ filters: beta, onreset: vi.fn(), ...next }).all,
+      ...fixture({
+        filters: beta,
+        onreset: vi.fn(),
+        status: "ready",
+        busy: false,
+        onretry: undefined,
+        ...next,
+      }).all,
       withPanels: true,
     });
     const { rerender } = render(CriteriaTable, props({}));

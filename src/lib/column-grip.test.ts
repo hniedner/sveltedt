@@ -1,6 +1,7 @@
 import { render } from "@testing-library/svelte";
 import { flushSync, tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import DetailTable from "../../test/DetailTable.svelte";
 import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
 import type {
@@ -28,9 +29,10 @@ const columns: DataTableColumn<Item>[] = (
   ] as const
 ).map(([id, label]) => ({ id, label, value: ({ row }) => row[id] }));
 
-function mount(extra: Partial<DataTableProps<Item>> = {}) {
+// `withDetail` mounts the fixture whose `detail` snippet is declared in markup
+function mount(extra: Partial<DataTableProps<Item>> = {}, withDetail = false) {
   const oncolumnstate = vi.fn<(next: DataTableColumnState) => void>();
-  const view = render(DataTable<Item>, {
+  const props: DataTableProps<Item> = {
     rows: [{ id: "r1", name: "Alpha", code: "A-1", date: "2026-01-01" }],
     columns,
     getRowId: ({ row }: { row: Item }) => row.id,
@@ -39,7 +41,10 @@ function mount(extra: Partial<DataTableProps<Item>> = {}) {
     columnState: { hidden: [] },
     oncolumnstate,
     ...extra,
-  });
+  };
+  const view = withDetail
+    ? render(DetailTable<Item>, props)
+    : render(DataTable<Item>, props);
   return { ...view, oncolumnstate };
 }
 
@@ -249,16 +254,42 @@ describe("a drag of the grip (COL-14, COL-15)", () => {
     expect(table.oncolumnstate).toHaveBeenCalledOnce();
   });
 
-  // #470: a cell before the data cells of every row, as a selection box column puts there (SEL-01), shifts no drop
-  it.each([
-    ["Code's header cell", (t: Table) => headerCell(t, "Code")],
-    ["a body cell of Code", (t: Table) => bodyCell(t, "Code")],
-  ])(
-    "released over %s behind a leading non-data cell moves Name to Code's place",
-    (_, cell) => {
-      const table = mount();
-      for (const row of table.container.querySelectorAll("tr"))
-        row.prepend(document.createElement(row.closest("thead") ? "th" : "td"));
+  // #470: the box column's or the details column's cell before the data cells of every row (SEL-01, CHILD-01) shifts
+  // no drop
+  const leading: [string, Partial<DataTableProps<Item>>][] = [
+    [
+      "the box column",
+      {
+        selection: { isSelected: () => false, name: () => "Select" },
+        onselectrow: () => undefined,
+        onselectpage: () => undefined,
+      },
+    ],
+    [
+      "the details column",
+      {
+        detailName: () => "Details",
+        expanded: [],
+        onexpand: () => undefined,
+      },
+    ],
+  ];
+  const targets: [string, (t: Table) => Element][] = [
+    ["Code's header cell", (t) => headerCell(t, "Code")],
+    ["a body cell of Code", (t) => bodyCell(t, "Code")],
+  ];
+  it.each(
+    targets.flatMap(([at, cell]) =>
+      leading.map(([before, props]) => [at, before, cell, props] as const),
+    ),
+  )(
+    "released over %s behind %s moves Name to Code's place",
+    (_at, _before, cell, props) => {
+      const table = mount(props, "detailName" in props);
+      // The leading column is there: its header cell comes before Name's
+      expect(
+        table.container.querySelector("thead tr")!.firstElementChild,
+      ).not.toBe(headerCell(table, "Name"));
       const name = gripOf(table, "Name");
       stubPoint();
       name.grip.dispatchEvent(pointer("pointerdown"));
