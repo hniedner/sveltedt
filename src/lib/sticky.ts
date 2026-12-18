@@ -90,7 +90,7 @@ interface FocusParts {
 // Scrolls a control that received keyboard focus clear of the bar, the stuck header and the sticky cells of its row
 // (STK-08), measured after the browser's own focus scroll. No scroll of 0: it would end a smooth scroll short
 // The focus scroll's mutants survive in Stryker's runner, which runs no browser spec; each directive names the STK-08
-// rows of sticky-focus.spec.ts that kill its mutants in Chromium
+// rows that kill its mutants in Chromium: the walks are in focus-walk-*.spec.ts, the other rows in sticky-focus.spec.ts
 // Stryker disable next-line BlockStatement: the walk
 export function clearFocus(target: Element, parts: FocusParts): void {
   // Stryker disable next-line ConditionalExpression: the walk; the mouse click half under Code
@@ -129,9 +129,9 @@ function withRing(target: Element, table: HTMLTableElement): Edges {
   // Each mutant below is uncovered in Stryker's run, which has no layout, and killed in the browser (MEASURED by a
   // plant each, 2026-12-14): the reach made 0, any other or `{}` by THEME-71's rows (focus-ring-clip.spec.ts) and
   // STK-08's least distance rows; `outlineStyle` not read as "none" by STK-08's row of the field with the
-  // application's `outline: none`, whose width the browsers still report; each side's sign by STK-08's rows
-  // (sticky-focus.spec.ts): top by the walk at 1280 by 800, bottom by the zoom view's text area 290 px high, left by
-  // the least distance's Go Row 020 half under Code, right by its row in right to left
+  // application's `outline: none`, whose width the browsers still report; each side's sign by STK-08's rows: top by
+  // the walk at 1280 by 800 (focus-walk-default.spec.ts), bottom by the zoom view's text area 290 px high, left by the
+  // least distance's Go Row 020 half under Code, right by its row in right to left (sticky-focus.spec.ts)
   // Stryker disable all: see above
   const style = getComputedStyle(target);
   const reach =

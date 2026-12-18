@@ -16,10 +16,11 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   stylesheet, the site's layout rules and no token), whose focus ring also shows; axe's incomplete (undecidable) items
   are left to manual review. Mounting, new rows, state changes and unmounting leave the window where it was (observed
   for two frames). Limits: "loading" is read at whatever moment the real clock gives (A11Y-25 owns its sub-states); a
-  focused region that stops overflowing loses its Tab stop and focus is not moved (not tested); the stop follows widths,
-  not the stylesheet (without the package stylesheet the region is no scroll container, yet a table wider than it still
-  makes it a stop); a height cap on the region is not supported (the region would scroll vertically without a stop);
-  without `ResizeObserver` (a jsdom test) the region is never a stop;
+  focused region that stops overflowing loses its Tab stop and focus is not moved (tested in a simulated DOM, not in a
+  real browser); without `ResizeObserver` (a jsdom test) the region is never a stop. A height cap the application sets
+  on the region makes it a stop while its rows overflow it, and a region that is no scroll container (overflow
+  visible, as without the package stylesheet) is none. A change of the region's overflow or maximum height that resizes
+  neither the region nor the table is read at the next resize;
 - the "Skip past table" link: the component's first Tab stop, hidden until it has focus and then shown over the
   table's first corner, at least 24 by 24 CSS px; a press moves focus to an element with no content at the component's end, named "End of table", that
   only script can focus, so the next Tab reaches the first control after the table (a `Pagination` placed there
@@ -282,8 +283,9 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   rows and a stronger rule below the header and below the last row; the header's parts stand apart, with DataTables'
   stacked triangles as the sort mark; the root lays out its controls on a line above the table, at its end, and
   `PageSize`, the rows-per-page select on its own, at its start; the pager's line holds the information at its start
-  and the page buttons at its end, only the current page with a border; buttons, fields and the dialogs have padding,
-  borders and a shadow from the system colours ([styling guide](styling.md));
+  and the page buttons at its end, of which only the current page and, where the device can hover, the one under the
+  pointer have a border; buttons, fields and the dialogs have padding, borders and a shadow from the system colours
+  ([styling guide](styling.md));
 - striped and hover rows, both on by default: `striped` shows a stripe on every other data row from the first, counted
   on each page, and `hover` a surface on the data row under the pointer where the device can hover; each surface and
   the rows' text read a token, with system-colour fallbacks whose body text keeps a contrast of 4.5 (proved in

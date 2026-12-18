@@ -23,8 +23,8 @@ import type { LocalColumns, LocalPage, LocalTableColumn } from "./query.ts";
 /** The options of `createLocalSource`. */
 export interface LocalSourceOptions<Row> {
   /**
-   * Returns the row objects, in their given order: `() => data.rows`. Called once at creation and again, before the
-   * page updates, whenever what it reads changes; a new list is computed again, the same list is not. A list changed
+   * Returns the row objects, in their given order: `() => data.rows`. Called once at creation and again whenever what
+   * it reads changes; a new list is computed again, the same list is not. A list changed
    * in place is not seen: give a new list. The rows are kept as given, never made reactive. Rows that arrive later
    * (a fetch) start as an empty list, which the table shows as an empty, ready table: pass `DataTable` the `status`
    * `'loading'` until they arrive. It must only read: setting state in it throws Svelte's `state_unsafe_mutation`,

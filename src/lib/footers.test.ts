@@ -4,6 +4,7 @@ import { flushSync, hydrate, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
 import FooterTable from "../../test/FooterTable.svelte";
+import NothingFooterTable from "../../test/NothingFooterTable.svelte";
 import { plant, serverBody } from "../../test/server-html.ts";
 import type { DataTableStatus } from "./types.ts";
 
@@ -448,4 +449,12 @@ describe("RND-13, with a footerInvalid input and footers given", () => {
       expect(container.textContent).not.toContain("C");
     },
   );
+});
+
+// A stated limit (docs/features.md): a snippet footer that renders nothing still makes the footer row show
+describe("a footer snippet that renders nothing", () => {
+  it("still shows the footer row, with an empty cell", () => {
+    const { container } = render(NothingFooterTable);
+    expect(footerCells(container)).toEqual([""]);
+  });
 });

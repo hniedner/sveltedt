@@ -641,6 +641,7 @@ test("CON-51: the production first-page page shows the server load's first page,
       "Order 13",
     ]);
     await expect(pager).toContainText("Showing 6 to 10 of 20 rows");
+    await settled(page);
     expect(sent).toHaveLength(1);
     expect(Object.fromEntries(sent[0]?.searchParams ?? [])).toMatchObject({
       draw: "2",
@@ -731,6 +732,7 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
       cookies.find((cookie) => cookie.name === "sdt-visitor")?.expires,
     ).toBeGreaterThan(Date.now() / 1000 + 300 * 24 * 60 * 60);
     await expect(separator(page, "Order")).toHaveCount(1);
+    await settled(page);
     expect(sent).toEqual([]);
     await openBy(page.getByRole("button", { name: "Columns", exact: true }));
     const moved = saved(page);
@@ -992,6 +994,7 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
           await expect(
             page.getByRole("button", { name: "Try again" }),
           ).toBeVisible();
+          await settled(page);
           expect(sent).toHaveLength(1);
         });
         await test.step("the server's log names the failure and never the body", async () => {
@@ -1841,6 +1844,9 @@ const APPS = [
       "/theme",
       "/theme?rows=0",
       "/theme?wrap",
+      "/host?controls",
+      "/host?chooser",
+      "/host?pager",
       "/url-query",
       "/column-state",
       "/guarded",

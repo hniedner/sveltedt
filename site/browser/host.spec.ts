@@ -1,7 +1,10 @@
 // THEME-10, THEME-11, THEME-16, THEME-26, THEME-51, THEME-52, SORT-25 and PAGE-36: the table and its controls look the
 // same whatever the application loaded first.
-// Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first.
+// Each host is its own page load: the package's stylesheet alone, or Bootstrap 5.3's compiled CSS first; the controls'
+// statements run on the Tailwind 4 app with Preflight too (CONTROL_HOSTS), the third host of PRD-T11 (a).
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { pressMore } from "./columns-page.ts";
 import { computed, contrast, EDGE, STRIPE } from "./colours.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
@@ -384,18 +387,56 @@ const states = (locator: Locator) =>
     hover: element.matches(":hover"),
     focus: element === document.activeElement,
   }));
-const sheetsIn = (page: Page, host: (typeof HOSTS)[number]) =>
-  expect.poll(() => sheetsOf(page)).toEqual([...host.before, PACKAGE_SHEET]);
+// The controls' hosts, the three of PRD-T11 (a): the site's two host pages, their stylesheets loaded in order, and the
+// Tailwind 4 app with Preflight importing the stylesheet into a layer (consumer/src/routes/host), hydrated, Preflight live
+// on the page. The app is the consumer's production server, which playwright.config.ts serves where scripts/consumer.sh
+// has prepared the copy: CI always does; a local run without it leaves this host out, as it leaves consumer.spec.ts out
+const PREPARED = existsSync(
+  join(resolve(process.env.SDT_CONSUMER_DIR || "reports/consumer"), ".ready"),
+);
+// Tailwind's Preflight is live: an element no stylesheet of the package styles gets its `border: 0 solid`
+const preflight = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("p"));
+    const style = getComputedStyle(probe);
+    const found = `${style.borderTopStyle} ${style.borderTopWidth}`;
+    probe.remove();
+    return found;
+  });
+const CONTROL_HOSTS = [
+  ...HOSTS.map((host) => ({
+    name: host.name,
+    open: async (page: Page, query: string) => {
+      await page.goto(`/host-${host.page}.html?${query}`);
+      await expect
+        .poll(() => sheetsOf(page))
+        .toEqual([...host.before, PACKAGE_SHEET]);
+    },
+  })),
+  ...(PREPARED
+    ? [
+        {
+          name: "Tailwind 4 with Preflight",
+          open: async (page: Page, query: string) => {
+            await page.goto(`http://127.0.0.1:4174/host?${query}`);
+            await expect(page.locator("#svelte-announcer")).toBeAttached({
+              timeout: 20_000,
+            });
+            await expect.poll(() => preflight(page)).toBe("solid 0px");
+          },
+        },
+      ]
+    : []),
+];
 
 // @spec("THEME-51")
 test.describe("THEME-51", () => {
-  for (const host of HOSTS) {
+  for (const host of CONTROL_HOSTS) {
     test(`on the ${host.name} host: the badges, "Clear column filters", "Reset table", the filter buttons and the search field have their values`, async ({
       page,
     }) => {
-      await page.goto(`/host-${host.page}.html?controls`);
+      await host.open(page, "controls");
       await expect(page.getByRole("table", { name: "Orders" })).toBeAttached();
-      await sheetsIn(page, host);
       const edge = await systemColour(page, EDGE);
       const button = control("inline-block", "none", edge);
       // Two badges ("Clear filter ..."), "Clear column filters", "Reset table": on the line above the table
@@ -469,8 +510,7 @@ test.describe("THEME-51", () => {
     test(`on the ${host.name} host: a filter button keeps its border while its dialog is open, focus in the dialog`, async ({
       page,
     }) => {
-      await page.goto(`/host-${host.page}.html?controls`);
-      await sheetsIn(page, host);
+      await host.open(page, "controls");
       const button = page.getByRole("button", {
         name: "Filter Id",
         exact: true,
@@ -496,8 +536,7 @@ test.describe("THEME-51", () => {
     test(`on the ${host.name} host: "Try again" has its values`, async ({
       page,
     }) => {
-      await page.goto(`/host-${host.page}.html?failed`);
-      await sheetsIn(page, host);
+      await host.open(page, "failed");
       // After the region: 12 px above it, none below (THEME-60)
       await expectEach(
         page.getByRole("button", { name: "Try again" }),
@@ -514,8 +553,7 @@ test.describe("THEME-51", () => {
       page,
     }) => {
       await page.clock.install();
-      await page.goto(`/host-${host.page}.html?loading`);
-      await sheetsIn(page, host);
+      await host.open(page, "loading");
       await page.clock.runFor(6000);
       await expectEach(
         page.getByRole("button", { name: "Cancel" }),
@@ -527,8 +565,7 @@ test.describe("THEME-51", () => {
       page,
     }) => {
       await page.clock.install();
-      await page.goto(`/host-${host.page}.html?loading`);
-      await sheetsIn(page, host);
+      await host.open(page, "loading");
       await page.clock.runFor(6000);
       const bar = page.locator("[data-sdt-progress]");
       // A bar drawn at its foot: out of the flow, no margin or padding, the 0.25em rule in the page text colour
@@ -570,12 +607,11 @@ test.describe("THEME-51", () => {
 // @spec("THEME-51")
 test.describe("THEME-51, a device that cannot hover", () => {
   test.use({ hasTouch: true });
-  for (const host of HOSTS)
+  for (const host of CONTROL_HOSTS)
     test(`on the ${host.name} host: the pointer over a filter button shows no border`, async ({
       page,
     }) => {
-      await page.goto(`/host-${host.page}.html?controls`);
-      await sheetsIn(page, host);
+      await host.open(page, "controls");
       await expect
         .poll(() => canHover(page), {
           message: "could not check: the device can hover",
@@ -589,12 +625,11 @@ test.describe("THEME-51, a device that cannot hover", () => {
 
 // @spec("THEME-51")
 test.describe("THEME-51, the fill's own text", () => {
-  for (const host of HOSTS)
+  for (const host of CONTROL_HOSTS)
     test(`on the ${host.name} host: on a page that themes itself dark with no colour scheme, the filled buttons' text reads on their fill`, async ({
       page,
     }) => {
-      await page.goto(`/host-${host.page}.html?controls`);
-      await sheetsIn(page, host);
+      await host.open(page, "controls");
       await page.evaluate(() => {
         document.body.style.background = "rgb(17, 17, 17)";
         document.body.style.color = "rgb(255, 255, 255)";
@@ -679,13 +714,12 @@ test.describe("THEME-52", () => {
       name: "Name filter",
     },
   ];
-  for (const host of HOSTS)
+  for (const host of CONTROL_HOSTS)
     for (const { kind, button, name } of dialogs)
       test(`on the ${host.name} host: the open ${kind} dialog, its options and its field have their values`, async ({
         page,
       }) => {
-        await page.goto(`/host-${host.page}.html?controls`);
-        await sheetsIn(page, host);
+        await host.open(page, "controls");
         await page.getByRole("button", { name: button, exact: true }).click();
         const dialog = page.getByRole("dialog", { name, exact: true });
         await expect(dialog).toBeVisible();
@@ -770,12 +804,11 @@ test.describe("THEME-52", () => {
   for (const width of [320, 1280])
     test.describe(`at ${String(width)} px wide`, () => {
       test.use({ viewport: { width, height: 800 } });
-      for (const host of HOSTS)
+      for (const host of CONTROL_HOSTS)
         test(`on the ${host.name} host: the text filter's field fills its dialog, under its label`, async ({
           page,
         }) => {
-          await page.goto(`/host-${host.page}.html?controls`);
-          await sheetsIn(page, host);
+          await host.open(page, "controls");
           await page
             .getByRole("button", { name: "Filter Id", exact: true })
             .click();
@@ -813,12 +846,11 @@ test.describe("THEME-52", () => {
 
 // @spec("SORT-25")
 test.describe("SORT-25", () => {
-  for (const host of HOSTS)
+  for (const host of CONTROL_HOSTS)
     test(`on the ${host.name} host: each sort button has its values`, async ({
       page,
     }) => {
-      await page.goto(`/host-${host.page}.html?controls`);
-      await sheetsIn(page, host);
+      await host.open(page, "controls");
       await expectEach(
         page
           .getByRole("columnheader")
@@ -831,13 +863,12 @@ test.describe("SORT-25", () => {
 
 // @spec("PAGE-36")
 test.describe("PAGE-36", () => {
-  for (const host of HOSTS) {
+  for (const host of CONTROL_HOSTS) {
     test(`on the ${host.name} host: the pager's nav, buttons, select and information line have their values`, async ({
       page,
       browserName,
     }) => {
-      await page.goto(`/host-${host.page}.html?pager`);
-      await sheetsIn(page, host);
+      await host.open(page, "pager");
       const pager = page.getByRole("navigation", { name: "Pages" });
       // A line of its own: a flex box 12 px below the table (PAGE-42)
       await expectEach(
@@ -895,8 +926,7 @@ test.describe("PAGE-36", () => {
     test(`on the ${host.name} host: the aria-disabled step buttons have grey text, from the token when it is set, and no border`, async ({
       page,
     }) => {
-      await page.goto(`/host-${host.page}.html?pager`);
-      await sheetsIn(page, host);
+      await host.open(page, "pager");
       const disabled = page
         .getByRole("navigation", { name: "Pages" })
         .locator('button[aria-disabled="true"]');
@@ -921,12 +951,11 @@ test.describe("PAGE-36", () => {
 
 // @spec("THEME-16")
 test.describe("THEME-16", () => {
-  for (const host of HOSTS) {
+  for (const host of CONTROL_HOSTS) {
     test(`on the ${host.name} host: Columns, the chooser, its boxes and buttons, the grips and the separators have their values`, async ({
       page,
     }) => {
-      await page.goto(`/host-${host.page}.html?chooser`);
-      await sheetsIn(page, host);
+      await host.open(page, "chooser");
       const columns = page.getByRole("button", {
         name: "Columns",
         exact: true,
@@ -1009,8 +1038,7 @@ test.describe("THEME-16", () => {
     test(`on the ${host.name} host: the label of the chooser's aria-disabled box is grey, from the token when it is set`, async ({
       page,
     }) => {
-      await page.goto(`/host-${host.page}.html?chooser`);
-      await sheetsIn(page, host);
+      await host.open(page, "chooser");
       await openBy(page.getByRole("button", { name: "Columns", exact: true }));
       const dialog = page.getByRole("dialog", { name: "Columns" });
       // Name and Code hidden: Id's is the last shown column's box (COL-03)

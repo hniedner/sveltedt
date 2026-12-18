@@ -59,6 +59,13 @@ const ROWS: Row[] = [
     false,
   ],
   [".sdt-x { color: currentColor }", false],
+  // PRD-T1's canary includes a gradient: a colour of its own inside one is flagged, the tokens' system colours are not
+  [".sdt-x { background-image: linear-gradient(red, transparent) }", true],
+  [".sdt-x { background-image: linear-gradient(#333, transparent) }", true],
+  [
+    ".sdt-x { background-image: linear-gradient(var(--sdt-a, Canvas), transparent) }",
+    false,
+  ],
   // no comment switches a rule off
   ["/* stylelint-disable */ .sdt-x { color: #333 }", true],
   // EXP-07: the stylesheet loads nothing
