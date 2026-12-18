@@ -228,12 +228,14 @@ describe("CONN-45", () => {
   )(
     "%s, %s: throws the message onerror gets from a probe mounted with the same map and query",
     (form, _, query, named) => {
-      const probe = mount({ columns: MNoCode, query });
+      // Cast: a misfit's query breaks the type on purpose
+      const given = query as ConnectionQuery;
+      const probe = mount({ columns: MNoCode, query: given });
       expect(probe.onerror).toHaveBeenCalledTimes(1);
       const [error] = probe.onerror.mock.calls[0] ?? [];
       probe.unmount();
       const build = () =>
-        createConnectionRequest({ columns: MNoCode, form }, query);
+        createConnectionRequest({ columns: MNoCode, form }, given);
       expect(build).toThrow(Error);
       // The same message, not one that holds it: toThrow with a text checks only that it is contained
       let thrown: unknown;
