@@ -243,6 +243,10 @@ test.describe("COL-41, the entry's More actions opens the line of its rarer butt
         "could not check: the line has an id",
       ).toHaveAttribute("aria-controls", /.+/);
       const line = await more(page, "Date").getAttribute("aria-controls");
+      await expect(
+        page.locator(`[id="${line}"]`),
+        "could not check: the id is the open line's",
+      ).toHaveCount(1);
       await set(page, { sticky: ["name", "code", "date"] });
       await expect(
         more(page, "Date"),
@@ -267,6 +271,10 @@ test.describe("COL-41, the entry's More actions opens the line of its rarer butt
         "could not check: the line has an id",
       ).toHaveAttribute("aria-controls", /.+/);
       const line = await more(page, "Name").getAttribute("aria-controls");
+      await expect(
+        page.locator(`[id="${line}"]`),
+        "could not check: the id is the open line's",
+      ).toHaveCount(1);
       await set(page, { columnState: { hidden: [] } });
       await expect(
         more(page, "Name"),

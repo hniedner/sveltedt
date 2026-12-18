@@ -240,6 +240,10 @@ order. Restyle the controls that way:
 | `PageSize`'s select, placed in the table's `actions`                     | `.sdt > label select`                      |
 | the filter dialogs and their option labels                               | `.sdt-th [role="dialog"]`, `.sdt-th label` |
 
+The page-size select has a fixed height (the line, the padding and the border, or 24 px: WebKit ignores a minimum
+height on a select). A rule that gives it more padding or a thicker border sets `block-size: auto` too, or the text is
+squeezed.
+
 Three of these selectors also reach controls of your own: `.sdt > label select` reaches a select your snippet puts
 in a `label` directly in the table's root, `.sdt input[type="search"]` reaches a search field at any
 depth in the table, a cell snippet's included, and `.sdt > button` reaches a button your `heading`, `actions`,

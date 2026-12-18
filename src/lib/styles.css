@@ -555,8 +555,9 @@
 }
 
 /* The page-size select is at least 24 px high (A11Y-39): WebKit draws it 23 px high at the pager's font and ignores a
-   minimum height on a select that keeps its own look, so its height is the line, the padding and the border, or 24 px.
-   One class's weight, so an application's rule of a class or an element wins (THEME-50) */
+   minimum height on a select that keeps its own look, so its height is the line, the padding and the border, or 24 px
+   (docs/styling.md: a rule that changes the select's padding or border sets `block-size` too). One class's weight, so
+   an application's rule of a class or an element wins (THEME-50) */
 /* @spec("A11Y-39") */
 :where(select).sdt-field {
   block-size: max(24px, calc(1lh + 0.75em + 2px));
