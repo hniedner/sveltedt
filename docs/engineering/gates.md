@@ -115,9 +115,9 @@ $0 budget, no self-hosted runners.
     `pnpm site:build`, `pnpm test` and `pnpm run size`. The reports (`reports/`) are uploaded as one artifact, also when
     the job fails.
   - `browser`: real-browser component tests and journey tests, `pnpm exec playwright test --project <engine>
-    --shard <n>/2` after `pnpm run consumer` and `pnpm site:build`, two jobs for each of Playwright's three projects
-    `chromium`, `firefox` and `webkit` (a matrix of engine and shard, each job running to its end). On a pull request
-    shard 1's second step reruns
+    --shard <n>/<shards>` after `pnpm run consumer` and `pnpm site:build`, for each of Playwright's three projects
+    `chromium`, `firefox` and `webkit`: three shards for Firefox, the slowest, two for the others (a matrix, each job
+    running to its end). On a pull request shard 1's second step reruns
     the spec files the pull request adds or changes in the job's engine, ten times or as often as 600 test runs
     allow, with retries off; over 300 tests it only warns, and a change to a helper, page or `src/lib` file selects
     no spec (owner 2026-12-13). The jobs run in Playwright's own image
