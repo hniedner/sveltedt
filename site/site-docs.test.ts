@@ -268,7 +268,9 @@ function remoteFinding(
   if (element.localName === "img") return "an image outside the folder";
   if (url.startsWith(SITE)) return "the site's own address, not relative";
   if (!/^https?:/.test(url)) return "not a web link";
-  if (file && file[1] !== commit) return "not the build's commit";
+  // A full commit hash is pinned and never moves; a branch name (`main`) or a short hash would
+  if (file && file[1] !== commit && !/^[0-9a-f]{40}$/.test(file[1]))
+    return "not the build's commit";
   if (file && published.has(decodeURIComponent(file[2])) && !source)
     return "a published document on GitHub";
   return null;
@@ -407,6 +409,14 @@ describe("SITEDOC-02: every link resolves on the site or leads elsewhere, GitHub
     `<a href="${REPO}issues/1">x</a>`,
   ])("passes %s, a page elsewhere", (canary) => {
     expect(planted(canary)).toEqual([]);
+  });
+
+  // A link pinned to a full commit hash does not move, as the retired spec files' link does; a branch or a short hash
+  // would
+  it("passes a GitHub link pinned to a full commit hash other than the build's", () => {
+    expect(
+      planted(`<a href="${REPO}tree/${"0".repeat(40)}/spec">x</a>`),
+    ).toEqual([]);
   });
 
   it.each([
