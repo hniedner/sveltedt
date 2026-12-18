@@ -882,6 +882,24 @@ test.describe("CON-55: the column-state page keeps the visitor's column state on
         status(post(JSON.stringify({ order: ["code"] }))),
       ).resolves.toBe(204);
     }
+    // JSON with a parameter or in capitals is still JSON: it is stored, where another type is still refused
+    for (const type of [
+      "application/json; charset=utf-8",
+      "Application/JSON",
+    ]) {
+      await expect(
+        status(
+          post(JSON.stringify({ hidden: ["code"] }), { "content-type": type }),
+        ),
+      ).resolves.toBe(204);
+      await openState(page, ["Order"]);
+      await expect(
+        status(post(JSON.stringify({ order: ["code"] }))),
+      ).resolves.toBe(204);
+    }
+    await expect(
+      status(post("{}", { "content-type": "application/jsonp" })),
+    ).resolves.toBe(415);
   });
 });
 
