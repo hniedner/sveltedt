@@ -121,18 +121,27 @@ describe("A11Y-12, the region's Tab stop in the simulated DOM", () => {
       measure(region, 700, 600);
       measure(region, 700, 600, "Height");
       region.style.overflow = overflow;
+      const style = getComputedStyle(region);
+      expect(
+        [style.overflowX, style.overflowY],
+        "could not check: jsdom does not compute the overflow set",
+      ).toEqual([overflow, overflow]);
       observer.callback();
       expect(region.getAttribute("tabindex")).toBe(tabindex);
     },
   );
 
-  // Each axis is read with its own overflow: wide content in a region that scrolls vertically only is no stop
-  it("sets no tabindex for wider content when only overflow-y scrolls", async () => {
+  // Each axis is read with its own overflow: with overflow-x hidden, wider content makes no stop, taller content does
+  it("with overflow-x hidden: no tabindex for wider content, tabindex 0 once it is taller too", async () => {
     const { region, observer } = await mount();
     measure(region, 700, 600);
     region.style.overflowX = "hidden";
     observer.callback();
     expect(region.hasAttribute("tabindex")).toBe(false);
+    measure(region, 700, 600, "Height");
+    region.style.overflowX = "hidden";
+    observer.callback();
+    expect(region.getAttribute("tabindex")).toBe("0");
   });
 
   // The only guard for the `[box, ...box.children]` loop: not an implementation pin, do not delete it

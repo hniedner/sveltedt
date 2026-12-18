@@ -23,7 +23,7 @@ function holdFocus(box: HTMLElement): void {
 }
 
 // Whether the user can scroll the region: on an axis whose overflow is auto or scroll (hidden scrolls by script only,
-// visible not at all: no package stylesheet) and whose content is larger than the region
+// visible, as without the package stylesheet, not at all) and whose content is larger than the region
 function scrolls(box: HTMLElement): boolean {
   const style = getComputedStyle(box);
   const user = (overflow: string) =>
