@@ -150,7 +150,8 @@ function check(rows: Rows, id: string, said: string): boolean {
     return false;
   }
   // "" after the patched capture's wait: NVDA spoke nothing for 15 s after the key, its core busy or the key lost.
-  // Each such key costs 15 s: the pager test's dozen keys all silent add 3 min, inside the 5 min test timeout
+  // Each such key costs 15 s, and the pager's keys are pressed once more when silent: its eight keys all silent twice
+  // would add 4 min to the test, which the 5 min test timeout then ends; a run like that fails anyway
   const silent =
     said === "" ? " (NVDA spoke nothing within 15 s of the key, #730)" : "";
   for (const phrase of task.phrases)

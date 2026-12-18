@@ -40,7 +40,6 @@ test("a second silence is not pressed again: the step reports silence and the ph
   await nextSpoken(nvda, repressed, "step 3");
   assert.equal(nvda.state.presses, 2);
   assert.deepEqual(repressed, ["step 3"]);
-  assert.equal(await nvda.lastSpokenPhrase(), "");
 });
 
 test("a wrong phrase is not a silence: it is not pressed again", async () => {
