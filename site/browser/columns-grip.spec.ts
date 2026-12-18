@@ -169,9 +169,10 @@ test.describe("COL-13, each column that is not sticky has one grip: 24 by 24, hi
 
   // Every engine: the grip's mark is a border and the grip shows no background image, the two things forced colours
   // would drop. The rendered proof runs in the bundled Chromium, whose forced-colours emulation paints (MEASURED
-  // 2026-12-05, #441); Firefox's emulation flips only the media query and WebKit has none (A11Y-11's stated limits),
-  // and headed branded Chrome and Edge leave the paint unchanged (record 012). "Drawn" is A11Y-11's: a screenshot of the
-  // box differs from one of the same box with the element set to `visibility: hidden`
+  // 2026-12-05, #441); Playwright's Firefox paints stand-in colours under its emulation (record 012) and WebKit has
+  // none (A11Y-11's stated limits), and headed branded Chrome and Edge leave the paint unchanged (record 012).
+  // "Drawn" is A11Y-11's: a screenshot of the box differs from one of the same box with the element set to
+  // `visibility: hidden`
   test("Name's grip is drawn by a border, which forced colours keep; in Chromium's emulation it is drawn", async ({
     page,
   }, testInfo) => {
