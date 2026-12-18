@@ -8,16 +8,19 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   beginDrag,
   calls,
+  cancelPointer,
   centreOf,
-  gripOf,
   exactHeaderOf,
+  gripOf,
   headerOf,
   set,
+  watchPress,
 } from "./columns-page.ts";
 import { BORDER, computed, EDGE, MUTED } from "./colours.ts";
 import { listOf, open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
 import { settled } from "./reads.ts";
+import { alike } from "./forced-checks.ts";
 
 const SOURCE = "sdt-dragged";
 const END = "sdt-drop-end";
@@ -153,7 +156,7 @@ async function expectDrawn(
   const shown = await page.screenshot({ clip: box, animations: "disabled" });
   await dropLine(page).evaluate((el) => el.remove());
   const without = await page.screenshot({ clip: box, animations: "disabled" });
-  expect(shown.equals(without), "the line is not drawn").toBe(false);
+  expect(alike(shown, without), "the line is not drawn").toBe(false);
 }
 
 // @spec("COL-39")
@@ -342,13 +345,7 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
   test("a cancelled pointer: none", async ({ page }) => {
     await start(page);
     const grip = gripOf(page, "Name");
-    await grip.evaluate((el) => {
-      el.addEventListener("pointerdown", (event) => {
-        (window as unknown as { __pid: number }).__pid = (
-          event as PointerEvent
-        ).pointerId;
-      });
-    });
+    await watchPress(grip);
     const drag = await beginDrag(page, grip);
     await drag.moveTo(await centreOf(headerOf(page, "Date")));
     await expect
@@ -359,15 +356,7 @@ test.describe("COL-39, every end of a drag clears both marks and the drop line",
     await expect(dropLine(page), "could not check: no drop line").toHaveCount(
       1,
     );
-    const pointerId = await page.evaluate(
-      () => (window as unknown as { __pid?: number }).__pid,
-    );
-    expect(pointerId, "could not check: no pointerdown was seen").toBeDefined();
-    await grip.evaluate((el, id) => {
-      el.dispatchEvent(
-        new PointerEvent("pointercancel", { pointerId: id, bubbles: true }),
-      );
-    }, pointerId);
+    await cancelPointer(page, grip);
     await expect.poll(() => marks(page)).toEqual({});
     await expect(dropLine(page)).toHaveCount(0);
     await drag.release();

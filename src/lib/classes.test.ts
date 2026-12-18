@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
+import FooterTable from "../../test/FooterTable.svelte";
 import SnippetsTable from "../../test/SnippetsTable.svelte";
 import DataTable from "./DataTable.svelte";
 import PageSize from "./PageSize.svelte";
@@ -41,7 +42,7 @@ const withClass = (name: string): Element[] => [
 const counts = (names: string[]): number[] =>
   names.map((name) => withClass(name).length);
 
-const SEVEN = [
+const PUBLIC = [
   "sdt",
   "sdt-table",
   "sdt-head-row",
@@ -49,28 +50,34 @@ const SEVEN = [
   "sdt-row",
   "sdt-cell",
   "sdt-pager",
+  "sdt-control",
+  "sdt-box",
 ];
 
 // @spec("THEME-09")
 describe("THEME-09", () => {
   const rowsOfTable = [
-    ["status 'ready', 3 rows, 2 columns", {}, [1, 1, 1, 2, 3, 6, 0]],
-    ["status 'ready', 0 rows, 2 columns", { rows: [] }, [1, 1, 1, 2, 0, 1, 0]],
+    ["status 'ready', 3 rows, 2 columns", {}, [1, 1, 1, 2, 3, 6, 0, 0, 0]],
+    [
+      "status 'ready', 0 rows, 2 columns",
+      { rows: [] },
+      [1, 1, 1, 2, 0, 1, 0, 0, 0],
+    ],
     [
       "2 rows, a heading and an actions snippet",
       { rows: rows(2), withHeading: true, withActions: true },
-      [1, 1, 1, 2, 2, 4, 0],
+      [1, 1, 1, 2, 2, 4, 0, 0, 0],
     ],
     [
       "columns [], a heading snippet",
       { columns: [], withHeading: true },
-      [1, 0, 0, 0, 0, 0, 0],
+      [1, 0, 0, 0, 0, 0, 0, 0, 0],
     ],
   ] as const;
 
   it.each(rowsOfTable)("counts the classes for %s", (_, props, expected) => {
     render(SnippetsTable, { ...base, ...props });
-    expect(counts(SEVEN)).toEqual(expected);
+    expect(counts(PUBLIC)).toEqual(expected);
   });
 
   it("puts each class on the element the spec names", () => {
@@ -91,6 +98,27 @@ describe("THEME-09", () => {
     );
   });
 
+  it("puts sdt-control on the cells of the box and details columns and sdt-box on the labels around the boxes", () => {
+    render(FooterTable, { withBox: true, withDetails: true });
+    const table = screen.getByRole("table");
+    // The header cells of both control columns and, in each of the two rows, a cell of each
+    expect(withClass("sdt-control")).toHaveLength(6);
+    expect(withClass("sdt-control").every((cell) => table.contains(cell))).toBe(
+      true,
+    );
+    expect(
+      withClass("sdt-control").map((cell) => cell.tagName.toLowerCase()),
+    ).toEqual(["th", "th", "td", "td", "td", "td"]);
+    // The header box's label and each row's; each holds the box itself
+    expect(withClass("sdt-box")).toHaveLength(3);
+    for (const label of withClass("sdt-box")) {
+      expect(label.tagName).toBe("LABEL");
+      expect(label.querySelector(':scope > input[type="checkbox"]')).not.toBe(
+        null,
+      );
+    }
+  });
+
   it("holds the alert of RND-13 inside the sdt element", () => {
     render(SnippetsTable, { ...base, columns: [] });
     expect(withClass("sdt")[0]?.contains(screen.getByRole("alert"))).toBe(true);
@@ -108,7 +136,7 @@ describe("THEME-09", () => {
     expect(withClass("sdt-pager")).toEqual([
       screen.getByRole("navigation", { name: "Pages of orders" }),
     ]);
-    expect(counts(SEVEN.slice(0, 6))).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(counts(PUBLIC.slice(0, 6))).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
 
@@ -140,7 +168,7 @@ describe("THEME-48", () => {
 describe("THEME-49", () => {
   it("puts sdt-cell on the one cell that holds the stopped message", () => {
     render(SnippetsTable, { ...base, rows: rows(2), status: "stopped" });
-    expect(counts(SEVEN)).toEqual([1, 1, 1, 2, 0, 1, 0]);
+    expect(counts(PUBLIC)).toEqual([1, 1, 1, 2, 0, 1, 0, 0, 0]);
     expect(withClass("sdt-cell")).toEqual([
       within(screen.getByRole("table")).getByRole("cell", {
         name: "Loading stopped",

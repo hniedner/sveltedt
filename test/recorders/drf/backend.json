@@ -1,0 +1,41 @@
+{
+  "backend": "django-rest-framework-datatables (PyPI djangorestframework-datatables, github.com/izimobil/django-rest-framework-datatables): its renderer, filter backend and page-number pagination over a Django REST framework 3.18.3 model view set on Django 6.1.4 and SQLite",
+  "version": "0.8.0",
+  "licence": "MIT",
+  "notice": "Copyright (c) 2018 David Jean Louis.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
+  "ajax": "/api/people/?format=datatables",
+  "reads": "^(draw|start|length|search\\[(value|regex)\\]|columns\\[\\d+\\]\\[(data|name|searchable|orderable)\\]|columns\\[\\d+\\]\\[search\\]\\[(value|regex)\\]|order\\[\\d+\\]\\[(column|dir)\\]|keep)$",
+  "adds": "no answer field beyond the protocol's: an answer is recordsTotal, recordsFiltered, data and draw (each row holds the fields of the request's columns and the id, as datatables_always_serialize keeps it); a page past the last row is HTTP 404 with {\"data\": {\"detail\": \"Invalid page.\"}, \"recordsFiltered\": 1, \"recordsTotal\": 1, \"draw\": 1}. It reads each search's regex flag: the categorical filter's anchored alternation matches as a regular expression (Django's iregex), 298 rows in New York or Tokyo",
+  "error": {
+    "how": "a first request whose start is past the last row: the pagination raises Django REST framework's NotFound, which the renderer answers with HTTP 404",
+    "client": {
+      "displayStart": 5000
+    },
+    "query": {
+      "offset": 5000
+    }
+  },
+  "states": [
+    {
+      "state": "a categorical filter",
+      "client": {
+        "searchCols": [
+          null,
+          null,
+          {
+            "search": "^(New York|Tokyo)$",
+            "regex": true
+          }
+        ]
+      },
+      "query": {
+        "filters": {
+          "office": {
+            "kind": "categorical",
+            "selected": ["New York", "Tokyo"]
+          }
+        }
+      }
+    }
+  ]
+}

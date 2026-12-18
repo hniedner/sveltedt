@@ -151,8 +151,8 @@ jobs:
   # The real-browser tests in the three engines, on the site's build, one job per engine: one
   # after another in one job, they made it the longest job by far (#473). Each job runs to its end when another fails.
   # Run in Playwright's own image (browsers and system packages inside, the example of playwright.dev/docs/ci): an apt
-  # mirror stall in the install step made runs flaky. The tag must equal the pinned @playwright/test (Dependabot moves
-  # both).
+  # mirror stall in the install step made runs flaky. The tag must equal the pinned @playwright/test: Dependabot moves
+  # only package.json and the lockfile, so its pull request edits the tag and digest here and in `budget` by hand.
   # Each engine's specs run in shards, jobs of a part of the time each (Playwright's --shard splits the test files):
   # Firefox, the slowest, in three (its longer of two shards took 13m34 and 13m47, run 50245733738), the others in
   # two. The repeat step runs once per engine, in shard 1

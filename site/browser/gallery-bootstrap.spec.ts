@@ -1,13 +1,15 @@
 // The gallery's Bootstrap 5.3 page against the site's own server (GAL-18 and GAL-19), in each
-// engine of playwright.config.ts, in the light and the dark scheme. The stylesheet is read from disk by the test.
-import { join } from "node:path";
+// engine of playwright.config.ts, in the light and the dark scheme. The source tabs' files are read from disk by the
+// test.
+import { basename } from "node:path";
 import { test } from "@playwright/test";
 import {
-  expectStylesheetTab,
+  expectTab,
   lookAxe,
   lookPairs,
   lookPairsChosen,
   lookPolicy,
+  sourceTabs,
 } from "./gallery-look.ts";
 
 const BOOTSTRAP = "/gallery/bootstrap.html";
@@ -29,12 +31,11 @@ test.describe("GAL-18: the Bootstrap 5.3 page meets PRD-A1 in both schemes, with
 });
 
 // @spec("GAL-19")
-test("GAL-19: the Stylesheet tab holds exactly the text of bootstrap.css", async ({
-  page,
-}) => {
-  await expectStylesheetTab(
-    page,
-    BOOTSTRAP,
-    join(import.meta.dirname, "..", "gallery", "bootstrap.css"),
-  );
+test.describe("GAL-19: each source tab holds exactly its file's text", () => {
+  for (const [label, file] of sourceTabs(
+    "bootstrap.css",
+    "StaffExample.svelte",
+  ))
+    test(`${label}: ${basename(file)}`, ({ page }) =>
+      expectTab(page, BOOTSTRAP, label, file));
 });

@@ -15,9 +15,10 @@
 
    One place the map leaves Bootstrap's look, for a contrast the table must keep: Bootstrap draws a field's border in
    --bs-border-color (1.3:1 on white), under the 3:1 a control's border needs, so --sdt-control-border is the body
-   colour at 55% over the body background (3.6:1 light, 4.61:1 dark), heavier than Bootstrap's; --sdt-control-muted,
-   the placeholder and the muted marks, is Bootstrap's secondary text colour made opaque (the body colour at 75%,
-   6.78:1 light and 7.29:1 dark), for the placeholder's 4.5:1.
+   colour at 60% over the body background (4.19:1 light, 5.18:1 dark on the surface; a details button's border keeps
+   3:1 on every row surface, the selected row's the lowest at 3.32:1 light), heavier than Bootstrap's;
+   --sdt-control-muted, the placeholder and the muted marks, is Bootstrap's secondary text colour made opaque (the body
+   colour at 75%, 6.78:1 light and 7.29:1 dark), for the placeholder's 4.5:1.
    The pager's current page is Bootstrap's own pick, white on #0d6efd, 4.5008:1: just over WCAG's 4.5:1, so do not
    lighten that blue.
 
@@ -106,7 +107,7 @@
   --sdt-progress: var(--bs-primary);
   --sdt-control-border: color-mix(
     in srgb,
-    var(--bs-body-color) 55%,
+    var(--bs-body-color) 60%,
     var(--bs-body-bg)
   );
   --sdt-control-muted: color-mix(

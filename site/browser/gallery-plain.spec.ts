@@ -1,13 +1,15 @@
 // The gallery's plain CSS page against the site's own server (GAL-08 and GAL-09), in each
-// engine of playwright.config.ts, in the light and the dark scheme. The stylesheet is read from disk by the test.
-import { join } from "node:path";
+// engine of playwright.config.ts, in the light and the dark scheme. The source tabs' files are read from disk by the
+// test.
+import { basename } from "node:path";
 import { test } from "@playwright/test";
 import {
-  expectStylesheetTab,
+  expectTab,
   lookAxe,
   lookPairs,
   lookPairsChosen,
   lookPolicy,
+  sourceTabs,
 } from "./gallery-look.ts";
 
 const PLAIN = "/gallery/plain.html";
@@ -29,12 +31,8 @@ test.describe("GAL-08: the plain CSS page meets PRD-A1 in both schemes, with no 
 });
 
 // @spec("GAL-09")
-test("GAL-09: the Stylesheet tab holds exactly the text of plain.css", async ({
-  page,
-}) => {
-  await expectStylesheetTab(
-    page,
-    PLAIN,
-    join(import.meta.dirname, "..", "gallery", "plain.css"),
-  );
+test.describe("GAL-09: each source tab holds exactly its file's text", () => {
+  for (const [label, file] of sourceTabs("plain.css", "StaffExample.svelte"))
+    test(`${label}: ${basename(file)}`, ({ page }) =>
+      expectTab(page, PLAIN, label, file));
 });

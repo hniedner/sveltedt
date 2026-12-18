@@ -1,13 +1,15 @@
 // The gallery's Tailwind 4 page against the site's own server (GAL-12 and GAL-13), in each
-// engine of playwright.config.ts, in the light and the dark scheme. The stylesheet is read from disk by the test.
-import { join } from "node:path";
+// engine of playwright.config.ts, in the light and the dark scheme. The source tabs' files are read from disk by the
+// test.
+import { basename } from "node:path";
 import { test } from "@playwright/test";
 import {
-  expectStylesheetTab,
+  expectTab,
   lookAxe,
   lookPairs,
   lookPairsChosen,
   lookPolicy,
+  sourceTabs,
 } from "./gallery-look.ts";
 
 const TAILWIND = "/gallery/tailwind.html";
@@ -29,12 +31,11 @@ test.describe("GAL-12: the Tailwind 4 page meets PRD-A1 in both schemes, with no
 });
 
 // @spec("GAL-13")
-test("GAL-13: the Stylesheet tab holds exactly the text of tailwind.css", async ({
-  page,
-}) => {
-  await expectStylesheetTab(
-    page,
-    TAILWIND,
-    join(import.meta.dirname, "..", "gallery", "tailwind.css"),
-  );
+test.describe("GAL-13: each source tab holds exactly its file's text", () => {
+  for (const [label, file] of sourceTabs(
+    "tailwind.css",
+    "TailwindExample.svelte",
+  ))
+    test(`${label}: ${basename(file)}`, ({ page }) =>
+      expectTab(page, TAILWIND, label, file));
 });
