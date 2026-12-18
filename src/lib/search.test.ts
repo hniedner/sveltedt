@@ -681,3 +681,19 @@ describe("FILT-65 in the simulated DOM", () => {
     expect(await fireEvent.keyDown(table.field, { key: "a" })).toBe(true);
   });
 });
+
+// The table's own state lives in its instance: a new mount starts from the props alone
+describe("PRD-B2, the table's own state resets on remount", () => {
+  it("drops unsent search text and its pause: the new mount shows the applied search and emits nothing", async () => {
+    const onsearch = vi.fn();
+    const first = render(DataTable<Item>, props({ onsearch, search: "al" }));
+    await fireEvent.input(screen.getByRole("searchbox"), {
+      target: { value: "alx" },
+    });
+    first.unmount();
+    render(DataTable<Item>, props({ onsearch, search: "al" }));
+    expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("al");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onsearch).not.toHaveBeenCalled();
+  });
+});
