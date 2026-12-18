@@ -483,6 +483,7 @@ describe("LOCAL-56", () => {
 describe("LOCAL-35, a reset after a write over a failed creation", () => {
   it.each([
     ["a text", "name"],
+    ["an array-like object", { 0: idDesc, length: 1 }],
     ["one naming a column twice", [idDesc, { id: "id", direction: "asc" }]],
     ["one with an entry of its type and one not", [idDesc, { id: "obj" }]],
     ["a list with a hole", new Array(1)],

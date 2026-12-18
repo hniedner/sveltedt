@@ -109,6 +109,11 @@ const QUERIES_04: [string, unknown, string][] = [
   ["limit Infinity", { limit: Infinity }, "limit"],
   ["sort 'id'", { sort: "id", limit: 10 }, "sort"],
   [
+    "sort an array-like object",
+    { sort: { 0: { id: "id", direction: "asc" }, length: 1 }, limit: 10 },
+    "sort",
+  ],
+  [
     "sort direction up",
     { sort: [{ id: "id", direction: "up" }], limit: 10 },
     "sort",

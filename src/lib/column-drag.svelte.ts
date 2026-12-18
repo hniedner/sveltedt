@@ -62,6 +62,9 @@ export class ColumnDrag {
       return true;
     },
     move: (x: number, y: number): void => {
+      // Made false, the mutant is unreachable: a grip's pointerDrag moves only after its start returned true, `follow`
+      // only during a drag, and a drop or cancel ends both the drag and the grip's pointer
+      // Stryker disable next-line ConditionalExpression: see above
       if (this.current === null) return;
       this.#last = { x, y };
       // Over the dragged column itself, its own mark shows and no landing mark (markOf)
@@ -85,6 +88,9 @@ export class ColumnDrag {
   // placed again (COL-39), as one held at the sticky columns' end does not scroll with the cells. With no drag there is
   // no line, so a scroll writes no state and reruns no effect
   readonly follow = (): void => {
+    // Made false, equivalent on screen: `move` returns with no drag, and the line effect the count reruns draws nothing
+    // with no landing; only the work this guard saves is lost
+    // Stryker disable next-line ConditionalExpression: see above
     if (this.current === null) return;
     this.grip.move(this.#last.x, this.#last.y);
     // `--` is equivalent: the count is only the line effect's dependency (`void drag.scrolled`); any change reruns it

@@ -255,7 +255,7 @@ function covering(
 // The band starts past the covering cell's inline end: its right, or its left in right-to-left
 // Stryker disable next-line BlockStatement: the smooth walk
 function narrow(band: Edges, edge: DOMRect | undefined, rtl: boolean): void {
-  // Survives Stryker made true: the smooth walk kills it in the browser
+  // Stryker disable next-line ConditionalExpression: made true, the smooth walk kills it in the browser
   if (!edge) return;
   // Stryker disable next-line ConditionalExpression: the walk, and in right to left
   // Stryker disable MethodExpression: Go Row 020 half under Code in right to left; the smooth walk (a directive before
