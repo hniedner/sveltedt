@@ -23,3 +23,6 @@ test-results/
 *.iml
 *.ipr
 *.iws
+# The synthetic rows a recorder container loads (test/recorders/rows.ts writes them; the generator makes the same rows
+# on every machine)
+/test/recorders/*/rows.json
