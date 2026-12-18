@@ -1675,8 +1675,8 @@ Tailwind 4 application (equal to the Tailwind consumer app's file).
 #### PRD-D2
 
 API reference generated from the types; the docs test fails if any export, prop, callback, snippet or message key in
-the API reference, or any token in the styling guide's token table, lacks a description, or if a relative link in the
-docs does not resolve.
+the API reference, or any token in the styling guide's token table, lacks a description, and CI's link check fails if a
+relative link in the docs does not resolve.
 
 - **Reason:** One source; hand-kept docs drift.
 - **Priority:** must

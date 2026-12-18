@@ -56,7 +56,7 @@ installs the consumer apps' packages from the npm registry or a warm pnpm store.
   need; `playwright.config.ts` serves that copy for `consumer.spec.ts`. The consumer pins `svelte` at the peer floor,
   the lowest version `package.json`'s `peerDependencies.svelte` accepts (CON-16); a raised floor moves the pin in the
   three apps' `package.json` (`consumer.sh` finds one left behind) and their lockfile with it.
-- `pnpm run api`: TypeDoc rewrites `docs/api/`, the API report (PRD-K1); `gate:push` and CI's static job then fail
+- `pnpm run api`: TypeDoc rewrites `docs/api/`, the API reference (PRD-K1); `gate:push` and CI's static job then fail
   when it differs from the committed files (`git status --porcelain docs/api`). After changing the public API or its
   descriptions, commit `docs/api/`.
 - `pnpm run test:browser`: Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site. A
