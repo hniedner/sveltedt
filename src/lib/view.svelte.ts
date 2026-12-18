@@ -22,6 +22,18 @@ function holdFocus(box: HTMLElement): void {
   );
 }
 
+// Whether the user can scroll the region: on an axis whose overflow is auto or scroll (hidden scrolls by script only,
+// visible not at all: no package stylesheet) and whose content is larger than the region
+function scrolls(box: HTMLElement): boolean {
+  const style = getComputedStyle(box);
+  const user = (overflow: string) =>
+    overflow === "auto" || overflow === "scroll";
+  return (
+    (user(style.overflowX) && box.scrollWidth > box.clientWidth) ||
+    (user(style.overflowY) && box.scrollHeight > box.clientHeight)
+  );
+}
+
 // The slow-load state of PRD-B2, one per table: `shown` is the progress indicator being in the component, `held` its
 // 500 ms minimum still running, `still` the still-loading text being shown, `started` whether a load or refetch has
 // started since mount. Read as `view.still`, never destructured, so the reads stay reactive. The class also keeps the
@@ -75,10 +87,10 @@ export class TableView {
         clearTimeout(long);
       };
     });
-    // The region is a Tab stop exactly while its content is wider than it (A11Y-12, PRD section 5.1): sideways only,
-    // as the region scrolls sideways only (overflow-y computes to auto beside overflow-x, so a height cap on the region
-    // is not supported: it would scroll vertically without a stop). Watched on the region (the viewport's width) and on
-    // the region's children, the table (its columns and rows). The attribute is written here, not in the markup, where
+    // The region is a Tab stop exactly while it is a scroll container whose content overflows (A11Y-12, PRD-A2): on
+    // either axis, so a height cap the application sets on the region makes it a stop too (overflow-y computes to auto
+    // beside the stylesheet's overflow-x). Watched on the region (the viewport's width) and on the region's children,
+    // the table (its columns and rows). The attribute is written here, not in the markup, where
     // Svelte flags a dynamic tabindex on a region (a11y_no_noninteractive_tabindex). Without a ResizeObserver (an
     // adopter's jsdom test) there is no stop. With the sticky header the region scrolls nothing, so it is never a stop
     // (STK-09); `flow` is read here, so turning it on reruns the effect, whose observer reports at once
@@ -87,7 +99,7 @@ export class TableView {
       const flowing = flow();
       if (!box || typeof ResizeObserver === "undefined") return;
       const observer = new ResizeObserver(() => {
-        if (!flowing && box.scrollWidth > box.clientWidth) box.tabIndex = 0;
+        if (!flowing && scrolls(box)) box.tabIndex = 0;
         // A focused region keeps a stop for its focus (FILT-50): with none, the browser would move focus to the body.
         // :focus, not document.activeElement, which is the shadow host for a table inside a shadow root
         else if (box.matches(":focus")) holdFocus(box);
