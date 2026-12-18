@@ -1,5 +1,5 @@
 // The recording's application: the backend's repository factory for the JPA repositories, and the people loaded into
-// H2 from rows.json (PRD-W3's synthetic rows, written by test/recorders/rows.ts) at start
+// SQLite from rows.json (PRD-W3's synthetic rows, written by test/recorders/rows.ts) at start
 package recording;
 
 import java.nio.file.Files;

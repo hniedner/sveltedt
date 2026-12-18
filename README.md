@@ -51,16 +51,17 @@ Safari 17 or later. [What SvelteDT does](docs/features.md) lists each feature wi
 The connection helper sends the request of DataTables server-side processing (the fields of 2.x and 3.x, without the `fixed` lists
 of both and the `groups` keys of 3.1.6) in the form its `form` option names,
 so a server that answers those requests can feed the table. "Tested" means a test in this repository checks the helper
-against that server. The others are expected to work but are not tested: four have a recorded test planned, and
-ajax-datatables-rails, which reads the bracketed form, has none.
+against that server; for `ssp.class.php`, laravel-datatables, django-rest-framework-datatables and
+spring-data-jpa-datatables, it checks the helper against an exchange recorded from the real server.
+ajax-datatables-rails, which reads the bracketed form, is expected to work but is not tested, and no test is planned.
 
 | Server                                                          | Language and framework                              | `form`                              | Status                 |
 | --------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------- | ---------------------- |
 | [datatables-backend][dtb]                                       | Python: FastAPI or any framework; SQL or OpenSearch | any of the three                    | Tested, before its 1.0 |
-| [`ssp.class.php`][ssp] of DataTables' examples                  | PHP                                                 | `bracketed` (default)               | Test planned ([#248])  |
-| [laravel-datatables][yajra] (`yajra/laravel-datatables-oracle`) | PHP: Laravel                                        | `bracketed` (default)               | Test planned ([#249])  |
-| [django-rest-framework-datatables][drf]                         | Python: Django REST framework                       | `bracketed` (default)               | Test planned ([#250])  |
-| [spring-data-jpa-datatables][spring]                            | Java: Spring                                        | `dotted`, or `json` for a JSON body | Test planned ([#252])  |
+| [`ssp.class.php`][ssp] of DataTables' examples                  | PHP                                                 | `bracketed` (default)               | Tested (recorded)      |
+| [laravel-datatables][yajra] (`yajra/laravel-datatables-oracle`) | PHP: Laravel                                        | `bracketed` (default)               | Tested (recorded)      |
+| [django-rest-framework-datatables][drf]                         | Python: Django REST framework                       | `bracketed` (default)               | Tested (recorded)      |
+| [spring-data-jpa-datatables][spring]                            | Java: Spring                                        | `dotted`, or `json` for a JSON body | Tested (recorded)      |
 | [ajax-datatables-rails][rails]                                  | Ruby: Rails                                         | `bracketed` (default)               | No test planned        |
 
 datatables-backend is on PyPI as `datatables-backend`. Its tests read the requests the helper sends, and the
@@ -73,10 +74,6 @@ route.
 [drf]: https://github.com/izimobil/django-rest-framework-datatables
 [spring]: https://github.com/darrachequesne/spring-data-jpa-datatables
 [rails]: https://github.com/jbox-web/ajax-datatables-rails
-[#248]: https://github.com/hniedner/sveltedt/issues/248
-[#249]: https://github.com/hniedner/sveltedt/issues/249
-[#250]: https://github.com/hniedner/sveltedt/issues/250
-[#252]: https://github.com/hniedner/sveltedt/issues/252
 
 ## Install
 

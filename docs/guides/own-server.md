@@ -201,7 +201,9 @@ again. Pass `onretry` only if you act on it, as a button that does nothing misle
 `table.onretry` always sends the query again; to hide "Try again" with the helper, pass `onretry={undefined}` after
 the spread: a prop after `{...connection.table}` overrides it.
 
-The helper does all of this itself: the same rules are CONN-22, CONN-30 and CONN-33 to CONN-35 of its spec.
+The helper does all of this itself; its tests named CONN-22, CONN-30 and CONN-33 to CONN-35 hold these rules (search
+the repository for an id to find them; the sentence each id stood for is in the retired spec files, [as they were last
+held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec)).
 
 ## The route
 
