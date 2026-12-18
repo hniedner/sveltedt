@@ -544,7 +544,8 @@ The data table. Its props are {@link DataTableProps}.
   const view = new TableView(
     () => pending,
     () => region,
-    // Held by STK-08 (sticky-focus.spec.ts) and STK-09 (sticky.spec.ts), which Stryker's runner does not run
+    // Held by STK-08 (sticky-focus.spec.ts, focus-walk-*.spec.ts) and STK-09 (sticky.spec.ts), which Stryker's
+    // runner does not run
     // Stryker disable next-line ArrowFunction: see above
     () => flow,
   );

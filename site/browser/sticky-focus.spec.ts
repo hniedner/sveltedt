@@ -241,8 +241,9 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
   // seconds on, by the page's paused clock. Focus goes to the control after Cancel, and the window is scrolled so that
   // Cancel's top lies 10 px below the viewport's top, wholly under the 48 px bar: the browser sees it in view and does
   // not scroll for it, so only the component's scroll can bring it clear. Shift+Tab reaches Cancel; two frames after,
-  // it lies below the bar's end and, while the header sticks, clear of the header row. (Scrolled out of view, Cancel
-  // is brought in by the browser's own focus scroll, which leaves it clear of the bar without the component, and Tab
+  // it lies in view below the bar's end. The header cannot cover it: Cancel precedes the table, so while the header
+  // sticks at the bar's end Cancel is above it, which the bar's check already fails. (Scrolled out of view, Cancel is
+  // brought in by the browser's own focus scroll, which leaves it clear of the bar without the component, and Tab
   // forward reaches it from the skip link, whose focus brings the page to its start: neither could fail)
   for (const [view, use] of [
     ["1280 by 800", { viewport: VIEW }],
@@ -251,7 +252,7 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
   ] as const)
     test.describe(view, () => {
       test.use(use);
-      test("Shift+Tab onto Cancel beside the still-loading text, the page scrolled down: it is not under the bar or the stuck header", async ({
+      test("Shift+Tab onto Cancel beside the still-loading text, the page scrolled down: it is not under the bar", async ({
         page,
         browserName,
       }) => {
@@ -286,25 +287,12 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
         const clear = await cancel.evaluate((button) => {
           const box = button.getBoundingClientRect();
           const bar = document.querySelector(".bar")?.getBoundingClientRect();
-          const head = document.querySelector("thead");
-          const row = head?.getBoundingClientRect();
-          const stuck = !!head && getComputedStyle(head).position === "sticky";
-          const under =
-            stuck &&
-            !!row &&
-            box.bottom > row.top + 1 &&
-            box.top < row.bottom - 1;
           return {
             inView: box.top >= 0 && box.bottom <= innerHeight,
-            belowBar: !bar || box.top >= bar.bottom - 1,
-            clearOfHeader: !under,
+            belowBar: !!bar && box.top >= bar.bottom - 1,
           };
         });
-        expect(clear).toEqual({
-          inView: true,
-          belowBar: true,
-          clearOfHeader: true,
-        });
+        expect(clear).toEqual({ inView: true, belowBar: true });
       });
     });
 
