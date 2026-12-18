@@ -144,3 +144,32 @@ test.describe("GAL-22: each gallery page's main is centred", () => {
       expect(Math.abs(box.x - right)).toBeLessThanOrEqual(1);
     });
 });
+
+test("what the entry page's introduction says each example shows, each example's page has as a tab", async ({
+  page,
+}) => {
+  await open(page, ENTRY);
+  const intro = await page
+    .getByText(/^The same server-driven table/)
+    .innerText();
+  const claim = /Each example shows (.+?)[;.]/.exec(intro)?.[1];
+  expect(
+    claim,
+    "could not check: the introduction says what each shows",
+  ).toBeTruthy();
+  // The tab each named part is on a page: "its stylesheet", "its component", "the server handler that answers it"
+  const tabs = [
+    claim?.includes("stylesheet") ? "Stylesheet" : undefined,
+    claim?.includes("component") ? "Component" : undefined,
+    claim?.includes("server handler") ? "Server handler" : undefined,
+  ].filter((tab) => tab !== undefined);
+  expect(tabs, "could not check: the claim names a tab").not.toHaveLength(0);
+  for (const [href] of EXAMPLES) {
+    await open(page, `/gallery/${href}`);
+    for (const tab of tabs)
+      await expect(
+        page.getByRole("tab", { name: tab, exact: true }),
+        `${href}: the tab ${tab}`,
+      ).toHaveCount(1);
+  }
+});

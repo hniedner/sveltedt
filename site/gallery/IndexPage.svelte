@@ -48,7 +48,8 @@
   <h1>SvelteDT examples</h1>
   <p>
     The same server-driven table of 50,000 rows, styled six ways. Each example
-    shows its stylesheet, its component and the server handler that answers it.
+    shows its component and the server handler that answers it; every example
+    but the first shows its stylesheet too.
   </p>
   <p><a href="docs/index.html">Documentation</a></p>
   <nav aria-label="Examples">
