@@ -1,6 +1,6 @@
 {
   "name": "sveltedt/recording-yajra",
-  "description": "The yajra/laravel-datatables-oracle backend of SvelteDT's PRD-W11 recording, run by hand in a container",
+  "description": "The yajra/laravel-datatables-oracle backend of SvelteDT's PRD-W11 recording, run by hand",
   "type": "project",
   "license": "MIT",
   "require": {
@@ -15,6 +15,11 @@
   },
   "config": {
     "optimize-autoloader": true,
-    "sort-packages": true
+    "sort-packages": true,
+    "policy": {
+      "cooldown": {
+        "period": "7 days"
+      }
+    }
   }
 }
