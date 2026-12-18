@@ -1,8 +1,6 @@
 {
   "permissions": {
     "allow": [
-      "Bash(node scripts/check-repo.ts *)",
-      "Bash(node --test scripts/check-repo.test.ts)",
       "Bash(actionlint *)",
       "Bash(git ls-remote *)",
       "Bash(git check-ignore *)",

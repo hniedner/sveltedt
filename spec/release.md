@@ -18,7 +18,7 @@
   (or an example table: the test runs every row), the reason, the test layer and a `Traces:` line naming the
   requirements of `docs/PRD.md` it serves. It says what happens, never how. Each test carries its statement's id.
 - **Before its test.** A statement may land before the test that proves it; what an untested statement blocks is
-  the method's rule (section 2, step 7). SUP-04 is checked by the gate's `dependencies` step; section 1 says what
+  the method's rule (section 2, step 7). SUP-04 is checked by `pnpm run deps` (`scripts/deps.jq`); section 1 says what
   holds the other supply-chain rules. REL-08 is checked by `scripts/pack.sh` and REL-06
   in part by CI's `No npm token` step; the other REL statements are held by review.
 - **Test layers.**
@@ -28,7 +28,7 @@
   - **review**: held by the review of each change to the files the statement names; no gate step proves it.
 - **The workflows** are the files under `.github/workflows/`; the actions of this repository are those under
   `.github/actions/`.
-- **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `branded`, `webkit-macos`,
+- **Jobs, by workflow file and job id.** `ci.yml`: `static`, `browser`, `webkit-macos`,
   `budget`, `gate`. `mutation.yml`: `shards`, `mutation`. `windows.yml`: `site`, `nvda`, `contrast`.
   `dependency-review.yml`: `dependency-review`.
   `scorecard.yml`: `analysis` (**the scorecard job**). `ci.yml` also has `release` (**the release job**: on a push
@@ -69,11 +69,10 @@ the repository's own scan of them (`scripts/check-supply.ts`, SUP-01, SUP-03 and
 
 **SUP-04** The package's `dependencies` MUST be exactly `esm-env`, with the range that the installed Svelte's own
 manifest declares for it, and `svelte` MUST be its only peer dependency.
-- Examples (the scan reads the package manifest among the files git tracks, so copies under `node_modules` or a
-  build folder are never read; no manifest, or more than one, is "could not check"; Svelte's manifest is read from
-  the copy the frozen install puts in place, and that manifest missing, or declaring no `esm-env`, is "could not
-  check"; the test runs every row as a canary; Svelte declares `^1.2.1` in each row but the last; the Svelte version in the
-  peer range is arbitrary, not the package's floor):
+- Examples (`pnpm run deps` reads the root `package.json` and Svelte's manifest from the copy the frozen install puts
+  in place, and that manifest missing, or declaring no `esm-env`, is "could not check"; `scripts/deps.test.ts` runs
+  every row; Svelte declares `^1.2.1` in each row but the last; the Svelte version in the peer range is arbitrary, not
+  the package's floor):
 
   | `package.json` | Result |
   |---|---|

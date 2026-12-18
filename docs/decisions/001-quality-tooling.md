@@ -5,27 +5,29 @@ pages named, or measured with the command named.
 
 **2026-12-01 (owner, the streamlining plan):** the gate now calls the standard tools directly and keeps wrappers only
 for its own checks (gates.md). The hooks are optional and checked by nobody; the licence check is
-dependency-review's allow list; the commit header rule is commitlint (below). The sections are kept as the record of
+dependency-review's allow list; the commit header rule was commitlint (below; removed 2026-12-17). The sections are kept as the record of
 each choice.
+
+**2026-12-17 (the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the reviewer):** the gate is
+`package.json`'s scripts calling standard tools (`pnpm gate`, `pnpm gate:push`; gates.md "What runs"). The gate's
+own runner (`scripts/check-repo.ts`), its steps and its canaries are gone, and so are commitlint (with Changesets,
+#1647) and the repository's supply scan. Where a section below tells of a step, a canary or a test that is gone, it
+says so and names what holds the rule now.
 
 ## Hook runner
 
-- **Need:** hooks installed by a setup step, verified by the gate (method section 10; companion G9).
+- **Need:** optional hooks a contributor turns on, run before CI runs the same checks (method section 10; companion
+  G9).
 - **Candidates:**
   - git's own `core.hooksPath` with our hook files;
   - husky 9 (a `prepare` script sets `core.hooksPath`);
   - lefthook 2 and simple-git-hooks 2 (both install from a `postinstall` script).
 - **Decision:** `core.hooksPath`, no runner.
-  - The setup step is `./scripts/setup`, a POSIX shell script that runs `git config core.hooksPath .githooks`; the
-    gate's `hooks` step fails until it has run, and prints it. It stops when another `core.hooksPath` is set, as
-    lefthook's install does unless forced (read 2026-11-18, lefthook.dev/usage/commands/install: it stops when
-    `core.hooksPath` is set), instead of replacing it silently.
-  - Each hook is a two-line shim into `scripts/check-repo.ts`, the layout husky 9 uses for `.husky/` (read
-    2026-11-18, typicode.github.io/husky/get-started.html).
-  - pre-commit refuses a staged file that was changed again, instead of hiding the unstaged change in a stash and
-    restoring it after, which is lint-staged's default (read 2026-11-18, github.com/lint-staged/lint-staged). The
-    checks read the work tree, so it must match what is committed, and a hook that changes no file cannot lose an
-    unstaged change.
+  - A contributor turns the hooks on with `git config core.hooksPath .githooks`; nothing checks that they are on.
+    `.githooks/pre-commit` runs gitleaks over the staged change and Prettier over the staged files, and
+    `.githooks/commit-msg` runs gitleaks over the message, each directly.
+  - Until 2026-12-01 a setup script (`./scripts/setup`) set it and a gate step failed until it had run, and each
+    hook was a two-line shim into the gate's runner; the streamlining removed both.
   - The companion already prescribes it.
   - husky only wraps the same setting.
   - lefthook and simple-git-hooks need an install-script exception that PRD-S5 forbids. pnpm blocks dependency
@@ -42,22 +44,21 @@ each choice.
   - Prettier 3 with prettier-plugin-svelte, plus ESLint 10 with eslint-plugin-svelte.
 - **Decision:** Prettier formats and ESLint lints; ESLint carries no formatting rule.
   - Prettier reads `.editorconfig` (prettier.io, configuration), so editors and the formatter share one file.
-  - The gate fixes Prettier's config to the `prettier` key of the root `package.json`: a Prettier config file
-    anywhere else is not read, so it cannot change what "formatted" means in its folder or run code.
-  - A `.editorconfig` outside the root has no file class, so the gate and the pre-commit hook refuse it as a file of
-    no class (the `text` step names it): the format rules of a folder are not changed by a file the gate does not
-    classify.
+  - Prettier's config is the `prettier` key of the root `package.json`. `prettier --check .` uses Prettier's own
+    lookup, so a Prettier config file or an `.editorconfig` added in a folder applies to that folder; review reads
+    such a file. (Until 2026-12-01 the gate fixed the config to the root and refused a stray file by its file
+    classes.)
   - ESLint's `complexity` is an error: 5 in library code (`src/lib` outside its test files; the owner's decision of
     2026-11-27, issue #278), its documented default of 20 (eslint.org, rules/complexity) everywhere else. The rule
     scores functions, those written in a component's markup included, and not `{#if}`, `{#each}` or markup outside a
     function; PRD-G2 and record 004 put logic in `.ts` and `.svelte.ts` modules, which keeps it where the rule scores
-    it. The lint step checks that each library file gets the rule at 5 and every other file at its canary's 20, and
-    that the canaries for `.ts`, `.svelte.ts` and `.svelte` raise it.
-  - PRD-S1's rules (`no-eval`, `no-new-func` and typescript-eslint's `no-implied-eval`) are raised by the canaries
-    for `.ts`, `.svelte.ts` and `.svelte` (#276), so a later block that turns one off for components or rune modules
-    makes the lint step could-not-check, as it does for `.ts`.
-  - Every ban message reads `<what> (<why>): <what to write instead>` (#276; the reader is often a coding agent). The
-    lint test checks that form; review judges the last part.
+    it.
+  - PRD-S1's rules (`no-eval`, `no-new-func` and typescript-eslint's `no-implied-eval`) are errors for `.ts`,
+    `.svelte.ts` and `.svelte` (#276).
+  - Every ban message reads `<what> (<why>): <what to write instead>` (#276; the reader is often a coding agent).
+  - No test reads the `complexity` levels, plants `eval` in each file kind or checks the ban messages' form: the lint
+    step and its canaries were removed on 2026-12-01, so review of a change to `eslint.config.mjs` holds them.
+    `scripts/lint-bans.test.ts` plants the bans of PRD-S1's markup and THEME-07 and the import boundaries.
 - **Reopens when:** Biome's Svelte support is stable and has the rules the Svelte checks need.
 
 ## Browser floor
@@ -112,16 +113,16 @@ each choice.
 - **Candidates:**
   - jscpd 5 (native, MIT, no install script: `npm view jscpd` shows only optional platform packages);
   - fallow 3 (native, MIT; duplication plus complexity and dead code; its diff mode needs a base ref).
-- **Decision:** jscpd over every non-test script (the dupes class), any clone fails. Svelte components are not in
-  the class: jscpd 5.4.3 counts a component as several sources and names none (measured, 2026-11-17), so the step
-  cannot prove each one analysed. Review guards duplicated markup until that is solved (issue #7, the remaining
+- **Decision:** jscpd over every non-test script (`.jscpd.json`: `.ts`, `.mjs` and `.js` outside tests), any clone
+  fails. Svelte components are left out: jscpd 5.4.3 counts a component as several sources and names none (measured,
+  2026-11-17), so a run could not prove each one analysed. Review guards duplicated markup until that is solved (issue #7, the remaining
   gate checks).
   - The scripts start at zero clones, so "no clone in them" equals "no new block repeats an existing one"
     without a base ref.
   - fallow's complexity check would repeat ESLint's (method section 5, one source).
 - **Measured on jscpd 5.4.3:**
   - a file shorter than the 50-token minimum is not counted as a source; such a file cannot hold a clone;
-  - `--fail-on-empty` exits 1 when no file is analysed (not used: the step demands every file in the report);
+  - `--fail-on-empty` exits 1 when no file is analysed;
   - reported paths are basenames unless `--absolute` is given.
 - **Reopens when:** the repository must accept a known clone.
 
@@ -131,7 +132,7 @@ each choice.
 - **`pmOnFail: ignore`.** Without it pnpm 12 writes a leading boot document into `pnpm-lock.yaml` (pnpm.io,
   package_json). Measured: the same install without the setting produced a lockfile of two YAML documents. A
   two-document lockfile is invisible to GitHub's dependency graph (companion G11). The version is held by
-  `packageManager` alone, which SUP-06 requires to be an exact pnpm 12 (the build rules it reads are pnpm 12's).
+  `packageManager` alone, an exact pnpm 12 (the build rules above are pnpm 12's); review reads a change to it.
 - **No allowed build scripts; `strictDepBuilds: true`** (PRD-S5).
 - **`minimumReleaseAge: 4320`** (3 days).
   - pnpm re-applies the age to every lockfile entry on each install (pnpm.io, settings, `trustLockfile`). It
@@ -143,8 +144,8 @@ each choice.
 ## Licences
 
 - **What ships** (the npm tarball, `dependencies`, `peerDependencies`): Apache Software Foundation Category A only.
-  The gate asserts there is no runtime dependency and no peer but `svelte` (PRD-S5); since 002 and SUP-04 the one
-  runtime dependency is `esm-env`.
+  `pnpm run deps` (`scripts/deps.jq`, SUP-04) asserts there is no runtime dependency but `esm-env` and no peer but
+  `svelte` (PRD-S5; `esm-env` since record 002).
 - **Development dependencies:**
   - Category A or CC0-1.0;
   - or a Category B licence listed here by name with its package.
@@ -162,8 +163,9 @@ BlueOak-1.0.0, BSD-2-Clause, BSD-2-Clause-Views, BSD-3-Clause, CC-BY-4.0, CC0-1.
 PSF-2.0, Python-2.0. Another
 Category A licence or a listed Category B one
 joins both in one commit. Measured with `pnpm licenses list` on 2026-11-17: every development dependency is one of these.
-CI fails a licence pnpm cannot detect (ci.yml, since 2026-12-01; dependency-review only reports one). Known limit: a licence written
-as an SPDX expression (`MIT OR CC0-1.0`) fails its exact match, though dependency-review accepts it (issue #7).
+CI fails a licence pnpm cannot detect (ci.yml, since 2026-12-01; dependency-review only reports one). The list is
+matched by dependency-review's `allow-licenses`, which reads SPDX expressions (`MIT OR CC0-1.0`); no check compares
+the two lists, so review keeps them equal.
 
 One package is exempt from the licence check by the owner's decision, 2026-12-05: xmlbuilder, in the versions 11.0.1 and
 15.1.1 only, written in `dependency-review.yml` as `allow-dependencies-licenses: pkg:npm/xmlbuilder@11.0.1,
@@ -173,13 +175,13 @@ loads dbus-native when it is imported, on Windows too, so an override cannot dro
 lib/index.js and lib/linux/Orca/OrcaClient.js). Each version's package.json and LICENSE file are MIT (READ); only
 GitHub's licence scan adds `LicenseRef-scancode-unicode` to 11.0.1 (INFERRED: from Unicode-range text in its source).
 The pinned dependency-review-action matches an exempt package by name, without regard to case, and ignores the version
-(READ, its src/purl.ts, `purlsMatch`), so SUP-08 enforces the versions: each entry names an exact version, a version of
-that package in any tracked `pnpm-lock.yaml`, in any folder, that no entry names is a finding, and so is a tracked
-lockfile of another package manager (`package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `bun.lock`, `bun.lockb`),
-which GitHub reads and SUP-08 does not.
+(READ, its src/purl.ts, `purlsMatch`), so review holds the versions (the supply scan did until 2026-12-17): each
+entry names an exact version, a version of that package in any tracked `pnpm-lock.yaml`, in any folder, that no entry
+names is a finding, and so is a tracked lockfile of another package manager (`package-lock.json`,
+`npm-shrinkwrap.json`, `yarn.lock`, `bun.lock`, `bun.lockb`).
 
 Python-2.0 joined the list by the owner's decision, 2026-12-01, for argparse 2.0.1 (through js-yaml under
-commitlint; development only), matching datatables-backend's list. The Python Software Foundation License is
+commitlint at the time; development only), matching datatables-backend's list. The Python Software Foundation License is
 Category A (FETCHED, apache.org/legal/resolved.html, 2026-12-01). PSF-2.0, the same licence under the SPDX id that
 argparse 3.0.4 declares (through markdown-it 15 under the link check; development only), joined by the owner's decision,
 2026-12-05.
@@ -221,10 +223,14 @@ picomatch entry below.
 - **@vitest/eslint-plugin 1.6.28:** the Vitest team's lint rules; five are used (no test without an assertion, no
   expect without a matcher, no focused and no skipped test, and `no-restricted-vi-methods`, which bans `vi.mock` and
   `vi.doMock` (#276)), with one exception: `test/console-spy.ts` may call `vi.doMock` for esm-env's `DEV` (#213). The
-  rule reads the method, not the module: review keeps that `vi.doMock` to esm-env. No test plants these five rules'
-  forms or record 004's import boundaries: the streamlining of 2026-12-01 removed the canaries of third-party tools,
-  so review keeps their configuration in `eslint.config.mjs` (#475). The gate's own `node:test` files are outside these rules;
-  the `no-skip` reporter fails a skipped or todo test there (gates.md "What runs"). Limits, each stated and not
+  rule reads the method, not the module: review keeps that `vi.doMock` to esm-env. Since 2026-12-17 `warn-todo` is
+  an error too, so a `test.todo` fails. No test plants these rules' forms or the library-internal half of record
+  004's import boundaries (the blocks for library tests, the connection helper, the local data source, the package
+  entries and a part's own tests): the streamlining of 2026-12-01 removed the canaries of third-party tools, so
+  review keeps that configuration in `eslint.config.mjs` (#475). The other half, no path through `src/lib/` to a
+  part from the site and the browser specs, is planted by the IMP-01 rows of `scripts/lint-bans.test.ts` (#611).
+  The scripts' own `node:test` files are outside these rules: a skip or todo there, and a skip decided at run time
+  in Vitest (`skipIf`, `runIf`, `ctx.skip()`), is held by review (CONTRIBUTING.md). Limits, each stated and not
   caught: the import ban does not read `import.meta.glob`, `vi.importActual` or a `vi` re-exported through a
   helper; `const { mock } = vi`,
   `vi.importMock` and `vi.unmock` are not banned; a test in a sub-folder of `src/lib/parts/` is under the parts' own
@@ -252,7 +258,7 @@ Development dependencies on the same terms as the test toolchain.
   alternative is none (Svelte's own compiler has no Vite integration of its own).
 - **@tailwindcss/vite 4.3.5:** Tailwind's own Vite integration for version 4 (the PostCSS route would add a PostCSS
   config, which the Svelte lint's settings keep out).
-- **parse5 8.1.1:** the consumer step reads built HTML (first for POL-03's scan of the site, removed on 2026-12-16) with the WHATWG parser that jsdom (already here)
+- **parse5 8.1.1:** `scripts/consumer.sh` reads built HTML (first for POL-03's scan of the site, removed on 2026-12-16) with the WHATWG parser that jsdom (already here)
   uses; it was in the lockfile through jsdom, so the pin adds no package. jsdom from `scripts/` would need a
   second type package and a whole DOM; a regular expression does not parse HTML as a browser does. A jsdom bump
   that needs another parse5 moves this pin with it.
@@ -284,7 +290,7 @@ Development dependencies on the same terms as the test toolchain.
   other stylesheet check reads postcss. Leaving it costs only `eslint.css.config.mjs`.
   Dependabot moves it in `npm-minor-and-patch`.
 
-- **@sveltejs/package 3.0.3, publint 0.3.25 and @arethetypeswrong/cli 0.18.5** (MIT, exact pins): the package step
+- **@sveltejs/package 3.0.3, publint 0.3.25 and @arethetypeswrong/cli 0.18.5** (MIT, exact pins): `scripts/pack.sh`
   (PKG-01 to 05 and 07) builds `src/lib` with `svelte-package`, packs with `pnpm pack` and reads the tarball; publint
   and attw run on it. 60 packages are added to the lockfile, none removed or re-resolved; every licence is on the allow
   list. Docs read 2026-11-23: the Svelte packaging guide (`.ts` files are imported with a `.js` ending; `files` takes
@@ -306,12 +312,12 @@ Development dependencies on the same terms as the test toolchain.
   5.55.6 carry known SSR advisories; the consumer pins `svelte` at that floor and CON-16 keeps the two equal.
   Amended 2026-12-15 (owner): it is `^5.59.2`, past two advisories Svelte published on 2026-11-25 for 5.59.1 and
   earlier (GHSA-p965-6jxv-r66x, GHSA-6mgr-mcq2-29qx).
-  Dependabot's `/consumer` entry (SUP-09) therefore ignores `svelte`, which stops its security updates there too:
+  Dependabot's `/consumer` entry therefore ignores `svelte`, which stops its security updates there too:
   a Svelte alert in `consumer/` is fixed by raising the peer floor, which moves the pin with it.
 
 - **@sveltejs/kit 3.4.0 and @sveltejs/adapter-node 6.0.5** (MIT, exact pins, `consumer/package.json` only; nothing
   ships): the consumer project (CON statements of `spec/package.md`) is a SvelteKit app built for Node, installed with
-  its own lockfile and settings (SUP-10). Both are the latest releases past the 3-day cooldown on 2026-11-23 (Kit
+  its own lockfile and settings (`spec/release.md`, section 1). Both are the latest releases past the 3-day cooldown on 2026-11-23 (Kit
   published 2026-11-18); the rest of its tree is the root's pins (vite 8.3.8, vite-plugin-svelte 7.3.1, svelte 5.57.3,
   since 2026-12-02 the peer floor 5.57.1 (CON-16), typescript 6.0.3, svelte-check 4.7.8); Kit's peers (`svelte ^5.57.1`, `vite ^8.0.12`) are met. A scratch install
   resolved 56 packages, 71 MB, every licence on the allow list. Measured the same day with this tree: in nonce mode
@@ -319,11 +325,11 @@ Development dependencies on the same terms as the test toolchain.
   its options from `vite.config.js` (a `kit:` namespace is an error) and writes the generated tsconfig under
   `node_modules/$app/tsconfig.json`.
 
-- **yaml 2.9.1** (ISC, exact pin, no dependencies, its own types; owner's approval 2026-12-02): the `supply` step
-  (SUP-01 of `spec/release.md`, later SUP-02, 03, 05 and 08; SUP-02 and SUP-05 since retired) reads the workflows as
-  YAML 1.2 with unique keys, with the parser GitHub's own `@actions/workflow-parser` uses; a misread file in a
-  supply-chain check would be a false pass, so no hand parser. js-yaml 4.3.2, already in the tree through commitlint,
-  would need `@types/js-yaml` and is not the parser GitHub's tooling uses. Measured 2026-12-02: the pin adds one package
+- **yaml 2.9.1** (ISC, exact pin, no dependencies, its own types; owner's approval 2026-12-02): taken for the
+  supply scan (removed 2026-12-17), which read the workflows as YAML 1.2 with unique keys, with the parser GitHub's own `@actions/workflow-parser` uses; a misread file in a
+  supply-chain check would be a false pass, so no hand parser. js-yaml 4.3.2, then in the tree through commitlint,
+  would need `@types/js-yaml` and is not the parser GitHub's tooling uses. Today the budget calibration spec reads
+  its record with it. Measured 2026-12-02: the pin adds one package
   and re-keys vite's optional `yaml` peer in its dependants (59 lockfile lines). Since #474, zizmor in CI
   (`--strict-collection .`: the workflows, every action and the Dependabot file) is the only reader of what
   the scan handed over: SHA pins (`unpinned-uses`) and Dependabot's cooldown (`dependabot-cooldown`, 7 days,
@@ -333,14 +339,14 @@ Development dependencies on the same terms as the test toolchain.
   by its exit code, with no canaries (G1), and is not in `pnpm gate`. MEASURED with 1.32.0 on planted copies: an action
   `@v4` fails (exit 14); a top-level `contents`, `id-token`, `pull-requests` or `issues` write that a job without
   `permissions` of its own inherits fails (14) in a workflow of two jobs, but passes (0) when that job is the workflow's
-  only one, so SUP-03 judges the grant each job inherits; a job under no top-level block fails (13); `default-days: 6`
+  only one, so review judges the grant each job inherits (the supply scan did until 2026-12-17); a job under no top-level block fails (13); `default-days: 6`
   fails (13); a Dependabot file that breaks its schema fails under `--strict-collection` (1) and passes without it.
 
 ## Real-browser toolchain (build 2a)
 
 - **@playwright/test 1.65.1** (Apache-2.0, exact pin; with playwright and playwright-core 1.65.1, Apache-2.0, no install
-  script): runs the real-browser layer against the built test site in Chromium, Firefox and WebKit, behind the gate's
-  `browser` step. Vitest browser mode was left: it injects inline code into the page under test, which the strict
+  script): runs the real-browser layer against the built test site in Chromium, Firefox and WebKit
+  (`pnpm run test:browser`). Vitest browser mode was left: it injects inline code into the page under test, which the strict
   policy of PRD-S1 refuses on the very page the tests read; Playwright's component testing was left as well (its own
   bundler, not the site's build that POL-04 proves).
 - **The browsers** come, locally, from `playwright install`, from Playwright's download hosts over TLS with no hash pinned by
@@ -389,7 +395,7 @@ Development dependencies on the same terms as the test toolchain.
 
 ## Overrides
 
-Two, both for `@stryker-mutator/core` 10.1.1 (the `mutation` step, #136), set in `pnpm-workspace.yaml`:
+Two, both for `@stryker-mutator/core` 10.1.1 (the mutation run, #136), set in `pnpm-workspace.yaml`:
 
 - `@stryker-mutator/core>minimatch` to 11.0.10 (core asks for `~10.2.4`): GHSA-g3hv-75wg-m249, fixed in 11.0.1,
   GHSA-cf2h-pxjq-68xw (quadratic compile time for long wildcard patterns, 11.0.0 to 11.0.6), fixed in 11.0.7,
@@ -405,8 +411,8 @@ dependency-review fails on any. Measured 2026-11-22, with minimatch at 11.0.1: a
 keyed by file, position, mutator and replacement) gives the same status for every mutant with and without the
 overrides, and `pnpm audit` after them reports no known vulnerabilities. The moves to 11.0.8 and 11.0.10 were not
 measured again.
-Neither package is reached by the step's use: minimatch matches the `mutate` globs, qs belongs to the dashboard
-reporter, which the step does not use.
+Neither package is reached by the run's use: minimatch matches the `mutate` globs, qs belongs to the dashboard
+reporter, which the run does not use.
 
 Removal: when `@stryker-mutator/core` no longer resolves a vulnerable minimatch or qs; Dependabot's `stryker` group
 shows it. The earlier override (minimatch 11.0.8 under typescript-estree) came out with typescript-eslint 8.73.0.
@@ -440,6 +446,8 @@ shows it. The earlier override (minimatch 11.0.8 under typescript-estree) came o
   (`commitlint.config.mjs`) replaces the header rule and its ~175 lines; the body and footer line limits are off,
   so Dependabot's bodies pass, and `subject-case` is off, as the header rule had none. Cost: 83 packages in the
   lockfile, development only.
+- **2026-12-17:** commitlint removed: the release notes come from changesets (owner, 2026-12-17; #1647), so nothing
+  reads commit headers. The conventional form stays a habit (CONTRIBUTING.md).
 
 ## Reuse check against ontoprism
 
@@ -450,15 +458,15 @@ The owner's public repository github.com/hniedner/ontoprism (Apache-2.0) was rea
 **Taken now:**
 
 - Dependabot's `commit-message.prefix` per ecosystem (`ci` for GitHub Actions, `build` for npm), with
-  `include: scope`: the `commits` step needs conventional headers;
+  `include: scope` (then for the `commits` step, gone; the headers stay conventional by habit);
 - `no-undef` off for TypeScript files, as typescript-eslint advises (`eslint.config.mjs`);
 - with the Svelte lint: the Svelte block with `projectService`, `extraFileExtensions: ['.svelte']` and the
   TypeScript parser.
 
 **To take with the layer that needs it:**
 
-- with the first component test (taken in build 1a): `expect.requireAssertions: true` for local runs (the gate forces
-  it, and refuses `projects`; method section 4), `resolve.conditions: ['browser']`, and a setup file with `cleanup()`
+- with the first component test (taken in build 1a): `expect.requireAssertions: true` in `vitest.config.ts`
+  (method section 4), `resolve.conditions: ['browser']`, and a setup file with `cleanup()`
   after each test;
 - with the real-browser tests: Playwright's `forbidOnly` in CI, and a `webServer` that builds the site and serves it.
 
@@ -467,7 +475,7 @@ The owner's public repository github.com/hniedner/ontoprism (Apache-2.0) was rea
 - The split into a Node and a jsdom project: the site server's test file names the Node environment in its first
   line (`// @vitest-environment node`).
 - The jest-dom matchers: the tests assert with Vitest's own `expect`.
-- ESLint ignores read from `.gitignore`: here the class table alone selects files.
+- ESLint ignores read from `.gitignore`: `eslint.config.mjs` lists its own ignores.
 - The `globals` package: a hand list is enough.
 - Cooldowns of 14 and 7 days: the companion's G11 values and the 3-day release age decided in the review of this change stand.
 - Playwright retries in CI: a flaky test is a defect to find, not to retry.

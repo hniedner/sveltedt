@@ -208,6 +208,7 @@ describe("CONN-45", () => {
       "search",
     ],
     ["null", null, "object"],
+    ["a list", [], "object"],
   ];
   it.each(
     misfits.flatMap((row) => FORMS.map((form) => [form, ...row] as const)),
@@ -220,15 +221,22 @@ describe("CONN-45", () => {
       expect(build).toThrow(named);
     },
   );
-  it.each(rows.flatMap((row) => FORMS.map((form) => [form, ...row] as const)))(
+  // Every row, the misfits included: a query that is no object gives the same message (CONN-45, CONN-54)
+  it.each(
+    [...rows, ...misfits].flatMap((row) =>
+      FORMS.map((form) => [form, ...row] as const),
+    ),
+  )(
     "%s, %s: throws the message onerror gets from a probe mounted with the same map and query",
     (form, _, query, named) => {
-      const probe = mount({ columns: MNoCode, query });
+      // Cast: a misfit's query breaks the type on purpose
+      const given = query as ConnectionQuery;
+      const probe = mount({ columns: MNoCode, query: given });
       expect(probe.onerror).toHaveBeenCalledTimes(1);
       const [error] = probe.onerror.mock.calls[0] ?? [];
       probe.unmount();
       const build = () =>
-        createConnectionRequest({ columns: MNoCode, form }, query);
+        createConnectionRequest({ columns: MNoCode, form }, given);
       expect(build).toThrow(Error);
       // The same message, not one that holds it: toThrow with a text checks only that it is contained
       let thrown: unknown;

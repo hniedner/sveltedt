@@ -168,6 +168,7 @@ export async function centreOf(target: Locator): Promise<Point> {
 export async function beginDrag(page: Page, grip: Locator) {
   let at = await centreOf(grip);
   let travelled = 0;
+  let checked = false;
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
   return {
@@ -182,6 +183,17 @@ export async function beginDrag(page: Page, grip: Locator) {
         );
       travelled += distance;
       at = to;
+      // A press that started no drag would pass every row that expects no call: after the first move, a grip's column
+      // wears the source mark (a separator's drag has none)
+      if (checked) return;
+      checked = true;
+      if (
+        await grip.evaluate((element) => element.hasAttribute("data-sdt-grip"))
+      )
+        await expect(
+          grip.locator("xpath=ancestor::*[contains(@class, 'sdt-dragged')]"),
+          "could not check: the drag did not start",
+        ).toHaveCount(1);
     },
     async release() {
       if (travelled < 40)

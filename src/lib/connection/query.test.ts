@@ -14,6 +14,7 @@ import { plant, serverBody } from "../../../test/server-html.ts";
 import { failures, wanted } from "../../../test/wanted.svelte.ts";
 import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
 import type { Connection, ConnectionParamsOptions } from "./index.ts";
+import { createConnectionRequest } from "./index.ts";
 import { useConsoleErrors } from "../../../test/console-spy.ts";
 
 // The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
@@ -909,25 +910,42 @@ describe("CONN-54", () => {
       INVALID,
     ],
     ["a limit of 0", { limit: 0 }, "limit", FAILED],
-    ["null", null, "limit", FAILED],
+    // A query that is no object is named as such, as createConnectionRequest and a written query name it
+    ["null", null, "not an object", FAILED],
+    ["a number", 5, "not an object", FAILED],
+    ["a text", "limit=10", "not an object", FAILED],
+    ["a list", [], "not an object", FAILED],
   ];
+  // The refusal createConnectionRequest throws for the same query, with the same columns (CONN-54's closing sentence)
+  const thrownFor = (query: unknown): string => {
+    try {
+      createConnectionRequest({ columns: M }, query as DataTableQuery);
+    } catch (error) {
+      return (error as Error).message;
+    }
+    throw new Error("could not check: createConnectionRequest threw nothing");
+  };
   it.each(rows)(
     "refuses an initial query with %s: nothing sent, failed, onerror once at mount, and again on reload()",
     (_row, query, field, alert) => {
       const probe = mount({ query: query as DataTableQuery });
       expect(probe.errorsAtConnect()).toBe(0);
       expect(probe.onerror).toHaveBeenCalledTimes(1);
-      expect((probe.onerror.mock.calls[0]?.[0] as Error).message).toContain(
-        field,
-      );
+      const message = (probe.onerror.mock.calls[0]?.[0] as Error).message;
+      expect(message).toContain(field);
+      expect(message).toBe(thrownFor(query));
       expect(probe.send).not.toHaveBeenCalled();
       expect(probe.connection.table.status).toBe("failed");
       expect(document.querySelector('[role="alert"]')?.textContent).toContain(
         alert,
       );
-      // Read as given, its defaults filled; `null` is held as the empty query, its limit missing
+      // Read as given, its defaults filled; a query that is no object is held as the empty one
       expect(probe.connection.query).toEqual(
-        full((query ?? {}) as DataTableQuery),
+        full(
+          (typeof query === "object" && query !== null && !Array.isArray(query)
+            ? query
+            : {}) as DataTableQuery,
+        ),
       );
       probe.connection.reload();
       expect(probe.onerror).toHaveBeenCalledTimes(2);

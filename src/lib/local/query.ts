@@ -56,8 +56,9 @@ export interface LocalTableColumn<Row> {
   /**
    * The text the cell shows for the row, which the global search and a text filter match; `''` is its whole text.
    * Without it the column has no shown text: the map's text, if the map names the id, is searched instead. It must read
-   * only its row: one that reads other state is read again at the next search, and on a server one that reads what
-   * only a browser has throws there. It is called once per row by each new search or text filter.
+   * only its row: one that reads other state is read again at the next change of the filters or the search, and on a
+   * server one that reads what only a browser has throws there. Each such change calls it once per row for the global
+   * search and once more for a text filter on the column, while they apply; with neither, it is not called.
    */
   readonly value?: (context: { readonly row: Row }) => string;
 }
@@ -417,10 +418,11 @@ const ownKey: Reader = (value) =>
       ? [KINDS[typeof value], value]
       : undefined;
 
-// ECMAScript's date time string format, a space allowed for the T and any digits in the fraction (LOCAL-16), with its
-// fields captured: 1 year, 2 month, 3 day, 4 hour, 5 minute, 6 second, 7 fraction, 8 and 9 the offset
+// ECMAScript's date time string format, a time allowed after each date form (a year, a year and month, a full date),
+// a space allowed for the T and any digits in the fraction (LOCAL-16), with its fields captured: 1 year, 2 month,
+// 3 day, 4 hour, 5 minute, 6 second, 7 fraction, 8 and 9 the offset
 const ISO_DATE =
-  /^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))?)?)?)?$/;
+  /^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))?)?$/;
 // Each captured field's lowest and highest value, the day's aside: dayExists refuses every day outside its month.
 // V8's Date.parse refuses a text outside the hour, minute, second and offset-minute ranges itself, so only the browser
 // test of LOCAL-16 sees those guards break: Firefox reads each of them with a space for the T, WebKit a 60th second

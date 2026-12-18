@@ -20,6 +20,7 @@ import {
 } from "./columns-page.ts";
 import { computed, STRIPE } from "./colours.ts";
 import { openBy, pressLabel, settled, shiftTabKey, tabKey } from "./reads.ts";
+import { pressTab } from "./tab-walk.ts";
 
 type SelectWindow = Window & {
   __calls: {
@@ -986,7 +987,7 @@ test("CHILD-16, Tab reaches a row's box, details button and cell controls, then 
   // The name of each control focus lands on: its aria-label, else its text
   const reached: string[] = [];
   for (let press = 0; press < 7; press += 1) {
-    await page.keyboard.press(tabKey(browserName));
+    await pressTab(page, tabKey(browserName), `stop ${press + 1}`);
     reached.push(
       await page.evaluate(() => {
         const active = document.activeElement;

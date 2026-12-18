@@ -197,6 +197,18 @@ export const settled = (page: Page) =>
       ),
   );
 
+// Moves the pointer onto `target`, waits until the browser reports the element hovered, then two frames: a read after it
+// sees the state the hover leads to, not the state before the hover took hold
+export const hoverSettled = async (page: Page, target: Locator) => {
+  await target.hover();
+  await expect
+    .poll(() => target.evaluate((element) => element.matches(":hover")), {
+      message: "could not check: the pointer is not over the element",
+    })
+    .toBe(true);
+  await settled(page);
+};
+
 // Puts `value` into the field with one paste from the clipboard, as a user's paste does, and checks the engine kept
 // every character. Not `insertText` or `fill`: Firefox drops U+0001 and U+007F from both. Chromium refuses a clipboard
 // write without a grant; Firefox and WebKit throw on that grant, so only Chromium gets it. Each engine keeps its own

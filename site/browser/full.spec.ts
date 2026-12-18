@@ -3,7 +3,7 @@
 // the second fixed list (site/src/full-list.ts) with every feature on, a box and a details column before Name.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { computed } from "./colours.ts";
-import { listOf, open } from "./csp.ts";
+import { expectNoPolicyBreak, listOf, open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
 import { openPaused } from "./forced.ts";
 import { settled } from "./reads.ts";
@@ -336,8 +336,7 @@ test.describe("FULL-06, no policy violation on the full page's URLs", () => {
       await open(page, url);
       await drawn(page, what);
       await step?.(page);
-      const list = await listOf(page);
-      expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+      await expectNoPolicyBreak(page);
     });
 });
 
@@ -349,6 +348,8 @@ const named = (page: Page, name: string) =>
 
 // The policy read after the row's last step: empty
 async function expectNoViolation(page: Page): Promise<void> {
+  // The page's clock is paused, so no frame comes: run it, so a violation's event (a later task) has arrived
+  await page.clock.runFor(50);
   const list = await listOf(page);
   expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
 }

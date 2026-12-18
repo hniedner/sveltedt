@@ -48,8 +48,8 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
    - a component in a real browser for what needs an engine: sticky layout, CSP reports, focus, axe, time budgets.
      It runs in Chromium, Firefox and WebKit unless the statement names fewer and why;
    - a browser test for journeys across pages;
-   - a static check for a code constraint (no raw-HTML path, no eval, design tokens only, no shipped CSS), run as a
-     scan in the gate (section 10).
+   - a static check for a code constraint (no raw-HTML path, no eval, design tokens only, no shipped CSS): a lint
+     rule or a script in the gate (section 10).
 
    Each test carries its statement's id in a `// @spec("ID")` comment.
 5. **Show it red for the right reason.** The author runs each new test against the code before the change and sees
@@ -106,14 +106,11 @@ extracted in the change that creates the second copy, not before.
 
 ## 6. No check may fail open
 
-A standard tool (Prettier, ESLint, tsc, svelte-check, jscpd, Vitest, Playwright, gitleaks, actionlint, zizmor) is
-called directly and judged by its exit code. A check of our own (`scripts/`, G1):
-- proves it read something;
-- separates a finding from a crash and from "could not check";
-- finds a planted canary where a PRD statement asks for one.
-
-"Could not check" blocks like a finding and is never shown as a pass. Each such check has tests that show it
-refusing.
+A standard tool (Prettier, ESLint, stylelint, tsc, svelte-check, jscpd, Vitest, Playwright, size-limit, publint,
+TypeDoc, gitleaks, actionlint, zizmor) is called directly from a `package.json` script or a CI step and judged by its
+exit code; the gate stops at the first that fails. A script of our own (`scripts/`, G1) exits non-zero when it finds a
+problem and when it cannot read what it checks, so nothing read never passes; where a PRD statement asks for a
+planted canary, its test plants it.
 
 ## 7. Component repositories
 
@@ -168,8 +165,8 @@ practice is found, the proposal says so. A probe's own result is marked measured
 
 ## 9. Public repositories
 
-- **Only synthetic data.** Fixtures come from a seeded generator and use a reserved identifier shape that a check
-  enforces, including on contributed pull requests (G11).
+- **Only synthetic data.** Fixtures come from a seeded generator and use a reserved identifier shape, which review
+  reads, including on contributed pull requests (G11).
 - **Every change is scanned for secrets** in CI, over its commits and their messages (G2); the optional git hooks
   scan the staged change and the message first.
 - **No back-references** to any system a spec was derived from, or to any organisation: no links, names, ticket numbers or hosts.
@@ -188,11 +185,11 @@ practice is found, the proposal says so. A probe's own result is marked measured
 
 - **CI is the record.** Its `gate` check, which GitHub writes and the main ruleset requires, passes only when every CI
   job passed (G10, G13). `pnpm gate` runs the same checks locally. Before a pull request, and before each later push
-  that changes code, tests, configuration or the site, the author runs `pnpm gate:push` (the whole local gate but its
-  Firefox and WebKit runs; a text-only change needs `pnpm run static` only), and the full `pnpm gate` when a change
-  touches the gate or the build; CI runs everything.
-- **The git hooks are optional** (G9): they scan the staged change for secrets, check its formatting and the commit
-  header. CI runs the same checks over every pull request.
+  that changes code, tests, configuration or the site, the author runs `pnpm gate:push` (the whole local gate but the
+  browser specs; a text-only change needs `pnpm run static` only), and the full `pnpm gate` when a change touches the
+  browser specs, the gate or the build; CI runs everything.
+- **The git hooks are optional** (G9): they scan the staged change and the message for secrets and check the
+  change's formatting. CI runs the same checks over every pull request.
 - **CI is on in every repo and uses Actions and Dependabot fully** (owner, 2026-11-17 11:06; G10, G11). Standard
   runners are free on public repos *(fetched, docs.github.com/en/actions/reference/runners/github-hosted-runners)*;
   larger runners are billed and not used. Every repo is set up by the checklist in G13.
@@ -238,4 +235,5 @@ up to 2026-11-29 are in the history of this file (`git log -p docs/engineering/m
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-17 | The gate is `package.json`'s scripts and CI's steps calling standard tools; the repository's own gate runner and its exit-code protocol are gone (section 6) | Carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the reviewer |
 | 2026-12-01 | Streamlined: protected categories (3) and Rust (11) removed; red-check replaced by the author's stated break; mutation moved to a weekly run that files survivors; trace without the statement hash; no automated word scan; standard tools called directly, wrappers only for our own checks; local checks targeted, CI the record; review text bar | Owner, 2026-12-01: "approved" (the streamlining plan, both tables) |

@@ -3,11 +3,10 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { HERE } from "./gate-step.ts";
 import { migration, repoInput } from "./check-migration.ts";
 import type { MigrationInput } from "./check-migration.ts";
 
-const ROOT = join(HERE, "..");
+const ROOT = join(import.meta.dirname, "..");
 
 /** The real repository's findings of one statement. */
 const real = (id: string): string[] =>
