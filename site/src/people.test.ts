@@ -166,6 +166,11 @@ describe("API-07", () => {
       () => rows.slice(0, 10),
     ],
     [
+      "the dataset's order, age's orderable sent as True, not the exact text",
+      { ...order(0, 3, "asc"), "columns[3][orderable]": "True" },
+      () => rows.slice(0, 10),
+    ],
+    [
       "the dataset's order, age's orderable key absent",
       { ...order(0, 3, "asc"), "columns[3][orderable]": null },
       () => rows.slice(0, 10),
@@ -280,6 +285,8 @@ describe("API-09", () => {
   // itself unless the row needs an order entry), so a handler that refuses everything fails every row
   it.each([
     ["draw removed", peopleQuery({ draw: null }), peopleQuery()],
+    ["start removed", peopleQuery({ start: null }), peopleQuery()],
+    ["length removed", peopleQuery({ length: null }), peopleQuery()],
     ...(
       [
         ["draw", ""],
