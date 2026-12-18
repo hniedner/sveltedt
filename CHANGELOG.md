@@ -1,5 +1,39 @@
 # @coding_doc/sveltedt
 
+## 0.19.0
+
+A minor release with two new public classes and one keyboard change. `sdt-control` (the cells of the selection column
+and the details column) and `sdt-box` (the label around each selection box) are public classes now, nine in all: a rule
+of yours may size those columns or style the box, and removing either class or moving it to another element is from
+now on a breaking change. The table's scroll region is a Tab stop whenever the user can scroll it, on either axis: if
+your application caps the region's height, Safari users now reach it with Tab, as Chromium and Firefox users already
+did, and a region that scrolls nothing (as without the package stylesheet) is no longer a Tab stop. Under a reset such
+as Tailwind's Preflight, four parts of the table now compute the same border style as without one; nothing changes on
+screen.
+
+### Minor Changes
+
+- b580afb: `sdt-control` and `sdt-box` are public classes now, nine in all. `sdt-control` is on the header and body cells of the
+  selection column and the details column, so `td.sdt-control, th.sdt-control { inline-size: 4rem }` sets their width
+  while the columns are not resizable (with resizable columns the component pins both to its own width). `sdt-box` is the
+  label around each selection box, the box's pointer target of at least 24 by 24 px; `.sdt-box > input` reaches the box.
+  Removing either class or moving it to another element is now a breaking change. Nothing an application has written
+  changes: both classes were already on those elements.
+
+### Patch Changes
+
+- 6ef4cbd: Some parts of the table now compute the same border style whether or not the page has a reset that gives every
+  element a solid zero border, such as Tailwind's Preflight. Under such a reset, the column grips, the resize separators,
+  the pager and the filter dialog's option boxes now compute `border-style: none`, as they already did without one, so
+  they match the other parts of the table. Nothing changes on screen.
+- b97dbbd: The table's scroll region is a Tab stop exactly while the user can scroll it, on either axis. If an application caps
+  the region's height, its rows scroll vertically and the region is now a Tab stop, so keyboard users can reach and
+  scroll it in Safari too. Before, it was a stop only while the table was wider than the region. A region that is no
+  scroll container, as without the package stylesheet, is no longer a Tab stop when the table is wider than it.
+- deef4f5: The reference for `createLocalSource`'s `rows` option no longer claims that the list is read again "before the page
+  updates": Svelte runs the source's effects and the page's update in one flush, so no application can observe an order
+  between them. The behaviour is unchanged: `rows` is read again whenever what it reads changes.
+
 ## 0.18.1
 
 A patch release of fixes and corrections from a full review of the code base. The pager's page-size select is now at
