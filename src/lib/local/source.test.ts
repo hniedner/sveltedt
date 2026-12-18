@@ -301,7 +301,7 @@ describe("LOCAL-35", () => {
       );
     },
   );
-  // The steps above clear Name's filter while the search alone already narrows to one row: here the clear shows
+  // The steps above clear Id's filter while the search alone already narrows to one row: here the clear shows
   it("shows every row again on a badge press that clears the only filter", async () => {
     mount();
     await filterId("r1");
@@ -849,7 +849,8 @@ describe("LOCAL-61", () => {
     unit.value = "cm";
   });
 
-  // Guard: the query reads the table column's text for the search; red until `tableColumns` reaches the query function
+  // Guard: the query reads the table column's text for the search; a source that keeps `tableColumns` from the query
+  // function finds none
   it("searches the table column's text, and a change of the state it reads alone answers nothing again", async () => {
     const { onerror } = mountLen();
     expect(shown()).toEqual(["a", "b"]);
