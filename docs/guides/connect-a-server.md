@@ -196,6 +196,39 @@ When a request fails, the table is in its failed state before `onerror` is calle
 `reload()`, takes effect. Bound a retry from `onerror`: a refused query is refused again until it changes, and a
 `send` that throws at once, retried from `onerror`, repeats until the stack overflows.
 
+## A DataTables backend
+
+A project leaving DataTables keeps its server-side backend: the helper sends DataTables' request and reads its
+answer. Three backends are recorded with the pinned DataTables client over the same synthetic rows, and the helper's
+tests replay each recording: what the helper sends equals what the client sent, on every key the backend reads, and
+each answer maps as below. Each recording names the backend's version, its licence and how it was run. What a
+backend's source shows and no recording does is marked "not recorded".
+
+- **The `ssp.class.php` helper of DataTables' server-side examples** ([ssp.json][ssp-set]): the bracketed form, the
+  default, as a query string. It adds no answer field. Its error is HTTP 200 with a body that holds only `error`; the
+  helper shows the failed state and calls `onerror` with "The answer reports an error.". It does not read a column
+  search's `regex` (the keys it reads, in its recording, hold no such flag), so a categorical filter's `^(v1|v2)$` is
+  matched as text and should find no row (not recorded): give such a column a search of its own on the server, one
+  that reads the column's search value as the alternation the helper sends and matches its values.
+- **django-rest-framework-datatables** ([drf.json][drf-set]): the bracketed form, sent to the view's address with
+  `?format=datatables`, so `send` appends the pairs with `&`. It reads `columns[i][name]` (falling back to `data` when
+  the name is empty: not recorded), and it honours `regex`. It adds no answer field; each row holds the fields of the
+  requested columns and those the serializer keeps (`datatables_always_serialize`, for the row id). A page past the
+  last row is HTTP 404: a `send` that rejects on a status other than 2xx, as the one at the top of this page does,
+  passes that rejection to `onerror`.
+- **yajra/laravel-datatables-oracle** ([yajra.json][yajra-set]): the bracketed form. It honours a column search's
+  `regex` (on SQLite only with a `REGEXP` function the application registers). It adds `disableOrdering`, which the
+  helper ignores. Its error, with `datatables.error` set as its configuration advises for production, is HTTP 200 with
+  the configured message in `error`, `recordsTotal` `null` and no rows; the helper shows the failed state and reads
+  none of the counts. Without that setting, Laravel answers HTTP 500 (not recorded).
+
+ajax-datatables-rails reads DataTables' 1.10 request in the bracketed form and is expected to work, but it is not
+recorded.
+
+[ssp-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/ssp.json
+[drf-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/drf.json
+[yajra-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/yajra.json
+
 ## The first page from the server
 
 With server rendering, the server can load the first page, so its HTML already shows rows and the browser sends no
