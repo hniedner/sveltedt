@@ -80,8 +80,8 @@ with only a `cell` is not searched. To keep a column the map does not name out o
 `tableColumns`: a map entry `{ searchable: false }` for it would let a sort or a filter read it. A column filter with
 options (categorical) still matches the value's own text, since its options hold your values. A number shown "1,234.50"
 is then found by "1,234", not by "1234"; a `filterValue` that returns both texts finds either. A table column's `value`
-must read only its row: one that reads other state (a unit switch) is read again at the next search, or at once if
-`rows` reads that state too and returns a new list (`() => data.rows.slice()`).
+must read only its row: one that reads other state (a unit switch) is read again at the next change of the filters or
+the search, or at once if `rows` reads that state too and returns a new list (`() => data.rows.slice()`).
 
 Without `tableColumns`, a value is searched by its own text, not by the text its cell shows, and only the columns the
 map names are searched (DEP-81). A number shown formatted then needs a `filterValue` that gives the shown text:

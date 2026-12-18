@@ -26,6 +26,14 @@ export const READS_AS: readonly (readonly [string, string])[] = [
   ["0001-01-01 00:00:00Z", "0001-01-01T00:00:00.000Z"],
   ["0099-12-31 23:59:59Z", "0099-12-31T23:59:59.000Z"],
   ["+000001-01-01 00:00:00Z", "0001-01-01T00:00:00.000Z"],
+  // A time after a year, or a year and month: ECMAScript's format allows it after each date form, and every engine
+  // reads it alike, with a space for the T too (MEASURED 2026-12-17: Node, Chromium, Firefox and WebKit of
+  // Playwright 1.66)
+  ["2024T10:00Z", "2024-01-01T10:00:00.000Z"],
+  ["2024-02T10:00Z", "2024-02-01T10:00:00.000Z"],
+  ["2024-02 10:00:30.5+01:00", "2024-02-01T09:00:30.500Z"],
+  ["2024T10:00+02:00", "2024-01-01T08:00:00.000Z"],
+  ["2024-02T24:00Z", "2024-02-02T00:00:00.000Z"],
 ];
 
 /** Texts outside the format, the calendar or the clock, each empty. A comment names the engines whose own Date.parse
@@ -49,4 +57,6 @@ export const EMPTY: readonly string[] = [
   "2024-01-01 10:60:00Z", // Firefox
   "2024-01-01 10:00:60Z", // Firefox, WebKit
   "2024-01-05 10:00+02:60", // Firefox
+  "2024T24:30Z",
+  "2024-02 25:00Z",
 ];

@@ -700,6 +700,16 @@ describe("FILT-70", () => {
     expect(filters).toEqual(before);
     return record;
   }
+  // The two press rows with plain ids, Name's text "beta" and Status's ['active'] given: the whole next record, a new
+  // object, and the given filters unchanged
+  it.each<[string, Record<string, unknown>]>([
+    ["Clear filter Name: contains “beta”", { status: active }],
+    ["Clear column filters", {}],
+  ])("a press of %s emits the whole next record", async (name, next) => {
+    const record = await press(name, { name: beta, status: active });
+    expect(record).toEqual(next);
+    expect(Object.hasOwn(record, "name")).toBe(false);
+  });
   // A column id every object inherits stays an own key of the record, kept and removed (FILT-31)
   it.each(["__proto__", "constructor", "toString", "valueOf"])(
     "keeps the column id %s an own key on a press of another badge, and drops it on its own",

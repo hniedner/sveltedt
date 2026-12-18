@@ -203,8 +203,9 @@ The column's id: the map's entry of that id, if any, is the same column.
 
 The text the cell shows for the row, which the global search and a text filter match; `''` is its whole text.
 Without it the column has no shown text: the map's text, if the map names the id, is searched instead. It must read
-only its row: one that reads other state is read again at the next search, and on a server one that reads what
-only a browser has throws there. It is called once per row by each new search or text filter.
+only its row: one that reads other state is read again at the next change of the filters or the search, and on a
+server one that reads what only a browser has throws there. Each such change calls it once per row for the global
+search and once more for a text filter on the column, while they apply; with neither, it is not called.
 
 ###### Parameters
 

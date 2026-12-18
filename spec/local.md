@@ -389,7 +389,8 @@ as in LOCAL-10.
 - Traces: PRD-B21, PRD-S4.
 
 **LOCAL-16** A column whose entry declares `type: 'date'` MUST order its values as dates: a `Date` by its time, a
-string in ECMAScript's date time string format (ISO 8601: `2024-01-05`, `2024-01-05T10:00:00Z`) by the time it gives,
+string in ECMAScript's date time string format (ISO 8601: `2024-01-05`, `2024-01-05T10:00:00Z`, a time after a year or
+a year and month too: `2024-02T10:00Z`) by the time it gives,
 with a space allowed in place of the `T` and any number of digits in the fraction of a second (cut to the
 millisecond); any other string, and one whose date or time is outside the calendar or the clock, as empty; a value of
 any other kind is refused as in LOCAL-10.
@@ -405,8 +406,9 @@ any other kind is refused as in LOCAL-10.
   | '2024-01-05 10:00:00.0019Z', '2024-01-05T10:00:00.0009Z' | 2024-01-05T10:00:00.001Z, 2024-01-05T10:00:00.000Z |
   | '2024-02-29', '2024-01-01T24:00:00Z', '2024-01-01 24:00:00.0000Z' | 2024-02-29, 2024-01-02, 2024-01-02, each at 00:00 UTC |
   | '2024-01-01T24:00:00+02:00' | 2024-01-01T22:00:00.000Z |
+  | '2024T10:00Z', '2024-02T10:00Z', '2024-02 10:00:30.5+01:00' | 2024-01-01T10:00:00.000Z, 2024-02-01T10:00:00.000Z, 2024-02-01T09:00:30.500Z |
   | '0001-01-01 00:00:00Z', '0099-12-31 23:59:59Z', '+000001-01-01 00:00:00Z' | 0001-01-01T00:00:00.000Z, 0099-12-31T23:59:59.000Z, 0001-01-01T00:00:00.000Z |
-  | '2024-1-5', '2024-02-30', '2023-02-29', '2024-00-10', '2024-01-00', '2024-01-01T24:30:00Z', '2024-01-01T10:60:00Z', '2024-01-01T10:00:60Z', '2024-01-05T10:00:00+24:00', '-000000-01-01' | empty |
+  | '2024-1-5', '2024-02-30', '2023-02-29', '2024-00-10', '2024-01-00', '2024-01-01T24:30:00Z', '2024-01-01T10:60:00Z', '2024-01-01T10:00:60Z', '2024-01-05T10:00:00+24:00', '-000000-01-01', '2024T24:30Z' | empty |
 
 - Reason: dates held as text need a declared type (DEP-20: as text, "2024-01-05" ties "2024-1-5"); only the ISO format
   reads the same on every host, where `Date.parse` of other text depends on the engine; a database's timestamp (a
@@ -1068,8 +1070,9 @@ place is not read again, even a deeply reactive one.
 
 **LOCAL-61** The wrapper MUST read `tableColumns` once, at creation (each item's `id` and `value`), and give what it
 read to every query function it builds, so LOCAL-58 to LOCAL-60 hold for it and a list changed later reaches none. A
-table column's `value` that reads state other than its row MUST be read again only when the search or a text filter
-changes or `rows` gives a new list: a change of that state alone answers nothing again.
+table column's `value` that reads state other than its row MUST be read again only when the filters or the search
+change while the search or a text filter reads it, or `rows` gives a new list: a change of that state alone answers
+nothing again.
 - Examples (rows R2 `[{ id: 'a', len: 1 }, { id: 'b', len: 2 }]`; the section's map, which lacks `len`, so `len` joins
   the search by its shown text (LOCAL-59); `tableColumns`
   `[{ id: 'len', value: ({ row }) => `${row.len} ${unit}` }]`, `unit` the probe's `$state`, at first 'cm'):
