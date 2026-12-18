@@ -455,8 +455,6 @@ describe("RND-13, with a footerInvalid input and footers given", () => {
 describe("a footer snippet that renders nothing", () => {
   it("still shows the footer row, with an empty cell", () => {
     const { container } = render(NothingFooterTable);
-    const cells = container.querySelectorAll("tfoot td");
-    expect(cells).toHaveLength(1);
-    expect(cells[0]?.textContent?.trim()).toBe("");
+    expect(footerCells(container)).toEqual([""]);
   });
 });
