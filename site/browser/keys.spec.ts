@@ -56,7 +56,7 @@ async function start(page: Page) {
   await settled(page);
 }
 
-// The region is a Tab stop only while it scrolls sideways (A11Y-12), so its row runs 400 px wide
+// The region is a Tab stop only while it scrolls (A11Y-12), here sideways, so its row runs 400 px wide
 const targets: {
   name: string;
   find: (page: Page) => Locator;
