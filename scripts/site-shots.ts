@@ -1,15 +1,13 @@
 // What the scripts that take pictures of the built site share (readme-screenshot.ts, gallery-previews.ts): site/dist
 // served on 127.0.0.1 at a free port and Playwright's Chromium, both closed when `take` ends; a failure is written as
-// "<name>: <error>" with exit code 3 (docs/engineering/gates.md, G1: could not serve, open or write).
+// "<name>: <error>" with exit code 3 (could not serve, open or write).
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { chromium, type Browser } from "@playwright/test";
 import { siteServer } from "../site/server.ts";
-import { HERE } from "./gate-step.ts";
-import { CANNOT } from "./pinned.ts";
 
-export const ROOT = join(HERE, "..");
+export const ROOT = join(import.meta.dirname, "..");
 
 export function siteShots(
   name: string,
@@ -31,6 +29,6 @@ export function siteShots(
   };
   run().catch((error: unknown) => {
     process.stderr.write(`${name}: ${String(error)}\n`);
-    process.exitCode = CANNOT;
+    process.exitCode = 3;
   });
 }

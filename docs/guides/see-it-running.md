@@ -24,5 +24,5 @@ libraries):
 ```sh
 pnpm exec playwright install
 pnpm site:build
-node scripts/check-repo.ts browser
+pnpm run test:browser
 ```

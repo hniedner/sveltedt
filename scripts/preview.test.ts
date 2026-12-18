@@ -12,10 +12,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { packed } from "./pack.ts";
-import { childEnv } from "./gate-step.ts";
-import { CANNOT } from "./pinned.ts";
-import { build, versionLine } from "./preview.ts";
+import { childEnv, packed } from "./pack.ts";
+import { build, CANNOT, versionLine } from "./preview.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const scratch = mkdtempSync(join(tmpdir(), "sdt-preview-test-"));

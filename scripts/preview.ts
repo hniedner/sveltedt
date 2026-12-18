@@ -2,9 +2,8 @@
 // (spec/site.md section 10, PREV-01 and PREV-02; PRD-S7). Run it in a checkout of the release's tag:
 //   node scripts/preview.ts [--root <dir>]
 // It packs the package, builds the site in a scratch copy whose @coding_doc/sveltedt is that tarball, prints what it
-// previews and serves the build as `pnpm site:serve` does (127.0.0.1:4173) until it is stopped. Exit codes
-// (docs/engineering/gates.md, G1): 2 usage, 3 could not pack, build or start, or the release list is for another
-// version than HEAD's tag.
+// previews and serves the build as `pnpm site:serve` does (127.0.0.1:4173) until it is stopped. Exit codes: 2 usage,
+// 3 could not pack, build or start, or the release list is for another version than HEAD's tag.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -16,15 +15,31 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Release } from "../site/src/release.ts";
 import { startSite } from "../site/server.ts";
-import { packed, run } from "./pack.ts";
+import { childEnv, packed, run } from "./pack.ts";
 import type { Contents } from "./pack.ts";
-import { childEnv, result, scriptMain, tail } from "./gate-step.ts";
-import type { Result } from "./gate-step.ts";
-import { CANNOT, PASS } from "./pinned.ts";
+
+export const PASS = 0,
+  CANNOT = 3;
+export interface Result {
+  code: number;
+  summary: string;
+  details: string[];
+}
+const result = (code: number, summary: string, details: string[] = []) => ({
+  code,
+  summary,
+  details,
+});
+/** The last lines a child printed, the reason to show. */
+const tail = (text: string): string[] =>
+  text
+    .split("\n")
+    .filter((l) => l.trim())
+    .slice(-8);
 
 /**
  * PREV-01: the site built in a copy under `dir` whose `@coding_doc/sveltedt` holds `contents` (the tarball's files);
@@ -155,4 +170,24 @@ async function preview(root: string): Promise<Result> {
   }
 }
 
-await scriptMain("preview", import.meta.url, preview);
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [flag, dir, ...rest] = process.argv.slice(2);
+  if ((flag !== undefined && (flag !== "--root" || !dir)) || rest.length) {
+    console.log("USAGE preview: node scripts/preview.ts [--root <dir>]");
+    process.exitCode = 2;
+  } else {
+    try {
+      const r = await preview(
+        dir ? resolve(dir) : join(import.meta.dirname, ".."),
+      );
+      for (const d of r.details) console.log(`  ${d}`);
+      console.log(
+        `${r.code === PASS ? "PASS" : "COULD NOT CHECK"} preview: ${r.summary}`,
+      );
+      process.exitCode = r.code;
+    } catch (e) {
+      console.log(`USAGE preview: crashed: ${(e as Error).stack ?? String(e)}`);
+      process.exitCode = 2;
+    }
+  }
+}

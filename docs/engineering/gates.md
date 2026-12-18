@@ -5,38 +5,26 @@ COMPANION to the engineering method ([`method.md`](method.md)), APPROVED by the 
 The method states each rule; this file says how each check works. Sections G3, G5, G6, G7 and G12 were removed;
 the others keep their numbers. Facts marked *(fetched)* were read from the named page on 2026-11-17.
 
-**What runs.** `pnpm gate` = `pnpm run static` (Prettier, ESLint, tsc over `scripts/`, svelte-check, jscpd, and the
-gate's own `node:test` files, among them the document checks DOC-01 to DOC-06; their
-`scripts/no-skip.ts` reporter makes a skipped or todo test a finding, since node exits 0 on one) and `pnpm run
-consumer` (`scripts/consumer.sh`: the consumer project's copy, its checks, and the build `consumer.spec.ts` reads)
-followed by
-`node scripts/check-repo.ts all`, whose steps are `dependencies`, `site`, `test` and `browser`, in
-that order, stopping at the first that does not pass. `node scripts/check-repo.ts <step>...` runs the named steps; five
-steps run only when named, in CI: `chromium`, `firefox` and `webkit` (the browser specs in one engine each, a job each,
-`webkit` also on macOS) and `branded` (in Google Chrome), since `browser` already runs the three engines on a
-maintainer's machine, which need not have Chrome; and `budget` (PRD-P2's and PRD-P4's time budgets and PRD-P4's memory
-test), the first with no local twin: its budgets hold only on CI's runner class (PRD-G3), so run on a laptop it
-informs, and a red there on a slow machine means nothing. CI runs the same commands plus the secret scan, the
-no-npm-token line (REL-06), actionlint and zizmor (G10).
+**What runs.** `pnpm gate` = `pnpm gate:push` then `pnpm run test:browser`; `pnpm gate:push` = `pnpm run static`,
+`pnpm run deps`, `pnpm site:build`, `pnpm test`, `pnpm run size`, `pnpm run consumer` and `pnpm run api` with its
+diff check, in that order, stopping at the first that fails. Each is a script in `package.json` that calls standard
+tools; `CONTRIBUTING.md` says what each holds. CI runs the same commands, one browser engine per job, plus the secret
+scan, the no-npm-token line (REL-06), actionlint and zizmor (G10), and the `budget` job (PRD-P2's and PRD-P4's time
+budgets and PRD-P4's memory test, `pnpm run budget`), which has no local twin: its budgets hold only on CI's runner
+class (PRD-G3), so run on a laptop it informs, and a red there on a slow machine means nothing.
 
 ## G1. Our own checks
 
-A standard tool is judged by its exit code. A check of our own (`scripts/check-*.ts`) has:
-- **proof that it read something**: files, pages or tests read are counted, and none when some are expected is
-  *could not check*;
-- **distinct exit codes**: 0 pass, 1 finding, 2 crash or bad input, 3 could not check;
-- **could not check blocks** exactly like a finding, and it is reported under its own name, never as pass;
-- one non-blocking state, exiting 0 and printed under its own name, never as pass: *not applicable*, with its
-  reason, when nothing of the step's kind is present (no site, no stylesheet yet, nothing under `src/` to judge);
-- **a planted canary** where a PRD statement asks for one: the stylesheet lint rows (`scripts/stylesheet.test.ts`, PRD-E1
-  and the theming statements).
+A standard tool is judged by its exit code. A script of our own (`scripts/consumer.sh`, `scripts/pack.sh`,
+`scripts/deps.jq`, `scripts/check-quickstart.ts`, `scripts/check-migration.ts`) exits non-zero on a finding and when
+it cannot read what it checks, so a run that read nothing never passes. A planted canary is kept where a PRD
+statement asks for one: the stylesheet lint rows (`scripts/stylesheet.test.ts`, PRD-E1 and the theming statements),
+the ESLint bans (`scripts/lint-bans.test.ts`) and the consumer's development plants (`scripts/consumer.sh`).
 
 **The size budgets.** size-limit holds the probes `scripts/size-probes.ts` builds to `.size-limit.json` (PRD-P3,
 PRD-P5; `pnpm run size`, a step of CI's static job and of `gate:push`) and prints each figure beside its budget. A
 figure over its budget stops the work and goes to the owner; no one raises a budget alone. A pull request that moves
 Vite, Rolldown or Lightning CSS shows its effect in that step's figures.
-
-Each check has its own tests showing it refuse every failure listed in its section.
 
 ## G2. Secret scan
 
@@ -52,9 +40,9 @@ Each check has its own tests showing it refuse every failure listed in its secti
 
 ## G4. Coverage
 
-- The `test` step's Vitest run measures V8 coverage as `vitest.config.ts` says: `src/**/*.{ts,svelte}`, test files
-  left out, so a file no test imports counts at 0 %; a line threshold of 95 % (PRD-G1, GATE-02 of `spec/gate.md`)
-  fails the run, which the step reports as a finding with Vitest's own line. The summary is printed and the lcov
+- `pnpm test`'s Vitest run (`--coverage`) measures V8 coverage as `vitest.config.ts` says: `src/**/*.{ts,svelte}`,
+  test files left out, so a file no test imports counts at 0 %; a line threshold of 95 % (PRD-G1, GATE-02 of
+  `spec/gate.md`) fails the run with Vitest's own line. The summary is printed and the lcov
   report kept under `reports/test/coverage/`. There is no changed-line gate: a change's new lines are read in its
   review, and mutation (G8) is the stronger proof.
 - The browser specs are not measured. Vitest alone covered 99.7 % of `src/`'s lines on 2026-12-17 (MEASURED,
@@ -121,11 +109,12 @@ $0 budget, no self-hosted runners.
   - `static`: the secret scan (G2) over the change's commits, the no-npm-token `git grep` (no `secrets.`,
     `_authToken` or `NPM_TOKEN` under `.github/`, REL-06), actionlint and zizmor (pinned binaries, installed by checksum; zizmor reads the whole repository, `--strict-collection` failing a file it cannot read, and
     `.github/zizmor.yml` requires a hash pin for every action and a Dependabot cooldown of 7 days),
-    `pnpm run static`, then `check-repo.ts` with every step of `all` but `browser`. The steps'
-    reports (`reports/`) are uploaded as one artifact, also when the job fails.
-  - `browser`: real-browser component tests and journey tests, `check-repo.ts site <engine>`, one job for each of
-    Playwright's three projects `chromium`, `firefox` and `webkit` (a matrix, each job running to its end). The step
-    requires every spec in its engine and names the engine of each failure. On a pull request a second step reruns
+    `pnpm run static`, the package (`scripts/pack.sh`), the API reference's diff, `pnpm run deps`,
+    `pnpm site:build`, `pnpm test` and `pnpm run size`. The reports (`reports/`) are uploaded as one artifact, also when
+    the job fails.
+  - `browser`: real-browser component tests and journey tests, `pnpm exec playwright test --project <engine>` after
+    `pnpm run consumer` and `pnpm site:build`, one job for each of Playwright's three projects `chromium`, `firefox`
+    and `webkit` (a matrix, each job running to its end). On a pull request a second step reruns
     the spec files the pull request adds or changes in the job's engine, ten times or as often as 600 test runs
     allow, with retries off; over 300 tests it only warns, and a change to a helper, page or `src/lib` file selects
     no spec (owner 2026-12-13). The jobs run in Playwright's own image
@@ -133,18 +122,10 @@ $0 budget, no self-hosted runners.
     inside *(fetched, playwright-ci, playwright-docker)*. Its tag must equal the `@playwright/test` pin: Dependabot does
     not update an image under `container:`, so the `@playwright/test` pull request edits the tag and digest by hand,
     in each job that runs it (`browser`, `budget`).
-  - `branded`: `check-repo.ts site branded`, the browser specs in the stable Google Chrome that the `ubuntu-latest`
-    image installs, through Playwright's `chrome` channel (PRD-E1). Edge, the same engine, is not run on its own (owner,
-    2026-12-05: in 63 runs it caught nothing the other jobs missed). No container: the Playwright image has no Chrome
-    and its user 1001 cannot install it *(fetched, playwright-browsers, runner-images)*. The branded channel runs
-    Chrome's new headless mode, which differs from the headless shell the `chromium` project runs. The job writes the
-    version to its summary. The image updates it, so a failure only here on an unchanged commit is read against the
-    recorded version, not retried; it blocks merges like any finding until the spec or the component is fixed, and
-    making it non-blocking is the owner's decision.
-  - `webkit-macos`: `check-repo.ts site webkit` on a `macos-15` runner, the specs in Playwright's WebKit, the
+  - `webkit-macos`: the WebKit project on a `macos-15` runner, the specs in Playwright's WebKit, the
     closest run to Safari that Playwright offers *(fetched, playwright-browsers)*; Playwright cannot drive real Safari,
     so WebKit stands for it (PRD-E1, owner 2026-12-04). The job writes the macOS version to its summary.
-  - `budget`: `check-repo.ts site budget`, PRD-P2's time budgets (TIME-01 and TIME-02 of `spec/table.md`) and PRD-P4's
+  - `budget`: `pnpm run budget`, PRD-P2's time budgets (TIME-01 and TIME-02 of `spec/table.md`) and PRD-P4's
     (LOCAL-47 of `spec/local.md`, with LOCAL-48's figures at 100,000 rows, which have no budget), and PRD-P4's memory
     test (LOCAL-49 and LOCAL-50, which fail "could not check" when the heap readings do not settle or the heap figure
     lacks the arrays' storage): the specs
@@ -200,8 +181,8 @@ first one.
 **A matrix only where it proves something.**
 - Browser engines: method §2 requires Chromium, Firefox and WebKit for real-browser tests, a matrix of one job per
   engine; it proves nothing a single job would not, but runs the engines side by side, so a pull request waits for
-  the slowest engine rather than all three (#473). PRD-E1 adds the branded Chrome channel and WebKit on macOS, each a
-  job of its own (above).
+  the slowest engine rather than all three (#473). PRD-E1 adds WebKit on macOS, a job of its own (above); the branded
+  Chrome job was removed (owner, 2026-12-17).
 - Rust release targets: each prebuilt package (method §7) is built and tested on its own OS and architecture.
 - `@coding_doc/sveltedt`'s Svelte peer range: its lowest and highest allowed Svelte versions, because the range is a public
   promise *(inferred)*.
@@ -361,7 +342,7 @@ from the first workflow on.
 | S1 | Secret scanning and push protection | `PATCH /repos/<owner>/<repo>` `{"security_and_analysis": {"secret_scanning": {"status": "enabled"}, "secret_scanning_push_protection": {"status": "enabled"}}}` | `GET /repos/<owner>/<repo>`: `security_and_analysis.secret_scanning.status`, `.secret_scanning_push_protection.status` and `.dependabot_security_updates.status` all "enabled"; an absent object or key is *could not check* |
 | S2 | Private vulnerability reporting | `PUT /repos/<owner>/<repo>/private-vulnerability-reporting`, no body, 204 | `GET` same path: `enabled` true |
 | M1 | Merge commits only; issues on; wiki and projects off | `PATCH /repos/<owner>/<repo>` `{"allow_merge_commit": true, "allow_squash_merge": false, "allow_rebase_merge": false, "allow_auto_merge": false, "delete_branch_on_merge": true, "has_issues": true, "has_wiki": false, "has_projects": false}` | `GET /repos/<owner>/<repo>`: the same eight values |
-| P1 | Pages off | none while off; if on, `DELETE /repos/<owner>/<repo>/pages`, 204 | `GET /repos/<owner>/<repo>/pages`: 404 = off *(inferred: the page documents 404 only as "Resource not found")*; 200 = on (finding) |
+| P1 | Pages on, built by a workflow (the release's `deploy` job, REL-12) | `POST /repos/<owner>/<repo>/pages` `{"build_type": "workflow"}` | `GET /repos/<owner>/<repo>/pages`: 200 with `build_type` "workflow"; 404 = off (finding) |
 | F1 | Files on main | the first commit: `.github/workflows/ci.yml`, `dependency-review.yml`, `scorecard.yml`, `release.yml`; `.github/dependabot.yml`; `.github/CODEOWNERS`; `SECURITY.md` | `GET /repos/<owner>/<repo>/contents/<path>?ref=main`: 200 and `type` "file" for each *(not checked: the contents endpoint was not read)*; `GET /repos/<owner>/<repo>/codeowners/errors`: 200 with `errors` empty, counted only together with the contents check, because the docs do not say what a missing file returns |
 | C1 | CodeQL default setup | `PATCH /repos/<owner>/<repo>/code-scanning/default-setup` `{"state": "configured", "query_suite": "extended", "languages": ["javascript-typescript", "actions"]}`, adding "python" or "rust" where used | `GET` same path: `state` "configured", `query_suite` "extended", `languages` equal as a set to those sent. The documented `languages` values do not include `rust`: a Rust repo whose read-back lacks it is *could not check* |
 | R1 | Main ruleset | `POST /repos/<owner>/<repo>/rulesets` with the body below | `GET /repos/<owner>/<repo>/rulesets`: exactly one ruleset named "main"; `GET /repos/<owner>/<repo>/rulesets/<id>`: `enforcement` "active", `bypass_actors` empty, `conditions` and `rules` equal to the body, no `required_linear_history` rule |
