@@ -61,6 +61,9 @@ test.describe("POL-04", () => {
         await expect(
           page.getByRole("heading", { level: 1, name: "Local source memory" }),
         ).toBeVisible();
+      // The pager pages hold a pager and no table: its navigation
+      else if (file === "pager.html" || file === "pager-plain.html")
+        await expect(page.getByRole("navigation")).toBeVisible();
       // A documentation page holds no table either: the level-1 heading its title names
       else if (file.startsWith("gallery/docs/")) {
         // The title is the served file's own: it builds the heading's name, it is not the state asserted
@@ -73,14 +76,10 @@ test.describe("POL-04", () => {
           }),
         ).toBeVisible();
       }
-      // Any other page shows a table's region, an alert or (the pager page) a pager's nav
+      // Any other page shows a table's region or an alert
       else
         await expect(
-          page
-            .getByRole("region")
-            .or(page.getByRole("alert"))
-            .or(page.getByRole("navigation"))
-            .first(),
+          page.getByRole("region").or(page.getByRole("alert")).first(),
         ).toBeVisible();
       await expectNoPolicyBreak(page);
     });

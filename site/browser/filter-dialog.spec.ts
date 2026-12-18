@@ -315,12 +315,10 @@ test("FILT-60, a filter field keeps typed white space when filters echoes the tr
   await expect(field).toHaveValue(" beta ");
 });
 
-// Opens with "beta" applied, clicks into the field, types "x" and lets the pause pass: FILT-37's rows 4 to 6 start with
-// the one call "betax". The click comes first because in Firefox and WebKit typing into a field that holds text puts the
-// key at the start (measured: not even the End key moves it)
+// Opens with "beta" applied, types "x" and lets the pause pass: FILT-37's rows 4 to 6 start with the one call "betax"
+// (the dialog's own focus puts the caret at the end in all three engines: no click first)
 async function sentBetax(page: Page) {
   const opened = await openNameApplied(page);
-  await opened.field.click();
   await opened.field.pressSequentially("x");
   await opened.at(400);
   await opened.expectCalls([text("name", "betax")]);

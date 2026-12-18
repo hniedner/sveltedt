@@ -103,6 +103,7 @@ const FIRST: Intent[] = [
       expect(button(page, "Page 2")).toHaveAttribute("aria-current", "page"),
   },
   {
+    // Made by script: the keys of a closed select differ by engine
     name: "a page-size choice",
     control: (page) => page.getByRole("combobox", { name: "rows per page" }),
     act: (control) => control.selectOption("30"),
@@ -291,7 +292,7 @@ const LATER: Intent[] = [
     follows: (page) => expect(button(page, "Cancel")).toBeVisible(),
   },
   {
-    name: '"Try again" after a failure',
+    name: '"Try again" in the stopped state',
     address: "/full.html?status=stopped",
     control: (page) => button(page, "Try again"),
     act: key("Enter"),

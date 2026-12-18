@@ -13,6 +13,8 @@ import {
   eachLine,
   emitted,
   expectEmitted,
+  expectEmittedOnce,
+  settled as emittedAfterFrame,
   lineButton,
   more,
   openChooser,
@@ -49,17 +51,6 @@ async function expectShown(page: Page, labels: Label[]) {
         .nth(index + 1)
         .getByRole("cell"),
     ).toHaveText(labels.map((label) => cell[label][row] ?? ""));
-}
-
-// Nothing but `oncolumnstate` was called, once, with `next`; a later frame brings no second call
-async function expectEmittedOnce(page: Page, next: object) {
-  await expectEmitted(page, [next]);
-  const { onsort, onfilters, resets } = await calls(page);
-  expect({ onsort, onfilters, resets }).toEqual({
-    onsort: [],
-    onfilters: [],
-    resets: 0,
-  });
 }
 
 // @spec("COL-09")
@@ -685,7 +676,8 @@ test("COL-20, no control resets the column order: the move buttons are there, Re
   ).toHaveCount(1);
   await reset.click();
   await expect.poll(async () => (await calls(page)).resets).toBe(1);
-  await expectEmitted(page, []);
+  // The press is the application's Reset table: it counts one reset and the table emits nothing
+  await expect(readOnce(() => emittedAfterFrame(page))).resolves.toEqual([]);
   await expect(readOnce(() => calls(page))).resolves.toHaveProperty(
     "resets",
     1,

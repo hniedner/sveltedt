@@ -667,9 +667,9 @@ The table's caption, which names it.
 
 > `optional` **cellBorders?**: `boolean` \| `null`
 
-A border in `--sdt-border` between the columns of the header and body cells, so that with the row dividers and
-the header's rule each side two cells share has one; default false. Null or undefined is the default; any value
-but a boolean shows the invalid-input alert.
+A border in `--sdt-border` between the columns of the header, body and footer cells, so that with the row dividers
+and the header's rule each side two cells share has one; default false. Null or undefined is the default; any
+value but a boolean shows the invalid-input alert.
 
 ##### cellClass?
 
@@ -784,7 +784,8 @@ The row's id: a string or a finite number, unique among the rows; 1 and "1" are 
 
 > `optional` **heading?**: `Snippet`\<\[\]\>
 
-Rendered first, above the search field and the toolbar: the application's heading for the table.
+Rendered first after the "Skip past table" link, above the search field and the toolbar: the application's heading
+for the table.
 
 ##### hover?
 

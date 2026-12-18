@@ -32,8 +32,9 @@ export const settled = async (page: Page) => {
   return emitted(page);
 };
 // The row's last step emitted `next` and nothing more: a call is waited for, then the calls are read once a frame
-// later, so a late or second call would be there too (a poll would pass at its first matching read). Its callers read
-// once through exempt.ts's one-read helper: use it only where no further call may come
+// later, so a late or second call would be there too (a poll would pass at its first matching read). "Emits once"
+// also means that no other callback is called (Conventions), so `onsort`, `onfilters` and the resets are read in the
+// same read. Its callers read once through exempt.ts's one-read helper: use it only where no further call may come
 export async function expectEmitted(
   page: Page,
   next: readonly object[],
@@ -42,10 +43,28 @@ export async function expectEmitted(
   if (next.length > 0)
     await expect.poll(() => emitted(page), message).toEqual(next);
   await expect(
-    readOnce(() => settled(page)),
+    readOnce(async () => {
+      await settled(page);
+      const { oncolumnstate, onsort, onfilters, resets } = await calls(page);
+      // A page that records no `onsort` or `onfilters` calls none
+      return {
+        oncolumnstate,
+        onsort: onsort ?? [],
+        onfilters: onfilters ?? [],
+        resets: resets ?? 0,
+      };
+    }),
     message,
-  ).resolves.toEqual(next);
+  ).resolves.toEqual({
+    oncolumnstate: next,
+    onsort: [],
+    onfilters: [],
+    resets: 0,
+  });
 }
+// One call, with `next`, and no other callback
+export const expectEmittedOnce = (page: Page, next: object) =>
+  expectEmitted(page, [next]);
 
 // Sets props of the table, as the application's new state does
 export const set = (page: Page, props: object) =>

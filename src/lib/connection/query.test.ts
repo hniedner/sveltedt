@@ -480,6 +480,20 @@ describe("CONN-51", () => {
     expect(probe.send).toHaveBeenCalledTimes(1);
     expect(probe.onerror).not.toHaveBeenCalled();
   });
+  // Only a query that breaks its type is stopped then: no column id is checked, as nothing is sent
+  it("holds a query written after unmount whose sort names a column no entry serves", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.unmount();
+    const written = {
+      sort: [{ id: "zzz", direction: "asc" as const }],
+      limit: 10,
+    };
+    probe.connection.query = written;
+    expect(probe.connection.query).toEqual(full(written));
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
 });
 
 // @spec("CONN-52")

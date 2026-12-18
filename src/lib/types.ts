@@ -505,7 +505,10 @@ export interface DataTableProps<Row> {
    * 255.
    */
   maxLength?: number;
-  /** Rendered first, above the search field and the toolbar: the application's heading for the table. */
+  /**
+   * Rendered first after the "Skip past table" link, above the search field and the toolbar: the application's heading
+   * for the table.
+   */
   heading?: Snippet;
   /** Rendered after `heading`: the application's own actions. */
   actions?: Snippet;
@@ -542,9 +545,9 @@ export interface DataTableProps<Row> {
    */
   hover?: boolean | null;
   /**
-   * A border in `--sdt-border` between the columns of the header and body cells, so that with the row dividers and
-   * the header's rule each side two cells share has one; default false. Null or undefined is the default; any value
-   * but a boolean shows the invalid-input alert.
+   * A border in `--sdt-border` between the columns of the header, body and footer cells, so that with the row dividers
+   * and the header's rule each side two cells share has one; default false. Null or undefined is the default; any
+   * value but a boolean shows the invalid-input alert.
    */
   cellBorders?: boolean | null;
   /**

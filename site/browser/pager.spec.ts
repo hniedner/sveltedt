@@ -19,6 +19,7 @@ import {
   tabKey,
   visibleNow,
 } from "./reads.ts";
+import { pressTab } from "./tab-walk.ts";
 
 type PagerWindow = Window & {
   __pages: number[];
@@ -357,7 +358,7 @@ async function tabTo(
 ): Promise<void> {
   for (let i = 0; i < 12; i++) {
     if (await target.evaluate((el) => el === document.activeElement)) break;
-    await page.keyboard.press(tabKey(browserName));
+    await pressTab(page, tabKey(browserName), "the pager's control");
   }
   await expect(target).toBeFocused();
 }
