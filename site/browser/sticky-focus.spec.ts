@@ -30,7 +30,7 @@ import {
   startWalk,
   walk,
 } from "./focus-walk.ts";
-import { tabKey, type TableWindow } from "./reads.ts";
+import { shiftTabKey, tabKey, type TableWindow } from "./reads.ts";
 
 // "A key press, then focused": Shift, the control focused by script (it then matches `:focus-visible`), two frames.
 // `preventScroll` keeps the browser's own focus scroll out, so only the component's scroll moves the control
@@ -235,6 +235,78 @@ test.describe("STK-08, a control that receives keyboard focus is not left hidden
       await walk(page, browserName, SHORT_WALK, { block: false });
     });
   });
+
+  // PRD section 4.3, 2.4.11: "the Cancel button, when Tab reaches it, is not hidden by the sticky header or the app bar
+  // in any of the three views". A refetch that runs on (?busy) shows Cancel beside the still-loading text from 6
+  // seconds on, by the page's paused clock. Focus goes to the control after Cancel, and the window is scrolled so that
+  // Cancel's top lies 10 px below the viewport's top, wholly under the 48 px bar: the browser sees it in view and does
+  // not scroll for it, so only the component's scroll can bring it clear. Shift+Tab reaches Cancel; two frames after,
+  // it lies below the bar's end and, while the header sticks, clear of the header row. (Scrolled out of view, Cancel
+  // is brought in by the browser's own focus scroll, which leaves it clear of the bar without the component, and Tab
+  // forward reaches it from the skip link, whose focus brings the page to its start: neither could fail)
+  for (const [view, use] of [
+    ["1280 by 800", { viewport: VIEW }],
+    ["the zoom view", ZOOM],
+    ["the 320 view", NARROW],
+  ] as const)
+    test.describe(view, () => {
+      test.use(use);
+      test("Shift+Tab onto Cancel beside the still-loading text, the page scrolled down: it is not under the bar or the stuck header", async ({
+        page,
+        browserName,
+      }) => {
+        await page.clock.install();
+        await start(page, `${BAR}&busy`);
+        await page.clock.runFor(6000);
+        const cancel = page.getByRole("button", {
+          name: "Cancel",
+          exact: true,
+        });
+        await expect(cancel).toBeVisible();
+        await page.clock.resume();
+        await cancel.focus();
+        await page.keyboard.press(tabKey(browserName));
+        await expect(cancel).not.toBeFocused();
+        const top = await cancel.evaluate(
+          (button) => button.getBoundingClientRect().top + scrollY,
+        );
+        await scrollWindow(page, 0, Math.round(top) - 10);
+        const under = await cancel.evaluate((button) => {
+          const box = button.getBoundingClientRect();
+          const bar = document.querySelector(".bar")?.getBoundingClientRect();
+          return !!bar && box.top >= 0 && box.bottom <= bar.bottom;
+        });
+        expect(
+          under,
+          "could not check: Cancel is not wholly under the bar",
+        ).toBe(true);
+        await page.keyboard.press(shiftTabKey(browserName));
+        await expect(cancel).toBeFocused();
+        await frames(page);
+        const clear = await cancel.evaluate((button) => {
+          const box = button.getBoundingClientRect();
+          const bar = document.querySelector(".bar")?.getBoundingClientRect();
+          const head = document.querySelector("thead");
+          const row = head?.getBoundingClientRect();
+          const stuck = !!head && getComputedStyle(head).position === "sticky";
+          const under =
+            stuck &&
+            !!row &&
+            box.bottom > row.top + 1 &&
+            box.top < row.bottom - 1;
+          return {
+            inView: box.top >= 0 && box.bottom <= innerHeight,
+            belowBar: !bar || box.top >= bar.bottom - 1,
+            clearOfHeader: !under,
+          };
+        });
+        expect(clear).toEqual({
+          inView: true,
+          belowBar: true,
+          clearOfHeader: true,
+        });
+      });
+    });
 
   test.describe("what the component leaves alone", () => {
     test.use({ viewport: VIEW });
