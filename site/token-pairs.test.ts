@@ -277,13 +277,14 @@ function blankPaints(text: string): string[] {
   const start = lines.findIndex((l) => l.trimEnd() === "## Tokens");
   if (start < 0) return ["could not check: no heading ## Tokens"];
   const end = lines.findIndex((l, i) => i > start && l.startsWith("#"));
-  return lines
+  // A pipe inside a cell's backticks would split it: no row of the guide has one
+  const rows = lines
     .slice(start + 1, end < 0 ? undefined : end)
     .filter((l) => l.startsWith("|"))
     .slice(2)
-    .map((l) => l.split("|").map((cell) => cell.trim().replace(/`/g, "")))
-    .filter((cells) => !cells[2])
-    .map((cells) => cells[1]);
+    .map((l) => l.split("|").map((cell) => cell.trim().replace(/`/g, "")));
+  if (!rows.length) return ["could not check: no rows under ## Tokens"];
+  return rows.filter((cells) => !cells[2]).map((cells) => cells[1]);
 }
 
 // A guide whose token table has a row with a blank Paints cell, for the check's red
@@ -306,6 +307,13 @@ describe("THEME-47", () => {
 
   it("names a planted row with a blank Paints cell", () => {
     expect(blankPaints(PLANTED)).toEqual(["--sdt-border"]);
+  });
+
+  // A table whose rows moved away from the heading reads no row: could not check, not a pass
+  it("cannot check a heading with no table under it", () => {
+    expect(
+      blankPaints("## Tokens\n\n### Moved\n\n| Token | Paints |\n"),
+    ).toEqual(["could not check: no rows under ## Tokens"]);
   });
 });
 

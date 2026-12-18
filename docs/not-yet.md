@@ -15,9 +15,9 @@ Planned, in this order:
   driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's summary names the reader runs
   and their versions; they are copied by hand, and the check holds their shape, not that they are the run's ([#760]).
 - **The recorded exchange with spring-data-jpa-datatables** (PRD-W11; [#252]): the connection helper's tests replay
-  the recorded exchanges of three of the four DataTables backends, the `ssp.class.php` helper,
-  yajra/laravel-datatables-oracle and django-rest-framework-datatables; the fourth, spring-data-jpa-datatables, is not
-  recorded yet.
+  the recorded exchanges of three of the four DataTables backends: `yajra/laravel-datatables-oracle`, the
+  `ssp.class.php` helper and django-rest-framework-datatables. The fourth, spring-data-jpa-datatables, is not recorded
+  yet.
 - **The server guide's section for projects leaving DataTables** (PRD-D6, in part; [#645]): what each DataTables
   backend sends and expects through the connection helper. The [guide for your own server](guides/own-server.md) is
   written, and the server guide states [the requests the helper sends and the answers it
