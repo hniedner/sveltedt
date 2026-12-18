@@ -23,7 +23,8 @@ were fetched the same day; each is marked.
 PRD 5.1 first chose `scroll-margin` on the component's focusable elements. Measured: on Tab, all three engines honour
 its block-start side, but Chromium and WebKit ignore its inline-start side (Firefox honours it); `scrollIntoView` with
 `nearest` honours both. A remedy was needed for the inline axis anyway, and a rule that sets `scroll-margin` on what the
-application renders in a cell would style its elements. So one remedy serves both axes, and no `scroll-margin` is set.
+application renders in a cell would style its elements. So one remedy serves both axes, and no `scroll-margin` is set on
+what the focus scroll moves to; the region alone has one, 3 px, for its own focus ring (THEME-71, added later).
 
 ## The remedy
 

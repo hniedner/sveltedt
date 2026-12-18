@@ -81,6 +81,9 @@ decision (see Region order).
   other rule between the table and `src/lib/connection/`, so none is written.
 - **Reopens when:** a part passes about 150 lines (`HeaderCell` 76, `Toolbar` 61 at b20d582), or a feature fits none of
   (1) to (3).
+- **2026-12-18:** the size trigger has fired: `ColumnChooser` holds 423 lines, `HeaderCell` 215 and `ColumnFilter` 167.
+  None was split; this note records the sizes, not a decision. Added since b20d582: the parts `ColumnChooser` and
+  `EntryGrip`, and `Popover` (`parts/popover.svelte.ts`), shared by the chooser and the filter dialogs.
 
 ## State
 
@@ -117,10 +120,10 @@ decision (see Region order).
     effect calls untracked just before it hides the indicator and the still-loading text. Both stay closed over inside
     the effect: no field holds them, and `TableView` holds none of the consumer's callbacks
     (`src/lib/view.svelte.ts:15-28`; `src/lib/DataTable.svelte:106-109`). Amended 2026-12-08 (#616): `TableView` is
-    built with `pending` and `region` only. The call answered Svelte 5.57.1 removing a block that reads `still`
-    before any pre-effect ran; Cancel's block now reads the hand-over copy, which only the hand-off writes, so no
-    effect order removes it first (MEASURED on 5.57.1 in the simulated DOM: main without the call fails five rows of
-    `src/lib/slow-load.test.ts`, the branch without it passes them).
+    built with `pending`, `region` and `flow` (whether the header may stick, STK-09). The call answered Svelte 5.57.1
+    removing a block that reads `still` before any pre-effect ran; Cancel's block now reads the hand-over copy, which
+    only the hand-off writes, so no effect order removes it first (MEASURED on 5.57.1 in the simulated DOM: main
+    without the call fails five rows of `src/lib/slow-load.test.ts`, the branch without it passes them).
   - **Lifetime:** built once while the root's script initialises (`src/lib/view.svelte.ts:12-14`,
     `src/lib/DataTable.svelte:104-109`). A new instance per mount gives "resets on remount" and shares nothing between
     server requests; effects "only run in the browser, not during server-side rendering" (FETCHED,
@@ -155,6 +158,10 @@ decision (see Region order).
     `bind:this` sets for the focus hand-off (`src/lib/DataTable.svelte:118-120`).
   - No two-way binding between parts (PRD-G2 (b)). Measured offsets reach the DOM through CSSOM, never a `style`
     attribute (`docs/PRD.md:1429`, `docs/PRD.md:1614-1615`); that this runs in an effect is INFERRED.
+- **2026-12-18:** PRD-B2's later items live outside `TableView`, each in a class of its own built per table: the column
+  drag in `ColumnDrag`, the sticky header's measures in `StickyHeader` and `StickyCells`, the rows drawn so far in
+  `DrawnRows`, the live count in `LiveCount` and a dialog's open state in `Popover`; the last column-move announcement
+  (`moved`) and a resize under way (`resizing`) are `$state` of `DataTable.svelte` itself.
 - **Reopens when:** a third level of nesting needs `TableView`.
 
 ## Region order and what an adopter can change
@@ -198,9 +205,8 @@ decision (see Region order).
     it to another element, a breaking change (`docs/PRD.md:1249`), and THEME-09 gives the reason, "an application's
     selectors rely on where they sit" (`spec/table.md:1415-1416`). This record reads #191's ruling, that a change moving
     an element which carries a public class is breaking, inside that text.
-  - **THEME-48:** it calls four more classes (`sdt-region`, `sdt-caption`, `sdt-sr-only`, `sdt-empty`) public interface
-    (`spec/table.md:1420-1427`), against PRD-K3's "Every other `sdt-*` class is internal" (`docs/PRD.md:1255`); this
-    record follows PRD-K3's seven (`docs/PRD.md:1250-1252`), and #237 settles the conflict.
+  - **THEME-48:** names the four classes `sdt-region`, `sdt-caption`, `sdt-sr-only` and `sdt-empty` internal, as
+    PRD-K3 does (settled by #237).
 - **Compared with the practice** (FETCHED 2026-11-24): DataTables lets the page place its built-in features by slot name
   (https://datatables.net/reference/option/layout: "The layout option provides the ability to control the items that
   surround and control the DataTable.") and deprecates `dom` (https://datatables.net/reference/option/dom: "As of v2.0

@@ -49,6 +49,8 @@ https://api.securityscorecards.dev/projects/github.com/benmccann/esm-env` prints
     truth beside the one Svelte already uses.
   - **Exit cost:** one import in each of two modules (`DEV` read where the console line is written, `faults.ts`, and
     where the table's line gains its place, `validate.ts`); replacing it touches those modules and SUP-04's check.
+    Since then `DataTable.svelte` (`DEV`) and `drawn-rows.svelte.ts` (`BROWSER`) import it too (2026-12-18: four
+    modules).
 - **How the practice divides** (fetched): Svelte's own warnings write the full text under `DEV` and a link that
   holds the code otherwise (installed `svelte/src/internal/client/warnings.js`); AG Grid's console line is "warning #id" or
   "error #id" with a link, the full message only with its validation module registered (github.com/ag-grid/ag-grid,
@@ -57,7 +59,8 @@ https://api.securityscorecards.dev/projects/github.com/benmccann/esm-env` prints
 - **Decision:** `esm-env`, as the one runtime dependency, at the range Svelte declares (SUP-04). The owner chose it on
   2026-11-19 for development-only output; this is its first use, for RND-17.
 - **Dependabot:** `esm-env` is a runtime dependency, so Dependabot may propose a new range for it. That pull request
-  fails the `lockfile` step on purpose: SUP-04 requires the range the installed Svelte declares. It arrives inside the
+  fails the dependency check on purpose (the `lockfile` step then; `pnpm run deps`, `scripts/deps.jq`, since
+  2026-12-17): SUP-04 requires the range the installed Svelte declares. It arrives inside the
   `npm-minor-and-patch` group (a security update inside `npm-security`), so the whole pull request stays red until a
   maintainer acts by hand: sets the range in `package.json` to the one Svelte's own manifest declares, usually together
   with a Svelte bump, or takes the `esm-env` change out of the pull request. No `ignore` entry is added, because it

@@ -81,7 +81,10 @@ function items(section: string): string[] {
   return found;
 }
 
-/** A finding for each name of `entries` not given exactly once in `given`, and for each given name that is no entry. */
+/**
+ * A finding for each name listed more than once in `entries`, for each not given exactly once in `given`, and for each
+ * given name that is no entry.
+ */
 function compare(
   label: string,
   entries: readonly string[],
@@ -93,7 +96,11 @@ function compare(
   for (const name of given) count.set(name, (count.get(name) ?? 0) + 1);
   const known = new Set(entries);
   const findings: string[] = [];
-  for (const name of entries) {
+  const listed = new Map<string, number>();
+  for (const name of entries) listed.set(name, (listed.get(name) ?? 0) + 1);
+  for (const [name, n] of listed)
+    if (n > 1) findings.push(`${label}: ${quote(name)} is listed ${n} times`);
+  for (const name of known) {
     const n = count.get(name) ?? 0;
     if (n === 0)
       findings.push(
@@ -105,6 +112,21 @@ function compare(
   for (const name of count.keys())
     if (!known.has(name)) findings.push(`${label}: ${quote(name)} ${unknown}`);
   return findings;
+}
+
+/**
+ * The departure ids of the departure list: a row's first cell of DEP- and two or more digits. A first cell that starts
+ * with DEP- and is no such id is a finding (DOC-08), so a typed id is not passed over in silence.
+ */
+function departuresOf(text: string, findings: string[]): string[] {
+  const departures: string[] = [];
+  for (const cell of firstCells(text))
+    if (/^DEP-\d{2,}$/.test(cell)) departures.push(cell);
+    else if (cell.startsWith("DEP-"))
+      findings.push(
+        `DOC-08: Departures: the row "${cell}" has no departure id (DEP- and two or more digits)`,
+      );
+  return departures;
 }
 
 /** The entries of a kind's snapshot section; a finding (DOC-09) for each of its list items that is no entry. */
@@ -215,9 +237,7 @@ export function migration(input: MigrationInput): string[] {
     findings.push(
       `DOC-07: docs/not-yet.md: names no PRD-D8 while ${listed} entries are not answered yet`,
     );
-  const departures = firstCells(input.departures).filter((cell) =>
-    /^DEP-\d{2}$/.test(cell),
-  );
+  const departures = departuresOf(input.departures, findings);
   findings.push(
     ...compare(
       "DOC-08: Departures",

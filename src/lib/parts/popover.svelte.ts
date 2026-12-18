@@ -47,7 +47,8 @@ export class Popover {
 
   // Escape in the open dialog, or on its button, closes it and gives focus back to the button (FILT-07, COL-27); the
   // key goes no further, so an application's Escape listener on `document`, `window` or an element around the table
-  // never acts on a press that only closed the dialog (FILT-36, COL-28; the listeners: `listen` below). While the
+  // never acts on a press that only closed the dialog (FILT-36, COL-28; the listeners: `listen` below). Stated limit:
+  // a listener in the capture phase hears the key before the table's own and cannot be stopped from it. While the
   // dialog is closed the key is left to the page, and so is an Escape that cancels text an input method is composing
   // (WebKit sends that keydown after the composition ended, with keyCode 229 its only mark). The window stays where it
   // is, also where the button lies outside it (A11Y-38)

@@ -52,8 +52,8 @@ const copyFilters = <T>(filters: T): T =>
     : filters) as T;
 
 /**
- * `query` with each default applied, field by field: a field given as `undefined` takes its default too. The sort
- * list and the filters record are copies (CONN-57, LOCAL-62).
+ * `query` with each default applied, field by field: a field given as `undefined` or `null` takes its default too.
+ * The sort list and the filters record are copies (CONN-57, LOCAL-62).
  */
 export const hold = (query: DataTableQuery): HeldQuery => ({
   sort: copySort(query.sort ?? []),
