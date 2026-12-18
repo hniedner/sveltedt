@@ -137,9 +137,10 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   Enter on a field of a dialog, other than one that ends an input method's composition, never submits a `<form>`
   the table sits in.
   Escape in the open dialog, or on its button, closes it, returns focus to the button and goes no further: an
-  application's own Escape listener on the page never sees it. Tab out of the dialog, or a press outside it, closes it
-  (the press still acts on what it hits); a press on its button closes it and keeps focus there; Shift+Tab back to its
-  button keeps it open. Focus that goes to no element keeps the dialog open: a switch to another window, and a Tab
+  application's own Escape listener on the page never sees it (a listener in the capture phase, or one added natively
+  on an ancestor inside the application's root, hears it first). Tab out of the dialog, or a press outside it, closes
+  it (the press still acts on what it hits); a press on its button closes it and keeps focus there; Shift+Tab back to
+  its button keeps it open. Focus that goes to no element keeps the dialog open: a switch to another window, and a Tab
   that leaves the page (from the last control, or in Safari, whose Tab skips buttons by default). The dialog is a
   popover, so the region never clips it (all proved in Chromium, Firefox and WebKit on the filter dialog page). An
   Escape that cancels an input method's composition is left alone: the dialog stays open and the key reaches the page

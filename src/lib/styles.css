@@ -592,8 +592,8 @@
 }
 
 /* The sort mark: DataTables' two stacked triangles (PRD-T17), drawn by the borders of its ::before (up) and ::after
-   (down), which forced colours keep. Muted in the controls' border colour, which keeps 3:1 against the header (section
-   4.3); the rank, the mark's text, between them */
+   (down), which forced colours keep. Muted in `--sdt-control-muted` (else the controls' border colour), which keeps 3:1
+   against the header (section 4.3); the rank, the mark's text, between them */
 /* @spec("SORT-29") */
 .sdt-order {
   display: inline-flex;
