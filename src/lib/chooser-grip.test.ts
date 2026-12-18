@@ -63,7 +63,7 @@ async function mount(sticky: readonly string[] = []) {
     places.set(`${String(x)},${String(y)}`, elements);
   const over = (id: string, x = 5, y = 5) =>
     listed([entry(id), dialog, host], x, y);
-  return { root, host, dialog, entry, over, listed, oncolumnstate };
+  return { host, dialog, entry, over, listed, oncolumnstate };
 }
 
 // A grip with the capture of a browser

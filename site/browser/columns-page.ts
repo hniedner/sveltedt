@@ -25,7 +25,7 @@ export const calls = (page: Page) =>
   });
 export const emitted = async (page: Page) => (await calls(page)).oncolumnstate;
 // The calls after the page's next frame, so a second call the same press caused would be there too
-export const settled = async (page: Page) => {
+export const emittedAfterFrame = async (page: Page) => {
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(resolve)),
   );
@@ -44,7 +44,7 @@ export async function expectEmitted(
     await expect.poll(() => emitted(page), message).toEqual(next);
   await expect(
     readOnce(async () => {
-      await settled(page);
+      await emittedAfterFrame(page);
       const { oncolumnstate, onsort, onfilters, resets } = await calls(page);
       // A page that records no `onsort` or `onfilters` calls none
       return {
@@ -168,6 +168,15 @@ export async function eachLine(
 // because the cell's controls (the sort button, "Filter Name") follow it
 export const headerOf = (page: Page, label: string) =>
   page.getByRole("columnheader", { name: new RegExp(`^${label}`) });
+// The same, for a label that another label starts with (on `?many`, "Extra 1" and "Extra 10"): no digit follows it
+export const exactHeaderOf = (page: Page, label: string) =>
+  page.getByRole("columnheader", { name: new RegExp(`^${label}(?!\\d)`) });
+// A column's separator: the width control of its header cell, named by its label
+export const separator = (page: Page, label: string) =>
+  page.getByRole("separator", { name: `${label} width`, exact: true });
+// The table's announcement region (A11Y-14), not the chooser's own status element
+export const announcements = (page: Page) =>
+  page.locator('[role="status"]:not([popover] *)');
 // A column's grip: the element `[data-sdt-grip]` within its header cell (Conventions, COL-13). It is hidden from
 // assistive technology, so it has no role or name to find it by
 export const gripOf = (page: Page, label: string) =>

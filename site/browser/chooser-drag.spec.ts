@@ -18,20 +18,19 @@ import {
   expectEmitted,
   expectEmittedOnce,
   set,
+  announcements as status,
 } from "./columns-page.ts";
 import { computed, contrast, EDGE, headerBackground } from "./colours.ts";
 import { readOnce } from "./exempt.ts";
 import {
   canHover,
   hoverSettled,
-  settled as frames,
+  settled,
   tabKey,
   watchAdditions,
 } from "./reads.ts";
 
 const LABELS = ["Name", "Code", "Date"] as const;
-// The status region of A11Y-14: outside the dialogs, which hold their own
-const status = (page: Page) => page.locator('[role="status"]:not([popover] *)');
 // A point below the chooser, over the page: the dialog opens under "Columns" and is shorter than the viewport
 const below = async (page: Page) => {
   const found = await chooser(page).boundingBox();
@@ -458,7 +457,7 @@ test.describe("COL-50, a drag of an entry's grip released over another entry emi
     await drag.moveTo(await centreOf(entryOf(page, "Name")));
     await drag.release();
     // The full page logs each callback by name (FullPage.svelte); a frame later, so a late call would be there
-    await frames(page);
+    await settled(page);
     await expect(
       readOnce(() =>
         page.evaluate(() =>
@@ -676,7 +675,7 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     const shown = [await shot(end), await shot(start)];
     await date.evaluate((el) => el.classList.remove("sdt-drop-end"));
     await expect.poll(async () => shown[0].equals(await shot(end))).toBe(false);
-    await frames(page);
+    await settled(page);
     await expect(
       readOnce(async () => shown[1].equals(await shot(start))),
     ).resolves.toBe(true);
@@ -771,7 +770,7 @@ test.describe("COL-53, a drop is announced once as a move, and focus is on the d
       await drag.moveTo(await centreOf(entryOf(page, row.to)));
       await drag.release();
       await expect(region).toContainText(row.words);
-      await frames(page);
+      await settled(page);
       await expect(readOnce(() => seen.added())).resolves.toBe(1);
       await expect(
         chooser(page).getByRole("checkbox").nth(row.at),

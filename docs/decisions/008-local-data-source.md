@@ -3,7 +3,7 @@
 Library-first evaluation (method section 8) for PRD-B21, issues #133 and #374. The evaluation was made on 2026-11-17
 and read twice by an adversary; the libraries and the practice of leading grids were checked again on 2026-12-03.
 Facts were measured in a Node probe (MEASURED), read in a package's published source or docs page (READ), or reasoned
-(INFERRED). PRD-B21's text names this record `002-local-data-source.md`; 002 was taken by then, so it is 008.
+(INFERRED).
 
 - **Need:** PRD-B21 and the statements of `spec/local.md`: multi-column sort (PRD-B4), the text and the categorical
   filter (PRD-B6, PRD-B7), the global search (PRD-B25), offset and limit, refusals without row values (PRD-S4);
