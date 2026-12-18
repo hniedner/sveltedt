@@ -1,5 +1,21 @@
 # @coding_doc/sveltedt
 
+## 0.20.0
+
+A minor release with one accessibility change. A filter button no longer carries `aria-expanded`; its `popovertarget`
+and the dialog it opens give the state. NVDA with Firefox now says "collapsed" for the button once its dialog is closed,
+where it said "expanded", as it already did with Chrome and Edge (in Firefox it may still say "expanded", rarely:
+Firefox can report the focus before the state change, a Firefox bug). An open dialog's button keeps its marked border,
+so nothing changes on screen. A rule of yours that selects `[aria-expanded="true"]` on the filter button should select
+`:has(+ [popover]:popover-open)` instead, which is why this is a minor release.
+
+### Minor Changes
+
+- d6b18a5: A filter button no longer carries `aria-expanded`: its `popovertarget` and its dialog give the open or closed state,
+  which Firefox with NVDA then reads as "collapsed" once the dialog is closed, where it read "expanded". An application
+  that styles `[aria-expanded="true"]` on the filter button selects `:has(+ [popover]:popover-open)` instead. The look
+  is unchanged.
+
 ## 0.19.0
 
 A minor release with two new public classes and one keyboard change. `sdt-control` (the cells of the selection column

@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.19.0",
+  version: "0.20.0",
   features: [
     {
-      name: "sdt-control and sdt-box are public classes",
+      name: "A filter button gives its state through its dialog",
       sentence:
-        "sdt-control and sdt-box join the public classes, nine in all, so a rule of yours can size the selection and details columns or style the selection box: on the selection page, the cells of the selection column and the details column carry sdt-control, and the label around each selection box carries sdt-box, as the browser's element inspector shows.",
+        "A filter button no longer carries aria-expanded: its popovertarget and the dialog it opens give the open or closed state, so a screen reader hears it collapsed once the dialog is closed; on the filter page, open a column's filter dialog and its button keeps its marked border while the dialog is open, as before.",
       views: [
         {
-          label: "The selection page",
-          href: "/select.html",
-          shows: "Go Beta",
+          label: "The filter page",
+          href: "/filters.html",
+          shows: "Filters",
         },
       ],
     },
