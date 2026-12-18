@@ -1291,7 +1291,7 @@ test("GATE-14: pressDisabled, waitForLateEffect and readOnce are used only by th
     "site/browser/sticky-columns.spec.ts:4",
     "site/browser/sticky-focus.spec.ts:12",
     "site/browser/sticky.spec.ts:2",
-    "site/browser/table.spec.ts:4",
+    "site/browser/table.spec.ts:3",
     "site/browser/variants.spec.ts:7",
     "site/browser/views-a11y.spec.ts:3",
   ]);

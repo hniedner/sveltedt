@@ -188,9 +188,14 @@ test.describe("A11Y-12, the region is in the Tab order exactly while its content
   // rounded integers and must stay equal for a table that fits (#1702). The zoom is emulated with the device pixel
   // ratio, not the browser's own page zoom
   for (const zoom of [1.25, 1.75])
-    for (const [rows, padding, line] of [
-      ["padding 0.4375rem", "0.4375rem", ""],
-      ["padding 0.53125rem and line height 1.37", "0.53125rem", "1.37"],
+    for (const [rows, padding, line, used] of [
+      ["padding 0.4375rem", "0.4375rem", "", "7px"],
+      [
+        "padding 0.53125rem and line height 1.37",
+        "0.53125rem",
+        "1.37",
+        "8.5px",
+      ],
     ])
       test.describe(`zoom ${String(zoom * 100)} %`, () => {
         test.use({ deviceScaleFactor: zoom });
@@ -213,6 +218,11 @@ test.describe("A11Y-12, the region is in the Tab order exactly while its content
             { padding, line },
           );
           await expectOverflow(page, false);
+          // The token reached the cells: without it these rows would repeat the ones above
+          await expect(
+            page.locator("tbody td").first(),
+            "could not check: the cell padding token did not apply",
+          ).toHaveCSS("padding-top", used);
           await expectNoStop(page, browserName);
         });
       });
@@ -229,10 +239,9 @@ test.describe("A11Y-12, the region is in the Tab order exactly while its content
     });
     await expectStop(page, browserName);
     const top = () => region(page).evaluate((element) => element.scrollTop);
-    await expect(
-      readOnce(top),
-      "could not check: it starts at the top",
-    ).resolves.toBe(0);
+    await expect
+      .poll(top, { message: "could not check: it starts at the top" })
+      .toBe(0);
     // WebKit drops a press that follows another at once (see pressUntil below): the poll repeats the press
     await expect
       .poll(async () => {
