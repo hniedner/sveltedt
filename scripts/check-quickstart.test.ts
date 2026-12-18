@@ -1,9 +1,9 @@
 // DOC-01 and DOC-03 to DOC-06 of spec/package.md: the real documents and files pass, and each canary row gives its finding.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { HERE, trackedFiles } from "./gate-step.ts";
 import {
   DOC_01,
   DOC_03,
@@ -15,7 +15,7 @@ import {
   sameFiles,
 } from "./check-quickstart.ts";
 
-const ROOT = join(HERE, "..");
+const ROOT = join(import.meta.dirname, "..");
 const readRepo = (file: string): string =>
   readFileSync(join(ROOT, file), "utf8");
 
@@ -48,8 +48,9 @@ test("DOC-01: the required blocks are the README's quick start, one page of each
 
 /** The README and every Markdown page under docs/ among the tracked files: the documents that may hold a marker. */
 const scanned = (): string[] => {
-  const files = trackedFiles(ROOT);
-  assert.ok(Array.isArray(files), "git ls-files failed");
+  const files = execFileSync("git", ["-C", ROOT, "ls-files", "-z"], {
+    encoding: "utf8",
+  }).split("\0");
   return files.filter(
     (f) => f === "README.md" || (f.startsWith("docs/") && f.endsWith(".md")),
   );

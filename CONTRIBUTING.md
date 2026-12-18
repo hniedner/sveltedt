@@ -13,77 +13,62 @@ runs a pull request with a read-only token and no secrets. Read such a branch wi
 `git -c core.hooksPath=/dev/null` in front of the checkout, merge or pull command: with the setting in place, git
 runs any hook the branch puts in `.githooks/`.
 
-One command runs every check, in order, stopping at the first finding or could-not-check:
+One command runs every check, in order, stopping at the first failure:
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm gate
 ```
 
-It needs Node (the major version in `.node-version`), pnpm (the version in `package.json`'s `packageManager`), the
-browsers of the pinned Playwright (`pnpm exec playwright install`; on Linux with `--with-deps`) and 127.0.0.1:4173
+It needs Node (the major version in `.node-version`), pnpm (the version in `package.json`'s `packageManager`), `jq`,
+the browsers of the pinned Playwright (`pnpm exec playwright install`; on Linux with `--with-deps`) and 127.0.0.1:4173
 to 4179 free (stop `pnpm site:serve` first; 4174 to 4179 are the consumer project's servers). `pnpm run consumer`
-installs the consumer apps' packages from the npm registry or a warm pnpm store. The
-checks read tracked files: a new file counts once it is added with `git add`.
+installs the consumer apps' packages from the npm registry or a warm pnpm store.
 
-`pnpm gate` runs three parts, in this order:
+`pnpm gate` is `pnpm gate:push` followed by `pnpm run test:browser`. Each is a script in `package.json`:
 
-- `pnpm run static`: Prettier, ESLint (with the Vitest, Svelte and browser-floor rules in `eslint.config.mjs`; inline
-  configuration is ignored), stylelint over the package stylesheet (`stylelint.config.mjs`: the theming rules THEME-01,
-  04, 12, 46 and 57 and EXP-07) and `@eslint/css`'s Baseline rule over it (`eslint.css.config.mjs`, the PRD-E1 floor),
-  a scan for comments that switch a check off (`pnpm run suppressions`), tsc over
-  `scripts/`, svelte-check over everything else, jscpd (`.jscpd.json`), and the gate's own tests
-  (`scripts/*.test.ts`, run by `node --test`). The ESLint bans hold THEME-07 (no inline style): its test,
-  `scripts/lint-bans.test.ts`, plants each banned form and checks that every file under `src/lib` carries the bans.
-- `pnpm run consumer`: the consumer project's copy for the browser step (**consumer** below).
-- `node scripts/check-repo.ts all`, the checks of our own (gates.md G1); `pnpm gate:push` runs every one of them but
-  `browser` (see below). Each ends with one line: `PASS`, `FINDING`,
-  `COULD NOT CHECK`, or `NOT APPLICABLE` when there is nothing of its kind to check. "Could not check" blocks exactly
-  like a finding (method section 6). `node scripts/check-repo.ts <step>...` runs the named steps.
-  - **dependencies:** what ships is `esm-env` (the range Svelte declares) and the `svelte` peer; development versions
-    are exact (PRD-S5).
-  - **site:** Vite builds the test site into `site/dist` (as `pnpm site:build` does); the site's HTTP tests read it,
-    so run `pnpm site:build` before running them on their own.
-  - **package** (`sh scripts/pack.sh <dir>`, in CI's static job, not a check-repo step): builds and packs the package,
-    runs publint on the tarball, holds its file list to `package-files.txt` and imports
-    `./query`'s file in plain Node. After changing what the tarball holds, run it and commit `package-files.txt`.
-  - **api** (`pnpm run api`, in CI's static job): TypeDoc rewrites `docs/api/`; CI fails when the committed files
-    differ. After changing the public API or its descriptions, run it and commit `docs/api/`.
-  - **consumer** (`pnpm run consumer`, before the browser step in `pnpm gate` and in each of CI's browser jobs, not a
-    check-repo step): `scripts/pack.sh` packs the package into `reports/pack/`, then `scripts/consumer.sh` installs
-    the tarball into a copy of `consumer/` in `reports/consumer/` (a pnpm workspace: the SvelteKit app with Tailwind 4
-    at its root, the plain app without Tailwind in `consumer/plain/`, the Bootstrap 5.3 app in `consumer/bootstrap/`),
-    builds the three with their type checks, peer check and stylesheet checks, and plants what the development
-    servers need; `playwright.config.ts` serves that copy for `consumer.spec.ts`. The consumer pins `svelte` at the peer floor, the lowest version
-    `package.json`'s `peerDependencies.svelte` accepts (CON-16), so the floor is the Svelte CI runs it on; a raised
-    floor moves the pin in `consumer/package.json`, `consumer/plain/package.json` and `consumer/bootstrap/package.json`
-    (`consumer.sh` finds an app's pin left behind) and their lockfile with it. The current Svelte runs in the tests and the
-    site.
-  - **test:** Vitest; every tracked test file must run with a passing test, none may fail or be skipped. The same run
-    measures coverage, and fails below 95 % of `src/`'s lines (`vitest.config.ts`, gates.md G4). A second run, `vitest.async.config.ts` (`pnpm run test:async`), compiles
-    the components with Svelte's `experimental.async`, as an adopter's own compiler options may: it runs
-    `test/async/` and the files its `BOTH` list shares with the default run, with the same forced flags and no
-    coverage, and a test file counts as run when either run runs it.
-    A test names the spec statement it proves (`spec/*.md`) in a `// @spec("<id>")` comment above it, so a search for
-    the id finds both; no check reads the comment.
-  - **browser:** Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site. A failed
-    test keeps its Playwright trace in `test-results/`, beside the consumer's development servers' logs; never
-    attach a local trace or log to an issue (they can hold local paths).
-    On macOS, Playwright's Firefox has rarely failed to launch or to reach a running local server; CI on Linux has
-    not shown it (#217). Rerun it; if a test fails any other way, keep `test-results/` and open an issue.
-    Without a prepared consumer copy (`reports/consumer/`) a local run leaves `consumer.spec.ts` and the consumer's
-    servers out, so one spec in one engine needs only the site:
-    `pnpm site:build && pnpm exec playwright test site/browser/sort.spec.ts --project=chromium`. CI fails instead.
+- `pnpm run static`: Prettier, ESLint (with the Vitest, Playwright, Svelte and browser-floor rules in
+  `eslint.config.mjs`, which refuse a skipped or focused test; inline configuration is ignored), stylelint over the
+  package stylesheet (`stylelint.config.mjs`: the theming rules THEME-01, 04, 12, 46 and 57 and EXP-07) and
+  `@eslint/css`'s Baseline rule over it (`eslint.css.config.mjs`, the PRD-E1 floor), a scan for comments that switch a
+  check off (`pnpm run suppressions`), tsc over `scripts/`, svelte-check over everything else, jscpd (`.jscpd.json`),
+  and the scripts' own tests (`scripts/*.test.ts`, run by `node --test`). The ESLint bans hold THEME-07 (no inline
+  style): `scripts/lint-bans.test.ts` plants each banned form and checks that every file under `src/lib` carries them.
+- `pnpm run deps`: what ships is `esm-env` (the range Svelte declares) and the `svelte` peer; development versions
+  are exact (PRD-S5, SUP-04; `scripts/deps.jq`).
+- `pnpm site:build`: Vite builds the test site into `site/dist`, which the site's HTTP tests and the browser specs
+  read.
+- `pnpm test`: Vitest with coverage, failing below 95 % of `src/`'s lines (`vitest.config.ts`, PRD-G1), then
+  `pnpm run test:async`, which compiles the components with Svelte's `experimental.async`, as an adopter's own compiler
+  options may, and runs `test/async/` and the files its `BOTH` list shares with the default run. A test names the spec
+  statement it proves (`spec/*.md`) in a `// @spec("<id>")` comment above it, so a search for the id finds both.
+- `pnpm run size`: size-limit holds the probes' production builds to `.size-limit.json` (PRD-P3, PRD-P5).
+- `pnpm run consumer`: `scripts/pack.sh` builds and packs the package into `reports/pack/` (publint on the tarball,
+  its file list held to `package-files.txt`, `./query`'s file imported in plain Node; after changing what the tarball
+  holds, run `sh scripts/pack.sh <dir>` and commit `package-files.txt`). Then `scripts/consumer.sh` installs the
+  tarball into a copy of `consumer/` in `reports/consumer/` (a pnpm workspace: the SvelteKit app with Tailwind 4 at
+  its root, the plain app without Tailwind in `consumer/plain/`, the Bootstrap 5.3 app in `consumer/bootstrap/`),
+  builds the three with their type checks, peer check and stylesheet checks, and plants what the development servers
+  need; `playwright.config.ts` serves that copy for `consumer.spec.ts`. The consumer pins `svelte` at the peer floor,
+  the lowest version `package.json`'s `peerDependencies.svelte` accepts (CON-16); a raised floor moves the pin in the
+  three apps' `package.json` (`consumer.sh` finds one left behind) and their lockfile with it.
+- `pnpm run api`: TypeDoc rewrites `docs/api/`, and the script fails when the committed files differ. After changing
+  the public API or its descriptions, commit `docs/api/`.
+- `pnpm run test:browser`: Playwright runs `site/browser/` in Chromium, Firefox and WebKit against the built site. A
+  failed test keeps its trace in `test-results/`, beside the consumer's development servers' logs; never attach a
+  local trace or log to an issue (they can hold local paths). On macOS, Playwright's Firefox has rarely failed to
+  launch or to reach a running local server; CI on Linux has not shown it (#217). Rerun it; if a test fails any other
+  way, keep `test-results/` and open an issue. Without a prepared consumer copy (`reports/consumer/`) a local run
+  leaves `consumer.spec.ts` and the consumer's servers out, so one spec in one engine needs only the site:
+  `pnpm site:build && pnpm exec playwright test site/browser/sort.spec.ts --project=chromium`. CI fails instead.
 
-CI (`.github/workflows/ci.yml`) runs the same plus the secret scan of the commits and their messages, a check that no
-workflow names an npm token, actionlint and zizmor, and the `budget` job: PRD-P2's time budgets in Chromium
-(`node scripts/check-repo.ts site budget`), which hold only on CI's runner, so a local run of it informs and proves
-nothing; its `gate` check is required on `main`. Mutation testing runs by hand, before 1.0.0 and when worthwhile
-(gates.md G8). Before a pull request, and before each later push that changes code, tests,
-configuration or the site, run `pnpm gate:push`: the whole local gate but its Firefox and WebKit runs, so a failure CI
-finds in Chromium shows up first, a failed browser test naming the folder that keeps its trace where Playwright kept
-one; a text-only change needs `pnpm run static` only. Run the whole `pnpm gate` when the change touches the gate or the
-build.
+CI (`.github/workflows/ci.yml`) runs the same commands, one browser engine per job and WebKit also on macOS, plus the
+secret scan of the commits and their messages, a check that no workflow names an npm token, actionlint and zizmor,
+and the `budget` job: PRD-P2's time budgets in Chromium (`pnpm run budget`), which hold only on CI's runner, so a
+local run of it informs and proves nothing. Its `gate` check is required on `main`. Mutation testing runs by hand,
+before 1.0.0 and when worthwhile (gates.md G8). Before a pull request, and before each later push that changes code,
+tests, configuration or the site, run `pnpm gate:push`; a text-only change needs `pnpm run static` only. Run the
+whole `pnpm gate` when the change touches the browser specs, the gate or the build.
 
 ## Git hooks and commit headers
 
@@ -113,12 +98,11 @@ notes come from changesets (below).
 
 ## How a release is made
 
-Releases come from the commit headers (`spec/release.md`, REL-01 to REL-11; PRD-S7, PRD-K3). Only `feat`, `fix` and
-`perf` commits, and breaking changes of any type, that change a shipped file (`src/lib/`, `LICENSE`, `NOTICE`,
-`README.md`, or a packed field of `package.json`) make a release; below 1.0 a feature or a breaking change bumps the
-minor, anything else the patch.
+A release starts when `package.json`'s version has no tag yet: the release pull request sets it from the changesets
+(below; `spec/release.md`, REL-01 to REL-11; PRD-S7, PRD-K3). Below 1.0 a feature or a breaking change bumps the minor,
+anything else the patch.
 
-**What counts as breaking** (PRD-K3; REL-11): a commit that makes one of these changes marks its header with `!`.
+**What counts as breaking** (PRD-K3; REL-11): a change that makes one of these says so in its changeset.
 PRD-K3: "Breaking: removing an `exports` path or condition (READ); removing or renaming a prop, callback, snippet,
 message key or token; changing a payload shape, a default role or a default English accessible name; raising the Svelte
 or browser floor; removing or renaming a public class or moving it to another element; removing a documented ARIA state
@@ -146,7 +130,7 @@ changeset (`pnpm changeset --empty`, then write the text).
 
   ```sh
   d=$(mktemp -d)
-  gh run download <id> -p 'browser-results-*-<a>' -p 'branded-results-<a>' -p 'webkit-macos-results-<a>' -D "$d"
+  gh run download <id> -p 'browser-results-*-<a>' -p 'webkit-macos-results-<a>' -D "$d"
   find "$d" -name 'axe-incomplete-*.json' -not -path '*/repeat/*' -exec jq -r '.[] | .id as $rule | .nodes[] |
     [$rule, (.target | tostring), ([(.any, .all, .none)[]? | .data.messageKey? // empty] | join(","))] | @tsv' {} + |
     sort | uniq -c

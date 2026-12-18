@@ -4,7 +4,8 @@
   CI (PRD-G3), and the contributor guide (PRD-D7).
 - **Status:** complete for those four musts; PRD-G2's rule (b) for `style:` is THEME-07 of `spec/table.md`.
 - **Scope:** GATE-02 the coverage floor (GATE-01, the changed-line floor, removed 2026-12-17); GATE-03 to GATE-08 the
-  mutation rules; GATE-09 to GATE-11 the gate command, CI and the main ruleset; GATE-12 and GATE-13 `CONTRIBUTING.md`.
+  mutation rules; GATE-09 to GATE-11 the gate command, CI and the main ruleset; GATE-13 `CONTRIBUTING.md` (GATE-12, the
+  guide's list of the gate runner's steps, removed 2026-12-17 with the runner).
   How each check works is `docs/engineering/gates.md`; this file states what they must hold.
 
 ## Conventions
@@ -12,20 +13,20 @@
 - **Statement form.** As `spec/package.md`: an id, one MUST or MUST NOT sentence, examples, the reason, the layer and
   a `Traces:` line.
 - **Layers.**
-  - **static check**: a gate test over the repository's own files (`scripts/*.test.ts`, run by `pnpm run static`),
-    which plants each example row and reads the real files.
+  - **static check**: a test over the repository's own files (`scripts/*.test.ts`, run by `pnpm run static`), which
+    plants each example row and reads the real files.
+  - **tool**: held by the named tool's own configuration on every run; a change to it is read in review.
   - **review**: held by the review of each change to the files the statement names. Each such statement's reason says why no check is practical.
 - **Ids.** A statement keeps its id while its meaning stays; a new one takes the next free number.
 
 ## Statements
 
 **GATE-02** The gate's Vitest run MUST fail when its V8 coverage of `src/` (`src/**/*.{ts,svelte}`, test files
-excluded) is below 95 % of the lines: `vitest.config.ts` sets the include and the threshold, and the `test` step
-reports a run below it as a finding with Vitest's line.
-- Examples (`scripts/check-repo-site.test.ts`): a fixture whose one test leaves a function's body unrun, under the
-  same threshold, is a finding naming the threshold; the real `vitest.config.ts` holds the include and 95 %.
+excluded) is below 95 % of the lines: `vitest.config.ts` sets the include and the threshold, and `pnpm test` runs
+Vitest with `--coverage`, so a run below it fails with Vitest's line.
+- Example: the real `vitest.config.ts` holds the include and `thresholds: { lines: 95 }`.
 - Reason: PRD-G1's floor, held by the test tool itself on every run.
-- Layer: static check.
+- Layer: tool.
 - Traces: PRD-G1.
 
 **GATE-03** The library's components MUST NOT use a `class:`, `use:` or `{@attach}` directive, a `bind:` other than
@@ -72,7 +73,7 @@ change that adds or alters the call site, and the review records it.
   shard, and each shard's job uploads its report; neither the gate commands nor CI name Stryker.
 - Reason: a test that cannot fail proves nothing; the run is started before 1.0.0 and when worthwhile (owner,
   2026-12-17), so no change waits for it.
-- Layer: static check.
+- Layer: review.
 - Traces: PRD-G2.
 
 **GATE-07** A survived or uncovered mutant of a run MUST be killed by a test or recorded as equivalent with its reason
@@ -89,30 +90,24 @@ comment that names the real-browser statement proving its style.
 - Layer: review.
 - Traces: PRD-G2.
 
-**GATE-09** `pnpm gate` MUST run `pnpm run static`, `pnpm run consumer` and then `node scripts/check-repo.ts all`;
-`static` MUST
-run Prettier, ESLint, the suppression scan, tsc over `scripts/`, svelte-check, jscpd and the gate's own tests, and
-`all` MUST run, in this order, `dependencies`, `supply`, `site`, `test` and `browser`,
-whose engines are also steps of their own: `chromium`, `firefox` and `webkit`. `pnpm gate:push` MUST run
-`pnpm run static` and then every step of `all` but `browser`, in the same order: the gate before a push, whose
-browser specs CI runs.
-- Examples: each command of `static` is in `package.json`; a run of `all` over a fixture repository prints the steps
-  in that order.
+**GATE-09** `pnpm gate` MUST run `pnpm gate:push` and then the browser specs in Chromium, Firefox and WebKit;
+`pnpm gate:push` MUST run, in this order, `pnpm run static` (Prettier, ESLint, stylelint, the suppression scan, tsc
+over `scripts/`, svelte-check, jscpd and the scripts' own tests), the dependency check, the site's build, the unit
+tests with coverage and the async run, the size budgets, the consumer project and the API reference's diff, stopping
+at the first that fails: the gate before a push, whose browser specs CI runs.
+- Example: the scripts of `package.json`.
 - Reason: one command a contributor can run is the whole gate (PRD-G3).
-- Layer: static check.
+- Layer: review.
 - Traces: PRD-G3.
 
 **GATE-10** CI MUST run on every pull request and on every push to `main`; its `static` job MUST run the secret scan
-of the commits and their messages, the no-npm-token line (REL-06), `pnpm run static`, and every step of `all` but
-`browser`, those steps in `all`'s order; a job each MUST run the browser steps in Chromium, Firefox
-and WebKit (CI adds Google Chrome and WebKit on macOS) and the time
-budgets' step (`budget`, TIME-01 and TIME-02 of `spec/table.md`), and the `gate` job MUST need every job that runs a
-gate step.
-- Examples (read from `.github/workflows/ci.yml`): the `on` keys `pull_request` and `push` to `main`; the static job's
-  `gitleaks git`, `gitleaks stdin` and no-npm-token `git grep` steps; the rows of `scripts/check-repo.test.ts` that compare the
-  job's `check-repo` command with `all`, the browser job's engines and the `gate` job's needs.
+of the commits and their messages, the no-npm-token line (REL-06), and every command of `pnpm gate:push` but the
+consumer project, which each browser job prepares; a job each MUST run the browser specs in Chromium, Firefox and WebKit (CI adds WebKit on macOS) and the time budgets
+(`pnpm run budget`, TIME-01 and TIME-02 of `spec/table.md`), and the `gate` job MUST need every other job but the
+release job.
+- Example: `.github/workflows/ci.yml`.
 - Reason: the gate record that counts is the one GitHub writes (PRD-G3).
-- Layer: static check.
+- Layer: review.
 - Traces: PRD-G3.
 
 **GATE-11** The ruleset of `main` MUST require the checks `gate` and `dependency-review` and a branch up to date with
@@ -121,14 +116,6 @@ gate step.
   reads it into the release record (G13 of gates.md), and a change to it is the owner's alone.
 - Layer: review.
 - Traces: PRD-G3.
-
-**GATE-12** `CONTRIBUTING.md` MUST name every step of `node scripts/check-repo.ts all` as a list item of its own,
-`**<step>:**`.
-- Examples: the real guide names each step; a step the guide leaves out is a finding naming it.
-- Reason: a contributor runs the gate from this guide (PRD-D7); a step added to the gate without its line leaves its
-  findings unexplained.
-- Layer: static check.
-- Traces: PRD-D7.
 
 **GATE-13** `CONTRIBUTING.md` MUST describe the gate, the test layers, red first, statement ids, the
 mutation rule and synthetic data only, citing only files in the repository.

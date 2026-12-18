@@ -1256,7 +1256,7 @@ when it shows, with `aria-expanded` saying which and focus staying on the toggle
 - "The new page" is the build's `new.html`, served at `/new.html`, built from the release list.
 - "The preview" is `node scripts/preview.ts`: it packs the package (as `scripts/pack.sh` does), builds the
   site in a copy whose `@coding_doc/sveltedt` is that tarball, and serves the build as the site's start does (SRV-05 to
-  SRV-07). The owner opens it before approving a release (PRD-S7).
+  SRV-07). The owner reviews it before approving a release only when his review could change something (PRD-S7).
 - "The release sweep" is SWEEP-01: every view the new page links, checked in the browser step on the site's build.
   The commit a release is tagged from has passed the gate (CI's release job runs after it), so the sweep has run on the release's views; the
   preview's own build differs only in taking the package from the tarball, which PREV-01 checks.

@@ -547,6 +547,8 @@ export default [
       "vitest/expect-expect": "error",
       "vitest/no-focused-tests": "error",
       "vitest/no-disabled-tests": "error",
+      // test.todo runs nothing and passes: no runner reports it
+      "vitest/warn-todo": "error",
       "vitest/valid-expect": "error",
       // #276: a module mock replaces the module under test for the whole file, so the test proves the mock.
       "vitest/no-restricted-vi-methods": ["error", moduleMocks],
@@ -616,7 +618,7 @@ export default [
   },
   // GATE-14 (spec/gate.md): Playwright's own rules (eslint-plugin-playwright) for every browser file, budget/ included.
   // Only site/browser/: the plugin knows test and expect by name, so it would read Vitest files too. Not enabled:
-  // no-conditional-in-test (an engine limit returns early, as a test.skip would be a finding of the browser step, and
+  // no-conditional-in-test (an engine limit returns early, as a test.skip is refused by no-skipped-test, and
   // data rows branch) and expect-expect (rows assert through helpers; review holds it).
   {
     files: ["site/browser/**/*.ts"],
@@ -646,7 +648,13 @@ export default [
         "valid-expect-in-promise",
         "valid-test-tags",
         "valid-title",
-      ].map((rule) => [`playwright/${rule}`, "error"]),
+      ].map((rule) => [
+        `playwright/${rule}`,
+        // A skip, conditional or not, and a test.fixme (a skip by another name) are refused: no runner reports them
+        rule === "no-skipped-test"
+          ? ["error", { disallowFixme: true }]
+          : "error",
+      ]),
     ),
   },
   {

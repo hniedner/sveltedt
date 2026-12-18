@@ -3,17 +3,12 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 // The real-browser layer (spec/site.md): the site's build served by its own server on its one address, in the three
-// engines (the browser step runs these three names; the chromium, firefox and webkit steps one each). A test that
+// engines (`pnpm run test:browser` runs all three; each CI browser job one, by --project). A test that
 // needs another setting (reduced motion, say) sets it for its describe with `test.use`, in each of the three engines.
 const ENGINES = [
   { name: "chromium", use: devices["Desktop Chrome"] },
   { name: "firefox", use: devices["Desktop Firefox"] },
   { name: "webkit", use: devices["Desktop Safari"] },
-];
-// The shipped Chrome, installed on the machine (PRD-E1): CI's branded step runs this name. Run the specs through
-// check-repo's steps, which pick the projects; a bare `playwright test` also needs Chrome installed.
-const BRANDED = [
-  { name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome" } },
 ];
 
 // The consumer's copy that scripts/consumer.sh prepared (`pnpm run consumer` writes reports/consumer/, which CI's jobs
@@ -64,7 +59,7 @@ export default defineConfig({
   workers: Number(process.env.SDT_PW_WORKERS) || 1,
   // A failed test keeps its trace (#217): its page, requests and console, the only evidence of a rare failure
   use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure" },
-  projects: [...ENGINES, ...BRANDED],
+  projects: ENGINES,
   // Never a server already listening: it would test whatever holds the port, not this build. The consumer's: the
   // Tailwind 4 app's production server (4174) and development server (4175), the plain app's (4176, 4177), its
   // control (4178, built without the style-src-attr allowance) and the Bootstrap app's production server (4179).
