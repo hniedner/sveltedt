@@ -25,6 +25,21 @@ import type {
   ConnectionRequest,
 } from "./types.js";
 
+// The initial query held: a query that is not an object is held as the empty one, so nothing throws at creation, with
+// the refusal createConnectionRequest and a written query give it (CONN-54)
+function holdInitial(initial: unknown): {
+  first: HeldQuery;
+  notObject: Error | undefined;
+} {
+  if (typeof initial === "object" && initial !== null)
+    return { first: hold(initial as DataTableQuery), notObject: undefined };
+  const refused = misfit(initial);
+  return {
+    first: hold({} as DataTableQuery),
+    notObject: refused instanceof Error ? refused : undefined,
+  };
+}
+
 /**
  * Connects `DataTable` and `Pagination` to a server that speaks the DataTables server-side protocol.
  *
@@ -53,21 +68,12 @@ export function createConnection<Row = unknown>(
   // The current query, one object replaced as a whole, so a read gets the same object until it changes (CONN-46). Not
   // a `$derived` over five fields: on the server a derived created during the render is computed once, so a write in
   // the script would not reach it, and after unmount a derived is no longer recomputed
-  // A query that is not an object is held as the empty one, so nothing throws at creation, and refused with the
-  // message createConnectionRequest and a written query give it, while that held query stands (CONN-54)
-  const initial = options.query as unknown;
-  const notObject =
-    typeof initial === "object" && initial !== null
-      ? undefined
-      : misfit(initial);
-  const first = hold(
-    (notObject === undefined ? initial : {}) as DataTableQuery,
-  );
+  const { first, notObject } = holdInitial(options.query);
   let query = $state.raw<HeldQuery>(first);
   // The refusal of the query held now: the initial value's own while it stands, so a query that is no object is
   // named as such (CONN-54)
   const refusalNow = (): Error | undefined =>
-    query === first && notObject instanceof Error
+    query === first && notObject !== undefined
       ? notObject
       : refusalOf(options.columns, query);
   // The sort of the query, which a reset restores (CONN-14), a copy of its own so a change to the sort shown does not
