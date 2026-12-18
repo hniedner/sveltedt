@@ -6,6 +6,7 @@ import { open } from "./csp.ts";
 import { alike } from "./forced-checks.ts";
 import { readOnce } from "./exempt.ts";
 import { settled, tabKey } from "./reads.ts";
+import { pressTab } from "./tab-walk.ts";
 
 const skip = (page: Page) =>
   page.getByRole("link", { name: "Skip past table", exact: true });
@@ -73,8 +74,8 @@ test.describe("A11Y-36, the skip link is the component's first focusable element
       })
       .toBe("the body");
     const reached: string[] = [];
-    for (let i = 0; i < 3; i++) {
-      await page.keyboard.press(tabKey(browserName));
+    for (const stop of ["Skip past table", "All orders", "Export"]) {
+      await pressTab(page, tabKey(browserName), stop);
       reached.push(await focused(page));
     }
     expect(reached).toEqual(["Skip past table", "All orders", "Export"]);

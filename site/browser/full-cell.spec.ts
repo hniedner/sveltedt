@@ -3,7 +3,7 @@
 // read through its items: an open popover's buttons are visible, a closed one's are not. Each test ends with the policy
 // listener's list read empty (the statement's last row).
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { listOf, open } from "./csp.ts";
+import { expectNoPolicyBreak, open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
 import { settled, tabKey } from "./reads.ts";
 import { fullList } from "../src/full-list.ts";
@@ -44,8 +44,7 @@ const onTop = (item: Locator) =>
 // @spec("FULL-15")
 test.describe("FULL-15, the full page's Date cells hold a link and the page's own menu", () => {
   test.afterEach(async ({ page }) => {
-    const list = await listOf(page);
-    expect(list, `violations: ${JSON.stringify(list)}`).toEqual([]);
+    await expectNoPolicyBreak(page);
   });
 
   test('Tab from "Details for r1": "Open r1", then "Actions for r1", then "Select r2"', async ({

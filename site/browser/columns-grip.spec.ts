@@ -24,6 +24,7 @@ import {
 import { readOnce } from "./exempt.ts";
 import {
   canHover,
+  hoverSettled,
   settled as frames,
   tabKey,
   watchAdditions,
@@ -313,7 +314,10 @@ test.describe("COL-13, the grip's mark is muted, at 3:1 against the header, unti
         canHover(page),
         "could not check: the device can hover",
       ).resolves.toBe(false);
-      await headerOf(page, "Name").getByRole("button").first().hover();
+      await hoverSettled(
+        page,
+        headerOf(page, "Name").getByRole("button").first(),
+      );
       await expectMuted(page, "Name", await computed(page, EDGE));
     });
 
