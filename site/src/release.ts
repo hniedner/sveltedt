@@ -37,7 +37,7 @@ export const release: Release = {
     {
       name: "Tokens set by a hook class",
       sentence:
-        "The styling guide now says which tokens a row class or a cell class reaches, beside how Tailwind finds a hook class's name, cascade layers and the properties the table sets inline; on the host page the first row's class sets its surface, text and cell padding tokens, and the second row's Name cell's class sets its padding, which that cell alone takes.",
+        "The styling guide now says which tokens a row class or a cell class reaches, beside how Tailwind finds a hook class's name, cascade layers and the properties the table sets inline; on the host page the first row's class sets its surface, text and cell padding tokens, and the second row's Name cell's class sets its padding, which that cell alone takes (the surface and text tokens it also sets change nothing on a cell).",
       views: [
         {
           label: "The host page with token hook classes",
