@@ -1,6 +1,6 @@
 {
   "name": "@coding_doc/sveltedt",
-  "version": "0.20.0",
+  "version": "1.0.0",
   "description": "A data table for Svelte 5, built to be accessible, for server-side or client-side data, usable under a strict content-security policy",
   "keywords": [
     "svelte",

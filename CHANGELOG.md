@@ -1,5 +1,35 @@
 # @coding_doc/sveltedt
 
+## 1.0.0
+
+The stable release. Every must of SvelteDT's product requirements is met and proved by tests that pass in CI in each
+browser engine it applies to; the 1.0.0 audit closed the last gaps (#1722). 1.0.0 adds no feature: since 0.20.0 the
+tests and the documentation changed. The local-rows guide's example of rows that arrive later is now a tested page;
+the styling guide now covers Tailwind class names in hook classes, cascade layers, the properties the table sets
+inline and the tokens a hook class reaches; and the accessibility statement marks five more WCAG criteria as proved
+(1.3.1, 1.4.3, 3.3.1, 4.1.2 and 4.1.3), with NVDA passing in Firefox, Chrome and Edge.
+
+From this release on the interface is stable under semantic versioning. A breaking change comes only in a major
+release: removing an `exports` path or condition; removing or renaming a prop, callback, snippet, message key or token;
+changing a payload shape, a default role or a default English accessible name; raising the Svelte or browser floor;
+removing or renaming one of the nine public classes or moving it to another element; removing a documented ARIA state
+selector; changing a variant's default or the element a hook lands on. A change to a token's fallback value comes in a
+minor release, named in its notes. A deprecation comes in a minor release, with a documented replacement and a warning
+in development builds, and the removal only in the next major. Every other `sdt-*` class is internal and can change in
+any release.
+
+### Upgrading from 0.20.0
+
+Nothing to change. Between v0.20.0 and 1.0.0 the package's source changed only in comments and in one internal rewrite
+with the same output (the column separator's value text); the API reference, the stylesheet, the `exports` of
+`package.json` and the Svelte peer range are as they were.
+
+### Major Changes
+
+- eb8407b: 1.0.0, the stable release. Nothing changes for an application on 0.20.0: since 0.20.0 the package's
+  behaviour, types, stylesheet and exports are as they were. From this release on, a breaking change comes only in a
+  major release.
+
 ## 0.20.0
 
 A minor release with one accessibility change. A filter button no longer carries `aria-expanded`; its `popovertarget`
