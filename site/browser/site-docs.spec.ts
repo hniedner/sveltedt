@@ -1,5 +1,7 @@
 // The documentation pages in a browser (SITEDOC-03 and SITEDOC-04), in each engine of
 // playwright.config.ts.
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoPolicyBreak, open } from "./csp.ts";
 import { luminance } from "./gallery-look.ts";
@@ -101,6 +103,28 @@ test.describe("SITEDOC-04: a documentation page holds no serious or critical axe
       }, testInfo) => {
         await page.emulateMedia({ colorScheme: browser });
         if (chosen) await choose(page, chosen);
+        const failed = failures(page);
+        await open(page, `/gallery/docs/${path}`);
+        await expectLoaded(page, failed, scheme);
+        await axeClean(page, testInfo, undefined, "main");
+        await expectNoPolicyBreak(page);
+      });
+});
+
+// PRD section 4.3 (release criterion 4): every documentation page the build holds, in the browser's light and dark
+// scheme, has no serious or critical axe violation and raises no policy violation. The rows above add the scheme
+// chosen in the gallery on three of them.
+const DOCS = join(import.meta.dirname, "..", "dist", "gallery", "docs");
+const docPages = readdirSync(DOCS, { recursive: true, encoding: "utf8" })
+  .filter((file) => file.endsWith(".html"))
+  .sort();
+if (!docPages.includes("index.html"))
+  throw new Error(`could not check: no index.html in ${DOCS}`);
+test.describe("PRD section 4.3: every documentation page holds no serious or critical axe violation", () => {
+  for (const path of docPages)
+    for (const scheme of ["light", "dark"] as const)
+      test(`${path}, ${scheme}`, async ({ page }, testInfo) => {
+        await page.emulateMedia({ colorScheme: scheme });
         const failed = failures(page);
         await open(page, `/gallery/docs/${path}`);
         await expectLoaded(page, failed, scheme);
