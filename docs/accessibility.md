@@ -3,9 +3,9 @@
 What SvelteDT claims for accessibility, the conditions the claim holds under, how far each WCAG 2.2 AA criterion is
 proved today, what your application must supply, the one policy allowance SvelteKit needs, and the known limits. An id
 that begins with PRD- names a requirement of the product requirements, retired at 1.0.0 and kept [as last
-held](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md). An id such as FILT-07 names the tests
-that carry it: search the repository for the id to find them. The sentence each id stood for is in the retired spec
-files, [as they were last
+held](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md). An id such as
+FILT-07 names the tests that carry it: search the repository for the id to find them. The sentence each id stood for is
+in the retired spec files, [as they were last
 held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec).
 
 ## The claim
@@ -22,8 +22,10 @@ to check, and the [styling guide](styling.md) lists each token's contrast pairs 
 
 ## WCAG 2.2 AA, criterion by criterion
 
-The proof path of each criterion is PRD section 4.3. "Proved" means every part of the criterion that section names
-has a statement and its passing test; "in part" names what is missing and the issue that holds it.
+The proof path of each criterion is [PRD section
+4.3](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md). "Proved" means
+every part of the criterion that section names has a statement and its passing test; "in part" names what is missing and
+the issue that holds it.
 
 | Criterion                                          | State today | Proved by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

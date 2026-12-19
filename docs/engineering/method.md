@@ -22,7 +22,7 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
 
 ## 2. From requirements to code
 
-0. **Write the PRD first.** Each repository's product has a product requirements document, `docs/PRD.md`, public,
+0. **Write the PRD first.** Each repository's product has a product requirements document (PRD), public,
    approved by the owner before any build. It holds: problem and users; goals and non-goals; numbered requirements,
    each with its reason and priority; release criteria; open questions. A requirement changes only by the owner.
    SvelteDT's PRD set its requirements up to 1.0.0 and was retired then (owner, 2026-12-18), as the spec files were:
