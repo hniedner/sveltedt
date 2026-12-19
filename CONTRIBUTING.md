@@ -119,7 +119,8 @@ notes come from changesets (below).
 ## How a release is made
 
 A release starts when `package.json`'s version has no tag yet: the release pull request sets it from the changesets
-(below; PRD-S7, PRD-K3). Below 1.0 a feature or a breaking change bumps the minor, anything else the patch.
+(below; PRD-S7, PRD-K3). From 1.0.0 a breaking change bumps the major, a feature the minor, anything else the patch;
+below 1.0 a feature or a breaking change bumped the minor.
 
 **What counts as breaking** (PRD-K3; REL-11): a change that makes one of these says so in its changeset.
 PRD-K3: "Breaking: removing an `exports` path or condition (READ); removing or renaming a prop, callback, snippet,
