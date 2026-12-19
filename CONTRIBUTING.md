@@ -88,13 +88,19 @@ notes come from changesets (below).
 
 ## How a change is made
 
-- **Requirements first.** A change starts from an issue that names the requirement of [the product
-  requirements](docs/PRD.md) it serves, or the defect it fixes (method section 2). The PRD, the issue and the tests
-  bind; from 2026-12-18 the PRD's wording is no longer kept up, so where its text and what is built differ, [the
-  features page](docs/features.md), the guides and the tests are right, and it is retired at 1.0.0. The spec files were
-  retired on 2026-12-17; their statements, [as last
+- **An issue first.** A change starts from an issue that names the behaviour it adds or the defect it fixes (method
+  section 2). The issue and the tests bind; [the features page](docs/features.md) and the guides say what is built. The
+  product requirements set the requirements up to 1.0.0 and were retired then; an id that begins with PRD- still names
+  one of them in tests and docs, and their text is kept [as last
+  held](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md). The spec files
+  were retired on 2026-12-17; their statements, [as last
   held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec), are history and bind
-  nothing.
+  nothing. Keep a test's PRD id in its title, and its `// @spec("ID")` comment, when you change the test.
+- **Every automated check reports exactly one of pass, fail or could not check.** Could not check blocks like a fail
+  and never shows as a pass: a check that cannot run or finds nothing to scan. Where an engine or tool cannot decide a
+  criterion (axe's incomplete items among them), the check does not decide it there: the criterion is assigned by name
+  to a manual step, and the release pull request's description records that step's pass or fail (below); a manual step
+  not recorded is could not check.
 - **Test first, from the outside in.** The acceptance test is written at the outermost layer that can prove the
   behaviour and is shown failing for the right reason before the code is written; the commit message names the break
   that turned it red (method section 2, steps 4-6).
@@ -142,12 +148,13 @@ changeset out of `CHANGELOG.md`).
 
 **The release pull request's description** holds the release's evidence, which the owner reads before the merge:
 
-- the accessibility reviews of PRD section 4.3, done by the pull request's author; a `fail` stops the release. For
-  WCAG 1.3.3, read the default-word maps of `src/lib/messages.ts` (or their change since the last release) for a word
-  that relies on shape, size, position, orientation or sound. For the axe items, which the browser specs write to
-  `axe-incomplete-<n>.json` in each test's output folder, list each distinct rule, element and reason of the pull
-  request's finished CI run (latest attempt `<a>`; `repeat/` holds copies), judge each in the page, and record how
-  many lines the list has as `<n> elements`:
+- the accessibility reviews of [PRD section
+  4.3](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md), done by the pull
+  request's author; a `fail` stops the release. For WCAG 1.3.3, read the default-word maps of `src/lib/messages.ts` (or
+  their change since the last release) for a word that relies on shape, size, position, orientation or sound. For the
+  axe items, which the browser specs write to `axe-incomplete-<n>.json` in each test's output folder, list each distinct
+  rule, element and reason of the pull request's finished CI run (latest attempt `<a>`; `repeat/` holds copies), judge
+  each in the page, and record how many lines the list has as `<n> elements`:
 
   ```sh
   d=$(mktemp -d)

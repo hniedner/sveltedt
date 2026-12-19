@@ -24,7 +24,7 @@ import { faultTexts } from "./fault-texts.ts";
 import { TRUSTED_DIRECTIVES, trusted } from "./csp.ts";
 import { CANCEL_GOES, cancelGoes, open } from "./slow-page.ts";
 import { readOnce } from "./exempt.ts";
-import { openBy, settled } from "./reads.ts";
+import { axeClean, openBy, settled } from "./reads.ts";
 import { cellPadding, expectTheme10 } from "./theme-table.ts";
 
 const PROD = "http://127.0.0.1:4174";
@@ -2067,6 +2067,19 @@ test.describe("CON-07", () => {
       "the navigation to /canary: its planted style attribute, after the first load's",
     ).resolves.toEqual([inline]);
   });
+});
+
+// PRD section 4.3 (release criterion 4): every page of the three apps, as CON-07 lists them, has no serious or
+// critical axe violation once hydrated and shown
+test.describe("PRD section 4.3: every consumer page holds no serious or critical axe violation", () => {
+  for (const { app, base, pages } of APPS)
+    for (const path of pages)
+      test(`${app}'s ${path}`, async ({ page }, testInfo) => {
+        await page.goto(`${base}${path}`);
+        await hydrated(page);
+        await shown(page, path);
+        await axeClean(page, testInfo, undefined, ".sdt, .sdt-pager");
+      });
 });
 
 // @spec("CON-57")

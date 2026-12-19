@@ -1,6 +1,8 @@
 # Departures from DataTables
 
-SvelteDT takes DataTables (datatables.net) as its inspiration and functional template (PRD, section 2, Vision). This
+SvelteDT takes DataTables (datatables.net) as its inspiration and functional template (PRD section 2, Vision; an id
+that begins with PRD- names a requirement of the product requirements, retired at 1.0.0 and kept [as last
+held](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md)). This
 file lists every intentional difference, with its reason, so a project leaving DataTables knows what changes; it also
 lists what SvelteDT adds where DataTables has no equivalent. The migration guide (PRD-D8) answers each entry; its docs
 test fails on an entry the guide does not have.
@@ -8,11 +10,11 @@ test fails on an entry the guide does not have.
 An id such as FILT-07 names the tests that carry it: search the repository for the id to find them. The sentence each
 id stood for is in the retired spec files, [as they were last held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898d83987a0/spec).
 
-Classes: **platform** (Svelte, the browser, the strict content-security policy), **improvement** (shown by a
-measurement or a source, not asserted), **best practice**, **standards** (WCAG), **owner** (a scope or product choice
-the owner makes). An entry of class owner is the owner's decision; the others are decided under the Vision's rule and
-recorded here.
-**Status**: decided, or open (an open entry is not built until it is decided).
+Classes: **platform** (Svelte, the browser, the strict content-security policy), **improvement** (shown by a measurement
+or a source, not asserted), **best practice**, **standards** (WCAG), **owner** (a scope or product choice the owner
+makes). A departure that is not a platform constraint, an improvement, best practice or standards compliance is the
+owner's decision (class owner); the others need no decision of his and are recorded here with their reason. **Status**:
+decided, or open (an open entry is not built until it is decided).
 
 DEP-34 is withdrawn: `order-column` is matched by PRD-T13 (DEP-31); the number is not reused. DEP-14, DEP-22, DEP-23
 and DEP-24 are withdrawn the same way: searching while typing after a pause (PRD-B6), the global search box (PRD-B25)
