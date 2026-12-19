@@ -8,6 +8,19 @@ export const STRIPE = "color-mix(in srgb, CanvasText 4%, Canvas)";
 // The control border's fallback (SORT-29), the muted marks' colour with no token defined
 export const EDGE = "color-mix(in srgb, CanvasText 55%, Canvas)";
 
+// The four theme views of the contrast rows (PRD section 4.3): the example token sets light and dark, and no tokens under
+// a light and a dark color-scheme, which the spec sets on the root element (`scheme`; null leaves the page's own)
+export const THEME_VIEWS = [
+  { name: "light view", tokens: "light", scheme: null },
+  { name: "dark view", tokens: "dark", scheme: null },
+  {
+    name: "no-token view, light color-scheme",
+    tokens: "none",
+    scheme: "light",
+  },
+  { name: "no-token view, dark color-scheme", tokens: "none", scheme: "dark" },
+] as const;
+
 // A colour as the page computes it: the value of an element the test gives the colour through the CSSOM (the site's
 // CSP refuses a style attribute but allows the CSSOM), as THEME-52 computes a system colour
 export const computed = (page: Page, colour: string) =>

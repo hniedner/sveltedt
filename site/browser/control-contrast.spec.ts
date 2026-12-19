@@ -4,20 +4,14 @@
 // The details button and the focus ring have their own (THEME-69, THEME-70); SORT-29, COL-48 and COL-13 check the
 // muted marks with no token set, these rows add the example token views.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { channels, contrast, headerBackground } from "./colours.ts";
+import {
+  channels,
+  contrast,
+  headerBackground,
+  THEME_VIEWS,
+} from "./colours.ts";
 import { gripOf, separator } from "./columns-page.ts";
 import { openPaused } from "./forced.ts";
-
-const VIEWS = [
-  { name: "light view", tokens: "light", scheme: null },
-  { name: "dark view", tokens: "dark", scheme: null },
-  {
-    name: "no-token view, light color-scheme",
-    tokens: "none",
-    scheme: "light",
-  },
-  { name: "no-token view, dark color-scheme", tokens: "none", scheme: "dark" },
-] as const;
 
 const named = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
@@ -88,7 +82,7 @@ async function expectBoundary(button: Locator, what: string): Promise<void> {
 }
 
 test.describe("PRD-A12, the progress indicator, Cancel, Try again and the header's muted marks are at least 3:1 against what is beside them", () => {
-  for (const { name, tokens, scheme } of VIEWS) {
+  for (const { name, tokens, scheme } of THEME_VIEWS) {
     test(`${name}, loading, the clock run 6 seconds: the progress indicator and Cancel's border`, async ({
       page,
     }) => {

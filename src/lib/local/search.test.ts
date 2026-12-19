@@ -414,12 +414,14 @@ describe("LOCAL-26", () => {
     true,
     NaN,
     "İstanbul",
+    // An invalid date has no value, as NaN has (PRD-B21)
+    new Date("x"),
   ];
   const table: [string, string[], string][] = [
     ["red", ["red"], "a b"],
     ["RED and green", ["RED", "green"], "a b c"],
-    ["the empty text", [""], "d e f j"],
-    ["red and the empty text", ["red", ""], "a b d e f j"],
+    ["the empty text", [""], "d e f j l"],
+    ["red and the empty text", ["red", ""], "a b d e f j l"],
     ["cafe", ["cafe"], "g"],
     ["3", ["3"], "h"],
     ["true", ["true"], "i"],
@@ -430,12 +432,12 @@ describe("LOCAL-26", () => {
     ["a leading space", [" red"], "none"],
   ];
   it.each(table)("selecting %s", (_row, selected, expected) => {
-    expect(found(values, selection(selected))).toEqual(answer(expected, 11));
+    expect(found(values, selection(selected))).toEqual(answer(expected, 12));
   });
   it("treats an empty selection as no filter", () => {
     const page = build(rowsOf(values))(selection([]));
-    expect(ids(page.rows)).toEqual(answer("all", 11));
-    expect(page.total).toBe(11);
+    expect(ids(page.rows)).toEqual(answer("all", 12));
+    expect(page.total).toBe(12);
   });
   it("matches a value holding regular expression characters as text", () => {
     const values = ["C++", "a (b)", "x.y", "xzy"];
