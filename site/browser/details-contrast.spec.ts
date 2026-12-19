@@ -1,7 +1,7 @@
 // THEME-69: the details button's border and mark against the surface its cell shows, on
 // the full page (site/src/full.ts) with `striped` and `hover` on, in each theme view.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { channels, contrast } from "./colours.ts";
+import { channels, contrast, THEME_VIEWS } from "./colours.ts";
 
 const bodyRows = (page: Page) => page.locator("table tbody tr");
 const rowOf = (page: Page, id: string) =>
@@ -18,21 +18,6 @@ const CASES = [
   { id: "r1", selected: false, pointer: false, shows: "the stripe" },
   { id: "r1", selected: false, pointer: true, shows: "the hover surface" },
   { id: "r2", selected: true, pointer: false, shows: "the selected surface" },
-] as const;
-
-const VIEWS = [
-  { name: "light view", url: "/full.html?tokens=light", scheme: null },
-  { name: "dark view", url: "/full.html?tokens=dark", scheme: null },
-  {
-    name: "no-token view, light color-scheme",
-    url: "/full.html?tokens=none",
-    scheme: "light",
-  },
-  {
-    name: "no-token view, dark color-scheme",
-    url: "/full.html?tokens=none",
-    scheme: "dark",
-  },
 ] as const;
 
 type Reading = {
@@ -97,11 +82,11 @@ async function read(
 
 // @spec("THEME-69")
 test.describe("THEME-69", () => {
-  for (const { name, url, scheme } of VIEWS)
+  for (const { name, tokens, scheme } of THEME_VIEWS)
     test(`${name}: the details button's border and mark have a contrast of at least 3 on each surface its cell shows`, async ({
       page,
     }) => {
-      await page.goto(`${url}&striped&hover`);
+      await page.goto(`/full.html?tokens=${tokens}&striped&hover`);
       await expect(
         page.getByRole("checkbox", { name: "Select r1", exact: true }),
       ).toBeVisible();
