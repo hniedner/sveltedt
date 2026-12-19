@@ -269,7 +269,9 @@ away, which close it. Where focus goes, what lies in view and how the table look
 - [What SvelteDT does](docs/features.md) and [what it does not do yet](docs/not-yet.md).
 - [The accessibility statement](docs/accessibility.md): the claim and its conditions, each WCAG 2.2 AA criterion's
   proof, what your application supplies, the policy allowance for SvelteKit's route announcer and the known limits.
-- [The product requirements](docs/PRD.md), and [where SvelteDT departs from DataTables](docs/departures.md).
+- [Where SvelteDT departs from DataTables](docs/departures.md). An id that begins with PRD- names a requirement of the
+  product requirements, retired at 1.0.0 and kept [as last
+  held](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md).
 - [The engineering method](docs/engineering/method.md) and [how each check works](docs/engineering/gates.md).
 
 ## Status

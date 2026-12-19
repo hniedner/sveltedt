@@ -6,12 +6,12 @@ and `docs/engineering/gates.md` (how each check works). Where this page and the 
 ## The method in ten lines
 
 1. Quality first: architectural and engineering quality win over pace (preamble).
-2. Product requirements first, then an issue: a change starts from a GitHub issue that names the requirement it
-   serves or the defect it fixes, and the behaviour a user or caller observes (section 2, steps 0-3). The spec files
-   were retired on 2026-12-17; their statements are history and bind nothing.
+2. An issue first: a change starts from a GitHub issue that names the behaviour it adds or the defect it fixes, and
+   the behaviour a user or caller observes (section 2, steps 0-3). The spec files (retired 2026-12-17) and the product
+   requirements (retired at 1.0.0) are history and bind nothing.
 3. Outside-in, test first: the acceptance test at the outermost layer that can prove the behaviour, shown red for
    the right reason, then TDD inward; one change is one commit with its tests (section 2, steps 4-6). Keep a test's
-   `@spec` id when you change it; a new test that proves a must names the PRD id in its title.
+   `@spec` id and a PRD id in its title when you change it.
 4. At least 95 % of `src/`'s lines covered in the Vitest run, without padding; every test must be able to fail
    (section 4). Mutation testing runs by hand.
 5. No check may fail open: a script exits non-zero when it finds a problem and when it cannot read what it checks

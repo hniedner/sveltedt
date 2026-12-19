@@ -2,21 +2,21 @@
 
 What SvelteDT does not do yet is listed here, in the order planned (the
 [milestones](https://github.com/hniedner/sveltedt/milestones)), with the reason each part is absent. Each 0.x minor
-release adds one feature group; what it already does is in [What SvelteDT does](features.md). The ids name requirements
-of the [product requirements](PRD.md); a check fails when a required feature that no test names is missing from this
-list (a feature tested in part is listed by hand).
+release adds one feature group; what it already does is in [What SvelteDT does](features.md). An id that begins with
+PRD- names a requirement of the product requirements, retired at 1.0.0 and kept [as last
+held](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md).
 
 Planned, in this order:
 
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#753]): NVDA runs the first part of the [screen-reader
   task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the Windows workflow, which is not a required
-  check, VoiceOver is not driven in CI, and no screen reader is run by hand before the 1.0 release. Each release's
-  summary names the reader runs and their versions; they are copied by hand, and the check holds their shape, not that
-  they are the run's ([#760]). NVDA with Firefox may announce a control's previous state when focus moves to it at the
-  same moment the state changes: the table's busy state after Try again or Cancel, and a filter button's expanded
-  state right after its dialog closes. Firefox reports the focus before the state change that came with it (a Firefox
-  limitation, [#1714], [Mozilla bug 2107606]); on the next visit the state is current. Chrome and Edge announce the
-  current state.
+  check, VoiceOver is not driven in CI, and no screen reader is run by hand before the 1.0 release; hand runs, with NVDA
+  and with VoiceOver in Safari, come after it. Each release's summary names the reader runs and their versions; they are
+  copied by hand, and the check holds their shape, not that they are the run's ([#760]). NVDA with Firefox may announce
+  a control's previous state when focus moves to it at the same moment the state changes: the table's busy state after
+  Try again or Cancel, and a filter button's expanded state right after its dialog closes. Firefox reports the focus
+  before the state change that came with it (a Firefox limitation, [#1714], [Mozilla bug 2107606]); on the next visit
+  the state is current. Chrome and Edge announce the current state.
 - **A header hover outline token** (PRD-T9, a should; [#1325]): PRD-T9 names a colour token for an outline on a header
   cell under the pointer, among those that match DataTables'. The header has no such outline and the stylesheet has no
   such token (`--sdt-selected`, `--sdt-selected-text` and `--sdt-progress`, the others PRD-T9 names, exist), so the
@@ -33,6 +33,10 @@ Not planned (owner's decisions; each may follow if adopters ask):
   snippets, and the application places the pager.
 - **An advanced-search builder** (conditions combined with and/or): it stays the application's (PRD section 5.2),
   shown in the `panels` snippet; a separate optional component may follow.
+- **The rest of the product requirements' Later list**: fitting a column's width to its content (PRD-X2, DEP-40),
+  columns sticky at the inline end (PRD-X3, DEP-83), a sticky layout whose region scrolls, for app-shell pages
+  (PRD-X5, DEP-16), a vocabulary helper for the local data source (PRD-B30), a built-in number or date range filter
+  (PRD-X6, DEP-26) and column groups, multi-row headers (PRD-X8, DEP-79).
 - **Tests in the floor versions and in real Safari** (PRD-E1, decided in [#181]): the browser tests run in
   Playwright's Chromium, Firefox and WebKit at the lockfile's versions, in the stable Google Chrome and in WebKit on
   macOS; Chrome and Edge 114, Firefox 128 and Safari 17 are covered only by static checks of the JavaScript APIs and
