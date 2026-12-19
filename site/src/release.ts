@@ -20,17 +20,29 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "0.20.0",
+  version: "1.0.0",
   features: [
     {
-      name: "A filter button gives its state through its dialog",
+      name: "A stable interface",
       sentence:
-        "A filter button no longer carries aria-expanded: its popovertarget and the dialog it opens give the open or closed state, so a screen reader hears it collapsed once the dialog is closed; the page shows only what the eye sees: on the filter page, open a column's filter dialog and its button keeps its marked border while the dialog is open, as before.",
+        "1.0.0 is the stable release: from now on a breaking change (removing or renaming a prop, callback, snippet, message key, token or public class, among the others the contributing guide lists) comes only in a major release, and an application on 0.20.0 changes nothing; the list page shows the table as 0.20.0 did.",
       views: [
         {
-          label: "The filter page",
-          href: "/filters.html",
-          shows: "Filters",
+          label: "The list page",
+          href: "/",
+          shows: "Order 07",
+        },
+      ],
+    },
+    {
+      name: "Tokens set by a hook class",
+      sentence:
+        "The styling guide now says which tokens a row class or a cell class reaches, beside how Tailwind finds a hook class's name, cascade layers and the properties the table sets inline; on the host page the first row's class sets its surface, text and cell padding tokens, and the second row's Name cell's class sets its padding, which that cell alone takes.",
+      views: [
+        {
+          label: "The host page with token hook classes",
+          href: "/host-none-app.html?token",
+          shows: "Item 1",
         },
       ],
     },
