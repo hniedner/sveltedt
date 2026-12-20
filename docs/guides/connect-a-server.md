@@ -491,6 +491,15 @@ so the table shows the best match first with nothing set:
       offset: 0,
     };
   };
+
+  // A new search mode starts again at the first page, best first: a query equal to the current one sends nothing, so
+  // on that page with no order, the same query is sent again
+  const onmode = (next: "text" | "semantic"): void => {
+    mode = next;
+    if (connection.query.offset === 0 && connection.query.sort.length === 0)
+      connection.reload();
+    else connection.query = { ...connection.query, sort: [], offset: 0 };
+  };
 </script>
 
 <DataTable
@@ -499,7 +508,9 @@ so the table shows the best match first with nothing set:
   searchOnEnter
   {columns}
   getRowId={({ row }) => row.id}
-  caption="Passages, best match first until sorted"
+  caption={connection.query.search && connection.query.sort.length === 0
+    ? "Passages, best match first"
+    : "Passages"}
   regionLabel="Passages"
 >
   {#snippet actions()}
@@ -507,10 +518,8 @@ so the table shows the best match first with nothing set:
       <input
         type="checkbox"
         checked={mode === "semantic"}
-        onchange={(event) => {
-          mode = event.currentTarget.checked ? "semantic" : "text";
-          connection.reload();
-        }}
+        onchange={(event) =>
+          onmode(event.currentTarget.checked ? "semantic" : "text")}
       />
       Search by meaning
     </label>
@@ -523,7 +532,8 @@ so the table shows the best match first with nothing set:
   after the last key.
 - **Unsorted is the best-first order.** With no sort in the query (the default; `sort: []` says the same), no header
   carries `aria-sort` and the rows stand in the server's order. Nothing in the table names that order, so say it
-  where the user reads and hears the table's name: in the caption, as above, or in a `criteria` snippet.
+  where the user reads and hears the table's name, while it applies: in the caption, as above, which names it while
+  there is a search text and no sort (with no text your server passes no list), or in a `criteria` snippet.
 - **Sorting by a column, and back.** A press on a header sorts by that column alone, and the next presses step it
   through its directions; the press past its last direction leaves the table unsorted, and the rows return to best
   first. `sortable: ["asc"]` makes that one press each way. Shift and a press add a column to the order or step one
@@ -533,8 +543,9 @@ so the table shows the best match first with nothing set:
 - **A new search text.** The helper's own `table.onsearch` keeps the order, as DataTables does. The `onsearch` above
   writes the whole query at once (the order cleared, the first page) instead, so each new search starts best first.
 - **Your own search mode.** The wire has no name for a text or a semantic search, so the switch is yours: a control
-  in the `actions` snippet, before the search field, sets a value that `send` adds to the request, and `reload()`
-  sends the current query again with it.
+  in the `actions` snippet, before the search field, sets a value that `send` adds to the request. The new mode's
+  result is another list, so `onmode` starts again at the first page, best first: it writes that query, or, already
+  there, sends the same query again with `reload()`, which alone would keep the page the user was on.
 - **A score column.** The rows are passed on as the server gives them, so a field your server adds, such as a
   similarity score or a matched passage, is a column like any other.
 
@@ -543,8 +554,9 @@ a ranked list of row keys, and its browser test, in Chromium, Firefox and WebKit
 the first request, sent with no order, shows the rows best first and no `aria-sort`; a press on Name, by pointer or
 by keyboard, shows them by name with `aria-sort` on Name; the next press shows them best first again; a new search
 text sends nothing until Enter, even well past the search delay; and that search clears the order. The page's
-transport answers only a request equal to a recorded one, so each of these also proves the request sent. The last
-two points, the search mode and the score column, are read, not run.
+transport answers only a request equal to a recorded one, so each of these also proves the request sent. The page
+names the order in a fixed caption, so the caption that follows the sort and the search, and the last two points,
+the search mode and the score column, are read, not run.
 
 ## Keeping the query in the address
 
