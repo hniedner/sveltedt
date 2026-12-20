@@ -4,7 +4,7 @@ Install the package and import its stylesheet as [the README's quick start](../.
 
 The connection helper sends the table's requests in the form of DataTables' server-side processing, so a backend
 that already answers DataTables keeps working. A Python application can answer with
-[datatables-backend](https://github.com/hniedner/datatables-backend) (before its 1.0): it answers these requests from
+[datatables-backend](https://github.com/hniedner/datatables-backend): it answers these requests from
 SQL or OpenSearch, includes a FastAPI dependency, and its tests read the requests the helper sends.
 
 This page of the consumer project, `src/routes/connection/+page.svelte`, loads its rows from a route of its own, five
@@ -430,6 +430,118 @@ an `$effect`, so the server's HTML and the hydrated page agree; that write comes
 it aborts. A write in an `$effect` never makes that effect depend on the helper; read `connection.query` inside
 `untrack` when the effect spreads it, or the effect runs again on each change the user makes. "Reset table" still
 restores the sort of the query you created the helper with.
+
+## Ranked search results
+
+A semantic search (pgvector, OpenSearch k-NN, a vector database) answers with rows in relevance order, best match
+first. From 1.6.0, datatables-backend's `fetch` takes that order as `ranked=`, a list of row keys, best first:
+it filters to the listed rows, and while the request has no order the rows come in the list's order; a column order
+from the client applies as always. Nothing changes on the wire, and the helper sends no order until the user sorts,
+so the table shows the best match first with nothing set:
+
+```svelte
+<script lang="ts">
+  import { DataTable } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
+  import { createConnection } from "@coding_doc/sveltedt/connection";
+  import type { Passage } from "../../lib/passages.ts";
+
+  // Your own search mode, which `send` passes to your server
+  let mode = $state<"text" | "semantic">("semantic");
+
+  const columns: DataTableColumn<Passage>[] = [
+    {
+      id: "title",
+      label: "Title",
+      value: ({ row }) => row.title,
+      sortable: ["asc"],
+    },
+    { id: "score", label: "Score", value: ({ row }) => row.score.toFixed(2) },
+  ];
+
+  async function send({
+    request,
+    signal,
+  }: {
+    request: URLSearchParams;
+    signal: AbortSignal;
+  }): Promise<unknown> {
+    request.set("mode", mode);
+    const answer = await fetch(`/passages?${request}`, { signal });
+    if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
+    return answer.json();
+  }
+
+  const connection = createConnection<Passage>({
+    send,
+    columns: [
+      { data: "id", name: "id" },
+      { data: "title", name: "title", id: "title" },
+    ],
+    query: { limit: 10 },
+    onerror: (error) => console.error(error),
+  });
+
+  // A new search text returns to the best-first order, in one request
+  const onsearch = (text: string): void => {
+    connection.query = {
+      ...connection.query,
+      search: text,
+      sort: [],
+      offset: 0,
+    };
+  };
+</script>
+
+<DataTable
+  {...connection.table}
+  {onsearch}
+  searchOnEnter
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Passages, best match first until sorted"
+  regionLabel="Passages"
+>
+  {#snippet actions()}
+    <label>
+      <input
+        type="checkbox"
+        checked={mode === "semantic"}
+        onchange={(event) => {
+          mode = event.currentTarget.checked ? "semantic" : "text";
+          connection.reload();
+        }}
+      />
+      Search by meaning
+    </label>
+  {/snippet}
+</DataTable>
+```
+
+- **One request per search.** `searchOnEnter` sends the text when the user presses Enter, so an embedding is
+  computed once per search, not on every key. Without it, the search waits for `searchDelay` (400 ms by default)
+  after the last key.
+- **Unsorted is the best-first order.** With no sort in the query (the default; `sort: []` says the same), no header
+  carries `aria-sort` and the rows stand in the server's order. Nothing in the table names that order, so say it
+  where the user reads and hears the table's name: in the caption, as above, or in a `criteria` snippet.
+- **Sorting by a column, and back.** A press on a header sorts by that column; a press past the column's last
+  direction takes it out of the order, and with no column left the rows return to best first. `sortable: ["asc"]`
+  makes that one press each way. From an order of several columns, an application control can call
+  `connection.table.onsort([])` to clear it in one step; "Reset table" clears the search and the filters too.
+- **A new search text.** The helper's own `table.onsearch` keeps the order, as DataTables does. The `onsearch` above
+  writes the whole query at once (the order cleared, the first page) instead, so each new search starts best first.
+- **Your own search mode.** The wire has no name for a text or a semantic search, so the switch is yours: a control
+  in the `actions` snippet, before the search field, sets a value that `send` adds to the request, and `reload()`
+  sends the current query again with it.
+- **A score column.** The rows are passed on as the server gives them, so a field your server adds, such as a
+  similarity score or a matched passage, is a column like any other.
+
+The test site's ranked page (`/ranked.html`) answers its search from datatables-backend 1.6.0's recorded answers to
+a ranked list of row keys, and its browser test, in Chromium, Firefox and WebKit, proves the first four points:
+the search sent on Enter with no order shows the rows best first and no `aria-sort`; a press on Name, by pointer or
+by keyboard, shows them by name with `aria-sort` on Name; the next press shows them best first again; and a new
+search text clears the order. The page's transport answers only a request equal to a recorded one, so each of these
+also proves the request sent. The last two points, the search mode and the score column, are read, not run.
 
 ## Keeping the query in the address
 

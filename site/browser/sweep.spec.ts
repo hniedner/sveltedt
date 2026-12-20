@@ -62,6 +62,8 @@ const EARLIER: readonly { href: string; shows: string }[] = [
   { href: "/host-none-app.html?app", shows: "Item 2" },
   { href: "/host-bootstrap-app.html?app", shows: "Item 2" },
   { href: "/host-none-app-first.html?mark", shows: "Item 2" },
+  // The ranked search page (#1732), until a release list links it
+  { href: "/ranked.html", shows: "Epsilon" },
 ];
 
 // Each view once, those the release list links and the earlier ones, with the text it shows

@@ -80,7 +80,9 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
 - sort by column header: a click emits the next whole order through `onsort`, Shift+click adds a column, the
   table shows the order it is given (`aria-sort` on the lead column, a hidden direction mark and rank, a button named
   by its label and described, and a hidden sentence in the caption that says the headers are buttons), and invalid
-  sort input gets the alert; the test site's list page sorts its Order column;
+  sort input gets the alert; the test site's list page sorts its Order column; a press past a column's last direction
+  takes it out of the order, and with no column left the table is unsorted: no header carries `aria-sort` and the rows
+  stand in the order the source gives them, for a server its own order, such as a ranked search's best match first;
 - sort by keyboard: Enter and Space press the focused sort button, Shift+Enter and Shift+Space add a column, and
   focus stays on the button while the new order loads, proved in Chromium, Firefox and WebKit on the test site's
   sort page (`/sort.html`) with an axe check of the sort controls; the focused sort button shows the component's focus
@@ -262,7 +264,11 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   consumer project's first-page page loads its first page on the server.
   The test site's connection page (`/connection.html`) loads its orders through it from the site's own route
   `/api/orders`, pages them with `Pagination`, sorts them by the Order column and changes the page size, proved in
-  Chromium, Firefox and WebKit ([Connect a server](guides/connect-a-server.md));
+  Chromium, Firefox and WebKit ([Connect a server](guides/connect-a-server.md)). The test site's ranked page
+  (`/ranked.html`) answers its search from datatables-backend 1.6.0's recorded answers to a ranked list of row keys:
+  best match first while unsorted, by name after a press on Name, best first again after the next press or a new
+  search text, by pointer and by keyboard, proved in Chromium, Firefox and WebKit
+  ([Ranked search results](guides/connect-a-server.md#ranked-search-results));
 - the local data source, for rows the application holds: `createLocalSource`, exported as
   `@coding_doc/sveltedt/local`, gives `DataTable` and `Pagination` the connection helper's props and answers each
   sort, filter, search and page change at once, in the browser and for the server-rendered first page; its query

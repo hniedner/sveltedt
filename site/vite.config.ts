@@ -71,6 +71,7 @@ export default defineConfig({
         join(import.meta.dirname, "table.html"),
         join(import.meta.dirname, "table-plain.html"),
         join(import.meta.dirname, "connection.html"),
+        join(import.meta.dirname, "ranked.html"),
         join(import.meta.dirname, "local.html"),
         join(import.meta.dirname, "example.html"),
         join(import.meta.dirname, "panels.html"),
