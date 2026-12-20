@@ -166,13 +166,26 @@ describe("CONN-37", () => {
 });
 
 // The answer set of CONN-38: datatables-backend's answers to the requests of CONN-37, copied byte for byte from that
-// repository at its pin (hniedner/datatables-backend v1.0.0, commit cf30b7415d550284868af98e795d42d1cf4121c4,
+// repository at its pin (hniedner/datatables-backend v1.6.0, commit c0e801c9d47c27f5d44e0976af22b3ee2e40b9f4,
 // tests/fixtures/sveltedt/answers.json). The pin is a full commit hash, moved on purpose only, never a branch; it moved
-// to v1.0.0 on 2026-12-18, whose file is unchanged from the earlier pin. To take a new set: copy the file from the new
-// pin, then update this checksum and the commit above.
+// to v1.6.0 on 2026-12-19 for its ranked answers (#1731). To take a new set: copy the file from the new pin, then update
+// this checksum and the commit above.
 const ANSWERS = "../../../test/fixtures/datatables-backend-answers.json";
 const PINNED_SHA256 =
-  "bbf66c48e87fe958786f52cf5755a03a0e133ef218f690a488e34b762055537b";
+  "7c0971d34f27a6373475b94ea7a6e45a7023c0d6f567671f84468a5dd6502ce3";
+// The queries of the answer set's ranked requests, in its order: a search the server answers with a ranked list of
+// row keys, the rows coming in the list's order unless the request orders them (#1730)
+const RANKED = [
+  state("a search answered by a list, no order", {
+    search: "greek letters",
+    sort: [],
+  }),
+  state("the same, ordered by n", { search: "greek letters" }),
+  state("a search answered by an empty list", {
+    search: "nothing alike",
+    sort: [],
+  }),
+];
 // datatables-backend's user-error codes (its own PRD-E2, not this repository's), in the order of CONN-38's example
 // table
 const CODES = [
@@ -207,6 +220,7 @@ interface AnswerSet {
   requests: { sha256: string };
   answers: (Reply & { state: string })[];
   refusals: (Reply & { refusal: string })[];
+  ranked: (Reply & { ranked: string; request: unknown })[];
 }
 
 // The connection after its first request, over the map `columns` (CONN-38's by default), was answered by `reply`
@@ -264,10 +278,25 @@ describe("CONN-38", () => {
       ...CODES.map((code) => [code, 200]),
       ["malformed (422)", 422],
     ]);
+    expect(set.ranked.map((r) => [r.ranked, r.status])).toEqual(
+      RANKED.map((s) => [s.name, 200]),
+    );
   });
 
-  it.each(set.answers.map((a) => [a.state, a] as const))(
-    "the answer to %s is mapped: its rows and counts",
+  it.each(RANKED.map((s, i) => [s.name, s, i] as const))(
+    "the ranked request %s is the one the helper sends in the JSON form",
+    (_, ranked, i) => {
+      expect(JSON.parse(JSON.stringify(sent(ranked, "json")))).toEqual(
+        set.ranked[i]?.request,
+      );
+    },
+  );
+
+  it.each([
+    ...set.answers.map((a) => [a.state, a] as const),
+    ...set.ranked.map((a) => [a.ranked, a] as const),
+  ] as const)(
+    "the answer to %s is mapped: its rows, in the answer's order, and counts",
     async (_, answer) => {
       const { table, pager, onerror } = await answered(answer);
       expect(table.status).toBe("ready");
