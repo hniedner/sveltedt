@@ -174,7 +174,7 @@ const ANSWERS = "../../../test/fixtures/datatables-backend-answers.json";
 const PINNED_SHA256 =
   "7c0971d34f27a6373475b94ea7a6e45a7023c0d6f567671f84468a5dd6502ce3";
 // The queries of the answer set's ranked requests, in its order: a search the server answers with a ranked list of
-// row keys, the rows coming in the list's order while the request carries no order (#1730)
+// row keys, the rows coming in the list's order unless the request orders them (#1730)
 const RANKED = [
   state("a search answered by a list, no order", {
     search: "greek letters",
