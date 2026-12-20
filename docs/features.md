@@ -80,9 +80,9 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
 - sort by column header: a click emits the next whole order through `onsort`, Shift+click adds a column, the
   table shows the order it is given (`aria-sort` on the lead column, a hidden direction mark and rank, a button named
   by its label and described, and a hidden sentence in the caption that says the headers are buttons), and invalid
-  sort input gets the alert; the test site's list page sorts its Order column; a press past a column's last direction
-  takes it out of the order, and with no column left the table is unsorted: no header carries `aria-sort` and the rows
-  stand in the order the source gives them, for a server its own order, such as a ranked search's best match first;
+  sort input gets the alert; the test site's list page sorts its Order column; a press past the lead column's last
+  direction leaves the table unsorted: no header carries `aria-sort` and the rows stand in the order the source gives
+  them, for a server its own order, such as a ranked search's best match first;
 - sort by keyboard: Enter and Space press the focused sort button, Shift+Enter and Shift+Space add a column, and
   focus stays on the button while the new order loads, proved in Chromium, Firefox and WebKit on the test site's
   sort page (`/sort.html`) with an axe check of the sort controls; the focused sort button shows the component's focus

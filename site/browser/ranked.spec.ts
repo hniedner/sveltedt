@@ -62,15 +62,18 @@ for (const by of ["pointer", "keyboard"] as const) {
   });
 }
 
-test("a new search text, sent on Enter, clears the order: a list with no key shows no matching row, and the next text its rows best first", async ({
+test("a new search text is sent only on Enter and clears the order: a list with no key shows no matching row, and the next text its rows best first", async ({
   page,
 }) => {
+  // The page's clock, so the search delay can be run past at once
+  await page.clock.install();
   await openRanked(page);
   await nameButton(page).click();
   await expect(firstCells(page)).toHaveText(BY_NAME);
   const search = page.getByRole("searchbox", { name: "Search", exact: true });
   await search.fill("nothing alike");
-  // searchOnEnter: the text alone sends nothing
+  // searchOnEnter: the text alone sends nothing, even well past the search delay (400 ms by default)
+  await page.clock.runFor(1000);
   await settled(page);
   await expect(firstCells(page)).toHaveText(BY_NAME);
   await search.press("Enter");
@@ -80,5 +83,6 @@ test("a new search text, sent on Enter, clears the order: a list with no key sho
   await search.fill("greek letters");
   await search.press("Enter");
   await expect(firstCells(page)).toHaveText(BEST_FIRST);
+  await expect(table(page).locator("th[aria-sort]")).toHaveCount(0);
   await expectNoPolicyBreak(page);
 });

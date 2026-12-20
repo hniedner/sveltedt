@@ -524,10 +524,12 @@ so the table shows the best match first with nothing set:
 - **Unsorted is the best-first order.** With no sort in the query (the default; `sort: []` says the same), no header
   carries `aria-sort` and the rows stand in the server's order. Nothing in the table names that order, so say it
   where the user reads and hears the table's name: in the caption, as above, or in a `criteria` snippet.
-- **Sorting by a column, and back.** A press on a header sorts by that column; a press past the column's last
-  direction takes it out of the order, and with no column left the rows return to best first. `sortable: ["asc"]`
-  makes that one press each way. From an order of several columns, an application control can call
-  `connection.table.onsort([])` to clear it in one step; "Reset table" clears the search and the filters too.
+- **Sorting by a column, and back.** A press on a header sorts by that column alone, and the next presses step it
+  through its directions; the press past its last direction leaves the table unsorted, and the rows return to best
+  first. `sortable: ["asc"]` makes that one press each way. Shift and a press add a column to the order or step one
+  on, so from an order of several columns a plain press on the lead column's header steps it alone. An application
+  control can clear the order in one step with `connection.table.onsort([])`; "Reset table" clears the search and the
+  filters too.
 - **A new search text.** The helper's own `table.onsearch` keeps the order, as DataTables does. The `onsearch` above
   writes the whole query at once (the order cleared, the first page) instead, so each new search starts best first.
 - **Your own search mode.** The wire has no name for a text or a semantic search, so the switch is yours: a control
@@ -538,10 +540,11 @@ so the table shows the best match first with nothing set:
 
 The test site's ranked page (`/ranked.html`) answers its search from datatables-backend 1.6.0's recorded answers to
 a ranked list of row keys, and its browser test, in Chromium, Firefox and WebKit, proves the first four points:
-the search sent on Enter with no order shows the rows best first and no `aria-sort`; a press on Name, by pointer or
-by keyboard, shows them by name with `aria-sort` on Name; the next press shows them best first again; and a new
-search text clears the order. The page's transport answers only a request equal to a recorded one, so each of these
-also proves the request sent. The last two points, the search mode and the score column, are read, not run.
+the first request, sent with no order, shows the rows best first and no `aria-sort`; a press on Name, by pointer or
+by keyboard, shows them by name with `aria-sort` on Name; the next press shows them best first again; a new search
+text sends nothing until Enter, even well past the search delay; and that search clears the order. The page's
+transport answers only a request equal to a recorded one, so each of these also proves the request sent. The last
+two points, the search mode and the score column, are read, not run.
 
 ## Keeping the query in the address
 
