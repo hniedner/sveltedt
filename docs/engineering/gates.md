@@ -31,12 +31,15 @@ Vite, Rolldown or Lightning CSS shows its effect in that step's figures.
 
 - Pinned gitleaks (`scripts/gitleaks.version`, installed by checksum in CI), with `scripts/gitleaks.toml`. Gitleaks is
   MIT-licensed *(fetched, github.com/gitleaks/gitleaks)*.
-- CI, job `static`: `gitleaks git` over the pull request's commits (or the pushed ones on main), then `gitleaks stdin`
-  over their messages, because the git scan has missed a token in a message body (measured). Merge commits are
-  scanned against their first parent, so a conflict resolution is read. The step first asserts that `git rev-list
-  --count` of the range is above 0, so a wrong range cannot scan nothing and pass, and that no `.gitleaksignore`
-  exists; `--ignore-gitleaks-allow` makes an allow comment count for nothing.
-- Optional hooks (G9): the staged change in `pre-commit`, the message in `commit-msg`.
+- CI, job `static`: `gitleaks stdin` over `git log --patch --text` of the pull request's commits (or the pushed ones
+  on main): their messages and their patches in one scan. Not `gitleaks git`, which missed a token in a message body
+  and skips a file that a `.gitattributes` marks `-diff` (git prints "Binary files differ"; the same commit can add the
+  attribute), both measured; `--text` scans such a file as text, and bash's `pipefail` fails the step when `git log`
+  fails. Merge commits are scanned against their first parent, so a conflict resolution is read. The step first
+  asserts that `git rev-list --count` of the range is above 0, so a wrong range cannot scan nothing and pass, and that
+  no `.gitleaksignore` exists; `--ignore-gitleaks-allow` makes an allow comment count for nothing.
+- Optional hooks (G9): the staged patch as text (`git diff --cached --patch --text`) in `pre-commit`, the message in
+  `commit-msg`.
 - GitHub secret scanning and push protection are on (G13 row S1): a second net, not the gate.
 
 ## G4. Coverage
