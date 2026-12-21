@@ -1,6 +1,11 @@
 <script lang="ts">
+  import { keepFormOnEnter } from "./popover.svelte.js";
   import { SEARCH_DELAY_MS, SearchText } from "../search.svelte.js";
-  import type { DataTableMessages, DataTableProps } from "../types.js";
+  import type {
+    DataTableMessages,
+    DataTableProps,
+    DataTableSearchOption,
+  } from "../types.js";
 
   type Props = Pick<
     DataTableProps<unknown>,
@@ -15,6 +20,11 @@
     onsearch: (text: string) => void;
     // The table's global search, whose element the stylesheet places on the line above the table (THEME-60)
     global?: boolean;
+    // The global search's options and the settings each select shows, every option's id with a choice of it, and
+    // where a choice goes (#1737); none in a filter dialog
+    options?: readonly DataTableSearchOption[];
+    settings?: Readonly<Record<string, string>>;
+    onsettings?: (next: Readonly<Record<string, string>>) => void;
   };
 
   const {
@@ -26,7 +36,20 @@
     maxLength,
     onsearch,
     global = false,
+    options = [],
+    settings = {},
+    onsettings,
   }: Props = $props();
+  // A choice sends the whole next record, then the select shows the applied setting again until it changes, so a
+  // change the application ignores or refuses shows nothing it did not apply (as PageSize's choose, PAGE-22)
+  function choose(
+    option: DataTableSearchOption,
+    event: Event & { currentTarget: HTMLSelectElement },
+  ): void {
+    const value = event.currentTarget.value;
+    event.currentTarget.value = settings[option.id];
+    onsettings?.({ ...settings, [option.id]: value });
+  }
   // Ties the label and the messages to the field, unique per part on the page
   const id = $props.id();
   const limit = $derived(maxLength ?? 255);
@@ -81,4 +104,19 @@
   {#if box.tooLong}<div role="alert" id="{id}-long">
       {words.textTooLong(limit)}
     </div>{/if}
+  <!-- The search options after the field, its hint and its alerts, each a select named by its visible label (#1737) -->
+  {#each options as option, i (option.id)}
+    <label for="{id}-option-{i}">{option.label}</label>
+    <select
+      id="{id}-option-{i}"
+      class="sdt-field"
+      value={settings[option.id]}
+      onchange={(event) => choose(option, event)}
+      onkeydown={keepFormOnEnter}
+    >
+      {#each option.choices as choice (choice.value)}
+        <option value={choice.value}>{choice.label}</option>
+      {/each}
+    </select>
+  {/each}
 </div>

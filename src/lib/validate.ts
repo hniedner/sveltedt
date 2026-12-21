@@ -8,6 +8,7 @@ import {
   isSortEntry,
   rowKey,
 } from "./checks.js";
+import { optionsRefusal, readSettings } from "./connection/settings.js";
 import { faultLine, type TableFault } from "./faults.js";
 import { pageInfoValid } from "./pager.js";
 import { filterOf, offered } from "./filters.js";
@@ -80,6 +81,9 @@ export function validateTable<Row>(
     | "filters"
     | "onfilters"
     | "search"
+    | "searchOptions"
+    | "searchSettings"
+    | "onsearchsettings"
     | "searchDelay"
     | "maxLength"
     | "rowClass"
@@ -472,6 +476,9 @@ interface FilterInput {
   filters?: unknown;
   onfilters?: unknown;
   search?: unknown;
+  searchOptions?: unknown;
+  searchSettings?: unknown;
+  onsearchsettings?: unknown;
   searchDelay?: unknown;
   maxLength?: unknown;
   // The shown label of the option of FILT-53; it takes part in the duplicate-label check
@@ -588,9 +595,28 @@ const wholeFrom = (value: unknown, min: number): boolean =>
 
 // The search, its delay and its length limit; the application sets the last two, so null is a fault for them
 function searchFault(input: FilterInput): TableFault | null {
-  const { search, searchDelay, maxLength } = input;
+  const { search, searchOptions, searchSettings, searchDelay, maxLength } =
+    input;
   return firstFault<TableFault>([
     ["searchInvalid", () => search != null && typeof search !== "string"],
+    [
+      "searchOptionsInvalid",
+      () =>
+        searchOptions != null && optionsRefusal(searchOptions) !== undefined,
+    ],
+    [
+      "searchSettingsInvalid",
+      () =>
+        searchSettings != null &&
+        readSettings([], searchSettings) instanceof Error,
+    ],
+    [
+      "searchSettingsHandlerMissing",
+      () =>
+        Array.isArray(searchOptions) &&
+        searchOptions.length > 0 &&
+        typeof input.onsearchsettings !== "function",
+    ],
     [
       "searchDelayInvalid",
       () => searchDelay !== undefined && !wholeFrom(searchDelay, 0),

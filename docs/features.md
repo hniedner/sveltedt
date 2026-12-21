@@ -116,6 +116,16 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   the trimming, the refusal nor the newer-typing rule. Enter in the field never submits a `<form>` the table sits in,
   and Enter that ends an input method's composition does not apply the search. Limit: an application that applies
   `search` only after the answer arrives should still pass the new text at once, as the connection helper does;
+- the search options, such as matching the words or the meaning: with `searchOptions`, one labelled select per
+  option after the search field, its hint and its alerts, one entry per choice, showing `searchSettings` (the first
+  choice for an option given none or a value that is no choice of it; an entry naming no option is ignored). A choice
+  calls `onsearchsettings` with the whole next record, and the select shows the applied setting again until it
+  changes; text typed and not yet applied stays as it is, and the live count speaks after a change of a setting as
+  after a search. Give an option only where the server supports it: the table shows no control for an option it is
+  not given. Options or settings that break their type, or options without `onsearchsettings`, show the alert. The
+  connection helper takes the options as `createConnection({ searchOptions })`, holds the settings in its query,
+  restores them on "Reset table" and "Cancel", and hands the request's `query` to `send`, which adds the setting to
+  its request;
 - the filter controls, driven by the application's `filters`: a button "Filter <label>" in the header cell of each
   filtered column, which opens the column's filter dialog, a popover named "<label> filter". A text filter's field in
   it emits through `onfilters` by the search field's rules (the pause, at once on Enter, on Enter only with
