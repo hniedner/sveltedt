@@ -73,7 +73,14 @@ jobs:
         run: pnpm install --frozen-lockfile
       # A range with no commit would scan nothing and pass, and a .gitleaksignore or an allow comment would silence a
       # finding: both fail here instead. Merge commits are scanned against their first parent (conflict resolutions).
+      # One scan of the log's text, the messages and the added lines, as gitleaks' own git scan reads them (-U0, no
+      # removed lines, so a commit that deletes a leaked token passes): --text, so a file a .gitattributes marks -diff
+      # (which the same commit can add) is scanned as text, not skipped as "Binary files differ"; no textconv, external
+      # diff or colour, so no attribute or git config changes what is shown; added lines start with a space, not "+",
+      # which would join a base64 run at the line's start and hide it; sed in the C locale reads any byte; bash's
+      # pipefail fails the step when git or sed fails
       - name: Secret scan of the commits and their messages
+        shell: bash
         env:
           # The pull request's commits, or the ones pushed to main
           GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -81,9 +88,8 @@ jobs:
         run: |
           test "$(git rev-list --count "${GATE_BASE}..${GATE_HEAD}")" -gt 0
           test ! -e .gitleaksignore
-          gitleaks git --log-opts="--diff-merges=first-parent ${GATE_BASE}..${GATE_HEAD}" --ignore-gitleaks-allow \
-            --config scripts/gitleaks.toml --redact --no-banner
-          git log --format=%B "${GATE_BASE}..${GATE_HEAD}" |
+          git log --patch --text --no-textconv --no-ext-diff --no-color -U0 --output-indicator-new=' ' \
+            --diff-merges=first-parent "${GATE_BASE}..${GATE_HEAD}" | LC_ALL=C sed '/^-/d' |
             gitleaks stdin --ignore-gitleaks-allow --config scripts/gitleaks.toml --redact --no-banner
       # REL-06: npm trusted publishing only; no workflow or action reads a stored secret or an npm token (the brackets
       # keep this line from matching itself)
