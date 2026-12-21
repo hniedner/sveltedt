@@ -301,6 +301,13 @@ describe("the search options control", () => {
       expect(screen.queryByRole("alert")).toBeNull();
       expect(errors()).toEqual([]);
     });
+
+    it("is no fault for an empty list of options without onsearchsettings, and shows no select", () => {
+      mount({ searchOptions: [], onsearchsettings: undefined });
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(errors()).toEqual([]);
+      expect(screen.queryAllByRole("combobox")).toHaveLength(0);
+    });
   });
 
   describe("without searchOptions", () => {

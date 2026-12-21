@@ -38,7 +38,8 @@
     global = false,
     options = [],
     settings = {},
-    onsettings,
+    // A filter dialog has no options, so no select calls it
+    onsettings = () => {},
   }: Props = $props();
   // A choice sends the whole next record, then the select shows the applied setting again until it changes, so a
   // change the application ignores or refuses shows nothing it did not apply (as PageSize's choose, PAGE-22)
@@ -48,7 +49,7 @@
   ): void {
     const value = event.currentTarget.value;
     event.currentTarget.value = settings[option.id];
-    onsettings?.({ ...settings, [option.id]: value });
+    onsettings({ ...settings, [option.id]: value });
   }
   // Ties the label and the messages to the field, unique per part on the page
   const id = $props.id();

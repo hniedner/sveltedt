@@ -606,9 +606,8 @@ function searchFault(input: FilterInput): TableFault | null {
     ],
     [
       "searchSettingsInvalid",
-      () =>
-        searchSettings != null &&
-        readSettings([], searchSettings) instanceof Error,
+      // Null and undefined read as no settings
+      () => readSettings([], searchSettings) instanceof Error,
     ],
     [
       "searchSettingsHandlerMissing",
