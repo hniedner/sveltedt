@@ -11,6 +11,7 @@ export type { QueryRefusal } from "../intents.ts";
 export type {
   Connection,
   ConnectionColumn,
+  ConnectionHeldQuery,
   ConnectionJsonOptions,
   ConnectionOptions,
   ConnectionParamsOptions,

@@ -1,5 +1,9 @@
 import { misfit, queryRefusal } from "../intents.js";
-import type { DataTableFilterState, DataTableSortEntry } from "../types.ts";
+import type {
+  DataTableFilterState,
+  DataTableQuery,
+  DataTableSortEntry,
+} from "../types.ts";
 import type {
   ConnectionColumn,
   ConnectionQuery,
@@ -85,7 +89,7 @@ function searchOf(filter: DataTableFilterState | undefined) {
 // per sort entry
 export function buildRequest(
   columns: readonly ConnectionColumn[],
-  query: Required<ConnectionQuery>,
+  query: Required<DataTableQuery>,
   draw: number,
 ): ConnectionRequest {
   return {
@@ -144,7 +148,8 @@ export function toParams(
  * The request `createConnection` sends on mount for `query`, with the given `columns` and `form`, as draw 1: the
  * request a server sends its DataTables backend for the first page it passes to `createConnection` as `answer`. It
  * reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
- * bracketed (default) or dotted form, the plain object for `form: "json"` ({@link ConnectionRequestFor}).
+ * bracketed (default) or dotted form, the plain object for `form: "json"` ({@link ConnectionRequestFor}). It does not
+ * read `query.searchSettings`: add a search setting to the request yourself, as your `send` does.
  *
  * Throws a `QueryRefusal`, the error `onerror` would receive, when a field of `query` breaks its type (as a written
  * query is refused) or a sort entry or a filter names a column id that no map entry serves. Exported from

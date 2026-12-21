@@ -43,11 +43,40 @@ application's own (columns, caption and the rest).
 
 ###### Type Declaration
 
+###### onsearchsettings
+
+> `readonly` **onsearchsettings**: (`next`) => `void`
+
+Takes the next search settings: read as a written query's are, then sent from the first row with the order
+and the search kept; equal settings send nothing, and while the helper holds none it does nothing.
+
+###### Parameters
+
+###### next
+
+`Readonly`\<`Record`\<`string`, `string`\>\>
+
+###### Returns
+
+`void`
+
 ###### pageInfo
 
 > `readonly` **pageInfo**: [`DataTablePageInfo`](sveltedt.md#datatablepageinfo) \| `undefined`
 
 `pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is.
+
+###### searchOptions
+
+> `readonly` **searchOptions**: readonly [`DataTableSearchOption`](sveltedt.md#datatablesearchoption)[] \| `undefined`
+
+The declared search options; `undefined` without `searchOptions` or when they were refused.
+
+###### searchSettings
+
+> `readonly` **searchSettings**: `Readonly`\<`Record`\<`string`, `string`\>\> \| `undefined`
+
+The held search settings; `undefined` while the helper holds none.
 
 #### Accessors
 
@@ -55,7 +84,7 @@ application's own (columns, caption and the rest).
 
 ###### Get Signature
 
-> **get** **query**(): `Required`\<[`DataTableQuery`](sveltedt.md#datatablequery)\>
+> **get** **query**(): [`ConnectionHeldQuery`](#connectionheldquery)
 
 The current query, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and
 `limit` are the pager's, and are given before the first answer too). The same object while the query is
@@ -64,7 +93,7 @@ sort and filters it is given, so a list or object changed later in place reaches
 
 ###### Returns
 
-`Required`\<[`DataTableQuery`](sveltedt.md#datatablequery)\>
+[`ConnectionHeldQuery`](#connectionheldquery)
 
 ###### Set Signature
 
@@ -99,7 +128,7 @@ effect spreads it, or the effect runs again on each change the user makes.
 
 ###### query
 
-[`DataTableQuery`](sveltedt.md#datatablequery)
+[`ConnectionQuery`](#connectionquery-1)
 
 The whole query to hold; a field left out takes its default.
 
@@ -236,7 +265,7 @@ are synchronous recursion that ends in a stack overflow.
 
 ##### query
 
-> `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
+> `readonly` **query**: [`ConnectionQuery`](#connectionquery-1)
 
 The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
 map entry serves is: the table is failed (from creation with `answer` given, else after mount) and sends nothing,
@@ -248,6 +277,25 @@ asks for that changes the fields refused ("Reset table" restores no sort when th
 
 `ConnectionBaseOptions.query`
 
+##### searchOptions?
+
+> `readonly` `optional` **searchOptions?**: readonly [`DataTableSearchOption`](sveltedt.md#datatablesearchoption)[]
+
+The search options the user chooses beside the search field (matching the words or the meaning, say), passed on
+in `table`: declare one only where your server supports it, so the table shows no control the server cannot
+answer. With it the query holds `searchSettings`, which `send` receives in `query`: add the value to the request
+yourself (`request.set("mode", query.searchSettings.mode)`), as the helper writes nothing of it into the request,
+and do the same for the request of a server load. A change goes to the first page and keeps the order, as a new
+search does; "Reset table" restores the initial settings (every option at its first choice when the initial
+settings were refused), and `table.oncancel` with rows on screen restores those the rows were asked with.
+Options that break their type (not a list; an option without a text id, words, or two choices or more, each
+with a text value and words; an id or a value of one option given twice) are refused at mount through `onerror`,
+and the helper then holds no settings.
+
+###### Inherited from
+
+`ConnectionBaseOptions.searchOptions`
+
 ##### send
 
 > `readonly` **send**: (`context`) => `Promise`\<`unknown`\>
@@ -258,6 +306,12 @@ The application's transport, as in [ConnectionParamsOptions](#connectionparamsop
 ###### Parameters
 
 ###### context
+
+###### query
+
+[`ConnectionHeldQuery`](#connectionheldquery)
+
+The query the request was built from, `searchSettings` included while `searchOptions` is given.
 
 ###### request
 
@@ -362,7 +416,7 @@ are synchronous recursion that ends in a stack overflow.
 
 ##### query
 
-> `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery)
+> `readonly` **query**: [`ConnectionQuery`](#connectionquery-1)
 
 The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
 map entry serves is: the table is failed (from creation with `answer` given, else after mount) and sends nothing,
@@ -373,6 +427,25 @@ asks for that changes the fields refused ("Reset table" restores no sort when th
 ###### Inherited from
 
 `ConnectionBaseOptions.query`
+
+##### searchOptions?
+
+> `readonly` `optional` **searchOptions?**: readonly [`DataTableSearchOption`](sveltedt.md#datatablesearchoption)[]
+
+The search options the user chooses beside the search field (matching the words or the meaning, say), passed on
+in `table`: declare one only where your server supports it, so the table shows no control the server cannot
+answer. With it the query holds `searchSettings`, which `send` receives in `query`: add the value to the request
+yourself (`request.set("mode", query.searchSettings.mode)`), as the helper writes nothing of it into the request,
+and do the same for the request of a server load. A change goes to the first page and keeps the order, as a new
+search does; "Reset table" restores the initial settings (every option at its first choice when the initial
+settings were refused), and `table.oncancel` with rows on screen restores those the rows were asked with.
+Options that break their type (not a list; an option without a text id, words, or two choices or more, each
+with a text value and words; an id or a value of one option given twice) are refused at mount through `onerror`,
+and the helper then holds no settings.
+
+###### Inherited from
+
+`ConnectionBaseOptions.searchOptions`
 
 ##### send
 
@@ -387,6 +460,12 @@ a missing promise is a failure, passed to `onerror` as it is.
 
 ###### context
 
+###### query
+
+[`ConnectionHeldQuery`](#connectionheldquery)
+
+The query the request was built from, `searchSettings` included while `searchOptions` is given.
+
 ###### request
 
 `URLSearchParams`
@@ -398,6 +477,78 @@ a missing promise is a failure, passed to `onerror` as it is.
 ###### Returns
 
 `Promise`\<`unknown`\>
+
+***
+
+### ConnectionQuery
+
+The query. The helper reads the whole query once, at creation, and then holds the live query: read it back, and
+write a new one, through the returned object's `query`.
+
+#### Extends
+
+- [`DataTableQuery`](sveltedt.md#datatablequery)
+
+#### Properties
+
+##### filters?
+
+> `readonly` `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](sveltedt.md#datatablefilterstate)\>\>
+
+The applied filter of each column, by column id; default none.
+
+###### Inherited from
+
+[`DataTableQuery`](sveltedt.md#datatablequery).[`filters`](sveltedt.md#filters-1)
+
+##### limit
+
+> `readonly` **limit**: `number`
+
+The page size.
+
+###### Inherited from
+
+[`DataTableQuery`](sveltedt.md#datatablequery).[`limit`](sveltedt.md#limit-1)
+
+##### offset?
+
+> `readonly` `optional` **offset?**: `number`
+
+Where the page starts, a row index; default 0.
+
+###### Inherited from
+
+[`DataTableQuery`](sveltedt.md#datatablequery).[`offset`](sveltedt.md#offset-1)
+
+##### search?
+
+> `readonly` `optional` **search?**: `string`
+
+The global search text; default `""`.
+
+###### Inherited from
+
+[`DataTableQuery`](sveltedt.md#datatablequery).[`search`](sveltedt.md#search-1)
+
+##### searchSettings?
+
+> `readonly` `optional` **searchSettings?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+
+The search settings, by search option id: read only while `searchOptions` is given, and held then with every
+option's id, an option given no entry, or a value that is no choice of it, at its first choice, and an entry that
+names no option dropped (a stored query outlives an option or a choice removed later). Not a record, or an entry
+that is not a text, is refused as a field that breaks its type is. Without `searchOptions` it is not held.
+
+##### sort?
+
+> `readonly` `optional` **sort?**: readonly [`DataTableSortEntry`](sveltedt.md#datatablesortentry)[]
+
+The order, the lead first; default none.
+
+###### Inherited from
+
+[`DataTableQuery`](sveltedt.md#datatablequery).[`sort`](sveltedt.md#sort-1)
 
 ***
 
@@ -531,20 +682,20 @@ The contract: `"QueryRefusal"`, for logs and grouping too.
 
 ## Type Aliases
 
+### ConnectionHeldQuery
+
+> **ConnectionHeldQuery** = `Required`\<[`DataTableQuery`](sveltedt.md#datatablequery)\> & `Pick`\<[`ConnectionQuery`](#connectionquery-1), `"searchSettings"`\>
+
+The query the helper holds: every field of `DataTableQuery`, its defaults applied, and `searchSettings` while
+`searchOptions` is given (every option's id with its value), absent otherwise.
+
+***
+
 ### ConnectionOptions
 
 > **ConnectionOptions** = [`ConnectionParamsOptions`](#connectionparamsoptions) \| [`ConnectionJsonOptions`](#connectionjsonoptions)
 
 The options of `createConnection`: one of the two forms' options.
-
-***
-
-### ConnectionQuery
-
-> **ConnectionQuery** = [`DataTableQuery`](sveltedt.md#datatablequery)
-
-The query. The helper reads the whole query once, at creation, and then holds the live query: read it back, and
-write a new one, through the returned object's `query`.
 
 ***
 
@@ -611,7 +762,8 @@ destructured; and so `query`, a getter and a setter.
 The request `createConnection` sends on mount for `query`, with the given `columns` and `form`, as draw 1: the
 request a server sends its DataTables backend for the first page it passes to `createConnection` as `answer`. It
 reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
-bracketed (default) or dotted form, the plain object for `form: "json"` ([ConnectionRequestFor](#connectionrequestfor)).
+bracketed (default) or dotted form, the plain object for `form: "json"` ([ConnectionRequestFor](#connectionrequestfor)). It does not
+read `query.searchSettings`: add a search setting to the request yourself, as your `send` does.
 
 Throws a `QueryRefusal`, the error `onerror` would receive, when a field of `query` breaks its type (as a written
 query is refused) or a sort entry or a filter names a column id that no map entry serves. Exported from
@@ -632,7 +784,7 @@ bundler cannot import it.
 
 ##### query
 
-[`DataTableQuery`](sveltedt.md#datatablequery)
+[`ConnectionQuery`](#connectionquery-1)
 
 #### Returns
 

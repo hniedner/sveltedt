@@ -728,6 +728,28 @@ export interface DataTableQuery {
   readonly limit: number;
 }
 
+/** One choice of a search option: the value the application's server reads, and the words the user reads. */
+export interface DataTableSearchChoice {
+  /** The value held in the search settings and handed to the application's `send`; unique within its option. */
+  readonly value: string;
+  /** The choice's words, shown to the user; not blank. */
+  readonly label: string;
+}
+
+/**
+ * A search option the user chooses beside the search field, such as matching the words or the meaning: an `id`, its
+ * words and at least two choices, the first the default. Declare an option only where the server supports it (search
+ * by meaning only where the server has it): the table shows no control for an option it is not given.
+ */
+export interface DataTableSearchOption {
+  /** The option's key in the search settings; unique among the options. */
+  readonly id: string;
+  /** The option's words, the label of its control; not blank. */
+  readonly label: string;
+  /** Its choices, at least two, the first the default; each value once. */
+  readonly choices: readonly DataTableSearchChoice[];
+}
+
 /**
  * The props of `DataTable` that carry the rows and the applied query (order, filters, search) and take its changes,
  * for a helper that holds the query. It leaves out the loading state (`status`, `busy`, `oncancel`, `onretry`) and

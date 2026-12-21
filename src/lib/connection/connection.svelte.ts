@@ -19,8 +19,11 @@ import { isObject } from "../checks.js";
 import { readAnswer } from "./answer.js";
 import type { Answer } from "./answer.ts";
 import { buildRequest, refusal, refusalOf, toParams } from "./request.js";
+import { initialSearch, readSettings, sameSettings } from "./settings.js";
+import type { SearchSettings } from "./settings.ts";
 import type {
   Connection,
+  ConnectionHeldQuery,
   ConnectionOptions,
   ConnectionQuery,
   ConnectionRequest,
@@ -36,6 +39,26 @@ function holdInitial(initial: unknown): {
   return {
     first: hold((refused === undefined ? initial : {}) as DataTableQuery),
     notObject: refused instanceof Error ? refused : undefined,
+  };
+}
+
+// The initial query held with its search settings read under the declared options (#1736), and the refusal the initial
+// query carries while it stands: not an object (CONN-54), or settings that break their type
+function holdStart(options: ConnectionOptions) {
+  const { first: fields, notObject } = holdInitial(options.query);
+  const search = initialSearch(
+    options.searchOptions,
+    notObject ? undefined : options.query.searchSettings,
+  );
+  const first: ConnectionHeldQuery =
+    search.settings === undefined
+      ? fields
+      : { ...fields, searchSettings: search.settings };
+  return {
+    first,
+    notObject,
+    search,
+    initialRefusal: notObject ?? search.refused,
   };
 }
 
@@ -61,21 +84,24 @@ export function createConnection<Row = unknown>(
   options: ConnectionOptions,
 ): Connection<Row> {
   // The last answer mapped, with the query its request was sent with; none before the first
-  let answer = $state.raw<Answer<Row> & { asked: Required<ConnectionQuery> }>();
+  let answer = $state.raw<Answer<Row> & { asked: ConnectionHeldQuery }>();
   let status = $state<DataTableStatus>("loading");
   // True while a request runs with an answer on screen to keep
   let busy = $state(false);
   // The current query, one object replaced as a whole, so a read gets the same object until it changes (CONN-46). Not
   // a `$derived` over five fields: on the server a derived created during the render is computed once, so a write in
   // the script would not reach it, and after unmount a derived is no longer recomputed
-  const { first, notObject } = holdInitial(options.query);
-  let query = $state.raw<HeldQuery>(first);
+  const { first, notObject, search, initialRefusal } = holdStart(options);
+  // The declared search options, none when not given or refused (#1736)
+  const declared = search.declared;
+  let query = $state.raw<ConnectionHeldQuery>(first);
   // The refusal of the query held now: the initial value's own while it stands, so a query that is no object is
-  // named as such (CONN-54)
-  const refusalNow = (): Error | undefined =>
-    query === first && notObject !== undefined
-      ? notObject
-      : refusalOf(options.columns, query);
+  // named as such (CONN-54), and so are initial settings that break their type
+  const refusalNow = (): Error | undefined => {
+    if (query !== first || initialRefusal === undefined)
+      return refusalOf(options.columns, query);
+    return notObject ?? refusalOf(options.columns, query) ?? search.refused;
+  };
   // The sort of the query, which a reset restores (CONN-14), a copy of its own so a change to the sort shown does not
   // reach it (CONN-57); none when it breaks its type, so a reset can recover from an initial query refused by CONN-54
   const initialSort =
@@ -91,12 +117,17 @@ export function createConnection<Row = unknown>(
   let controller: AbortController | undefined;
   // Sends the request in the connection's form (the object for JSON, else its bracketed or dotted pairs) and returns the
   // promise of the body
-  const send = (request: ConnectionRequest, signal: AbortSignal) =>
+  const send = (
+    request: ConnectionRequest,
+    signal: AbortSignal,
+    asked: ConnectionHeldQuery,
+  ) =>
     options.form === "json"
-      ? options.send({ request, signal })
+      ? options.send({ request, signal, query: asked })
       : options.send({
           request: toParams(request, options.form === "dotted"),
           signal,
+          query: asked,
         });
   // Requests are sent only while mounted: before mount (in the script, or during a server render) the mount sends the
   // query, and after unmount nothing is left to show an answer (CONN-51)
@@ -134,7 +165,7 @@ export function createConnection<Row = unknown>(
       options.onerror(reason);
     };
     try {
-      void send(request, signal).then((body) => {
+      void send(request, signal, asked).then((body) => {
         if (signal.aborted) return;
         const read = readAnswer<Row>(body, sent);
         if (read instanceof Error) return fail(read);
@@ -147,13 +178,38 @@ export function createConnection<Row = unknown>(
       fail(thrown);
     }
   }
+  // A written query read as the helper holds it: its fields, and its settings read under the declared options (none
+  // held without them), or the refusal of the first that breaks its type (CONN-53, #1736)
+  function held(written: unknown): ConnectionHeldQuery | Error {
+    const fields = misfit(written);
+    if (fields instanceof Error || declared === undefined) return fields;
+    const settings = readSettings(
+      declared,
+      (written as ConnectionQuery).searchSettings,
+    );
+    return settings instanceof Error
+      ? settings
+      : { ...fields, searchSettings: settings };
+  }
   // Whether `next` is the query held in value; a held query whose fields break its type, an initial one refused
   // (CONN-54), is the same as no other, so a valid query written or asked for replaces it
-  const unchanged = (next: HeldQuery): boolean =>
-    !(misfit(query) instanceof Error) && sameQuery(next, query);
-  // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it
+  const unchanged = (next: ConnectionHeldQuery): boolean =>
+    !(misfit(query) instanceof Error) &&
+    !(query === first && initialRefusal !== undefined) &&
+    sameQuery(next, query) &&
+    sameSettings(next.searchSettings, query.searchSettings);
+  // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it; a
+  // reset also restores the initial search settings, which the shared rules do not know (#1736)
   function apply(intent: QueryIntent): void {
-    const next = nextQuery(query, intent);
+    const ruled: ConnectionHeldQuery = nextQuery(query, intent);
+    const next =
+      intent.kind === "reset" && search.reset !== undefined
+        ? { ...ruled, searchSettings: search.reset }
+        : ruled;
+    sendNext(next);
+  }
+  // Holds `next` unless it is the query held in value, then loads
+  function sendNext(next: ConnectionHeldQuery): void {
     // An intent that changes no field keeps the object, so a reader of `query` sees no change (CONN-46). While not
     // mounted it is a write: it sets the query, and before mount drops a given first page it differs from (CONN-51)
     if (!unchanged(next)) (mounted ? set : write)(next);
@@ -188,6 +244,16 @@ export function createConnection<Row = unknown>(
   }
   const onsearch = (text: string): void =>
     apply({ kind: "search", search: text });
+  // New search settings, read as a written query's are, go to the first page with the order and the search kept, as
+  // a new search does; while no settings are held it does nothing (#1736)
+  function onsearchsettings(next: SearchSettings): void {
+    if (declared === undefined) return;
+    const settings = readSettings(declared, next);
+    if (settings instanceof Error) return refuse(settings);
+    const changed = { ...query, searchSettings: settings, offset: 0 };
+    // Equal settings send nothing, unlike a repeated sort or search, which is a retry (#1736)
+    if (!unchanged(changed)) sendNext(changed);
+  }
   // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14). An initial sort
   // no map entry serves is refused as a sort intent is (CONN-16), before the query changes, so a request still running
   // answers under the query it was asked with
@@ -217,7 +283,8 @@ export function createConnection<Row = unknown>(
   }
   // The failures reported at mount, never on the server, in this order: a given answer that cannot be read (CONN-41),
   // then each write refused before mount (CONN-53); a refused initial query follows them
-  const unreported: Error[] = [];
+  // Declared search options that break their type are reported first, at mount: the helper holds no settings (#1736)
+  const unreported: Error[] = [...search.refusedOptions];
   // The refusal of a query a given answer cannot answer, reported at mount unless a write replaced the query (CONN-41)
   const sendable = (): Error | undefined => refusalNow();
   // A given page that could not be read under a refused query, reported only if a write replaces that query
@@ -243,12 +310,12 @@ export function createConnection<Row = unknown>(
   if (given) showGiven();
 
   // Sets the query without sending it
-  const set = (next: HeldQuery): void => {
+  const set = (next: ConnectionHeldQuery): void => {
     query = next;
   };
   // A write before mount (in the script, or during a server render) only sets the query; one that differs from a given
   // first page's drops that page, so the mount loads (CONN-51, CONN-52)
-  let write = (next: HeldQuery): void => {
+  let write = (next: ConnectionHeldQuery): void => {
     // Stryker disable next-line ConditionalExpression: `true` is equivalent: with no given page, before mount the
     // answer is none and the status "loading", the values this branch sets (an intent in the script only sets the
     // query too)
@@ -262,7 +329,7 @@ export function createConnection<Row = unknown>(
     set(next);
   };
   // A write while mounted is refused as an intent is, or sets the query and sends it (CONN-47, CONN-48)
-  function submit(next: HeldQuery): void {
+  function submit(next: ConnectionHeldQuery): void {
     const refused = refusalOf(options.columns, next);
     if (refused !== undefined) return refuse(refused);
     set(next);
@@ -328,6 +395,11 @@ export function createConnection<Row = unknown>(
       get pageInfo() {
         return position();
       },
+      searchOptions: declared,
+      get searchSettings() {
+        return query.searchSettings;
+      },
+      onsearchsettings,
       onfilters,
       onsearch,
       onreset,
@@ -338,14 +410,14 @@ export function createConnection<Row = unknown>(
       const at = position();
       return at && { ...at, onpage, onsize };
     },
-    get query(): HeldQuery {
+    get query(): ConnectionHeldQuery {
       return query;
     },
     // Untracked, so a write in an effect never makes the effect depend on the helper's state (CONN-50); an equal query
     // does nothing (CONN-49)
-    set query(written: DataTableQuery) {
+    set query(written: ConnectionQuery) {
       untrack(() => {
-        const next = misfit(written);
+        const next = held(written);
         if (next instanceof Error) return refuse(next);
         if (!unchanged(next)) write(next);
       });

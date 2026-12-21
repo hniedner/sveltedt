@@ -23,6 +23,8 @@ package/dist/connection/index.d.ts
 package/dist/connection/index.js
 package/dist/connection/request.d.ts
 package/dist/connection/request.js
+package/dist/connection/settings.d.ts
+package/dist/connection/settings.js
 package/dist/connection/types.d.ts
 package/dist/connection/types.js
 package/dist/detail-rows.d.ts
