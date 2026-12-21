@@ -10,5 +10,5 @@ stored query outlives an option or a choice you remove later. A change goes to t
 "Reset table" restores the initial settings, and "Cancel" restores the settings of the rows on screen. `send`
 receives the request's `query` in its context: add the setting to your request there, as the helper writes nothing
 new into it. `table` passes `searchOptions`, `searchSettings` and `onsearchsettings` on. Without `searchOptions`
-nothing changes. `DataTableQuery` is unchanged; `ConnectionQuery` is now an interface that extends it, and
-`connection.query` is typed `ConnectionHeldQuery`, which is still a `Required<DataTableQuery>`.
+nothing changes. `DataTableQuery` is unchanged; `ConnectionQuery` is now `DataTableQuery & ConnectionSearchSettings`,
+and `connection.query` is typed `ConnectionHeldQuery`, which is still a `Required<DataTableQuery>`.

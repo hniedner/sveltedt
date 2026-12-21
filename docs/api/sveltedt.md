@@ -1135,10 +1135,6 @@ is the default; any value but a boolean shows the invalid-input alert.
 A query over a table's rows: the order, the filters and the search the table applies, and the page the pager shows.
 The connection helper and the local data source read it in this shape.
 
-#### Extended by
-
-- [`ConnectionQuery`](connection.md#connectionquery-1)
-
 #### Properties
 
 ##### filters?
