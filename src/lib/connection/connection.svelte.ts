@@ -42,8 +42,8 @@ function holdInitial(initial: unknown): {
   };
 }
 
-// The initial query held with its search settings read under the declared options (#1736), and the refusal the initial
-// query carries while it stands: not an object (CONN-54), or settings that break their type
+// The initial query held with its search settings read under the declared options (#1736), whether it is no object
+// (CONN-54), and whether a given first page still answers it
 function holdStart(options: ConnectionOptions) {
   const { first: fields, notObject } = holdInitial(options.query);
   const search = initialSearch(
@@ -58,7 +58,8 @@ function holdStart(options: ConnectionOptions) {
     first,
     notObject,
     search,
-    initialRefusal: notObject ?? search.refused,
+    // A given first page answers the initial query unless reading changed one of its settings (#1736)
+    given: options.answer !== undefined && !search.changed,
   };
 }
 
@@ -91,17 +92,17 @@ export function createConnection<Row = unknown>(
   // The current query, one object replaced as a whole, so a read gets the same object until it changes (CONN-46). Not
   // a `$derived` over five fields: on the server a derived created during the render is computed once, so a write in
   // the script would not reach it, and after unmount a derived is no longer recomputed
-  const { first, notObject, search, initialRefusal } = holdStart(options);
+  const start = holdStart(options);
+  const { first, notObject, search } = start;
   // The declared search options, none when not given or refused (#1736)
   const declared = search.declared;
   let query = $state.raw<ConnectionHeldQuery>(first);
   // The refusal of the query held now: the initial value's own while it stands, so a query that is no object is
   // named as such (CONN-54), and so are initial settings that break their type
-  const refusalNow = (): Error | undefined => {
-    if (query !== first || initialRefusal === undefined)
-      return refusalOf(options.columns, query);
-    return notObject ?? refusalOf(options.columns, query) ?? search.refused;
-  };
+  const refusalNow = (): Error | undefined =>
+    query === first
+      ? (notObject ?? refusalOf(options.columns, query) ?? search.refused)
+      : refusalOf(options.columns, query);
   // The sort of the query, which a reset restores (CONN-14), a copy of its own so a change to the sort shown does not
   // reach it (CONN-57); none when it breaks its type, so a reset can recover from an initial query refused by CONN-54
   const initialSort =
@@ -110,7 +111,7 @@ export function createConnection<Row = unknown>(
       : copySort(first.sort);
   // Whether a first page was given and still answers the query: the mount below follows what creation did, unless a
   // different query written before it dropped the page (CONN-52)
-  let given = options.answer !== undefined;
+  let given = start.given;
   // The draw of the last request sent, 0 before the first; a given answer counts as draw 1 (CONN-40)
   let draw = given ? 1 : 0;
   // The controller of the request now running; none once it settled
@@ -195,7 +196,7 @@ export function createConnection<Row = unknown>(
   // (CONN-54), is the same as no other, so a valid query written or asked for replaces it
   const unchanged = (next: ConnectionHeldQuery): boolean =>
     !(misfit(query) instanceof Error) &&
-    !(query === first && initialRefusal !== undefined) &&
+    !(query === first && search.refused !== undefined) &&
     sameQuery(next, query) &&
     sameSettings(next.searchSettings, query.searchSettings);
   // Applies an intent's rule to the query held here (the rules are shared with the other helpers) and sends it; a
@@ -283,7 +284,8 @@ export function createConnection<Row = unknown>(
   }
   // The failures reported at mount, never on the server, in this order: a given answer that cannot be read (CONN-41),
   // then each write refused before mount (CONN-53); a refused initial query follows them
-  // Declared search options that break their type are reported first, at mount: the helper holds no settings (#1736)
+  // Declared search options that break their type are reported at mount, after a given page's fault (CONN-41): the
+  // helper then holds no settings (#1736)
   const unreported: Error[] = [...search.refusedOptions];
   // The refusal of a query a given answer cannot answer, reported at mount unless a write replaced the query (CONN-41)
   const sendable = (): Error | undefined => refusalNow();

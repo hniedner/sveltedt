@@ -163,7 +163,9 @@ describe.each(ways)("search options: stale values in %s", (_name, way) => {
     async (_label, bad) => {
       const { probe, sentBefore } = await way(untyped(bad));
       expect(probe.onerror).toHaveBeenCalledTimes(1);
-      expect(isQueryRefusal(probe.onerror.mock.calls[0]?.[0])).toBe(true);
+      expect(String(probe.onerror.mock.calls[0]?.[0])).toBe(
+        "QueryRefusal: The query has a searchSettings its type does not allow.",
+      );
       expect(probe.send).toHaveBeenCalledTimes(sentBefore);
       if (sentBefore > 0)
         expect(probe.connection.query.searchSettings).toEqual(DEFAULTS);
@@ -337,6 +339,37 @@ describe("search options: invalid definitions", () => {
       [{ ...ok("mode"), choices: [{ value: "a", label: "A" }] }],
     ],
     ["a blank label", [{ ...ok("mode"), label: "  " }]],
+    ["a label that is no text", [{ ...ok("mode"), label: 5 }]],
+    ["an option that is no object", [ok("mode"), "scope"]],
+    ["an id that is no text", [{ ...ok("mode"), id: 1 }]],
+    [
+      "a choice that is no object",
+      [{ ...ok("mode"), choices: [{ value: "a", label: "A" }, "b"] }],
+    ],
+    [
+      "a choice value that is no text",
+      [
+        {
+          ...ok("mode"),
+          choices: [
+            { value: "a", label: "A" },
+            { value: 2, label: "B" },
+          ],
+        },
+      ],
+    ],
+    [
+      "a blank choice label",
+      [
+        {
+          ...ok("mode"),
+          choices: [
+            { value: "a", label: "A" },
+            { value: "b", label: "" },
+          ],
+        },
+      ],
+    ],
     [
       "a repeated choice value",
       [
@@ -358,6 +391,9 @@ describe("search options: invalid definitions", () => {
       });
       expect(probe.onerror).toHaveBeenCalledTimes(1);
       expect(isQueryRefusal(probe.onerror.mock.calls[0]?.[0])).toBe(true);
+      expect(String(probe.onerror.mock.calls[0]?.[0])).toBe(
+        "QueryRefusal: The search options are not a list of options with a text id, words and two choices or more, each id and each value of an option once.",
+      );
       expect(probe.connection.query).not.toHaveProperty("searchSettings");
       expect(probe.connection.table.searchSettings).toBeUndefined();
       for (const [call] of probe.send.mock.calls)
@@ -417,5 +453,106 @@ describe("search options: a given first page", () => {
       mode: "ranked",
       scope: "all",
     });
+  });
+});
+
+// @spec("SOPT-10")
+describe("search options: refused initial settings (review of #1736)", () => {
+  it.each([
+    [
+      "a search",
+      (probe: ReturnType<typeof mount>) => probe.connection.table.onsearch("x"),
+    ],
+    [
+      "a sort",
+      (probe: ReturnType<typeof mount>) =>
+        probe.connection.table.onsort([{ id: "code", direction: "asc" }]),
+    ],
+  ])("are replaced by the defaults for the request %s sends", (_label, act) => {
+    const probe = mount({
+      searchOptions,
+      query: { ...Q0, searchSettings: untyped({ mode: 3 }) },
+    });
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    act(probe);
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.send.mock.calls[0]?.[0].query.searchSettings).toEqual(
+      DEFAULTS,
+    );
+  });
+  it("are held as the defaults while refused, never as given", () => {
+    const probe = mount({
+      searchOptions,
+      query: { ...Q0, searchSettings: untyped(5) },
+    });
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(probe.send).not.toHaveBeenCalled();
+    expect(probe.connection.table.searchSettings).toEqual(DEFAULTS);
+    expect(probe.connection.query.searchSettings).toEqual(DEFAULTS);
+  });
+});
+
+// @spec("SOPT-11")
+describe("search options: a given first page under a value the helper changed (review of #1736)", () => {
+  it("is dropped, and the mount sends the query with the first choice", () => {
+    const probe = mount({
+      searchOptions,
+      answer: A1(),
+      query: { ...Q0, searchSettings: { mode: "gone" } },
+    });
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.send.mock.calls[0]?.[0].query.searchSettings).toEqual(
+      DEFAULTS,
+    );
+  });
+  it("is kept when only an entry naming no option was dropped", () => {
+    const probe = mount({
+      searchOptions,
+      answer: A1(),
+      query: { ...Q0, searchSettings: { ghost: "x", mode: "ranked" } },
+    });
+    expect(probe.send).not.toHaveBeenCalled();
+    expect(probe.connection.table.status).toBe("ready");
+  });
+});
+
+// @spec("SOPT-12")
+describe("search options: the other changes keep the settings (mutation run of #1736)", () => {
+  it("keeps changed settings through a sort", async () => {
+    const probe = mount({ searchOptions });
+    await probe.answer(0, A1());
+    probe.connection.table.onsearchsettings({ mode: "ranked" });
+    await probe.answer(1, A1({ draw: 2 }));
+    probe.connection.table.onsort([{ id: "code", direction: "asc" }]);
+    expect(probe.send.mock.calls[2]?.[0].query.searchSettings).toEqual({
+      mode: "ranked",
+      scope: "all",
+    });
+  });
+  it("adds no settings on Reset table without searchOptions", async () => {
+    const probe = mount({ query: { ...Q0, search: "b" } });
+    await probe.answer(0, A1());
+    probe.connection.table.onreset();
+    expect(probe.connection.query).not.toHaveProperty("searchSettings");
+  });
+  it("does nothing on onsearchsettings without searchOptions", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.table.onsearchsettings({ mode: "ranked" });
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
+  it("replaces refused initial settings by a written query equal to the defaults, then takes an equal write as unchanged", () => {
+    const probe = mount({
+      searchOptions,
+      query: { ...Q0, searchSettings: untyped({ mode: 3 }) },
+    });
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    probe.connection.query = { ...Q0 };
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.connection.query.searchSettings).toEqual(DEFAULTS);
+    probe.connection.query = { ...Q0, searchSettings: DEFAULTS };
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
   });
 });

@@ -94,12 +94,20 @@ export interface InitialSearch {
   readonly declared: readonly DataTableSearchOption[] | undefined;
   /** The refusal of the declared options, reported at mount: one, or none. */
   readonly refusedOptions: readonly Error[];
-  /** The initial query's settings as held: read under the options, or as given when refused; none without options. */
+  /**
+   * The initial query's settings as held: read under the options, every option at its first choice when refused (so
+   * nothing that breaks the type is held, as CONN-54 holds a refused query as the empty one); none without options.
+   */
   readonly settings: SearchSettings | undefined;
   /** The refusal of the initial query's settings. */
   readonly refused: Error | undefined;
   /** The settings a reset restores: the initial ones, or every option at its first choice when those were refused. */
   readonly reset: SearchSettings | undefined;
+  /**
+   * Whether reading changed a value given for a declared option (a value that is no choice of it): a first page the
+   * server loaded under the given value then answers another query, and is dropped.
+   */
+  readonly changed: boolean;
 }
 
 // Nothing held: no options, or options refused
@@ -109,7 +117,15 @@ const none = (refusedOptions: readonly Error[]): InitialSearch => ({
   settings: undefined,
   refused: undefined,
   reset: undefined,
+  changed: false,
 });
+
+// Whether `read` holds another value than `given` gives for one of its ids
+const differs = (given: unknown, read: SearchSettings): boolean =>
+  isObject(given) &&
+  Object.keys(read).some(
+    (id) => Object.hasOwn(given, id) && given[id] !== read[id],
+  );
 
 /** The search options `options` declares, and the initial query's settings `given` read under them. */
 export function initialSearch(options: unknown, given: unknown): InitialSearch {
@@ -118,19 +134,25 @@ export function initialSearch(options: unknown, given: unknown): InitialSearch {
   if (refusal !== undefined) return none([refusal]);
   const declared = options as readonly DataTableSearchOption[];
   const read = readSettings(declared, given);
-  return read instanceof Error
-    ? {
-        declared,
-        refusedOptions: [],
-        settings: given as SearchSettings,
-        refused: read,
-        reset: readSettings(declared, undefined) as SearchSettings,
-      }
-    : {
-        declared,
-        refusedOptions: [],
-        settings: read,
-        refused: undefined,
-        reset: read,
-      };
+  if (read instanceof Error) {
+    const defaults = readSettings(declared, undefined) as SearchSettings;
+    return {
+      declared,
+      refusedOptions: [],
+      settings: defaults,
+      refused: read,
+      reset: defaults,
+      // Stryker disable next-line BooleanLiteral: equivalent, refused settings fail the table whether or not a given
+      // page is kept: the mount reports the refusal and sends nothing either way
+      changed: false,
+    };
+  }
+  return {
+    declared,
+    refusedOptions: [],
+    settings: read,
+    refused: undefined,
+    reset: read,
+    changed: differs(given, read),
+  };
 }

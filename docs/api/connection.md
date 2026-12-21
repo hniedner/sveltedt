@@ -284,8 +284,10 @@ asks for that changes the fields refused ("Reset table" restores no sort when th
 The search options the user chooses beside the search field (matching the words or the meaning, say), passed on
 in `table`: declare one only where your server supports it, so the table shows no control the server cannot
 answer. With it the query holds `searchSettings`, which `send` receives in `query`: add the value to the request
-yourself (`request.set("mode", query.searchSettings.mode)`), as the helper writes nothing of it into the request,
-and do the same for the request of a server load. A change goes to the first page and keeps the order, as a new
+yourself (`if (query.searchSettings?.mode === "meaning") request.set("mode", "meaning")`), as the helper writes
+nothing of it into the request. A server load does the same for `createConnectionRequest`'s request, adding only a
+value that is one of the option's choices: a first page loaded under a given value that is none of them answers
+another query, so the helper drops it and the mount loads the first page under the first choice. A change goes to the first page and keeps the order, as a new
 search does; "Reset table" restores the initial settings (every option at its first choice when the initial
 settings were refused), and `table.oncancel` with rows on screen restores those the rows were asked with.
 Options that break their type (not a list; an option without a text id, words, or two choices or more, each
@@ -435,8 +437,10 @@ asks for that changes the fields refused ("Reset table" restores no sort when th
 The search options the user chooses beside the search field (matching the words or the meaning, say), passed on
 in `table`: declare one only where your server supports it, so the table shows no control the server cannot
 answer. With it the query holds `searchSettings`, which `send` receives in `query`: add the value to the request
-yourself (`request.set("mode", query.searchSettings.mode)`), as the helper writes nothing of it into the request,
-and do the same for the request of a server load. A change goes to the first page and keeps the order, as a new
+yourself (`if (query.searchSettings?.mode === "meaning") request.set("mode", "meaning")`), as the helper writes
+nothing of it into the request. A server load does the same for `createConnectionRequest`'s request, adding only a
+value that is one of the option's choices: a first page loaded under a given value that is none of them answers
+another query, so the helper drops it and the mount loads the first page under the first choice. A change goes to the first page and keeps the order, as a new
 search does; "Reset table" restores the initial settings (every option at its first choice when the initial
 settings were refused), and `table.oncancel` with rows on screen restores those the rows were asked with.
 Options that break their type (not a list; an option without a text id, words, or two choices or more, each
