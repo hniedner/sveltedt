@@ -299,7 +299,8 @@ Sources (2026-11-17): *dbot-ecosystems* docs.github.com/en/code-security/dependa
     Vitest runner pin each other), `playwright` and `playwright-security` (a bump moves the CI image by hand),
     `typedoc` (a bump can rewrite `docs/api/`) and `vite` and `vite-security` (a bump moves the size figures); each
     holds its packages apart from other updates (`.github/dependabot.yml` gives each reason). The `/consumer` entry
-    ignores `svelte`, held at the peer floor, and the `/windows` entry `@guidepup/guidepup`, which `windows/` patches.
+    ignores `svelte`, held at the peer floor. A `/windows` pull request that moves Guidepup needs the Windows workflow
+    started by hand, as the NVDA jobs do not run on a pull request.
   - Cooldown: `default-days: 7`, `semver-major-days: 30`, `semver-minor-days: 7`, `semver-patch-days: 3` *(syntax
     fetched, dbot-optimize)*. It delays version updates only; security updates are never delayed *(fetched,
     dbot-options)*. Reason: a hijacked release is usually found and pulled within days *(inferred)*.
