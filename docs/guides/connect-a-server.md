@@ -428,8 +428,12 @@ different query written there drops that first page, because it no longer answer
 and the mount sends the new query. Write a query that only the browser knows, such as one saved in `localStorage`, in
 an `$effect`, so the server's HTML and the hydrated page agree; that write comes after the mount's own request, which
 it aborts. A write in an `$effect` never makes that effect depend on the helper; read `connection.query` inside
-`untrack` when the effect spreads it, or the effect runs again on each change the user makes. "Reset table" still
-restores the sort of the query you created the helper with.
+`untrack` when the effect spreads it, or the effect runs again on each change the user makes. The same holds for
+`reload()` and the intents (`table.onsearch`, `pager.onpage` and the others) called in an effect, for example to load
+again when your own data changes: the effect runs again when the state you read in it changes, not when the answer
+arrives or the request fails. `send` runs untracked there too, so read in the effect itself what it should follow; and
+`connection.pager` is a value of the last answer, so read it inside `untrack`. "Reset table" still restores the sort of
+the query you created the helper with.
 
 ## Ranked search results
 

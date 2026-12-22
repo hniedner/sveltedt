@@ -230,12 +230,12 @@ The JSON form.
 
 Called once for each failure: an answer's failure (an answer that cannot be mapped, its message naming the check
 that failed, or a truthy `error`), a `send` failure passed as it is (a rejection or a thrown value; a missing
-promise is a `TypeError` the helper provokes), and a refused sort or filter (a sort entry or a filter names a
-column id that no map entry serves, or a query breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
+promise is a `TypeError` the helper provokes), and a refused sort, filter or search (a sort entry or a
+filter names a column id that no map entry serves, or a value breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
 reads "QueryRefusal: ..." (`isQueryRefusal`). For a failure of a sent request, `table.busy` is false and
 `table.status` is `'failed'` before the call; the same status holds for a refusal on the load path (which leaves
-`busy` as it was); a refused `onsort`, `onfilters`, `onreset`, `pager.onpage` or `pager.onsize` leaves both as
-they were.
+`busy` as it was); a refused `onsort`, `onfilters`, `onsearch`, `onsearchsettings`, `onreset`,
+`pager.onpage` or `pager.onsize` leaves both as they were.
 
 An answer's failure carries `code`, a string or `null`; a rejection is your `send`'s own error: if your
 transport's errors carry a string `code` (axios does), tell them apart in `send`.
@@ -293,6 +293,7 @@ settings were refused), and `table.oncancel` with rows on screen restores those 
 Options that break their type (not a list; an option without a text id, words, or two choices or more, each
 with a text value and words; an id or a value of one option given twice) are refused at mount through `onerror`,
 and the helper then holds no settings.
+Read once, at creation: options given later, through a getter filled after mount, are not seen.
 
 ###### Inherited from
 
@@ -383,12 +384,12 @@ object keys with a dot.
 
 Called once for each failure: an answer's failure (an answer that cannot be mapped, its message naming the check
 that failed, or a truthy `error`), a `send` failure passed as it is (a rejection or a thrown value; a missing
-promise is a `TypeError` the helper provokes), and a refused sort or filter (a sort entry or a filter names a
-column id that no map entry serves, or a query breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
+promise is a `TypeError` the helper provokes), and a refused sort, filter or search (a sort entry or a
+filter names a column id that no map entry serves, or a value breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
 reads "QueryRefusal: ..." (`isQueryRefusal`). For a failure of a sent request, `table.busy` is false and
 `table.status` is `'failed'` before the call; the same status holds for a refusal on the load path (which leaves
-`busy` as it was); a refused `onsort`, `onfilters`, `onreset`, `pager.onpage` or `pager.onsize` leaves both as
-they were.
+`busy` as it was); a refused `onsort`, `onfilters`, `onsearch`, `onsearchsettings`, `onreset`,
+`pager.onpage` or `pager.onsize` leaves both as they were.
 
 An answer's failure carries `code`, a string or `null`; a rejection is your `send`'s own error: if your
 transport's errors carry a string `code` (axios does), tell them apart in `send`.
@@ -446,6 +447,7 @@ settings were refused), and `table.oncancel` with rows on screen restores those 
 Options that break their type (not a list; an option without a text id, words, or two choices or more, each
 with a text value and words; an id or a value of one option given twice) are refused at mount through `onerror`,
 and the helper then holds no settings.
+Read once, at creation: options given later, through a getter filled after mount, are not seen.
 
 ###### Inherited from
 
@@ -687,8 +689,12 @@ sends nothing on mount; without it, it sends one request on mount. While mounted
 `table.onretry`, `reload()` and write to `query` that changes it (none when a sort or a filter is refused; before
 mount an intent only sets the query, which the mount sends), and maps each answer; a later request,
 `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each request,
-except the query and `answer`: both are read once, at creation, and the query is then held by the helper, which
-`query` reads and writes.
+except the query, `answer` and `searchOptions`: these are read once, at creation, and the query is then held by the
+helper, which `query` reads and writes.
+
+`reload()` and the intents can be called from an `$effect`: the effect follows what the application reads in it, never
+the helper's own state, so an answer or a failure does not run it again. `send` and `onerror` run untracked there too.
+Reading `pager`, `query` or a `table` value in the effect does make it depend on them; read them inside `untrack`.
 
 Read `pager` from the returned object, never destructured from it: it is a getter, so a copy would hold the value it
 had when it was copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`,

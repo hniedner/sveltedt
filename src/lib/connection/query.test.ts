@@ -363,6 +363,110 @@ describe("CONN-50", () => {
   });
 });
 
+// @spec("CONN-50")
+describe("CONN-50, reload() and the intents called from an effect", () => {
+  // The probe with an effect of an application's own, whose only state is `wanted.version`: each run hands `act` that
+  // version. It stops calling after 8 runs, so an effect that keeps running again ends
+  const inApp = (act: (c: Connection<Row>, version: number) => void) => {
+    wanted.version = 0;
+    let runs = 0;
+    return mount({}, undefined, {
+      inEffect: (connection) => {
+        const { version } = wanted;
+        if (++runs <= 8) act(connection, version);
+      },
+    });
+  };
+  const trigger = async () => {
+    wanted.version += 1;
+    await tick();
+  };
+  it("sends no further request when the answer to a reload() from an effect arrives", async () => {
+    const probe = inApp((c) => c.reload());
+    await tick();
+    // The mount's request and the effect's
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    await probe.answer(1, A1({ draw: 2 }));
+    await tick();
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    await trigger();
+    expect(probe.send).toHaveBeenCalledTimes(3);
+  });
+  it("sends no further request when a reload() from an effect fails", async () => {
+    const probe = inApp((c) => c.reload());
+    await tick();
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    await probe.fail(1, new Error("down"));
+    await tick();
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    await trigger();
+    expect(probe.send).toHaveBeenCalledTimes(3);
+  });
+  it("sends one request per trigger for table.onretry() from an effect after a failure, and none when it fails", async () => {
+    const probe = inApp((c, version) => {
+      if (version > 0) c.table.onretry();
+    });
+    await probe.fail(0, new Error("down"));
+    await trigger();
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    await probe.fail(1, new Error("down"));
+    await tick();
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    await trigger();
+    expect(probe.send).toHaveBeenCalledTimes(3);
+  });
+  it("runs an effect that calls table.oncancel() once per trigger, not again when the next request starts", async () => {
+    const calls = vi.fn();
+    const probe = inApp((c, version) => {
+      calls();
+      if (version > 0) c.table.oncancel();
+    });
+    await probe.answer(0, A1());
+    const shown = probe.connection.query;
+    probe.connection.table.onsort([codeDesc]);
+    await trigger();
+    expect(probe.connection.table.busy).toBe(false);
+    expect(probe.connection.query).toBe(shown);
+    expect(calls).toHaveBeenCalledTimes(2);
+    probe.connection.table.onsort([codeDesc]);
+    await tick();
+    expect(calls).toHaveBeenCalledTimes(2);
+    expect(probe.connection.table.busy).toBe(true);
+  });
+  // The pager is read outside the effect: reading `connection.pager` there is the application's own read of the answer
+  let pager: Connection<Row>["pager"];
+  it.each<[string, (c: Connection<Row>, version: number) => void]>([
+    ["reload()", (c) => c.reload()],
+    ["table.onretry()", (c) => c.table.onretry()],
+    ["table.onsearch()", (c, version) => c.table.onsearch(`term ${version}`)],
+    ["table.onsort()", (c) => c.table.onsort([codeDesc])],
+    ["table.onfilters()", (c) => c.table.onfilters({})],
+    ["table.onreset()", (c) => c.table.onreset()],
+    ["pager.onpage()", (_c, version) => pager?.onpage(version * 10)],
+    ["pager.onsize()", (_c, version) => pager?.onsize(version * 25)],
+  ])(
+    "sends one request per trigger for %s from an effect, and none for a later sort",
+    async (_name, call) => {
+      const probe = inApp((c, version) => {
+        if (version > 0) call(c, version);
+      });
+      await probe.answer(0, A1());
+      pager = probe.connection.pager;
+      await trigger();
+      expect(probe.send).toHaveBeenCalledTimes(2);
+      await probe.answer(1, A1({ draw: 2 }));
+      await tick();
+      expect(probe.send).toHaveBeenCalledTimes(2);
+      probe.connection.table.onsort([codeDesc]);
+      await tick();
+      expect(probe.send).toHaveBeenCalledTimes(3);
+      await trigger();
+      expect(probe.send).toHaveBeenCalledTimes(4);
+    },
+  );
+});
+
 // @spec("CONN-51")
 describe("CONN-51", () => {
   it("only sets a query written in the script, and mount sends it", () => {

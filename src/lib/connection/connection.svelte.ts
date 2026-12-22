@@ -73,8 +73,12 @@ function holdStart(options: ConnectionOptions) {
  * `table.onretry`, `reload()` and write to `query` that changes it (none when a sort or a filter is refused; before
  * mount an intent only sets the query, which the mount sends), and maps each answer; a later request,
  * `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each request,
- * except the query and `answer`: both are read once, at creation, and the query is then held by the helper, which
- * `query` reads and writes.
+ * except the query, `answer` and `searchOptions`: these are read once, at creation, and the query is then held by the
+ * helper, which `query` reads and writes.
+ *
+ * `reload()` and the intents can be called from an `$effect`: the effect follows what the application reads in it, never
+ * the helper's own state, so an answer or a failure does not run it again. `send` and `onerror` run untracked there too.
+ * Reading `pager`, `query` or a `table` value in the effect does make it depend on them; read them inside `untrack`.
  *
  * Read `pager` from the returned object, never destructured from it: it is a getter, so a copy would hold the value it
  * had when it was copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`,
@@ -131,11 +135,14 @@ export function createConnection<Row = unknown>(
           query: asked,
         });
   // Requests are sent only while mounted: before mount (in the script, or during a server render) the mount sends the
-  // query, and after unmount nothing is left to show an answer (CONN-51)
+  // query, and after unmount nothing is left to show an answer (CONN-51). Untracked, as every intent below is from the
+  // point where it has read its own argument: an effect that calls one follows the application's state, never the
+  // helper's, whose change by the answer would run it again (CONN-50, #1755)
   let mounted = false;
-  const load = (): void => {
-    if (mounted) loadNow();
-  };
+  const load = (): void =>
+    untrack(() => {
+      if (mounted) loadNow();
+    });
   function loadNow(): void {
     const refused = refusalNow();
     if (refused !== undefined) {
@@ -219,68 +226,85 @@ export function createConnection<Row = unknown>(
   // A page or size the pager's numbers do not allow is refused before the query changes (CONN-53): written first, the
   // pager would show it and the table fault on its numbers
   function turn(intent: Extract<QueryIntent, { kind: "page" | "size" }>): void {
-    const refused = pagerMisfit(intent);
-    if (refused !== undefined) return refuse(refused);
-    apply(intent);
+    untrack(() => {
+      const refused = pagerMisfit(intent);
+      if (refused !== undefined) return refuse(refused);
+      apply(intent);
+    });
   }
   const onpage = (offset: number): void => turn({ kind: "page", offset });
-  // A sort or filters that break their type, which only plain JavaScript can pass, are refused as written ones are
+  // A sort, filters or a search that break their type, which only plain JavaScript can pass, are refused as written ones are
   // (CONN-16, CONN-29, CONN-53), null and undefined read as none; only the intent's own field is checked, so a held
   // initial query refused for another field (CONN-54) is still repaired by the intent and reported by load()
   function onsort(next: DataTableSortEntry[]): void {
     const held = misfit({ sort: next, limit: 1 });
-    if (held instanceof Error) return refuse(held);
-    const refused = refusal(options.columns, held.sort);
-    if (refused !== undefined) return refuse(refused);
-    apply({ kind: "sort", sort: held.sort });
+    untrack(() => {
+      if (held instanceof Error) return refuse(held);
+      const refused = refusal(options.columns, held.sort);
+      if (refused !== undefined) return refuse(refused);
+      apply({ kind: "sort", sort: held.sort });
+    });
   }
   function onfilters(
     next: Readonly<Record<string, DataTableFilterState>>,
   ): void {
     const held = misfit({ filters: next, limit: 1 });
-    if (held instanceof Error) return refuse(held);
-    const refused = refusal(options.columns, [], Object.keys(held.filters));
-    if (refused !== undefined) return refuse(refused);
-    apply({ kind: "filters", filters: held.filters });
+    untrack(() => {
+      if (held instanceof Error) return refuse(held);
+      const refused = refusal(options.columns, [], Object.keys(held.filters));
+      if (refused !== undefined) return refuse(refused);
+      apply({ kind: "filters", filters: held.filters });
+    });
   }
-  const onsearch = (text: string): void =>
-    apply({ kind: "search", search: text });
+  function onsearch(text: string): void {
+    const held = misfit({ search: text, limit: 1 });
+    untrack(() => {
+      if (held instanceof Error) return refuse(held);
+      apply({ kind: "search", search: held.search });
+    });
+  }
   // New search settings, read as a written query's are, go to the first page with the order and the search kept, as
   // a new search does; while no settings are held it does nothing (#1736)
   function onsearchsettings(next: SearchSettings): void {
     if (declared === undefined) return;
     const settings = readSettings(declared, next);
-    if (settings instanceof Error) return refuse(settings);
-    const changed = { ...query, searchSettings: settings, offset: 0 };
-    // Equal settings send nothing, unlike a repeated sort or search, which is a retry (#1736)
-    if (!unchanged(changed)) sendNext(changed);
+    untrack(() => {
+      if (settings instanceof Error) return refuse(settings);
+      const changed = { ...query, searchSettings: settings };
+      // Equal settings send nothing and keep the page, unlike a repeated sort or search, which is a retry (#1736)
+      if (!unchanged(changed)) sendNext({ ...changed, offset: 0 });
+    });
   }
   // Restores the initial sort and clears the filters and the search; the page size is kept (CONN-14). An initial sort
   // no map entry serves is refused as a sort intent is (CONN-16), before the query changes, so a request still running
   // answers under the query it was asked with
   function onreset(): void {
-    const refused = refusal(options.columns, initialSort);
-    if (refused !== undefined) return refuse(refused);
-    apply({ kind: "reset", sort: initialSort });
+    untrack(() => {
+      const refused = refusal(options.columns, initialSort);
+      if (refused !== undefined) return refuse(refused);
+      apply({ kind: "reset", sort: initialSort });
+    });
   }
   const onsize = (limit: number): void => turn({ kind: "size", limit });
   // Ends the running request, whose outcome is then dropped as aborted: with an answer on screen the query returns to
   // the one that answer was asked with and no request is sent (CONN-33); with none, the load stops and keeps the query
   // (CONN-34). With nothing running it does nothing (CONN-36).
   function oncancel(): void {
-    if (controller === undefined) return;
-    controller.abort();
-    controller = undefined;
-    if (
-      busy &&
-      // Stryker disable next-line ConditionalExpression: equivalent, busy is set only while an answer is on screen
-      answer !== undefined
-    ) {
-      busy = false;
-      // The rows on screen are that answer's again, so a failure written meanwhile (a refused load) no longer holds
-      status = "ready";
-      query = answer.asked;
-    } else status = "stopped";
+    untrack(() => {
+      if (controller === undefined) return;
+      controller.abort();
+      controller = undefined;
+      if (
+        busy &&
+        // Stryker disable next-line ConditionalExpression: equivalent, busy is set only while an answer is on screen
+        answer !== undefined
+      ) {
+        busy = false;
+        // The rows on screen are that answer's again, so a failure written meanwhile (a refused load) no longer holds
+        status = "ready";
+        query = answer.asked;
+      } else status = "stopped";
+    });
   }
   // The failures reported at mount, never on the server, in this order: a given answer that cannot be read (CONN-41),
   // then each write refused before mount (CONN-53); a refused initial query follows them
