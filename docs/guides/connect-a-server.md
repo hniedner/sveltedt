@@ -438,7 +438,10 @@ first. From 1.6.0, datatables-backend's `fetch` takes that order as `ranked=`, a
 it filters to the listed rows, and while the request has no order the rows come in the list's order; a column order
 from the client applies as always. From 2.1.0 the server can run the search itself: on PostgreSQL with pgvector,
 `fetch` takes `query_vector=`, the vector of the search text from your own model, and answers with at most `top_k`
-rows (100 by default), nearest first while the request has no order. The recipe below holds for either. Nothing
+rows (100 by default), nearest first while the request has no order. From 2.4.0 SQLite with sqlite-vec takes it too,
+and a table that declares `full_text_search` also takes `query_text=`, the search text itself: beside the vector it
+adds a ranking by words, and alone it keeps the `top_k` rows that ranking puts first, so a search by words can be
+ranked as well. The recipe below holds for each. Nothing
 changes on the wire, and the helper sends no order until the user sorts, so the table shows the best match first
 with nothing set. A search option lets the user match by meaning or by words, shown only where the server has search
 by meaning:
