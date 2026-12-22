@@ -30,14 +30,17 @@ The pager. Its props are {@link PaginationProps}.
   // Stryker's runner has no browser: the hand-off's mutants disabled below are held by PAGE-45's rows (pager.spec.ts),
   // each measured by planting, but for the two named on their line. The focus's options stay under Vitest (PAGE-45's
   // row in Pagination.test.ts)
-  let pagerNav = $state<HTMLElement>();
+  let pagerNav = $state<HTMLElement | null>();
+  // Asked of the pager's own root: inside a shadow root `document.activeElement` is the host (#1758)
+  const holdsFocus = (nav: HTMLElement): boolean =>
+    nav.contains((nav.getRootNode() as Document | ShadowRoot).activeElement);
   // Stryker disable next-line BooleanLiteral: equivalent, the $effect.pre below sets it before the $effect first reads it
   let held = false;
   // Stryker disable next-line BlockStatement: held in the browser, see above
   $effect.pre(() => {
     void items;
     // Stryker disable next-line LogicalOperator,BooleanLiteral: held in the browser, see above
-    held = pagerNav?.contains(document.activeElement) ?? false;
+    held = !!pagerNav && holdsFocus(pagerNav);
   });
   // Stryker disable next-line BlockStatement: held in the browser, see above
   $effect(() => {
@@ -47,7 +50,7 @@ The pager. Its props are {@link PaginationProps}.
     // Stryker disable next-line BooleanLiteral: held in the browser, see above
     held = false;
     // Stryker disable next-line ConditionalExpression,BooleanLiteral: held in the browser, see above
-    if (!was || !pagerNav || pagerNav.contains(document.activeElement)) return;
+    if (!was || !pagerNav || holdsFocus(pagerNav)) return;
     const label = words.pageLabel(place.page);
     // `?.` unreachable: the page the pager stands on always has its button, as pageNumbers keeps the current and the last
     // Stryker disable next-line ArrayDeclaration,OptionalChaining: held in the browser and unreachable, see above
