@@ -54,7 +54,7 @@ export const release: Release = {
         {
           label: "The ranked page, best match first",
           href: "/ranked.html",
-          shows: "Ranked search",
+          shows: "Match",
         },
       ],
     },
