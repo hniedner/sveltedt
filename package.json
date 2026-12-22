@@ -103,7 +103,7 @@
     "@csstools/selector-specificity": "6.0.1",
     "@eslint/css": "2.0.1",
     "@eslint/js": "10.0.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@size-limit/file": "14.3.0",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
