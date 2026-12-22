@@ -60,16 +60,18 @@ Vite, Rolldown or Lightning CSS shows its effect in that step's figures.
 
 Started by hand, the mutation workflow runs StrykerJS over every `.ts`, `.svelte.ts` and `.svelte` file of the
 library and uploads each shard's HTML and JSON report; it gates no pull request (GATE-06). A survived or uncovered
-mutant is killed by a test or recorded as equivalent with its reason in the review of the fix (GATE-07).
+mutant is killed by a test, or named equivalent with its reason, before the release (GATE-07).
 
 - StrykerJS with the Vitest runner (`stryker.config.mjs`) mutates `src/lib/**/*.ts` and `*.svelte`, tests excluded,
   in Stryker's sandbox copy. A mutant's tests may run 1.5 times their unmutated time plus 30 s (`timeoutMS`), so a
   test slowed by the run's load rarely runs past it: a timeout counts as detected, and one caused by load would hide a
   survivor. A real infinite loop still ends as a timeout.
-- By hand only (owner, 2026-12-17): before 1.0.0 and when worthwhile, `gh workflow run mutation.yml --ref <branch>`.
-  It gates nothing. Each shard uploads its HTML and JSON report (`mutation-report-<shard>`); the person who started
-  the run reads the survived and uncovered mutants there, and each is killed by a test or named equivalent with its
-  reason in the review of the fix.
+- By hand, before every release (owner, 2026-12-21): `gh workflow run mutation.yml --ref main` on `main`'s head
+  before the release pull request opens, and again if library code merges after that run. It gates no pull request,
+  but a release waits for it (CONTRIBUTING.md, "How a release is made"). Each shard uploads its HTML and JSON
+  report (`mutation-report-<shard>`); the person who started the run reads the survived and uncovered mutants there.
+  Each is killed by a test in a pull request merged before the release, or named equivalent with its reason in the
+  release pull request, which also names the run.
 - Shards: the run is split into shards of whole files (the list in `mutation.yml`'s `shards` job), each a job of
   its own, so the run takes about as long as its largest shard: `DataTable.svelte` alone, about 31% of the tests
   the 0.13.0 run's mutants ran (119 minutes unsplit). A line range cannot split a file: Stryker mutates only nodes
@@ -249,7 +251,7 @@ lockfiles)*; the pages read did not show its release status or how Dependabot up
 
 **Release workflows: trusted publishing, no stored tokens.** Started by CI's `release` job, which dispatches it on
 the new `v*` tag; its only trigger is `workflow_dispatch`. Job `build` (no cache) builds, packs
-and checks the package (`scripts/pack.sh`) and uploads it; the mutation run (G8) comes before the merge that tags.
+and checks the package (`scripts/pack.sh`) and uploads it; the mutation run (G8) comes before the release pull request.
 Job `publish` runs in the environment `npm`, whose required reviewer is the owner (method §1: the owner decides
 releases); required reviewers are
 available on public repos on every plan *(fetched, environments)*.
