@@ -62,23 +62,24 @@ not yet taken and not measured here.
   - **Own cost:** the third candidate above: several days to build the add-on, the key sender and the window focus,
     then following every NVDA release and every change of the browsers' window titles (INFERRED from records 009
     and 010, not measured).
-  - **Exit cost:** `windows/` (its manifest, settings, lockfile, Playwright configuration, `nvda-tasks.ts`,
-    `foreground.ps1` and `patches/`) and the NVDA install step of `.github/workflows/windows.yml`. The task script
+  - **Exit cost:** `windows/` (its manifest, settings, lockfile, Playwright configuration, `nvda-tasks.ts`
+    and `foreground.ps1`) and the NVDA install step of `.github/workflows/windows.yml`. The task script
     and its expected phrases are the reader's words, not Guidepup's, and stay.
 - **Decision:** Guidepup, at exact versions in `windows/`'s own lockfile, bumped by Dependabot's `/windows` entry, whose
-  pull request runs the Windows workflow (`@guidepup/guidepup` itself by hand while it is patched, below). Accepted:
+  pull request runs the Windows workflow. Accepted:
   `@guidepup/setup` has no provenance; the NVDA it downloads is guarded by the sha256 of `@guidepup/guidepup`'s
   manifest. Reopened when that check is removed, when a release of `@guidepup/guidepup` or `@guidepup/playwright`
   arrives without provenance, when the packages change maintainer or owner, when no release comes for 12 months, when an
   advisory affects a version in use, or when the NVDA asset can no longer be fetched.
-- **Patch (#730):** `windows/patches/` adds one constant and changes one line of `@guidepup/guidepup` 0.40.0's NVDA
-  client: a capture waits up to 15 s for NVDA's first phrase after a key, then keeps the 1 s silence cut-off. Reason
-  (measured on #730): with Firefox 159 (Playwright's build) NVDA's core freezes for 1.0 to 9.5 s on browse moves, in COM
-  calls Firefox answers slowly; with the 1 s window the key's phrase came late and was lost, and the next keys ran in a
-  burst. No public option sets the window. Dependabot's `/windows` entry ignores Guidepup, which moves by hand with the
-  patch remade or dropped; the supply scan judges the patch (SUP-10). Accepted: the ignore holds back security pull
-  requests too (GitHub's options reference marks `ignore` for security updates), and nothing announces a Guidepup
-  release; an advisory still shows as a Dependabot alert, read at every merge and session start. Not covered: a freeze
-  after a key's first phrase still cuts its later phrases at 1 s (no row failed so in the 10 Firefox jobs, 3 repeats
-  each, of #730's proof runs). Exit: drop the patch and the ignore when Guidepup ships a first-phrase wait or an
-  option for it.
+- **First-phrase wait (#730):** a capture waits up to 15 s for NVDA's first phrase after a key, then keeps Guidepup's
+  1 s silence cut-off: `captureOptions.initialTimeout` in `windows/nvda-tasks.ts`. Reason (measured on #730): with
+  Firefox 159 (Playwright's build) NVDA's core freezes for 1.0 to 9.5 s on browse moves, in COM calls Firefox answers
+  slowly; with the default 1 s the key's phrase came late and was lost, and the next keys ran in a burst. Until
+  2026-12-22 a patch of 0.40.0 in `windows/patches/` set the wait, and Dependabot ignored Guidepup; the option is this
+  project's contribution (guidepup/guidepup#213), released in 0.41.1, so the patch and the ignore are gone. Not covered:
+  a freeze after a key's first phrase still cuts its later phrases at 1 s (no row failed so in the 10 Firefox jobs, 3
+  repeats each, of #730's proof runs).
+- **Advisories, reopened and kept (2026-12-22):** GHSA-39p5-r5x9-2v8x (command injection, executable hijacking) and
+  GHSA-pgj9-93hp-rgjq (the NVDA relay open to the network with a public key), both high, affect the 0.40.0 in use until
+  then and are fixed in 0.41.1. The exposure was the Windows job's own short-lived runner, with no input from outside
+  the repository. 0.41.1 was taken inside the three-day release age for them, named in `windows/pnpm-workspace.yaml`.

@@ -1,4 +1,4 @@
-import { NVDAKeyCodeCommands } from "@guidepup/guidepup";
+import { NVDAKeyCodeCommands, type CommandOptions } from "@guidepup/guidepup";
 import { nvdaTest as test, type NVDAPlaywright } from "@guidepup/playwright";
 import {
   expect,
@@ -23,9 +23,14 @@ import { nextSpoken } from "../scripts/nvda-repress.ts";
 // read by scripts/screen-reader-tasks.ts; this file holds the keys. Each row is checked on the one announcement its
 // last key produced.
 
-// Every phrase NVDA speaks during an action, until 1 s of silence after a phrase (the first may take up to 15 s: the
-// Guidepup patch of windows/patches/, #730): "initial" would keep only the first speech message
-test.use({ nvdaStartOptions: { capture: true } });
+// Every phrase NVDA speaks during an action, until 1 s of silence after a phrase: "initial" would keep only the first
+// speech message. The first phrase may take up to 15 s, as NVDA's core freezes for seconds in Firefox (at most 9.5 s
+// measured, #730). A constant, as the fixture's own type names no captureOptions, which it hands on to nvda.start
+const SPEECH = {
+  capture: true,
+  captureOptions: { initialTimeout: 15_000 },
+} satisfies CommandOptions;
+test.use({ nvdaStartOptions: SPEECH });
 
 const TASKS = readTasks(
   readFileSync(
@@ -153,7 +158,7 @@ function check(rows: Rows, id: string, said: string): boolean {
     rows.skipped.push(`${id}: ${task.skip}`);
     return false;
   }
-  // "" after the patched capture's wait: NVDA spoke nothing for 15 s after the key, its core busy or the key lost.
+  // "" after the capture's wait: NVDA spoke nothing for 15 s after the key, its core busy or the key lost.
   // Each such key costs 15 s, and the pager's keys are pressed once more when silent: its eight keys all silent twice
   // would add 4 min to the test, which the 5 min test timeout then ends; a run like that fails anyway
   const silent =
@@ -252,7 +257,7 @@ async function open(
   // a second miss fails the test. A late phrase after the capture's 1 s of silence is not caught here (none in 270
   // focus steps of the #730 runs); it joins the test's first capture, and that row fails if the late focus moved the
   // reading cursor.
-  // What a capture that is not one announcement heard: nothing within the patch's first-phrase wait, or more phrases
+  // What a capture that is not one announcement heard: nothing within the first-phrase wait, or more phrases
   const heard = (said: string): string =>
     said === "" ? "nothing within 15 s" : `"${said}"`;
   const first = await nvda.lastSpokenPhrase();
