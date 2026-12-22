@@ -517,7 +517,6 @@ export default [
   // when a place shrinks; an entry goes with its issue, and none is added.
   { files: ["src/lib/DataTable.svelte"], rules: maxLines(957) }, // #1780
   { files: ["src/lib/local/query.ts"], rules: maxLines(720) }, // #1781
-  { files: ["src/lib/validate.ts"], rules: maxLines(537) }, // #1782
   {
     files: ["src/lib/connection/connection.svelte.ts"],
     rules: maxLinesPerFunction(292), // #1783
