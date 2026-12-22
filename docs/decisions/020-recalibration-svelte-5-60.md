@@ -1,7 +1,8 @@
 # 020: The budgets and the memory tolerance, recalibrated for Svelte 5.60 (PRD-P2, PRD-P4)
 
-**Superseded by 023** for its figures: record 023 (`023-recalibration-chromium-160.md`) recalibrated the budgets and
-the tolerance for Chromium 160 and sets what TIME-01, LOCAL-47 and LOCAL-49 assert. This record's figures are history.
+**Superseded by 023, then 024** for its figures: record 023 (`023-recalibration-chromium-160.md`) recalibrated the
+budgets and the tolerance for Chromium 160, and record 024 (`024-recalibration-chromium-161-svelte-5-61.md`) for
+Chromium 161 and Svelte 5.61; 024 sets what TIME-01, LOCAL-47 and LOCAL-49 assert. This record's figures are history.
 
 The Svelte the site is built with moved from 5.59.2 to 5.60.0 (#741), a new minor, so TIME-02 of `spec/table.md` turned
 red and asked for the recalibration records 016, 017 and 019 describe. This record measures their figures again by their
