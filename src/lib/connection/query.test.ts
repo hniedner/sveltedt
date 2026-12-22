@@ -416,6 +416,24 @@ describe("CONN-50, reload() and the intents called from an effect", () => {
     await trigger();
     expect(probe.send).toHaveBeenCalledTimes(3);
   });
+  it("runs an effect that calls table.oncancel() once per trigger, not again when the next request starts", async () => {
+    const calls = vi.fn();
+    const probe = inApp((c, version) => {
+      calls();
+      if (version > 0) c.table.oncancel();
+    });
+    await probe.answer(0, A1());
+    const shown = probe.connection.query;
+    probe.connection.table.onsort([codeDesc]);
+    await trigger();
+    expect(probe.connection.table.busy).toBe(false);
+    expect(probe.connection.query).toBe(shown);
+    expect(calls).toHaveBeenCalledTimes(2);
+    probe.connection.table.onsort([codeDesc]);
+    await tick();
+    expect(calls).toHaveBeenCalledTimes(2);
+    expect(probe.connection.table.busy).toBe(true);
+  });
   // The pager is read outside the effect: reading `connection.pager` there is the application's own read of the answer
   let pager: Connection<Row>["pager"];
   it.each<[string, (c: Connection<Row>, version: number) => void]>([

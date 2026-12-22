@@ -139,12 +139,12 @@ interface ConnectionBaseOptions {
   /**
    * Called once for each failure: an answer's failure (an answer that cannot be mapped, its message naming the check
    * that failed, or a truthy `error`), a `send` failure passed as it is (a rejection or a thrown value; a missing
-   * promise is a `TypeError` the helper provokes), and a refused sort or filter (a sort entry or a filter names a
-   * column id that no map entry serves, or a query breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
+   * promise is a `TypeError` the helper provokes), and a refused sort, filter or search (a sort entry or a
+   * filter names a column id that no map entry serves, or a value breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
    * reads "QueryRefusal: ..." (`isQueryRefusal`). For a failure of a sent request, `table.busy` is false and
    * `table.status` is `'failed'` before the call; the same status holds for a refusal on the load path (which leaves
-   * `busy` as it was); a refused `onsort`, `onfilters`, `onreset`, `pager.onpage` or `pager.onsize` leaves both as
-   * they were.
+   * `busy` as it was); a refused `onsort`, `onfilters`, `onsearch`, `onsearchsettings`, `onreset`,
+   * `pager.onpage` or `pager.onsize` leaves both as they were.
    *
    * An answer's failure carries `code`, a string or `null`; a rejection is your `send`'s own error: if your
    * transport's errors carry a string `code` (axios does), tell them apart in `send`.

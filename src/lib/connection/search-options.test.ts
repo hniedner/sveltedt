@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { tick } from "svelte";
+import { describe, expect, it, vi } from "vitest";
 import {
   A1,
   M,
@@ -234,6 +235,23 @@ describe("search options: equal settings on a later page", () => {
     probe.connection.table.onsearchsettings({ mode: "ranked" });
     expect(probe.send).toHaveBeenCalledTimes(3);
     expect(probe.send.mock.calls[2]?.[0].request.get("start")).toBe("0");
+  });
+});
+
+// @spec("SOPT-04")
+describe("search options: a change made in an effect", () => {
+  it("sends once, and a page turned later does not run the effect again", async () => {
+    const inEffect = vi.fn((c: ReturnType<typeof mount>["connection"]) =>
+      c.table.onsearchsettings({ mode: "ranked" }),
+    );
+    const probe = mount({ searchOptions }, undefined, { inEffect });
+    await tick();
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    await probe.answer(1, A1({ draw: 2 }));
+    probe.connection.pager?.onpage(10);
+    await tick();
+    expect(probe.send).toHaveBeenCalledTimes(3);
+    expect(inEffect).toHaveBeenCalledTimes(1);
   });
 });
 
