@@ -10,12 +10,15 @@ with the two short examples most applications need.
 
 ### Upgrading from 1.1.0
 
-Nothing to change for most applications. Three things behave differently:
+Nothing to change for most applications. Four things behave differently:
 
 - An `$effect` that calls `reload()` or an intent of either helper follows only what the effect itself reads: not the
   helper's state, and not what your `send` or `onerror` reads. Read in the effect what it should follow.
 - `connection.table.onsearch`, called from plain JavaScript with a value that is neither text nor `null` or `undefined`,
   is refused through `onerror`; before, the value was sent as text.
+- `createLocalSource` keeps a starting or written offset until `rows` first gives a row. Until then, and for good if the
+  list stays empty, `source.query.offset` and `source.pager.offset` read that offset, where they read 0 before, and the
+  pager shows no current page. While your rows are on their way, leave the pager out, as the local-rows guide shows.
 - The text of a filter dialog has normal weight, where it took the column header's bold.
 
 ### Patch Changes
