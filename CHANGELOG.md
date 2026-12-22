@@ -1,5 +1,33 @@
 # @coding_doc/sveltedt
 
+## 1.1.1
+
+Fixes for both helpers, the pager and the filter dialogs, found in a review of the whole code base. The one to upgrade
+for: an application that called the connection helper's `reload()` or an intent such as `table.onsearch` inside an
+`$effect` sent its requests twice, and asked a failing server again without end. Links to a later page now work with
+local rows that arrive after the page has loaded. The package also describes itself fully on npm, and the README starts
+with the two short examples most applications need.
+
+### Upgrading from 1.1.0
+
+Nothing to change for most applications. Four things behave differently:
+
+- An `$effect` that calls `reload()` or an intent of either helper follows only what the effect itself reads: not the
+  helper's state, and not what your `send` or `onerror` reads. Read in the effect what it should follow.
+- `connection.table.onsearch`, called from plain JavaScript with a value that is neither text nor `null` or `undefined`,
+  is refused through `onerror`; before, the value was sent as text.
+- `createLocalSource` keeps a starting or written offset until `rows` first gives a row. Until then, and for good if the
+  list stays empty, `source.query.offset` and `source.pager.offset` read that offset, where they read 0 before, and the
+  pager shows no current page. While your rows are on their way, leave the pager out, as the local-rows guide shows.
+- The text of a filter dialog has normal weight, where it took the column header's bold.
+
+### Patch Changes
+
+- 9a6435d: `createConnection`: `reload()` and the intents (`table.onsearch`, `table.onretry`, `pager.onpage` and the others) can be called in an `$effect` without making it depend on the helper's own state. Before, the answer ran the effect again, which sent the request twice, and a failing server was asked again without end. `table.onsearchsettings` with settings equal to the current ones now sends nothing on a later page too, and keeps the page. `table.onsearch` reads `null` and `undefined` as no search and refuses any other value that is no text, as `table.onsort` and `table.onfilters` do.
+- a64bc61: `createLocalSource` keeps a starting offset while the row list is still empty, so a link to a later page opens there when the rows arrive after creation; before, it opened the first page. An offset written to `query` in the meantime is kept the same way. An intent such as `table.onsearch` called in an `$effect` no longer makes the effect depend on the source, which undid a later page change.
+- cdf0004: The package's description, keywords, home page and issue address are complete, it declares its stylesheet as its only side effect, and it ships `CHANGELOG.md`. The README starts with the two helpers, lists every feature, says when another library fits better, and states the version promise that holds since 1.0.0: only a major release may break.
+- f89e998: Inside a shadow root the pager now keeps keyboard focus when the focused page button disappears: it moves to the current page's button, as it does elsewhere. In a filter dialog a long option without spaces, such as an e-mail address, wraps instead of making the dialog scroll sideways, and the dialog's text is no longer bold like the column header it belongs to.
+
 ## 1.1.0
 
 Search options, and a recipe for ranked search. A table can now let its users choose how the search matches, for

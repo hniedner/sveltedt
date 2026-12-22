@@ -54,6 +54,8 @@ const EARLIER: readonly { href: string; shows: string }[] = [
   { href: "/full.html?pageSize=3", shows: "Full page" },
   { href: "/columns.html?footer", shows: "2 items" },
   { href: "/columns.html", shows: "Item 1" },
+  { href: "/ranked.html", shows: "Match" },
+  { href: "/ranked.html?semantic=off", shows: "Epsilon" },
   { href: "/columns.html?many=8", shows: "Extra 8" },
   { href: "/columns.html?many=20", shows: "Extra 20" },
   { href: "/select.html?refuse=r1", shows: "Go Beta" },
