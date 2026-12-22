@@ -204,16 +204,12 @@ export function createLocalSource<Row = unknown>(
   let seen = untrack(() => got);
   let rows = "list" in seen ? seen.list : undefined;
   let run = untrack(() => open(seen));
-  // Whether a list with a row in it was read yet. Until then the total says nothing about where a page starts, so an
-  // initial or written offset is held as given, and the first rows place it (#1757)
-  let loaded = !!rows?.length;
-  const starting = (): Place => (loaded ? atStart : asAsked);
-  // The place of a new list: a start until one with rows was read
-  function placeNew(): Place {
-    if (loaded) return atLast;
-    loaded = !!rows?.length;
-    return starting();
-  }
+  // Whether a list with a row in it was answered yet. Until then the total says nothing about where a page starts, so
+  // an initial or written offset is held as given, and the first rows answered place it (#1757)
+  let loaded = false;
+  const hasRows = (): boolean => !!rows?.length;
+  const starting = (): Place => (loaded || hasRows() ? atStart : asAsked);
+  const placeNew = (): Place => (loaded ? atLast : starting());
   // A query that is no object is held as the empty one, whose missing limit the first answer refuses (LOCAL-37)
   const first = hold(isObject(query) ? query : ({} as DataTableQuery));
   let held = $state.raw(first);
@@ -246,6 +242,7 @@ export function createLocalSource<Row = unknown>(
           answer = run((asked = { ...asked, offset }));
         if (keep && answered(asked)) return;
         [held, page] = [asked, answer];
+        loaded ||= hasRows();
       });
     } catch (failure) {
       fail();

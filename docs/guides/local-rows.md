@@ -203,8 +203,9 @@ helper keeps a written offset as given, because only its server knows the total.
 nothing. A query the rows cannot answer (one that breaks its type, a column the map lacks, values no sort orders) goes
 to `onerror` and changes nothing. A query read from the page's address is text anyone can put in a link: build it
 field by field from the table's columns and page sizes, never pass parsed JSON through. A write in an `$effect` never
-makes that effect depend on the source; read `source.query` inside `untrack` when the effect spreads it. "Reset table"
-restores the sort of the query you created the source with, or none if that sort breaks its type; a sort of its type
+makes that effect depend on the source; read `source.query` inside `untrack` when the effect spreads it. Nor does an
+intent such as `source.table.onsearch` called in one; `source.pager` is a value of the source, so read it inside
+`untrack` too. "Reset table" restores the sort of the query you created the source with, or none if that sort breaks its type; a sort of its type
 that the rows cannot answer (a column the map lacks, values no sort orders) is restored and refused again.
 
 **Failures.** A sort the values cannot order, a filter on a column the map lacks, a `rows` function that throws or new

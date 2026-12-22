@@ -738,6 +738,27 @@ describe("a starting offset on a list that is still empty", () => {
     expect(ids()).toEqual(range(40, 49));
   });
 
+  it("waits on when the first rows cannot be answered, and lets the corrected ones place it", async () => {
+    const onerror = vi.fn();
+    const { probe } = mount(
+      {
+        query: { ...start, sort: [{ id: "n", direction: "asc" }] },
+        columns: {
+          id: {},
+          n: { value: ({ row }) => (row as { n?: unknown }).n },
+        },
+        onerror,
+      },
+      R(0),
+    );
+    probe.setRows(R(100).map((row) => ({ ...row, n: {} })));
+    await tick();
+    expect(probe.source().table.status).toBe("failed");
+    expect(onerror).toHaveBeenCalledTimes(1);
+    await arrive(probe, 30);
+    expect(offsets(probe)).toEqual([0, 0, 0]);
+  });
+
   it("does not wait when there are rows and the initial search matches none", async () => {
     const { probe } = mount({ query: { ...start, search: "none" } }, R(100));
     await tick();
