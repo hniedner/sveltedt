@@ -30,7 +30,7 @@ The pager. Its props are {@link PaginationProps}.
   // Stryker's runner has no browser: the hand-off's mutants disabled below are held by PAGE-45's rows (pager.spec.ts),
   // each measured by planting, but for the two named on their line. The focus's options stay under Vitest (PAGE-45's
   // row in Pagination.test.ts)
-  let pagerNav = $state<HTMLElement>();
+  let pagerNav = $state<HTMLElement | null>();
   // Asked of the pager's own root: inside a shadow root `document.activeElement` is the host (#1758)
   const holdsFocus = (nav: HTMLElement): boolean =>
     nav.contains((nav.getRootNode() as Document | ShadowRoot).activeElement);
@@ -40,7 +40,7 @@ The pager. Its props are {@link PaginationProps}.
   $effect.pre(() => {
     void items;
     // Stryker disable next-line LogicalOperator,BooleanLiteral: held in the browser, see above
-    held = pagerNav !== undefined && holdsFocus(pagerNav);
+    held = !!pagerNav && holdsFocus(pagerNav);
   });
   // Stryker disable next-line BlockStatement: held in the browser, see above
   $effect(() => {
