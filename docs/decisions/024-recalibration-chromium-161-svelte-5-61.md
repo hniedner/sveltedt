@@ -51,7 +51,7 @@ The page change's budget and target are the page-swap budget above, which PRD-P4
   229.55 to 249.90, 378.00 to 418.05 and 308.15 to 333.25 ms, each over its budget.
 - **Published, asserted by no test** (the median of the three run medians): the frame that shows all 1000 rows came
   558.8 ms after a mount's start and 587.6 ms after a swap's (record 023: 577.1 and 589.7 ms); Chromium's Element Timing
-  of the first new cell, 68.9 and 122.7 ms (record 023: 61.4 and 122.9 ms). At 100,000 rows (LOCAL-48), beyond the
+  of the first new cell, 68.85 and 122.65 ms (record 023: 61.4 and 122.9 ms). At 100,000 rows (LOCAL-48), beyond the
   recommended size: a page change 99.30 ms (79.30 to 104.80), a new sort 291.70 ms (231.65 to 303.60) and a new filter
   150.65 ms (121.85 to 159.75); the guide `docs/guides/local-rows.md` publishes them.
 - **The job's time:** the `budget` job took 12 min 21 s, 12 min 39 s and 10 min 10 s in the three runs; its limit stays
@@ -68,7 +68,7 @@ cycle state's G in the fourth cycle less in the first) were -0.0111, -0.0119 and
 and -0.0006 in the second, and -0.0116, -0.0124 and -0.0015 in the third. E = 0.0124 bytes per row (record 023: 0.0135);
 E + 0.5 rounded up to a multiple of 0.5 is 1.0, so
 the tolerance, `MEMORY_TOLERANCE` in `site/browser/budget/budgets.ts`, is 1.0 bytes per row, as before. The planted
-faults (LOCAL-50) were off the formula by 3.994 to 4.008 bytes per row at every step from 4, in every run: about 3 bytes
+faults (LOCAL-50) were off the formula by 3.993 to 4.008 bytes per row at every step from 4, in every run: about 3 bytes
 per row outside the tolerance.
 
 - **Published, asserted by no test** (the median of the three runs; MB = 1,000,000 bytes): the rows' own heap is 4.14 MB
