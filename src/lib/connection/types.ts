@@ -31,11 +31,8 @@ export interface ConnectionColumn {
   readonly orderable?: boolean;
 }
 
-/**
- * The query. The helper reads the whole query once, at creation, and then holds the live query: read it back, and
- * write a new one, through the returned object's `query`.
- */
-export interface ConnectionQuery extends DataTableQuery {
+/** What the connection helper's query holds beyond `DataTableQuery`: the search settings. */
+export interface ConnectionSearchSettings {
   /**
    * The search settings, by search option id: read only while `searchOptions` is given, and held then with every
    * option's id, an option given no entry, or a value that is no choice of it, at its first choice, and an entry that
@@ -46,11 +43,19 @@ export interface ConnectionQuery extends DataTableQuery {
 }
 
 /**
+ * The query. The helper reads the whole query once, at creation, and then holds the live query: read it back, and
+ * write a new one, through the returned object's `query`.
+ *
+ * @inline
+ */
+export type ConnectionQuery = DataTableQuery & ConnectionSearchSettings;
+
+/**
  * The query the helper holds: every field of `DataTableQuery`, its defaults applied, and `searchSettings` while
  * `searchOptions` is given (every option's id with its value), absent otherwise.
  */
 export type ConnectionHeldQuery = Required<DataTableQuery> &
-  Pick<ConnectionQuery, "searchSettings">;
+  ConnectionSearchSettings;
 
 /**
  * The request as the plain object of the JSON form (`form: "json"`) a DataTables 2.x or 3.x client builds, without its

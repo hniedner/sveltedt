@@ -19,4 +19,5 @@ export type {
   ConnectionRequest,
   ConnectionRequestFor,
   ConnectionRequestOptions,
+  ConnectionSearchSettings,
 } from "./types.ts";

@@ -128,7 +128,7 @@ effect spreads it, or the effect runs again on each change the user makes.
 
 ###### query
 
-[`ConnectionQuery`](#connectionquery-1)
+[`DataTableQuery`](sveltedt.md#datatablequery) & [`ConnectionSearchSettings`](#connectionsearchsettings)
 
 The whole query to hold; a field left out takes its default.
 
@@ -265,7 +265,7 @@ are synchronous recursion that ends in a stack overflow.
 
 ##### query
 
-> `readonly` **query**: [`ConnectionQuery`](#connectionquery-1)
+> `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery) & [`ConnectionSearchSettings`](#connectionsearchsettings)
 
 The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
 map entry serves is: the table is failed (from creation with `answer` given, else after mount) and sends nothing,
@@ -418,7 +418,7 @@ are synchronous recursion that ends in a stack overflow.
 
 ##### query
 
-> `readonly` **query**: [`ConnectionQuery`](#connectionquery-1)
+> `readonly` **query**: [`DataTableQuery`](sveltedt.md#datatablequery) & [`ConnectionSearchSettings`](#connectionsearchsettings)
 
 The initial query, read once, at creation. One whose fields break its type is refused as a sort on a column id no
 map entry serves is: the table is failed (from creation with `answer` given, else after mount) and sends nothing,
@@ -481,78 +481,6 @@ The query the request was built from, `searchSettings` included while `searchOpt
 ###### Returns
 
 `Promise`\<`unknown`\>
-
-***
-
-### ConnectionQuery
-
-The query. The helper reads the whole query once, at creation, and then holds the live query: read it back, and
-write a new one, through the returned object's `query`.
-
-#### Extends
-
-- [`DataTableQuery`](sveltedt.md#datatablequery)
-
-#### Properties
-
-##### filters?
-
-> `readonly` `optional` **filters?**: `Readonly`\<`Record`\<`string`, [`DataTableFilterState`](sveltedt.md#datatablefilterstate)\>\>
-
-The applied filter of each column, by column id; default none.
-
-###### Inherited from
-
-[`DataTableQuery`](sveltedt.md#datatablequery).[`filters`](sveltedt.md#filters-1)
-
-##### limit
-
-> `readonly` **limit**: `number`
-
-The page size.
-
-###### Inherited from
-
-[`DataTableQuery`](sveltedt.md#datatablequery).[`limit`](sveltedt.md#limit-1)
-
-##### offset?
-
-> `readonly` `optional` **offset?**: `number`
-
-Where the page starts, a row index; default 0.
-
-###### Inherited from
-
-[`DataTableQuery`](sveltedt.md#datatablequery).[`offset`](sveltedt.md#offset-1)
-
-##### search?
-
-> `readonly` `optional` **search?**: `string`
-
-The global search text; default `""`.
-
-###### Inherited from
-
-[`DataTableQuery`](sveltedt.md#datatablequery).[`search`](sveltedt.md#search-1)
-
-##### searchSettings?
-
-> `readonly` `optional` **searchSettings?**: `Readonly`\<`Record`\<`string`, `string`\>\>
-
-The search settings, by search option id: read only while `searchOptions` is given, and held then with every
-option's id, an option given no entry, or a value that is no choice of it, at its first choice, and an entry that
-names no option dropped (a stored query outlives an option or a choice removed later). Not a record, or an entry
-that is not a text, is refused as a field that breaks its type is. Without `searchOptions` it is not held.
-
-##### sort?
-
-> `readonly` `optional` **sort?**: readonly [`DataTableSortEntry`](sveltedt.md#datatablesortentry)[]
-
-The order, the lead first; default none.
-
-###### Inherited from
-
-[`DataTableQuery`](sveltedt.md#datatablequery).[`sort`](sveltedt.md#sort-1)
 
 ***
 
@@ -638,6 +566,23 @@ The form of the request: the bracketed one when not given.
 
 ***
 
+### ConnectionSearchSettings
+
+What the connection helper's query holds beyond `DataTableQuery`: the search settings.
+
+#### Properties
+
+##### searchSettings?
+
+> `readonly` `optional` **searchSettings?**: `Readonly`\<`Record`\<`string`, `string`\>\>
+
+The search settings, by search option id: read only while `searchOptions` is given, and held then with every
+option's id, an option given no entry, or a value that is no choice of it, at its first choice, and an entry that
+names no option dropped (a stored query outlives an option or a choice removed later). Not a record, or an entry
+that is not a text, is refused as a field that breaks its type is. Without `searchOptions` it is not held.
+
+***
+
 ### QueryRefusal
 
 An `Error` for a query the helper cannot answer, decidable from the query and the column map alone (its shape, a
@@ -688,7 +633,7 @@ The contract: `"QueryRefusal"`, for logs and grouping too.
 
 ### ConnectionHeldQuery
 
-> **ConnectionHeldQuery** = `Required`\<[`DataTableQuery`](sveltedt.md#datatablequery)\> & `Pick`\<[`ConnectionQuery`](#connectionquery-1), `"searchSettings"`\>
+> **ConnectionHeldQuery** = `Required`\<[`DataTableQuery`](sveltedt.md#datatablequery)\> & [`ConnectionSearchSettings`](#connectionsearchsettings)
 
 The query the helper holds: every field of `DataTableQuery`, its defaults applied, and `searchSettings` while
 `searchOptions` is given (every option's id with its value), absent otherwise.
@@ -700,6 +645,15 @@ The query the helper holds: every field of `DataTableQuery`, its defaults applie
 > **ConnectionOptions** = [`ConnectionParamsOptions`](#connectionparamsoptions) \| [`ConnectionJsonOptions`](#connectionjsonoptions)
 
 The options of `createConnection`: one of the two forms' options.
+
+***
+
+### ConnectionQuery
+
+> **ConnectionQuery** = [`DataTableQuery`](sveltedt.md#datatablequery) & [`ConnectionSearchSettings`](#connectionsearchsettings)
+
+The query. The helper reads the whole query once, at creation, and then holds the live query: read it back, and
+write a new one, through the returned object's `query`.
 
 ***
 
@@ -788,7 +742,7 @@ bundler cannot import it.
 
 ##### query
 
-[`ConnectionQuery`](#connectionquery-1)
+[`DataTableQuery`](sveltedt.md#datatablequery) & [`ConnectionSearchSettings`](#connectionsearchsettings)
 
 #### Returns
 
