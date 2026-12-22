@@ -1040,6 +1040,8 @@
   overflow: auto;
   margin: auto;
   padding: 0.75em;
+  /* A filter's dialog is a child of its header cell, whose bold is the header's alone (#1760) */
+  font-weight: normal;
   color: var(--sdt-dialog-text, CanvasText);
   background-color: var(--sdt-dialog-background, Canvas);
   border: 1px solid
@@ -1087,9 +1089,11 @@
   }
 }
 
-/* An option's box and its label on one line, each option on its own, at least 24 px tall (A11Y-39) */
+/* An option's box and its label on one line, each option on its own, at least 24 px tall (A11Y-39). A word longer than
+   the dialog breaks, so the dialog never scrolls sideways (#1760) */
 /* @spec("THEME-52") */
 .sdt-option {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 0.5rem;

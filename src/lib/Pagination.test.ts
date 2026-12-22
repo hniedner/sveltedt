@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
 import Pagination from "./Pagination.svelte";
 import type { PaginationMessages, PaginationProps } from "./types.ts";
@@ -341,6 +341,50 @@ describe("PAGE-45's hand-off focuses without scrolling, in the simulated DOM", (
     } finally {
       focus.mockRestore();
     }
+  });
+});
+
+// PAGE-45 where the pager sits in a shadow root: there `document.activeElement` is the shadow host, not the focused
+// button
+describe("PAGE-45 in a shadow root, in the simulated DOM", () => {
+  // The pager, on Page 19 of 20, and beside it in the same shadow root an application's button
+  function mountInShadow() {
+    const host = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => host.remove());
+    const root = host.attachShadow({ mode: "open" });
+    const beside = root.appendChild(document.createElement("button"));
+    const target = root.appendChild(document.createElement("div"));
+    const view = render(Pagination, {
+      target,
+      props: {
+        offset: 180,
+        limit: 10,
+        total: 200,
+        label: "Pages of orders",
+        onpage: vi.fn(),
+        onsize: vi.fn(),
+      },
+    });
+    const named = (name: string): HTMLElement =>
+      within(target).getByRole("button", { name });
+    return { ...view, root, beside, named };
+  }
+
+  it("Page 20 focused, the next props end the total at 150: the current page's button, Page 15, takes focus", async () => {
+    const { root, named, rerender } = mountInShadow();
+    named("Page 20").focus();
+    expect(root.activeElement).toBe(named("Page 20"));
+    await rerender({ offset: 190, total: 150 });
+    expect(root.activeElement).toBe(named("Page 15"));
+  });
+
+  it("a button beside the pager focused, the next props end the total at 150: it keeps focus", async () => {
+    const { root, beside, rerender, named } = mountInShadow();
+    beside.focus();
+    expect(root.activeElement).toBe(beside);
+    await rerender({ offset: 190, total: 150 });
+    expect(named("Page 15").isConnected).toBe(true);
+    expect(root.activeElement).toBe(beside);
   });
 });
 

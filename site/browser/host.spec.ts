@@ -840,6 +840,60 @@ test.describe("THEME-52", () => {
           [],
         );
       });
+  // A dialog's content, on the page whose Status filter has an option of one word longer than the dialog
+  async function openStatus(page: Page) {
+    await page.goto("/filter-dialog.html?longoption");
+    await page
+      .getByRole("button", { name: "Filter Status", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Status filter",
+      exact: true,
+    });
+    await expect(
+      dialog.getByRole("checkbox"),
+      "could not check: the dialog lacks the long option",
+    ).toHaveCount(3);
+    return dialog;
+  }
+  test.describe("a long option at 320 px wide", () => {
+    test.use({ viewport: { width: 320, height: 800 } });
+    test("an option of one word longer than the dialog wraps, and the dialog does not scroll sideways", async ({
+      page,
+    }) => {
+      const dialog = await openStatus(page);
+      await expect
+        .poll(() =>
+          dialog.evaluate((element) => {
+            const label = element.querySelectorAll("label")[2] as Element;
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            const lines = new Set(
+              [...range.getClientRects()]
+                .filter((rect) => rect.height > 0 && rect.width > 20)
+                .map((rect) => Math.round(rect.top)),
+            );
+            return {
+              sideways: element.scrollWidth - element.clientWidth,
+              wraps: lines.size > 1,
+            };
+          }),
+        )
+        .toEqual({ sideways: 0, wraps: true });
+    });
+  });
+  // The dialog is a child of the header cell, whose weight is the header's alone
+  test("a filter dialog's options have the page's text weight, not the header cell's", async ({
+    page,
+  }) => {
+    const dialog = await openStatus(page);
+    await expect(
+      page.getByRole("columnheader", { name: "Status" }),
+      "could not check: the header cell is not bold",
+    ).toHaveCSS("font-weight", "700");
+    for (const label of await dialog.locator("label").all())
+      await expect(label).toHaveCSS("font-weight", "400");
+  });
   // The field fills the dialog's width, its label above it, and the dialog never scrolls sideways
   for (const width of [320, 1280])
     test.describe(`at ${String(width)} px wide`, () => {

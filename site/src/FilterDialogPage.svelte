@@ -9,7 +9,8 @@
   // The page of the real-browser filter dialog tests: Name with a text filter, Status and Kind
   // with categorical ones, over synthetic rows. `?delay=`, `?enter` and `?max=` set `searchDelay`, `searchOnEnter` and
   // `maxLength` at load, `?empty` gives Status and Kind `emptyOption: true`, `?kind10` gives Kind only its first ten
-  // options (FILT-52), and `?words` gives the dialog's words in German (FILT-47). `?search` gives `onsearch`, so the
+  // options (FILT-52), `?longoption` gives Status a third option, one word longer than a dialog is wide (THEME-52),
+  // and `?words` gives the dialog's words in German (FILT-47). `?search` gives `onsearch`, so the
   // search field shows (FILT-65 to FILT-68), and `?form` puts the table in a form with a text field "Note" and a submit
   // button "Save", whose submits are counted and go nowhere (FILT-65). A test replaces the applied filters, `search`,
   // `busy`, `status` and `count` (the number of rows) through window.__table.set and reads every `onfilters`, `onsort`
@@ -100,6 +101,8 @@
       label: `Option ${String(index + 12)}`,
     })),
   ];
+  // `?longoption`: a synthetic address with no place to break it
+  const LONG = "reconciliation.department.coordinator@example.example";
   // The words inside a filter dialog in another language (FILT-47)
   const german: Partial<DataTableMessages> = {
     filterDialog: (label) => `Filter für ${label}`,
@@ -127,6 +130,7 @@
         options: [
           { value: "active", label: "Active" },
           { value: "inactive", label: "Inactive" },
+          ...(query.has("longoption") ? [{ value: "long", label: LONG }] : []),
         ],
         emptyOption: query.has("empty"),
       },

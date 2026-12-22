@@ -37,7 +37,7 @@ The pager. Its props are {@link PaginationProps}.
   $effect.pre(() => {
     void items;
     // Stryker disable next-line LogicalOperator,BooleanLiteral: held in the browser, see above
-    held = pagerNav?.contains(document.activeElement) ?? false;
+    held = pagerNav?.matches(":focus-within") ?? false;
   });
   // Stryker disable next-line BlockStatement: held in the browser, see above
   $effect(() => {
@@ -47,7 +47,7 @@ The pager. Its props are {@link PaginationProps}.
     // Stryker disable next-line BooleanLiteral: held in the browser, see above
     held = false;
     // Stryker disable next-line ConditionalExpression,BooleanLiteral: held in the browser, see above
-    if (!was || !pagerNav || pagerNav.contains(document.activeElement)) return;
+    if (!was || !pagerNav || pagerNav.matches(":focus-within")) return;
     const label = words.pageLabel(place.page);
     // `?.` unreachable: the page the pager stands on always has its button, as pageNumbers keeps the current and the last
     // Stryker disable next-line ArrayDeclaration,OptionalChaining: held in the browser and unreachable, see above
