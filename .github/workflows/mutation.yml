@@ -32,7 +32,7 @@ jobs:
           BASE: src/lib/**/*.ts,src/lib/**/*.svelte,!src/lib/**/*.test.ts
           LIST: >-
             [{"name": "datatable", "mutate": "src/lib/DataTable.svelte"},
-            {"name": "validate", "mutate": "src/lib/validate.ts,src/lib/filters.ts"},
+            {"name": "validate", "mutate": "src/lib/validate.ts,src/lib/validate-filters.ts,src/lib/filters.ts"},
             {"name": "messages-query",
             "mutate": "src/lib/messages.ts,src/lib/local/query.ts,src/lib/view.svelte.ts,src/lib/parts/HeaderCell.svelte"}]
         run: |

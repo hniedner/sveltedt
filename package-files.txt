@@ -85,6 +85,8 @@ package/dist/sticky.svelte.js
 package/dist/styles.css
 package/dist/types.d.ts
 package/dist/types.js
+package/dist/validate-filters.d.ts
+package/dist/validate-filters.js
 package/dist/validate.d.ts
 package/dist/validate.js
 package/dist/view.svelte.d.ts
