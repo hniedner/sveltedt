@@ -550,7 +550,7 @@ describe("LOCAL-37", () => {
   );
   it("writes the failure with one console.error without an onerror", () => {
     render(Probe, { initial: R(), options: { locale: "x-invalid-tag-!!" } });
-    expect(errors().filter((e) => e instanceof Error)).toHaveLength(1);
+    expect(errors()).toEqual([expect.any(Error)]);
   });
 });
 

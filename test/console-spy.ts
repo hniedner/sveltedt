@@ -1,3 +1,4 @@
+import { cleanup } from "@testing-library/svelte";
 import { afterEach, beforeEach, expect, vi, type MockInstance } from "vitest";
 
 // A silent spy on console.error for each test of the calling file; returns what the test wrote, one entry per call:
@@ -17,6 +18,8 @@ export function useConsoleErrors({
     spy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => {
+    // Unmounted here, before the spy goes, so what an unmount writes is seen too
+    cleanup();
     const lines = written();
     spy.mockRestore();
     expect(
