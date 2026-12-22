@@ -8,6 +8,10 @@ Order cell, an amount formatted in US dollars, a text filter on Order, a categor
 `heading` and `actions` snippets. Its rows come from the [local data source](local-rows.md); the table takes the same
 props from the [connection helper](connect-a-server.md) or [your own server](own-server.md).
 
+The link holds the row's id as one part of a path, so it goes through `encodeURIComponent`. When a whole address comes
+from row data, allow only `http:` and `https:` before you render it: Svelte escapes the attribute but does not check the
+scheme.
+
 <!-- quick start: consumer/src/routes/cells/+page.svelte -->
 
 ```svelte
@@ -79,7 +83,7 @@ props from the [connection helper](connect-a-server.md) or [your own server](own
 
 {#snippet orderLink({ row }: { readonly row: Sale })}
   <!-- The order's own page in your application -->
-  <a href={`/orders/${row.id}`}>{row.name}</a>
+  <a href={`/orders/${encodeURIComponent(row.id)}`}>{row.name}</a>
 {/snippet}
 
 {#snippet amount({ row }: { readonly row: Sale })}

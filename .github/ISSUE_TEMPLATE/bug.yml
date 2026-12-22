@@ -11,7 +11,7 @@ body:
     attributes:
       label: SvelteDT version
       description: The version of @coding_doc/sveltedt, as in your lockfile.
-      placeholder: "0.18.0"
+      placeholder: "1.1.0"
     validations:
       required: true
   - type: input

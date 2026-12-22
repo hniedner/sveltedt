@@ -180,7 +180,7 @@ uncovered mutant but those named equivalent.
   ```
 
 - the screen-reader runs, when the Windows workflow's `nvda` jobs ran for the release: the run's link and, per reader
-  and browser, the versions from each job's log (they must pass before 1.0.0, PRD-A5).
+  and browser, the versions from each job's log.
 
 **The release list.** The `version` of `site/src/release.ts` (the "New in this release" page of the release preview)
 is the version being released: the release pull request sets it to the version `pnpm changeset version` wrote and
@@ -206,7 +206,7 @@ pull request that changes how a gallery example or the table looks redoes them: 
    the job on `main`'s latest run.
 2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; then its publish
    job waits in the `npm` environment for the owner's approval. It does not wait for NVDA: the Windows workflow runs
-   the NVDA jobs weekly and by hand, and they must pass before 1.0.0 (PRD-A5).
+   the NVDA jobs weekly and by hand (PRD-A5).
 3. The owner reviews the preview of a release (the test site built from the release candidate, with its "New in
    this release" page) only when his review could change something: a decision that is not clear-cut, a fact that
    needs him, or a tiebreak (PRD-S7); then the approval waits for his acceptance. Approve only a run on the tag the

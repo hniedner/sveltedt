@@ -1,3 +1,4 @@
+package/CHANGELOG.md
 package/LICENSE
 package/NOTICE
 package/README.md
