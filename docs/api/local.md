@@ -83,7 +83,8 @@ Writes a whole query: a field left out takes its default, not its current value,
 `source.query = { ...source.query, offset: 20 }`. It is answered at once: the rows, the pager and `status`
 `'ready'`, also when it replaces a query that failed. The offset is taken as given, unless it is at or past the
 total: then the page starts at the first page, as at creation (the connection helper keeps it as given: only its
-server knows the total). A query equal in value to the one held does nothing, also while it is failed, unless it
+server knows the total). Until `rows` first gives a list with a row in it, the offset is held as given, and those
+first rows place it. A query equal in value to the one held does nothing, also while it is failed, unless it
 breaks its type. A query the rows cannot answer (one that breaks its type, a column id the map lacks, a value no
 sort orders) calls `onerror` once with an `Error` that names the field or the column, and changes nothing. In the
 component's script it is answered at once, as creation is, also during a server render. A write never makes an

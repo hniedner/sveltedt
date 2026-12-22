@@ -25,6 +25,8 @@ export interface ProbeOptions {
   oncreate?: (source: LocalSource<ProbeRow>) => void;
   // An `$effect` of the probe writes the query it returns to `source.query`
   follow?: () => DataTableQuery;
+  /** Called by an `$effect` with the source, as an application's effect that calls an intent does */
+  inEffect?: (source: LocalSource<ProbeRow>) => void;
   // Called with the query by an `$effect` of the probe that reads it
   watch?: (query: Required<DataTableQuery>) => void;
 }
