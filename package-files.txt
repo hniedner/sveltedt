@@ -14,6 +14,8 @@ package/dist/checks.d.ts
 package/dist/checks.js
 package/dist/column-drag.svelte.d.ts
 package/dist/column-drag.svelte.js
+package/dist/column-resize.svelte.d.ts
+package/dist/column-resize.svelte.js
 package/dist/columns.d.ts
 package/dist/columns.js
 package/dist/connection/answer.d.ts
@@ -52,6 +54,8 @@ package/dist/local/source.svelte.d.ts
 package/dist/local/source.svelte.js
 package/dist/messages.d.ts
 package/dist/messages.js
+package/dist/move-words.svelte.d.ts
+package/dist/move-words.svelte.js
 package/dist/pager.d.ts
 package/dist/pager.js
 package/dist/parts/ColumnChooser.svelte

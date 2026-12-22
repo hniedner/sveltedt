@@ -9,6 +9,8 @@ The data table. Its props are {@link DataTableProps}.
   import { isEmpty, rowKey } from "./checks.js";
   import { columnOrder, movedColumnState, stickyFirst } from "./columns.js";
   import { ColumnDrag } from "./column-drag.svelte.js";
+  import { ColumnResize } from "./column-resize.svelte.js";
+  import { MoveWords } from "./move-words.svelte.js";
   import { placeLine } from "./drag.js";
   import { clipper } from "./sticky.js";
   import { StickyCells, StickyHeader } from "./sticky.svelte.js";
@@ -39,14 +41,7 @@ The data table. Its props are {@link DataTableProps}.
     validateTable,
   } from "./validate.js";
   import { LiveCount, TableView } from "./view.svelte.js";
-  import {
-    CONTROL_WIDTH,
-    draggedWidth,
-    drawnWidth,
-    pinWidth,
-    resizedColumnState,
-    type Resize,
-  } from "./widths.js";
+  import { pinWidth } from "./widths.js";
 
   const {
     rows,
@@ -360,101 +355,36 @@ The data table. Its props are {@link DataTableProps}.
   // A detail row's id: unique per table, free of white space whatever the row id, and the same on the server, as the
   // sort hints' ids are (CHILD-11, ID-01 to ID-03). It follows the row's place on the page
   const detailId = (index: number): string => `${uid}-detail-${index}`;
-  // While `columnState.widths` and `oncolumnstate` are given and the input is valid, the columns are resizable
-  // (COL-21): the state a resize builds on, the drawn width of each shown column, and the table as wide as their sum
-  // (COL-33); null otherwise, which leaves the browser's layout. COL-25 refuses `widths` that are not an object
-  const sizing = $derived(
-    fault === null && oncolumnstate && columnState?.widths
-      ? { state: columnState, widths: columnState.widths, emit: oncolumnstate }
-      : null,
-  );
-  // The pointer drag of a separator (COL-31): its column, the width and the point at the press, the direction, and the
-  // width it draws its column at (COL-37); null with no drag
-  let resizing = $state<{
-    id: string;
-    from: number;
-    x: number;
-    rtl: boolean;
-    width: number;
-  } | null>(null);
-  // The dragged width of column `id` during the drag, null otherwise
-  const previewOf = (id: string): number | null =>
-    resizing?.id === id ? resizing.width : null;
-  // The table's width while the columns are resizable: the shown columns' widths and the box and details columns'
-  // (SEL-12, CHILD-12)
-  const tableWidth = $derived(
-    sizing === null
-      ? null
-      : shownColumns.reduce(
-          (sum, column) =>
-            sum +
-            (previewOf(column.id) ?? drawnWidth(sizing.widths, column.id)),
-          controls * CONTROL_WIDTH,
-        ),
-  );
-  $effect(() => pinWidth(table, tableWidth));
-  $effect(() => pinWidth(boxHead, sizing ? CONTROL_WIDTH : null));
-  $effect(() => pinWidth(detailsHead, sizing ? CONTROL_WIDTH : null));
-  // What the header cells' separators report: a press, a move and a release at a point, and a drag ended with no
-  // release (Escape, a cancelled pointer, the separator gone). One separator holds a drag at a time, so a second
-  // pointer's press starts nothing (COL-31). The object stays the same while the columns are
-  // resizable, so a header cell's listeners stay through a drag. The release emits through `widthOf`, on the state the
-  // table holds then, and only when the width differs from the press's (COL-31)
-  const resizer = {
-    start(id: string, x: number, rtl: boolean): boolean {
-      if (resizing !== null) return false;
-      // Stryker disable next-line OptionalChaining: unreachable, a separator shows only while sizing is set
-      const from = widthOf(id)?.now ?? 0;
-      resizing = { id, from, x, rtl, width: from };
-      return true;
-    },
-    // pointerDrag (drag.ts) calls `move` and `drop` only during the drag its `start` opened, which ends only there, so
-    // the two guards below never return; they narrow the type. Each directive also disables its guard set to true,
-    // which the separator drag rows of COL-31 and COL-37 kill
-    move(x: number): void {
-      // Stryker disable next-line ConditionalExpression: unreachable, see above
-      if (resizing === null) return;
-      resizing.width = draggedWidth(
-        resizing.from,
-        x - resizing.x,
-        resizing.rtl,
-      );
-    },
-    drop(x: number): void {
-      const held = resizing;
-      resizing = null;
-      // Stryker disable next-line ConditionalExpression: unreachable, see `move`
-      if (held === null) return;
-      const width = draggedWidth(held.from, x - held.x, held.rtl);
-      // Compared in whole px, as a release at the press's point gives it, so a stored 100.4 and a click emit nothing
-      const unmoved = draggedWidth(held.from, 0, held.rtl);
-      // Stryker disable next-line OptionalChaining: unreachable, sizing going removes the separator, which cancels
-      if (width !== unmoved) widthOf(held.id)?.resize(width);
-    },
-    cancel(): void {
-      resizing = null;
-    },
-  };
-  // What a header cell's separator needs: the drawn width, and the emit of the whole next state, which the table
-  // shows only once `columnState` changes (COL-35). A key that resizes does nothing during a pointer drag, so one
-  // gesture emits once (COL-31); the drag's own release clears the drag before it resizes
-  function widthOf(id: string): Resize | undefined {
-    if (sizing === null) return undefined;
-    const { state, widths, emit } = sizing;
-    return {
-      now: drawnWidth(widths, id),
-      resize: (width) => {
-        if (resizing === null) emit(resizedColumnState(state, id, width));
-      },
-    };
-  }
-  // A move the chooser or a grip emitted, with the position it gives the column, until the next `columnState`; and
-  // the words of the last move that state showed, a new element per move, so each is added to the status region once
-  // (COL-12, COL-18)
-  let awaitedMove: { id: string; position: number } | null = null;
-  let moved = $state({ text: "", key: 0 });
+  // The columns' widths and a separator's drag (COL-21, COL-31, COL-33, COL-37)
+  const widths = new ColumnResize({
+    sizing: () =>
+      fault === null && oncolumnstate && columnState?.widths
+        ? {
+            state: columnState,
+            widths: columnState.widths,
+            emit: oncolumnstate,
+          }
+        : null,
+    shown: () => shownColumns,
+    controls: () => controls,
+  });
+  $effect(() => pinWidth(table, widths.table));
+  $effect(() => pinWidth(boxHead, widths.control));
+  $effect(() => pinWidth(detailsHead, widths.control));
+  // The words of the last move `columnState` showed (COL-12, COL-18)
+  const moves = new MoveWords({
+    columnState: () => columnState,
+    orderIds: () => orderIds,
+    faulty: () => fault !== null,
+    words: ({ position, count }) =>
+      words.columnMoved({
+        label: orderedColumns[position - 1].label,
+        position,
+        count,
+      }),
+  });
   function moveColumn(id: string, to: number): void {
-    awaitedMove = { id, position: to + 1 };
+    moves.await(id, to + 1);
     // Stryker disable next-line OptionalChaining: unreachable, the chooser and the grips show only while oncolumnstate
     // is given
     oncolumnstate?.(movedColumnState(columnState, orderIds, id, to));
@@ -467,34 +397,6 @@ The data table. Its props are {@link DataTableProps}.
     pinned: () => pinned,
     orderIds: () => orderIds,
     move: moveColumn,
-  });
-  // The first `columnState` after a move announces it if it shows it, and only then (COL-12); its `order` is read too,
-  // so a state the application changes in place counts as well. "Shows it" is the column at the position the move gave
-  // it, which is all the words say, whatever the application did with the other columns
-  $effect(() => {
-    void columnState;
-    void columnState?.order;
-    untrack(() => {
-      const awaited = awaitedMove;
-      awaitedMove = null;
-      // With a fault the order is empty (orderIds), so the position check returns
-      if (awaited === null) return;
-      if (orderIds.indexOf(awaited.id) + 1 !== awaited.position) return;
-      moved = {
-        text: words.columnMoved({
-          label: orderedColumns[awaited.position - 1].label,
-          position: awaited.position,
-          count: orderIds.length,
-        }),
-        // Any new key makes a new element
-        // Stryker disable next-line ArithmeticOperator: equivalent, see above
-        key: moved.key + 1,
-      };
-    });
-  });
-  // A fault ends the move words, so a fault that comes and goes does not add them again (COL-12)
-  $effect(() => {
-    if (fault !== null) moved.text = "";
   });
   // The cause of a fault goes to the developer (RND-17). The line is a derived text, so the effect runs again only when
   // it changes: once for each change of the code, or in development of the place too, and never on the server
@@ -842,7 +744,7 @@ The data table. Its props are {@link DataTableProps}.
       {words}
       {oncolumnstate}
       onmove={moveColumn}
-      {widthOf}
+      widthOf={widths.of}
     />{/if}
   {@render panels?.()}
   <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room
@@ -855,8 +757,8 @@ The data table. Its props are {@link DataTableProps}.
       {fault === null && status === "loading" ? words.loading : ""}
       {#if view.still}<span>{words.stillLoading}</span>{/if}
       <!-- Heard, not shown: the chooser's list shows the move, and the words stay until the next one (COL-12) -->
-      {#if moved.text}{#key moved.key}<span class="sdt-sr-only">
-            {moved.text}
+      {#if moves.shown.text}{#key moves.shown.key}<span class="sdt-sr-only">
+            {moves.shown.text}
           </span>{/key}{/if}
       {#if fault === null && status === "stopped"}<div class="sdt-stopped">
           {words.stopped}
@@ -903,7 +805,7 @@ The data table. Its props are {@link DataTableProps}.
         bind:this={table}
         class={[
           "sdt-table",
-          sizing && "sdt-fixed",
+          widths.sizing && "sdt-fixed",
           (striped ?? true) && "sdt-striped",
           (hover ?? true) && "sdt-hover",
           cellBorders && "sdt-cell-borders",
@@ -985,9 +887,9 @@ The data table. Its props are {@link DataTableProps}.
                   ? drag.grip
                   : undefined}
                 mark={drag.markOf(column.id)}
-                width={widthOf(column.id)}
-                resizer={sizing ? resizer : undefined}
-                preview={previewOf(column.id)}
+                width={widths.of(column.id)}
+                resizer={widths.sizing ? widths.resizer : undefined}
+                preview={widths.previewOf(column.id)}
                 applied={appliedFilter(filters, column.id)}
                 {searchDelay}
                 {searchOnEnter}
