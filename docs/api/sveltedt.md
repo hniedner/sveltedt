@@ -1307,6 +1307,54 @@ The applied order, the lead first.
 
 ***
 
+### DataTableSearchChoice
+
+One choice of a search option: the value the application's server reads, and the words the user reads.
+
+#### Properties
+
+##### label
+
+> `readonly` **label**: `string`
+
+The choice's words, shown to the user; not blank.
+
+##### value
+
+> `readonly` **value**: `string`
+
+The value held in the search settings and handed to the application's `send`; unique within its option.
+
+***
+
+### DataTableSearchOption
+
+A search option the user chooses beside the search field, such as matching the words or the meaning: an `id`, its
+words and at least two choices, the first the default. Declare an option only where the server supports it (search
+by meaning only where the server has it): the table shows no control for an option it is not given.
+
+#### Properties
+
+##### choices
+
+> `readonly` **choices**: readonly [`DataTableSearchChoice`](#datatablesearchchoice)[]
+
+Its choices, at least two, the first the default; each value once.
+
+##### id
+
+> `readonly` **id**: `string`
+
+The option's key in the search settings; unique among the options.
+
+##### label
+
+> `readonly` **label**: `string`
+
+The option's words, the label of its control; not blank.
+
+***
+
 ### DataTableSelection
 
 The application's row selection, which the table shows in a first column of boxes. The application owns the
@@ -1476,7 +1524,7 @@ The id of the sorted column.
 
 ###### Inherited from
 
-[`DataTableSortEntry`](#datatablesortentry).[`id`](#id)
+[`DataTableSortEntry`](#datatablesortentry).[`id`](#id-1)
 
 ##### label
 

@@ -19,6 +19,8 @@ export type {
   DataTableProps,
   DataTableQuery,
   DataTableQueryProps,
+  DataTableSearchChoice,
+  DataTableSearchOption,
   DataTableSelection,
   DataTableSelectRowEvent,
   DataTableSortEntry,

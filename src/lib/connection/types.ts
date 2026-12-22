@@ -3,6 +3,7 @@ import type {
   DataTableProps,
   DataTableQuery,
   DataTableQueryProps,
+  DataTableSearchOption,
   PaginationQueryProps,
   SortDirection,
 } from "../types.ts";
@@ -30,11 +31,31 @@ export interface ConnectionColumn {
   readonly orderable?: boolean;
 }
 
+/** What the connection helper's query holds beyond `DataTableQuery`: the search settings. */
+export interface ConnectionSearchSettings {
+  /**
+   * The search settings, by search option id: read only while `searchOptions` is given, and held then with every
+   * option's id, an option given no entry, or a value that is no choice of it, at its first choice, and an entry that
+   * names no option dropped (a stored query outlives an option or a choice removed later). Not a record, or an entry
+   * that is not a text, is refused as a field that breaks its type is. Without `searchOptions` it is not held.
+   */
+  readonly searchSettings?: Readonly<Record<string, string>>;
+}
+
 /**
  * The query. The helper reads the whole query once, at creation, and then holds the live query: read it back, and
  * write a new one, through the returned object's `query`.
+ *
+ * @inline
  */
-export type ConnectionQuery = DataTableQuery;
+export type ConnectionQuery = DataTableQuery & ConnectionSearchSettings;
+
+/**
+ * The query the helper holds: every field of `DataTableQuery`, its defaults applied, and `searchSettings` while
+ * `searchOptions` is given (every option's id with its value), absent otherwise.
+ */
+export type ConnectionHeldQuery = Required<DataTableQuery> &
+  ConnectionSearchSettings;
 
 /**
  * The request as the plain object of the JSON form (`form: "json"`) a DataTables 2.x or 3.x client builds, without its
@@ -138,6 +159,21 @@ interface ConnectionBaseOptions {
    * are synchronous recursion that ends in a stack overflow.
    */
   readonly onerror: (error: unknown) => void;
+  /**
+   * The search options the user chooses beside the search field (matching the words or the meaning, say), passed on
+   * in `table`: declare one only where your server supports it, so the table shows no control the server cannot
+   * answer. With it the query holds `searchSettings`, which `send` receives in `query`: add the value to the request
+   * yourself (`if (query.searchSettings?.mode === "meaning") request.set("mode", "meaning")`), as the helper writes
+   * nothing of it into the request. A server load does the same for `createConnectionRequest`'s request, adding only a
+   * value that is one of the option's choices: a first page loaded under a given value that is none of them answers
+   * another query, so the helper drops it and the mount loads the first page under the first choice. A change goes to the first page and keeps the order, as a new
+   * search does; "Reset table" restores the initial settings (every option at its first choice when the initial
+   * settings were refused), and `table.oncancel` with rows on screen restores those the rows were asked with.
+   * Options that break their type (not a list; an option without a text id, words, or two choices or more, each
+   * with a text value and words; an id or a value of one option given twice) are refused at mount through `onerror`,
+   * and the helper then holds no settings.
+   */
+  readonly searchOptions?: readonly DataTableSearchOption[];
 }
 
 /**
@@ -155,6 +191,8 @@ export interface ConnectionParamsOptions extends ConnectionBaseOptions {
   readonly send: (context: {
     readonly request: URLSearchParams;
     readonly signal: AbortSignal;
+    /** The query the request was built from, `searchSettings` included while `searchOptions` is given. */
+    readonly query: ConnectionHeldQuery;
   }) => Promise<unknown>;
   /**
    * The form of the request: the bracketed one when not given; the dotted one keeps list indexes in brackets and joins
@@ -172,6 +210,8 @@ export interface ConnectionJsonOptions extends ConnectionBaseOptions {
   readonly send: (context: {
     readonly request: ConnectionRequest;
     readonly signal: AbortSignal;
+    /** The query the request was built from, `searchSettings` included while `searchOptions` is given. */
+    readonly query: ConnectionHeldQuery;
   }) => Promise<unknown>;
   /** The JSON form. */
   readonly form: "json";
@@ -223,6 +263,17 @@ export interface Connection<Row> {
     > & {
       /** `pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is. */
       readonly pageInfo: DataTablePageInfo | undefined;
+      /** The declared search options; `undefined` without `searchOptions` or when they were refused. */
+      readonly searchOptions: readonly DataTableSearchOption[] | undefined;
+      /** The held search settings; `undefined` while the helper holds none. */
+      readonly searchSettings: Readonly<Record<string, string>> | undefined;
+      /**
+       * Takes the next search settings: read as a written query's are, then sent from the first row with the order
+       * and the search kept; equal settings send nothing, and while the helper holds none it does nothing.
+       */
+      readonly onsearchsettings: (
+        next: Readonly<Record<string, string>>,
+      ) => void;
     };
   /** The props of `Pagination` once an answer is mapped; `undefined` before the first answer. */
   readonly pager: PaginationQueryProps | undefined;
@@ -234,7 +285,7 @@ export interface Connection<Row> {
    * unchanged. Read it from the returned object, never destructured: it is a getter. The helper holds copies of the
    * sort and filters it is given, so a list or object changed later in place reaches nothing (CONN-57).
    */
-  get query(): Required<DataTableQuery>;
+  get query(): ConnectionHeldQuery;
   /**
    * Writes a whole query: a field left out takes its default, not its current value, so change one field with
    * `connection.query = { ...connection.query, offset: 20 }`. Reading `query` afterwards gives the query held, with its
@@ -263,5 +314,5 @@ export interface Connection<Row> {
    *
    * @param query The whole query to hold; a field left out takes its default.
    */
-  set query(query: DataTableQuery);
+  set query(query: ConnectionQuery);
 }
