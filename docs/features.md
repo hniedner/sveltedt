@@ -277,8 +277,9 @@ What it does not do yet is in [What SvelteDT does not do yet](not-yet.md). Svelt
   Chromium, Firefox and WebKit ([Connect a server](guides/connect-a-server.md)). The test site's ranked page
   (`/ranked.html`) answers its search from datatables-backend 1.6.0's recorded answers to a ranked list of row keys:
   best match first while unsorted, by name after a press on Name, best first again after the next press or a new
-  search text, by pointer and by keyboard, proved in Chromium, Firefox and WebKit
-  ([Ranked search results](guides/connect-a-server.md#ranked-search-results));
+  search text, by pointer and by keyboard; its "Match" select switches between search by meaning and by words, kept
+  through "Cancel" and returned by "Reset table", and is absent where the server has no search by meaning; proved in
+  Chromium, Firefox and WebKit ([Ranked search results](guides/connect-a-server.md#ranked-search-results));
 - the local data source, for rows the application holds: `createLocalSource`, exported as
   `@coding_doc/sveltedt/local`, gives `DataTable` and `Pagination` the connection helper's props and answers each
   sort, filter, search and page change at once, in the browser and for the server-rendered first page; its query

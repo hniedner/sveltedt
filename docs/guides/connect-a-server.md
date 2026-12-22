@@ -436,18 +436,40 @@ restores the sort of the query you created the helper with.
 A semantic search (pgvector, OpenSearch k-NN, a vector database) answers with rows in relevance order, best match
 first. From 1.6.0, datatables-backend's `fetch` takes that order as `ranked=`, a list of row keys, best first:
 it filters to the listed rows, and while the request has no order the rows come in the list's order; a column order
-from the client applies as always. Nothing changes on the wire, and the helper sends no order until the user sorts,
-so the table shows the best match first with nothing set:
+from the client applies as always. From 2.1.0 the server can run the search itself: on PostgreSQL with pgvector,
+`fetch` takes `query_vector=`, the vector of the search text from your own model, and answers with at most `top_k`
+rows (100 by default), nearest first while the request has no order. The recipe below holds for either. Nothing
+changes on the wire, and the helper sends no order until the user sorts, so the table shows the best match first
+with nothing set. A search option lets the user match by meaning or by words, shown only where the server has search
+by meaning:
 
 ```svelte
 <script lang="ts">
+  import { untrack } from "svelte";
   import { DataTable } from "@coding_doc/sveltedt";
-  import type { DataTableColumn } from "@coding_doc/sveltedt";
-  import { createConnection } from "@coding_doc/sveltedt/connection";
+  import type {
+    DataTableColumn,
+    DataTableSearchOption,
+  } from "@coding_doc/sveltedt";
+  import {
+    createConnection,
+    type ConnectionHeldQuery,
+  } from "@coding_doc/sveltedt/connection";
   import type { Passage } from "../../lib/passages.ts";
 
-  // Your own search mode, which `send` passes to your server
-  let mode = $state<"text" | "semantic">("semantic");
+  // What the page's load reports of your server: whether it has search by meaning, read once, at creation, as the
+  // helper reads its options
+  const props: { semantic: boolean } = $props();
+  const semantic = untrack(() => props.semantic);
+
+  const match: DataTableSearchOption = {
+    id: "mode",
+    label: "Match",
+    choices: [
+      { value: "words", label: "Words" },
+      { value: "meaning", label: "Meaning" },
+    ],
+  };
 
   const columns: DataTableColumn<Passage>[] = [
     {
@@ -459,14 +481,23 @@ so the table shows the best match first with nothing set:
     { id: "score", label: "Score", value: ({ row }) => row.score.toFixed(2) },
   ];
 
+  // Your server's parameter for the mode, added from the query the request was built from; kept in a module of its
+  // own, a server load adds it the same way to the request of `createConnectionRequest`
+  function addMode(request: URLSearchParams, query: ConnectionHeldQuery): void {
+    if (query.searchSettings?.mode === "meaning")
+      request.set("mode", "meaning");
+  }
+
   async function send({
     request,
     signal,
+    query,
   }: {
     request: URLSearchParams;
     signal: AbortSignal;
+    query: ConnectionHeldQuery;
   }): Promise<unknown> {
-    request.set("mode", mode);
+    addMode(request, query);
     const answer = await fetch(`/passages?${request}`, { signal });
     if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
     return answer.json();
@@ -478,7 +509,11 @@ so the table shows the best match first with nothing set:
       { data: "id", name: "id" },
       { data: "title", name: "title", id: "title" },
     ],
-    query: { limit: 10 },
+    query: {
+      limit: 10,
+      ...(semantic && { searchSettings: { mode: "meaning" } }),
+    },
+    ...(semantic && { searchOptions: [match] }),
     onerror: (error) => console.error(error),
   });
 
@@ -492,39 +527,34 @@ so the table shows the best match first with nothing set:
     };
   };
 
-  // A new search mode starts again at the first page, best first: a query equal to the current one sends nothing, so
-  // on that page with no order, the same query is sent again
-  const onmode = (next: "text" | "semantic"): void => {
-    mode = next;
-    if (connection.query.offset === 0 && connection.query.sort.length === 0)
-      connection.reload();
-    else connection.query = { ...connection.query, sort: [], offset: 0 };
+  // So does a new mode: its result is another list (settings equal to the current ones send nothing)
+  const onsearchsettings = (next: Readonly<Record<string, string>>): void => {
+    connection.query = {
+      ...connection.query,
+      searchSettings: next,
+      sort: [],
+      offset: 0,
+    };
   };
+
+  // The rows stand best first only by meaning, with a text, and with no order
+  const bestFirst = $derived(
+    connection.query.searchSettings?.mode === "meaning" &&
+      connection.query.search !== "" &&
+      connection.query.sort.length === 0,
+  );
 </script>
 
 <DataTable
   {...connection.table}
   {onsearch}
+  {onsearchsettings}
   searchOnEnter
   {columns}
   getRowId={({ row }) => row.id}
-  caption={connection.query.search && connection.query.sort.length === 0
-    ? "Passages, best match first"
-    : "Passages"}
+  caption={bestFirst ? "Passages, best match first" : "Passages"}
   regionLabel="Passages"
->
-  {#snippet actions()}
-    <label>
-      <input
-        type="checkbox"
-        checked={mode === "semantic"}
-        onchange={(event) =>
-          onmode(event.currentTarget.checked ? "semantic" : "text")}
-      />
-      Search by meaning
-    </label>
-  {/snippet}
-</DataTable>
+/>
 ```
 
 - **One request per search.** `searchOnEnter` sends the text when the user presses Enter, so an embedding is
@@ -533,30 +563,45 @@ so the table shows the best match first with nothing set:
 - **Unsorted is the best-first order.** With no sort in the query (the default; `sort: []` says the same), no header
   carries `aria-sort` and the rows stand in the server's order. Nothing in the table names that order, so say it
   where the user reads and hears the table's name, while it applies: in the caption, as above, which names it while
-  there is a search text and no sort (with no text your server passes no list), or in a `criteria` snippet.
+  the mode is by meaning, there is a search text and no sort (with no text your server passes no list).
 - **Sorting by a column, and back.** A press on a header sorts by that column alone, and the next presses step it
   through its directions; the press past its last direction leaves the table unsorted, and the rows return to best
   first. `sortable: ["asc"]` makes that one press each way. Shift and a press add a column to the order or step one
   on, so from an order of several columns a plain press on the lead column's header steps it alone. An application
   control can clear the order in one step with `connection.table.onsort([])`; "Reset table" clears the search and the
-  filters too.
-- **A new search text.** The helper's own `table.onsearch` keeps the order, as DataTables does. The `onsearch` above
-  writes the whole query at once (the order cleared, the first page) instead, so each new search starts best first.
-- **Your own search mode.** The wire has no name for a text or a semantic search, so the switch is yours: a control
-  in the `actions` snippet, before the search field, sets a value that `send` adds to the request. The new mode's
-  result is another list, so `onmode` starts again at the first page, best first: it writes that query, or, already
-  there, sends the same query again with `reload()`, which alone would keep the page the user was on.
+  filters too, and returns the mode to the starting one.
+- **A new search text, a new mode.** The helper's own `table.onsearch` and `table.onsearchsettings` keep the order,
+  as a search does in DataTables. The `onsearch` and `onsearchsettings` above write the whole query at once (the
+  order cleared, the first page) instead, so each new search or mode starts best first.
+- **The search mode, only where the server has it.** `searchOptions` puts a labelled "Match" select beside the search
+  field. Give it only when your server has search by meaning, as the page's load reports it: without the option the
+  table shows no select and the requests are those of a plain search. The helper holds the mode in its query, so
+  "Cancel" during a slow search by meaning returns the select to the mode of the rows on screen, and "Reset table" to
+  the starting one. The wire has no name for the mode, so `send` adds your own parameter; the helper writes nothing of
+  it into the request. Add a mode only when it is one of the option's choices: the helper reads a value it does not
+  know (from an old link or bookmark) as the first choice, and loads the first page under that choice.
 - **A score column.** The rows are passed on as the server gives them, so a field your server adds, such as a
   similarity score or a matched passage, is a column like any other.
 
-The test site's ranked page (`/ranked.html`) answers its search from datatables-backend 1.6.0's recorded answers to
-a ranked list of row keys, and its browser test, in Chromium, Firefox and WebKit, proves the first four points:
-the first request, sent with no order, shows the rows best first and no `aria-sort`; a press on Name, by pointer or
-by keyboard, shows them by name with `aria-sort` on Name; the next press shows them best first again; a new search
-text sends nothing until Enter, even well past the search delay; and that search clears the order. The page's
-transport answers only a request equal to a recorded one, so each of these also proves the request sent. The page
-names the order in a fixed caption, so the caption that follows the sort and the search, and the last two points,
-the search mode and the score column, are read, not run.
+The test site's ranked page (`/ranked.html`) answers its search by meaning from datatables-backend 1.6.0's recorded
+answers to a ranked list of row keys, and its search by words from a stand-in over the rows those answers hold. Its
+browser test, in Chromium, Firefox and WebKit, proves the points above but the score column:
+
+- the first request, sent with no order, shows the rows best first, with no `aria-sort`;
+- a press on Name, by pointer or by keyboard, shows them by name, with `aria-sort` on Name;
+- the next press shows them best first again;
+- a new search text sends nothing until Enter, even well past the search delay, and that search clears the order;
+- "Match" by words sends the words mode and back by meaning the ranked request, with the select keeping focus and the
+  caption naming the best-first order only by meaning;
+- a change of mode clears a sort by name, and its count is spoken;
+- text typed and not applied stays through a change of mode;
+- "Reset table" returns the mode to meaning;
+- "Cancel" during a slow change of mode returns the select to meaning, with the rows on screen;
+- with the page's load reporting no search by meaning (`?semantic=off`), there is no select, and the request is the
+  ranked one as before.
+
+The page's transport answers a search by meaning only when the request equals a recorded one, so each of these also
+proves the request sent. The score column is read, not run.
 
 ## Keeping the query in the address
 
