@@ -18,7 +18,7 @@ import { isQueryRefusal } from "./query.ts";
 // The examples: R, the map and the locale 'en' are the probe's
 const R = (n = 25): Row[] =>
   Array.from({ length: n }, (_, i) => ({ id: `r${i}` }));
-const errors = useConsoleErrors();
+const errors = useConsoleErrors({ faultsOnly: true });
 
 function mount(options: Options = {}, initial: Row[] = R(), deep = false) {
   const onerror = vi.fn<(error: unknown) => void>();
@@ -164,6 +164,8 @@ describe("LOCAL-34", () => {
         initial: R(),
         options: { query },
       });
+      // The server render has no onerror here, so a refused query goes to the console
+      expect(errors()).toEqual(answered ? [] : [expect.any(Error)]);
       const target = document.body.appendChild(document.createElement("div"));
       onTestFinished(() => target.remove());
       plant(target, body);

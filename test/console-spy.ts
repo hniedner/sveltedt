@@ -2,29 +2,42 @@ import { afterEach, beforeEach, expect, vi, type MockInstance } from "vitest";
 
 // A silent spy on console.error for each test of the calling file; returns what the test wrote, one entry per call:
 // its argument, or the list of its arguments when there are more, so a further argument (a thrown error, the rows)
-// cannot pass unseen. With `faultsOnly`, a file that causes faults on purpose without asserting each line still fails
-// on any other line: a test ends red unless everything written is a `SvelteDT: <code>` fault line of the table (RND-17)
+// cannot pass unseen. A line written after the test's last read fails the test, so nothing is written unnoticed (#1761).
+// With `faultsOnly`, for a file that causes faults on purpose without asserting each line, an unread
+// `SvelteDT: <code>` fault line of the table or the pager (RND-17) passes, and any other unread line still fails
 export function useConsoleErrors({
   faultsOnly = false,
 }: { faultsOnly?: boolean } = {}): () => unknown[] {
   let spy: MockInstance<Console["error"]>;
+  let read = 0;
   const written = (): unknown[] =>
     spy.mock.calls.map((call): unknown => (call.length === 1 ? call[0] : call));
   beforeEach(() => {
+    read = 0;
     spy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => {
     const lines = written();
     spy.mockRestore();
-    if (faultsOnly)
-      expect(
-        lines.filter(
-          (line) => !(typeof line === "string" && /^SvelteDT: \w+/.test(line)),
+    expect(
+      lines
+        .slice(read)
+        .filter(
+          (line) =>
+            !(
+              faultsOnly &&
+              typeof line === "string" &&
+              /^SvelteDT: \w+/.test(line)
+            ),
         ),
-        "console.error lines that are no fault line of the table",
-      ).toEqual([]);
+      "console.error lines the test never read",
+    ).toEqual([]);
   });
-  return written;
+  return () => {
+    const lines = written();
+    read = lines.length;
+    return lines;
+  };
 }
 
 // Runs `run` with esm-env's DEV false, as a production build has it: a test-side mock of the constant that the export

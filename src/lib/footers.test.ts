@@ -15,7 +15,7 @@ type Props = Record<string, unknown>;
 const mount = (props: Props = {}) => render(FooterTable, props);
 
 const FIXED = "This table cannot be shown.";
-const errors = useConsoleErrors();
+const errors = useConsoleErrors({ faultsOnly: true });
 
 // The footer cells, as texts, of the tables in `root`'s one tfoot; null while it holds none
 const footerCells = (root: ParentNode): string[] | null => {

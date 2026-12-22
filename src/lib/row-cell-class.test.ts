@@ -61,7 +61,7 @@ const cells = (label: string): string[][] => {
     .map((tr) => [...(tr.querySelectorAll("td")[index]?.classList ?? [])]);
 };
 
-const errors = useConsoleErrors();
+const errors = useConsoleErrors({ faultsOnly: true });
 
 // @spec("THEME-24")
 describe("THEME-24", () => {

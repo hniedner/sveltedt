@@ -122,7 +122,7 @@ type FaultCode = keyof typeof FAULT_TEXTS;
 const line = (code: FaultCode, place = ""): string =>
   `SvelteDT: ${code}: ${FAULT_TEXTS[code]}${place === "" ? "" : `: ${place}`}.`;
 // The texts passed to console.error since the test began
-const errors = useConsoleErrors();
+const errors = useConsoleErrors({ faultsOnly: true });
 
 const LOADING = "Loading data…";
 const EMPTY = "No data.";
