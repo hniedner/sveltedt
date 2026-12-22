@@ -1,5 +1,51 @@
 # @coding_doc/sveltedt
 
+## 1.1.0
+
+Search options, and a recipe for ranked search. A table can now let its users choose how the search matches, for
+example by the words or by their meaning: give `createConnection` (or `DataTable`) a list of `searchOptions`, and the
+table shows one labelled select per option beside its search field. Declare an option only where your server supports
+it, so the select appears only when there is something to choose. The connection helper keeps the choice in its query:
+"Reset table" restores the starting choice, "Cancel" during a slow search restores the choice of the rows on screen,
+and a saved query whose option or choice you later remove still loads, at the first choice. The helper hands the
+choice to your `send` and adds nothing to the request itself, so the DataTables wire protocol is unchanged; your
+`send` adds your server's own parameter.
+
+The server guide's "Ranked search results" recipe shows it end to end: rows a semantic search ranks best first, a
+"Match" select between meaning and words shown only where the server has search by meaning, the caption naming the
+best-first order only while it applies, and the datatables-backend calls that answer it (`ranked=` from 1.6.0,
+`query_vector=` from 2.1.0). The test site's ranked page proves each step in Chromium, Firefox and WebKit.
+
+### Upgrading from 1.0.0
+
+Nothing to change. Without `searchOptions` the table, the connection helper and the requests they send are as they
+were. TypeScript: `DataTableQuery` is unchanged; `ConnectionQuery` is now `DataTableQuery & ConnectionSearchSettings`
+and `connection.query` is typed `ConnectionHeldQuery`, which is still a `Required<DataTableQuery>`, so code that reads
+or writes the query compiles as before. The table and pager's bundle grows by about 0.66 kB gzipped (its size budget is now
+38 kB).
+
+### Minor Changes
+
+- b240b1f: `DataTable` shows search options beside its search field: with `searchOptions`, one labelled select per option, one
+  entry per choice, showing `searchSettings`; a choice calls `onsearchsettings` with the whole next record. Give an
+  option only where your server supports it, such as matching by meaning where the server has search by meaning: the
+  table shows no control for an option it is not given. A change of a setting is spoken by the live count as a search
+  is, and text typed in the search field but not applied yet stays. Options or settings that break their type, and
+  options without `onsearchsettings`, show the invalid-input alert (`searchOptionsInvalid`, `searchSettingsInvalid`,
+  `searchSettingsHandlerMissing`), with "Reset table" kept. The connection helper's `table` passes all three on.
+  Without `searchOptions` the table looks and behaves as before (a server render holds two more of Svelte's empty
+  block markers).
+- 71448c6: The connection helper takes search options: `createConnection({ searchOptions })`, each a `DataTableSearchOption`
+  with an `id`, a `label` and two choices or more, such as matching the words or the meaning. Declare an option only
+  where your server supports it. The query then holds `searchSettings`: every option at one of its choices, the first
+  for one given none, or given a value that is no choice of it, while an entry that names no option is dropped, so a
+  stored query outlives an option or a choice you remove later. A change goes to the first page with the order kept.
+  "Reset table" restores the initial settings, and "Cancel" restores the settings of the rows on screen. `send`
+  receives the request's `query` in its context: add the setting to your request there, as the helper writes nothing
+  new into it. `table` passes `searchOptions`, `searchSettings` and `onsearchsettings` on. Without `searchOptions`
+  nothing changes. `DataTableQuery` is unchanged; `ConnectionQuery` is now `DataTableQuery & ConnectionSearchSettings`,
+  and `connection.query` is typed `ConnectionHeldQuery`, which is still a `Required<DataTableQuery>`.
+
 ## 1.0.0
 
 The stable release. Every must of SvelteDT's product requirements is met and proved by tests that pass in CI in each

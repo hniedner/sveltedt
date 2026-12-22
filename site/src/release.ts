@@ -20,29 +20,41 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "1.0.0",
+  version: "1.1.0",
   features: [
     {
-      name: "A stable interface",
+      name: "Search options",
       sentence:
-        "1.0.0 is the stable release: from now on a breaking change (removing or renaming a prop, callback, snippet, message key, token or public class, among the others the contributing guide lists) comes only in a major release, and an application on 0.20.0 changes nothing; the list page shows the table as 0.20.0 did.",
+        'A table can let its users choose how the search matches: the ranked page offers Match, by meaning or by words, in a labelled select beside the search field; choosing Words shows no matching row for "greek letters", choosing Meaning shows the ranked rows again, Reset table returns to Meaning, and Cancel during a slow search keeps the choice of the rows on screen.',
       views: [
         {
-          label: "The list page",
-          href: "/",
-          shows: "Order 07",
+          label: "The ranked page with its Match select",
+          href: "/ranked.html",
+          shows: "Match",
         },
       ],
     },
     {
-      name: "Tokens set by a hook class",
+      name: "Only where the server supports it",
       sentence:
-        "The styling guide now says which tokens a row class or a cell class reaches, beside how Tailwind finds a hook class's name, cascade layers and the properties the table sets inline; on the host page the first row's class sets its surface, text and cell padding tokens, and the second row's Name cell's class sets its padding, which that cell alone takes (the surface and text tokens it also sets change nothing on a cell).",
+        "The select appears only when the application declares the option, which it does only where its server has search by meaning; on the ranked page reporting no search by meaning there is no select, and the table sends the requests it sent before.",
       views: [
         {
-          label: "The host page with token hook classes",
-          href: "/host-none-app.html?token",
-          shows: "Item 1",
+          label: "The ranked page without search by meaning",
+          href: "/ranked.html?semantic=off",
+          shows: "Epsilon",
+        },
+      ],
+    },
+    {
+      name: "A recipe for ranked search",
+      sentence:
+        "The server guide's Ranked search results section shows rows a semantic search ranks best first, the Match select, a caption that names the best-first order only while it applies, and the datatables-backend calls that answer it; the ranked page proves each step.",
+      views: [
+        {
+          label: "The ranked page, best match first",
+          href: "/ranked.html",
+          shows: "Match",
         },
       ],
     },
