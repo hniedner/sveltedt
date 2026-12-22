@@ -653,6 +653,118 @@ describe("LOCAL-39", () => {
   );
 });
 
+// Rows that arrive later (#1757): the list is empty while they are on their way, so no offset can be placed yet
+describe("a starting offset on a list that is still empty", () => {
+  const start = { offset: 40, limit: 10 };
+  const arrive = async (probe: ProbeHandoff, count: number) => {
+    probe.setRows(R(count));
+    await tick();
+  };
+  const offsets = (probe: ProbeHandoff) => [
+    probe.source().query.offset,
+    probe.source().pager?.offset,
+    probe.source().table.pageInfo?.offset,
+  ];
+
+  it("keeps the offset over empty lists, never giving the query another, and starts the page there", async () => {
+    const seen: number[] = [];
+    const { probe, onerror } = mount(
+      { query: start, watch: (query) => seen.push(query.offset) },
+      R(0),
+    );
+    await tick();
+    expect(offsets(probe)).toEqual([40, 40, 40]);
+    expect(line()).toBe("Showing 0 to 0 of 0 rows");
+    expect(probe.source().table.status).toBe("ready");
+    // Another empty list is still no rows to place the offset in
+    await arrive(probe, 0);
+    expect(offsets(probe)).toEqual([40, 40, 40]);
+    await arrive(probe, 100);
+    expect(offsets(probe)).toEqual([40, 40, 40]);
+    expect(ids()).toEqual(range(40, 49));
+    expect(line()).toBe("Showing 41 to 50 of 100 rows");
+    // What a page mirroring the query into its address was given
+    expect(seen).toEqual([40]);
+    expect(onerror).not.toHaveBeenCalled();
+  });
+
+  it("starts at the first page when the first rows end before the offset", async () => {
+    const { probe } = mount({ query: start }, R(0));
+    await arrive(probe, 30);
+    expect(offsets(probe)).toEqual([0, 0, 0]);
+    expect(ids()).toEqual(range(0, 9));
+    expect(line()).toBe("Showing 1 to 10 of 30 rows");
+  });
+
+  it("keeps the offset when the query held is written back while the list is empty", async () => {
+    const { probe } = mount({ query: start }, R(0));
+    probe.source().query = { ...start };
+    await tick();
+    await arrive(probe, 100);
+    expect(offsets(probe)).toEqual([40, 40, 40]);
+    expect(ids()).toEqual(range(40, 49));
+  });
+
+  // Every change keeps all 100 rows, so an old offset that came back would show
+  const changes: [string, (p: ProbeHandoff) => unknown, number][] = [
+    ["a search", () => search("r"), 0],
+    ["a sort", () => sortBy("Id"), 0],
+    ["a filter", () => filterId("r"), 0],
+    ["a reset", (p) => p.source().table.onreset(), 0],
+    ["a written query", (p) => (p.source().query = { limit: 10 }), 0],
+    ["the pager's Previous", () => click("Previous page"), 0],
+    ["a page size", () => size(25), 25],
+  ];
+  it.each(changes)(
+    "gives way to %s made while the list is empty",
+    async (_change, act, offset) => {
+      const { probe } = mount({ query: start }, R(0));
+      // The precondition: the starting offset is still held when the change is made
+      expect(probe.source().query.offset).toBe(40);
+      await act(probe);
+      await tick();
+      expect(offsets(probe)).toEqual([offset, offset, offset]);
+      await arrive(probe, 100);
+      expect(offsets(probe)).toEqual([offset, offset, offset]);
+    },
+  );
+
+  it("holds an offset written while the list is empty, as an effect that restores a saved query does, and places it", async () => {
+    const { probe } = mount({ query: { limit: 10 } }, R(0));
+    probe.source().query = start;
+    expect(offsets(probe)).toEqual([40, 40, 40]);
+    await arrive(probe, 100);
+    expect(offsets(probe)).toEqual([40, 40, 40]);
+    expect(ids()).toEqual(range(40, 49));
+  });
+
+  it("does not wait when there are rows and the initial search matches none", async () => {
+    const { probe } = mount({ query: { ...start, search: "none" } }, R(100));
+    await tick();
+    expect(offsets(probe)).toEqual([0, 0, 0]);
+  });
+
+  it("is placed once: a later empty list and a refill start at the first page", async () => {
+    const { probe } = mount({ query: start }, R(0));
+    await arrive(probe, 100);
+    expect(offsets(probe)).toEqual([40, 40, 40]);
+    await arrive(probe, 0);
+    expect(offsets(probe)).toEqual([0, 0, 0]);
+    await arrive(probe, 100);
+    expect(offsets(probe)).toEqual([0, 0, 0]);
+    expect(ids()).toEqual(range(0, 9));
+  });
+
+  it("does not return to rows present at creation that empty and fill again", async () => {
+    const { probe } = mount({ query: start }, R(100));
+    await arrive(probe, 0);
+    expect(offsets(probe)).toEqual([0, 0, 0]);
+    await arrive(probe, 100);
+    expect(offsets(probe)).toEqual([0, 0, 0]);
+    expect(ids()).toEqual(range(0, 9));
+  });
+});
+
 // @spec("LOCAL-40")
 describe("LOCAL-40", () => {
   const unsortable = (): Row[] =>

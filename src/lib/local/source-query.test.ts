@@ -10,6 +10,7 @@ import type {
 import { useConsoleErrors } from "../../../test/console-spy.ts";
 import { plant, serverBody } from "../../../test/server-html.ts";
 import { wanted } from "../../../test/wanted.svelte.ts";
+import type { LocalSource } from "./index.ts";
 import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
 
 // The tests of the local source's query, read and written (LOCAL-52 to LOCAL-56), and the two
@@ -477,6 +478,37 @@ describe("LOCAL-56", () => {
     expect(follow).toHaveBeenCalledTimes(2);
     expect(probe.source().query).toEqual(full({ limit: 10, search: "r1" }));
   });
+  // Its own state read in the effect, then the intent; a page turned later stays turned (#1755)
+  const intents: [string, (source: LocalSource<Row>) => void][] = [
+    ["table.onsearch", (source) => source.table.onsearch(wanted.search)],
+    ["table.onsort", (source) => source.table.onsort([idDesc])],
+    ["table.onfilters", (source) => source.table.onfilters({})],
+    ["table.onreset", (source) => source.table.onreset()],
+  ];
+  it.each(intents)(
+    "does not run an effect that calls %s again on a page turned or on new rows",
+    async (_name, call) => {
+      wanted.search = "";
+      const inEffect = vi.fn((source: LocalSource<Row>) => {
+        void wanted.search;
+        call(source);
+      });
+      const { probe } = mount({ inEffect });
+      await tick();
+      expect(inEffect).toHaveBeenCalledTimes(1);
+      probe.source().pager?.onpage(10);
+      await tick();
+      expect(probe.source().query.offset).toBe(10);
+      probe.setRows(R(30));
+      await tick();
+      expect(probe.source().query.offset).toBe(10);
+      expect(inEffect).toHaveBeenCalledTimes(1);
+      wanted.search = "r";
+      await tick();
+      expect(inEffect).toHaveBeenCalledTimes(2);
+      expect(probe.source().query.offset).toBe(0);
+    },
+  );
 });
 
 // @spec("LOCAL-35")

@@ -88,7 +88,8 @@ export interface LocalSource<Row> {
    * `source.query = { ...source.query, offset: 20 }`. It is answered at once: the rows, the pager and `status`
    * `'ready'`, also when it replaces a query that failed. The offset is taken as given, unless it is at or past the
    * total: then the page starts at the first page, as at creation (the connection helper keeps it as given: only its
-   * server knows the total). A query equal in value to the one held does nothing, also while it is failed, unless it
+   * server knows the total). Until `rows` first gives a list with a row in it, the offset is held as given, and those
+   * first rows place it. A query equal in value to the one held does nothing, also while it is failed, unless it
    * breaks its type. A query the rows cannot answer (one that breaks its type, a column id the map lacks, a value no
    * sort orders) calls `onerror` once with an `Error` that names the field or the column, and changes nothing. In the
    * component's script it is answered at once, as creation is, also during a server render. A write never makes an
@@ -203,6 +204,16 @@ export function createLocalSource<Row = unknown>(
   let seen = untrack(() => got);
   let rows = "list" in seen ? seen.list : undefined;
   let run = untrack(() => open(seen));
+  // Whether a list with a row in it was read yet. Until then the total says nothing about where a page starts, so an
+  // initial or written offset is held as given, and the first rows place it (#1757)
+  let loaded = !!rows?.length;
+  const starting = (): Place => (loaded ? atStart : asAsked);
+  // The place of a new list: a start until one with rows was read
+  function placeNew(): Place {
+    if (loaded) return atLast;
+    loaded = !!rows?.length;
+    return starting();
+  }
   // A query that is no object is held as the empty one, whose missing limit the first answer refuses (LOCAL-37)
   const first = hold(isObject(query) ? query : ({} as DataTableQuery));
   let held = $state.raw(first);
@@ -225,13 +236,17 @@ export function createLocalSource<Row = unknown>(
   ): void {
     try {
       let asked = ask();
-      let answer = run(asked);
-      const offset = place(asked.offset, answer.total, asked.limit);
-      // Made false never moves the offset (LOCAL-39's tests kill it); made true copies a query whose offset stays, so
-      // `query` would be a new object and an effect reading it would run again (LOCAL-52's new-list row kills it)
-      if (offset !== asked.offset) answer = run((asked = { ...asked, offset }));
-      if (keep && answered(asked)) return;
-      [held, page] = [asked, answer];
+      // Untracked, so an intent called in an effect makes it depend on the intent's argument alone (LOCAL-56, #1755)
+      untrack(() => {
+        let answer = run(asked);
+        const offset = place(asked.offset, answer.total, asked.limit);
+        // Made false never moves the offset (LOCAL-39's tests kill it); made true copies a query whose offset stays, so
+        // `query` would be a new object and an effect reading it would run again (LOCAL-52's new-list row kills it)
+        if (offset !== asked.offset)
+          answer = run((asked = { ...asked, offset }));
+        if (keep && answered(asked)) return;
+        [held, page] = [asked, answer];
+      });
     } catch (failure) {
       fail();
       report(failure);
@@ -241,11 +256,15 @@ export function createLocalSource<Row = unknown>(
     page = undefined;
   };
   // Stryker disable next-line BooleanLiteral: `true` is equivalent, at creation no page is held, so `answered` is false
-  untrack(() => settle(() => held, atStart, failed, false));
+  untrack(() => settle(() => held, starting(), failed, false));
   // An intent's failure changes nothing
   const apply = (intent: QueryIntent): void =>
     settle(
-      () => nextQuery(held, intent),
+      () =>
+        nextQuery(
+          untrack(() => held),
+          intent,
+        ),
       asAsked,
       () => {},
       true,
@@ -276,7 +295,7 @@ export function createLocalSource<Row = unknown>(
     if ("list" in next && next.list === rows) return;
     rows = "list" in next ? next.list : undefined;
     run = open(next);
-    settle(() => held, atLast, failed, false);
+    settle(() => held, placeNew(), failed, false);
   }
   // Its first run, at once, finds creation's read, unless an `onerror` at creation changed what `rows` reads
   $effect.pre(() => {
@@ -340,7 +359,7 @@ export function createLocalSource<Row = unknown>(
         if (unchanged(written)) return;
         settle(
           () => (isObject(written) ? hold(written) : (written as HeldQuery)),
-          atStart,
+          starting(),
           () => {},
           true,
         );
