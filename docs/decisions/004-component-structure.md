@@ -160,8 +160,8 @@ decision (see Region order).
     attribute (`docs/PRD.md:1429`, `docs/PRD.md:1614-1615`); that this runs in an effect is INFERRED.
 - **2026-12-18:** PRD-B2's later items live outside `TableView`, each in a class of its own built per table: the column
   drag in `ColumnDrag`, the sticky header's measures in `StickyHeader` and `StickyCells`, the rows drawn so far in
-  `DrawnRows`, the live count in `LiveCount` and a dialog's open state in `Popover`; the last column-move announcement
-  (`moved`) and a resize under way (`resizing`) are `$state` of `DataTable.svelte` itself.
+  `DrawnRows`, the live count in `LiveCount` and a dialog's open state in `Popover`. Since 2026-12-22 the last
+  column-move announcement is in `MoveWords` and a resize under way in `ColumnResize` (#1765).
 - **Reopens when:** a third level of nesting needs `TableView`.
 
 ## Region order and what an adopter can change

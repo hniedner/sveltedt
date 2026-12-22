@@ -515,7 +515,7 @@ export default [
   },
   // The places over a length limit when it came, each held at its length of that day, so none grows. Lower the number
   // when a place shrinks; an entry goes with its issue, and none is added.
-  { files: ["src/lib/DataTable.svelte"], rules: maxLines(957) }, // #1780
+  { files: ["src/lib/DataTable.svelte"], rules: maxLines(891) }, // #1780
   { files: ["src/lib/local/query.ts"], rules: maxLines(720) }, // #1781
   {
     files: ["src/lib/connection/connection.svelte.ts"],
