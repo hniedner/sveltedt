@@ -26,7 +26,8 @@ const shared = {
   "no-implied-eval": "error",
   "no-new-func": "error",
 };
-// The library's length limits (the owner, 2026-12-22), blank lines and comments not counted: a file, and a function
+// The library's length limits (the owner, 2026-12-22), blank lines and script comments not
+// counted (a component's markup and style comments are): a file, and a function
 const maxLines = (max) => ({
   "max-lines": ["error", { max, skipBlankLines: true, skipComments: true }],
 });
@@ -512,8 +513,8 @@ export default [
       ...maxLinesPerFunction(100),
     },
   },
-  // The places over a length limit when it came, each held at its length of that day, so it can only shrink. An entry
-  // goes with its issue; none is added.
+  // The places over a length limit when it came, each held at its length of that day, so none grows. Lower the number
+  // when a place shrinks; an entry goes with its issue, and none is added.
   { files: ["src/lib/DataTable.svelte"], rules: maxLines(957) }, // #1780
   { files: ["src/lib/local/query.ts"], rules: maxLines(720) }, // #1781
   { files: ["src/lib/validate.ts"], rules: maxLines(537) }, // #1782
