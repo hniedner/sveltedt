@@ -314,6 +314,27 @@ describe("FILT-30", () => {
     // The entry-level check of the same code: a filter naming no column
     ["filterStateInvalid", { filters: { zzz: { kind: "text", text: "x" } } }],
     ["searchInvalid", { onsearch: vi.fn(), search: bad(5) }],
+    [
+      "searchOptionsInvalid",
+      { onsearch: vi.fn(), searchOptions: bad("x"), onsearchsettings: vi.fn() },
+    ],
+    ["searchSettingsInvalid", { onsearch: vi.fn(), searchSettings: bad(5) }],
+    [
+      "searchSettingsHandlerMissing",
+      {
+        onsearch: vi.fn(),
+        searchOptions: [
+          {
+            id: "mode",
+            label: "Match",
+            choices: [
+              { value: "a", label: "A" },
+              { value: "b", label: "B" },
+            ],
+          },
+        ],
+      },
+    ],
     ["searchDelayInvalid", { onsearch: vi.fn(), searchDelay: -1 }],
     ["maxLengthInvalid", { onsearch: vi.fn(), maxLength: 0 }],
     [

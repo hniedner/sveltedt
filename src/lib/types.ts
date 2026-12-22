@@ -501,6 +501,29 @@ export interface DataTableProps<Row> {
   /** A text filter's field and the search field emit only on Enter, not after a pause; default false. */
   searchOnEnter?: boolean;
   /**
+   * The search options the user chooses beside the search field, such as matching the words or the meaning: one
+   * labelled select per option, after the search field, with one entry per choice; null, absent or an empty list: none.
+   * Give an option only where the server supports it, so the table shows no control the server cannot answer (the
+   * connection helper's `searchOptions` passes them on). Options that are not a list, an option id given twice, a
+   * choice value given twice within one option, fewer than two choices or a blank label show the invalid-input alert, and so does a list with an
+   * option while `onsearchsettings` is not given. They show where the search field does.
+   */
+  searchOptions?: readonly DataTableSearchOption[] | null | undefined;
+  /**
+   * The applied search settings, by option id: each select shows its option's entry, or the option's first choice for
+   * none or a value that is no choice of it; an entry that names no option is ignored. Null or absent: every option at
+   * its first choice. Not a record of texts: the invalid-input alert.
+   */
+  searchSettings?: Readonly<Record<string, string>> | null | undefined;
+  /**
+   * Called with the whole next settings record, every option's id with its value, when the user chooses in a select;
+   * the select shows `searchSettings` again until it changes, so a change the application ignores shows nothing it did
+   * not apply. The record is built on the `searchSettings` given at the choice: set `searchSettings` to it at once, as
+   * the connection helper does, or a choice in a second select before that builds on the record without the first.
+   * Text typed in the search field and not applied yet stays as it is.
+   */
+  onsearchsettings?: (next: Readonly<Record<string, string>>) => void;
+  /**
    * The longest text a filter field or the search field accepts, in code points; a whole number, 1 or more; default
    * 255.
    */

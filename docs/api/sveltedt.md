@@ -944,6 +944,26 @@ Called with the search text; the search field shows while this is given and the 
 
 `void`
 
+##### onsearchsettings?
+
+> `optional` **onsearchsettings?**: (`next`) => `void`
+
+Called with the whole next settings record, every option's id with its value, when the user chooses in a select;
+the select shows `searchSettings` again until it changes, so a change the application ignores shows nothing it did
+not apply. The record is built on the `searchSettings` given at the choice: set `searchSettings` to it at once, as
+the connection helper does, or a choice in a second select before that builds on the record without the first.
+Text typed in the search field and not applied yet stays as it is.
+
+###### Parameters
+
+###### next
+
+`Readonly`\<`Record`\<`string`, `string`\>\>
+
+###### Returns
+
+`void`
+
 ##### onselectpage?
 
 > `optional` **onselectpage?**: (`selected`) => `void`
@@ -1073,6 +1093,25 @@ Milliseconds of typing pause before a filter field or the search field emits; a 
 > `optional` **searchOnEnter?**: `boolean`
 
 A text filter's field and the search field emit only on Enter, not after a pause; default false.
+
+##### searchOptions?
+
+> `optional` **searchOptions?**: readonly [`DataTableSearchOption`](#datatablesearchoption)[] \| `null`
+
+The search options the user chooses beside the search field, such as matching the words or the meaning: one
+labelled select per option, after the search field, with one entry per choice; null, absent or an empty list: none.
+Give an option only where the server supports it, so the table shows no control the server cannot answer (the
+connection helper's `searchOptions` passes them on). Options that are not a list, an option id given twice, a
+choice value given twice within one option, fewer than two choices or a blank label show the invalid-input alert, and so does a list with an
+option while `onsearchsettings` is not given. They show where the search field does.
+
+##### searchSettings?
+
+> `optional` **searchSettings?**: `Readonly`\<`Record`\<`string`, `string`\>\> \| `null`
+
+The applied search settings, by option id: each select shows its option's entry, or the option's first choice for
+none or a value that is no choice of it; an entry that names no option is ignored. Null or absent: every option at
+its first choice. Not a record of texts: the invalid-input alert.
 
 ##### selection?
 

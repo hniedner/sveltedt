@@ -71,6 +71,8 @@ package/dist/picks.svelte.d.ts
 package/dist/picks.svelte.js
 package/dist/row-parts.d.ts
 package/dist/row-parts.js
+package/dist/search-settings.d.ts
+package/dist/search-settings.js
 package/dist/search.svelte.d.ts
 package/dist/search.svelte.js
 package/dist/sort.d.ts
