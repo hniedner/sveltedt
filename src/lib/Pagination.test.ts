@@ -378,6 +378,14 @@ describe("PAGE-45 in a shadow root, in the simulated DOM", () => {
     expect(root.activeElement).toBe(named("Page 15"));
   });
 
+  it("Previous page focused, the next props end the total at 150: it keeps focus, as it is still there", async () => {
+    const { root, named, rerender } = mountInShadow();
+    named("Previous page").focus();
+    await rerender({ offset: 190, total: 150 });
+    expect(named("Page 15").isConnected).toBe(true);
+    expect(root.activeElement).toBe(named("Previous page"));
+  });
+
   it("a button beside the pager focused, the next props end the total at 150: it keeps focus", async () => {
     const { root, beside, rerender, named } = mountInShadow();
     beside.focus();
