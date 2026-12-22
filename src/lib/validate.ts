@@ -8,7 +8,7 @@ import {
   isSortEntry,
   rowKey,
 } from "./checks.js";
-import { optionsRefusal, readSettings } from "./connection/settings.js";
+import { isOptions, isSettings } from "./search-settings.js";
 import { faultLine, type TableFault } from "./faults.js";
 import { pageInfoValid } from "./pager.js";
 import { filterOf, offered } from "./filters.js";
@@ -601,13 +601,12 @@ function searchFault(input: FilterInput): TableFault | null {
     ["searchInvalid", () => search != null && typeof search !== "string"],
     [
       "searchOptionsInvalid",
-      () =>
-        searchOptions != null && optionsRefusal(searchOptions) !== undefined,
+      () => searchOptions != null && !isOptions(searchOptions),
     ],
     [
       "searchSettingsInvalid",
       // Null and undefined read as no settings
-      () => readSettings([], searchSettings) instanceof Error,
+      () => !isSettings(searchSettings),
     ],
     [
       "searchSettingsHandlerMissing",
