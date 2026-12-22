@@ -72,7 +72,8 @@ The value to sort by, in place of `value`; filters and the search still read `va
 > `readonly` `optional` **type?**: `"string"` \| `"number"` \| `"date"`
 
 How a sort reads the value; default each value's own kind. `'number'` reads decimal text as a number (other text
-is empty), `'date'` reads ISO 8601 text (other text, and a date outside the calendar, is empty), `'string'`
+is empty), `'date'` reads ISO 8601 text (other text, and a date outside the calendar, is empty; a date alone is
+read as UTC and a date with a time but no zone as local time, so give a zone when a list mixes them), `'string'`
 compares the text of a string, number, bigint or boolean.
 
 ##### value?

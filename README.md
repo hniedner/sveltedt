@@ -39,12 +39,20 @@ The same table styled five ways, each page with its stylesheet: [plain CSS](http
   no serious or critical axe violation in the states the tests open.
 - No inline script or style of its own: the test site serves every page under
   `default-src 'self'; script-src 'self'; style-src 'self'`.
+- Row selection that can span pages, expandable detail rows, and columns the user can hide, reorder and resize.
+- A sticky header, sticky columns at the start, and a footer row.
+- Search options beside the search field, for example to match by words or by meaning, where your server supports it.
 - One stylesheet, `--sdt-*` tokens and public classes; column, row and cell classes and column alignment.
 - Every fixed word replaceable through `messages`, with an English default ([the default words](src/lib/messages.ts)).
 
 It needs Svelte 5.59.2 or a later Svelte 5, and supports Chrome and Edge 114 or later, Firefox 128 or later and
 Safari 17 or later. [What SvelteDT does](docs/features.md) lists each feature with what proves it and its limits, and
 [what it does not do yet](docs/not-yet.md) lists what is missing and why.
+
+**When to choose something else.** SvelteDT has no virtual scrolling (it shows pages, of up to 1,000 rows in its tests),
+no cell editing, no export, no row grouping and no multi-row headers. It is a finished component with its own markup and
+stylesheet: a headless table library gives you the state logic and leaves the markup, the styling and the accessibility
+to you; choose one when you need to build those yourself.
 
 ## Servers
 
@@ -55,14 +63,14 @@ against that server; for `ssp.class.php`, laravel-datatables, django-rest-framew
 spring-data-jpa-datatables, it checks the helper against an exchange recorded from the real server.
 ajax-datatables-rails, which reads the bracketed form, is expected to work but is not tested, and no test is planned.
 
-| Server                                                          | Language and framework                              | `form`                              | Status                 |
-| --------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------- | ---------------------- |
-| [datatables-backend][dtb]                                       | Python: FastAPI or any framework; SQL or OpenSearch | any of the three                    | Tested, before its 1.0 |
-| [`ssp.class.php`][ssp] of DataTables' examples                  | PHP                                                 | `bracketed` (default)               | Tested (recorded)      |
-| [laravel-datatables][yajra] (`yajra/laravel-datatables-oracle`) | PHP: Laravel                                        | `bracketed` (default)               | Tested (recorded)      |
-| [django-rest-framework-datatables][drf]                         | Python: Django REST framework                       | `bracketed` (default)               | Tested (recorded)      |
-| [spring-data-jpa-datatables][spring]                            | Java: Spring                                        | `dotted`, or `json` for a JSON body | Tested (recorded)      |
-| [ajax-datatables-rails][rails]                                  | Ruby: Rails                                         | `bracketed` (default)               | No test planned        |
+| Server                                                          | Language and framework                              | `form`                              | Status            |
+| --------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------- | ----------------- |
+| [datatables-backend][dtb]                                       | Python: FastAPI or any framework; SQL or OpenSearch | any of the three                    | Tested            |
+| [`ssp.class.php`][ssp] of DataTables' examples                  | PHP                                                 | `bracketed` (default)               | Tested (recorded) |
+| [laravel-datatables][yajra] (`yajra/laravel-datatables-oracle`) | PHP: Laravel                                        | `bracketed` (default)               | Tested (recorded) |
+| [django-rest-framework-datatables][drf]                         | Python: Django REST framework                       | `bracketed` (default)               | Tested (recorded) |
+| [spring-data-jpa-datatables][spring]                            | Java: Spring                                        | `dotted`, or `json` for a JSON body | Tested (recorded) |
+| [ajax-datatables-rails][rails]                                  | Ruby: Rails                                         | `bracketed` (default)               | No test planned   |
 
 datatables-backend is on PyPI as `datatables-backend`. Its tests read the requests the helper sends, and the
 helper's tests read its answers. The guide [Connect a server](docs/guides/connect-a-server.md) shows the helper and a
@@ -78,11 +86,18 @@ route.
 ## Install
 
 The package is `@coding_doc/sveltedt` on npm (npm refused the bare name `sveltedt` as too similar to an existing
-package). Add it to a SvelteKit app; SvelteKit bundles development dependencies into the app's server build:
+package). Add it with your package manager; a development dependency is enough for a SvelteKit app, which bundles those
+into its server build:
 
 ```sh
 pnpm add -D @coding_doc/sveltedt
+npm install -D @coding_doc/sveltedt
+yarn add -D @coding_doc/sveltedt
 ```
+
+You need Svelte 5.59.2 or a later Svelte 5. SvelteKit is what the tests use, with server rendering; Svelte with Vite
+alone works too, as the test site does. Tailwind is optional. The types come with the package: `DataTableColumn<Row>`
+takes your row's type.
 
 ## Quick start
 
@@ -130,7 +145,142 @@ and import that file in the root layout, `src/routes/+layout.svelte`:
 {@render children()}
 ```
 
-A first table, `src/routes/+page.svelte`, with a sortable column, a rows-per-page select above it and a pager:
+### Rows your page holds
+
+`createLocalSource` sorts, searches and pages the rows for you. `src/routes/local/+page.svelte`:
+
+<!-- quick start: consumer/src/routes/local/+page.svelte -->
+
+```svelte
+<script lang="ts">
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
+  import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import { orders } from "../../lib/orders.ts";
+  import type { Order } from "../../lib/orders.ts";
+
+  const columns: DataTableColumn<Order>[] = [
+    {
+      id: "name",
+      label: "Order",
+      value: ({ row }) => row.name,
+      sortable: ["asc", "desc"],
+    },
+  ];
+
+  // The rows the application holds, sorted, filtered, searched and paged in the browser, and on the server for the
+  // first page. `rows` is read again when what it reads changes; here the list is fixed.
+  const source = createLocalSource<Order>({
+    rows: () => orders,
+    columns: { name: {} },
+    // The search matches each column's text as its `value` gives it for the cell
+    tableColumns: columns,
+    locale: "en",
+    query: { limit: 5 },
+  });
+</script>
+
+<DataTable
+  {...source.table}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Orders"
+  regionLabel="Orders"
+/>
+{#if source.pager}
+  <Pagination {...source.pager} label="Orders pages" />
+{/if}
+```
+
+Its rows, `src/lib/orders.ts`:
+
+<!-- quick start: consumer/src/lib/orders.ts -->
+
+```ts
+// 20 example orders, in no particular order. Your rows come from your own data; each needs a unique, stable id.
+export interface Order {
+  id: string;
+  name: string;
+}
+
+const NUMBERS = "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08";
+
+export const orders: readonly Order[] = NUMBERS.split(" ").map((number) => ({
+  id: `o${number}`,
+  name: `Order ${number}`,
+}));
+```
+
+The guide [Rows the application holds](docs/guides/local-rows.md) goes on from here.
+
+### Rows from a server
+
+`createConnection` sends DataTables' server-side requests and shows the answers. You write `send`, which carries one
+request to your route. `src/routes/connection/+page.svelte`:
+
+<!-- quick start: consumer/src/routes/connection/+page.svelte -->
+
+```svelte
+<script lang="ts">
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
+  import { createConnection } from "@coding_doc/sveltedt/connection";
+  import type { Order } from "../../lib/orders.ts";
+
+  const columns: DataTableColumn<Order>[] = [
+    {
+      id: "name",
+      label: "Order",
+      value: ({ row }) => row.name,
+      filter: { kind: "text" },
+    },
+  ];
+
+  // The transport: the request goes to the route beside this page; a non-2xx answer or a body that is not JSON
+  // rejects, and the table then shows its failed state.
+  async function send({
+    request,
+    signal,
+  }: {
+    request: URLSearchParams;
+    signal: AbortSignal;
+  }): Promise<unknown> {
+    const answer = await fetch(`/connection/orders?${request}`, { signal });
+    if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
+    return answer.json();
+  }
+
+  // Entry i of this list is the server's column i; `id` names the table column it serves.
+  const connection = createConnection<Order>({
+    send,
+    columns: [
+      { data: "id", name: "id" },
+      { data: "name", name: "name", id: "name" },
+    ],
+    query: { limit: 5 },
+    onerror: (error) => console.error(error),
+  });
+</script>
+
+<DataTable
+  {...connection.table}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Orders"
+  regionLabel="Orders"
+/>
+{#if connection.pager}
+  <Pagination {...connection.pager} label="Orders pages" />
+{/if}
+```
+
+The route that answers it, and the servers already tested, are in [Connect a server](docs/guides/connect-a-server.md).
+
+### Your own state
+
+Without a helper the table keeps no copy of the data: it shows the rows, the sort and the page it is given, and reports
+what the user asks for through `onsort`, `onpage` and `onsize`; the page answers. `src/routes/+page.svelte`, with a
+sortable column, a rows-per-page select above the table and a pager:
 
 <!-- quick start: consumer/src/routes/+page.svelte -->
 
@@ -205,28 +355,7 @@ A first table, `src/routes/+page.svelte`, with a sortable column, a rows-per-pag
 />
 ```
 
-Its rows, `src/lib/orders.ts`:
-
-<!-- quick start: consumer/src/lib/orders.ts -->
-
-```ts
-// 20 example orders, in no particular order. Your rows come from your own data; each needs a unique, stable id.
-export interface Order {
-  id: string;
-  name: string;
-}
-
-const NUMBERS = "07 03 15 01 20 11 05 18 09 13 02 17 06 14 10 19 04 12 16 08";
-
-export const orders: readonly Order[] = NUMBERS.split(" ").map((number) => ({
-  id: `o${number}`,
-  name: `Order ${number}`,
-}));
-```
-
-The table keeps no copy of the data: it shows the rows, the sort and the page it is given, and reports what the user
-asks for through `onsort`, `onpage` and `onsize`; the page answers. To let a server or the local data source answer
-instead, follow the guides below.
+### The table's names
 
 `caption` names the table, and `regionLabel` names the scrolling region around it. Give `regionLabel` the caption's
 text, as the examples above do, unless the page has a reason to name the region differently, and leave out the words
@@ -277,8 +406,8 @@ away, which close it. Where focus goes, what lies in view and how the table look
 ## Status
 
 [The release notes](https://github.com/hniedner/sveltedt/releases) are the changelog: each opens with what changed
-for adopters, its upgrade impact and the vulnerabilities it fixes. Below 1.0 a minor release may break; one that does
-says so in its upgrade impact. [The milestones](https://github.com/hniedner/sveltedt/milestones) say what comes next.
+for adopters, its upgrade impact and the vulnerabilities it fixes. Since 1.0.0 versions follow semver: only a major
+release may break, a minor one adds and a patch fixes. [The milestones](https://github.com/hniedner/sveltedt/milestones) say what comes next.
 
 ## Contributing and security
 

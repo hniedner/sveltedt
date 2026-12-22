@@ -1,17 +1,17 @@
 # What SvelteDT does not do yet
 
 What SvelteDT does not do yet is listed here, in the order planned (the
-[milestones](https://github.com/hniedner/sveltedt/milestones)), with the reason each part is absent. Each 0.x minor
-release adds one feature group; what it already does is in [What SvelteDT does](features.md). An id that begins with
-PRD- names a requirement of the product requirements, retired at 1.0.0 and kept [as last
+[milestones](https://github.com/hniedner/sveltedt/milestones)), with the reason each part is absent. What it already
+does is in [What SvelteDT does](features.md). An id that begins with PRD- names a requirement of the product
+requirements, retired at 1.0.0 and kept [as last
 held](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md).
 
 Planned, in this order:
 
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#753]): NVDA runs the first part of the [screen-reader
   task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the Windows workflow, which is not a required
-  check, VoiceOver is not driven in CI, and no screen reader is run by hand before the 1.0 release; hand runs, with NVDA
-  and with VoiceOver in Safari, come after it. Each release's summary names the reader runs and their versions; they are
+  check, VoiceOver is not driven in CI, and no screen reader has been run by hand yet; hand runs, with NVDA and with
+  VoiceOver in Safari, are planned. Each release's summary names the reader runs and their versions; they are
   copied by hand, and the check holds their shape, not that they are the run's ([#760]). NVDA with Firefox may announce
   a control's previous state when focus moves to it at the same moment the state changes: the table's busy state after
   Try again or Cancel, and a filter button's expanded state right after its dialog closes. Firefox reports the focus
@@ -22,7 +22,7 @@ Planned, in this order:
   such token (`--sdt-selected`, `--sdt-selected-text` and `--sdt-progress`, the others PRD-T9 names, exist), so the
   [styling guide's token table](styling.md) does not list one.
 
-After the 1.0 release (placed there in [#611]):
+Later ([#611]):
 
 - **Further screen readers and touch** (PRD-A13, PRD-A14, PRD-E2, each a should): the task script with JAWS and Chrome,
   with VoiceOver on iOS and with TalkBack on Android, and touch in emulated iOS Safari and Android Chrome.

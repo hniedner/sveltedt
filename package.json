@@ -1,24 +1,48 @@
 {
   "name": "@coding_doc/sveltedt",
   "version": "1.1.0",
-  "description": "A data table for Svelte 5, built to be accessible, for server-side or client-side data, usable under a strict content-security policy",
+  "description": "Accessible datatable / data grid component for Svelte 5 and SvelteKit: server-side (DataTables protocol) or client-side sorting, filtering, search and pagination. Works under a strict content-security policy, with Tailwind 4 or plain CSS.",
   "keywords": [
     "svelte",
     "svelte5",
+    "sveltekit",
+    "svelte-component",
+    "svelte-table",
     "datatable",
+    "datatables",
     "data-table",
+    "datagrid",
+    "data-grid",
     "table",
+    "server-side",
+    "sorting",
+    "filtering",
+    "search",
     "pagination",
     "accessibility",
-    "csp"
+    "a11y",
+    "wcag",
+    "csp",
+    "tailwindcss",
+    "typescript"
   ],
-  "author": "R. Hannes Niedner",
+  "homepage": "https://hniedner.github.io/sveltedt/",
+  "bugs": {
+    "url": "https://github.com/hniedner/sveltedt/issues"
+  },
+  "author": {
+    "name": "R. Hannes Niedner",
+    "url": "https://github.com/hniedner"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/hniedner/sveltedt.git"
   },
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": {
       "types": "./src/lib/index.ts",
@@ -39,6 +63,7 @@
     "./styles.css": "./src/lib/styles.css"
   },
   "publishConfig": {
+    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/index.d.ts",
@@ -66,6 +91,7 @@
     "dist",
     "!dist/**/*.test.*",
     "!dist/**/*.spec.*",
+    "CHANGELOG.md",
     "LICENSE",
     "NOTICE"
   ],
