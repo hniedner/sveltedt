@@ -101,6 +101,7 @@ Two checks keep the tests honest:
 | Second caller | Where is the second real caller of this interface, base class, factory or generic parameter? | It has one. A component repo's public interface is exempt (the section 7 threshold wins there); its internals are not. |
 | Requested setting | Which requirement or issue asks for this option? | None does |
 | Complexity | Does it pass the linter's complexity limit (ruff `C901`, ESLint `complexity`, clippy `cognitive_complexity`)? | It is over the limit with no recorded reason |
+| Length | Is each library file at 500 lines or less and each function at 100 or less (ESLint `max-lines` and `max-lines-per-function`, blank lines and comments not counted, tests exempt)? | It is over a limit, or a place on the list in `eslint.config.mjs` grows |
 | Smaller diff | Could the same tests pass with fewer lines or moving parts? | A review shows a smaller way |
 | New dependency | Is there a library-first page (section 8)? | There is none |
 | Duplication | Does copy detection on changed files (e.g. jscpd) find a repeat? | A new block repeats an existing one |
@@ -241,6 +242,7 @@ up to 2026-11-29 are in the history of this file (`git log -p docs/engineering/m
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-22 | A library file has at most 500 lines and a function at most 100; the five places over a limit are listed in `eslint.config.mjs` at their length of that day, each with its issue, until they are split (section 5) | The owner, 2026-12-22: "agreed, 500 line file limit, consider whether 100 line function limit would work" |
 | 2026-12-21 | Mutation testing runs before every release, on `main`'s head before the release pull request; its survivors are fixed before the release, the run repeats if library code merges after it, and the release pull request names it (section 4) | The owner, 2026-12-21: "If we detect surviving tests that need to be fixed ... I think this should all be done before the release - so our process needs updating" |
 | 2026-12-18 | The PRD is retired at 1.0.0, as the spec files were: its ids stay as names, its text is kept at its last commit, and a requirement comes from an issue; rule 4.0 (pass, fail or could not check) moves to CONTRIBUTING.md (section 2) | The owner, 2026-12-18: the PRD is retired at 1.0.0 like the spec files |
 | 2026-12-17 | Spec-first ends: a change starts from an issue and its test; the spec files are retired, kept at commit 2d664e77; a new test that proves a must names the PRD id in its title (section 2) | The owner, 2026-12-17: "the spec will not help adoption (or is this wrong) - the impplemented code/features does/do."; agreed by the advisor and the reviewer |
