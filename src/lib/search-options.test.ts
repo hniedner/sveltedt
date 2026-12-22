@@ -262,24 +262,50 @@ describe("the search options control", () => {
       },
     ];
     const blankLabel = [{ ...OPTIONS[0], label: "   " }];
-    const faults: [string, Partial<Props>][] = [
-      ["options that are not a list", { searchOptions: bad("x") }],
-      ["a repeated option id", { searchOptions: duplicate }],
-      ["an option with one choice", { searchOptions: oneChoice }],
-      ["a repeated choice value", { searchOptions: repeatedValue }],
-      ["a blank option label", { searchOptions: blankLabel }],
-      ["settings that are a list", { searchSettings: bad(["exact"]) }],
-      ["settings that are a text", { searchSettings: bad("exact") }],
-      ["a setting that is no text", { searchSettings: bad({ match: 1 }) }],
+    // The fault line of RND-17: the code and its development text
+    const OPTIONS_LINE =
+      "SvelteDT: searchOptionsInvalid: The search options are not valid.";
+    const SETTINGS_LINE =
+      "SvelteDT: searchSettingsInvalid: The applied search settings are not valid.";
+    const faults: [string, Partial<Props>, string][] = [
+      [
+        "options that are not a list",
+        { searchOptions: bad("x") },
+        OPTIONS_LINE,
+      ],
+      ["a repeated option id", { searchOptions: duplicate }, OPTIONS_LINE],
+      ["an option with one choice", { searchOptions: oneChoice }, OPTIONS_LINE],
+      [
+        "a repeated choice value",
+        { searchOptions: repeatedValue },
+        OPTIONS_LINE,
+      ],
+      ["a blank option label", { searchOptions: blankLabel }, OPTIONS_LINE],
+      [
+        "settings that are a list",
+        { searchSettings: bad(["exact"]) },
+        SETTINGS_LINE,
+      ],
+      [
+        "settings that are a text",
+        { searchSettings: bad("exact") },
+        SETTINGS_LINE,
+      ],
+      [
+        "a setting that is no text",
+        { searchSettings: bad({ match: 1 }) },
+        SETTINGS_LINE,
+      ],
       [
         "searchOptions without onsearchsettings",
         { onsearchsettings: undefined },
+        "SvelteDT: searchSettingsHandlerMissing: Search options are given without onsearchsettings.",
       ],
     ];
 
     it.each(faults)(
       "shows the invalid-input alert, no select and the field's own fault line for %s, and keeps Reset table",
-      (_name, fault) => {
+      (_name, fault, faultLine) => {
         const onreset = vi.fn();
         // The helper's own `onsearchsettings` is dropped by the fault row that names it, so build without the default
         const first = props({ onreset, ...fault });
@@ -289,7 +315,7 @@ describe("the search options control", () => {
         ).toEqual(["This table cannot be shown."]);
         expect(selects()).toEqual([]);
         expect(screen.queryByRole("searchbox")).toBeNull();
-        expect(errors().length).toBeGreaterThan(0);
+        expect(errors()).toEqual([faultLine]);
         expect(
           screen.getAllByRole("button", { name: "Reset table" }),
         ).toHaveLength(1);
