@@ -49,7 +49,7 @@ with the library-first evaluation of method section 8. Figures were measured on 
 
   | Figure, gzip 9                             | main                                      | feat/selection, bba88b92 | Budget   |
   | ------------------------------------------ | ----------------------------------------- | ------------------------ | -------- |
-  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B                 | 37,000 B |
+  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B                 | 38,000 B |
   | probe, `svelte` external                   | 13,376 B                                  |                          | none     |
   | stylesheet as packed                       | 7,274 B (raw 24,985, brotli 6,205)        | 7,442 B                  | none     |
   | `./connection`, difference                 | 1,738 B                                   | 1,679 B                  | 8,000 B  |
@@ -67,6 +67,12 @@ with the library-first evaluation of method section 8. Figures were measured on 
   with sticky columns 35,396 B, 460 B more (MEASURED locally); keeping focus clear of the sticky parts (#704), with the
   development warning of #173 merged in (stripped in production), measured 35,976 B, 580 B more, which leaves 1,024 B
   (MEASURED locally, 2026-12-09). The figures in the table above stay as measured; only the budget column moved.
+- **The probe budget raised to 38,000 bytes (owner, 2026-12-21, #1737):** the built-in search options (one select
+  per option beside the search field, their checks and the settings they read, three fault codes) measured 37,269 B
+  against main's 36,610 B, 659 B more, after their checks moved to a module of their own that holds none of the
+  connection helper's refusal texts (37,438 B before); 38,000 B leaves 731 B (MEASURED locally, 2026-12-21). The
+  alternative, a control the application imports and passes in, would add API and a step for every adopter to save
+  268 B. The figures in the table above stay as measured; only the budget column moved.
 - **The stylesheet measured minified (owner, 2026-12-07, #627):** the budget moved from 8,000 bytes on the file as
   packed to 4,000 bytes on the file minified by Lightning CSS. On main at 5e5ac0b5 (0.5.0) the file measured 7,621 B
   gzip as packed (raw 26,081; 147 comments, 15,469 raw bytes of them) and 2,127 B minified (raw 8,413), MEASURED: about

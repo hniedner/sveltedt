@@ -3,7 +3,7 @@
     "name": "DataTable and Pagination (PRD-P3)",
     "path": "reports/size/probe/**/*.js",
     "gzip": true,
-    "limit": "37000 B"
+    "limit": "38000 B"
   },
   {
     "name": "styles.css, minified (PRD-P3)",
