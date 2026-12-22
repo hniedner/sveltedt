@@ -1,14 +1,23 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import {
     DataTable,
     Pagination,
     type DataTableColumn,
+    type DataTableSearchOption,
   } from "@coding_doc/sveltedt";
   import {
     createConnection,
+    type ConnectionHeldQuery,
     type ConnectionRequest,
   } from "@coding_doc/sveltedt/connection";
   import ranked from "./ranked-answers.json" with { type: "json" };
+
+  // `semantic`: whether the server has search by meaning, as the page's load would report it (`?semantic=off` says
+  // it has none); `delay`: how long, in ms, each answer takes, so a test can cancel one on its way (#1738)
+  const props: { semantic: boolean; delay: number } = $props();
+  // Read once, at creation, as the helper reads its options
+  const { semantic, delay } = untrack(() => ({ ...props }));
 
   // A row of datatables-backend's `ranked` route: the items of its answer set
   interface Item {
@@ -52,15 +61,79 @@
   const recorded = new Map(
     ranked.map((answer) => [key(answer.request), answer.body]),
   );
-  // The page's transport: a request equal to a recorded one, apart from its draw, gets that recorded answer with its
-  // own draw; any other request rejects, so the table shows its failed state and the console its error. The answers
+  // The rows the recorded answers hold, for the stand-in search by words below
+  const known = [
+    ...new Map(
+      ranked.flatMap((answer) => answer.body.data).map((row) => [row.id, row]),
+    ).values(),
+  ];
+  // The search by words, a stand-in for the server's: the known rows whose name holds the text, in their order. No
+  // recorded answer serves it; the recorded answers prove the search by meaning
+  const byWords = (request: ConnectionRequest) => {
+    const text = request.search.value.toLowerCase();
+    const data = known.filter((row) => row.n.toLowerCase().includes(text));
+    return {
+      draw: request.draw,
+      recordsTotal: 10,
+      recordsFiltered: data.length,
+      data,
+    };
+  };
+  // The recipe's parameter: `mode: "meaning"` added to the request by meaning, from the query it was built from
+  const withMode = (
+    request: ConnectionRequest,
+    query: ConnectionHeldQuery,
+  ): ConnectionRequest & { mode?: string } =>
+    query.searchSettings?.mode === "meaning"
+      ? { ...request, mode: "meaning" }
+      : request;
+  // The page's server, answering what goes on the wire. With search by meaning it reads `mode`: "meaning" is answered
+  // from the recorded answers to the request without it, and no mode by the stand-in search by words. Without search
+  // by meaning (`?semantic=off`) every request is answered from the recorded ones, as before #1738, so a request with
+  // a key the recorded one lacks rejects. A recorded answer goes to a request equal to it apart from its draw, with
+  // that draw; any other request rejects, so the table shows its failed state and the console its error. The answers
   // are the site's copy of the pinned set's, which ranked-answers.test.ts holds equal to it
-  function send({ request }: { request: ConnectionRequest }): Promise<unknown> {
-    const body = recorded.get(key(request));
-    return body === undefined
-      ? Promise.reject(new Error(`No recorded answer: ${key(request)}`))
-      : Promise.resolve({ ...body, draw: request.draw });
+  function answerFor(
+    sent: ConnectionRequest & { mode?: string },
+  ): object | undefined {
+    const { mode, ...plain } = sent;
+    // No text is the table as it is (the known rows, as by words): the server's route embeds no empty text
+    if (sent.search.value === "" || (semantic && mode === undefined))
+      return byWords(sent);
+    return recorded.get(key(semantic ? plain : sent));
   }
+  function send({
+    request,
+    signal,
+    query,
+  }: {
+    request: ConnectionRequest;
+    signal: AbortSignal;
+    query: ConnectionHeldQuery;
+  }): Promise<unknown> {
+    const sent = withMode(request, query);
+    const body = answerFor(sent);
+    // Built when it is due, so a rejection is not left unhandled while the answer waits
+    const answer = (): Promise<unknown> =>
+      body === undefined
+        ? Promise.reject(new Error(`No recorded answer: ${key(sent)}`))
+        : Promise.resolve({ ...body, draw: request.draw });
+    if (delay === 0) return answer();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(answer()), delay);
+      signal.addEventListener("abort", () => clearTimeout(timer));
+    });
+  }
+  // The search option, declared only where the server has search by meaning (the owner's condition, #1738)
+  const match: DataTableSearchOption = {
+    id: "mode",
+    label: "Match",
+    // Meaning first: the first choice is the one a query given none, or a value no choice has, reads as
+    choices: [
+      { value: "meaning", label: "Meaning" },
+      { value: "words", label: "Words" },
+    ],
+  };
   // The map is the one of SvelteDT's request fixtures (CONN-37), whose requests datatables-backend answers
   const connection = createConnection<Item>({
     form: "json",
@@ -71,7 +144,12 @@
       { data: "status", name: "s", id: "status" },
       { data: "note", searchable: false, orderable: false },
     ],
-    query: { search: "greek letters", sort: [], limit: 10 },
+    query: {
+      search: "greek letters",
+      sort: [],
+      limit: 10,
+    },
+    ...(semantic && { searchOptions: [match] }),
     onerror: (error) => console.error(error),
   });
   const getRowId = ({ row }: { row: Item }): string => row.id;
@@ -85,6 +163,22 @@
       offset: 0,
     };
   };
+  // A new mode returns to the ranked order too, in one request (the helper's own `table.onsearchsettings` keeps the
+  // order, as a search does)
+  const onsearchsettings = (next: Readonly<Record<string, string>>): void => {
+    connection.query = {
+      ...connection.query,
+      searchSettings: next,
+      sort: [],
+      offset: 0,
+    };
+  };
+  // "Best match first" only while the rows stand in that order: by meaning, a text applied, no order
+  const bestFirst = $derived(
+    connection.query.searchSettings?.mode !== "words" &&
+      connection.query.search !== "" &&
+      connection.query.sort.length === 0,
+  );
 </script>
 
 <main>
@@ -98,7 +192,11 @@
     search={connection.table.search}
     {onsearch}
     searchOnEnter
-    caption="Items, best match first until sorted"
+    searchOptions={connection.table.searchOptions}
+    searchSettings={connection.table.searchSettings}
+    {onsearchsettings}
+    onreset={connection.table.onreset}
+    caption={bestFirst ? "Items, best match first" : "Items"}
     regionLabel="Ranked items table"
     status={connection.table.status}
     busy={connection.table.busy}

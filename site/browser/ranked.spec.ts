@@ -11,8 +11,7 @@ import { settled } from "./reads.ts";
 const BEST_FIRST = ["Epsilon", "Gamma", "Beta"];
 const BY_NAME = ["Beta", "Epsilon", "Gamma"];
 
-const table = (page: Page) =>
-  page.getByRole("table", { name: /^Items, best match first until sorted/ });
+const table = (page: Page) => page.getByRole("table", { name: /^Items/ });
 const firstCells = (page: Page) =>
   table(page).locator("tbody tr").locator(":scope > :first-child");
 const nameHeader = (page: Page) =>
@@ -85,4 +84,109 @@ test("a new search text is sent only on Enter and clears the order: a list with 
   await expect(firstCells(page)).toHaveText(BEST_FIRST);
   await expect(table(page).locator("th[aria-sort]")).toHaveCount(0);
   await expectNoPolicyBreak(page);
+});
+
+// The search option of #1738: "Match", by meaning or by words, declared only where the server has search by meaning.
+// By words the page's stand-in finds no name holding "greek letters"; by meaning the recorded answers rank the rows
+const match = (page: Page) =>
+  page.getByRole("combobox", { name: "Match", exact: true });
+const caption = (page: Page) => table(page).locator("caption");
+
+test("Match by words sends the words mode and Match by meaning the ranked request again; the select keeps focus, and the caption says best match first only by meaning", async ({
+  page,
+}) => {
+  await openRanked(page);
+  await expect(match(page)).toHaveValue("meaning");
+  await expect(caption(page)).toContainText("Items, best match first");
+  // Focused first, as a user's choice is: the request and its answer leave focus on the select
+  await match(page).focus();
+  await match(page).selectOption("words");
+  await expect(table(page)).toContainText("No matching rows.");
+  await expect(match(page)).toBeFocused();
+  await expect(match(page)).toHaveValue("words");
+  await expect(caption(page)).not.toContainText("best match first");
+  await match(page).selectOption("meaning");
+  await expect(firstCells(page)).toHaveText(BEST_FIRST);
+  await expect(match(page)).toBeFocused();
+  await expect(caption(page)).toContainText("Items, best match first");
+  await expectNoPolicyBreak(page);
+});
+
+test("a change of Match returns to the ranked order from a sort by name, and its count is spoken", async ({
+  page,
+}) => {
+  await openRanked(page);
+  await nameButton(page).click();
+  await expect(firstCells(page)).toHaveText(BY_NAME);
+  await match(page).selectOption("words");
+  await expect(table(page)).toContainText("No matching rows.");
+  await match(page).selectOption("meaning");
+  await expect(firstCells(page)).toHaveText(BEST_FIRST);
+  await expect(table(page).locator("th[aria-sort]")).toHaveCount(0);
+  await expect(page.locator('[aria-live="polite"]:not([role])')).toHaveText(
+    "Showing 1 to 3 of 3 rows (filtered from 10 total rows)",
+  );
+});
+
+test("text typed and not applied stays when Match changes, and goes out on Enter by the new mode", async ({
+  page,
+}) => {
+  await openRanked(page);
+  const search = page.getByRole("searchbox", { name: "Search", exact: true });
+  await search.fill("beta");
+  await match(page).selectOption("words");
+  await expect(table(page)).toContainText("No matching rows.");
+  await expect(search).toHaveValue("beta");
+  await search.press("Enter");
+  await expect(firstCells(page)).toHaveText(["Beta"]);
+});
+
+test("Reset table restores Match by meaning with the starting order", async ({
+  page,
+}) => {
+  await openRanked(page);
+  await match(page).selectOption("words");
+  await expect(table(page)).toContainText("No matching rows.");
+  await page.getByRole("button", { name: "Reset table" }).click();
+  await expect(match(page)).toHaveValue("meaning");
+  await expect(firstCells(page)).toHaveText(BEST_FIRST);
+});
+
+test("Cancel during a change of Match returns the select to meaning with the rows on screen", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await open(page, "/ranked.html?delay=60000");
+  await page.clock.runFor(60_000);
+  await expect(firstCells(page)).toHaveText(BEST_FIRST);
+  await match(page).selectOption("words");
+  await expect(match(page)).toHaveValue("words");
+  // The still-loading text, and Cancel with it, shows 5 s after the indicator appears
+  await page.clock.runFor(6000);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+  await expect(match(page)).toHaveValue("meaning");
+  await expect(firstCells(page)).toHaveText(BEST_FIRST);
+  await page.clock.runFor(60_000);
+  await expect(firstCells(page)).toHaveText(BEST_FIRST);
+});
+
+test("without search by meaning on the server (?semantic=off) there is no Match select, and the request is the ranked one as before", async ({
+  page,
+}) => {
+  await open(page, "/ranked.html?semantic=off");
+  await expect(firstCells(page)).toHaveText(BEST_FIRST);
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expectNoPolicyBreak(page);
+});
+
+test("the Match select stays beside the search field while the field shows its text-too-long alert", async ({
+  page,
+}) => {
+  await openRanked(page);
+  const search = page.getByRole("searchbox", { name: "Search", exact: true });
+  await search.fill("x".repeat(256));
+  await expect(page.getByRole("alert")).toContainText("255");
+  await expect(match(page)).toBeVisible();
+  await expect(match(page)).toHaveValue("meaning");
 });
