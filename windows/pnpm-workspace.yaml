@@ -6,13 +6,11 @@ allowBuilds: {}
 strictDepBuilds: true
 # Equal to the root's and to Dependabot's shortest npm cooldown (semver-patch-days: 3), kept equal by hand.
 minimumReleaseAge: 4320
+# Taken inside the three days for its two security fixes; drop once 0.41.1 is three days old (2026-12-24).
+minimumReleaseAgeExclude:
+  - "@guidepup/guidepup@0.41.1" # GHSA-39p5-r5x9-2v8x, GHSA-pgj9-93hp-rgjq
 # @guidepup/setup's optional @guidepup/record brings ffmpeg-static (GPL-3.0-or-later, outside the dependency review's
 # allow list, with an install script that downloads ffmpeg). Only setup's macOS screen recording (--macos-record)
 # loads it, lazily and with a warning when it is missing; `guidepup install nvda` never does (READ, setup 0.29.3).
 overrides:
   "@guidepup/setup>@guidepup/record": "-"
-# A patch of Guidepup's NVDA client: a capture waits up to 15 s for NVDA's first phrase after a key, as NVDA's core
-# freezes for seconds in Firefox (#730, record 013). Exact version only; Dependabot ignores Guidepup, which moves by
-# hand with the patch remade or dropped.
-patchedDependencies:
-  "@guidepup/guidepup@0.40.0": patches/@guidepup__guidepup@0.40.0.patch

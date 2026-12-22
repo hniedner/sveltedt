@@ -7,19 +7,16 @@ settings:
 overrides:
   '@guidepup/setup>@guidepup/record': '-'
 
-patchedDependencies:
-  '@guidepup/guidepup@0.40.0': d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872
-
 importers:
 
   .:
     devDependencies:
       '@guidepup/guidepup':
-        specifier: 0.40.0
-        version: 0.40.0(patch_hash=d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872)(supports-color@7.2.0)
+        specifier: 0.41.1
+        version: 0.41.1(supports-color@7.2.0)
       '@guidepup/playwright':
         specifier: 0.21.0
-        version: 0.21.0(@guidepup/guidepup@0.40.0(patch_hash=d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872)(supports-color@7.2.0))(@playwright/test@1.66.1)
+        version: 0.21.0(@guidepup/guidepup@0.41.1(supports-color@7.2.0))(@playwright/test@1.66.1)
       '@guidepup/setup':
         specifier: 0.30.0
         version: 0.30.0
@@ -29,8 +26,9 @@ importers:
 
 packages:
 
-  '@guidepup/guidepup@0.40.0':
-    resolution: {integrity: sha512-Rnrs6FCOa+v9q2jMyXeBTOHNIaMv3lCcE8Uq1HN8JIymbqpx59wct3VRyvhQYIStqW7uhmSjHiFE8ERCV3cc0w==}
+  '@guidepup/guidepup@0.41.1':
+    resolution: {integrity: sha512-PVDNHzKXhIuZAtNHdiCnMyq5wFywv5D8H5G4lYE1WGbUoZjkcyE4Er7IbiqZA29WZtsLnKpc4Y1oqUVR2TnUEA==}
+    engines: {node: '>=24'}
 
   '@guidepup/playwright@0.21.0':
     resolution: {integrity: sha512-1sXOcSgfTz8pNEfGWcpeihmc6I+jr9CTbBnwypLlFHlHxDA5im3dJk6QJp8GBhh31K/VOtiwZ3/ZZy6hDYxi5w==}
@@ -187,7 +185,7 @@ packages:
 
 snapshots:
 
-  '@guidepup/guidepup@0.40.0(patch_hash=d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872)(supports-color@7.2.0)':
+  '@guidepup/guidepup@0.41.1(supports-color@7.2.0)':
     dependencies:
       dbus-native: 0.15.2
       debug: 4.4.3(supports-color@7.2.0)
@@ -195,9 +193,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@guidepup/playwright@0.21.0(@guidepup/guidepup@0.40.0(patch_hash=d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872)(supports-color@7.2.0))(@playwright/test@1.66.1)':
+  '@guidepup/playwright@0.21.0(@guidepup/guidepup@0.41.1(supports-color@7.2.0))(@playwright/test@1.66.1)':
     dependencies:
-      '@guidepup/guidepup': 0.40.0(patch_hash=d7c264b129d0e9740a0bf30a5c71a5da8d6611bac2f49b84cc639c7d33fdb872)(supports-color@7.2.0)
+      '@guidepup/guidepup': 0.41.1(supports-color@7.2.0)
       '@playwright/test': 1.66.1
 
   '@guidepup/setup@0.30.0':
