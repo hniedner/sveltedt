@@ -148,14 +148,15 @@ changeset out of `CHANGELOG.md`).
 
 **Mutation testing comes first.** Before the release pull request opens, run the mutation workflow on `main`'s head
 (`gh workflow run mutation.yml --ref main`, gates.md G8) and read every shard's report. Each survived or uncovered
-mutant is killed by a test, or named equivalent with its reason, in a pull request merged before the release. When
-library code merges after the run (such a fix included), run it again; the release goes ahead only on a run of
-`main`'s head that leaves none.
+mutant is killed by a test in a pull request merged before the release, or, when no test can tell it from the code
+(an equivalent mutant), named with its reason in the release pull request. When library code merges after the run
+(such a fix included), run it again; the release goes ahead only on a run of `main`'s head that leaves no survived or
+uncovered mutant but those named equivalent.
 
 **The release pull request's description** holds the release's evidence, which the owner reads before the merge:
 
-- the mutation run of the head it releases: its link, and that no mutant survived or went uncovered (or each named
-  equivalent with its reason);
+- the mutation run of the `main` head the release pull request starts from, with no library code merged after it:
+  its link, and that no mutant survived or went uncovered but the equivalent ones, each named with its reason;
 
 - the accessibility reviews of [PRD section
   4.3](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md), done by the pull

@@ -89,8 +89,8 @@ Two checks keep the tests honest:
   A test with no assertion fails ESLint (`vitest/expect-expect`).
 - **Mutation testing, by hand.** StrykerJS mutates the library's `.ts`, `.svelte.ts` and `.svelte` files
   (`mutation`, G8), started by hand before every release. The run gates no pull request, but the release waits for
-  it: each survivor in its reports is killed by a test or named equivalent in a pull request merged before the
-  release. Logic stays in .ts/.svelte.ts; every markup
+  it: each survivor in its reports is killed by a test in a pull request merged before the release, or named
+  equivalent with its reason in the release pull request. Logic stays in .ts/.svelte.ts; every markup
   expression has a component test that kills its mutants. Real-browser tests and static checks are outside mutation
   scope; each is shown red by its author before the change (section 2, step 5).
 
