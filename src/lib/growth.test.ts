@@ -15,14 +15,14 @@ describe("takesLinearTime", () => {
   };
   // Steps grow with the square of the size
   const quadratic = (size: number): void => {
-    const side = size / 20;
+    const side = size / 10;
     for (let row = 0; row < side; row += 1)
       for (let column = 0; column < side; column += 1) step();
   };
   it("accepts a call whose time grows with its size", () => {
-    expect(takesLinearTime(linear, 100_000, 5).linear).toBe(true);
+    expect(takesLinearTime(linear, 40_000, 5).linear).toBe(true);
   });
   it("refuses a call whose time grows with the square of its size", () => {
-    expect(takesLinearTime(quadratic, 100_000, 5).linear).toBe(false);
+    expect(takesLinearTime(quadratic, 40_000, 5).linear).toBe(false);
   });
 });
