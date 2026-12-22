@@ -73,7 +73,7 @@ CI (`.github/workflows/ci.yml`) runs the same commands (PRD-G3), one browser eng
 plus the secret scan of the commits and their messages, a check that no workflow names an npm token, actionlint and
 zizmor, and the `budget` job: PRD-P2's time budgets in Chromium (`pnpm run budget`), which hold only on CI's runner,
 so a local run of it informs and proves nothing. Its `gate` check is required on `main`. Mutation testing runs by
-hand, before 1.0.0 and when worthwhile (gates.md G8). Before a pull request, and before each later push that changes
+hand before every release (gates.md G8). Before a pull request, and before each later push that changes
 code, tests, configuration or the site, run `pnpm gate:push`; a text-only change needs `pnpm run static` only. Run the
 whole `pnpm gate` when the change touches the browser specs, the gate or the build.
 
@@ -146,7 +146,16 @@ them; that section is the release's notes. When a release needs a lead paragraph
 into that section by hand, under the version's heading and above its list of changes (Changesets leaves an empty
 changeset out of `CHANGELOG.md`).
 
+**Mutation testing comes first.** Before the release pull request opens, run the mutation workflow on `main`'s head
+(`gh workflow run mutation.yml --ref main`, gates.md G8) and read every shard's report. Each survived or uncovered
+mutant is killed by a test, or named equivalent with its reason, in a pull request merged before the release. When
+library code merges after the run (such a fix included), run it again; the release goes ahead only on a run of
+`main`'s head that leaves none.
+
 **The release pull request's description** holds the release's evidence, which the owner reads before the merge:
+
+- the mutation run of the head it releases: its link, and that no mutant survived or went uncovered (or each named
+  equivalent with its reason);
 
 - the accessibility reviews of [PRD section
   4.3](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md), done by the pull

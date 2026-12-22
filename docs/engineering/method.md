@@ -88,8 +88,9 @@ Two checks keep the tests honest:
 
   A test with no assertion fails ESLint (`vitest/expect-expect`).
 - **Mutation testing, by hand.** StrykerJS mutates the library's `.ts`, `.svelte.ts` and `.svelte` files
-  (`mutation`, G8), started before 1.0.0 and when worthwhile. The run gates no pull request; each survivor in its
-  reports is killed by a test or named equivalent in the review of the fix. Logic stays in .ts/.svelte.ts; every markup
+  (`mutation`, G8), started by hand before every release. The run gates no pull request, but the release waits for
+  it: each survivor in its reports is killed by a test or named equivalent in a pull request merged before the
+  release. Logic stays in .ts/.svelte.ts; every markup
   expression has a component test that kills its mutants. Real-browser tests and static checks are outside mutation
   scope; each is shown red by its author before the change (section 2, step 5).
 
@@ -240,6 +241,7 @@ up to 2026-11-29 are in the history of this file (`git log -p docs/engineering/m
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-21 | Mutation testing runs before every release, on `main`'s head before the release pull request; its survivors are fixed before the release, the run repeats if library code merges after it, and the release pull request names it (section 4) | The owner, 2026-12-21: "If we detect surviving tests that need to be fixed ... I think this should all be done before the release - so our process needs updating" |
 | 2026-12-18 | The PRD is retired at 1.0.0, as the spec files were: its ids stay as names, its text is kept at its last commit, and a requirement comes from an issue; rule 4.0 (pass, fail or could not check) moves to CONTRIBUTING.md (section 2) | The owner, 2026-12-18: the PRD is retired at 1.0.0 like the spec files |
 | 2026-12-17 | Spec-first ends: a change starts from an issue and its test; the spec files are retired, kept at commit 2d664e77; a new test that proves a must names the PRD id in its title (section 2) | The owner, 2026-12-17: "the spec will not help adoption (or is this wrong) - the impplemented code/features does/do."; agreed by the advisor and the reviewer |
 | 2026-12-17 | The gate is `package.json`'s scripts and CI's steps calling standard tools; the repository's own gate runner and its exit-code protocol are gone (section 6) | Carrying out the owner's direction of 2026-12-16 to use vetted tooling, as agreed with the reviewer |
