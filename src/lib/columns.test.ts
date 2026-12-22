@@ -122,7 +122,7 @@ describe("COL-01", () => {
 
 // Invalid input in tests the types do not allow
 const cast = (value: unknown): never => value as never;
-const errors = useConsoleErrors();
+const errors = useConsoleErrors({ faultsOnly: true });
 const LINE = "SvelteDT: columnStateInvalid: The column state is not valid.";
 
 // @spec("COL-25")

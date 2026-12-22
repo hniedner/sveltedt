@@ -584,6 +584,6 @@ describe("invalid input while widths and oncolumnstate are given (COL-21, RND-05
       screen.getAllByRole("alert").map((alert) => alert.textContent),
     ).toEqual(["This table cannot be shown."]);
     expect(container.querySelector("table")).toBeNull();
-    expect(errors()).toHaveLength(1);
+    expect(errors()).toEqual([expect.stringMatching(/^SvelteDT: \w+/)]);
   });
 });

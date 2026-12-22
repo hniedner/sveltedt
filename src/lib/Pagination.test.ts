@@ -4,7 +4,7 @@ import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
 import Pagination from "./Pagination.svelte";
 import type { PaginationMessages, PaginationProps } from "./types.ts";
 
-const errors = useConsoleErrors();
+const errors = useConsoleErrors({ faultsOnly: true });
 
 // Mounts the pager over `offset 0, limit 10, total 95`, labelled "Pages of orders", with handlers that record their
 // calls and pass nothing back

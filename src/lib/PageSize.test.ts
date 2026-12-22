@@ -12,7 +12,7 @@ import type {
 // markup and choice; these rows prove what only the part alone does: its props reaching the select without a pager,
 // its empty-sizes branch, its own checks, alert and console line (PAGE-43, PAGE-41) and its own default words
 
-const errors = useConsoleErrors();
+const errors = useConsoleErrors({ faultsOnly: true });
 
 // Mounts PageSize over `limit 10, sizes [10, 25, 50]` with an onsize that records its calls and passes nothing back
 function mount(props: Partial<PageSizeProps> = {}) {
