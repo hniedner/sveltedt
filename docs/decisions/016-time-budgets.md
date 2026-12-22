@@ -1,9 +1,10 @@
 # 016: The time budgets, fixed from CI's first measured runs (PRD-P2)
 
-**Superseded by 020, then 023** for its figures: record 020 (`020-recalibration-svelte-5-60.md`) recalibrated these
-budgets for Svelte 5.60, and record 023 (`023-recalibration-chromium-160.md`) for Chromium 160; 023 sets the budgets
-TIME-01 asserts. This record keeps the counting rule, the recalibration rule and the
-owner's confirmation of the targets; its figures below are history.
+**Superseded by 020, 023, then 024** for its figures: record 020 (`020-recalibration-svelte-5-60.md`) recalibrated these
+budgets for Svelte 5.60, record 023 (`023-recalibration-chromium-160.md`) for Chromium 160, and record 024
+(`024-recalibration-chromium-161-svelte-5-61.md`) for Chromium 161 and Svelte 5.61; 024 sets the budgets TIME-01
+asserts. This record keeps the counting rule, the recalibration rule and the owner's confirmation of the targets; its
+figures below are history.
 
 The budgets TIME-01 of `spec/table.md` (section 21) asserts from this record on, how they were counted, and where they
 were measured, which TIME-02 holds the budget job to (#606). Measured on 2026-12-08 PST (2026-12-09 UTC) in CI's

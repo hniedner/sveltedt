@@ -336,7 +336,7 @@ test.describe("COL-40, the chooser's look", () => {
           names: mine.map(({ name }) => name),
           unordered: sequence
             .slice(1)
-            .filter((item, place) => !follows(sequence[place] as Spot, item))
+            .filter((item, place) => !follows(sequence[place], item))
             .map(({ name }) => name),
           below: mine
             .slice(3)

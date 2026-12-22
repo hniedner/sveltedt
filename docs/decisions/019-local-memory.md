@@ -1,9 +1,9 @@
 # 019: The local source's memory, fixed from CI's first measured runs (PRD-P4)
 
-**Superseded by 020, then 023** for its figures: record 020 (`020-recalibration-svelte-5-60.md`) recalibrated this
-tolerance for Svelte 5.60, and record 023 (`023-recalibration-chromium-160.md`) for Chromium 160; 023 sets the
-tolerance LOCAL-49 asserts. This record keeps the measurement and the counting rule; its
-figures below are history.
+**Superseded by 020, 023, then 024** for its figures: record 020 (`020-recalibration-svelte-5-60.md`) recalibrated this
+tolerance for Svelte 5.60, record 023 (`023-recalibration-chromium-160.md`) for Chromium 160, and record 024
+(`024-recalibration-chromium-161-svelte-5-61.md`) for Chromium 161 and Svelte 5.61; 024 sets the tolerance LOCAL-49
+asserts. This record keeps the measurement and the counting rule; its figures below are history.
 
 The tolerance LOCAL-49 of `spec/local.md` (section 9) asserts from this record on, how it was counted, and where it
 was measured, which TIME-02 of `spec/table.md` holds the budget job to (#706). Measured on 2026-12-08 PST

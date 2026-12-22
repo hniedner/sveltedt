@@ -1,5 +1,9 @@
 # 023: The budgets and the memory tolerance, recalibrated for Chromium 160 (PRD-P2, PRD-P4)
 
+**Superseded by 024** for its figures: record 024 (`024-recalibration-chromium-161-svelte-5-61.md`) recalibrated the
+budgets and the tolerance for Chromium 161 and Svelte 5.61 and sets what TIME-01, LOCAL-47 and LOCAL-49 assert. This
+record's figures are history.
+
 Playwright moved from 1.65.2 to 1.66.0 (#1658), and with it the budget job's image and Chromium, from 159 to 160, a new
 major, so TIME-02 of `spec/table.md` turned red and asked for the recalibration record 020 describes. This record
 measures its figures again by the counting rules of records 016, 017 and 019 and from now on sets what TIME-01 and
