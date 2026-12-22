@@ -2,85 +2,34 @@
 // refusal, and a record of settings read against them. Pure: the helper decides when to hold and report the result.
 import { isObject } from "../checks.js";
 import { queryRefusal } from "../intents.js";
+import { isOptions, isSettings, settingsOf } from "../search-settings.js";
+import type { SearchSettings } from "../search-settings.ts";
 import type { DataTableSearchOption } from "../types.ts";
 
-/** The search settings: each declared option's id with the value of one of its choices. */
-export type SearchSettings = Readonly<Record<string, string>>;
-
-// A text with a character that is not white space
-const isWords = (value: unknown): boolean =>
-  typeof value === "string" && value.trim() !== "";
-// Whether a list's values (each read by `key`) are each found once
-const allOnce = <T>(list: readonly T[], key: (item: T) => unknown): boolean =>
-  new Set(list.map(key)).size === list.length;
-// A choice as its type says: a text value and words
-const isChoice = (choice: unknown): boolean =>
-  isObject(choice) &&
-  typeof choice["value"] === "string" &&
-  isWords(choice["label"]);
-// At least two choices, each as its type says, each value once
-const isChoices = (choices: unknown): boolean =>
-  Array.isArray(choices) &&
-  choices.length >= 2 &&
-  Array.from(choices).every(isChoice) &&
-  allOnce(choices as { value: string }[], (choice) => choice.value);
-// An option as its type says: a text id, words, and its choices
-const isOption = (option: unknown): boolean =>
-  isObject(option) &&
-  typeof option["id"] === "string" &&
-  isWords(option["label"]) &&
-  isChoices(option["choices"]);
+export type { SearchSettings } from "../search-settings.ts";
 
 /**
  * The refusal of the declared options when they break their type: not a list, an option that is not as its type says
  * (an id, words, two choices or more, each with a value and words, each value once), or an id given twice.
  */
-export function optionsRefusal(options: unknown): Error | undefined {
-  if (
-    Array.isArray(options) &&
-    Array.from(options).every(isOption) &&
-    allOnce(options as DataTableSearchOption[], (option) => option.id)
-  )
-    return undefined;
-  return queryRefusal(
-    "The search options are not a list of options with a text id, words and two choices or more, each id and each value of an option once.",
-  );
-}
-
-// The value an option holds for `given`: the given value when it is one of the option's choices, else its first
-const valueOf = (option: DataTableSearchOption, given: unknown): string =>
-  option.choices.some((choice) => choice.value === given)
-    ? (given as string)
-    : option.choices[0].value;
+export const optionsRefusal = (options: unknown): Error | undefined =>
+  isOptions(options)
+    ? undefined
+    : queryRefusal(
+        "The search options are not a list of options with a text id, words and two choices or more, each id and each value of an option once.",
+      );
 
 /**
- * The settings `given` reads as under `options`: every option's id with its value, the first choice for an option
- * given none or a value that is no choice of it, an entry naming no option dropped; none given (undefined or null) is
- * every option at its first choice. A refusal when `given` breaks its type: not a record, or an entry that is not a
- * text. Read own keys only, so an id such as `constructor` reads nothing inherited.
+ * The settings `given` reads as under `options` (`settingsOf`), or a refusal when `given` breaks its type: not a
+ * record, or an entry that is not a text; none given (undefined or null) is every option at its first choice.
  */
-export function readSettings(
+export const readSettings = (
   options: readonly DataTableSearchOption[],
   given: unknown,
-): SearchSettings | Error {
-  const record = given ?? {};
-  if (
-    !isObject(record) ||
-    !Object.values(record).every((v) => typeof v === "string")
-  )
-    return queryRefusal(
-      "The query has a searchSettings its type does not allow.",
-    );
-  return Object.fromEntries(
-    options.map((option) => [
-      option.id,
-      valueOf(
-        option,
-        Object.hasOwn(record, option.id) ? record[option.id] : undefined,
-      ),
-    ]),
-  );
-}
+): SearchSettings | Error =>
+  isSettings(given)
+    ? settingsOf(options, given)
+    : queryRefusal("The query has a searchSettings its type does not allow.");
 
 /** Whether two settings read under the same options hold the same values; both absent is the same too. */
 export const sameSettings = (

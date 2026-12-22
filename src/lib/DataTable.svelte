@@ -17,7 +17,7 @@ The data table. Its props are {@link DataTableProps}.
   import { stickyWarning } from "./faults.js";
   import { handOver } from "./hand-over.svelte.js";
   import { appliedFilter, applies } from "./filters.js";
-  import { readSettings } from "./connection/settings.js";
+  import { settingsOf } from "./search-settings.js";
   import { nextExpanded, nextFilters, queryKey } from "./intents.js";
   import { infoLine } from "./pager.js";
   import { defaultMessages, mergeMessages } from "./messages.js";
@@ -523,11 +523,7 @@ The data table. Its props are {@link DataTableProps}.
   // The search settings each select shows: every option's id with its entry, or its first choice (#1737); none while
   // a fault shows, as reading them needs valid input
   const shownSettings = $derived(
-    fault === null
-      ? (readSettings(searchOptions ?? [], searchSettings) as Readonly<
-          Record<string, string>
-        >)
-      : {},
+    fault === null ? settingsOf(searchOptions ?? [], searchSettings) : {},
   );
   // The table's query by value, with the page's offset and limit where it is given its page (A11Y-53) and the search
   // settings shown, so a change of a setting is a change of the query too (#1737); read only with valid input
