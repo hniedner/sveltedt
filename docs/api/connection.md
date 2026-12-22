@@ -293,6 +293,7 @@ settings were refused), and `table.oncancel` with rows on screen restores those 
 Options that break their type (not a list; an option without a text id, words, or two choices or more, each
 with a text value and words; an id or a value of one option given twice) are refused at mount through `onerror`,
 and the helper then holds no settings.
+Read once, at creation: options given later, through a getter filled after mount, are not seen.
 
 ###### Inherited from
 
@@ -446,6 +447,7 @@ settings were refused), and `table.oncancel` with rows on screen restores those 
 Options that break their type (not a list; an option without a text id, words, or two choices or more, each
 with a text value and words; an id or a value of one option given twice) are refused at mount through `onerror`,
 and the helper then holds no settings.
+Read once, at creation: options given later, through a getter filled after mount, are not seen.
 
 ###### Inherited from
 
@@ -687,8 +689,12 @@ sends nothing on mount; without it, it sends one request on mount. While mounted
 `table.onretry`, `reload()` and write to `query` that changes it (none when a sort or a filter is refused; before
 mount an intent only sets the query, which the mount sends), and maps each answer; a later request,
 `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each request,
-except the query and `answer`: both are read once, at creation, and the query is then held by the helper, which
-`query` reads and writes.
+except the query, `answer` and `searchOptions`: these are read once, at creation, and the query is then held by the
+helper, which `query` reads and writes.
+
+`reload()` and the intents can be called from an `$effect`: the effect follows what the application reads in it, never
+the helper's own state, so an answer or a failure does not run it again. `send` and `onerror` run untracked there too.
+Reading `pager`, `query` or a `table` value in the effect does make it depend on them; read them inside `untrack`.
 
 Read `pager` from the returned object, never destructured from it: it is a getter, so a copy would hold the value it
 had when it was copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`,

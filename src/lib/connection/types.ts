@@ -172,6 +172,7 @@ interface ConnectionBaseOptions {
    * Options that break their type (not a list; an option without a text id, words, or two choices or more, each
    * with a text value and words; an id or a value of one option given twice) are refused at mount through `onerror`,
    * and the helper then holds no settings.
+   * Read once, at creation: options given later, through a getter filled after mount, are not seen.
    */
   readonly searchOptions?: readonly DataTableSearchOption[];
 }

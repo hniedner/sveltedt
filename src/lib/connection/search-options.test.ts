@@ -217,6 +217,26 @@ describe("search options: a change", () => {
   });
 });
 
+// @spec("SOPT-04")
+describe("search options: equal settings on a later page", () => {
+  it("sends nothing and keeps the page; different settings still go to the first page", async () => {
+    const probe = mount({ searchOptions });
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(10);
+    await probe.answer(1, A1({ draw: 2 }));
+    const before = probe.connection.query;
+    probe.connection.table.onsearchsettings({});
+    probe.connection.table.onsearchsettings({ mode: "plain", scope: "all" });
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    expect(probe.connection.query).toBe(before);
+    expect(probe.connection.pager?.offset).toBe(10);
+    expect(probe.onerror).not.toHaveBeenCalled();
+    probe.connection.table.onsearchsettings({ mode: "ranked" });
+    expect(probe.send).toHaveBeenCalledTimes(3);
+    expect(probe.send.mock.calls[2]?.[0].request.get("start")).toBe("0");
+  });
+});
+
 // @spec("SOPT-05")
 describe("search options: Reset table", () => {
   it("restores the initial settings", async () => {

@@ -61,11 +61,12 @@ function run<Send>(
   ) => ConnectionOptions,
   // What each call of `onerror` also does, given the connection (it exists before the helper's first request)
   onError?: (connection: Connection<Row>) => void,
-  // `inScript` runs in the probe's script, right after the helper returns; `follow` and `columnState` are the probe's
-  // props of those names
+  // `inScript` runs in the probe's script, right after the helper returns; `follow`, `inEffect` and `columnState` are
+  // the probe's props of those names
   probe: {
     inScript?: (connection: Connection<Row>) => void;
     follow?: () => DataTableQuery;
+    inEffect?: (connection: Connection<Row>) => void;
     columnState?: DataTableColumnState;
   } = {},
 ) {
@@ -102,6 +103,7 @@ function run<Send>(
       errorsAtConnect = onerror.mock.calls.length;
     },
     follow: probe.follow,
+    inEffect: probe.inEffect,
     columnState: probe.columnState,
   });
   // A test whose options replace `send` or `onerror` gets no spy of this harness for it: the helper never calls it

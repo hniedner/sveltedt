@@ -4,7 +4,8 @@
   // component's initialisation; it hands what the helper returns to `onconnect` and renders DataTable with its table
   // props and, once the pager props are given, Pagination with them. With `follow`, an effect writes the query it
   // returns to the helper, as a page that keeps its query in the URL does. With
-  // `columnState`, the table shows that column state, which the helper never reads (CONN-56).
+  // `inEffect`, an effect of its own hands the helper to it, as an application that calls reload() or an intent from
+  // an effect does (CONN-50). With `columnState`, the table shows that column state, which the helper never reads (CONN-56).
   import { untrack } from "svelte";
   import DataTable from "../src/lib/DataTable.svelte";
   import Pagination from "../src/lib/Pagination.svelte";
@@ -27,11 +28,13 @@
     options,
     onconnect,
     follow,
+    inEffect,
     columnState,
   }: {
     options: ConnectionOptions;
     onconnect: (connection: Connection<Row>) => void;
     follow?: () => DataTableQuery;
+    inEffect?: (connection: Connection<Row>) => void;
     columnState?: DataTableColumnState;
   } = $props();
   // The probe never changes its options, so what the helper reads of them at each request stays the same.
@@ -40,6 +43,7 @@
   $effect(() => {
     if (follow) connection.query = follow();
   });
+  $effect(() => inEffect?.(connection));
   // Every value a test selects in Status, so no test mounts a table that DataTable refuses
   const statusOptions = [
     "active",

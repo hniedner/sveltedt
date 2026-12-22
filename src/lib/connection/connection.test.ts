@@ -1691,6 +1691,51 @@ describe("CONN-28", () => {
   });
 });
 
+// Plain JavaScript can pass table.onsearch what its type forbids, as `params.get("q")` does with no `q`
+describe("table.onsearch with a value that is no string", () => {
+  const searched = async () => {
+    const probe = mount({ query: { ...Q0, search: "beta" } });
+    await probe.answer(0, A1());
+    return probe;
+  };
+  const untyped = (value: unknown) => value as string;
+  it.each([null, undefined])(
+    "table.onsearch(%s) clears the search and calls no onerror",
+    async (none) => {
+      const probe = await searched();
+      probe.connection.table.onsearch(untyped(none));
+      const request = probe.send.mock.calls[1]?.[0]?.request;
+      expect(request?.get("search[value]")).toBe("");
+      expect(probe.connection.table.search).toBe("");
+      expect(probe.onerror).not.toHaveBeenCalled();
+    },
+  );
+  it.each<[string, unknown]>([
+    ["a number", 5],
+    ["a boolean", false],
+    ["a list", ["a"]],
+    ["an object", {}],
+  ])(
+    "refuses %s: a QueryRefusal, nothing sent, the query kept",
+    async (_label, bad) => {
+      const probe = await searched();
+      const before = probe.connection.query;
+      probe.connection.table.onsearch(untyped(bad));
+      expect(probe.send).toHaveBeenCalledTimes(1);
+      expect(probe.connection.query).toBe(before);
+      expect(probe.onerror).toHaveBeenCalledTimes(1);
+      expect(String(probe.onerror.mock.calls[0]?.[0])).toBe(
+        "QueryRefusal: The query has a search its type does not allow.",
+      );
+      expect(probe.connection.table.status).toBe("ready");
+      probe.connection.table.onsearch("b");
+      expect(probe.send.mock.calls[1]?.[0]?.request.get("search[value]")).toBe(
+        "b",
+      );
+    },
+  );
+});
+
 // @spec("CONN-29")
 describe("CONN-29", () => {
   const filters = { code: text("B") };
