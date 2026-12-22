@@ -1,6 +1,6 @@
 {
   "minTokens": 50,
-  "minLines": 5,
+  "minLines": 6,
   "maxSize": "1mb",
   "format": ["javascript", "typescript"],
   "pattern": "**/*.{ts,mjs,js}",
