@@ -79,11 +79,29 @@
       data,
     };
   };
-  // The page's transport. By meaning (the default, or without the option): a request equal to a recorded one, apart
-  // from its draw, gets that recorded answer with its own draw; any other request rejects, so the table shows its
-  // failed state and the console its error. The answers are the site's copy of the pinned set's, which
-  // ranked-answers.test.ts holds equal to it. The mode travels as the application's own parameter, read from the
-  // request's held query, as the recipe's `send` adds it to its request
+  // The recipe's parameter: `mode: "meaning"` added to the request by meaning, from the query it was built from
+  const withMode = (
+    request: ConnectionRequest,
+    query: ConnectionHeldQuery,
+  ): ConnectionRequest & { mode?: string } =>
+    query.searchSettings?.mode === "meaning"
+      ? { ...request, mode: "meaning" }
+      : request;
+  // The page's server, answering what goes on the wire. With search by meaning it reads `mode`: "meaning" is answered
+  // from the recorded answers to the request without it, and no mode by the stand-in search by words. Without search
+  // by meaning (`?semantic=off`) every request is answered from the recorded ones, as before #1738, so a request with
+  // a key the recorded one lacks rejects. A recorded answer goes to a request equal to it apart from its draw, with
+  // that draw; any other request rejects, so the table shows its failed state and the console its error. The answers
+  // are the site's copy of the pinned set's, which ranked-answers.test.ts holds equal to it
+  function answerFor(
+    sent: ConnectionRequest & { mode?: string },
+  ): object | undefined {
+    const { mode, ...plain } = sent;
+    // No text is the table as it is (the known rows, as by words): the server's route embeds no empty text
+    if (sent.search.value === "" || (semantic && mode === undefined))
+      return byWords(sent);
+    return recorded.get(key(semantic ? plain : sent));
+  }
   function send({
     request,
     signal,
@@ -93,15 +111,12 @@
     signal: AbortSignal;
     query: ConnectionHeldQuery;
   }): Promise<unknown> {
-    // No text is the table as it is (the known rows, as by words): the server's route embeds no empty text
-    const body =
-      query.searchSettings?.mode === "words" || request.search.value === ""
-        ? byWords(request)
-        : recorded.get(key(request));
+    const sent = withMode(request, query);
+    const body = answerFor(sent);
     // Built when it is due, so a rejection is not left unhandled while the answer waits
     const answer = (): Promise<unknown> =>
       body === undefined
-        ? Promise.reject(new Error(`No recorded answer: ${key(request)}`))
+        ? Promise.reject(new Error(`No recorded answer: ${key(sent)}`))
         : Promise.resolve({ ...body, draw: request.draw });
     if (delay === 0) return answer();
     return new Promise((resolve) => {
@@ -113,9 +128,10 @@
   const match: DataTableSearchOption = {
     id: "mode",
     label: "Match",
+    // Meaning first: the first choice is the one a query given none, or a value no choice has, reads as
     choices: [
-      { value: "words", label: "Words" },
       { value: "meaning", label: "Meaning" },
+      { value: "words", label: "Words" },
     ],
   };
   // The map is the one of SvelteDT's request fixtures (CONN-37), whose requests datatables-backend answers
@@ -132,7 +148,6 @@
       search: "greek letters",
       sort: [],
       limit: 10,
-      ...(semantic && { searchSettings: { mode: "meaning" } }),
     },
     ...(semantic && { searchOptions: [match] }),
     onerror: (error) => console.error(error),

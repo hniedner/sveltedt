@@ -465,9 +465,10 @@ by meaning:
   const match: DataTableSearchOption = {
     id: "mode",
     label: "Match",
+    // The first choice is the starting one, and the one a query given none, or a value no choice has, reads as
     choices: [
-      { value: "words", label: "Words" },
       { value: "meaning", label: "Meaning" },
+      { value: "words", label: "Words" },
     ],
   };
 
@@ -509,10 +510,7 @@ by meaning:
       { data: "id", name: "id" },
       { data: "title", name: "title", id: "title" },
     ],
-    query: {
-      limit: 10,
-      ...(semantic && { searchSettings: { mode: "meaning" } }),
-    },
+    query: { limit: 10 },
     ...(semantic && { searchOptions: [match] }),
     onerror: (error) => console.error(error),
   });
@@ -578,8 +576,9 @@ by meaning:
   table shows no select and the requests are those of a plain search. The helper holds the mode in its query, so
   "Cancel" during a slow search by meaning returns the select to the mode of the rows on screen, and "Reset table" to
   the starting one. The wire has no name for the mode, so `send` adds your own parameter; the helper writes nothing of
-  it into the request. Add a mode only when it is one of the option's choices: the helper reads a value it does not
-  know (from an old link or bookmark) as the first choice, and loads the first page under that choice.
+  it into the request. Add a mode only when it is one of the option's choices: the helper reads a query that gives
+  no mode, or a mode it does not know (from an old link or bookmark), as the first choice, "Meaning" here, and loads
+  the first page under it.
 - **A score column.** The rows are passed on as the server gives them, so a field your server adds, such as a
   similarity score or a matched passage, is a column like any other.
 
@@ -591,17 +590,20 @@ browser test, in Chromium, Firefox and WebKit, proves the points above but the s
 - a press on Name, by pointer or by keyboard, shows them by name, with `aria-sort` on Name;
 - the next press shows them best first again;
 - a new search text sends nothing until Enter, even well past the search delay, and that search clears the order;
-- "Match" by words sends the words mode and back by meaning the ranked request, with the select keeping focus and the
-  caption naming the best-first order only by meaning;
+- "Match" by words sends no mode, and back by meaning `mode: "meaning"` beside the ranked request, as `addMode` adds
+  it, with the select keeping focus and the caption naming the best-first order only by meaning;
 - a change of mode clears a sort by name, and its count is spoken;
 - text typed and not applied stays through a change of mode;
 - "Reset table" returns the mode to meaning;
 - "Cancel" during a slow change of mode returns the select to meaning, with the rows on screen;
+- the select stays while the search field shows its text-too-long alert;
 - with the page's load reporting no search by meaning (`?semantic=off`), there is no select, and the request is the
   ranked one as before.
 
-The page's transport answers a search by meaning only when the request equals a recorded one, so each of these also
-proves the request sent. The score column is read, not run.
+The page's server reads the mode from the request and answers a search by meaning only when the rest of it equals a
+recorded one, so each of these also proves the request sent. The select's return to the applied mode when an
+application ignores a choice, and its absence from a column's filter dialog, are proved by the unit tests, in jsdom;
+the score column is read, not run.
 
 ## Keeping the query in the address
 

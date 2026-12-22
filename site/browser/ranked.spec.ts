@@ -160,6 +160,7 @@ test("Cancel during a change of Match returns the select to meaning with the row
   await page.clock.runFor(60_000);
   await expect(firstCells(page)).toHaveText(BEST_FIRST);
   await match(page).selectOption("words");
+  await expect(match(page)).toHaveValue("words");
   // The still-loading text, and Cancel with it, shows 5 s after the indicator appears
   await page.clock.runFor(6000);
   await page.getByRole("button", { name: "Cancel" }).click();
@@ -177,4 +178,15 @@ test("without search by meaning on the server (?semantic=off) there is no Match 
   await expect(firstCells(page)).toHaveText(BEST_FIRST);
   await expect(page.getByRole("combobox")).toHaveCount(0);
   await expectNoPolicyBreak(page);
+});
+
+test("the Match select stays beside the search field while the field shows its text-too-long alert", async ({
+  page,
+}) => {
+  await openRanked(page);
+  const search = page.getByRole("searchbox", { name: "Search", exact: true });
+  await search.fill("x".repeat(256));
+  await expect(page.getByRole("alert")).toContainText("255");
+  await expect(match(page)).toBeVisible();
+  await expect(match(page)).toHaveValue("meaning");
 });
