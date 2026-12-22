@@ -508,13 +508,13 @@ export interface DataTableProps<Row> {
    * choice value given twice within one option, fewer than two choices or a blank label show the invalid-input alert, and so does a list with an
    * option while `onsearchsettings` is not given. They show where the search field does.
    */
-  searchOptions?: readonly DataTableSearchOption[] | null;
+  searchOptions?: readonly DataTableSearchOption[] | null | undefined;
   /**
    * The applied search settings, by option id: each select shows its option's entry, or the option's first choice for
    * none or a value that is no choice of it; an entry that names no option is ignored. Null or absent: every option at
    * its first choice. Not a record of texts: the invalid-input alert.
    */
-  searchSettings?: Readonly<Record<string, string>> | null;
+  searchSettings?: Readonly<Record<string, string>> | null | undefined;
   /**
    * Called with the whole next settings record, every option's id with its value, when the user chooses in a select;
    * the select shows `searchSettings` again until it changes, so a change the application ignores shows nothing it did
