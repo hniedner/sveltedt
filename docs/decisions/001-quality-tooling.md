@@ -143,8 +143,9 @@ says so and names what holds the rule now.
 - **`trustPolicy: no-downgrade`** in the three workspaces (2026-12-23, #1766). An install fails when a release carries
   weaker proof of its publisher (a trusted publisher, provenance) than an earlier release of the package had, as after a
   stolen token. pnpm checks every entry of the lockfile, on a frozen install too.
-  - Tried on the three lockfiles: one entry of 582, 107 and 40 was refused, `chokidar@4.0.3`, published by hand by its
-    usual maintainer in December 2024. It is under `trustPolicyExclude`; the entry goes when no lockfile holds it.
+  - Tried on the three lockfiles (582, 107 and 40 entries): the only release refused was `chokidar@4.0.3`, in the
+    root's and the consumer's, published without provenance by its usual maintainer in December 2024. Its code matches
+    the tagged source. Each of the two lists it under `trustPolicyExclude` until its own lockfile no longer holds it.
   - A new refusal is looked up on the registry before it is excluded, by exact version, with the reason beside it.
 
 ## Licences
