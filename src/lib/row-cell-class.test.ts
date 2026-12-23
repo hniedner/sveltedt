@@ -3,6 +3,7 @@ import { SvelteSet } from "svelte/reactivity";
 import { flushSync, tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
+import { flag } from "../../test/flag.svelte.ts";
 import HookHost from "../../test/HookHost.svelte";
 import DataTable from "./DataTable.svelte";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
@@ -281,6 +282,28 @@ describe("THEME-28, the hooks on a press of a row's box", () => {
     expect(rowClass).not.toHaveBeenCalled();
     // Not for every row: at most the pressed row's id is read
     expect(getRowId.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+});
+
+// Each hook has a check of its own, so state read by one hook alone calls the other for no row and no cell (#1804)
+describe("the hooks on a change of state that only one of them reads", () => {
+  const marked = (id: string) => (flag.on === (id === "r1") ? "hot" : "");
+  it.each<[string, "rowClass" | "cellClass", "rowClass" | "cellClass"]>([
+    ["rowClass reads it: cellClass is not called", "rowClass", "cellClass"],
+    ["cellClass reads it: rowClass is not called", "cellClass", "rowClass"],
+  ])("%s", (_row, reads, other) => {
+    flag.on = true;
+    const reading = vi.fn(({ row }: { row: Item }) => marked(row.id));
+    const still = vi.fn(() => "");
+    mount({ [reads]: reading, [other]: still });
+    const shown = () => hotClass(reads === "rowClass" ? trs() : cells("Code"));
+    expect(shown()).toEqual([true, false]);
+    expect(still).toHaveBeenCalled();
+    still.mockClear();
+    flag.on = false;
+    flushSync();
+    expect(shown()).toEqual([false, true]);
+    expect(still).not.toHaveBeenCalled();
   });
 });
 
