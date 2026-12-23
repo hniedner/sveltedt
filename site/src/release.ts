@@ -20,17 +20,22 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "1.2.0",
+  version: "1.3.0",
   features: [
     {
-      name: "A new column width is announced",
+      name: "A second view of the same records",
       sentence:
-        'In the Columns dialog of the full page, "Narrower" and "Wider" under a column\'s "More actions" tell a screen reader the column\'s new width, as the move buttons tell its new place; nothing changes on screen.',
+        "Point at a row and its record is outlined in the list beside the table, or point at a record there and its row gets the hover surface; the selection is shared, and each view can follow what the other shows.",
       views: [
         {
-          label: "The full page, with its Columns dialog",
-          href: "/full.html",
-          shows: "Full page",
+          label: "Linked views, with the rows in the browser",
+          href: "/linked-local.html",
+          shows: "Linked views, rows in the browser",
+        },
+        {
+          label: "Linked views, with the rows from a server",
+          href: "/linked-server.html",
+          shows: "Linked views, rows from a server",
         },
       ],
     },
