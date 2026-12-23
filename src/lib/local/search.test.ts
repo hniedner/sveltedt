@@ -138,6 +138,9 @@ describe("LOCAL-20", () => {
   it.each(more)("text filter %j keeps %s", (filter, expected) => {
     expect(found(values, text(filter))).toEqual(answer(expected, 8));
   });
+  it("folds a cell that holds no ASCII character at all", () => {
+    expect(found(["É", "O"], text("e"))).toEqual(["a"]);
+  });
   it("removes the combining marks of text already decomposed", () => {
     const decomposed = ["Cafe\u0301 au lait", "Cafe"];
     expect(found(decomposed, text('"cafe au"'))).toEqual(["a"]);
