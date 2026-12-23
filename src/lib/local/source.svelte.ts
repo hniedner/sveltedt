@@ -118,6 +118,267 @@ const atLast: Place = (offset, total, limit) =>
   offset < total ? offset : Math.max(0, Math.ceil(total / limit) - 1) * limit;
 const asAsked: Place = (offset) => offset;
 
+// The column map and the table columns as read at creation, or what reading them threw
+type Taken =
+  | { readonly columns: unknown; readonly copy: unknown }
+  | { readonly failure: unknown };
+
+// The column map and the table columns read once, at creation: each map entry's fields (LOCAL-62) and each item's id
+// and value (LOCAL-61), so a map, list or item changed later reaches no query function built for new rows. A map or
+// list of the wrong shape is copied as it is, for the query function to refuse (LOCAL-60), a hole as undefined. A
+// getter that throws here is a failure at creation, which every query function throws
+function takeColumns<Row>(options: LocalSourceOptions<Row>): Taken {
+  try {
+    const map: unknown = options.columns;
+    const given: unknown = options.tableColumns;
+    return {
+      // The fields createLocalQuery reads, as it copies them (query.ts loads without Svelte, LOCAL-07)
+      columns: isObject(map)
+        ? Object.fromEntries(
+            Object.entries(map).map(([id, entry]) => [
+              id,
+              isObject(entry)
+                ? {
+                    value: entry.value,
+                    type: entry.type,
+                    sortValue: entry.sortValue,
+                    filterValue: entry.filterValue,
+                    searchable: entry.searchable,
+                  }
+                : entry,
+            ]),
+          )
+        : map,
+      copy: Array.isArray(given)
+        ? Array.from(given as readonly unknown[], (item) =>
+            isObject(item) ? { id: item.id, value: item.value } : item,
+          )
+        : given,
+    };
+  } catch (failure) {
+    return { failure };
+  }
+}
+
+function readRows<Row>(options: LocalSourceOptions<Row>): Read<Row> {
+  try {
+    return { list: options.rows() };
+  } catch (failure) {
+    return { failure };
+  }
+}
+
+// The query function over a read, or one that throws why there is none
+function open<Row>(
+  got: Read<Row>,
+  taken: Taken,
+  locale: string,
+): (q: DataTableQuery) => LocalPage<Row> {
+  try {
+    if ("failure" in got) throw got.failure;
+    if ("failure" in taken) throw taken.failure;
+    return createLocalQuery({
+      rows: got.list,
+      columns: taken.columns as LocalColumns<Row>,
+      locale,
+      tableColumns: taken.copy as LocalSourceOptions<Row>["tableColumns"],
+    });
+  } catch (failure) {
+    return () => {
+      throw failure;
+    };
+  }
+}
+
+// What a source holds and does, one per createLocalSource. Built only while a component initialises (its effect needs
+// that context). `held` and `page` are read by the returned object's getters, so they are state
+class LocalPages<Row> {
+  // The query held, one object replaced as a whole
+  // Its first value is set by the constructor; declared here, as the mutation run's instrumented constructor may not
+  // hold a rune
+  held = $state.raw() as HeldQuery;
+  // The answered page; none while the source has failed
+  page = $state.raw<LocalPage<Row>>();
+  readonly #options: LocalSourceOptions<Row>;
+  readonly #locale: string;
+  readonly #taken: Taken;
+  // What `rows` gives, read again when what it reads changes; a derived value, so it never throws
+  readonly #got = $derived.by(() => readRows(this.#options));
+  // The read last answered, the list it gave (undefined when reading it threw) and the query function over it
+  #seen: Read<Row>;
+  #rows: readonly Row[] | undefined;
+  #run: (q: DataTableQuery) => LocalPage<Row>;
+  // Whether a list with a row in it was answered yet. Until then the total says nothing about where a page starts, so
+  // an initial or written offset is held as given, and the first rows answered place it (#1757)
+  #loaded = false;
+  // The sort a reset restores, a copy of its own so a change to the sort shown does not reach it (LOCAL-62): none when
+  // the initial one breaks its type, so a reset can recover (LOCAL-35)
+  readonly #initialSort: readonly DataTableSortEntry[];
+
+  constructor(options: LocalSourceOptions<Row>) {
+    const { locale, query } = options;
+    this.#options = options;
+    this.#locale = locale;
+    this.#taken = takeColumns(options);
+    this.#seen = untrack(() => this.#got);
+    this.#rows = "list" in this.#seen ? this.#seen.list : undefined;
+    this.#run = untrack(() => open(this.#seen, this.#taken, locale));
+    // A query that is no object is held as the empty one, whose missing limit the first answer refuses (LOCAL-37)
+    const first = hold(isObject(query) ? query : ({} as DataTableQuery));
+    this.held = first;
+    this.#initialSort = isSortList(first.sort) ? copySort(first.sort) : [];
+    untrack(() =>
+      // Stryker disable next-line BooleanLiteral: `true` is equivalent, at creation no page is held, so `#answered` is false
+      this.#settle(() => this.held, this.#starting(), this.#failed, false),
+    );
+    // Its first run, at once, finds creation's read, unless an `onerror` at creation changed what `rows` reads
+    $effect.pre(() => {
+      const next = this.#got;
+      untrack(() => this.#adopt(next));
+    });
+  }
+
+  // Untracked, so an `onerror` that reads or sets state never makes the reading of the rows depend on it
+  #report(error: unknown): void {
+    const options = this.#options;
+    untrack(() =>
+      options.onerror ? options.onerror(error) : console.error(error),
+    );
+  }
+
+  #hasRows(): boolean {
+    return !!this.#rows?.length;
+  }
+
+  #starting(): Place {
+    return this.#loaded || this.#hasRows() ? atStart : asAsked;
+  }
+
+  #placeNew(): Place {
+    return this.#loaded ? atLast : this.#starting();
+  }
+
+  // Whether an answered query is the one held in value; a defined page means the held query was answered, so it is of
+  // its type and the compare cannot throw
+  #answered(asked: HeldQuery): boolean {
+    return this.page !== undefined && sameQuery(asked, this.held);
+  }
+
+  // Answers the query `ask` gives, at the offset `place` gives, and holds it; a failure is reported and `fail` says
+  // what it changes. With `keep`, an answered query equal to the one held keeps both objects (LOCAL-52)
+  #settle(
+    ask: () => HeldQuery,
+    place: Place,
+    fail: () => void,
+    keep: boolean,
+  ): void {
+    try {
+      let asked = ask();
+      // Untracked, so an intent called in an effect makes it depend on the intent's argument alone (LOCAL-56, #1755)
+      untrack(() => {
+        let answer = this.#run(asked);
+        const offset = place(asked.offset, answer.total, asked.limit);
+        // Made false never moves the offset (LOCAL-39's tests kill it); made true copies a query whose offset stays, so
+        // `query` would be a new object and an effect reading it would run again (LOCAL-52's new-list row kills it)
+        if (offset !== asked.offset)
+          answer = this.#run((asked = { ...asked, offset }));
+        if (keep && this.#answered(asked)) return;
+        [this.held, this.page] = [asked, answer];
+        this.#loaded ||= this.#hasRows();
+      });
+    } catch (failure) {
+      fail();
+      this.#report(failure);
+    }
+  }
+
+  readonly #failed = (): void => {
+    this.page = undefined;
+  };
+
+  // An intent's failure changes nothing
+  apply(intent: QueryIntent): void {
+    this.#settle(
+      () =>
+        nextQuery(
+          untrack(() => this.held),
+          intent,
+        ),
+      asAsked,
+      () => {},
+      true,
+    );
+  }
+
+  // Restores the initial sort and clears the filters and the search; the page size is kept
+  reset(): void {
+    this.apply({ kind: "reset", sort: this.#initialSort });
+  }
+
+  // A page or size the pager's numbers do not allow is refused before the query changes, as by the connection helper
+  // (LOCAL-36): the size rule would otherwise derive an offset from it and name that
+  turn(intent: Extract<QueryIntent, { kind: "page" | "size" }>): void {
+    const refused = pagerMisfit(intent);
+    if (refused === undefined) this.apply(intent);
+    else this.#report(refused);
+  }
+
+  // Whether a written query is the one held in value; a held query that breaks its type (here a sort names each column
+  // at most once, as the query function's own check has it), an initial one refused, is the same as no other, so a
+  // query written is answered over it (LOCAL-55)
+  #unchanged(written: DataTableQuery): boolean {
+    const next = misfit(written);
+    return (
+      !(next instanceof Error) &&
+      !(misfit(this.held) instanceof Error) &&
+      isSortList(this.held.sort) &&
+      sameQuery(next, this.held)
+    );
+  }
+
+  // The whole query written. Untracked, so a write in an effect never makes the effect depend on the source's state
+  // (LOCAL-56). A query that is no object goes to the query function as given, which refuses it (LOCAL-54)
+  replace(written: DataTableQuery): void {
+    untrack(() => {
+      if (this.#unchanged(written)) return;
+      this.#settle(
+        () => (isObject(written) ? hold(written) : (written as HeldQuery)),
+        this.#starting(),
+        () => {},
+        true,
+      );
+    });
+  }
+
+  // Answers a new read: a new list, or a failure to read one; the same list again changes nothing
+  #adopt(next: Read<Row>): void {
+    if (next === this.#seen) return;
+    this.#seen = next;
+    if ("list" in next && next.list === this.#rows) return;
+    this.#rows = "list" in next ? next.list : undefined;
+    this.#run = open(next, this.#taken, this.#locale);
+    this.#settle(() => this.held, this.#placeNew(), this.#failed, false);
+  }
+
+  // Where the page shown stands: the pager's numbers, which the table's `pageInfo` gives too (LOCAL-57)
+  position():
+    | Pick<
+        PaginationQueryProps,
+        "offset" | "limit" | "total" | "unfilteredTotal"
+      >
+    | undefined {
+    const { page } = this;
+    return (
+      page && {
+        offset: this.held.offset,
+        limit: this.held.limit,
+        total: page.total,
+        unfilteredTotal: page.unfilteredTotal,
+      }
+    );
+  }
+}
+
 /**
  * Sorts, filters, searches and pages rows the application holds, for `DataTable` and `Pagination`: the same
  * table and pager props as the connection helper, without its transport, each change computed at once.
@@ -130,245 +391,53 @@ const asAsked: Place = (offset) => offset;
 export function createLocalSource<Row = unknown>(
   options: LocalSourceOptions<Row>,
 ): LocalSource<Row> {
-  const { locale, query } = options;
-  // The column map and the table columns read once, at creation: each map entry's fields (LOCAL-62) and each item's id
-  // and value (LOCAL-61), so a map, list or item changed later reaches no query function built for new rows. A map or
-  // list of the wrong shape is copied as it is, for the query function to refuse (LOCAL-60), a hole as undefined. A
-  // getter that throws here is a failure at creation, which every query function throws
-  const taken = (():
-    | { readonly columns: unknown; readonly copy: unknown }
-    | { readonly failure: unknown } => {
-    try {
-      const map: unknown = options.columns;
-      const given: unknown = options.tableColumns;
-      return {
-        // The fields createLocalQuery reads, as it copies them (query.ts loads without Svelte, LOCAL-07)
-        columns: isObject(map)
-          ? Object.fromEntries(
-              Object.entries(map).map(([id, entry]) => [
-                id,
-                isObject(entry)
-                  ? {
-                      value: entry.value,
-                      type: entry.type,
-                      sortValue: entry.sortValue,
-                      filterValue: entry.filterValue,
-                      searchable: entry.searchable,
-                    }
-                  : entry,
-              ]),
-            )
-          : map,
-        copy: Array.isArray(given)
-          ? Array.from(given as readonly unknown[], (item) =>
-              isObject(item) ? { id: item.id, value: item.value } : item,
-            )
-          : given,
-      };
-    } catch (failure) {
-      return { failure };
-    }
-  })();
-  // Untracked, so an `onerror` that reads or sets state never makes the reading of the rows depend on it
-  const report = (error: unknown): void =>
-    untrack(() =>
-      options.onerror ? options.onerror(error) : console.error(error),
-    );
-  const read = (): Read<Row> => {
-    try {
-      return { list: options.rows() };
-    } catch (failure) {
-      return { failure };
-    }
-  };
-  // The query function over a read, or one that throws why there is none
-  const open = (got: Read<Row>): ((q: DataTableQuery) => LocalPage<Row>) => {
-    try {
-      if ("failure" in got) throw got.failure;
-      if ("failure" in taken) throw taken.failure;
-      return createLocalQuery({
-        rows: got.list,
-        columns: taken.columns as LocalColumns<Row>,
-        locale,
-        tableColumns: taken.copy as LocalSourceOptions<Row>["tableColumns"],
-      });
-    } catch (failure) {
-      return () => {
-        throw failure;
-      };
-    }
-  };
-  // What `rows` gives, read again when what it reads changes; a derived value, so it never throws
-  const got = $derived.by(read);
-  // The read last answered, the list it gave (undefined when reading it threw) and the query function over it
-  let seen = untrack(() => got);
-  let rows = "list" in seen ? seen.list : undefined;
-  let run = untrack(() => open(seen));
-  // Whether a list with a row in it was answered yet. Until then the total says nothing about where a page starts, so
-  // an initial or written offset is held as given, and the first rows answered place it (#1757)
-  let loaded = false;
-  const hasRows = (): boolean => !!rows?.length;
-  const starting = (): Place => (loaded || hasRows() ? atStart : asAsked);
-  const placeNew = (): Place => (loaded ? atLast : starting());
-  // A query that is no object is held as the empty one, whose missing limit the first answer refuses (LOCAL-37)
-  const first = hold(isObject(query) ? query : ({} as DataTableQuery));
-  let held = $state.raw(first);
-  // The answered page; none while the source has failed
-  let page = $state.raw<LocalPage<Row>>();
-  // The sort a reset restores, a copy of its own so a change to the sort shown does not reach it (LOCAL-62): none when
-  // the initial one breaks its type, so a reset can recover (LOCAL-35)
-  const initialSort = isSortList(first.sort) ? copySort(first.sort) : [];
-  // Whether an answered query is the one held in value; a defined page means the held query was answered, so it is of
-  // its type and the compare cannot throw
-  const answered = (asked: HeldQuery): boolean =>
-    page !== undefined && sameQuery(asked, held);
-  // Answers the query `ask` gives, at the offset `place` gives, and holds it; a failure is reported and `fail` says
-  // what it changes. With `keep`, an answered query equal to the one held keeps both objects (LOCAL-52)
-  function settle(
-    ask: () => HeldQuery,
-    place: Place,
-    fail: () => void,
-    keep: boolean,
-  ): void {
-    try {
-      let asked = ask();
-      // Untracked, so an intent called in an effect makes it depend on the intent's argument alone (LOCAL-56, #1755)
-      untrack(() => {
-        let answer = run(asked);
-        const offset = place(asked.offset, answer.total, asked.limit);
-        // Made false never moves the offset (LOCAL-39's tests kill it); made true copies a query whose offset stays, so
-        // `query` would be a new object and an effect reading it would run again (LOCAL-52's new-list row kills it)
-        if (offset !== asked.offset)
-          answer = run((asked = { ...asked, offset }));
-        if (keep && answered(asked)) return;
-        [held, page] = [asked, answer];
-        loaded ||= hasRows();
-      });
-    } catch (failure) {
-      fail();
-      report(failure);
-    }
-  }
-  const failed = (): void => {
-    page = undefined;
-  };
-  // Stryker disable next-line BooleanLiteral: `true` is equivalent, at creation no page is held, so `answered` is false
-  untrack(() => settle(() => held, starting(), failed, false));
-  // An intent's failure changes nothing
-  const apply = (intent: QueryIntent): void =>
-    settle(
-      () =>
-        nextQuery(
-          untrack(() => held),
-          intent,
-        ),
-      asAsked,
-      () => {},
-      true,
-    );
-  // A page or size the pager's numbers do not allow is refused before the query changes, as by the connection helper
-  // (LOCAL-36): the size rule would otherwise derive an offset from it and name that
-  function turn(intent: Extract<QueryIntent, { kind: "page" | "size" }>): void {
-    const refused = pagerMisfit(intent);
-    if (refused === undefined) apply(intent);
-    else report(refused);
-  }
-  // Whether a written query is the one held in value; a held query that breaks its type (here a sort names each column
-  // at most once, as the query function's own check has it), an initial one refused, is the same as no other, so a
-  // query written is answered over it (LOCAL-55)
-  const unchanged = (written: DataTableQuery): boolean => {
-    const next = misfit(written);
-    return (
-      !(next instanceof Error) &&
-      !(misfit(held) instanceof Error) &&
-      isSortList(held.sort) &&
-      sameQuery(next, held)
-    );
-  };
-  // Answers a new read: a new list, or a failure to read one; the same list again changes nothing
-  function adopt(next: Read<Row>): void {
-    if (next === seen) return;
-    seen = next;
-    if ("list" in next && next.list === rows) return;
-    rows = "list" in next ? next.list : undefined;
-    run = open(next);
-    settle(() => held, placeNew(), failed, false);
-  }
-  // Its first run, at once, finds creation's read, unless an `onerror` at creation changed what `rows` reads
-  $effect.pre(() => {
-    const next = got;
-    untrack(() => adopt(next));
-  });
-  // Where the page shown stands: the pager's numbers, which the table's `pageInfo` gives too (LOCAL-57)
-  const position = ():
-    | Pick<
-        PaginationQueryProps,
-        "offset" | "limit" | "total" | "unfilteredTotal"
-      >
-    | undefined =>
-    page && {
-      offset: held.offset,
-      limit: held.limit,
-      total: page.total,
-      unfilteredTotal: page.unfilteredTotal,
-    };
+  const pages = new LocalPages(options);
   return {
     table: {
       get rows() {
-        return page?.rows ?? [];
+        return pages.page?.rows ?? [];
       },
       get status() {
-        return page ? "ready" : "failed";
+        return pages.page ? "ready" : "failed";
       },
       busy: false,
       searchDelay: 0,
       get pageInfo() {
-        return position();
+        return pages.position();
       },
       get sort() {
-        return held.sort;
+        return pages.held.sort;
       },
       get filters() {
-        return held.filters;
+        return pages.held.filters;
       },
       get search() {
-        return held.search;
+        return pages.held.search;
       },
       // A sort or filters given as null or undefined, which only plain JavaScript passes, clear them, as the
       // connection helper's do (CONN-16, CONN-29)
       onsort: (sort: DataTableSortEntry[] | null | undefined) =>
-        apply({ kind: "sort", sort: sort ?? [] }),
+        pages.apply({ kind: "sort", sort: sort ?? [] }),
       onfilters: (
         filters:
           Readonly<Record<string, DataTableFilterState>> | null | undefined,
-      ) => apply({ kind: "filters", filters: filters ?? {} }),
-      onsearch: (search: string) => apply({ kind: "search", search }),
-      // Restores the initial sort and clears the filters and the search; the page size is kept
-      onreset: () => apply({ kind: "reset", sort: initialSort }),
+      ) => pages.apply({ kind: "filters", filters: filters ?? {} }),
+      onsearch: (search: string) => pages.apply({ kind: "search", search }),
+      onreset: () => pages.reset(),
     },
     get query(): HeldQuery {
-      return held;
+      return pages.held;
     },
-    // Untracked, so a write in an effect never makes the effect depend on the source's state (LOCAL-56). A query that
-    // is no object goes to the query function as given, which refuses it (LOCAL-54)
     set query(written: DataTableQuery) {
-      untrack(() => {
-        if (unchanged(written)) return;
-        settle(
-          () => (isObject(written) ? hold(written) : (written as HeldQuery)),
-          starting(),
-          () => {},
-          true,
-        );
-      });
+      pages.replace(written);
     },
     get pager() {
-      const at = position();
+      const at = pages.position();
       return (
         at && {
           ...at,
-          onpage: (offset: number) => turn({ kind: "page", offset }),
-          onsize: (limit: number) => turn({ kind: "size", limit }),
+          onpage: (offset: number) => pages.turn({ kind: "page", offset }),
+          onsize: (limit: number) => pages.turn({ kind: "size", limit }),
         }
       );
     },
