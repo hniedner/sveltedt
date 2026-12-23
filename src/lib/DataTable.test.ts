@@ -1456,6 +1456,18 @@ describe("A11Y-05", () => {
       expect(said()).toBe("3 rows displayed");
     });
 
+    it("after a count whose text is empty, speaks the next count at once", async () => {
+      const messages = {
+        rowCount: (count: number) => (count === 0 ? "" : `${count} rows`),
+      };
+      const { rerender } = render(DataTable<Item>, query({ messages }));
+      expect(said()).toBe("2 rows");
+      await rerender(query({ messages, rows: [] }));
+      expect(said()).toBe("");
+      await rerender(query({ messages, rows: manyRows(3) }));
+      expect(said()).toBe("3 rows");
+    });
+
     it("keeps the timer of a sort when the rows are replaced inside the delay, and speaks the new count 400 ms after the sort", async () => {
       const { rerender } = render(DataTable<Item>, query());
       await rerender(query({ sort: byName("desc") }));

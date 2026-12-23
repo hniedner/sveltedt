@@ -25,12 +25,14 @@ import type {
 
 // undefined never reaches here: DataTable.svelte defaults status to 'ready' first; null does, and is refused (RND-05)
 // Listed as the keys of a Record over the union, so a status added to the type and missing here fails to compile
+// Stryker disable BooleanLiteral: equivalent, only the keys are read
 const STATUSES: readonly unknown[] = Object.keys({
   loading: true,
   ready: true,
   failed: true,
   stopped: true,
 } satisfies Record<DataTableStatus, true>);
+// Stryker restore BooleanLiteral
 
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
@@ -244,11 +246,13 @@ function rowsNamed<Row>(
 
 // Stryker restore BlockStatement
 // As STATUSES, held to the type of a column's align
+// Stryker disable BooleanLiteral: equivalent, only the keys are read
 const ALIGNS: readonly unknown[] = Object.keys({
   start: true,
   center: true,
   end: true,
 } satisfies Record<NonNullable<DataTableColumn<unknown>["align"]>, true>);
+// Stryker restore BooleanLiteral
 // A setting given as undefined or null counts as not given (the class hooks and the tokens)
 const given = (value: unknown): boolean =>
   value !== undefined && value !== null;
