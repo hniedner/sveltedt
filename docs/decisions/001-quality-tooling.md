@@ -140,6 +140,13 @@ says so and names what holds the rule now.
   - A security fix younger than that is listed under `minimumReleaseAgeExclude` with its GHSA id on the same line,
     and review checks it (no script reads the list). Decided in the review of this change: the cooldown guards against a poisoned release, and a security fix is
     not held back by policy.
+- **`trustPolicy: no-downgrade`** in the three workspaces (2026-12-23, #1766). An install fails when a release carries
+  weaker proof of its publisher (a trusted publisher, provenance) than an earlier release of the package had, as after a
+  stolen token. pnpm checks every entry of the lockfile, on a frozen install too.
+  - Tried on the three lockfiles (582, 107 and 40 entries): the only release refused was `chokidar@4.0.3`, in the
+    root's and the consumer's, published without provenance by its usual maintainer in December 2024. Its code matches
+    the tagged source. Each of the two lists it under `trustPolicyExclude` until its own lockfile no longer holds it.
+  - A new refusal is looked up on the registry before it is excluded, by exact version, with the reason beside it.
 
 ## Licences
 
