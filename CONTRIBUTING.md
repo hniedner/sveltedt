@@ -6,7 +6,7 @@ of conduct](CODE_OF_CONDUCT.md).
 
 ## Your first change
 
-You need Node (the major version in `.node-version`) and pnpm (the version in `package.json`'s `packageManager`).
+You need Node (the major version in `.node-version`), pnpm (the version in `package.json`'s `packageManager`) and `jq`.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -16,7 +16,8 @@ pnpm test         # the unit tests
 
 1. Start from an issue that names the behaviour to add or the defect to fix; open one if there is none.
 2. Write the test that fails without your change, then the change. The component is in `src/lib/`, its tests beside it,
-   the browser specs in `site/browser/`. `pnpm site:serve` serves the built test site at http://127.0.0.1:4173.
+   the browser specs in `site/browser/`. `pnpm site:serve` serves the built test site at http://127.0.0.1:4173; stop it
+   before the unit tests, which use the same port.
 3. Run `pnpm run static` (formatting, lint and types) and the unit tests.
 4. If adopters get something new or different, add a changeset with `pnpm changeset`.
 5. Open the pull request. CI runs every other check, the browsers included, so you need none of them on your machine.
@@ -91,9 +92,11 @@ CI (`.github/workflows/ci.yml`) runs the same commands (PRD-G3), one browser eng
 plus the secret scan of the commits and their messages, a check that no workflow names an npm token, actionlint and
 zizmor, and the `budget` job: PRD-P2's time budgets in Chromium (`pnpm run budget`), which hold only on CI's runner,
 so a local run of it informs and proves nothing. Its `gate` check is required on `main`. Mutation testing runs by
-hand before every release (gates.md G8). CI is the proof, so a first change needs only the steps above. With this set-up in place, `pnpm gate:push`
-before a push finds most of what CI would, and the whole `pnpm gate` is worth its time when a change touches the browser
-specs, the gate or the build.
+hand before every release (gates.md G8).
+
+CI is the proof, so a contributor needs only the steps at the top. A maintainer runs `pnpm gate:push` before a pull
+request, and before each later push that changes code, tests, configuration or the site (`pnpm run static` alone for a
+text-only change), and the whole `pnpm gate` when the change touches the browser specs, the gate or the build.
 
 ## Git hooks and commit headers
 
@@ -117,7 +120,7 @@ notes come from changesets (below).
 - **Every automated check reports exactly one of pass, fail or could not check.** Could not check blocks like a fail
   and never shows as a pass: a check that cannot run or finds nothing to scan. Where an engine or tool cannot decide a
   criterion (axe's incomplete items among them), the check does not decide it there: the criterion is assigned by name
-  to a manual step, and the release pull request's description records that step's pass or fail; a manual step
+  to a manual step, and the release pull request's description records that step's pass or fail ([how a release is made](docs/engineering/releasing.md)); a manual step
   not recorded is could not check.
 - **Test first, from the outside in.** The acceptance test is written at the outermost layer that can prove the
   behaviour and is shown failing for the right reason before the code is written; the commit message names the break
