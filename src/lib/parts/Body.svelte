@@ -65,7 +65,7 @@
     shift,
     onopen,
   }: Props = $props();
-  // The name of a row's details button; the fallback cannot be reached, as `expand`'s: the button shows only with
+  // The name of a row's details button; the fallback cannot be reached: the button shows only with
   // valid child rows, which have `detailName`
   // Stryker disable next-line OptionalChaining: unreachable, see above
   const detailNameOf = (row: Row) => detailName?.({ row });

@@ -76,7 +76,7 @@ export function hiddenSortSummary(
   if (!order.some((entry) => hidden.includes(entry.id))) return "";
   return words.sortSummary({
     entries: order.map((entry) => {
-      // Stryker disable next-line OptionalChaining,LogicalOperator,StringLiteral: unreachable fallback, see above
+      // Stryker disable next-line OptionalChaining,LogicalOperator,StringLiteral: every id of a valid order names a column
       const label = columns.find(({ id }) => id === entry.id)?.label ?? "";
       const isHidden = hidden.includes(entry.id);
       return {

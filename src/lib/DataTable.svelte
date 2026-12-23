@@ -98,13 +98,6 @@ The data table. Its props are {@link DataTableProps}.
   const sortSummary = $derived(
     hiddenSortSummary(order, props.columns, hidden, words),
   );
-  // The props validateTable checks, which faultPlace reads again in development (RND-17)
-  const checked = $derived({
-    ...props,
-    status,
-    emptyOption: words.emptyOption,
-    cached: { rows: () => rowsFault, hooks: () => hooksFault },
-  });
   // The row-wise checks, each in a $derived of its own, so a change only another check reads (a press on a row's box)
   // calls neither `getRowId` for every row nor a class hook again. A $derived is computed when first read, so each
   // still runs only once the checks before it pass
@@ -119,7 +112,13 @@ The data table. Its props are {@link DataTableProps}.
       hidden,
     }),
   );
-  const fault = $derived(validateTable(checked));
+  const fault = $derived(
+    validateTable(props, {
+      status,
+      emptyOption: words.emptyOption,
+      cached: { rows: () => rowsFault, hooks: () => hooksFault },
+    }),
+  );
   // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
   // (STATE-08), and the header box speaks for these rows only (SEL-02). None while there is a fault: the header box
   // reads them again after `onselectpage`, which may have made the input invalid, and a throwing `isSelected` must not
@@ -173,8 +172,8 @@ The data table. Its props are {@link DataTableProps}.
   const span = $derived(shownColumns.length + controls);
   // The footer row shows while a shown column has a footer (FTR-02)
   const footed = $derived(shownColumns.some(hasFooter));
-  // The empty body's message: no match while the table's own search or a column filter applies; no data otherwise, the rows the application's own criteria emptied included (STATE-03, STATE-30). Read
-  // only while the input is valid
+  // The empty body's message: no match while the table's own search or a column filter applies; no data otherwise, the
+  // rows the application's own criteria emptied included (STATE-03, STATE-30). Read only while the input is valid
   const emptyText = $derived(
     narrows(props.search, props.filters) ? words.noMatch : words.empty,
   );
@@ -218,7 +217,7 @@ The data table. Its props are {@link DataTableProps}.
   // The cause of a fault goes to the developer (RND-17). The line is a derived text, so the effect runs again only when
   // it changes: once for each change of the code, or in development of the place too, and never on the server
   const faultText = $derived(
-    fault === null ? null : tableFaultLine(fault, checked),
+    fault === null ? null : tableFaultLine(fault, props, words.emptyOption),
   );
   $effect(() => {
     if (faultText !== null) console.error(faultText);
@@ -469,6 +468,7 @@ The data table. Its props are {@link DataTableProps}.
     changed={changes.shown}
     {words}
     cancel={shownCancel.current}
+    button={cancelButton}
     keep={(button: HTMLButtonElement | null) => (cancelButton = button)}
   />
   <div class="sdt-sr-only" aria-live="polite">{live.quiet ? "" : count}</div>

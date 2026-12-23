@@ -2,8 +2,10 @@ import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { useConsoleErrors } from "../../test/console-spy.ts";
+import { flag } from "../../test/flag.svelte.ts";
 import StateTable from "../../test/StateTable.svelte";
 import DetailTable from "../../test/DetailTable.svelte";
+import DataTable from "./DataTable.svelte";
 import type {
   DataTableColumn,
   DataTableProps,
@@ -720,4 +722,50 @@ describe("THEME-65", () => {
     ][])
       expect(columns).toContain(context.column);
   });
+});
+
+// A page of many rows refetched by a server turns `busy` on and off each time: neither the check of the input nor the
+// markup reads the application's functions again for it
+describe("a change of a prop that no check reads", () => {
+  it.each<[string, unknown]>([
+    ["busy", true],
+    ["searchOnEnter", true],
+    ["oncancel", () => {}],
+  ])(
+    "%s calls no function of the selection and no detailName again",
+    async (prop, value) => {
+      const spies = {
+        isSelected: vi.fn(() => false),
+        isSelectable: vi.fn(() => true),
+        name: vi.fn(selection.name),
+        detailName: vi.fn(detailName),
+      };
+      const calls = () =>
+        Object.values(spies).map((spy) => spy.mock.calls.length);
+      // The one prop a signal of its own, as a page passes it: Testing Library's `rerender` changes them all at once
+      flag.on = false;
+      const props = {
+        ...given,
+        ...selectionProps,
+        selection: spies,
+        // No row is open, so it is never drawn
+        detail: cast(() => {}),
+        detailName: spies.detailName,
+        onexpand: () => {},
+      };
+      Object.defineProperty(props, prop, {
+        enumerable: true,
+        get: () => (flag.on ? value : undefined),
+      });
+      const { unmount } = render(DataTable<Item>, props);
+      expect(Math.min(...calls())).toBeGreaterThan(0);
+      for (const spy of Object.values(spies)) spy.mockClear();
+      flag.on = true;
+      await tick();
+      const after = calls();
+      unmount();
+      flag.on = false;
+      expect(after).toEqual([0, 0, 0, 0]);
+    },
+  );
 });

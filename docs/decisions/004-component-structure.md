@@ -88,8 +88,8 @@ decision (see Region order).
   line and loading line are parts (`Body`, `Footer`, `HeadControls`, `DropLine`, `StatusLine`). They fit the size limit,
   not rule (1) to (3). Cancel's element stays the root's to hand focus from: `StatusLine` reports it through a callback
   (`keep`), as no part binds two ways. The boxes' logic is in `RowBoxes`, the held Shift in `PressShift`, the table's
-  own focus and ring in `TableFocus`. The root reads its props as `props.name`, one object, so the validation gets every
-  prop without a list to keep.
+  own focus and ring in `TableFocus`. The root reads its props as `props.name`, one object, so the validation reads
+  each prop from it, and runs again only for a prop it read.
 
 ## State
 

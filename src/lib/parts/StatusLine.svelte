@@ -13,11 +13,21 @@
     words: DataTableMessages;
     // The callback of "Cancel" as drawn, and the table's hold of its button, which hands focus on before it goes
     cancel: (() => void) | null | undefined;
+    button: HTMLButtonElement | null;
     keep: (button: HTMLButtonElement | null) => void;
   };
 
-  const { status, valid, pending, view, changed, words, cancel, keep }: Props =
-    $props();
+  const {
+    status,
+    valid,
+    pending,
+    view,
+    changed,
+    words,
+    cancel,
+    button,
+    keep,
+  }: Props = $props();
 </script>
 
 <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room
@@ -39,7 +49,7 @@
   </div>
   {#if cancel}<button
       class="sdt-button"
-      bind:this={() => null, keep}
+      bind:this={() => button, keep}
       type="button"
       onclick={() =>
         // Stryker disable next-line OptionalChaining: unreachable, the button is drawn only while there is a callback
