@@ -52,16 +52,14 @@
   // an arrow to a bar, "More actions" three dots, the widths two arrows in or out; the dots take a thicker stroke
   type Glyph =
     (typeof MOVES)[number]["words"] | "columnMore" | "narrower" | "wider";
-  const GLYPHS: Record<Glyph, { d: string; width?: number }> = {
-    moveEarlier: { d: "M8 13V3M4 7l4-4 4 4" },
-    moveLater: { d: "M8 3v10M4 9l4 4 4-4" },
-    moveToStart: { d: "M3 2.5h10M8 14V6M4.5 9.5 8 6l3.5 3.5" },
-    moveToEnd: { d: "M3 13.5h10M8 2v8M4.5 6.5 8 10l3.5-3.5" },
-    columnMore: { d: "M3 8h.01M8 8h.01M13 8h.01", width: 2.5 },
-    narrower: {
-      d: "M1 8h5M3.5 5.5 6 8l-2.5 2.5M15 8h-5M12.5 5.5 10 8l2.5 2.5",
-    },
-    wider: { d: "M6 8H1M3.5 5.5 1 8l2.5 2.5M10 8h5M12.5 5.5 15 8l-2.5 2.5" },
+  const GLYPHS: Record<Glyph, string> = {
+    moveEarlier: "M8 13V3M4 7l4-4 4 4",
+    moveLater: "M8 3v10M4 9l4 4 4-4",
+    moveToStart: "M3 2.5h10M8 14V6M4.5 9.5 8 6l3.5 3.5",
+    moveToEnd: "M3 13.5h10M8 2v8M4.5 6.5 8 10l3.5-3.5",
+    columnMore: "M3 8h.01M8 8h.01M13 8h.01",
+    narrower: "M1 8h5M3.5 5.5 6 8l-2.5 2.5M15 8h-5M12.5 5.5 10 8l2.5 2.5",
+    wider: "M6 8H1M3.5 5.5 1 8l2.5 2.5M10 8h5M12.5 5.5 15 8l-2.5 2.5",
   };
   // Ties the button to its dialog, unique per table on the page
   const dialogId = $props.id();
@@ -276,10 +274,10 @@
     height="16"
   >
     <path
-      d={GLYPHS[glyph].d}
+      d={GLYPHS[glyph]}
       fill="none"
       stroke="currentColor"
-      stroke-width={GLYPHS[glyph].width ?? 1.5}
+      stroke-width={glyph === "columnMore" ? 2.5 : 1.5}
       stroke-linecap="round"
       stroke-linejoin="round"
     />

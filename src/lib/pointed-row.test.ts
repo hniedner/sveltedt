@@ -327,6 +327,18 @@ describe("pointedRow", () => {
     expect(marked()).toEqual(["gamma"]);
   });
 
+  it.each([null, undefined])(
+    "%s marks nothing, also not a row whose id is that word",
+    (pointedRow) => {
+      mount({
+        rows: [r1, { id: String(pointedRow), name: "word" }],
+        pointedRow,
+      });
+      expect(screen.getByRole("cell", { name: "word" })).toBeTruthy();
+      expect(marked()).toEqual([]);
+    },
+  );
+
   it("needs no onpointrow: the pointer on another row raises no error and moves no mark", async () => {
     const { rerender } = mount({ onpointrow: undefined, pointedRow: "r2" });
     await move(outside, cell("Beta"));
