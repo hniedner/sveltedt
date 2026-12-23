@@ -26,6 +26,14 @@ test("a size that was not measured is a finding, never a pass", () => {
   ]);
 });
 
+test("a row whose figure cannot be read and a row given twice are findings", () => {
+  const text = readme("| a | 1.0 kB |\n| a | 1.0 kB |\n| b | < 0.1 kB |");
+  assert.deepEqual(sizeTable(text, { a: 1000 }), [
+    'the row "| a | 1.0 kB |" is given twice',
+    'the row "| b | < 0.1 kB |" has no figure such as 1.2 kB',
+  ]);
+});
+
 test("a README without the section has no row", () => {
   assert.deepEqual(sizeTable("# T\n", { a: 1 }), ['no row "a"']);
 });

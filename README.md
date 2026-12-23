@@ -56,7 +56,9 @@ to you; choose one when you need to build those yourself.
 
 ## Size
 
-What each import makes a browser download, gzipped, in a production build with Vite:
+What each import adds to a page's download, gzipped, in a production build with Vite. Svelte's runtime has a row of its
+own and is in no other: the table and the pager in a page with nothing else of Svelte download the first and the last
+row together.
 
 | Import                                                     | Size    |
 | ---------------------------------------------------------- | ------- |
@@ -68,8 +70,7 @@ What each import makes a browser download, gzipped, in a production build with V
 | Svelte's runtime, as far as the table and the pager use it | 14.9 kB |
 
 An entry point you do not import costs nothing. A Svelte application ships Svelte's runtime once, whatever it imports, so
-part of the last row is in your page already. The package has one dependency beside Svelte, `esm-env`, less than 0.1 kB
-and counted above. The table always brings its search, filter dialogs, column chooser, selection and detail rows, used or
+part of the last row is in your page already. The package has one dependency beside Svelte, `esm-env`, counted above. The table always brings its search, filter dialogs, column chooser, selection and detail rows, used or
 not. CI measures these sizes for each change and fails when one is more than 0.3 kB from this table.
 
 ## Servers
