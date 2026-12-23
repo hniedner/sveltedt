@@ -185,7 +185,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   steps of 10 px, Home and End to the narrowest (50 px) and the widest (1000 px), and that takes a drag; the
   chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way with one press and a way
   by keyboard. Each change calls `oncolumnstate` once with the whole next column
-  state and shows on screen only once `columnState` does; a move is announced. A hidden column keeps its place in the
+  state and shows on screen only once `columnState` does; a move is announced, and so is the new width after a press on "Narrower" or "Wider". A hidden column keeps its place in the
   sort, which the table then states in words before the table, and its filter, whose badge is marked as a hidden
   column's. An invalid column state gets the alert. Proved by component tests, and in Chromium, Firefox and WebKit on
   the test site's columns page. The widths are set in the browser, as a strict content-security policy refuses them in

@@ -1321,7 +1321,7 @@ test("GATE-14: pressDisabled, waitForLateEffect and readOnce are used only by th
     "site/browser/columns-order.spec.ts:10",
     "site/browser/columns-page.ts:2",
     "site/browser/columns-scroll.spec.ts:7",
-    "site/browser/columns-widths.spec.ts:5",
+    "site/browser/columns-widths.spec.ts:6",
     "site/browser/columns.spec.ts:4",
     "site/browser/compact-forced.spec.ts:2",
     "site/browser/consumer.spec.ts:29",

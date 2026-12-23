@@ -163,6 +163,8 @@
     columnMore: "Weitere Aktionen",
     columnMoved: ({ label, position, count }) =>
       `${label} steht jetzt an Position ${position} von ${count}`,
+    columnResized: ({ label, width }) =>
+      `${label} ist jetzt ${width} Pixel breit`,
     columnWidth: (label) => `Breite ${label}`,
     narrower: "Schmaler",
     wider: "Breiter",

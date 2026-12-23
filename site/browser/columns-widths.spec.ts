@@ -8,6 +8,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { pressDisabled, readOnce } from "./exempt.ts";
 import {
+  announcements,
   beginDrag,
   calls,
   cancelPointer,
@@ -24,7 +25,7 @@ import {
   type Point,
   watchPress,
 } from "./columns-page.ts";
-import { settled, openBy, tabKey } from "./reads.ts";
+import { settled, openBy, tabKey, watchAdditions } from "./reads.ts";
 
 type Dir = "ltr" | "rtl";
 type Box = { x: number; y: number; width: number; height: number };
@@ -466,6 +467,45 @@ test.describe("COL-36, the width buttons' words come from the messages", () => {
         dialog.getByRole("button", { name: /^(Narrower|Wider) / }),
       ).toHaveCount(0);
     }
+  });
+});
+
+// The words of a press on Narrower or Wider (#1759), in a real page whose application applies the emitted state; the
+// rules of when they are said are component rows (src/lib/column-chooser.test.ts)
+test.describe("a resize by the chooser is announced in the status region", () => {
+  const WORDS = "Name width 210 pixels";
+
+  test("press Wider Name, columnState follows: the words, added once", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS);
+    const region = announcements(page);
+    await expect(region, "could not check: no one status region").toHaveCount(
+      1,
+    );
+    const seen = await watchAdditions(region, WORDS);
+    await openChooser(page);
+    await (await sizeButton(page, "Wider Name")).click();
+    await expect(region).toContainText(WORDS);
+    await settled(page);
+    await expect(readOnce(() => seen.added())).resolves.toBe(1);
+  });
+
+  // Heard, not shown: the element of the words takes no room on screen
+  test("the resize words' element is no wider and no higher than 1 px", async ({
+    page,
+  }) => {
+    await start(page, WIDTHS);
+    await openChooser(page);
+    await (await sizeButton(page, "Wider Name")).click();
+    const words = announcements(page).getByText(WORDS, { exact: true });
+    await expect(
+      words,
+      "could not check: the resize was not announced",
+    ).toHaveCount(1);
+    const box = await boxOf(words);
+    expect(box.width).toBeLessThanOrEqual(1);
+    expect(box.height).toBeLessThanOrEqual(1);
   });
 });
 

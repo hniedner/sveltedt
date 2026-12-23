@@ -52,6 +52,8 @@ export const defaultMessages: DataTableMessages = {
   noColumns: "No columns match.",
   columnMoved: ({ label, position, count }) =>
     `${label} moved to position ${number.format(position)} of ${number.format(count)}`,
+  columnResized: ({ label, width }) =>
+    `${label} width ${number.format(width)} pixels`,
   columnWidth: (label) => `${label} width`,
   columnWidthValue: (width) => number.format(width),
   narrower: "Narrower",
