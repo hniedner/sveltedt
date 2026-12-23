@@ -69,7 +69,7 @@ The query held, every field given, with the props' own values (`query.sort` is `
 are the pager's). The same object while the query is unchanged. Read it from the returned object, never
 destructured: it is a getter. While an initial query that the rows cannot answer is held, it reads as given, or as
 the empty query when it is no object (a value not to write back into the page's address). The source holds copies
-of the sort and filters it is given, so a list or object changed later in place reaches nothing (LOCAL-62).
+of the sort and filters it is given, so a list or object changed later in place reaches nothing.
 
 ###### Returns
 
@@ -192,7 +192,7 @@ next change of the filters or the search, or at once when `rows` reads that stat
 
 > **createLocalSource**\<`Row`\>(`options`): [`LocalSource`](#localsource)\<`Row`\>
 
-Sorts, filters, searches and pages rows the application holds, for `DataTable` and `Pagination` (PRD-B21): the same
+Sorts, filters, searches and pages rows the application holds, for `DataTable` and `Pagination`: the same
 table and pager props as the connection helper, without its transport, each change computed at once.
 
 Call it in a component's script: it reads `rows` again in an `$effect.pre`, which must be created while that

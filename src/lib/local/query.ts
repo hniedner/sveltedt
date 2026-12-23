@@ -958,7 +958,7 @@ function within(order: Int32Array, kept: Kept): Int32Array {
 }
 
 /**
- * Creates the query function of the local data source over the given rows (PRD-B21). It answers a query with one page,
+ * Creates the query function of the local data source over the given rows. It answers a query with one page,
  * the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a sort or
  * filter on a column id the map lacks, throws an `Error` that names it (a {@link QueryRefusal} when the query is at
  * fault): an id of more than 64 characters by its length alone, any other with its control, format and separator
