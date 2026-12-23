@@ -1,5 +1,29 @@
 # @coding_doc/sveltedt
 
+## 1.2.0
+
+Column widths for screen readers, and faster filtering of large local lists. A press on "Narrower" or "Wider" in the
+column chooser is now announced with the column's new width, as a move already was. With 100,000 local rows of 20
+columns, a categorical filter with most of 500 values selected answers in about 75 ms instead of 840, and a search in
+about 660 ms instead of 1,050 (measured in Node 26). The table and the pager also hold under Svelte's
+`experimental.async`, whose compile mode the whole unit suite now runs in too.
+
+### Upgrading from 1.1.1
+
+Nothing to change for most applications. If you translate the table's words, add the new message `columnResized`, called with the column's
+`label` and its new `width` in CSS px; without it the announcement is in English ("Name width 210 pixels"). An object
+you typed as the whole `DataTableMessages`, not as a part of it, needs the new entry to compile.
+
+### Minor Changes
+
+- 28c96e5: A press on "Narrower" or "Wider" in the column chooser is announced to screen readers with the column's new width ("Name width 210 pixels"), as a move already is. The new `columnResized` message replaces the words. An application that changes one entry of `columnState.order` or `columnState.widths` in place, in its own `$state` object, now gets the announcement of a move and of a new width; before, a move applied that way was not announced.
+
+### Patch Changes
+
+- b17da91: Compiled with Svelte's `experimental.async`, the table no longer throws when `rows` change together with a `getRowId`, a column's `cell`, a `detail` or a `selection` that cannot read the rows given before, and the pager no longer drops keyboard focus when its next props remove the focused page number.
+- cd9742b: The descriptions your editor shows for the public types no longer name the project's internal requirement ids.
+- 3bc9fcf: The local data source filters large lists faster: a categorical filter tries its selected values once for each distinct text of the column instead of once for each row, the global search looks only at the rows the column filters keep, and plain ASCII text is searched in about 40 % less time.
+
 ## 1.1.1
 
 Fixes for both helpers, the pager and the filter dialogs, found in a review of the whole code base. The one to upgrade
