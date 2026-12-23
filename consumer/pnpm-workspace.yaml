@@ -7,6 +7,11 @@ pmOnFail: ignore
 allowBuilds: {}
 strictDepBuilds: true
 minimumReleaseAge: 4320
+# Fails an install when a release has weaker proof of who published it than an earlier one had, as after a stolen token
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # Published by hand by its usual maintainer in December 2024, without the provenance of 4.0.1; 5.0.0 has it again
+  - chokidar@4.0.3
 packages:
   - plain
   - bootstrap
