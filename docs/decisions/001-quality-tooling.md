@@ -298,7 +298,9 @@ Development dependencies on the same terms as the test toolchain.
   `!dist/**/*.test.*`), the attw README (`--pack` uses npm only, so the pnpm tarball is passed as a path) and publint's
   `--help` (a tarball path is accepted). Measured the same day: svelte-package leaves `.ts` specifiers inside `.svelte`
   files, so the two components import with `.js` and PKG-07 keeps it so; publint passes a package whose consumer build
-  fails on that. attw runs with the `esm-only` profile (the package is ESM only), without `./styles.css`
+  fails on that. Amended 2026-12-23 (#1781): `rewriteRelativeImportExtensions` in tsconfig.json makes svelte-package
+  write a `.ts` ending as `.js`, so the local data source's query files import each other with `.ts` and plain Node
+  loads them from source (LOCAL-07); the other files keep `.js`. attw runs with the `esm-only` profile (the package is ESM only), without `./styles.css`
   (a CSS file is not a module) and with `internal-resolution-error` ignored (node16 on the `.svelte` re-exports;
   Svelte consumers resolve with `bundler`, green); CON-04 proves the types for a real consumer.
   Amended 2026-12-05 (#482): attw is removed with its 46 lockfile packages. The owner had taken it out of PRD-K2 on

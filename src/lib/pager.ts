@@ -4,7 +4,13 @@ import type {
   PaginationMessages,
   PaginationProps,
 } from "./types.ts";
-import { firstFault, hasDuplicate, isEmpty, isObject } from "./checks.js";
+import {
+  firstFault,
+  hasDuplicate,
+  isCount,
+  isEmpty,
+  isObject,
+} from "./checks.js";
 
 // pageNumbers is adapted from vincjo/datatables' createPagesWithEllipsis (src/lib/src/server/
 // AbstractTableHandler.svelte.ts, commit fe6f7bb1), MIT License, Copyright (c) 2020 vincjo (full text in NOTICE).
@@ -114,9 +120,6 @@ export type PagerFault =
   | "sizeHandlerMissing"
   | "unfilteredTotalInvalid";
 
-// A whole number, 0 or more; its twin is local/query.ts's isCount, which cannot import it (LOCAL-07)
-export const isCount = (value: unknown): boolean =>
-  Number.isSafeInteger(value) && (value as number) >= 0;
 const isSize = (value: unknown): boolean => isCount(value) && value !== 0;
 
 // The pager's checks of its four numbers (PAGE-16; unfilteredTotal given as null is not given), which the table's

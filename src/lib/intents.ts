@@ -1,8 +1,13 @@
 // The query rules shared by the helpers that hold a query for `DataTable` and `Pagination`: what each change the table
 // or the pager asks for does to the query, the whole next value a table callback emits, and whether a query is of its
 // type. Pure: the caller holds the query and decides when to apply the result.
-import { firstFault, isObject, isSortEntry, rowKey } from "./checks.js";
-import { isCount } from "./pager.js";
+import {
+  firstFault,
+  isCount,
+  isObject,
+  isSortEntry,
+  rowKey,
+} from "./checks.js";
 import type {
   DataTableFilterState,
   DataTableProps,
@@ -133,7 +138,7 @@ export interface QueryRefusal extends Error {
   readonly name: "QueryRefusal";
 }
 
-// The name of a refusal, the same text as in local/query.ts, which can import nothing (LOCAL-07)
+// The name of a refusal, the same text as in local/refusals.ts
 const REFUSAL = "QueryRefusal";
 
 // A refusal: an Error whose name is REFUSAL, non-enumerable as the prototype's is, so JSON reads it as before (CONN-59)

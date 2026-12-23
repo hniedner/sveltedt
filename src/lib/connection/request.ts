@@ -1,3 +1,4 @@
+import { escapeRegex, named } from "../client-text.js";
 import { misfit, queryRefusal } from "../intents.js";
 import type {
   DataTableFilterState,
@@ -21,18 +22,6 @@ const servedIndex = (
   id: string,
 ): number => columns.findIndex((c) => c.id === id);
 
-// The id as a refusal names it (CONN-58), the rule of local/query.ts's `named`, which can import nothing (LOCAL-07):
-// past 64 UTF-16 units by its length, else JSON's text with each Cc, Cf, Zl and Zp character escaped unit by unit
-function quoted(id: string): string {
-  if (id.length > 64) return `an id of ${id.length} characters`;
-  return JSON.stringify(id).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => {
-    let units = "";
-    for (let i = 0; i < char.length; i++)
-      units += "\\u" + char.charCodeAt(i).toString(16).padStart(4, "0");
-    return units;
-  });
-}
-
 // The refusal when an entry of `entries`, or an id of `ids`, names a column that no map entry serves; none otherwise
 // (CONN-16, CONN-29)
 export function refusal(
@@ -43,12 +32,12 @@ export function refusal(
   const entry = entries.find((e) => servedIndex(columns, e.id) < 0);
   if (entry !== undefined)
     return queryRefusal(
-      `No column map entry serves the sort's column id ${quoted(entry.id)}.`,
+      `No column map entry serves the sort's column id ${named(entry.id)}.`,
     );
   const id = ids.find((key) => servedIndex(columns, key) < 0);
   if (id === undefined) return undefined;
   return queryRefusal(
-    `No column map entry serves the filter's column id ${quoted(id)}.`,
+    `No column map entry serves the filter's column id ${named(id)}.`,
   );
 }
 
@@ -67,11 +56,6 @@ export function refusalOf(
 // A new empty search for each use: in the JSON form the application holds the request, and an edit must reach no other
 const noSearch = () => ({ value: "", regex: false });
 
-// One selected value with each of `/ . * + ? | ( ) [ ] { } \ $ ^ -` behind a backslash: the set of DataTables' own
-// escapeRegex (CONN-10); its twin is local/query.ts's escapeRegex, which cannot import this module (LOCAL-07)
-const escaped = (value: string): string =>
-  value.replace(/[/.*+?|()[\]{}\\$^-]/g, "\\$&");
-
 // The column search a filter sends: a text as given (CONN-09); a selection as an anchored alternation of its escaped
 // values, in the order selected, with regex true (CONN-10); an empty search ("", false) for no filter and for an empty
 // selection
@@ -80,7 +64,7 @@ function searchOf(filter: DataTableFilterState | undefined) {
   if (filter.kind === "text") return { value: filter.text, regex: false };
   if (filter.selected.length === 0) return noSearch();
   return {
-    value: `^(${filter.selected.map(escaped).join("|")})$`,
+    value: `^(${filter.selected.map(escapeRegex).join("|")})$`,
     regex: true,
   };
 }

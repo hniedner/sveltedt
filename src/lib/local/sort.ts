@@ -1,0 +1,200 @@
+// The sort of the local data source: a key per value, a rank per row and the rows' positions in order
+import { named } from "../client-text.ts";
+import type { LocalColumn } from "./query.ts";
+import { refuse } from "./refusals.ts";
+import { accessor, isEmpty } from "./values.ts";
+
+// A sort key: the place of the value's kind in a mixed column (LOCAL-09), and what is compared within that kind
+type Key = readonly [kind: number, value: unknown];
+const [EMPTY, BOOLEAN, NUMBER, DATE, STRING] = [0, 1, 2, 3, 4];
+const EMPTY_KEY: Key = [EMPTY, 0];
+// A reader gives undefined for a kind it does not take; the sort refuses that value (LOCAL-10)
+type Reader = (value: unknown) => Key | undefined;
+
+const numberKey = (value: number | bigint): Key =>
+  Number.isNaN(value) ? EMPTY_KEY : [NUMBER, value];
+const dateKey = (time: number): Key =>
+  Number.isNaN(time) ? EMPTY_KEY : [DATE, time];
+
+const KINDS: Readonly<Record<string, number>> = {
+  boolean: BOOLEAN,
+  number: NUMBER,
+  bigint: NUMBER,
+  string: STRING,
+};
+// Each value by its own kind (LOCAL-08)
+const ownKey: Reader = (value) =>
+  value instanceof Date
+    ? [DATE, value.getTime()]
+    : (typeof value) in KINDS
+      ? [KINDS[typeof value], value]
+      : undefined;
+
+// ECMAScript's date time string format, a time allowed after each date form (a year, a year and month, a full date),
+// a space allowed for the T and any digits in the fraction (LOCAL-16), with its fields captured: 1 year, 2 month,
+// 3 day, 4 hour, 5 minute, 6 second, 7 fraction, 8 and 9 the offset
+const ISO_DATE =
+  /^([+-]\d{6}|\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))?)?$/;
+// Each captured field's lowest and highest value, the day's aside: dayExists refuses every day outside its month.
+// Date.parse gets the text with a T for the space (parseIsoDate). With the T, every engine refuses an hour, minute or
+// offset out of range itself, and only WebKit reads a 60th second (MEASURED 2026-12-18 in Node 26.15 and Playwright
+// 1.66's Chromium, Firefox and WebKit, each guard dropped in turn against LOCAL-16's tables). So the hour, minute and
+// offset guards are equivalent there and stay for an engine that reads such a text
+const ISO_RANGES: readonly (readonly [number, number, number])[] = [
+  [2, 1, 12],
+  // Stryker disable next-line ArrayDeclaration: equivalent in every engine measured, see above
+  [4, 0, 24],
+  // Stryker disable next-line ArrayDeclaration: equivalent in every engine measured, see above
+  [5, 0, 59],
+  // Stryker disable next-line ArrayDeclaration: V8 refuses it itself; the browser test of LOCAL-16 kills it in WebKit
+  [6, 0, 59],
+  // Stryker disable next-line ArrayDeclaration: equivalent in every engine measured, see above
+  [8, 0, 23],
+  // Stryker disable next-line ArrayDeclaration: equivalent in every engine measured, see above
+  [9, 0, 59],
+];
+const inRanges = (fields: RegExpExecArray): boolean =>
+  ISO_RANGES.every(
+    ([at, lowest, highest]) =>
+      fields[at] === undefined ||
+      // `>= lowest` made true is equivalent in V8, which refuses month 00 itself; LOCAL-16's browser test kills it in
+      // Firefox. Vitest kills the line's other ConditionalExpression mutants
+      // Stryker disable next-line ConditionalExpression: see above
+      (Number(fields[at]) >= lowest && Number(fields[at]) <= highest),
+  );
+function dayExists(fields: RegExpExecArray): boolean {
+  if (fields[3] === undefined) return true;
+  const date = new Date(0);
+  date.setUTCFullYear(
+    Number(fields[1]),
+    Number(fields[2]) - 1,
+    Number(fields[3]),
+  );
+  return date.getUTCDate() === Number(fields[3]);
+}
+// 24 is only the end of a day: 24:00, 24:00:00 or 24:00:00.000
+const endsDay = (fields: RegExpExecArray): boolean =>
+  // The check made true, or its "24" made empty, is equivalent in V8, which refuses every hour-24 text the check
+  // refuses (24:30, 24:00:01, 24:00:00.0001 are NaN; MEASURED 2026-12-17). Whether Firefox or WebKit read any of them
+  // since the space became a T (d76d6bfa) is not measured: the check stays for them. Made false, vitest kills it
+  // Stryker disable next-line ConditionalExpression,StringLiteral: see above
+  fields[4] !== "24" ||
+  // Without `^` equivalent: the one point follows the first four digits, so a match starts at 0. Without `$`
+  // equivalent in V8, which refuses a fraction past 24:00:00 itself (24:00:00.001 is NaN; MEASURED 2026-12-17)
+  // Stryker disable next-line Regex: see above
+  /^0000\.0+$/.test(`${fields[5]}${fields[6] ?? "00"}${fields[7] ?? ".0"}`);
+// Engines differ on text outside the calendar or the clock (2024-02-30 is 1 March in V8 and Firefox, NaN in WebKit;
+// MEASURED 2026-12-04), so it is empty here; within them, every engine reads the format alike
+const isIsoDate = (fields: RegExpExecArray | null): boolean =>
+  fields !== null &&
+  fields[1] !== "-000000" &&
+  inRanges(fields) &&
+  dayExists(fields) &&
+  endsDay(fields);
+// The space the pattern allows for the T is outside ECMAScript's format, so Date.parse would read that text with the
+// engine's own parser, which in V8 takes a year below 0100 as 1950 to 2049: it gets the T
+const parseIsoDate = (text: string): number =>
+  isIsoDate(ISO_DATE.exec(text)) ? Date.parse(text.replace(" ", "T")) : NaN;
+
+// Decimal text of a finite number: a sign, digits, a point and an exponent; hexadecimal, Infinity, '1e999' and blank
+// text are no number here
+const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+const textNumber = (text: string): Key =>
+  numberKey(
+    DECIMAL.test(text.trim()) && Number.isFinite(Number(text))
+      ? Number(text)
+      : NaN,
+  );
+const READERS: Readonly<Record<string, Reader>> = {
+  number: (value) =>
+    typeof value === "string"
+      ? textNumber(value)
+      : KINDS[typeof value] === NUMBER
+        ? numberKey(value as number | bigint)
+        : undefined,
+  date: (value) =>
+    value instanceof Date
+      ? dateKey(value.getTime())
+      : typeof value === "string"
+        ? dateKey(parseIsoDate(value))
+        : undefined,
+  // Text, numbers, bigints and booleans; an object's text says nothing of its order, a date's depends on the zone
+  string: (value) =>
+    (typeof value) in KINDS ? [STRING, String(value)] : undefined,
+};
+
+const order = (a: unknown, b: unknown): number =>
+  // `a > b` made false (0, not 1) is equivalent in V8 and WebKit, whose sorts give the right order without it, as the
+  // ranks compare in order; Firefox's does not, and LPAGE-02's browser rows (local.spec.ts) kill it there. Vitest
+  // kills the line's other ConditionalExpression mutants
+  // Stryker disable next-line ConditionalExpression: see above
+  (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;
+
+function compareKeys(a: Key, b: Key, collator: Intl.Collator): number {
+  if (a[0] !== b[0]) return a[0] - b[0];
+  return a[0] === STRING
+    ? collator.compare(a[1] as string, b[1] as string)
+    : order(a[1], b[1]);
+}
+
+// One key per row, or a refusal naming the column, the kind and the first row holding it (LOCAL-10, PRD-S4)
+export function sortKeys<Row>(
+  rows: readonly Row[],
+  id: string,
+  entry: LocalColumn<Row>,
+): Key[] {
+  const value = accessor(id, entry, ["sortValue", "value"]);
+  const reader = entry.type === undefined ? ownKey : READERS[entry.type];
+  return rows.map((row, index) => {
+    const held = value(row, index);
+    const key = isEmpty(held) ? EMPTY_KEY : reader(held);
+    if (key === undefined)
+      refuse(
+        `The column id ${named(id)} cannot sort a value of kind ${typeof held} (row ${index})` +
+          `${
+            // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: wording that no statement fixes
+            entry.type === undefined ? "" : ` as type '${entry.type}'`
+          }; give its entry a sortValue that returns a ` +
+          // Stryker disable next-line StringLiteral: wording that no statement fixes
+          "number, bigint, boolean, date or string.",
+      );
+    return key as Key;
+  });
+}
+
+// Each row's rank in the column's ascending order; rows whose keys compare equal share a rank
+export function rankColumn(
+  keys: readonly Key[],
+  collator: Intl.Collator,
+): Int32Array {
+  const ascending = keys
+    .map((_, index) => index)
+    .sort((a, b) => compareKeys(keys[a], keys[b], collator));
+  const rank = new Int32Array(keys.length);
+  for (let place = 1; place < ascending.length; place++) {
+    const [before, at] = [ascending[place - 1], ascending[place]];
+    rank[at] =
+      compareKeys(keys[before], keys[at], collator) === 0
+        ? rank[before]
+        : place;
+  }
+  return rank;
+}
+
+// The positions of the rows in the sort's order: each entry orders the ties of the ones before it; rows tied on
+// every entry keep the given order, reversed when the lead entry is descending (LOCAL-13, LOCAL-14)
+export function sortedPositions(
+  entries: readonly { readonly rank: Int32Array; readonly sign: number }[],
+  count: number,
+): Int32Array {
+  const tie = entries[0].sign;
+  const compare = (a: number, b: number): number => {
+    for (const { rank, sign } of entries)
+      // `/` for `*` is equivalent: the sign is 1 or -1 and the difference not 0
+      // Stryker disable next-line ArithmeticOperator: see above
+      if (rank[a] !== rank[b]) return sign * (rank[a] - rank[b]);
+    // Stryker disable next-line ArithmeticOperator: `/` for `*` is equivalent, a and b are distinct positions
+    return tie * (a - b);
+  };
+  return Int32Array.from({ length: count }, (_, index) => index).sort(compare);
+}
