@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -26,11 +32,17 @@ afterEach(() => {
 
 // @spec("LOCAL-07")
 describe("LOCAL-07", () => {
-  it("loads and answers alone in an empty folder, in a plain Node process", () => {
-    // Alone in the folder, an import of Svelte or of another file of the package does not resolve
+  it("loads and answers from its source without Svelte, in a plain Node process", () => {
+    // Only the files that hold no Svelte are there, so an import of Svelte or of another file does not resolve
     folder = mkdtempSync(join(tmpdir(), "sdt-local-"));
-    const copy = join(folder, "query.ts");
-    copyFileSync(fileURLToPath(new URL("./query.ts", import.meta.url)), copy);
+    const lib = fileURLToPath(new URL("..", import.meta.url));
+    mkdirSync(join(folder, "local"));
+    for (const file of ["checks.ts", "client-text.ts"])
+      copyFileSync(join(lib, file), join(folder, file));
+    for (const file of readdirSync(join(lib, "local")))
+      if (!/\.(test|svelte)\.ts$/.test(file) && file !== "index.ts")
+        copyFileSync(join(lib, "local", file), join(folder, "local", file));
+    const copy = join(folder, "local", "query.ts");
     const out = execFileSync(
       process.execPath,
       ["--input-type=module", "-e", script(pathToFileURL(copy).href)],

@@ -16,25 +16,28 @@ export const hasDuplicate = (values: readonly unknown[]): boolean =>
 export const isEmpty = (text: unknown): boolean =>
   typeof text !== "string" || text.trim() === "";
 
-// A plain object, not null and not a list; its twin is local/query.ts's isRecord, which cannot import it (LOCAL-07)
+// A plain object, not null and not a list
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-// An entry of the order as its type says: an object with a string id and a direction, asc or desc (SORT-15); its twin
-// is local/query.ts's isSortEntry (LOCAL-07)
+// An entry of the order as its type says: an object with a string id and a direction, asc or desc (SORT-15)
 export const isSortEntry = (entry: unknown): boolean =>
   isObject(entry) &&
   typeof entry["id"] === "string" &&
   (entry["direction"] === "asc" || entry["direction"] === "desc");
 
 // A sort as its type says: sort entries only, each column at most once, read index by index, so a hole is no entry
-// (LOCAL-04, LOCAL-35); its twin is local/query.ts's isSortList (LOCAL-07)
+// (LOCAL-04, LOCAL-35)
 export function isSortList(value: unknown): boolean {
   if (!Array.isArray(value)) return false;
   for (let index = 0; index < value.length; index++)
     if (!isSortEntry(value[index])) return false;
   return !hasDuplicate(value.map((entry: { id: string }) => entry.id));
 }
+
+// A whole number, 0 or more
+export const isCount = (value: unknown): boolean =>
+  Number.isSafeInteger(value) && (value as number) >= 0;
 
 // A row id as RND-05 allows it: a string or a finite number
 export const isRowId = (id: unknown): id is string | number =>

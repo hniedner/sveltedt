@@ -1,0 +1,106 @@
+// The smart search. diacritics and the word rules of parseSearch are adapted from DataTables 3.1.5
+// (dataTables.mjs: _normalize, filterCreateSearch's smart branch, _filterString),
+// MIT License, Copyright SpryMedia Limited and other contributors (full text in NOTICE). Adapted: each word is
+// matched within one cell rather than over the cells joined (LOCAL-23); line breaks, U+2028 and U+2029 are spaces
+// (DEP-18); the dotless i is i (DEP-21); combining marks are removed from decomposed text too; no HTML entities are
+// decoded.
+import { escapeRegex } from "../client-text.ts";
+import { refuseQuery } from "./refusals.ts";
+
+// Decomposed, without its combining marks (DataTables' _normalize, which keeps the marks of text already decomposed)
+const diacritics = (text: string): string =>
+  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+// The text as the search reads it, in a cell and in the search text alike (LOCAL-20 to LOCAL-22); İ loses its dot
+// to diacritics
+export const fold = (text: string): string =>
+  // Printable ASCII is its own folded text; returned as it is, a search of such rows takes about 40 % less time
+  // (100,000 rows of 20 columns, Node 26, 2026-12-22; #1764)
+  // Stryker disable next-line ConditionalExpression: made true, equivalent, only slower; false fails LOCAL-20
+  /[^ -~]/.test(text)
+    ? diacritics(text)
+        .replace(/\r\n|[\r\n\u2028\u2029]/g, " ")
+        .replace(/\u0131/g, "i")
+    : text;
+
+// Words that must occur, and words that must not, as case-insensitive patterns of escaped text
+interface Words {
+  readonly include: readonly RegExp[];
+  readonly exclude: readonly RegExp[];
+}
+// Escaped text is always a valid pattern, so the host refuses one only as too large, when it builds or first compiles
+// it: V8 and Firefox compile on the first match, apart for one-byte and two-byte text, hence the test of "Ā"; the
+// one-byte compile failed at the length the two-byte one did in V8, Firefox and WebKit for each Latin-1 word measured
+// (x, k, s, é, µ, ß, ÿ, a dot; 2026-12-06), so no test of one-byte text is needed. The host's message would repeat
+// the whole text, so the refusal says what is wrong without it (LOCAL-46)
+export const pattern = (escaped: string): RegExp => {
+  try {
+    const compiled = new RegExp(escaped, "i");
+    compiled.test("\u0100");
+    return compiled;
+  } catch {
+    return refuseQuery(
+      `A word of the search or a filter is too long to match (${escaped.length} characters once escaped).`,
+    );
+  }
+};
+
+// A word in straight or curly double quotes is a phrase; a quote that closes nothing stays
+// Each without `^` is equivalent: a word is tried only when it starts with the quote, so a match starts at 0
+const PHRASES: Readonly<Record<string, RegExp>> = {
+  // Stryker disable next-line Regex: see above
+  '"': /^"(.*)"$/,
+  // Stryker disable next-line Regex: see above
+  "\u201C": /^\u201C(.*)\u201D$/,
+};
+const unquote = (word: string): string =>
+  (Object.hasOwn(PHRASES, word.charAt(0))
+    ? PHRASES[word.charAt(0)].exec(word)?.[1]
+    : undefined) ?? word;
+
+// One part of the search text: a `!` word excludes only when longer than one character once escaped, and keeps its
+// inner quotes; another word drops them; an empty word is none
+function wordOf(part: string): {
+  readonly exclude: boolean;
+  readonly word: string;
+} {
+  const exclude = part.charAt(0) === "!";
+  const word = unquote(exclude ? part.substring(1) : part);
+  if (exclude) return { exclude, word: word.length > 1 ? word : "" };
+  return { exclude, word: word.replace(/"/g, "") };
+}
+
+// DataTables' split of a search text into words and quoted phrases (filterCreateSearch)
+const PARTS = /!?["\u201C][^"\u201D]+["\u201D]|[^ ]+/g;
+// Its parts in time linear in the text's length (LOCAL-44): a phrase can close only up to the last closing quote, so
+// from the first space after it the parts are the runs of non-spaces, which PARTS would try as phrases one by one
+function parts(text: string): string[] {
+  const last = Math.max(text.lastIndexOf('"'), text.lastIndexOf("\u201D"));
+  const cut = text.indexOf(" ", last);
+  // Stryker disable next-line EqualityOperator: `<= 0` is equivalent, a cut at 0 means no closing quote, so no phrase
+  if (cut < 0) return text.match(PARTS) ?? [];
+  return [
+    ...(text.substring(0, cut).match(PARTS) ?? []),
+    ...(text.substring(cut).match(/[^ ]+/g) ?? []),
+  ];
+}
+
+// The words of a search text, split at spaces, a quoted phrase one word (LOCAL-20)
+export function parseSearch(text: string): Words {
+  const words = parts(escapeRegex(fold(text)))
+    .map(wordOf)
+    .filter(({ word }) => word !== "");
+  const of = (exclude: boolean) =>
+    words
+      .filter((word) => word.exclude === exclude)
+      .map(({ word }) => pattern(word));
+  return { include: of(false), exclude: of(true) };
+}
+
+export const applies = (words: Words): boolean =>
+  words.include.length + words.exclude.length > 0;
+
+// Whether the cells hold every word and none excluded, each word within one cell (LOCAL-20, LOCAL-23)
+export const holds = (words: Words, cells: readonly string[]): boolean =>
+  words.include.every((word) => cells.some((cell) => word.test(cell))) &&
+  !words.exclude.some((word) => cells.some((cell) => word.test(cell)));

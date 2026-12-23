@@ -1,4 +1,4 @@
-import { isCount } from "../pager.js";
+import { isCount } from "../checks.js";
 
 // The rows and the two counts of an answer
 export interface Answer<Row> {

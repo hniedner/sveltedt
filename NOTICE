@@ -27,8 +27,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 This package includes code adapted from DataTables 3.1.5 (dataTables.mjs: reRegexCharacters and escapeRegex,
-_normalize, the smart search of filterCreateSearch, _filterString), used in the search of src/lib/local/query.ts,
-under the MIT License:
+_normalize, the smart search of filterCreateSearch, _filterString), used in src/lib/local/search.ts and
+src/lib/client-text.ts, under the MIT License:
 
 The MIT License (MIT)
 
