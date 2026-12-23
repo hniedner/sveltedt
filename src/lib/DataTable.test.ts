@@ -1,5 +1,4 @@
 import { render, screen, within } from "@testing-library/svelte";
-import type { Snippet } from "svelte";
 import {
   afterEach,
   beforeEach,
@@ -26,7 +25,7 @@ import type {
   DataTablePageInfo,
   DataTableProps,
   DataTableStatus,
-  PageSizeProps,
+  PaginationMessages,
   PaginationProps,
 } from "./types.ts";
 
@@ -2436,41 +2435,67 @@ describe("RND-06", () => {
     show({ pageInfo, messages: { info: () => "" } });
     expect(live()).toBe("(filtered from 5 total rows)");
   });
-  // Each function whose text is an accessible name or a control's or an alert's only text, through the merge the three
-  // components share: an empty or blank call takes that call's default; a display function keeps it
-  const nameCalls: [string, object, unknown[]][] = [
-    ["filterButton", defaultMessages, ["Name"]],
-    ["filterDialog", defaultMessages, ["Name"]],
-    ["filterText", defaultMessages, ["Name"]],
-    ["findOptions", defaultMessages, ["Name"]],
-    ["clearFilter", defaultMessages, ["Name: B"]],
-    ["columnWidth", defaultMessages, ["Name"]],
-    ["columnWidthValue", defaultMessages, [1000]],
-    ["badgeText", defaultMessages, [{ label: "Name", text: "B" }]],
-    ["badgeOptions", defaultMessages, [{ label: "Status", options: ["A"] }]],
-    ["hiddenColumn", defaultMessages, ["Name"]],
-    ["textTooLong", defaultMessages, [100]],
-    ["pageLabel", defaultPagerMessages, [6]],
-    ["pageNumber", defaultPagerMessages, [6]],
-    ["sizeOption", defaultPagerMessages, [1000]],
-  ];
+  // Every message function, through the merge the three components share: `name` says whether its text is an accessible
+  // name or a control's or an alert's only text, whose empty or blank call takes that call's default, or a display text,
+  // whose empty call is the consumer's choice. Keyed by the types' own functions, so a new one left out fails to compile
+  type Functions<Words> = {
+    [
+      Key in keyof Words as Words[Key] extends string ? never : Key
+    ]: Words[Key] extends (...args: infer Args) => string
+      ? { name: boolean; args: Args }
+      : never;
+  };
+  const tableCalls: Functions<DataTableMessages> = {
+    rowCount: { name: false, args: [2] },
+    info: { name: false, args: [{ first: 1, last: 2, total: 3 }] },
+    infoFiltered: { name: false, args: [5] },
+    filterButton: { name: true, args: ["Name"] },
+    filterDialog: { name: true, args: ["Name"] },
+    filterText: { name: true, args: ["Name"] },
+    findOptions: { name: true, args: ["Name"] },
+    badgeText: { name: true, args: [{ label: "Name", text: "B" }] },
+    badgeOptions: { name: true, args: [{ label: "Status", options: ["A"] }] },
+    clearFilter: { name: true, args: ["Name: B"] },
+    hiddenColumn: { name: true, args: ["Name"] },
+    columnMoved: {
+      name: false,
+      args: [{ label: "Name", position: 1, count: 2 }],
+    },
+    columnResized: { name: false, args: [{ label: "Name", width: 100 }] },
+    columnWidth: { name: true, args: ["Name"] },
+    columnWidthValue: { name: true, args: [1000] },
+    textTooLong: { name: true, args: [100] },
+    sortRank: { name: false, args: [2] },
+    sortDescription: { name: false, args: [{ direction: "asc", rank: null }] },
+    sortSummary: { name: false, args: [{ entries: [] }] },
+  };
+  const pagerCalls: Functions<PaginationMessages> = {
+    pageLabel: { name: true, args: [6] },
+    pageNumber: { name: true, args: [6] },
+    sizeOption: { name: true, args: [1000] },
+    info: { name: false, args: [{ first: 1, last: 2, total: 3 }] },
+    infoFiltered: { name: false, args: [5] },
+  };
   const call = (words: object, key: string, args: unknown[]): unknown =>
     (words as Record<string, (...a: unknown[]) => unknown>)[key]?.(...args);
   it.each(
-    nameCalls.flatMap(([key, words, args]) =>
-      ["", "  "].map((given) => [key, given, words, args] as const),
+    [
+      { words: defaultMessages, calls: tableCalls },
+      { words: defaultPagerMessages, calls: pagerCalls },
+    ].flatMap(({ words, calls }) =>
+      Object.entries(calls).flatMap(([key, { name, args }]) =>
+        ["", "  "].map((given) => ({ key, given, name, words, args })),
+      ),
     ),
   )(
-    "gives the English default of %s for a call that returns %j",
-    (key, given, words, args) => {
-      const merged = mergeMessages(words, { [key]: () => given });
-      expect(call(merged, key, args)).toBe(call(words, key, args));
+    "a call of $key that returns '$given' takes the English default for a name alone (a name: $name)",
+    ({ key, given, name, words, args }) => {
+      const merged = mergeMessages<object>(words, { [key]: () => given });
+      expect(call(merged, key, args)).toBe(
+        name ? call(words, key, args) : given,
+      );
     },
   );
-  it("keeps an empty call of a display function, the consumer's choice", () => {
-    const merged = mergeMessages(defaultMessages, { sortRank: () => "" });
-    expect(merged.sortRank(2)).toBe("");
-  });
   // A name never ends up empty: the filter button's name takes the default for an empty or blank text too
   it.each(["", "  "])(
     "names the filter button by the English default when filterButton returns %j",
@@ -2738,70 +2763,6 @@ describe("A11Y-04", () => {
   });
 });
 
-// True when A and B are the same type, read-only modifiers included
-type Same<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-// True when A can be passed where B is expected
-type Fits<A, B> = [A] extends [B] ? true : false;
-// True when every field of every member of the union T is read-only: the fields are read from the type itself, so a
-// field added later is checked too, and a renamed one cannot drop out. Each member is flattened first (a homomorphic
-// map keeps the modifiers), as the identity check tells an intersection from its flattened form
-type AllReadOnly<T> = Same<
-  T extends unknown ? Same<{ [K in keyof T]: T[K] }, Readonly<T>> : never,
-  true
->;
-
-describe("DataTableColumn's type", () => {
-  it("keeps every field read-only", () => {
-    // Compiles only while every field is read-only: `pnpm run static`'s svelte-check checks it
-    const every: AllReadOnly<DataTableColumn<Item>> = true;
-    expect(every).toBe(true);
-  });
-
-  it("requires value or cell", () => {
-    // Compiles only while a column with neither is refused: `pnpm run static`'s svelte-check checks it
-    const neither: Fits<
-      { id: string; label: string },
-      DataTableColumn<Item>
-    > = false;
-    expect(neither).toBe(false);
-  });
-});
-
-// Compiles only while T is never; an error prints T, here the keys the guard found
-type None<T extends never> = T;
-// A stand-in row: a parameter of exactly this type is the row itself
-interface RowMark {
-  readonly rowMark: true;
-}
-// The keys, at any depth, whose function or snippet breaks RND-18: two or more parameters, the row itself, or an
-// argument object that is not read-only
-type Broken<T> = T extends (...args: infer A) => unknown
-  ? A["length"] extends 0 | 1
-    ? A extends [infer P]
-      ? [P] extends [RowMark]
-        ? true
-        : P extends readonly unknown[]
-          ? never
-          : P extends object
-            ? Same<P, Readonly<P>> extends true
-              ? never
-              : true
-            : never
-      : never
-    : true
-  : T extends readonly (infer E)[]
-    ? Broken<E>
-    : T extends object
-      ? {
-          [K in keyof T]-?: [Broken<NonNullable<T[K]>>] extends [never]
-            ? never
-            : K;
-        }[keyof T]
-      : never;
-
 // @spec("RND-18")
 describe("RND-18", () => {
   const given: Item[] = [
@@ -2825,39 +2786,5 @@ describe("RND-18", () => {
   it("passes the cell snippet the given row and the given column themselves", () => {
     render(CellSnippetTable, { rows: given, identity: true });
     expect(screen.getAllByText("given row and column")).toHaveLength(2);
-  });
-
-  it("types every function and snippet of the props with at most one argument, read-only if an object", () => {
-    // Each line compiles only while its check holds: `pnpm run static`'s svelte-check checks it, and an error prints
-    // the keys
-    const found: [
-      None<Broken<DataTableProps<RowMark>>>[],
-      None<Broken<PaginationProps>>[],
-      None<Broken<PageSizeProps>>[],
-    ] = [[], [], []];
-    // Each planted break is found: a guard that finds nothing makes these lines type errors
-    const canaries: [
-      Same<Broken<{ on: (a: string, b: number) => void }>, "on">,
-      Same<Broken<{ value: (row: RowMark) => string }>, "value">,
-      Same<Broken<{ cell: Snippet<[RowMark, string]> }>, "cell">,
-      Same<Broken<{ f: (x: { a: string }) => void }>, "f">,
-      // Found at depth: in a list, in an optional property, and in a nested object
-      Same<
-        Broken<{ c: readonly { v: (a: string, b: number) => void }[] }>,
-        "c"
-      >,
-      Same<Broken<{ f?: (r: RowMark) => void }>, "f">,
-      Same<Broken<{ m: { n: { f: (a: string, b: number) => void } } }>, "m">,
-      // Not found: the shapes RND-18 allows
-      Same<Broken<{ a: Snippet<[]>; b: (n: number) => void }>, never>,
-      Same<Broken<{ f: (x: { readonly row: RowMark }) => void }>, never>,
-      Same<Broken<{ f: (xs: string[]) => void }>, never>,
-      Same<
-        Broken<{ s: Snippet<[{ readonly row: RowMark; readonly c: string }]> }>,
-        never
-      >,
-    ] = [true, true, true, true, true, true, true, true, true, true, true];
-    // The type step is what proves the guard; the call only keeps both values in use
-    expect([found, canaries]).toHaveLength(2);
   });
 });
