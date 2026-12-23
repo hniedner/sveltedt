@@ -1030,17 +1030,20 @@ describe("RND-05", () => {
     expect(cellTexts()).toEqual([["c1"]]);
     expect(screen.queryByRole("alert")).toBeNull();
   });
+  const open = [["", "order"], ["More"]];
   it.each([
-    ["cell", ["Customer customer", "More"]],
-    ["detail", ["customer", "Customer customer"]],
-    ["getRowId", ["customer", "More"]],
+    ["cell", open, [["", "Customer customer"], ["More"]]],
+    ["detail", open, [["", "customer"], ["Customer customer"]]],
+    ["getRowId", open, [["", "customer"], ["More"]]],
+    ["first detail", [["order"]], [["", "customer"], ["Customer customer"]]],
+    ["first selection", [["order"]], [["", "customer"]]],
   ] as const)(
-    "draws the new rows, a row open, when rows and a %s that cannot read the old rows change together",
-    async (reads, [cell, detail]) => {
+    "draws the new rows, from markup snippets, when rows and a %s that cannot read the old rows change together",
+    async (reads, before, after) => {
       const { rerender } = render(KindsTable, { kind: "order", reads });
-      expect(cellTexts()).toEqual([["", "order"], ["More"]]);
+      expect(cellTexts()).toEqual(before);
       await rerender({ kind: "customer" });
-      expect(cellTexts()).toEqual([["", cell], [detail]]);
+      expect(cellTexts()).toEqual(after);
     },
   );
   it.each(rnd05Rows)(

@@ -613,6 +613,7 @@ The data table. Its props are {@link DataTableProps}.
       // Invalid columns may be no list, and are not drawn
       columns: fault === null ? shownColumns : [],
       detail,
+      selection,
     }),
     () => table,
   );
@@ -904,7 +905,7 @@ The data table. Its props are {@link DataTableProps}.
                   ownClass,
                 ]}
               >
-                {#if selection}<td
+                {#if selection && shownRows.current.selection}<td
                     class={[
                       // Held by SEL-12, SEL-14, CHILD-19 and CHILD-20 (select.spec.ts)
                       // Stryker disable next-line StringLiteral: see above
@@ -928,7 +929,7 @@ The data table. Its props are {@link DataTableProps}.
                       />
                     </label>
                   </td>{/if}
-                {#if detail}<td
+                {#if detail && shownRows.current.detail}<td
                     class={[
                       "sdt-cell sdt-control",
                       // Held by STK-03 and STK-17 (sticky-columns.spec.ts); `all` names the StringLiteral,
