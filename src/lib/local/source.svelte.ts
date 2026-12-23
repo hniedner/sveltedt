@@ -41,7 +41,7 @@ export interface LocalSourceOptions<Row> {
    * next change of the filters or the search, or at once when `rows` reads that state too and returns a new list
    * (`() => data.rows.slice()`).
    */
-  readonly tableColumns?: readonly LocalTableColumn<Row>[];
+  readonly tableColumns?: readonly LocalTableColumn<Row>[] | undefined;
   /** The initial query, read once, at creation, and then held. */
   readonly query: DataTableQuery;
   /**
@@ -54,7 +54,7 @@ export interface LocalSourceOptions<Row> {
    * nothing on the table: give `onerror` when the page must tell the user. A query refused for what it says (its
    * shape, an unknown column id) is a `QueryRefusal` (`isQueryRefusal` of `@coding_doc/sveltedt/query`).
    */
-  readonly onerror?: (error: unknown) => void;
+  readonly onerror?: ((error: unknown) => void) | undefined;
 }
 
 /** What `createLocalSource` returns: the props of `DataTable` and, once a query is answered, of `Pagination`. */

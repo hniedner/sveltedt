@@ -8,7 +8,8 @@ whose tokens and classes are in [the styling guide](https://github.com/hniedner/
 - **What the table is given:** [DataTableColumn](#datatablecolumn), [DataTableFilter](#datatablefilter), [DataTableSelection](#datatableselection),
   [DataTableColumnState](#datatablecolumnstate), [DataTableSearchOption](#datatablesearchoption), [DataTablePageInfo](#datatablepageinfo)
 - **What it reports:** [DataTableSortEntry](#datatablesortentry), [DataTableFilterState](#datatablefilterstate), [DataTableSelectRowEvent](#datatableselectrowevent)
-- **Its words:** [DataTableMessages](#datatablemessages), [PaginationMessages](#paginationmessages), [PageSizeMessages](#pagesizemessages)
+- **Its words:** [DataTableMessages](#datatablemessages), [PaginationMessages](#paginationmessages), [PageSizeMessages](#pagesizemessages),
+  [MessageOverrides](#messageoverrides)
 
 ## Variables
 
@@ -852,7 +853,7 @@ The longest text a filter field or the search field accepts, in code points; a w
 
 ##### messages?
 
-> `optional` **messages?**: `Partial`\<[`DataTableMessages`](#datatablemessages)\>
+> `optional` **messages?**: [`MessageOverrides`](#messageoverrides)\<[`DataTableMessages`](#datatablemessages)\>
 
 Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
 keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
@@ -1269,7 +1270,7 @@ a prop before it.
 
 #### Extends
 
-- `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](#datatableprops)\<`Row`\>, `"rows"` \| `"onfilters"` \| `"onsearch"` \| `"onreset"`\>\>\>
+- `Readonly`\<`Pick`\<[`DataTableProps`](#datatableprops)\<`Row`\>, `"rows"`\>\>
 
 #### Type Parameters
 
@@ -1289,12 +1290,7 @@ The applied filters, by column id.
 
 > `readonly` **onfilters**: (`next`) => `void`
 
-Called with the whole next `filters` record on each change of a column filter: a new object with the other
-entries as given and the changed column's state, or no key for that column while its state applies nothing (a
-blank text, an empty selection, a pressed badge); `{}` on a press of "Clear column filters". Required while any
-column has a filter. The record is built on the `filters` given at the change: set `filters` to it at once, before
-any saving that takes time, or a second change made before `filters` answers builds on the record without the
-first (the presses in one categorical filter's open dialog excepted: each builds on the one before).
+Takes the next filters.
 
 ###### Parameters
 
@@ -1306,33 +1302,21 @@ first (the presses in one categorical filter's open dialog excepted: each builds
 
 `void`
 
-###### Inherited from
-
-`Readonly.onfilters`
-
 ##### onreset
 
 > `readonly` **onreset**: () => `void`
 
-Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
-sortable or offers a filter (applied or not), and no invalid-input alert shows but one about a prop checked
-after the columns: the status, the rows, their ids or `pageInfo`, or the sort, filters, search, search delay,
-maximum length, column state, selection, details, classes, alignment, footer, density, variants or sticky
-offset.
+Restores the initial order and clears the filters and the search.
 
 ###### Returns
 
 `void`
 
-###### Inherited from
-
-`Readonly.onreset`
-
 ##### onsearch
 
 > `readonly` **onsearch**: (`text`) => `void`
 
-Called with the search text; the search field shows while this is given and the input is valid.
+Takes the next search text.
 
 ###### Parameters
 
@@ -1343,10 +1327,6 @@ Called with the search text; the search field shows while this is given and the 
 ###### Returns
 
 `void`
-
-###### Inherited from
-
-`Readonly.onsearch`
 
 ##### onsort
 
@@ -1688,7 +1668,7 @@ The page size; one of `sizes`, or the alert shows.
 
 ##### messages?
 
-> `optional` **messages?**: `Partial`\<[`PageSizeMessages`](#pagesizemessages)\>
+> `optional` **messages?**: [`MessageOverrides`](#messageoverrides)\<[`PageSizeMessages`](#pagesizemessages)\>
 
 Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
 keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
@@ -1868,7 +1848,7 @@ The page size.
 
 ##### messages?
 
-> `optional` **messages?**: `Partial`\<[`PaginationMessages`](#paginationmessages)\>
+> `optional` **messages?**: [`MessageOverrides`](#messageoverrides)\<[`PaginationMessages`](#paginationmessages)\>
 
 Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
 keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
@@ -2148,6 +2128,21 @@ user before an answer (`stopped`).
 
 ***
 
+### MessageOverrides
+
+> **MessageOverrides**\<`Words`\> = `{ readonly [Key in keyof Words]?: Words[Key] }`
+
+The words given in place of the defaults, for the `messages` prop of each component: any of the entries of `Words`
+(such as [DataTableMessages](#datatablemessages)), an entry left out or `undefined` keeping its default.
+
+#### Type Parameters
+
+##### Words
+
+`Words`
+
+***
+
 ### PageSize
 
 > **PageSize** = `ReturnType`\<*typeof* [`PageSize`](#pagesize-1)\>
@@ -2167,13 +2162,19 @@ The pager. Its props are [PaginationProps](#paginationprops).
 
 ### PaginationQueryProps
 
-> **PaginationQueryProps** = `Readonly`\<`Required`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"onpage"` \| `"onsize"`\>\>\> & `object`
+> **PaginationQueryProps** = `Readonly`\<`Pick`\<[`PaginationProps`](#paginationprops), `"offset"` \| `"limit"` \| `"total"` \| `"onpage"`\>\> & `object`
 
 The props of `Pagination` that carry the page and the counts and take the page and size changes, for a helper that
 holds the query. Spread the set onto the pager (`{...source.pager}`), or pass each to the pager's prop of the same
 name, beside the application's own (`label`, `sizes`). Write the spread first, as for [DataTableQueryProps](#datatablequeryprops).
 
 #### Type Declaration
+
+##### onsize
+
+> `readonly` **onsize**: `NonNullable`\<[`PaginationProps`](#paginationprops)\[`"onsize"`\]\>
+
+Takes the next page size.
 
 ##### unfilteredTotal
 

@@ -25,16 +25,17 @@ export interface LocalColumn<Row> {
    * number, bigint, boolean, `Date` or string by its own kind; `''`, null, undefined, NaN and an invalid date are
    * empty and sort first; a value of any other kind makes a sort by the column throw.
    */
-  readonly value?: (context: { readonly row: Row }) => unknown;
+  readonly value?: ((context: { readonly row: Row }) => unknown) | undefined;
   /**
    * How a sort reads the value; default each value's own kind. `'number'` reads decimal text as a number (other text
    * is empty), `'date'` reads ISO 8601 text (other text, and a date outside the calendar, is empty; a date alone is
    * read as UTC and a date with a time but no zone as local time, so give a zone when a list mixes them), `'string'`
    * compares the text of a string, number, bigint or boolean.
    */
-  readonly type?: "string" | "number" | "date";
+  readonly type?: "string" | "number" | "date" | undefined;
   /** The value to sort by, in place of `value`; filters and the search still read `value`. Read as `value` is. */
-  readonly sortValue?: (context: { readonly row: Row }) => unknown;
+  readonly sortValue?:
+    ((context: { readonly row: Row }) => unknown) | undefined;
   /**
    * The text that the column's filters and the global search match, in place of the value's text; `''` for a row
    * with no value, which the categorical filter's option for no value keeps. Without it, a string is its own text; a
@@ -45,9 +46,10 @@ export interface LocalColumn<Row> {
    * "1,234.50", unless `filterValue` returns the shown text. Likewise a boolean shown as an icon or "Yes"/"No" is found
    * by "true" and "false" unless it gets a `filterValue` or `searchable: false`.
    */
-  readonly filterValue?: (context: { readonly row: Row }) => string;
+  readonly filterValue?:
+    ((context: { readonly row: Row }) => string) | undefined;
   /** Whether the global search reads this column; default true. The column's own filter reads it either way. */
-  readonly searchable?: boolean;
+  readonly searchable?: boolean | undefined;
 }
 
 /** The column map: an entry for each column id, read by `createLocalQuery` and `createLocalSource`. */
@@ -67,7 +69,7 @@ export interface LocalTableColumn<Row> {
    * server one that reads what only a browser has throws there. Each such change calls it once per row for the global
    * search and once more for a text filter on the column, while they apply; with neither, it is not called.
    */
-  readonly value?: (context: { readonly row: Row }) => string;
+  readonly value?: ((context: { readonly row: Row }) => string) | undefined;
 }
 
 /**
@@ -94,7 +96,7 @@ export interface LocalQueryOptions<Row> {
    * keys of a column are not read, so pass your columns array (an inline literal with them fails TypeScript's
    * excess-property check).
    */
-  readonly tableColumns?: readonly LocalTableColumn<Row>[];
+  readonly tableColumns?: readonly LocalTableColumn<Row>[] | undefined;
 }
 
 /** One answer: the table's `rows`, and the pager's `total` and `unfilteredTotal`. */
