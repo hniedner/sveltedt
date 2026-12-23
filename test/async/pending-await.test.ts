@@ -107,8 +107,7 @@ it.each<
   },
 );
 
-// A11Y-28 needs Cancel, which shows after 6 s of loading: the fake clock runs to it, then the real one returns, since
-// under async Svelte's tick() races requestAnimationFrame against setTimeout and never ends under a fake clock
+// A11Y-28 needs Cancel, which shows after 6 s of loading: the fake clock runs to it, then the real one returns
 it("A11Y-28: while the await is pending the focused Cancel stays and keeps focus; once it settles focus is on the table", async () => {
   const gate = held();
   vi.useFakeTimers();

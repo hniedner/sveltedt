@@ -605,7 +605,7 @@ describe("CHILD-06", () => {
 
 // No marker: CHILD-13 is a real-browser statement (site/browser/select.spec.ts); these rows pin the focus move in the
 // simulated DOM, where the unit gate and mutation testing can see it. The rows of the move itself are in
-// focus-handoff.test.ts, which runs in both compiles; these are the ones only the default run holds
+// focus-handoff.test.ts; every unit file runs in both compiles
 describe("CHILD-13, the focus move of a closing detail row in the simulated DOM", () => {
   const link = (name: string): HTMLElement =>
     screen.getByRole("link", { name });

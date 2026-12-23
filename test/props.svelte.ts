@@ -2,8 +2,8 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 
 // Mounts a component for a test that counts frames and timers, and changes its props and clicks with no `tick()`:
 // Testing Library's `rerender` and `fireEvent` await Svelte's `tick()`, which under `experimental.async` races
-// requestAnimationFrame and setTimeout (hangs under fake timers) and leaves a callback of its own pending, which a
-// test that counts the table's own callbacks must not see. Every change is flushed with `flushSync`.
+// requestAnimationFrame and setTimeout (the async run's stand-in, test/async/svelte.ts, a timer) and leaves a callback
+// of its own pending, which a test that counts the table's own callbacks must not see. Every change is flushed with `flushSync`.
 const mounted: {
   app: Record<string, unknown>;
   target: HTMLElement;

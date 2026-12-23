@@ -4,7 +4,6 @@ The data table. Its props are {@link DataTableProps}.
 -->
 <script lang="ts" generics="Row">
   import { DEV } from "esm-env";
-  import { untrack } from "svelte";
   import { headerCellOf } from "./cells.js";
   import { isEmpty, rowKey } from "./checks.js";
   import { columnOrder, movedColumnState, stickyFirst } from "./columns.js";
@@ -17,7 +16,7 @@ The data table. Its props are {@link DataTableProps}.
   import { detailRows } from "./detail-rows.js";
   import { DrawnRows } from "./drawn-rows.svelte.js";
   import { stickyWarning } from "./faults.js";
-  import { handOver } from "./hand-over.svelte.js";
+  import { handOver, handOverRows } from "./hand-over.svelte.js";
   import { appliedFilter, applies } from "./filters.js";
   import { settingsOf } from "./search-settings.js";
   import { nextExpanded, nextFilters, queryKey } from "./intents.js";
@@ -605,39 +604,18 @@ The data table. Its props are {@link DataTableProps}.
         ).focus();
     },
   );
-  // A row that moves is taken out of the document and put back, which drops focus inside it to the page body (A11Y-51).
-  // The rows are drawn from a copy, so the element that holds focus in the body is found before the move, in Svelte's
-  // default compile and under experimental.async alike (#616). Declared after `shownOpen`, so `shownOpen`'s hand-off
-  // runs before this one, and where a closing detail row's row moves in the same change, the element found is the
-  // button it handed focus to (CHILD-13). Found as the active element of the table's document or shadow root, which
-  // stays while the window has lost system focus, where :focus matches nothing. Once the rows are drawn, focus goes
-  // back to that element unless it has gone elsewhere in the meantime, as for a moved column's button (COL-11). Every
-  // change of the rows finds it anew; focus() on an element that has gone does nothing
-  let held: HTMLElement | null = null;
-  const shownRows = handOver(
-    () => drawn.current,
-    () => {
-      held = null;
-      if (!table) return;
-      const root = table.getRootNode() as Document | ShadowRoot;
-      const active = root.activeElement as HTMLElement | null;
-      // The body only, as A11Y-51 states. Without this check the table would differ only where the same change drops
-      // focus from an element it moves outside the body (a header's button as columns reorder), which no statement
-      // covers yet
-      // Stryker disable next-line ConditionalExpression: see above
-      if (table.tBodies[0].contains(active)) held = active;
-    },
+  // Declared after `shownOpen`, so `shownOpen`'s hand-off runs before this one, and where a closing detail row's row
+  // moves in the same change, the element found is the button it handed focus to (CHILD-13)
+  const shownRows = handOverRows(
+    () => ({
+      rows: drawn.current,
+      getRowId,
+      // Invalid columns may be no list, and are not drawn
+      columns: fault === null ? shownColumns : [],
+      detail,
+    }),
+    () => table,
   );
-  $effect(() => {
-    void shownRows.current;
-    untrack(() => {
-      // Its mutant is killed only in the unit run compiled with experimental.async (focus-handoff.test.ts, an
-      // application effect that moves focus), which Stryker does not run
-      // Stryker disable next-line ConditionalExpression: see above
-      if ([document.body, null].includes(document.activeElement as HTMLElement))
-        held?.focus();
-    });
-  });
   // The sticky columns' offsets and the focus scroll (STK-03, STK-05, STK-08). Stryker's runner has no ResizeObserver
   // and no layout, so the host's mutants disabled below are held in the browser, each shown by planting it. A getter
   // made `() => undefined` fails STK-03's rows (sticky-columns.spec.ts) for headRow and table, and THEME-71's
@@ -666,8 +644,7 @@ The data table. Its props are {@link DataTableProps}.
     },
     // Stryker disable next-line BlockStatement: see above
     drawn: () => {
-      void shownRows.current;
-      void shownColumns;
+      void shownRows.drawn;
       void selection;
       void detail;
       void footed;
@@ -912,8 +889,8 @@ The data table. Its props are {@link DataTableProps}.
             <!-- Keyed by the id's key, so an id that comes as 7 and later as "7" keeps its elements (RND-15, CHILD-06).
                  A detail row is inside its row's item, so it moves with it. The rows drawn so far: all, unless a large
                  page is being added in parts (ROWS-02) -->
-            {#each shownRows.current as row, index (rowKey(getRowId({ row })))}
-              {@const rowId = getRowId({ row })}
+            {#each shownRows.current.rows as row, index (rowKey(shownRows.current.getRowId( { row } )))}
+              {@const rowId = shownRows.current.getRowId({ row })}
               {@const isOpen = shownOpen.current.has(rowKey(rowId))}
               {@const shown = selection?.isSelected({ row }) ?? false}
               {@const selectable = canSelect(row)}
@@ -980,7 +957,7 @@ The data table. Its props are {@link DataTableProps}.
                       </svg>
                     </button>
                   </td>{/if}
-                {#each shownColumns as column (column.id)}
+                {#each shownRows.current.columns as column (column.id)}
                   <!-- A row header is a th scope="row" with a body cell's hooks, never sdt-th (THEME-67). The th and
                        the td carry one class list, written twice for THEME-08's check. An if block, not the
                        svelte:element #671 had: that element's runtime costs every bundle 2.2 KB gzip (decision 021) -->
@@ -1029,7 +1006,7 @@ The data table. Its props are {@link DataTableProps}.
               </tr>
               <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
                    THEME-65) -->
-              {#if detail && isOpen}<tr
+              {#if shownRows.current.detail && isOpen}<tr
                   id={detailId(index)}
                   bind:this={
                     () => drawnDetails.get(rowKey(rowId)),
@@ -1038,7 +1015,7 @@ The data table. Its props are {@link DataTableProps}.
                   }
                 >
                   <td class="sdt-cell" colspan={span}>
-                    {@render detail({ row })}
+                    {@render shownRows.current.detail({ row })}
                   </td>
                 </tr>{/if}
             {:else}

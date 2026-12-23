@@ -10,8 +10,8 @@ import type { DataTableProps } from "./types.ts";
 // The focus hand-offs of A11Y-28, A11Y-30 and CHILD-13 must hold however an adopter compiles the component, with
 // Svelte's `experimental.async` on or off (#616). Both runs of the gate's test step run this file: vitest.config.ts
 // compiles as the repository does, vitest.async.config.ts with async on. These are the simulated-DOM rows of the three
-// hand-offs; slow-load.test.ts and child-rows.test.ts keep only the rows that need the default compile's fake clock
-// throughout, or that no change of this file's mount reaches.
+// hand-offs; slow-load.test.ts and child-rows.test.ts keep only the rows that need the fake clock throughout, or that
+// no change of this file's mount reaches.
 // No marker: the statements are real-browser ones (site/browser/slow-load.spec.ts, select.spec.ts)
 
 interface Item {
@@ -47,8 +47,7 @@ const button = (name: string): HTMLElement =>
 const link = (name: string): HTMLElement => screen.getByRole("link", { name });
 const tableEl = (): HTMLElement => screen.getByRole("table");
 // Mounts the table; a test that needs the fake clock starts it before and returns to the real one before it focuses
-// or rerenders: under async Svelte's tick() waits on a race of requestAnimationFrame and setTimeout, which a fake
-// clock never ends (measured)
+// or rerenders
 function mount(props: Props) {
   const view = render(DetailTable<Item>, state(props));
   return {

@@ -495,7 +495,7 @@ describe("A11Y-26", () => {
 
 // No marker: A11Y-28 is a real-browser statement (site/browser/slow-load.spec.ts); these rows pin the focus move in the
 // simulated DOM, where the unit gate and mutation testing can see it. The rows of the move itself are in
-// focus-handoff.test.ts, which runs in both compiles; these are the ones only the default run holds
+// focus-handoff.test.ts; every unit file runs in both compiles
 describe("A11Y-28, the focus move of a focused Cancel in the simulated DOM", () => {
   const oncancel = (): void => {};
   const focused = (): Element | null => document.activeElement;
