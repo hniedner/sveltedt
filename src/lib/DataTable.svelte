@@ -33,6 +33,7 @@ The data table. Its props are {@link DataTableProps}.
   import StatusLine from "./parts/StatusLine.svelte";
   import Toolbar from "./parts/Toolbar.svelte";
   import { PressShift } from "./press-shift.js";
+  import { pointedKey, PointedRow } from "./pointed-row.svelte.js";
   import { RowBoxes } from "./row-boxes.svelte.js";
   import { hiddenSortSummary, nextOrder, sortState } from "./sort.js";
   import { TableFocus } from "./table-focus.svelte.js";
@@ -132,6 +133,12 @@ The data table. Its props are {@link DataTableProps}.
   const pageRows = $derived(
     fault === null && status === "ready" ? props.rows : [],
   );
+  // The row the user points at (#1802)
+  const pointed = new PointedRow<Row>({
+    rows: () => pageRows,
+    getRowId: () => props.getRowId,
+    onpointrow: () => props.onpointrow,
+  });
   // The selection boxes (SEL-02 to SEL-07)
   const boxes = new RowBoxes<Row>({
     rows: () => pageRows,
@@ -582,6 +589,8 @@ The data table. Its props are {@link DataTableProps}.
           {sticks}
           {boxes}
           {shift}
+          {pointed}
+          pointedKey={pointedKey(props.pointedRow)}
           onopen={expand}
         />
         {#if footed}<Footer

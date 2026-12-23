@@ -78,6 +78,8 @@ const TABLE: Undefineds<DataTableProps<Item>> = {
   selection: undefined,
   onselectrow: undefined,
   onselectpage: undefined,
+  onpointrow: undefined,
+  pointedRow: undefined,
   detail: undefined,
   detailName: undefined,
   expanded: undefined,

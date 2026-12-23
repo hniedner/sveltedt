@@ -100,6 +100,8 @@ package/dist/parts/popover.svelte.d.ts
 package/dist/parts/popover.svelte.js
 package/dist/picks.svelte.d.ts
 package/dist/picks.svelte.js
+package/dist/pointed-row.svelte.d.ts
+package/dist/pointed-row.svelte.js
 package/dist/press-shift.d.ts
 package/dist/press-shift.js
 package/dist/row-boxes.svelte.d.ts

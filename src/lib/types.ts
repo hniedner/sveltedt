@@ -682,6 +682,24 @@ export interface DataTableProps<Row> {
    */
   onselectpage?: ((selected: boolean) => void) | undefined;
   /**
+   * Called with the id, as `getRowId` gives it, of the row the user now points at, or null for none, to show the same
+   * record in a second view (a map, a chart, a graph). It is the row under a mouse or a pen, else the row that holds
+   * visible keyboard focus (`:focus-visible`); a row's details row counts as its row. A touch never counts, so let
+   * nothing depend on the call. It is called once for each change of that id, never twice in a row with the same one,
+   * and not only on a user's move: also when rows move under a resting pointer, with null once the row is no longer
+   * drawn, and with null when the table is removed while a row is pointed at. The table itself changes nothing: to
+   * mark the row pointed at in the second view, set `pointedRow`. Content of a cell that stops the propagation of the
+   * pointer or focus events hides them.
+   */
+  onpointrow?: ((rowId: string | number | null) => void) | undefined;
+  /**
+   * The id of one row to draw as if the pointer were over it, for a record pointed at in a second view: the hover
+   * surface (`--sdt-hover`), also where `hover` is false or the device cannot hover; a selected row keeps its selected
+   * surface. Compared as text, as row ids are. It scrolls to nothing and turns no page: an id that is not on the page
+   * draws nothing. Null or absent: none.
+   */
+  pointedRow?: string | number | null | undefined;
+  /**
    * The details of a row, rendered in a detail row under it while its id is in `expanded`; null or absent: no child
    * rows. While it is given the table shows a leading column, after the box column, with one disclosure button per row,
    * named by `detailName`; `detailName` and `onexpand` are required with it, and a `detail` that is not a snippet shows

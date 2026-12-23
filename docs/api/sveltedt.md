@@ -953,6 +953,29 @@ first (the presses in one categorical filter's open dialog excepted: each builds
 
 `void`
 
+##### onpointrow?
+
+> `optional` **onpointrow?**: (`rowId`) => `void`
+
+Called with the id, as `getRowId` gives it, of the row the user now points at, or null for none, to show the same
+record in a second view (a map, a chart, a graph). It is the row under a mouse or a pen, else the row that holds
+visible keyboard focus (`:focus-visible`); a row's details row counts as its row. A touch never counts, so let
+nothing depend on the call. It is called once for each change of that id, never twice in a row with the same one,
+and not only on a user's move: also when rows move under a resting pointer, with null once the row is no longer
+drawn, and with null when the table is removed while a row is pointed at. The table itself changes nothing: to
+mark the row pointed at in the second view, set `pointedRow`. Content of a cell that stops the propagation of the
+pointer or focus events hides them.
+
+###### Parameters
+
+###### rowId
+
+`string` \| `number` \| `null`
+
+###### Returns
+
+`void`
+
 ##### onreset?
 
 > `optional` **onreset?**: () => `void`
@@ -1091,6 +1114,15 @@ pager's own props object may be passed.
 > `optional` **panels?**: `Snippet`\<\[\]\>
 
 The application's own panels: after the toolbar and before the status line, in every state.
+
+##### pointedRow?
+
+> `optional` **pointedRow?**: `string` \| `number` \| `null`
+
+The id of one row to draw as if the pointer were over it, for a record pointed at in a second view: the hover
+surface (`--sdt-hover`), also where `hover` is false or the device cannot hover; a selected row keeps its selected
+surface. Compared as text, as row ids are. It scrolls to nothing and turns no page: an id that is not on the page
+draws nothing. Null or absent: none.
 
 ##### regionLabel
 

@@ -1,0 +1,350 @@
+import { render, screen } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import { useConsoleErrors } from "../../test/console-spy.ts";
+import DetailTable from "../../test/DetailTable.svelte";
+import PointedRowHost from "../../test/PointedRowHost.svelte";
+import type { DataTableProps, DataTableSelection } from "./types.ts";
+
+// The row pointed at (#1802): what `onpointrow` is called with, and which row `pointedRow` marks. The simulated DOM
+// moves no pointer, so a test sends the boundary events a browser sends, in its order: out of the old element, then
+// over the new one, each naming the other. What only a browser decides is in site/browser/pointed-row.spec.ts: the
+// events of a layout change under a resting pointer, focus that a mouse press leaves (every focused element matches
+// :focus-visible here), a nested table and the look
+interface Item {
+  id: string | number;
+  name: string;
+}
+const r1: Item = { id: "r1", name: "Beta" };
+const r2: Item = { id: "r2", name: "alpha" };
+const r3: Item = { id: "r3", name: "gamma" };
+
+type Props = Partial<DataTableProps<Item>>;
+type Pointed = string | number | null;
+const base = {
+  rows: [r1, r2, r3],
+  columns: [
+    {
+      id: "name",
+      label: "Name",
+      value: ({ row }: { row: Item }) => row.name,
+    },
+    {
+      id: "code",
+      label: "Code",
+      value: ({ row }: { row: Item }) => `Code ${row.name}`,
+    },
+  ],
+  getRowId: ({ row }: { row: Item }) => row.id,
+  caption: "Orders",
+  regionLabel: "Orders table",
+  detailName: ({ row }: { row: Item }) => `Details for ${row.name}`,
+  onexpand: () => {},
+};
+function mount(props: Props = {}) {
+  const onpointrow = vi.fn<(rowId: Pointed) => void>();
+  const view = render(DetailTable<Item>, { ...base, onpointrow, ...props });
+  return {
+    ...view,
+    // Every call so far, each as its list of arguments
+    calls: () => onpointrow.mock.calls,
+  };
+}
+useConsoleErrors({ faultsOnly: true });
+
+const cell = (text: string): HTMLElement =>
+  screen.getByRole("cell", { name: text });
+const detailsButton = (name: string): HTMLElement =>
+  screen.getByRole("button", { name: `Details for ${name}` });
+// The pointer goes from one element to another
+async function move(
+  from: Element,
+  to: Element,
+  pointerType = "mouse",
+): Promise<void> {
+  const send = (type: string, target: Element, relatedTarget: Element) =>
+    target.dispatchEvent(
+      new PointerEvent(type, { bubbles: true, relatedTarget, pointerType }),
+    );
+  send("pointerout", from, to);
+  send("pointerover", to, from);
+  await tick();
+}
+async function focus(element: HTMLElement): Promise<void> {
+  element.focus();
+  await tick();
+}
+const outside = document.body;
+
+describe("onpointrow, the pointer", () => {
+  it.each(["mouse", "pen"])(
+    "a %s is reported once as it enters a row, goes to the next and leaves, and not between the cells of a row",
+    async (type) => {
+      const { calls } = mount();
+      await move(outside, cell("Beta"), type);
+      expect(calls()).toEqual([["r1"]]);
+      await move(cell("Beta"), cell("Code Beta"), type);
+      await move(cell("Code Beta"), cell("alpha"), type);
+      expect(calls()).toEqual([["r1"], ["r2"]]);
+      await move(cell("alpha"), outside, type);
+      expect(calls()).toEqual([["r1"], ["r2"], [null]]);
+    },
+  );
+
+  it("a touch changes nothing, also while the mouse is on a row", async () => {
+    const { calls } = mount();
+    await move(outside, cell("alpha"), "touch");
+    await move(cell("alpha"), outside, "touch");
+    await move(outside, cell("Beta"));
+    await move(outside, cell("alpha"), "touch");
+    await move(cell("alpha"), outside, "touch");
+    expect(calls()).toEqual([["r1"]]);
+  });
+
+  it("the header is no row", async () => {
+    const { calls } = mount();
+    await move(outside, cell("Beta"));
+    await move(
+      cell("Beta"),
+      screen.getByRole("columnheader", { name: "Name" }),
+    );
+    expect(calls()).toEqual([["r1"], [null]]);
+  });
+});
+
+describe("onpointrow, focus", () => {
+  it("is called once as focus enters a row, goes to the next and leaves", async () => {
+    const { calls } = mount();
+    await focus(detailsButton("Beta"));
+    expect(calls()).toEqual([["r1"]]);
+    await focus(detailsButton("alpha"));
+    expect(calls()).toEqual([["r1"], ["r2"]]);
+    detailsButton("alpha").blur();
+    await tick();
+    expect(calls()).toEqual([["r1"], ["r2"], [null]]);
+  });
+
+  // The one element here that does not match :focus-visible is one without focus; a real mouse press is the browser
+  // spec's
+  it("a focus event on an element that does not match :focus-visible ends the row focus was in", async () => {
+    const { calls } = mount();
+    await focus(detailsButton("Beta"));
+    cell("alpha").dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    await tick();
+    expect(calls()).toEqual([["r1"], [null]]);
+  });
+
+  it("gives way to the pointer's row while the pointer is on one, and what changes under it is reported when it leaves", async () => {
+    const { calls } = mount();
+    await focus(detailsButton("Beta"));
+    await move(outside, cell("gamma"));
+    expect(calls()).toEqual([["r1"], ["r3"]]);
+    await focus(detailsButton("alpha"));
+    expect(calls()).toEqual([["r1"], ["r3"]]);
+    await move(cell("gamma"), outside);
+    expect(calls()).toEqual([["r1"], ["r3"], ["r2"]]);
+  });
+
+  it("makes no second call for the pointer on the row it is in, whichever leaves first", async () => {
+    const { calls } = mount();
+    await focus(detailsButton("Beta"));
+    await move(outside, cell("Beta"));
+    detailsButton("Beta").blur();
+    await tick();
+    await focus(detailsButton("Beta"));
+    await move(cell("Beta"), outside);
+    expect(calls()).toEqual([["r1"]]);
+  });
+});
+
+it("onpointrow: a row's details row counts as its row, for the pointer and for focus", async () => {
+  const { calls } = mount({ expanded: ["r1"] });
+  const details = screen.getByText("More about Beta");
+  const link = screen.getByRole("link", { name: "Open Beta" });
+  await move(outside, details);
+  expect(calls()).toEqual([["r1"]]);
+  await move(details, cell("Beta"));
+  await move(cell("Beta"), details);
+  expect(calls()).toEqual([["r1"]]);
+  await move(details, outside);
+  expect(calls()).toEqual([["r1"], [null]]);
+  await focus(link);
+  expect(calls()).toEqual([["r1"], [null], ["r1"]]);
+  await focus(detailsButton("Beta"));
+  await focus(link);
+  expect(calls()).toEqual([["r1"], [null], ["r1"]]);
+  link.blur();
+  await tick();
+  expect(calls()).toEqual([["r1"], [null], ["r1"], [null]]);
+});
+
+describe("onpointrow, the rows change and the browser sends no event", () => {
+  // The pointer is on r1 and focus in r2, so a table that forgot only one of them would report the other. The rows
+  // that come back are the same ones
+  it.each<[string, Props, Props]>([
+    [
+      "rows replaced",
+      { rows: [r3, { id: "r4", name: "delta" }] },
+      { rows: base.rows },
+    ],
+    ["no rows", { rows: [] }, { rows: base.rows }],
+    ["status loading", { status: "loading" }, { status: "ready" }],
+    ["status failed", { status: "failed" }, { status: "ready" }],
+    ["status stopped", { status: "stopped" }, { status: "ready" }],
+    ["a fault", { stickyTop: -1 }, { stickyTop: undefined }],
+  ])(
+    "%s: null once, and no call when the rows come back",
+    async (_name, gone, back) => {
+      const { calls, rerender } = mount();
+      await focus(detailsButton("alpha"));
+      await move(outside, cell("Beta"));
+      expect(calls()).toEqual([["r2"], ["r1"]]);
+      await rerender(gone);
+      expect(screen.queryByRole("cell", { name: "Beta" })).toBeNull();
+      expect(calls()).toEqual([["r2"], ["r1"], [null]]);
+      await rerender(back);
+      expect(cell("Beta")).toBeInstanceOf(HTMLElement);
+      expect(calls()).toEqual([["r2"], ["r1"], [null]]);
+    },
+  );
+
+  it("the pointer's row goes and the row with focus stays: that row", async () => {
+    const { calls, rerender } = mount();
+    await focus(detailsButton("alpha"));
+    await move(outside, cell("Beta"));
+    await rerender({ rows: [r2, r3] });
+    expect(calls()).toEqual([["r2"], ["r1"], ["r2"]]);
+  });
+
+  it("the same ids in another order, in new objects: no call", async () => {
+    const { calls, rerender } = mount();
+    await move(outside, cell("Beta"));
+    await rerender({ rows: [{ ...r3 }, { ...r2 }, { ...r1 }] });
+    expect(calls()).toEqual([["r1"]]);
+  });
+
+  it("the table is removed while a row is pointed at: null", async () => {
+    const { calls, unmount } = mount();
+    await move(outside, cell("Beta"));
+    unmount();
+    await tick();
+    expect(calls()).toEqual([["r1"], [null]]);
+  });
+
+  it("the table is removed after the pointer left: no further call", async () => {
+    const { calls, unmount } = mount();
+    await move(outside, cell("Beta"));
+    await move(cell("Beta"), outside);
+    unmount();
+    await tick();
+    expect(calls()).toEqual([["r1"], [null]]);
+  });
+});
+
+it("onpointrow gets the id as getRowId gives it, and an id that comes as 7 and later as '7' is the same row", async () => {
+  const { calls, rerender } = mount({ rows: [{ id: 7, name: "Beta" }, r2] });
+  await move(outside, cell("Beta"));
+  expect(calls()).toEqual([[7]]);
+  await rerender({ rows: [{ id: "7", name: "Beta" }, r2] });
+  await move(cell("Beta"), cell("Code Beta"));
+  expect(calls()).toEqual([[7]]);
+});
+
+it("a new onpointrow is not called for the row already reported, and gets the next change", async () => {
+  const { calls, rerender } = mount();
+  await move(outside, cell("Beta"));
+  const next = vi.fn<(rowId: Pointed) => void>();
+  await rerender({ onpointrow: next });
+  expect(next).not.toHaveBeenCalled();
+  await move(cell("Beta"), cell("alpha"));
+  expect(next.mock.calls).toEqual([["r2"]]);
+  expect(calls()).toEqual([["r1"]]);
+});
+
+describe("pointedRow", () => {
+  // The names of the rows marked, by the class the stylesheet draws
+  const marked = (): (string | undefined)[] =>
+    [...document.querySelectorAll(".sdt-pointed")].map((element) =>
+      element.matches("tr.sdt-row")
+        ? element.querySelector('[data-sdt-column="name"]')?.textContent?.trim()
+        : element.tagName,
+    );
+
+  it("marks the data row with that id, its open details row not, beside the row's other classes", async () => {
+    const selection: DataTableSelection<Item> = {
+      isSelected: ({ row }) => row.id === "r1",
+      name: ({ row }) => `Select ${row.name}`,
+    };
+    const { rerender } = mount({
+      pointedRow: "r1",
+      expanded: ["r1"],
+      rowClass: () => "own",
+      selection,
+      onselectrow: () => {},
+      onselectpage: () => {},
+    });
+    expect(marked()).toEqual(["Beta"]);
+    const row = cell("Beta").closest("tr") as HTMLElement;
+    expect([...row.classList].sort()).toEqual([
+      "own",
+      "sdt-pointed",
+      "sdt-row",
+      "sdt-selected",
+    ]);
+    await rerender({ pointedRow: "r2" });
+    expect(marked()).toEqual(["alpha"]);
+    await rerender({ pointedRow: null });
+    expect(marked()).toEqual([]);
+  });
+
+  it.each<[string | number, string | number]>([
+    [7, "7"],
+    ["7", 7],
+    [0, 0],
+  ])("%j marks the row whose id is %j", (pointedRow, id) => {
+    mount({ rows: [r1, { id, name: "seven" }], pointedRow });
+    expect(marked()).toEqual(["seven"]);
+  });
+
+  it("an id not on the page marks nothing and is no fault, and marks its row once the page holds it", async () => {
+    const { rerender } = mount({ rows: [r1, r2], pointedRow: "r3" });
+    expect(marked()).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await rerender({ rows: base.rows });
+    expect(marked()).toEqual(["gamma"]);
+  });
+
+  it("needs no onpointrow: the pointer on another row raises no error and moves no mark", async () => {
+    const { rerender } = mount({ onpointrow: undefined, pointedRow: "r2" });
+    await move(outside, cell("Beta"));
+    expect(marked()).toEqual(["alpha"]);
+    await rerender({ rows: [r2, r3] });
+    expect(marked()).toEqual(["alpha"]);
+  });
+
+  it("a change calls neither the class hooks nor getRowId, and not onpointrow", async () => {
+    const rowClass = vi.fn(() => "");
+    const cellClass = vi.fn(() => "");
+    const getRowId = vi.fn(({ row }: { row: Item }) => row.id);
+    const onpointrow = vi.fn<(rowId: Pointed) => void>();
+    const { component } = render(PointedRowHost, {
+      rows: base.rows,
+      columns: base.columns,
+      getRowId,
+      rowClass,
+      cellClass,
+      onpointrow,
+    });
+    for (const hook of [rowClass, cellClass, getRowId]) hook.mockClear();
+    // Cast: the component instance's export
+    (component as unknown as { setPointedRow(id: string): void }).setPointedRow(
+      "r2",
+    );
+    await tick();
+    expect(marked()).toEqual(["alpha"]);
+    expect(rowClass).not.toHaveBeenCalled();
+    expect(cellClass).not.toHaveBeenCalled();
+    expect(getRowId).not.toHaveBeenCalled();
+    expect(onpointrow).not.toHaveBeenCalled();
+  });
+});
