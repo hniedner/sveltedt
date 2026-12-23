@@ -28,6 +28,7 @@
       filter: { kind: "text" },
     },
     { id: "kind", label: "Kind", value: ({ row }) => row.kind },
+    { id: "find", label: "Second view", cell: findCell },
   ];
   // What the source and the page's own queries share, so that all of them match the same rows
   const reading = {
@@ -94,8 +95,15 @@
     return ofKind.filter((record) => ids.has(record.id));
   });
 
-  // "Show in the table": the page that holds the record, among the rows the table shows now
+  // The two buttons that bring a record into view, each pressed by the user. "Find", in the table's own cell
+  let secondView: { find: (id: string) => boolean };
   let missing = $state("");
+  function find(id: string): void {
+    missing = secondView.find(id)
+      ? ""
+      : "The second view does not show this record.";
+  }
+  // "Show in the table": the page that holds the record, among the rows the table shows now
   function reveal(id: string): void {
     const { limit } = source.query;
     const shown = createLocalQuery({ ...reading, rows })({
@@ -109,6 +117,10 @@
       source.query = { ...source.query, offset: at - (at % limit) };
   }
 </script>
+
+{#snippet findCell({ row }: { readonly row: LinkedRecord })}
+  <button type="button" onclick={() => find(row.id)}>Find {row.name}</button>
+{/snippet}
 
 {#snippet criteria()}
   <label>
@@ -184,6 +196,7 @@
       <button type="button" onclick={showAll}>Show all {matches.total}</button>
     {/if}
     <LinkedView
+      bind:this={secondView}
       records={inViewNow}
       selected={selection.ids}
       {isSelectable}

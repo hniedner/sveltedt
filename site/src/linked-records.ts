@@ -1,4 +1,4 @@
-// The records of the linked views' pages (#1803): r1 to r300, a third of each kind, in a fixed order that is neither
+// The records of the linked views' pages (#1803): ids "1" to "300", a third of each kind, in a fixed order that is neither
 // ascending nor descending by name. Every fiftieth is locked: neither view may select it
 export interface LinkedRecord {
   id: string;
@@ -15,7 +15,7 @@ export const records: readonly LinkedRecord[] = Array.from(
     const number = ((index * 7) % 300) + 1;
     const kind = KINDS[number % 3] ?? "city";
     return {
-      id: `r${String(number)}`,
+      id: String(number),
       name: `${kind} ${String(number).padStart(3, "0")}`,
       kind,
       locked: number % 50 === 0,

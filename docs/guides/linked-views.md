@@ -27,7 +27,7 @@ Rules that hold for all three:
 - **Which marks of the second view stand for a record is yours to know**: one, several or none. An id the table does
   not hold is ignored.
 - **Nothing moves by itself.** A selection or a pointed record set from outside turns no page and scrolls nothing.
-  "Show in the table" and "fit to the selection" are buttons the user presses.
+  "Show in the table", "find in the second view" and "fit to the selection" are buttons the user presses.
 - **Each view hands over only the result of its own choice**, before anything it was narrowed to by the other. If each
   handed over what it shows, the two could only shrink: clear the table's search, and the second view, still narrowed
   to the old matches, would hold the table to them.
@@ -37,7 +37,8 @@ Rules that hold for all three:
 
 ## The second view of these pages
 
-It draws the records it is given, marks the selected and the pointed one, and reports to the page:
+It draws the records it is given, marks the selected and the pointed one, and reports to the page. An entry that goes
+away under a resting pointer sends no event of its own, so the view reports that nothing is pointed at any more:
 
 <!-- quick start: site/src/LinkedView.svelte -->
 
@@ -64,6 +65,27 @@ It draws the records it is given, marks the selected and the pointed one, and re
     onpoint,
     onreveal,
   }: Props = $props();
+
+  // The record pointed at here. An entry that goes away under a resting pointer sends no event, so the view looks
+  let at: string | null = null;
+  function point(id: string | null): void {
+    at = id;
+    onpoint(id);
+  }
+  $effect(() => {
+    const held = records.some((record) => record.id === at);
+    if (at !== null && !held) point(null);
+  });
+
+  // For "Find in the second view": moves the focus to the entry, which scrolls it into view; false when there is none
+  let list: HTMLUListElement;
+  export function find(id: string): boolean {
+    const index = records.findIndex((record) => record.id === id);
+    const entry = list.children[index];
+    if (!(entry instanceof HTMLElement)) return false;
+    entry.focus();
+    return true;
+  }
 </script>
 
 <button
@@ -79,16 +101,17 @@ It draws the records it is given, marks the selected and the pointed one, and re
 <button type="button" onclick={() => onselect([...selected], false)}>
   Select none
 </button>
-<ul class="linked-view" aria-label="Second view">
+<ul class="linked-view" aria-label="Second view" bind:this={list}>
   {#each records as { id, name } (id)}
     <li
+      tabindex="-1"
       class={{ pointed: id === pointed }}
       onpointerenter={(event) => {
-        if (event.pointerType !== "touch") onpoint(id);
+        if (event.pointerType !== "touch") point(id);
       }}
-      onpointerleave={() => onpoint(null)}
-      onfocusin={() => onpoint(id)}
-      onfocusout={() => onpoint(null)}
+      onpointerleave={() => point(null)}
+      onfocusin={() => point(id)}
+      onfocusout={() => point(null)}
     >
       <label>
         <input
@@ -211,6 +234,7 @@ export function linkedSelection(options: {
       filter: { kind: "text" },
     },
     { id: "kind", label: "Kind", value: ({ row }) => row.kind },
+    { id: "find", label: "Second view", cell: findCell },
   ];
   // What the source and the page's own queries share, so that all of them match the same rows
   const reading = {
@@ -277,8 +301,15 @@ export function linkedSelection(options: {
     return ofKind.filter((record) => ids.has(record.id));
   });
 
-  // "Show in the table": the page that holds the record, among the rows the table shows now
+  // The two buttons that bring a record into view, each pressed by the user. "Find", in the table's own cell
+  let secondView: { find: (id: string) => boolean };
   let missing = $state("");
+  function find(id: string): void {
+    missing = secondView.find(id)
+      ? ""
+      : "The second view does not show this record.";
+  }
+  // "Show in the table": the page that holds the record, among the rows the table shows now
   function reveal(id: string): void {
     const { limit } = source.query;
     const shown = createLocalQuery({ ...reading, rows })({
@@ -292,6 +323,10 @@ export function linkedSelection(options: {
       source.query = { ...source.query, offset: at - (at % limit) };
   }
 </script>
+
+{#snippet findCell({ row }: { readonly row: LinkedRecord })}
+  <button type="button" onclick={() => find(row.id)}>Find {row.name}</button>
+{/snippet}
 
 {#snippet criteria()}
   <label>
@@ -367,6 +402,7 @@ export function linkedSelection(options: {
       <button type="button" onclick={showAll}>Show all {matches.total}</button>
     {/if}
     <LinkedView
+      bind:this={secondView}
       records={inViewNow}
       selected={selection.ids}
       {isSelectable}
@@ -391,7 +427,8 @@ under the pointer of a user who selects in the table. While it is on, clearing a
 **Out of the table**, the ids of all matching rows come from the query function, `createLocalQuery`, asked with the
 source's filters and search over **all** the records. No sort is given, so none is computed.
 
-**A record on another page.** The page looks up the record's place in the table's present order and writes the offset
+**Bringing a record into view.** "Find" in a cell of the table moves the focus to the record in the second view. "Show
+in the table" goes the other way: the page looks up the record's place in the table's present order and writes the offset
 of its page. That sorts the rows once more for each press. A table whose rows come from a server cannot do this unless
 the server tells the place; there, restrict the table to the selected rows instead.
 
@@ -459,10 +496,12 @@ the server tells the place; there, restrict the table to the selected rows inste
     return answer.json();
   }
 
-  // Into the table: the ids its rows are restricted to, or null for all rows
-  let restriction = $state.raw<string[] | null>(null);
+  // Into the table: the ids its rows are restricted to, or null for all rows. They are sent as this server's
+  // key column holds them, as text; for a column of numbers send `nodes.map(Number)`
+  const initial: string[] | null = null; // or the one read from the page's address
+  let restriction = $state.raw<string[] | null>(initial);
   // The restriction of the rows on screen, which "Cancel" returns to
-  let shownWith: string[] | null = null;
+  let shownWith: string[] | null = initial;
 
   async function send({
     request,
@@ -521,48 +560,65 @@ the server tells the place; there, restrict the table to the selected rows inste
   // Above the soft cap this view is not narrowed, until the user asks for all of these matches
   let allOf = $state<string | null>(null);
   const cap = $derived(allOf === criteriaText ? MAX_MATCHES : SOFT_CAP);
+  // The last answer: the text it was asked with, how many records match, and their ids, or null when they are too many
   interface Matches {
-    nodes: string[];
+    asked: string;
     matched: number;
-    error?: string | null;
+    ids: ReadonlySet<string> | null;
   }
   let matches = $state.raw<Matches | null>(null);
   let matchesFailed = $state(false);
   let follow = $state(false);
+  // An answer given before is not one to start from
+  function setFollow(next: boolean): void {
+    follow = next;
+    matches = null;
+    matchesFailed = false;
+  }
+  function readMatches(body: unknown, asked: string, most: number): Matches {
+    const { nodes, matched, error } = body as {
+      nodes: (string | number)[];
+      matched: number;
+      error?: string | null;
+    };
+    if (error) throw new Error("The matches' route reports an error.");
+    // Fewer ids than matches are a cut list, which is never shown
+    const all = matched <= most && nodes.length === matched;
+    return { asked, matched, ids: all ? new Set(nodes.map(String)) : null };
+  }
   $effect(() => {
     if (!follow) return;
-    const asked = JSON.parse(criteriaText) as Pick<
-      DataTableQuery,
-      "filters" | "search"
-    >;
+    const asked = criteriaText;
+    const most = cap;
     const controller = new AbortController();
     const { signal } = controller;
-    post(
-      "/api/linked/matches",
-      createConnectionRequest(
-        { columns: map, form: "json" },
-        { ...asked, limit: cap },
-      ),
-      signal,
-    ).then(
-      (body) => {
-        if (signal.aborted) return;
-        const answer = body as Matches;
-        matchesFailed = !!answer.error;
-        if (!answer.error) matches = answer;
+    const request = createConnectionRequest(
+      { columns: map, form: "json" },
+      {
+        ...(JSON.parse(asked) as Pick<DataTableQuery, "filters" | "search">),
+        limit: most,
       },
-      (error: unknown) => {
+    );
+    post("/api/linked/matches", request, signal)
+      .then((body) => {
+        if (signal.aborted) return;
+        matches = readMatches(body, asked, most);
+        matchesFailed = false;
+      })
+      .catch((error: unknown) => {
         if (signal.aborted) return;
         console.error(error);
         matchesFailed = true;
-      },
-    );
+        // So that "Show all" can be pressed again
+        allOf = null;
+      });
     return () => controller.abort();
   });
+  // The count to tell the user, while it is the present search's; the view itself changes only with an answer
   const tooMany = $derived(
-    follow &&
-      matches !== null &&
-      matches.matched > Math.min(cap, matches.nodes.length),
+    matches?.ids === null && matches.asked === criteriaText
+      ? matches.matched
+      : null,
   );
   // "Show all" goes away once answered, so it hands its focus on
   let followBox = $state<HTMLInputElement>();
@@ -571,9 +627,8 @@ the server tells the place; there, restrict the table to the selected rows inste
     followBox?.focus();
   };
   const inViewNow = $derived.by(() => {
-    if (!follow || matches === null || tooMany) return records;
-    const ids = new Set(matches.nodes);
-    return records.filter((record) => ids.has(record.id));
+    const ids = matches?.ids;
+    return ids ? records.filter((record) => ids.has(record.id)) : records;
   });
 
   const selection = linkedSelection({
@@ -595,6 +650,12 @@ the server tells the place; there, restrict the table to the selected rows inste
     Only the selected
   </button>
   <button type="button" onclick={() => restrict(null)}>All rows</button>
+  <span role="status" aria-label="Rows">
+    {restriction === null
+      ? "All records."
+      : `Only the ${restriction.length} records selected before.`}
+    {refused}
+  </span>
 {/snippet}
 
 <main>
@@ -617,12 +678,6 @@ the server tells the place; there, restrict the table to the selected rows inste
   {#if connection.pager}
     <Pagination {...connection.pager} label="Records pages" />
   {/if}
-  <p role="status" aria-label="Rows">
-    {restriction === null
-      ? "All records."
-      : `Only the ${restriction.length} records selected before.`}
-    {refused}
-  </p>
 
   <section aria-label="Second view">
     <label>
@@ -630,21 +685,20 @@ the server tells the place; there, restrict the table to the selected rows inste
         type="checkbox"
         bind:this={followBox}
         checked={follow}
-        onchange={(event) => (follow = event.currentTarget.checked)}
+        onchange={(event) => setFollow(event.currentTarget.checked)}
       />
       Follow the table's search and filters
     </label>
     <p role="status" aria-label="Second view">
-      {#if follow && matchesFailed}
+      {#if matchesFailed}
         The table's matches could not be read; this view stays as it was.
-      {:else if tooMany}
-        {matches?.matched} records match, too many to show unasked: this view is not
-        narrowed.
+      {:else if tooMany !== null}
+        {tooMany} records match, too many to show unasked: this view is not narrowed.
       {/if}
     </p>
-    {#if tooMany && matches !== null && matches.matched <= MAX_MATCHES}
+    {#if tooMany !== null && tooMany <= MAX_MATCHES}
       <button type="button" onclick={showAll}>
-        Show all {matches.matched}
+        Show all {tooMany}
       </button>
     {/if}
     <LinkedView
@@ -666,17 +720,21 @@ DataTables' request, to which its own clients add parameters the same way.
   the first page, and a running one is aborted. An `$effect` that calls `reload()` sends a second request when the page
   mounts, and stays on a page that may no longer exist.
 - "Cancel" returns the table to the query of the rows on screen, and `cancel` returns the restriction with it.
+- The ids go out in the type of the server's key column, and those that come back are turned into text before they are
+  compared: `7` is not `"7"` in a `Set`.
 - A server that does not know the key ignores it and answers all rows. `send` refuses an answer with more matching
   rows than ids were sent. That does not catch every case, as a search can leave few rows by itself: when the route is
   yours, let it refuse a list it cannot use, or repeat in its answer what it applied and compare that.
 - With a first page loaded on the server ([the option `answer`](connect-a-server.md#the-first-page-from-the-server))
-  the browser sends nothing at mount, so the server's load adds the key itself.
+  the browser sends nothing at mount, so the server's load adds the key itself, and `initial` in the page is that same
+  restriction, or "Cancel" would drop it.
 
 **Out of the table**, a second request asks for the ids of all rows that match. `createConnectionRequest` builds it from
 the filters and the search. It leaves out `nodes`, by the rule above, and the sort, which changes no match. It also
 leaves out `searchSettings`: if your table has search options, add their values to the text and to the request, as your
 `send` does. The request goes out again only when that text changes, not for a page or a sort, and a newer one aborts
-it.
+it. Each answer is kept with the text it was asked with: until the next one arrives, or when it fails, the view stays as
+it was, and the notice and "Show all" speak only of the present search.
 
 **The two routes** here are stand-ins ([site/src/linked-answers.ts](../../site/src/linked-answers.ts)). With
 [datatables-backend](https://github.com/hniedner/datatables-backend), its guide [A table linked to a graph

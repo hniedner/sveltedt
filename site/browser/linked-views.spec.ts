@@ -165,6 +165,32 @@ test.describe("/linked-local.html, restriction", () => {
     await expect(pagerLine(page)).toContainText("of 300 rows");
   });
 
+  test("an entry taken away under the resting pointer is no longer marked in the table", async ({
+    page,
+  }) => {
+    await search(page, "002");
+    await follow(page).check();
+    await expect(entries(page)).toHaveCount(1);
+    await entry(page, "lake 002").hover();
+    await expect(rows(page)).toHaveClass(/sdt-pointed/);
+    await kind(page).selectOption("city");
+    await expect(entries(page)).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page)).not.toHaveClass(/sdt-pointed/);
+  });
+
+  test("a row's button finds its record in the second view, and says when it is not there", async ({
+    page,
+  }) => {
+    await button(page, `Find ${FIRST[3]}`).click();
+    await expect(entry(page, FIRST[3])).toBeFocused();
+    await kind(page).selectOption("city");
+    await button(page, `Find ${FIRST[3]}`).click();
+    await expect(status(page, "Second view")).toContainText(
+      "does not show this record",
+    );
+  });
+
   test("a record is brought into view in the table's own order, and one its rows do not hold is said", async ({
     page,
   }) => {
@@ -207,7 +233,7 @@ test.describe("/linked-server.html, restriction", () => {
     await button(page, "All rows").click();
     await expect(rows(page)).toHaveCount(10);
     expect(bodies.map(({ start, nodes }) => ({ start, nodes }))).toEqual([
-      { start: 0, nodes: ["r1", "r22"] },
+      { start: 0, nodes: ["1", "22"] },
       { start: 0, nodes: undefined },
     ]);
   });
@@ -289,11 +315,57 @@ test.describe("/linked-server.html, restriction", () => {
     await expect(button(page, "Try again")).toBeVisible();
   });
 
+  test("a search whose matches fail after Show all keeps the view as it was and offers nothing", async ({
+    page,
+  }) => {
+    await search(page, "1");
+    await follow(page).check();
+    await button(page, "Show all 138").click();
+    await expect(entries(page)).toHaveCount(138);
+    await page.route(`**${MATCHES}`, (route) => route.fulfill({ status: 500 }));
+    await search(page, "city 01");
+    await expect(status(page, "Second view")).toContainText(
+      "could not be read",
+    );
+    await expect(entries(page)).toHaveCount(138);
+    await expect(page.getByRole("button", { name: /^Show all/ })).toHaveCount(
+      0,
+    );
+  });
+
+  test("following again never shows the matches of an earlier search", async ({
+    page,
+  }) => {
+    await search(page, "city 01");
+    await follow(page).check();
+    await expect(entries(page)).toHaveCount(4);
+    await follow(page).uncheck();
+    await page.route(`**${MATCHES}`, (route) => route.fulfill({ status: 500 }));
+    await search(page, "lake 02");
+    await follow(page).check();
+    await expect(status(page, "Second view")).toContainText(
+      "could not be read",
+    );
+    await expect(entries(page)).toHaveCount(300);
+    await follow(page).uncheck();
+    await expect(status(page, "Second view")).toHaveText("");
+  });
+
+  test("ids a server answers as numbers match the records by their text", async ({
+    page,
+  }) => {
+    await page.route("**/api/linked/matches", (route) =>
+      route.fulfill({ json: { nodes: [1, 8], matched: 2 } }),
+    );
+    await follow(page).check();
+    await expect(entries(page)).toHaveCount(2);
+  });
+
   test("above the route's maximum the page names the count and offers no way to show all", async ({
     page,
   }) => {
     await page.route(`**${MATCHES}`, (route) =>
-      route.fulfill({ json: { nodes: ["r1"], matched: 1001 } }),
+      route.fulfill({ json: { nodes: ["1"], matched: 1001 } }),
     );
     await follow(page).check();
     await expect(status(page, "Second view")).toContainText(

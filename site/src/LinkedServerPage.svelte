@@ -57,10 +57,12 @@
     return answer.json();
   }
 
-  // Into the table: the ids its rows are restricted to, or null for all rows
-  let restriction = $state.raw<string[] | null>(null);
+  // Into the table: the ids its rows are restricted to, or null for all rows. They are sent as this server's
+  // key column holds them, as text; for a column of numbers send `nodes.map(Number)`
+  const initial: string[] | null = null; // or the one read from the page's address
+  let restriction = $state.raw<string[] | null>(initial);
   // The restriction of the rows on screen, which "Cancel" returns to
-  let shownWith: string[] | null = null;
+  let shownWith: string[] | null = initial;
 
   async function send({
     request,
@@ -119,48 +121,65 @@
   // Above the soft cap this view is not narrowed, until the user asks for all of these matches
   let allOf = $state<string | null>(null);
   const cap = $derived(allOf === criteriaText ? MAX_MATCHES : SOFT_CAP);
+  // The last answer: the text it was asked with, how many records match, and their ids, or null when they are too many
   interface Matches {
-    nodes: string[];
+    asked: string;
     matched: number;
-    error?: string | null;
+    ids: ReadonlySet<string> | null;
   }
   let matches = $state.raw<Matches | null>(null);
   let matchesFailed = $state(false);
   let follow = $state(false);
+  // An answer given before is not one to start from
+  function setFollow(next: boolean): void {
+    follow = next;
+    matches = null;
+    matchesFailed = false;
+  }
+  function readMatches(body: unknown, asked: string, most: number): Matches {
+    const { nodes, matched, error } = body as {
+      nodes: (string | number)[];
+      matched: number;
+      error?: string | null;
+    };
+    if (error) throw new Error("The matches' route reports an error.");
+    // Fewer ids than matches are a cut list, which is never shown
+    const all = matched <= most && nodes.length === matched;
+    return { asked, matched, ids: all ? new Set(nodes.map(String)) : null };
+  }
   $effect(() => {
     if (!follow) return;
-    const asked = JSON.parse(criteriaText) as Pick<
-      DataTableQuery,
-      "filters" | "search"
-    >;
+    const asked = criteriaText;
+    const most = cap;
     const controller = new AbortController();
     const { signal } = controller;
-    post(
-      "/api/linked/matches",
-      createConnectionRequest(
-        { columns: map, form: "json" },
-        { ...asked, limit: cap },
-      ),
-      signal,
-    ).then(
-      (body) => {
-        if (signal.aborted) return;
-        const answer = body as Matches;
-        matchesFailed = !!answer.error;
-        if (!answer.error) matches = answer;
+    const request = createConnectionRequest(
+      { columns: map, form: "json" },
+      {
+        ...(JSON.parse(asked) as Pick<DataTableQuery, "filters" | "search">),
+        limit: most,
       },
-      (error: unknown) => {
+    );
+    post("/api/linked/matches", request, signal)
+      .then((body) => {
+        if (signal.aborted) return;
+        matches = readMatches(body, asked, most);
+        matchesFailed = false;
+      })
+      .catch((error: unknown) => {
         if (signal.aborted) return;
         console.error(error);
         matchesFailed = true;
-      },
-    );
+        // So that "Show all" can be pressed again
+        allOf = null;
+      });
     return () => controller.abort();
   });
+  // The count to tell the user, while it is the present search's; the view itself changes only with an answer
   const tooMany = $derived(
-    follow &&
-      matches !== null &&
-      matches.matched > Math.min(cap, matches.nodes.length),
+    matches?.ids === null && matches.asked === criteriaText
+      ? matches.matched
+      : null,
   );
   // "Show all" goes away once answered, so it hands its focus on
   let followBox = $state<HTMLInputElement>();
@@ -169,9 +188,8 @@
     followBox?.focus();
   };
   const inViewNow = $derived.by(() => {
-    if (!follow || matches === null || tooMany) return records;
-    const ids = new Set(matches.nodes);
-    return records.filter((record) => ids.has(record.id));
+    const ids = matches?.ids;
+    return ids ? records.filter((record) => ids.has(record.id)) : records;
   });
 
   const selection = linkedSelection({
@@ -193,6 +211,12 @@
     Only the selected
   </button>
   <button type="button" onclick={() => restrict(null)}>All rows</button>
+  <span role="status" aria-label="Rows">
+    {restriction === null
+      ? "All records."
+      : `Only the ${restriction.length} records selected before.`}
+    {refused}
+  </span>
 {/snippet}
 
 <main>
@@ -215,12 +239,6 @@
   {#if connection.pager}
     <Pagination {...connection.pager} label="Records pages" />
   {/if}
-  <p role="status" aria-label="Rows">
-    {restriction === null
-      ? "All records."
-      : `Only the ${restriction.length} records selected before.`}
-    {refused}
-  </p>
 
   <section aria-label="Second view">
     <label>
@@ -228,21 +246,20 @@
         type="checkbox"
         bind:this={followBox}
         checked={follow}
-        onchange={(event) => (follow = event.currentTarget.checked)}
+        onchange={(event) => setFollow(event.currentTarget.checked)}
       />
       Follow the table's search and filters
     </label>
     <p role="status" aria-label="Second view">
-      {#if follow && matchesFailed}
+      {#if matchesFailed}
         The table's matches could not be read; this view stays as it was.
-      {:else if tooMany}
-        {matches?.matched} records match, too many to show unasked: this view is not
-        narrowed.
+      {:else if tooMany !== null}
+        {tooMany} records match, too many to show unasked: this view is not narrowed.
       {/if}
     </p>
-    {#if tooMany && matches !== null && matches.matched <= MAX_MATCHES}
+    {#if tooMany !== null && tooMany <= MAX_MATCHES}
       <button type="button" onclick={showAll}>
-        Show all {matches.matched}
+        Show all {tooMany}
       </button>
     {/if}
     <LinkedView

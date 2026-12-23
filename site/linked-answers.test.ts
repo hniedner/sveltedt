@@ -21,7 +21,7 @@ const body = {
 describe("the table's route", () => {
   it("answers the restricted rows, with the total of all records", () => {
     expect(
-      answerLinkedTable({ ...body, nodes: ["r1", "r8", "unknown"] }),
+      answerLinkedTable({ ...body, nodes: ["1", "8", "unknown"] }),
     ).toMatchObject({ recordsTotal: 300, recordsFiltered: 2 });
     expect(answerLinkedTable({ ...body, nodes: [] })).toMatchObject({
       recordsFiltered: 0,
@@ -30,9 +30,9 @@ describe("the table's route", () => {
 
   it.each([
     ["no object", null],
-    ["ids that are no list", { ...body, nodes: "r1" }],
+    ["ids that are no list", { ...body, nodes: "1" }],
     ["an id that is no text", { ...body, nodes: [1] }],
-    ["too many ids", { ...body, nodes: Array(MAX_IDS + 1).fill("r1") }],
+    ["too many ids", { ...body, nodes: Array(MAX_IDS + 1).fill("1") }],
     ["a page too long", { ...body, length: 101 }],
     ["no search", { ...body, search: undefined }],
     ["a pattern", { ...body, search: { value: "a", regex: true } }],

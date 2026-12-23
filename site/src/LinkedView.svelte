@@ -20,6 +20,27 @@
     onpoint,
     onreveal,
   }: Props = $props();
+
+  // The record pointed at here. An entry that goes away under a resting pointer sends no event, so the view looks
+  let at: string | null = null;
+  function point(id: string | null): void {
+    at = id;
+    onpoint(id);
+  }
+  $effect(() => {
+    const held = records.some((record) => record.id === at);
+    if (at !== null && !held) point(null);
+  });
+
+  // For "Find in the second view": moves the focus to the entry, which scrolls it into view; false when there is none
+  let list: HTMLUListElement;
+  export function find(id: string): boolean {
+    const index = records.findIndex((record) => record.id === id);
+    const entry = list.children[index];
+    if (!(entry instanceof HTMLElement)) return false;
+    entry.focus();
+    return true;
+  }
 </script>
 
 <button
@@ -35,16 +56,17 @@
 <button type="button" onclick={() => onselect([...selected], false)}>
   Select none
 </button>
-<ul class="linked-view" aria-label="Second view">
+<ul class="linked-view" aria-label="Second view" bind:this={list}>
   {#each records as { id, name } (id)}
     <li
+      tabindex="-1"
       class={{ pointed: id === pointed }}
       onpointerenter={(event) => {
-        if (event.pointerType !== "touch") onpoint(id);
+        if (event.pointerType !== "touch") point(id);
       }}
-      onpointerleave={() => onpoint(null)}
-      onfocusin={() => onpoint(id)}
-      onfocusout={() => onpoint(null)}
+      onpointerleave={() => point(null)}
+      onfocusin={() => point(id)}
+      onfocusout={() => point(null)}
     >
       <label>
         <input
