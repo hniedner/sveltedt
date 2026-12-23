@@ -265,7 +265,7 @@ const notClass = (value: unknown): boolean =>
 // since the table runs this check in a $derived). Running before the markup, it keeps a hook that throws from reaching
 // it; a hook that answers differently on a second call is outside the contract ("must only read"). `some` stops at the
 // first bad call; the check runs again when what that call read changes, and then reads the rest. A ready table's rows
-// are a list here: `rowFault` comes first
+// are a list here: `validateTable` reports `rowsNotList` first
 function hookInvalid<Row, Hook>(
   hook: Hook | null | undefined,
   { rows, status }: Pick<DataTableProps<Row>, "rows" | "status">,
