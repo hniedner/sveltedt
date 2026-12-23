@@ -1,9 +1,9 @@
 import type {
   DataTablePageInfo,
-  DataTableProps,
   DataTableQuery,
   DataTableQueryProps,
   DataTableSearchOption,
+  DataTableStatus,
   PaginationQueryProps,
   SortDirection,
 } from "../types.ts";
@@ -16,19 +16,19 @@ export interface ConnectionColumn {
   /** The column's data source on the server, sent as `columns[i][data]`. */
   readonly data: string;
   /** The name the server knows the column by, never a free label; default `""`. */
-  readonly name?: string;
+  readonly name?: string | undefined;
   /** The table column id the entry serves; absent: no table column sorts or filters by it. */
-  readonly id?: string;
+  readonly id?: string | undefined;
   /**
    * Sent to the server as given, `true` when not given, as in DataTables; the helper does not enforce it: a filter on
    * an entry with `searchable: false` is still sent.
    */
-  readonly searchable?: boolean;
+  readonly searchable?: boolean | undefined;
   /**
    * Sent to the server as given, `true` when not given, as in DataTables; the helper does not enforce it: a sort on an
    * entry with `orderable: false` is still sent.
    */
-  readonly orderable?: boolean;
+  readonly orderable?: boolean | undefined;
 }
 
 /** What the connection helper's query holds beyond `DataTableQuery`: the search settings. */
@@ -174,7 +174,7 @@ interface ConnectionBaseOptions {
    * and the helper then holds no settings.
    * Read once, at creation: options given later, through a getter filled after mount, are not seen.
    */
-  readonly searchOptions?: readonly DataTableSearchOption[];
+  readonly searchOptions?: readonly DataTableSearchOption[] | undefined;
 }
 
 /**
@@ -199,7 +199,7 @@ export interface ConnectionParamsOptions extends ConnectionBaseOptions {
    * The form of the request: the bracketed one when not given; the dotted one keeps list indexes in brackets and joins
    * object keys with a dot.
    */
-  readonly form?: "bracketed" | "dotted";
+  readonly form?: "bracketed" | "dotted" | undefined;
 }
 
 /** The options of the JSON form: `send` receives the plain object, which the application stringifies itself. */
@@ -229,7 +229,7 @@ export interface ConnectionRequestOptions {
   /** The column map: entry `i` describes the backend's column `i`. */
   readonly columns: readonly ConnectionColumn[];
   /** The form of the request: the bracketed one when not given. */
-  readonly form?: "bracketed" | "dotted" | "json";
+  readonly form?: "bracketed" | "dotted" | "json" | undefined;
 }
 
 /**
@@ -256,26 +256,27 @@ export interface Connection<Row> {
    * The props of `DataTable` the helper holds: spread them onto the table first (`{...connection.table}`), then the
    * application's own (columns, caption and the rest).
    */
-  readonly table: DataTableQueryProps<Row> &
-    Readonly<
-      Required<
-        Pick<DataTableProps<Row>, "status" | "busy" | "oncancel" | "onretry">
-      >
-    > & {
-      /** `pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is. */
-      readonly pageInfo: DataTablePageInfo | undefined;
-      /** The declared search options; `undefined` without `searchOptions` or when they were refused. */
-      readonly searchOptions: readonly DataTableSearchOption[] | undefined;
-      /** The held search settings; `undefined` while the helper holds none. */
-      readonly searchSettings: Readonly<Record<string, string>> | undefined;
-      /**
-       * Takes the next search settings: read as a written query's are, then sent from the first row with the order
-       * and the search kept; equal settings send nothing, and while the helper holds none it does nothing.
-       */
-      readonly onsearchsettings: (
-        next: Readonly<Record<string, string>>,
-      ) => void;
-    };
+  readonly table: DataTableQueryProps<Row> & {
+    /** Where the rows stand. */
+    readonly status: DataTableStatus;
+    /** Whether a newer answer is on its way while the rows shown stay. */
+    readonly busy: boolean;
+    /** Cancels the running request. */
+    readonly oncancel: () => void;
+    /** Sends the current query again; the same function as `reload`. */
+    readonly onretry: () => void;
+    /** `pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is. */
+    readonly pageInfo: DataTablePageInfo | undefined;
+    /** The declared search options; `undefined` without `searchOptions` or when they were refused. */
+    readonly searchOptions: readonly DataTableSearchOption[] | undefined;
+    /** The held search settings; `undefined` while the helper holds none. */
+    readonly searchSettings: Readonly<Record<string, string>> | undefined;
+    /**
+     * Takes the next search settings: read as a written query's are, then sent from the first row with the order
+     * and the search kept; equal settings send nothing, and while the helper holds none it does nothing.
+     */
+    readonly onsearchsettings: (next: Readonly<Record<string, string>>) => void;
+  };
   /** The props of `Pagination` once an answer is mapped; `undefined` before the first answer. */
   readonly pager: PaginationQueryProps | undefined;
   /** Sends the current query again, the page included; `table.onretry` is the same function. */

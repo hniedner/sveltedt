@@ -20,30 +20,30 @@ export type DataTableColumn<Row> = {
    * The directions a sort press steps through, in this order, at least one and each at most once; absent: the column
    * is not sortable.
    */
-  readonly sortable?: readonly [SortDirection, ...SortDirection[]];
+  readonly sortable?: readonly [SortDirection, ...SortDirection[]] | undefined;
   /** The filter the column offers; absent or null: none. */
-  readonly filter?: DataTableFilter | null;
+  readonly filter?: DataTableFilter | null | undefined;
   /**
    * Classes for the column's header cell, each of its body cells and its footer cell, added as given beside the table's
    * own.
    */
-  readonly class?: string | null;
+  readonly class?: string | null | undefined;
   /** Classes for the column's header cell only, after `class`. */
-  readonly headerClass?: string | null;
+  readonly headerClass?: string | null | undefined;
   /** The inline alignment of the column's header, body and footer cells; absent or null: `"start"`. */
-  readonly align?: "start" | "center" | "end" | null;
+  readonly align?: "start" | "center" | "end" | null | undefined;
   /**
    * `true`: each body cell of the column is a row header, `th scope="row"`, with a body cell's classes and look; any
    * other value: `td`. More than one column may be one.
    */
-  readonly rowHeader?: boolean | null;
+  readonly rowHeader?: boolean | null | undefined;
   /**
    * `true`: the column sticks at the inline start while the table scrolls sideways, the document with `stickyHeader`,
    * the region without it; any other value: it scrolls. Sticky columns come first, in their given order, whatever
    * `columnState.order` says, and cannot be moved; the box and details columns stick before them. The table computes
    * their offsets from the drawn widths, and scrolls a control that receives keyboard focus under them clear of them.
    */
-  readonly sticky?: boolean | null;
+  readonly sticky?: boolean | null | undefined;
   /**
    * The column's footer: plain text, shown as text, or a snippet given this column (a snippet, not a function that
    * returns text). While a shown column has one, the table ends with one footer row, each footer under its column.
@@ -60,26 +60,29 @@ export type DataTableColumn<Row> = {
           },
         ]
       >
-    | null;
+    | null
+    | undefined;
 } & (
   | {
       /** The cell's text for the row. */
       readonly value: (context: { readonly row: Row }) => string;
       /** Renders the cell in place of `value`'s text. */
-      readonly cell?: Snippet<
-        [
-          {
-            /** The row of the cell. */
-            readonly row: Row;
-            /** This column. */
-            readonly column: DataTableColumn<Row>;
-          },
-        ]
-      >;
+      readonly cell?:
+        | Snippet<
+            [
+              {
+                /** The row of the cell. */
+                readonly row: Row;
+                /** This column. */
+                readonly column: DataTableColumn<Row>;
+              },
+            ]
+          >
+        | undefined;
     }
   | {
       /** The cell's text for the row. */
-      readonly value?: (context: { readonly row: Row }) => string;
+      readonly value?: ((context: { readonly row: Row }) => string) | undefined;
       /** Renders the cell in place of `value`'s text. */
       readonly cell: Snippet<
         [
@@ -123,7 +126,7 @@ export type DataTableFilter =
        */
       readonly options: readonly DataTableFilterOption[];
       /** Offers one more option, for rows with no value, whose value is `''`; default false. */
-      readonly emptyOption?: boolean;
+      readonly emptyOption?: boolean | undefined;
     };
 
 /** The applied filter of one column. */
@@ -166,7 +169,7 @@ export interface DataTableSortSummaryEntry extends DataTableSortEntry {
  * `rowCount`), so give them to both components (one object passed to both says the same line in both). The English
  * defaults are `defaultMessages` in `src/lib/messages.ts` (`dist/messages.js` in the installed package). A complete
  * translation typed as `DataTableMessages` must give every key, including `endOfTable` and `columnWidthValue`, both
- * added in 0.18.0; the `messages` prop takes a `Partial` of this type and needs neither.
+ * added in 0.18.0; the `messages` prop takes any of the keys ({@link MessageOverrides}) and needs neither.
  */
 export interface DataTableMessages extends Pick<
   PaginationMessages,
@@ -367,7 +370,8 @@ export interface DataTableSelection<Row> {
    * not what the application accepts: a server still checks the ids it is sent. A value given that is not a
    * function, or a throw, shows the invalid-input alert.
    */
-  readonly isSelectable?: (context: { readonly row: Row }) => boolean;
+  readonly isSelectable?:
+    ((context: { readonly row: Row }) => boolean) | undefined;
 }
 
 /** What a press on a row's box asks for: the row, by its id, and the state its box should take. */
@@ -427,12 +431,12 @@ export interface DataTableProps<Row> {
    */
   regionLabel: string;
   /** Where the rows stand; default `'ready'`. */
-  status?: DataTableStatus;
+  status?: DataTableStatus | undefined;
   /**
    * A newer answer is on its way while the rows shown stay; default false. Set it while an answer is on its way, or the
    * table announces the rows it still shows: the live count speaks 400 ms after a change of the query.
    */
-  busy?: boolean;
+  busy?: boolean | undefined;
   /**
    * Where the rows shown stand among all rows: the four numbers the pager is given. The live count then speaks the
    * pager's line in place of the row count, also after a change of the page or the page size; a new total
@@ -448,21 +452,21 @@ export interface DataTableProps<Row> {
    * empty text is kept as your choice, except where it would be an accessible name or a control's or an alert's only
    * text (a button's, a field's, an option's, an alert's), which is never empty.
    */
-  messages?: Partial<DataTableMessages>;
+  messages?: MessageOverrides<DataTableMessages> | undefined;
   /** The order the server applied, the lead first; null or absent: no order. */
-  sort?: readonly DataTableSortEntry[] | null;
+  sort?: readonly DataTableSortEntry[] | null | undefined;
   /** Called with the whole next order on a sort press; required while any column is sortable. */
-  onsort?: (next: DataTableSortEntry[]) => void;
+  onsort?: ((next: DataTableSortEntry[]) => void) | undefined;
   /**
    * Called with no argument on a press of "Cancel", which shows beside the status message while the still-loading
    * text shows, a busy refresh included; the table stops nothing itself and ignores what this returns.
    */
-  oncancel?: () => void;
+  oncancel?: (() => void) | undefined;
   /**
    * Called with no argument on a press of "Try again", which shows while the status is stopped or failed and the
    * input is valid; the table ignores what this returns.
    */
-  onretry?: () => void;
+  onretry?: (() => void) | undefined;
   /**
    * The filters the server applied, by column id; null or absent: none. An entry for a column with no filter (a
    * categorical one whose options are not loaded yet included), or a selected value that is no option of the column,
@@ -473,7 +477,7 @@ export interface DataTableProps<Row> {
    * `[...new Set(restored)].filter((v) =>
    * v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
    */
-  filters?: Readonly<Record<string, DataTableFilterState>> | null;
+  filters?: Readonly<Record<string, DataTableFilterState>> | null | undefined;
   /**
    * Called with the whole next `filters` record on each change of a column filter: a new object with the other
    * entries as given and the changed column's state, or no key for that column while its state applies nothing (a
@@ -482,7 +486,9 @@ export interface DataTableProps<Row> {
    * any saving that takes time, or a second change made before `filters` answers builds on the record without the
    * first (the presses in one categorical filter's open dialog excepted: each builds on the one before).
    */
-  onfilters?: (next: Readonly<Record<string, DataTableFilterState>>) => void;
+  onfilters?:
+    | ((next: Readonly<Record<string, DataTableFilterState>>) => void)
+    | undefined;
   /**
    * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
    * sortable or offers a filter (applied or not), and no invalid-input alert shows but one about a prop checked
@@ -490,23 +496,23 @@ export interface DataTableProps<Row> {
    * maximum length, column state, selection, details, classes, alignment, footer, density, variants or sticky
    * offset.
    */
-  onreset?: () => void;
+  onreset?: (() => void) | undefined;
   /**
    * The application's own criteria controls: between the filter badges and "Clear column filters"; shown also while
    * the invalid-input alert shows.
    */
-  criteria?: Snippet;
+  criteria?: Snippet | undefined;
   /** Called with the search text; the search field shows while this is given and the input is valid. */
-  onsearch?: (text: string) => void;
+  onsearch?: ((text: string) => void) | undefined;
   /** The applied global search; null or absent: none. */
-  search?: string | null;
+  search?: string | null | undefined;
   /**
    * Milliseconds of typing pause before a filter field or the search field emits; a whole number, 0 or more; default
    * 400.
    */
-  searchDelay?: number;
+  searchDelay?: number | undefined;
   /** A text filter's field and the search field emit only on Enter, not after a pause; default false. */
-  searchOnEnter?: boolean;
+  searchOnEnter?: boolean | undefined;
   /**
    * The search options the user chooses beside the search field, such as matching the words or the meaning: one
    * labelled select per option, after the search field, with one entry per choice; null, absent or an empty list: none.
@@ -529,21 +535,22 @@ export interface DataTableProps<Row> {
    * the connection helper does, or a choice in a second select before that builds on the record without the first.
    * Text typed in the search field and not applied yet stays as it is.
    */
-  onsearchsettings?: (next: Readonly<Record<string, string>>) => void;
+  onsearchsettings?:
+    ((next: Readonly<Record<string, string>>) => void) | undefined;
   /**
    * The longest text a filter field or the search field accepts, in code points; a whole number, 1 or more; default
    * 255.
    */
-  maxLength?: number;
+  maxLength?: number | undefined;
   /**
    * Rendered first after the "Skip past table" link, above the search field and the toolbar: the application's heading
    * for the table.
    */
-  heading?: Snippet;
+  heading?: Snippet | undefined;
   /** Rendered after `heading`: the application's own actions. */
-  actions?: Snippet;
+  actions?: Snippet | undefined;
   /** The application's own panels: after the toolbar and before the status line, in every state. */
-  panels?: Snippet;
+  panels?: Snippet | undefined;
   /**
    * Classes for a body row's `tr`, beside the table's own: a string, or undefined or null for none. Called again, and
    * more than once per row, when the row is a new object or reactive state it reads changes; it must only read, and
@@ -551,7 +558,9 @@ export interface DataTableProps<Row> {
    * alert.
    */
   rowClass?:
-    ((context: { readonly row: Row }) => string | null | undefined) | null;
+    | ((context: { readonly row: Row }) => string | null | undefined)
+    | null
+    | undefined;
   /**
    * Classes for a body cell (`td`, or `th` for a row header), after the column's `class`: a string, or undefined or
    * null for none. `column` is the column definition given. Called, and held to the same rules, as `rowClass`; not
@@ -563,23 +572,24 @@ export interface DataTableProps<Row> {
         readonly row: Row;
         readonly column: DataTableColumn<Row>;
       }) => string | null | undefined)
-    | null;
+    | null
+    | undefined;
   /**
    * Every other data row, from the first, shows the stripe surface (`--sdt-stripe`); default true. Null or undefined
    * is the default; any value but a boolean shows the invalid-input alert.
    */
-  striped?: boolean | null;
+  striped?: boolean | null | undefined;
   /**
    * The data row under the pointer shows the hover surface (`--sdt-hover`), where the device can hover; default
    * true. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
    */
-  hover?: boolean | null;
+  hover?: boolean | null | undefined;
   /**
    * A border in `--sdt-border` between the columns of the header, body and footer cells, so that with the row dividers
    * and the header's rule each side two cells share has one; default false. Null or undefined is the default; any
    * value but a boolean shows the invalid-input alert.
    */
-  cellBorders?: boolean | null;
+  cellBorders?: boolean | null | undefined;
   /**
    * The body cells of each sorted column show the sorted-column surface of the column's rank in the order:
    * `--sdt-sorted-1` for the lead column, `--sdt-sorted-2` for the second, `--sdt-sorted-3` for the third and later;
@@ -588,7 +598,7 @@ export interface DataTableProps<Row> {
    * its own surface over it.
    * Default false; null or undefined is the default; any value but a boolean shows the invalid-input alert.
    */
-  orderColumn?: boolean | null;
+  orderColumn?: boolean | null | undefined;
   /**
    * The header row sticks below the top of the viewport while the document scrolls its rows under it:
    * the region then scrolls nothing itself, so a wide table scrolls the page sideways. It sticks only while
@@ -602,25 +612,25 @@ export interface DataTableProps<Row> {
    * that receives keyboard focus under the bar, the stuck header or a sticky column is scrolled clear of them. Default
    * false; null or undefined is the default; any value but a boolean shows the invalid-input alert.
    */
-  stickyHeader?: boolean | null;
+  stickyHeader?: boolean | null | undefined;
   /**
    * The distance in CSS px from the viewport's top at which the sticky header sticks: the height of the application's
    * fixed bar. Default 0; null or undefined is the default; any value but a finite number of 0 or more shows the
    * invalid-input alert.
    */
-  stickyTop?: number | null;
+  stickyTop?: number | null | undefined;
   /**
    * The cells' padding: `'normal'`, the default, or `'compact'`, which gives the header, body and footer cells
    * `--sdt-compact-cell-padding-inline` and `--sdt-compact-cell-padding-block` instead of the normal padding. Null or
    * undefined is the default; any other value shows the invalid-input alert.
    */
-  density?: DataTableDensity | null;
+  density?: DataTableDensity | null | undefined;
   /**
    * The application's column state: the columns it hides, their order and their widths (`DataTableColumnState`). Null or
    * absent: every column shows, in the given order, and none is resizable. The table shows the state it is given and
    * never changes it itself.
    */
-  columnState?: DataTableColumnState | null;
+  columnState?: DataTableColumnState | null | undefined;
   /**
    * Called with the whole next column state when the user changes it; the button "Columns", which opens the column
    * chooser, shows while this is given and no invalid-input alert shows. While it is given, each header cell of a column
@@ -651,7 +661,7 @@ export interface DataTableProps<Row> {
    * call, and one that changes `order` may end it the same way (when that column's header cell moves); hiding another
    * column ends no drag.
    */
-  oncolumnstate?: (next: DataTableColumnState) => void;
+  oncolumnstate?: ((next: DataTableColumnState) => void) | undefined;
   /**
    * The application's row selection; null or absent: no box column. While it is given the table shows a first column
    * of boxes: one per row, and one in the header for the selectable rows on the page (`isSelectable`), checked while
@@ -660,17 +670,17 @@ export interface DataTableProps<Row> {
    * invalid-input alert. The types leave the set optional, so spreads and wrapping components compose; the alert and
    * its console line find a half-given one.
    */
-  selection?: DataTableSelection<Row> | null;
+  selection?: DataTableSelection<Row> | null | undefined;
   /**
    * Called once on a press of a row's box, with the row's id and the box's next state, and `range: true` when Shift
    * was held. A press on the box of a row that `isSelectable` refuses, or on the row outside its box, calls nothing.
    */
-  onselectrow?: (event: DataTableSelectRowEvent) => void;
+  onselectrow?: ((event: DataTableSelectRowEvent) => void) | undefined;
   /**
    * Called once on a press of the header box: false while every selectable row on the page is selected, true
    * otherwise. With no selectable rows on the page the box calls nothing.
    */
-  onselectpage?: (selected: boolean) => void;
+  onselectpage?: ((selected: boolean) => void) | undefined;
   /**
    * The details of a row, rendered in a detail row under it while its id is in `expanded`; null or absent: no child
    * rows. While it is given the table shows a leading column, after the box column, with one disclosure button per row,
@@ -678,34 +688,37 @@ export interface DataTableProps<Row> {
    * the invalid-input alert; the types leave `detailName` and `onexpand` optional (see `selection`). The table opens no row itself: a row opens only once `expanded`, set from `onexpand`,
    * holds its id. The table does not catch what `detail` throws: wrap the table in a `<svelte:boundary>` of your own.
    */
-  detail?: Snippet<
-    [
-      {
-        /** The row whose details these are. */
-        readonly row: Row;
-      },
-    ]
-  > | null;
+  detail?:
+    | Snippet<
+        [
+          {
+            /** The row whose details these are. */
+            readonly row: Row;
+          },
+        ]
+      >
+    | null
+    | undefined;
   /**
    * The accessible name of the row's details button, for example `'Details for ' + row.name`. Called for the rows
    * given while `detail` is given, and again, more than once per row, when the row is a new object or reactive state
    * it reads changes; it must only read, and give the same answer for the same row and state. An empty or blank text,
    * another type or a throw shows the invalid-input alert.
    */
-  detailName?: (context: { readonly row: Row }) => string;
+  detailName?: ((context: { readonly row: Row }) => string) | undefined;
   /**
    * The ids of the rows whose details are open; null or absent: none. An id on no row of the page opens nothing and
    * is kept; 1 and "1" are the same id. A value that is not a list, or an entry that is neither a string nor a finite
    * number (a row object in place of its id), shows the invalid-input alert. The table shows the open rows it is given
    * and never changes them itself.
    */
-  expanded?: readonly (string | number)[] | null;
+  expanded?: readonly (string | number)[] | null | undefined;
   /**
    * Called once on a press of a row's details button, with the whole next `expanded` list: a new list holding the
    * entries as given, with the row's id, as `getRowId` gave it, added at the end, or with every entry that is the same
    * id left out while the row's details are open. The table shows the change only once `expanded` changes.
    */
-  onexpand?: (next: (string | number)[]) => void;
+  onexpand?: ((next: (string | number)[]) => void) | undefined;
 }
 
 /**
@@ -790,19 +803,24 @@ export interface DataTableSearchOption {
  * a prop before it.
  */
 export interface DataTableQueryProps<Row> extends Readonly<
-  Required<
-    Pick<DataTableProps<Row>, "rows" | "onfilters" | "onsearch" | "onreset">
-  >
+  Pick<DataTableProps<Row>, "rows">
 > {
-  // Written out, not picked: the prop's `null` is not a value a helper produces
+  // Written out, not picked: the prop's `null` and `undefined` are not values a helper produces, and `Required` keeps a
+  // written `undefined` under `exactOptionalPropertyTypes`
   /** The applied order, the lead first. */
   readonly sort: readonly DataTableSortEntry[];
   /** Takes the next order. */
   readonly onsort: NonNullable<DataTableProps<Row>["onsort"]>;
   /** The applied filters, by column id. */
   readonly filters: Readonly<Record<string, DataTableFilterState>>;
+  /** Takes the next filters. */
+  readonly onfilters: NonNullable<DataTableProps<Row>["onfilters"]>;
   /** The applied global search text. */
   readonly search: string;
+  /** Takes the next search text. */
+  readonly onsearch: NonNullable<DataTableProps<Row>["onsearch"]>;
+  /** Restores the initial order and clears the filters and the search. */
+  readonly onreset: NonNullable<DataTableProps<Row>["onreset"]>;
 }
 
 /**
@@ -811,11 +829,11 @@ export interface DataTableQueryProps<Row> extends Readonly<
  * name, beside the application's own (`label`, `sizes`). Write the spread first, as for {@link DataTableQueryProps}.
  */
 export type PaginationQueryProps = Readonly<
-  Required<
-    Pick<PaginationProps, "offset" | "limit" | "total" | "onpage" | "onsize">
-  >
+  Pick<PaginationProps, "offset" | "limit" | "total" | "onpage">
 > & {
-  // Written out, not picked: the prop's `null` is not a value a helper produces
+  // Written out, not picked: the props' `null` and `undefined` are not values a helper produces
+  /** Takes the next page size. */
+  readonly onsize: NonNullable<PaginationProps["onsize"]>;
   /** The row count before filtering, as the answer reports it. */
   readonly unfilteredTotal: number;
 };
@@ -872,6 +890,14 @@ export interface PageSizeMessages extends Pick<
   readonly invalidInput: string;
 }
 
+/**
+ * The words given in place of the defaults, for the `messages` prop of each component: any of the entries of `Words`
+ * (such as {@link DataTableMessages}), an entry left out or `undefined` keeping its default.
+ */
+export type MessageOverrides<Words> = {
+  readonly [Key in keyof Words]?: Words[Key] | undefined;
+};
+
 /** The props of `PageSize`, the pager's page-size select on its own. */
 export interface PageSizeProps {
   /** The page size; one of `sizes`, or the alert shows. */
@@ -886,7 +912,7 @@ export interface PageSizeProps {
    * empty text is kept as your choice, except where it would be an accessible name or a control's or an alert's only
    * text (a button's, a field's, an option's, an alert's), which is never empty.
    */
-  messages?: Partial<PageSizeMessages>;
+  messages?: MessageOverrides<PageSizeMessages> | undefined;
 }
 
 /**
@@ -916,21 +942,21 @@ export interface PaginationProps {
   /** Names the pager's nav landmark. */
   label: string;
   /** The page sizes offered; absent or empty: no page-size select. */
-  sizes?: readonly number[];
+  sizes?: readonly number[] | undefined;
   /** Called with the offset of the page pressed. */
   onpage: (offset: number) => void;
   /** Called with the size chosen; required while `sizes` is not empty (the type leaves it optional; the pager's alert finds the miss). */
-  onsize?: (size: number) => void;
+  onsize?: ((size: number) => void) | undefined;
   /**
    * The row count before filtering, as the server reports it; the information line names it while it differs from
    * `total`; null (from a JSON answer) is taken as not given.
    */
-  unfilteredTotal?: number | null;
+  unfilteredTotal?: number | null | undefined;
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
    * keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
    * empty text is kept as your choice, except where it would be an accessible name or a control's or an alert's only
    * text (a button's, a field's, an option's, an alert's), which is never empty.
    */
-  messages?: Partial<PaginationMessages>;
+  messages?: MessageOverrides<PaginationMessages> | undefined;
 }

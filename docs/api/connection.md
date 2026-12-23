@@ -196,12 +196,38 @@ Sends the current query again, the page included; `table.onretry` is the same fu
 
 ##### table
 
-> `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `Readonly`\<`Required`\<`Pick`\<[`DataTableProps`](sveltedt.md#datatableprops)\<`Row`\>, `"status"` \| `"busy"` \| `"oncancel"` \| `"onretry"`\>\>\> & `object`
+> `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `object`
 
 The props of `DataTable` the helper holds: spread them onto the table first (`{...connection.table}`), then the
 application's own (columns, caption and the rest).
 
 ###### Type Declaration
+
+###### busy
+
+> `readonly` **busy**: `boolean`
+
+Whether a newer answer is on its way while the rows shown stay.
+
+###### oncancel
+
+> `readonly` **oncancel**: () => `void`
+
+Cancels the running request.
+
+###### Returns
+
+`void`
+
+###### onretry
+
+> `readonly` **onretry**: () => `void`
+
+Sends the current query again; the same function as `reload`.
+
+###### Returns
+
+`void`
 
 ###### onsearchsettings
 
@@ -237,6 +263,12 @@ The declared search options; `undefined` without `searchOptions` or when they we
 > `readonly` **searchSettings**: `Readonly`\<`Record`\<`string`, `string`\>\> \| `undefined`
 
 The held search settings; `undefined` while the helper holds none.
+
+###### status
+
+> `readonly` **status**: [`DataTableStatus`](sveltedt.md#datatablestatus)
+
+Where the rows stand.
 
 ***
 

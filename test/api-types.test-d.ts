@@ -2,15 +2,29 @@ import type { Snippet } from "svelte";
 import { describe, expectTypeOf, it } from "vitest";
 import type {
   Connection,
+  ConnectionColumn,
   ConnectionOptions,
+  ConnectionRequestOptions,
+  ConnectionSearchSettings,
 } from "../src/lib/connection/types.ts";
+import type {
+  LocalColumn,
+  LocalQueryOptions,
+  LocalTableColumn,
+} from "../src/lib/local/query.ts";
 import type {
   LocalSource,
   LocalSourceOptions,
 } from "../src/lib/local/source.svelte.ts";
 import type {
   DataTableColumn,
+  DataTableColumnState,
+  DataTableFilter,
+  DataTablePageInfo,
   DataTableProps,
+  DataTableQuery,
+  DataTableSelection,
+  DataTableSelectRowEvent,
   PageSizeProps,
   PaginationProps,
   PaginationQueryProps,
@@ -104,6 +118,70 @@ describe("the options and definitions an application writes, under the strict pr
       tableColumns: [{ id: "id", value: ({ row }) => row.id }],
       query: { limit: 10 },
     });
+  });
+});
+
+// The optional fields of T, of each member of a union, that refuse an explicit `undefined` under the strict preset
+type RefusesUndefined<T> = T extends unknown
+  ? {
+      [K in keyof T]-?: object extends Pick<T, K>
+        ? { [P in K]: undefined } extends Pick<T, K>
+          ? never
+          : K
+        : never;
+    }[keyof T]
+  : never;
+// The fields of T whose value may be `undefined`
+type MayBeUndefined<T> = {
+  [K in keyof T]-?: undefined extends T[K] ? K : never;
+}[keyof T];
+
+describe("an optional field given as undefined, under the strict preset (#1763)", () => {
+  it("is taken by every field an application only passes in", () => {
+    expectTypeOf<RefusesUndefined<DataTableProps<Item>>>().toBeNever();
+    expectTypeOf<RefusesUndefined<DataTableColumn<Item>>>().toBeNever();
+    expectTypeOf<RefusesUndefined<DataTableFilter>>().toBeNever();
+    expectTypeOf<RefusesUndefined<DataTableSelection<Item>>>().toBeNever();
+    expectTypeOf<RefusesUndefined<PaginationProps>>().toBeNever();
+    expectTypeOf<RefusesUndefined<PageSizeProps>>().toBeNever();
+    expectTypeOf<RefusesUndefined<ConnectionOptions>>().toBeNever();
+    expectTypeOf<RefusesUndefined<ConnectionColumn>>().toBeNever();
+    expectTypeOf<RefusesUndefined<ConnectionRequestOptions>>().toBeNever();
+    expectTypeOf<RefusesUndefined<LocalSourceOptions<Item>>>().toBeNever();
+    expectTypeOf<RefusesUndefined<LocalQueryOptions<Item>>>().toBeNever();
+    expectTypeOf<RefusesUndefined<LocalColumn<Item>>>().toBeNever();
+    expectTypeOf<RefusesUndefined<LocalTableColumn<Item>>>().toBeNever();
+  });
+
+  it("is taken by every message", () => {
+    type Messages<T extends { messages?: unknown }> = NonNullable<
+      T["messages"]
+    >;
+    expectTypeOf<
+      RefusesUndefined<Messages<DataTableProps<Item>>>
+    >().toBeNever();
+    expectTypeOf<RefusesUndefined<Messages<PaginationProps>>>().toBeNever();
+    expectTypeOf<RefusesUndefined<Messages<PageSizeProps>>>().toBeNever();
+  });
+
+  it("stays out of what the library hands back, so an application reads no new undefined", () => {
+    // `Required` keeps an `undefined` written in the type under the strict preset, and drops one that is not
+    expectTypeOf<MayBeUndefined<Required<DataTableQuery>>>().toBeNever();
+    expectTypeOf<MayBeUndefined<Required<DataTableColumnState>>>().toBeNever();
+    expectTypeOf<MayBeUndefined<Required<DataTablePageInfo>>>().toBeNever();
+    expectTypeOf<
+      MayBeUndefined<Required<ConnectionSearchSettings>>
+    >().toBeNever();
+    expectTypeOf<
+      MayBeUndefined<Required<DataTableSelectRowEvent>>
+    >().toBeNever();
+    expectTypeOf<MayBeUndefined<Connection<Item>["table"]>>().toEqualTypeOf<
+      "pageInfo" | "searchOptions" | "searchSettings"
+    >();
+    expectTypeOf<
+      MayBeUndefined<LocalSource<Item>["table"]>
+    >().toEqualTypeOf<"pageInfo">();
+    expectTypeOf<MayBeUndefined<PaginationQueryProps>>().toBeNever();
   });
 });
 

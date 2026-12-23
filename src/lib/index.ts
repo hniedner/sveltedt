@@ -7,7 +7,8 @@
  * - **What the table is given:** {@link DataTableColumn}, {@link DataTableFilter}, {@link DataTableSelection},
  *   {@link DataTableColumnState}, {@link DataTableSearchOption}, {@link DataTablePageInfo}
  * - **What it reports:** {@link DataTableSortEntry}, {@link DataTableFilterState}, {@link DataTableSelectRowEvent}
- * - **Its words:** {@link DataTableMessages}, {@link PaginationMessages}, {@link PageSizeMessages}
+ * - **Its words:** {@link DataTableMessages}, {@link PaginationMessages}, {@link PageSizeMessages},
+ *   {@link MessageOverrides}
  *
  * @module sveltedt
  */
@@ -33,6 +34,7 @@ export type {
   DataTableSortEntry,
   DataTableSortSummaryEntry,
   DataTableStatus,
+  MessageOverrides,
   PageSizeMessages,
   PageSizeProps,
   PaginationMessages,
