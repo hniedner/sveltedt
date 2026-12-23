@@ -1484,6 +1484,19 @@ describe("COL-41 and COL-43, an entry's glyphs, titles and line in the simulated
     expect(new Set(paths.map((path) => path?.getAttribute("d"))).size).toBe(7);
   });
 
+  // The three dots of More actions are points, which a line's width would leave too faint to see: their stroke is
+  // heavier than the arrows', whatever the two widths are
+  it("the dots of More actions are drawn heavier than the lines of Code's other glyphs", async () => {
+    const table = mountResizable();
+    const buttons = await codeButtons(table);
+    const more = moreOf(table, "Code");
+    const width = (el: HTMLElement) =>
+      Number(el.querySelector("svg path")?.getAttribute("stroke-width"));
+    const others = buttons.filter((el) => el !== more).map(width);
+    expect(others).toHaveLength(6);
+    expect(width(more)).toBeGreaterThan(Math.max(...others));
+  });
+
   it("each of Code's seven buttons has its name as its title", async () => {
     const buttons = await codeButtons(mountResizable());
     for (const el of buttons)
