@@ -6,6 +6,7 @@ The pager. Its props are {@link PaginationProps}.
 -->
 <script lang="ts">
   import { faultLine } from "./faults.js";
+  import { handOver } from "./hand-over.svelte.js";
   import { defaultPagerMessages, mergeMessages } from "./messages.js";
   import PageSize from "./PageSize.svelte";
   import { infoLine, pageNumbers, pagerState, validatePager } from "./pager.js";
@@ -34,17 +35,21 @@ The pager. Its props are {@link PaginationProps}.
   // Asked of the pager's own root: inside a shadow root `document.activeElement` is the host (#1758)
   const holdsFocus = (nav: HTMLElement): boolean =>
     nav.contains((nav.getRootNode() as Document | ShadowRoot).activeElement);
-  // Stryker disable next-line BooleanLiteral: equivalent, the $effect.pre below sets it before the $effect first reads it
+  // Stryker disable next-line BooleanLiteral: equivalent, the hand-over below sets it before the $effect first reads it
   let held = false;
-  // Stryker disable next-line BlockStatement: held in the browser, see above
-  $effect.pre(() => {
-    void items;
-    // Stryker disable next-line LogicalOperator,BooleanLiteral: held in the browser, see above
-    held = !!pagerNav && holdsFocus(pagerNav);
-  });
+  // The numbers are drawn from a copy, so focus is found before they change, in Svelte's default compile and under
+  // experimental.async alike, where the blocks of the markup run before an `$effect.pre`
+  const shownItems = handOver(
+    () => items,
+    // Stryker disable next-line BlockStatement: held in the browser, see above
+    () => {
+      // Stryker disable next-line LogicalOperator,BooleanLiteral: held in the browser, see above
+      held = !!pagerNav && holdsFocus(pagerNav);
+    },
+  );
   // Stryker disable next-line BlockStatement: held in the browser, see above
   $effect(() => {
-    void items;
+    void shownItems.drawn;
     // Used once: a later run (a change of the words) must not take back focus the user has moved on
     const was = held;
     // Stryker disable next-line BooleanLiteral: held in the browser, see above
@@ -101,7 +106,7 @@ The pager. Its props are {@link PaginationProps}.
     >
       <span aria-hidden="true">‹</span>
     </button>
-    {#each items as item (item)}
+    {#each shownItems.current as item (item)}
       {#if typeof item === "number"}
         <!-- The current page emits only when `offset` is off its own grid offset (PAGE-12, PAGE-27) -->
         <button

@@ -12,6 +12,7 @@ import {
 } from "vitest";
 import CellSnippetTable from "../../test/CellSnippetTable.svelte";
 import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
+import KindsTable from "../../test/KindsTable.svelte";
 import SnippetsTable from "../../test/SnippetsTable.svelte";
 import { validateTable } from "./validate.js";
 import {
@@ -1029,6 +1030,22 @@ describe("RND-05", () => {
     expect(cellTexts()).toEqual([["c1"]]);
     expect(screen.queryByRole("alert")).toBeNull();
   });
+  const open = [["", "order"], ["More"]];
+  it.each([
+    ["cell", open, [["", "Customer customer"], ["More"]]],
+    ["detail", open, [["", "customer"], ["Customer customer"]]],
+    ["getRowId", open, [["", "customer"], ["More"]]],
+    ["first detail", [["order"]], [["", "customer"], ["Customer customer"]]],
+    ["first selection", [["order"]], [["", "customer"]]],
+  ] as const)(
+    "draws the new rows, from markup snippets, when rows and a %s that cannot read the old rows change together",
+    async (reads, before, after) => {
+      const { rerender } = render(KindsTable, { kind: "order", reads });
+      expect(cellTexts()).toEqual(before);
+      await rerender({ kind: "customer" });
+      expect(cellTexts()).toEqual(after);
+    },
+  );
   it.each(rnd05Rows)(
     "shows only the one fixed alert, no table, and logs the code, when %s",
     (_fault, props, code, place) => {
