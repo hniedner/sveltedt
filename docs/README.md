@@ -9,6 +9,7 @@
   - [Cells and filters](guides/cells-and-filters.md)
   - [Answer the table from your own server](guides/own-server.md)
   - [A button that opens a panel](guides/panels.md)
+  - [Link the table with a second view](guides/linked-views.md)
   - [Migrating from DataTables](guides/migrate-from-datatables.md)
   - [See it running](guides/see-it-running.md)
 - [The API reference](api/README.md): every export, prop and type.

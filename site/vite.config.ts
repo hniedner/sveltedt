@@ -76,6 +76,8 @@ export default defineConfig({
         join(import.meta.dirname, "example.html"),
         join(import.meta.dirname, "panels.html"),
         join(import.meta.dirname, "pointed-row.html"),
+        join(import.meta.dirname, "linked-local.html"),
+        join(import.meta.dirname, "linked-server.html"),
         join(import.meta.dirname, "columns.html"),
         join(import.meta.dirname, "select.html"),
         join(import.meta.dirname, "sticky.html"),

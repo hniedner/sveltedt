@@ -386,6 +386,8 @@ away, which close it. Where focus goes, what lies in view and how the table look
 - [Answer the table from your own server](docs/guides/own-server.md): the query each change sets, answers out of
   order, Cancel and Try again with your own transport.
 - [A button that opens a panel](docs/guides/panels.md): the application's own panel in the `panels` snippet.
+- [Link the table with a second view](docs/guides/linked-views.md): selection, pointing and filtering shared with a map, a
+  chart or a graph of the same records.
 - [Migrating from DataTables](docs/guides/migrate-from-datatables.md): each option, event and method, and what stands for
   it here.
 - [See it running](docs/guides/see-it-running.md): start the test site and run the browser tests.
