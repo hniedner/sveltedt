@@ -161,7 +161,7 @@ decision (see Region order).
 - **2026-12-18:** PRD-B2's later items live outside `TableView`, each in a class of its own built per table: the column
   drag in `ColumnDrag`, the sticky header's measures in `StickyHeader` and `StickyCells`, the rows drawn so far in
   `DrawnRows`, the live count in `LiveCount` and a dialog's open state in `Popover`. Since 2026-12-22 the last
-  column-move announcement is in `MoveWords` and a resize under way in `ColumnResize` (#1765).
+  announcement of a column's move or new width is in `ColumnWords` and a resize under way in `ColumnResize` (#1765).
 - **Reopens when:** a third level of nesting needs `TableView`.
 
 ## Region order and what an adopter can change

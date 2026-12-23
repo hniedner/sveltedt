@@ -171,6 +171,23 @@ lists them, and their count.
 
 `string`
 
+##### columnResized
+
+> `readonly` **columnResized**: (`resize`) => `string`
+
+The words the status region adds once a press on the chooser's `narrower` or `wider` shows in `columnState`, called
+with the column's label and its new width in CSS px. A separator announces its own value (`columnWidthValue`).
+
+###### Parameters
+
+###### resize
+
+`Readonly`\<\{ `label`: `string`; `width`: `number`; \}\>
+
+###### Returns
+
+`string`
+
 ##### columns
 
 > `readonly` **columns**: `string`

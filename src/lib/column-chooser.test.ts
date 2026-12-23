@@ -1,5 +1,6 @@
 import { fireEvent, render, within } from "@testing-library/svelte";
 import { tick } from "svelte";
+import { createSubscriber } from "svelte/reactivity";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { columnOrder, movedColumnState, nextColumnState } from "./columns.js";
 import { watchAdditions } from "../../test/watch-additions.ts";
@@ -941,6 +942,217 @@ describe("COL-32, a press on Narrower or Wider in the simulated DOM", () => {
     expect((await sizeButton(table, other)).hasAttribute("aria-disabled")).toBe(
       false,
     );
+  });
+});
+
+// The words of a press on Narrower or Wider (#1759), once `columnState` shows the column at the width the press asked
+// for. A real page's share (the words once, heard and not shown) is site/browser/columns-widths.spec.ts
+describe("resize announcements in the simulated DOM", () => {
+  // Any column's resize words, so a wrong announcement is seen whatever it names
+  const ANY = "pixels";
+
+  // Presses the chooser's button and checks that it emitted the column at the asked width
+  async function press(
+    table: Table,
+    name: string,
+    asked: number,
+  ): Promise<void> {
+    table.oncolumnstate.mockClear();
+    (await sizeButton(table, name)).click();
+    await tick();
+    expect(
+      table.oncolumnstate.mock.calls.map(([next]) => next.widths?.name),
+      "could not check: the press did not emit the width once",
+    ).toEqual([asked]);
+  }
+  async function opened(
+    width: number,
+    extra: Partial<DataTableProps<Item>> = {},
+  ): Promise<Table> {
+    const table = mount({ columnState: sized(width), ...extra });
+    await beforeToggle(table, "open");
+    return table;
+  }
+
+  it.each<[number, string, number, string]>([
+    [200, "Wider Name", 210, "Name width 210 pixels"],
+    [200, "Narrower Name", 190, "Name width 190 pixels"],
+    [995, "Wider Name", 1000, "Name width 1,000 pixels"],
+  ])(
+    "%s, %s, columnState follows: the words, added once",
+    async (from, name, asked, words) => {
+      const table = await opened(from);
+      const seen = watchAdditions(table.container, words);
+      await press(table, name, asked);
+      expect(seen.added(), "could not check: words before the answer").toBe(0);
+      await table.rerender({ columnState: sized(asked) });
+      expect(seen.inRegion()).toBe(true);
+      // A later state with the same width adds nothing
+      await table.rerender({ columnState: sized(asked) });
+      expect(seen.added()).toBe(1);
+    },
+  );
+
+  it.each<[string, number]>([
+    ["the width it had", 200],
+    ["another width", 205],
+  ])(
+    "a first columnState with %s: nothing, also once a later one shows the asked width",
+    async (_, shown) => {
+      const table = await opened(200);
+      const seen = watchAdditions(table.container, ANY);
+      await press(table, "Wider Name", 210);
+      await table.rerender({ columnState: sized(shown) });
+      await table.rerender({ columnState: sized(210) });
+      expect(seen.inRegion()).toBe(false);
+      expect(seen.added()).toBe(0);
+    },
+  );
+
+  it("a press the application does not answer announces nothing", async () => {
+    const table = await opened(200);
+    const seen = watchAdditions(table.container, ANY);
+    await press(table, "Wider Name", 210);
+    await table.rerender({ caption: "Orders of today" });
+    expect(seen.added()).toBe(0);
+  });
+
+  it("the same step made again, after the application put the width back, is added again", async () => {
+    const table = await opened(200);
+    const seen = watchAdditions(table.container, "Name width 210 pixels");
+    await press(table, "Wider Name", 210);
+    await table.rerender({ columnState: sized(210) });
+    expect(seen.added(), "could not check: no first announcement").toBe(1);
+    await table.rerender({ columnState: sized(200) });
+    await press(table, "Wider Name", 210);
+    await table.rerender({ columnState: sized(210) });
+    expect(seen.added()).toBe(2);
+  });
+
+  it.each<[number, string]>([
+    [50, "Narrower Name"],
+    [1000, "Wider Name"],
+  ])("%s, %s, at the bound: nothing", async (width, name) => {
+    const table = await opened(width);
+    const seen = watchAdditions(table.container, ANY);
+    const target = await sizeButton(table, name);
+    expect(
+      target.getAttribute("aria-disabled"),
+      "could not check: the button is not at its bound",
+    ).toBe("true");
+    target.click();
+    await tick();
+    await table.rerender({ columnState: sized(width) });
+    expect(seen.added()).toBe(0);
+  });
+
+  it("a fault ends the resize words and does not add them again", async () => {
+    const table = await opened(200);
+    const seen = watchAdditions(table.container, "Name width 210 pixels");
+    await press(table, "Wider Name", 210);
+    const follows = sized(210);
+    await table.rerender({ columnState: follows });
+    expect(seen.added(), "could not check: no announcement").toBe(1);
+    // The fault: a caption that is empty, and back
+    await table.rerender({ columnState: follows, caption: " " });
+    expect(
+      table.container.querySelector('[role="alert"]'),
+      "could not check: no fault",
+    ).not.toBeNull();
+    expect(seen.inRegion()).toBe(false);
+    await table.rerender({ columnState: follows, caption: "Orders" });
+    expect(table.container.querySelector('[role="alert"]')).toBeNull();
+    expect(seen.inRegion()).toBe(false);
+    expect(seen.added()).toBe(1);
+  });
+
+  // The state that answers the press comes with a `columns` that is not a list: no column can be looked up
+  it("a resize pending when the input turns invalid: the alert, and nothing announced", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => errors.mockRestore());
+    const table = await opened(200);
+    const seen = watchAdditions(table.container, ANY);
+    await press(table, "Wider Name", 210);
+    await table.rerender({
+      columns: "name",
+      columnState: sized(210),
+    });
+    expect(within(table.container).getAllByRole("alert")).toHaveLength(1);
+    expect(seen.added()).toBe(0);
+  });
+
+  // As an application's own $state object whose `widths` it assigns: `columnState` stays the same object
+  it("a columnState whose widths the application changes in place is announced", async () => {
+    let changed = (): void => {};
+    const subscribe = createSubscriber((update) => {
+      changed = update;
+    });
+    let widths = { name: 200 };
+    const state: DataTableColumnState = {
+      hidden: [],
+      get widths() {
+        subscribe();
+        return widths;
+      },
+    };
+    const table = await opened(200, { columnState: state });
+    const seen = watchAdditions(table.container, "Name width 210 pixels");
+    await press(table, "Wider Name", 210);
+    widths = { name: 210 };
+    changed();
+    await tick();
+    expect(seen.added()).toBe(1);
+  });
+
+  it("the words of a move replace those of a resize, and the reverse", async () => {
+    const table = await opened(200);
+    const resized = watchAdditions(table.container, ANY);
+    const moved = watchAdditions(table.container, "moved to position");
+    await press(table, "Wider Name", 210);
+    await table.rerender({ columnState: sized(210) });
+    expect(resized.inRegion(), "could not check: no resize words").toBe(true);
+    entryButton(table, "Move later Name").click();
+    await tick();
+    const order = ["code", "name", "date"];
+    await table.rerender({ columnState: sized(210, { order }) });
+    expect(moved.inRegion(), "could not check: no move words").toBe(true);
+    expect(resized.inRegion()).toBe(false);
+    await press(table, "Wider Name", 220);
+    await table.rerender({ columnState: sized(220, { order }) });
+    expect(resized.inRegion()).toBe(true);
+    expect(moved.inRegion()).toBe(false);
+  });
+
+  it("a width changed by a key on the separator is not announced", async () => {
+    const table = await opened(200);
+    const seen = watchAdditions(table.container, ANY);
+    const separator = within(table.container).getByRole("separator", {
+      name: "Name width",
+    });
+    await fireEvent.keyDown(separator, { key: "ArrowRight" });
+    expect(
+      table.oncolumnstate.mock.calls,
+      "could not check: the key did not emit the width",
+    ).toEqual([[sized(210)]]);
+    await table.rerender({ columnState: sized(210) });
+    expect(seen.added()).toBe(0);
+  });
+
+  it("messages.columnResized replaces the words, called with the label and the width as a number", async () => {
+    const table = await opened(995, {
+      messages: {
+        columnResized: ({
+          label,
+          width,
+        }: Readonly<{ label: string; width: number }>) =>
+          `${label} is now ${typeof width} ${String(width)}`,
+      },
+    });
+    const seen = watchAdditions(table.container, "Name is now number 1000");
+    await press(table, "Wider Name", 1000);
+    await table.rerender({ columnState: sized(1000) });
+    expect(seen.inRegion()).toBe(true);
+    expect(seen.added()).toBe(1);
   });
 });
 

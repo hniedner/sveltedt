@@ -276,6 +276,13 @@ export interface DataTableMessages extends Pick<
   readonly columnMoved: (
     move: Readonly<{ label: string; position: number; count: number }>,
   ) => string;
+  /**
+   * The words the status region adds once a press on the chooser's `narrower` or `wider` shows in `columnState`, called
+   * with the column's label and its new width in CSS px. A separator announces its own value (`columnWidthValue`).
+   */
+  readonly columnResized: (
+    resize: Readonly<{ label: string; width: number }>,
+  ) => string;
   /** The name of a column's separator, which resizes it, called with the column's label. */
   readonly columnWidth: (label: string) => string;
   /**

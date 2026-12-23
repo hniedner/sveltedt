@@ -9,7 +9,7 @@ The data table. Its props are {@link DataTableProps}.
   import { columnOrder, movedColumnState, stickyFirst } from "./columns.js";
   import { ColumnDrag } from "./column-drag.svelte.js";
   import { ColumnResize } from "./column-resize.svelte.js";
-  import { MoveWords } from "./move-words.svelte.js";
+  import { ColumnWords } from "./column-words.svelte.js";
   import { placeLine } from "./drag.js";
   import { clipper } from "./sticky.js";
   import { StickyCells, StickyHeader } from "./sticky.svelte.js";
@@ -295,9 +295,6 @@ The data table. Its props are {@link DataTableProps}.
   // The given columns in the display order (COL-09), and those shown (COL-01). Ordered only while the input is valid,
   // since an invalid `columns` or `order` cannot be ordered; with a fault the toolbar, where Reset table stays
   // (FILT-30), takes them as given
-  // The move announcement reads the order under a fault too and relies on this guard alone: an invalid `columns` is
-  // never ordered, and an empty order places no column, so a pending move is not announced. A placeholder entry in
-  // place of the empty fallback names no column either
   const orderIds = $derived(
     fault === null
       ? stickyFirst(
@@ -307,7 +304,7 @@ The data table. Its props are {@link DataTableProps}.
           ),
           pinned,
         )
-      : // Stryker disable next-line ArrayDeclaration: equivalent, see above
+      : // Stryker disable next-line ArrayDeclaration: equivalent, nothing reads the order while the input has a fault
         [],
   );
   const orderedColumns = $derived(
@@ -370,20 +367,16 @@ The data table. Its props are {@link DataTableProps}.
   $effect(() => pinWidth(table, widths.table));
   $effect(() => pinWidth(boxHead, widths.control));
   $effect(() => pinWidth(detailsHead, widths.control));
-  // The words of the last move `columnState` showed (COL-12, COL-18)
-  const moves = new MoveWords({
+  // The words of the last move or resize `columnState` showed (COL-12, COL-18, #1759)
+  const changes = new ColumnWords({
     columnState: () => columnState,
-    orderIds: () => orderIds,
+    columns: () => orderedColumns,
     faulty: () => fault !== null,
-    words: ({ position, count }) =>
-      words.columnMoved({
-        label: orderedColumns[position - 1].label,
-        position,
-        count,
-      }),
+    words: () => words,
+    sizeOf: widths.of,
   });
   function moveColumn(id: string, to: number): void {
-    moves.await(id, to + 1);
+    changes.awaitMove(id, to);
     // Stryker disable next-line OptionalChaining: unreachable, the chooser and the grips show only while oncolumnstate
     // is given
     oncolumnstate?.(movedColumnState(columnState, orderIds, id, to));
@@ -722,7 +715,7 @@ The data table. Its props are {@link DataTableProps}.
       {words}
       {oncolumnstate}
       onmove={moveColumn}
-      widthOf={widths.of}
+      widthOf={changes.sizeOf}
     />{/if}
   {@render panels?.()}
   <!-- The status line: the status region, "Cancel" beside it and the progress indicator at its foot. It keeps its room
@@ -734,9 +727,9 @@ The data table. Its props are {@link DataTableProps}.
     <div role="status" aria-atomic="false">
       {fault === null && status === "loading" ? words.loading : ""}
       {#if view.still}<span>{words.stillLoading}</span>{/if}
-      <!-- Heard, not shown: the chooser's list shows the move, and the words stay until the next one (COL-12) -->
-      {#if moves.shown.text}{#key moves.shown.key}<span class="sdt-sr-only">
-            {moves.shown.text}
+      <!-- Heard, not shown: the table shows the change, and the words stay until the next one (COL-12) -->
+      {#if changes.shown.text}{#key changes.shown.key}<span class="sdt-sr-only">
+            {changes.shown.text}
           </span>{/key}{/if}
       {#if fault === null && status === "stopped"}<div class="sdt-stopped">
           {words.stopped}
