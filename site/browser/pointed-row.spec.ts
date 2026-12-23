@@ -125,6 +125,36 @@ test.describe("onpointrow, keyboard focus", () => {
     await expectCalls(page, "r2 null");
   });
 
+  // Outside its shadow root the focused control is only known by its host, which never matches :focus-visible
+  test("counts in a web component of a cell", async ({ page, browserName }) => {
+    await button(page, "Open r1").evaluate((open) => {
+      const host = document.createElement("span");
+      const inner = document.createElement("button");
+      inner.textContent = "Shadow r1";
+      host.attachShadow({ mode: "open" }).append(inner);
+      open.after(host);
+    });
+    await tabIntoBody(page, browserName);
+    await page.keyboard.press(tabKey(browserName));
+    await page.keyboard.press(tabKey(browserName));
+    await expect(button(page, "Shadow r1")).toBeFocused();
+    await expectCalls(page, "r1");
+  });
+
+  // Firefox and WebKit send no event as a focused element is removed, so there the next change tells
+  test("does not come back to a row whose focused control was removed", async ({
+    page,
+    browserName,
+  }) => {
+    await tabIntoBody(page, browserName);
+    await page.keyboard.press(tabKey(browserName));
+    await expect(button(page, "Open r1")).toBeFocused();
+    await button(page, "Open r1").evaluate((open) => open.remove());
+    await nameCell(page, "r2").hover();
+    await leave(page);
+    await expectCalls(page, /^r1( null)? r2 null$/);
+  });
+
   // A moved row's element leaves the document and comes back, and the table puts focus back (A11Y-51), so null and
   // r1 again may come between; the row reported last is the one that holds focus
   const CHANGES: { name: string; props: object; then: string | RegExp }[] = [

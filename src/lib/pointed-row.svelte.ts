@@ -21,6 +21,8 @@ export const pointedKey = (rowId: Pointed | undefined): string | null =>
 export class PointedRow<Row> {
   #pointer: Pointed = null;
   #focus: Pointed = null;
+  // The element with that focus: Firefox and WebKit send no event when it is removed
+  #holder: Element | undefined;
   #last: Pointed = null;
   readonly #host: PointedRowHost<Row>;
 
@@ -43,8 +45,12 @@ export class PointedRow<Row> {
     this.#update();
   }
 
+  #now(): Pointed {
+    return this.#pointer ?? (this.#holder?.isConnected ? this.#focus : null);
+  }
+
   #update(): void {
-    const now = this.#pointer ?? this.#focus;
+    const now = this.#now();
     if (pointedKey(now) === pointedKey(this.#last)) return;
     this.#last = now;
     this.#host.onpointrow()?.(now);
@@ -56,11 +62,11 @@ export class PointedRow<Row> {
   }
 
   // Focus came into a row or its details row, or left the body. Only visible focus counts, so a mouse press leaves no
-  // row pointed at
+  // row pointed at. The path's first element is the control itself, also inside a web component's open shadow root,
+  // where the event's target is only the host, which never matches
   #focusOn(event: FocusEvent, rowId: Pointed): void {
-    this.#focus = (event.target as Element).matches(":focus-visible")
-      ? rowId
-      : null;
+    this.#holder = event.composedPath()[0] as Element;
+    this.#focus = this.#holder.matches(":focus-visible") ? rowId : null;
   }
 
   move(event: PointerEvent | FocusEvent, rowId: Pointed): void {

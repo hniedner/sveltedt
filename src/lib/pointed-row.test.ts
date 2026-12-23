@@ -157,6 +157,19 @@ describe("onpointrow, focus", () => {
   });
 });
 
+it("onpointrow does not come back to a row whose focused control was removed", async () => {
+  const { calls } = mount();
+  // As in Firefox and WebKit, where no event tells of the removal
+  const silent = (event: Event) => event.stopImmediatePropagation();
+  const button = detailsButton("Beta");
+  await focus(button);
+  button.addEventListener("focusout", silent);
+  button.remove();
+  await move(outside, cell("alpha"));
+  await move(cell("alpha"), outside);
+  expect(calls()).toEqual([["r1"], ["r2"], [null]]);
+});
+
 it("onpointrow: a row's details row counts as its row, for the pointer and for focus", async () => {
   const { calls } = mount({ expanded: ["r1"] });
   const details = screen.getByText("More about Beta");

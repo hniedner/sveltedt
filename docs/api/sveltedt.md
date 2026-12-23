@@ -959,12 +959,13 @@ first (the presses in one categorical filter's open dialog excepted: each builds
 
 Called with the id, as `getRowId` gives it, of the row the user now points at, or null for none, to show the same
 record in a second view (a map, a chart, a graph). It is the row under a mouse or a pen, else the row that holds
-visible keyboard focus (`:focus-visible`); a row's details row counts as its row. A touch never counts, so let
-nothing depend on the call. It is called once for each change of that id, never twice in a row with the same one,
-and not only on a user's move: also when rows move under a resting pointer, with null once the row is no longer
-drawn, and with null when the table is removed while a row is pointed at. The table itself changes nothing: to
-mark the row pointed at in the second view, set `pointedRow`. Content of a cell that stops the propagation of the
-pointer or focus events hides them.
+visible keyboard focus (`:focus-visible`); a row's details row counts as its row. A touch is no pointer here (only
+the focus a tap gives a text field in a cell counts), so let nothing depend on the call. It is called once for each
+change of that id, never twice in a row with the same one, and not only on a user's move: also when rows move under
+a resting pointer, with null once the row is no longer drawn, and with null when the table is removed while a row
+is pointed at. The table itself changes nothing: to mark the row pointed at in the second view, set `pointedRow`.
+Two limits: content of a cell that stops the propagation of the pointer or focus events hides them, and when a
+focused control is removed from a row that stays, Firefox and WebKit tell only at the next pointer or focus event.
 
 ###### Parameters
 
