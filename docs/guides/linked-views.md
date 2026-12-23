@@ -288,7 +288,11 @@ export function linkedSelection(options: {
   const cap = $derived(allOf === criteriaText ? records.length : SOFT_CAP);
   const ask = createLocalQuery({ ...reading, rows: records });
   const matches = $derived(ask({ filters, search, limit: cap }));
-  const tooMany = $derived(follow && matches.total > matches.rows.length);
+  const tooMany = $derived(
+    follow &&
+      matches.total > matches.rows.length &&
+      matches.total < records.length,
+  );
   // "Show all" goes away once pressed, so it hands its focus on
   let followBox = $state<HTMLInputElement>();
   const showAll = (): void => {
@@ -296,7 +300,7 @@ export function linkedSelection(options: {
     followBox?.focus();
   };
   const inViewNow = $derived.by(() => {
-    if (!follow || tooMany) return ofKind;
+    if (!follow || matches.total > matches.rows.length) return ofKind;
     const ids = new Set(matches.rows.map((row) => row.id));
     return ofKind.filter((record) => ids.has(record.id));
   });
@@ -459,12 +463,8 @@ the server tells the place; there, restrict the table to the selected rows inste
   } from "./linked-records.ts";
   import { linkedSelection } from "./linked-selection.svelte.ts";
 
-  // What the routes hold: the most ids the table's takes with a request, and the most the matches' answers
+  // The most ids the table's route takes with a request. How many ids the matches' routes answer is theirs alone
   const MAX_IDS = 256;
-  const MAX_MATCHES = 1000;
-  // The most records the second view takes from the table without being asked: this page's own number, not a limit of
-  // the table. As a user's setting it would be a `$state` here
-  const SOFT_CAP = 100;
 
   const columns: DataTableColumn<LinkedRecord>[] = [
     {
@@ -557,13 +557,17 @@ the server tells the place; there, restrict the table to the selected rows inste
       search: connection.query.search,
     }),
   );
-  // Above the soft cap this view is not narrowed, until the user asks for all of these matches
+  // Two routes answer: one up to the number this view draws unasked, and, once the user has asked for all matches of
+  // this text, one with a larger maximum
   let allOf = $state<string | null>(null);
-  const cap = $derived(allOf === criteriaText ? MAX_MATCHES : SOFT_CAP);
-  // The last answer: the text it was asked with, how many records match, and their ids, or null when they are too many
+  const all = $derived(allOf === criteriaText);
+  // The last answer: the text and the route it was asked with, how many records match and how many there are, and the
+  // ids that match, or null when they are more than the route answers
   interface Matches {
     asked: string;
+    all: boolean;
     matched: number;
+    total: number;
     ids: ReadonlySet<string> | null;
   }
   let matches = $state.raw<Matches | null>(null);
@@ -575,34 +579,38 @@ the server tells the place; there, restrict the table to the selected rows inste
     matches = null;
     matchesFailed = false;
   }
-  function readMatches(body: unknown, asked: string, most: number): Matches {
-    const { nodes, matched, error } = body as {
-      nodes: (string | number)[];
+  function readMatches(body: unknown): Omit<Matches, "asked" | "all"> {
+    const { nodes, matched, total, error } = body as {
+      nodes: (string | number)[] | null;
       matched: number;
-      error?: string | null;
+      total: number;
+      error: string | null;
     };
-    if (error) throw new Error("The matches' route reports an error.");
-    // Fewer ids than matches are a cut list, which is never shown
-    const all = matched <= most && nodes.length === matched;
-    return { asked, matched, ids: all ? new Set(nodes.map(String)) : null };
+    if (error !== null) throw new Error("The route reports an error.");
+    return { matched, total, ids: nodes && new Set(nodes.map(String)) };
   }
   $effect(() => {
     if (!follow) return;
     const asked = criteriaText;
-    const most = cap;
+    const withAll = all;
     const controller = new AbortController();
     const { signal } = controller;
     const request = createConnectionRequest(
       { columns: map, form: "json" },
       {
         ...(JSON.parse(asked) as Pick<DataTableQuery, "filters" | "search">),
-        limit: most,
+        // The routes answer all matches or none, whatever the page
+        limit: 1,
       },
     );
-    post("/api/linked/matches", request, signal)
+    post(
+      withAll ? "/api/linked/matches/all" : "/api/linked/matches",
+      request,
+      signal,
+    )
       .then((body) => {
         if (signal.aborted) return;
-        matches = readMatches(body, asked, most);
+        matches = { asked, all: withAll, ...readMatches(body) };
         matchesFailed = false;
       })
       .catch((error: unknown) => {
@@ -614,10 +622,12 @@ the server tells the place; there, restrict the table to the selected rows inste
       });
     return () => controller.abort();
   });
-  // The count to tell the user, while it is the present search's; the view itself changes only with an answer
+  // What to tell the user, while it is of the present search: nothing when every record matches, as none is left out
   const tooMany = $derived(
-    matches?.ids === null && matches.asked === criteriaText
-      ? matches.matched
+    matches?.ids === null &&
+      matches.asked === criteriaText &&
+      matches.matched !== matches.total
+      ? matches
       : null,
   );
   // "Show all" goes away once answered, so it hands its focus on
@@ -693,12 +703,14 @@ the server tells the place; there, restrict the table to the selected rows inste
       {#if matchesFailed}
         The table's matches could not be read; this view stays as it was.
       {:else if tooMany !== null}
-        {tooMany} records match, too many to show unasked: this view is not narrowed.
+        {tooMany.matched} records match, too many to show{tooMany.all
+          ? ""
+          : " unasked"}: this view is not narrowed.
       {/if}
     </p>
-    {#if tooMany !== null && tooMany <= MAX_MATCHES}
+    {#if tooMany !== null && !tooMany.all}
       <button type="button" onclick={showAll}>
-        Show all {tooMany}
+        Show all {tooMany.matched}
       </button>
     {/if}
     <LinkedView
@@ -736,10 +748,14 @@ leaves out `searchSettings`: if your table has search options, add their values 
 it. Each answer is kept with the text it was asked with: until the next one arrives, or when it fails, the view stays as
 it was, and the notice and "Show all" speak only of the present search.
 
-**The two routes** here are stand-ins ([site/src/linked-answers.ts](../../site/src/linked-answers.ts)). With
+**The server holds the maximum.** Two routes answer the second request: one up to the soft cap, and one with a larger
+maximum for "Show all". The page chooses the route and never sends a number. A route answers all the ids or, when they
+are too many, none, with both counts.
+
+**The routes** here are stand-ins ([site/src/linked-answers.ts](../../site/src/linked-answers.ts)). With
 [datatables-backend](https://github.com/hniedner/datatables-backend), its guide [A table linked to a graph
-view](https://github.com/hniedner/datatables-backend/blob/main/docs/usage.md#a-table-linked-to-a-graph-view) has both
-routes in Python, with the checks they need. Two things to know there: send each id in the type of the key column (a
+view](https://github.com/hniedner/datatables-backend/blob/main/docs/usage.md#a-table-linked-to-a-graph-view) has them
+in Python, with answers of the same form, with the checks they need. Two things to know there: send each id in the type of the key column (a
 number for an integer key), and up to 256 ids go with the request, while a longer selection is stored first and sent as
 one id. Whatever the server: the ids come from the browser, so the route checks them, bounds their number and applies
 them on top of what the user may see, never in place of it.
@@ -750,12 +766,14 @@ The table has no limit here, and neither has the local source. The numbers on th
 
 - **A soft cap** (100 here), up to which the second view follows the table without being asked. Above it the view is not
   narrowed at all. The page says how many records match and offers "Show all", for that search alone. It never shows the
-  first hundred: a cut list depends on the order and reads as the whole result.
-- **The server's maximum** (1,000 here), which bounds one answer. Above it the page only names the count.
+  first hundred: a cut list depends on the order and reads as the whole result. While nothing is filtered every record
+  matches, none is left out, and the page says nothing.
+- **A larger maximum for "Show all"** on a server (150 here, so that the page can show it; yours may be thousands).
+  Above it the page only names the count.
 - **The ids one request may carry** (256 here). Above it the page says so and leaves the table as it is.
 
-Set the soft cap to what your second view draws well. To let the user choose, keep it in a variable of your own, as the
-comment in the code says.
+Set the soft cap to what your second view draws well. For rows in the browser it can be a setting of the user, kept in a
+variable of your own, as the comment in the code says.
 
 ## The restriction in the page's address
 

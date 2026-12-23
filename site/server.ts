@@ -1,7 +1,7 @@
 // The test site's server, on Node's own http module. At start it reads every file of the build folder into a map
 // from URL path to contents; a request is answered only by a lookup in that map, so no request text ever becomes a
 // file path. The exceptions are the routes /api/orders, which answers from the site's fixed list, /api/people, which answers
-// from PRD-W3's rows (site/src/people.ts), and the two under /api/linked, which take a posted JSON body
+// from PRD-W3's rows (site/src/people.ts), and those under /api/linked, which take a posted JSON body
 // (site/src/linked-answers.ts); all answer through the local data source's query function and read no file.
 // Start it after the site's build with: node site/server.ts (it serves the folder dist beside this file)
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -17,6 +17,7 @@ import type { DataTableSortEntry } from "@coding_doc/sveltedt";
 import { orders } from "./src/orders.ts";
 import { count } from "./src/count.ts";
 import {
+  answerAllLinkedMatches,
   answerLinkedMatches,
   answerLinkedTable,
 } from "./src/linked-answers.ts";
@@ -141,6 +142,7 @@ function answerOrders(query: URLSearchParams, response: ServerResponse): void {
 const LINKED = new Map([
   ["/api/linked/table", answerLinkedTable],
   ["/api/linked/matches", answerLinkedMatches],
+  ["/api/linked/matches/all", answerAllLinkedMatches],
 ]);
 // The most a posted body may hold: 256 ids of 255 characters are 66 KB
 const MAX_BODY = 100_000;

@@ -82,7 +82,11 @@
   const cap = $derived(allOf === criteriaText ? records.length : SOFT_CAP);
   const ask = createLocalQuery({ ...reading, rows: records });
   const matches = $derived(ask({ filters, search, limit: cap }));
-  const tooMany = $derived(follow && matches.total > matches.rows.length);
+  const tooMany = $derived(
+    follow &&
+      matches.total > matches.rows.length &&
+      matches.total < records.length,
+  );
   // "Show all" goes away once pressed, so it hands its focus on
   let followBox = $state<HTMLInputElement>();
   const showAll = (): void => {
@@ -90,7 +94,7 @@
     followBox?.focus();
   };
   const inViewNow = $derived.by(() => {
-    if (!follow || tooMany) return ofKind;
+    if (!follow || matches.total > matches.rows.length) return ofKind;
     const ids = new Set(matches.rows.map((row) => row.id));
     return ofKind.filter((record) => ids.has(record.id));
   });

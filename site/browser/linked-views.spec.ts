@@ -271,9 +271,7 @@ test.describe("/linked-server.html, restriction", () => {
     expect(bodies[0]).not.toHaveProperty("nodes");
     await search(page, "");
     await expect(entries(page)).toHaveCount(300);
-    await expect(status(page, "Second view")).toContainText(
-      "300 records match",
-    );
+    await expect(status(page, "Second view")).toHaveText("");
     await button(page, "All rows").click();
     await expect(pagerLine(page)).toContainText("of 300 rows");
     expect(bodies).toHaveLength(2);
@@ -355,26 +353,30 @@ test.describe("/linked-server.html, restriction", () => {
     page,
   }) => {
     await page.route("**/api/linked/matches", (route) =>
-      route.fulfill({ json: { nodes: [1, 8], matched: 2 } }),
+      route.fulfill({
+        json: { nodes: [1, 8], matched: 2, total: 300, error: null },
+      }),
     );
     await follow(page).check();
     await expect(entries(page)).toHaveCount(2);
   });
 
-  test("above the route's maximum the page names the count and offers no way to show all", async ({
+  test("above the second route's maximum the page names the count and offers no more; with nothing filtered it says nothing", async ({
     page,
   }) => {
-    await page.route(`**${MATCHES}`, (route) =>
-      route.fulfill({ json: { nodes: ["1"], matched: 1001 } }),
-    );
     await follow(page).check();
+    // Every city and river holds an "i": 200 names, more than the second route's 150
+    await search(page, "i");
+    await button(page, "Show all 200").click();
     await expect(status(page, "Second view")).toContainText(
-      "1001 records match",
+      "200 records match, too many to show:",
     );
-    await expect(entries(page)).toHaveCount(300);
     await expect(page.getByRole("button", { name: /^Show all/ })).toHaveCount(
       0,
     );
+    await search(page, "");
+    await expect(status(page, "Second view")).toHaveText("");
+    await expect(entries(page)).toHaveCount(300);
   });
 
   test("matches that cannot be read leave the second view as it was, and the page says so", async ({

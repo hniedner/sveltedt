@@ -20,12 +20,8 @@
   } from "./linked-records.ts";
   import { linkedSelection } from "./linked-selection.svelte.ts";
 
-  // What the routes hold: the most ids the table's takes with a request, and the most the matches' answers
+  // The most ids the table's route takes with a request. How many ids the matches' routes answer is theirs alone
   const MAX_IDS = 256;
-  const MAX_MATCHES = 1000;
-  // The most records the second view takes from the table without being asked: this page's own number, not a limit of
-  // the table. As a user's setting it would be a `$state` here
-  const SOFT_CAP = 100;
 
   const columns: DataTableColumn<LinkedRecord>[] = [
     {
@@ -118,13 +114,17 @@
       search: connection.query.search,
     }),
   );
-  // Above the soft cap this view is not narrowed, until the user asks for all of these matches
+  // Two routes answer: one up to the number this view draws unasked, and, once the user has asked for all matches of
+  // this text, one with a larger maximum
   let allOf = $state<string | null>(null);
-  const cap = $derived(allOf === criteriaText ? MAX_MATCHES : SOFT_CAP);
-  // The last answer: the text it was asked with, how many records match, and their ids, or null when they are too many
+  const all = $derived(allOf === criteriaText);
+  // The last answer: the text and the route it was asked with, how many records match and how many there are, and the
+  // ids that match, or null when they are more than the route answers
   interface Matches {
     asked: string;
+    all: boolean;
     matched: number;
+    total: number;
     ids: ReadonlySet<string> | null;
   }
   let matches = $state.raw<Matches | null>(null);
@@ -136,34 +136,38 @@
     matches = null;
     matchesFailed = false;
   }
-  function readMatches(body: unknown, asked: string, most: number): Matches {
-    const { nodes, matched, error } = body as {
-      nodes: (string | number)[];
+  function readMatches(body: unknown): Omit<Matches, "asked" | "all"> {
+    const { nodes, matched, total, error } = body as {
+      nodes: (string | number)[] | null;
       matched: number;
-      error?: string | null;
+      total: number;
+      error: string | null;
     };
-    if (error) throw new Error("The matches' route reports an error.");
-    // Fewer ids than matches are a cut list, which is never shown
-    const all = matched <= most && nodes.length === matched;
-    return { asked, matched, ids: all ? new Set(nodes.map(String)) : null };
+    if (error !== null) throw new Error("The route reports an error.");
+    return { matched, total, ids: nodes && new Set(nodes.map(String)) };
   }
   $effect(() => {
     if (!follow) return;
     const asked = criteriaText;
-    const most = cap;
+    const withAll = all;
     const controller = new AbortController();
     const { signal } = controller;
     const request = createConnectionRequest(
       { columns: map, form: "json" },
       {
         ...(JSON.parse(asked) as Pick<DataTableQuery, "filters" | "search">),
-        limit: most,
+        // The routes answer all matches or none, whatever the page
+        limit: 1,
       },
     );
-    post("/api/linked/matches", request, signal)
+    post(
+      withAll ? "/api/linked/matches/all" : "/api/linked/matches",
+      request,
+      signal,
+    )
       .then((body) => {
         if (signal.aborted) return;
-        matches = readMatches(body, asked, most);
+        matches = { asked, all: withAll, ...readMatches(body) };
         matchesFailed = false;
       })
       .catch((error: unknown) => {
@@ -175,10 +179,12 @@
       });
     return () => controller.abort();
   });
-  // The count to tell the user, while it is the present search's; the view itself changes only with an answer
+  // What to tell the user, while it is of the present search: nothing when every record matches, as none is left out
   const tooMany = $derived(
-    matches?.ids === null && matches.asked === criteriaText
-      ? matches.matched
+    matches?.ids === null &&
+      matches.asked === criteriaText &&
+      matches.matched !== matches.total
+      ? matches
       : null,
   );
   // "Show all" goes away once answered, so it hands its focus on
@@ -254,12 +260,14 @@
       {#if matchesFailed}
         The table's matches could not be read; this view stays as it was.
       {:else if tooMany !== null}
-        {tooMany} records match, too many to show unasked: this view is not narrowed.
+        {tooMany.matched} records match, too many to show{tooMany.all
+          ? ""
+          : " unasked"}: this view is not narrowed.
       {/if}
     </p>
-    {#if tooMany !== null && tooMany <= MAX_MATCHES}
+    {#if tooMany !== null && !tooMany.all}
       <button type="button" onclick={showAll}>
-        Show all {tooMany}
+        Show all {tooMany.matched}
       </button>
     {/if}
     <LinkedView

@@ -1,14 +1,15 @@
 // The two routes of the linked views' server page (#1803), as functions of the posted JSON body: the table's rows,
 // restricted to the ids in the application's own key `nodes`, and the ids of every record the table's search and
-// filters match, while they are at most the `length` asked. They stand in for a DataTables backend: recordsTotal stays that of all records.
+// filters match, or none of them when they are more than the route answers. They stand in for a DataTables backend: recordsTotal stays that of all records.
 import { createLocalQuery } from "@coding_doc/sveltedt/query";
 import type { DataTableQuery, DataTableSortEntry } from "@coding_doc/sveltedt";
 import { records, type LinkedRecord } from "./linked-records.ts";
 
 /** The most ids `nodes` may hold, as datatables-backend's `ranked` takes. */
 export const MAX_IDS = 256;
-/** The most ids the matches route answers. */
-export const MAX_MATCHES = 1000;
+// The most ids the matches' two routes answer: unasked, and once the user has asked for all
+const GRAPH_CAP = 100;
+const GRAPH_CAP_ALL = 150;
 const MAX_PAGE = 100;
 const MAX_TEXT = 255;
 
@@ -89,16 +90,22 @@ export function answerLinkedTable(body: unknown): object | undefined {
   };
 }
 
-/**
- * The ids of the records that match, `length` at most, and how many match, or undefined for a body to refuse. Fewer ids
- * than matches: a cut list, which the page does not show.
- */
-export function answerLinkedMatches(body: unknown): object | undefined {
-  if (!isFields(body)) return undefined;
-  const { length } = body;
-  const criteria = criteriaOf(body);
-  if (!criteria || !isWhole(length) || length < 1 || length > MAX_MATCHES)
-    return undefined;
-  const page = all({ ...criteria, limit: length });
-  return { nodes: page.rows.map((row) => row.id), matched: page.total };
-}
+// The ids of all records that match, or null in their place when they are more than `cap`; undefined for a body to
+// refuse. The answer has the form of datatables-backend's recipe
+const matchesUpTo =
+  (cap: number) =>
+  (body: unknown): object | undefined => {
+    const criteria = isFields(body) ? criteriaOf(body) : undefined;
+    if (criteria === undefined) return undefined;
+    const page = all({ ...criteria, limit: cap });
+    const tooMany = page.total > cap;
+    return {
+      nodes: tooMany ? null : page.rows.map((row) => row.id),
+      matched: page.total,
+      total: records.length,
+      too_many: tooMany,
+      error: null,
+    };
+  };
+export const answerLinkedMatches = matchesUpTo(GRAPH_CAP);
+export const answerAllLinkedMatches = matchesUpTo(GRAPH_CAP_ALL);

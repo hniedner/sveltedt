@@ -2,10 +2,10 @@
 // What the linked views' routes (#1803) refuse, and that a refusal is a 400; what they answer is proved in the browser
 import { describe, expect, it } from "vitest";
 import {
+  answerAllLinkedMatches,
   answerLinkedMatches,
   answerLinkedTable,
   MAX_IDS,
-  MAX_MATCHES,
 } from "./src/linked-answers.ts";
 
 const text = { value: "", regex: false };
@@ -42,14 +42,25 @@ describe("the table's route", () => {
   });
 });
 
-it("the matches' route answers as many ids as asked, with the count of all, and refuses more than its maximum", () => {
-  const answer = answerLinkedMatches({ ...body, length: 100 }) as {
-    nodes: string[];
-  };
-  expect(answer).toMatchObject({ matched: 300 });
-  expect(answer.nodes).toHaveLength(100);
-  expect(
-    answerLinkedMatches({ ...body, length: MAX_MATCHES + 1 }),
-  ).toBeUndefined();
-  expect(answerLinkedMatches("")).toBeUndefined();
+describe("the matches' routes", () => {
+  // 138 names hold a "1"; 100 hold "city"
+  const asked = (value: string) => ({
+    ...body,
+    search: { value, regex: false },
+  });
+
+  it("answer the ids of all matches up to their own maximum, and above it none, with both counts", () => {
+    const none = { nodes: null, matched: 138, total: 300, too_many: true };
+    expect(answerLinkedMatches(asked("1"))).toMatchObject(none);
+    const all = answerAllLinkedMatches(asked("1")) as { nodes: string[] };
+    expect(all).toMatchObject({ matched: 138, too_many: false });
+    expect(all.nodes).toHaveLength(138);
+    const cities = answerLinkedMatches(asked("city")) as { nodes: string[] };
+    expect(cities.nodes).toHaveLength(100);
+    expect(answerAllLinkedMatches(body)).toMatchObject({ nodes: null });
+  });
+
+  it("refuse what is no object", () => {
+    expect(answerLinkedMatches("")).toBeUndefined();
+  });
 });
