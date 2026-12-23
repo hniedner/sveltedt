@@ -67,7 +67,8 @@ installs the consumer apps' packages from the npm registry or a warm pnpm store.
   the spec files were retired carries its statement's id in a `// @spec("<id>")` comment above it: keep that comment
   when you change the test, because the id is the test's name in the accessibility statement and in the release
   review. A new test that proves a must names the requirement's id in its title (`"PRD-B6: ..."`).
-- `pnpm run size`: size-limit holds the probes' production builds to `.size-limit.json` (PRD-P3, PRD-P5).
+- `pnpm run size`: size-limit holds the probes' production builds to `.size-limit.json` (PRD-P3, PRD-P5). Before that it
+  fails when a figure in the README's Size table is more than 0.3 kB from what it built: write the measured one there.
 - `pnpm run consumer`: `scripts/pack.sh` builds and packs the package into `reports/pack/` (publint on the tarball,
   its file list held to `package-files.txt`, `./query`'s file imported in plain Node; after changing what the tarball
   holds, run `sh scripts/pack.sh <dir>` and commit `package-files.txt`). Then `scripts/consumer.sh` installs the

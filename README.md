@@ -54,6 +54,25 @@ no cell editing, no export, no row grouping and no multi-row headers. It is a fi
 stylesheet: a headless table library gives you the state logic and leaves the markup, the styling and the accessibility
 to you; choose one when you need to build those yourself.
 
+## Size
+
+What each import adds to a page's download, gzipped, in a production build with Vite. Svelte's runtime has a row of its
+own and is in no other: the table and the pager in a page with nothing else of Svelte download the first and the last
+row together.
+
+| Import                                                     | Size    |
+| ---------------------------------------------------------- | ------- |
+| `DataTable` and `Pagination`                               | 23.1 kB |
+| `@coding_doc/sveltedt/connection`, beside them             | 3.3 kB  |
+| `@coding_doc/sveltedt/local`, beside them                  | 5.2 kB  |
+| `@coding_doc/sveltedt/query`, alone                        | 4.2 kB  |
+| `@coding_doc/sveltedt/styles.css`, minified                | 3.2 kB  |
+| Svelte's runtime, as far as the table and the pager use it | 14.9 kB |
+
+An entry point you do not import costs nothing. A Svelte application ships Svelte's runtime once, whatever it imports, so
+part of the last row is in your page already. The package has one dependency beside Svelte, `esm-env`, counted above. The table always brings its search, filter dialogs, column chooser, selection and detail rows, used or
+not. CI measures these sizes for each change and fails when one is more than 0.3 kB from this table.
+
 ## Servers
 
 The connection helper sends the request of DataTables server-side processing (the fields of 2.x and 3.x, without the `fixed` lists
