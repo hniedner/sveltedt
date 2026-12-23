@@ -280,6 +280,12 @@
   }
 }
 
+/* The row the application draws as pointed at (`pointedRow`): the hover's surface, whatever the device and `hover` */
+/* @spec("THEME-63") */
+:where(.sdt-table > tbody) > tr:where(.sdt-pointed) {
+  background-color: var(--sdt-hover, color-mix(in srgb, CanvasText 8%, Canvas));
+}
+
 /* A selected row's surface and text (THEME-41), after the hover rule, which it ties with, so it wins on the row under
    the pointer. No-token: a mix of CanvasText into Canvas, as the stripe and the hover (forced colours give the rows
    Canvas by the rule below); not Highlight, which is translucent in Chromium and WebKit and in Firefox's dark scheme
@@ -332,7 +338,7 @@
 }
 
 /* @spec("THEME-41") */
-:where(.sdt-table > tbody > tr.sdt-selected) > :is(td, th) {
+:where(.sdt-table > tbody > tr:is(.sdt-selected, .sdt-pointed)) > :is(td, th) {
   background-color: inherit;
 }
 

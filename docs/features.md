@@ -317,6 +317,13 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   Chromium, Firefox and WebKit); `false` turns one off, and a value that is not a boolean gets the alert
   ([styling guide](styling.md)); an open detail row is not counted, so the rows after it keep their stripes. Limit: a
   row class's background replaces both on its row;
+- a row pointed at, shared with a second view of the same records (a map, a chart, a graph): `onpointrow(rowId)` is
+  called once for each change of the row under a mouse or a pen, else of the row that holds visible keyboard focus, and
+  with `null` for none, also when rows move under a resting pointer or the row is no longer drawn; `pointedRow` draws
+  the row with that id with the hover surface, whatever `hover` says and the device can do, and scrolls to nothing
+  (proved in Chromium, Firefox and WebKit). Limits: a touch is no pointer (only the focus a tap gives a text field in
+  a cell counts); content of a cell that stops the propagation of pointer or focus events hides them; when a focused
+  control is removed from a row that stays, Firefox and WebKit report it only at the next pointer or focus event;
 - cell borders, off by default: `cellBorders` draws a border between the columns in the divider's token, so that with
   the row dividers and the header's rule each side two cells share has one (proved in Chromium, Firefox and WebKit);
   a value that is not a boolean gets the alert;

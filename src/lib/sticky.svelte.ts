@@ -109,18 +109,16 @@ export class StickyHeader {
   }
 }
 
-// What the sticky columns and the focus scroll read of their table: its header row, table and region elements, the
-// count of leading cells that stick, the header's `flow`, `stuck` and `top`, and two reads whose changes place the
+// What the sticky columns and the focus scroll read of their table: its sticky header, its table and region elements,
+// the count of leading cells that stick, `flow` as the header reads it, and two reads whose changes place the
 // offsets again: `cells` (the shown columns and the box and details columns, which pick the cells measured) and
 // `drawn` (those and the drawn rows and the footer, which hold the cells placed)
 export interface StickyCellsHost {
-  readonly headRow: () => HTMLTableRowElement | null;
+  readonly header: StickyHeader;
   readonly table: () => HTMLTableElement | null;
   readonly region: () => HTMLDivElement | null;
   readonly stickyCount: () => number;
   readonly flow: () => boolean;
-  readonly stuck: () => boolean;
-  readonly top: () => number;
   readonly cells: () => void;
   readonly drawn: () => void;
 }
@@ -142,7 +140,7 @@ export class StickyCells {
     // resize, a wider content, a viewport change). The cells it watches follow the shown columns and the box and
     // details columns. Without a ResizeObserver (an adopter's jsdom test, a server render) no cell gets an offset
     $effect(() => {
-      const row = host.headRow();
+      const row = host.header.headRow;
       const count = host.stickyCount();
       if (!row || count === 0 || typeof ResizeObserver === "undefined") return;
       // Read after the check: with a fault the columns may be no list. The box and details columns are read too, as
@@ -216,8 +214,8 @@ export class StickyCells {
           table,
           region,
           flow: host.flow(),
-          stuck: host.stuck(),
-          top: host.top(),
+          stuck: host.header.stuck,
+          top: host.header.top,
         });
     });
   };

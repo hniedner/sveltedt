@@ -1,58 +1,56 @@
 import { DEV } from "esm-env";
 import type { PagerFault } from "./pager.ts";
 
-// The codes checked after RND-05's column rows: RND-05's own row and answer faults (the status, the rows, the page
-// position, the row ids), which a server answer most plausibly causes, then those of SORT-15, FILT-32, COL-25, SEL-10,
-// CHILD-09, THEME-31, FTR-06, THEME-38, THEME-61 and STK-11. When one of these is the fault, the columns have passed
-// RND-05's checks (id, label, content); the rows, their own sort, filter, class, alignment or footer settings, the
-// column state, the selection, the child rows, the density, a variant or the sticky offset may be the fault. So the
-// controls that read the columns (FILT-30) can still show. A new code of these groups goes in this array.
-export const KEEPS_RESET = [
-  "statusUnknown",
-  "rowsNotList",
-  "pageInfoInvalid",
-  "rowIdEmpty",
-  "rowIdDuplicate",
-  "rowIdUnreadable",
-  "sortableInvalid",
-  "sortHandlerMissing",
-  "sortInvalid",
-  "sortColumnUnknown",
-  "sortColumnNotSortable",
-  "sortDirectionNotAllowed",
-  "sortColumnDuplicate",
-  "filterInvalid",
-  "filterHandlerMissing",
-  "filterStateInvalid",
-  "searchInvalid",
-  "searchOptionsInvalid",
-  "searchSettingsInvalid",
-  "searchSettingsHandlerMissing",
-  "searchDelayInvalid",
-  "maxLengthInvalid",
-  "columnStateInvalid",
-  "selectionInvalid",
-  "detailInvalid",
-  "classInvalid",
-  "alignInvalid",
-  "footerInvalid",
-  "densityInvalid",
-  "variantInvalid",
-  "stickyTopInvalid",
+// The codes of RND-05's rows for the names and the columns. With one of them the columns may not be readable, so the
+// controls that read them (FILT-30) cannot show. With every other code the columns have passed RND-05's checks (id,
+// label, content), and only something checked after them is the fault: the status, the rows, a setting of a column or
+// the table, the applied sort, filters or search. The short list of the two, as it is in every bundle
+export const HIDES_RESET = [
+  "captionEmpty",
+  "regionLabelEmpty",
+  "noColumns",
+  "columnIdEmpty",
+  "columnIdDuplicate",
+  "columnLabelEmpty",
+  "columnLabelDuplicate",
+  "columnContentMissing",
 ] as const;
 
 // The code of each fault of the table: RND-05's table, then SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
 // THEME-31's, FTR-06's, THEME-61's and STK-11's
 export type TableFault =
-  | "captionEmpty"
-  | "regionLabelEmpty"
-  | "noColumns"
-  | "columnIdEmpty"
-  | "columnIdDuplicate"
-  | "columnLabelEmpty"
-  | "columnLabelDuplicate"
-  | "columnContentMissing"
-  | (typeof KEEPS_RESET)[number];
+  | (typeof HIDES_RESET)[number]
+  | "statusUnknown"
+  | "rowsNotList"
+  | "pageInfoInvalid"
+  | "rowIdEmpty"
+  | "rowIdDuplicate"
+  | "rowIdUnreadable"
+  | "sortableInvalid"
+  | "sortHandlerMissing"
+  | "sortInvalid"
+  | "sortColumnUnknown"
+  | "sortColumnNotSortable"
+  | "sortDirectionNotAllowed"
+  | "sortColumnDuplicate"
+  | "filterInvalid"
+  | "filterHandlerMissing"
+  | "filterStateInvalid"
+  | "searchInvalid"
+  | "searchOptionsInvalid"
+  | "searchSettingsInvalid"
+  | "searchSettingsHandlerMissing"
+  | "searchDelayInvalid"
+  | "maxLengthInvalid"
+  | "columnStateInvalid"
+  | "selectionInvalid"
+  | "detailInvalid"
+  | "classInvalid"
+  | "alignInvalid"
+  | "footerInvalid"
+  | "densityInvalid"
+  | "variantInvalid"
+  | "stickyTopInvalid";
 
 // STK-10's warning, naming the ancestor whose overflow keeps the sticky header from sticking. For the developer, as the
 // fault texts: behind DEV, so a production bundle holds no part of it (CON-14 proves it on the consumer's build)

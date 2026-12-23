@@ -35,6 +35,11 @@ export class DrawnRows<Row> {
         : drawnOf(rows, this.#keyOf, progress.shown, FIRST);
   });
 
+  // The keys of the rows drawn so far
+  get keys(): ReadonlySet<string> {
+    return this.#progress.shown;
+  }
+
   constructor(
     rows: () => readonly Row[],
     keyOf: (row: Row) => string,

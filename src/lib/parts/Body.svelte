@@ -1,6 +1,7 @@
 <script lang="ts" generics="Row">
   import { rowKey } from "../checks.js";
   import type { detailRows } from "../detail-rows.js";
+  import type { PointedRow } from "../pointed-row.svelte.js";
   import type { PressShift } from "../press-shift.js";
   import type { RowBoxes } from "../row-boxes.svelte.js";
   import { sortedRank } from "../sort.js";
@@ -40,6 +41,9 @@
     sticks: boolean;
     boxes: RowBoxes<Row>;
     shift: PressShift;
+    // The row the user points at, and the key of the row the application draws as pointed at, null for none
+    pointed: PointedRow;
+    pointedKey: string | null;
     // The table's side of a press on a row's details button
     onopen: (rowId: string | number) => void;
   };
@@ -63,6 +67,8 @@
     sticks,
     boxes,
     shift,
+    pointed,
+    pointedKey,
     onopen,
   }: Props = $props();
   // The name of a row's details button; the fallback cannot be reached: the button shows only with
@@ -79,7 +85,7 @@
   const detailId = (index: number): string => `${uid}-detail-${index}`;
 </script>
 
-<tbody>
+<tbody onpointerout={pointed.leave} onfocusout={pointed.leave}>
   <!-- STATE-20: stopped shows one spanning cell and no rows; loading and failed leave the body empty and
      show their message outside the table (STATE-01, STATE-02, STATE-06, STATE-07) -->
   {#if status === "stopped"}
@@ -94,7 +100,10 @@
          page is being added in parts (ROWS-02) -->
     {#each shown.rows as row, index (rowKey(shown.getRowId({ row })))}
       {@const rowId = shown.getRowId({ row })}
-      {@const isOpen = open.has(rowKey(rowId))}
+      {@const key = rowKey(rowId)}
+      {@const point = (event: PointerEvent | FocusEvent) =>
+        pointed.move(event, rowId)}
+      {@const isOpen = open.has(key)}
       {@const selected = selection?.isSelected({ row }) ?? false}
       {@const selectable = boxes.canSelect(row)}
       <!-- Its own const, so a press on the row's box, which changes `selected`, does not call it again (THEME-28) -->
@@ -104,8 +113,11 @@
           "sdt-row",
           // Stryker disable next-line StringLiteral: held by THEME-41 (order-column.spec.ts)
           selected && "sdt-selected",
+          pointedKey === key && "sdt-pointed",
           ownClass,
         ]}
+        onpointerover={point}
+        onfocusin={point}
       >
         {#if selection && shown.selection}<td
             class={[
@@ -212,10 +224,12 @@
       {#if shown.detail && isOpen}<tr
           id={detailId(index)}
           bind:this={
-            () => drawnDetails.get(rowKey(rowId)),
+            () => drawnDetails.get(key),
             (element: HTMLTableRowElement | null) =>
-              drawnDetails.keep(rowKey(rowId), element)
+              drawnDetails.keep(key, element)
           }
+          onpointerover={point}
+          onfocusin={point}
         >
           <td class="sdt-cell" colspan={span}>
             {@render shown.detail({ row })}
