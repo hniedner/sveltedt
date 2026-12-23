@@ -34,7 +34,7 @@ jobs:
             [{"name": "datatable", "mutate": "src/lib/DataTable.svelte"},
             {"name": "validate", "mutate": "src/lib/validate.ts,src/lib/validate-filters.ts,src/lib/filters.ts"},
             {"name": "messages-query",
-            "mutate": "src/lib/messages.ts,src/lib/local/*.ts,!src/lib/local/source.svelte.ts,src/lib/view.svelte.ts,src/lib/parts/HeaderCell.svelte"}]
+            "mutate": "src/lib/messages.ts,src/lib/local/options.ts,src/lib/local/query.ts,src/lib/local/read-query.ts,src/lib/local/refusals.ts,src/lib/local/row-tests.ts,src/lib/local/search.ts,src/lib/local/sort.ts,src/lib/local/values.ts,src/lib/view.svelte.ts,src/lib/parts/HeaderCell.svelte"}]
         run: |
           list="$(jq -c --arg base "${BASE}" \
             '. + [{name: "rest", mutate: ([$base] + [.[].mutate | split(",")[] | "!" + .] | join(","))}]' \
