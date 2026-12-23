@@ -16,8 +16,6 @@ interface FilterInput {
   onsearchsettings?: unknown;
   searchDelay?: unknown;
   maxLength?: unknown;
-  // The shown label of the option of FILT-53; it takes part in the duplicate-label check
-  emptyOption: string;
 }
 
 // The values a categorical filter accepts as selected: those of the options it offers, FILT-53's '' included. Read only
@@ -100,9 +98,13 @@ export const filterInvalid =
     hasFilter(column) && filterShapeFault(filterOf(column), emptyLabel);
 
 // The filter faults of FILT-32's table, the first row that applies; a filter given as null, or categorical with an
-// empty options list, is no filter, as left out (filterOf)
-export function filterFault(input: FilterInput): TableFault | null {
-  const { columns, filters, emptyOption } = input;
+// empty options list, is no filter, as left out (filterOf). `emptyOption` is the shown label of the option of FILT-53;
+// it takes part in the duplicate-label check
+export function filterFault(
+  input: FilterInput,
+  emptyOption: string,
+): TableFault | null {
+  const { columns, filters } = input;
   return firstFault<TableFault>([
     ["filterInvalid", () => columns.some(filterInvalid(emptyOption))],
     [

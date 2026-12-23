@@ -5,6 +5,7 @@ import { firstFault, isObject, isSortEntry, rowKey } from "./checks.js";
 import { isCount } from "./pager.js";
 import type {
   DataTableFilterState,
+  DataTableProps,
   DataTableQuery,
   DataTableSortEntry,
 } from "./types.ts";
@@ -83,6 +84,26 @@ export const queryKey = (query: HeldQuery): string =>
     query.offset,
     query.limit,
   ]);
+
+// The query a table's props show, as one text; a table not given its page has no offset and no limit.
+// `hold` reads a null as absent too, which its type does not say
+export const tableQueryKey = (
+  {
+    sort,
+    filters,
+    search,
+  }: Pick<DataTableProps<never>, "sort" | "filters" | "search">,
+  page: DataTableProps<never>["pageInfo"],
+): string =>
+  queryKey(
+    hold({
+      sort,
+      filters,
+      search,
+      offset: page?.offset,
+      limit: page?.limit ?? 0,
+    } as DataTableQuery),
+  );
 
 /** Whether two held queries are the same in value: the same request, the same page (CONN-49). */
 export const sameQuery = (a: HeldQuery, b: HeldQuery): boolean =>

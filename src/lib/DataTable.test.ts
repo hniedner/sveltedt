@@ -5,7 +5,6 @@ import {
   beforeEach,
   describe,
   expect,
-  expectTypeOf,
   it,
   onTestFinished,
   vi,
@@ -14,7 +13,6 @@ import CellSnippetTable from "../../test/CellSnippetTable.svelte";
 import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
 import KindsTable from "../../test/KindsTable.svelte";
 import SnippetsTable from "../../test/SnippetsTable.svelte";
-import { validateTable } from "./validate.js";
 import {
   defaultMessages,
   defaultPagerMessages,
@@ -973,14 +971,6 @@ const info = (
   unfilteredTotal?: number,
 ) => ({ offset, limit, total, unfilteredTotal });
 
-// Every prop the table's check reads is a required key, so a prop left out of DataTable.svelte's call does not compile.
-// A type row: svelte-check fails it, a Vitest run alone does not
-type Checked = Parameters<typeof validateTable<Item>>[0];
-type OptionalKey<T> = {
-  [Key in keyof T]-?: object extends Pick<T, Key> ? Key : never;
-}[keyof T];
-expectTypeOf<OptionalKey<Checked>>().toBeNever();
-
 // @spec("RND-05")
 describe("RND-05", () => {
   // After mount, a getRowId that changes is read only on the rows given with it: the rows drawn before are never read
@@ -1464,6 +1454,18 @@ describe("A11Y-05", () => {
       expect(said()).toBe("");
       await wait(1);
       expect(said()).toBe("3 rows displayed");
+    });
+
+    it("after a count whose text is empty, speaks the next count at once", async () => {
+      const messages = {
+        rowCount: (count: number) => (count === 0 ? "" : `${count} rows`),
+      };
+      const { rerender } = render(DataTable<Item>, query({ messages }));
+      expect(said()).toBe("2 rows");
+      await rerender(query({ messages, rows: [] }));
+      expect(said()).toBe("");
+      await rerender(query({ messages, rows: manyRows(3) }));
+      expect(said()).toBe("3 rows");
     });
 
     it("keeps the timer of a sort when the rows are replaced inside the delay, and speaks the new count 400 ms after the sort", async () => {

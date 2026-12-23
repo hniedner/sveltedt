@@ -1,4 +1,6 @@
-import { clearFocus, offsetsOf, placeSticky } from "./sticky.js";
+import { DEV } from "esm-env";
+import { stickyWarning } from "./faults.js";
+import { clearFocus, clipper, offsetsOf, placeSticky } from "./sticky.js";
 
 // The table's sticky header (STK-01, STK-04), one per table, built only while a component initialises (its effects
 // need that context). `flow` is whether the table asks for a sticky header with valid input, `stickyTop` the prop.
@@ -23,7 +25,11 @@ export class StickyHeader {
   // Stryker disable next-line ConditionalExpression: see above
   readonly stuck = $derived.by(() => this.#flow() && this.#fits);
 
-  constructor(flow: () => boolean, stickyTop: () => number | null | undefined) {
+  constructor(
+    flow: () => boolean,
+    stickyTop: () => number | null | undefined,
+    table: () => HTMLTableElement | null,
+  ) {
     this.#flow = flow;
     this.#stickyTop = stickyTop;
     $effect(() => {
@@ -86,6 +92,19 @@ export class StickyHeader {
       head.style.setProperty("top", `${String(this.top)}px`);
       // Stryker disable next-line ArrowFunction,StringLiteral: see above
       return () => head.style.removeProperty("top");
+    });
+    // In development, a warning names the ancestor that keeps the sticky header from sticking (STK-10): checked when the
+    // table mounts with `stickyHeader`, when it turns on, and when a fault clears (the check needs the drawn table);
+    // never by an observer (PRD-B19)
+    $effect(() => {
+      // Made false, a production build warns an empty text: STK-10's production row (consumer.spec.ts), not run by
+      // Stryker; made true, it never warns: STK-10's rows in sticky.test.ts
+      // Stryker disable next-line ConditionalExpression: see above
+      if (!DEV) return;
+      const element = table();
+      if (!flow() || !element) return;
+      const name = clipper(element);
+      if (name) console.warn(stickyWarning(name));
     });
   }
 }
