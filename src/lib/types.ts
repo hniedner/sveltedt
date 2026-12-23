@@ -423,15 +423,15 @@ export interface DataTableProps<Row> {
   status?: DataTableStatus;
   /**
    * A newer answer is on its way while the rows shown stay; default false. Set it while an answer is on its way, or the
-   * table announces the rows it still shows: the live count speaks 400 ms after a change of the query (A11Y-05).
+   * table announces the rows it still shows: the live count speaks 400 ms after a change of the query.
    */
   busy?: boolean;
   /**
    * Where the rows shown stand among all rows: the four numbers the pager is given. The live count then speaks the
-   * pager's line in place of the row count, also after a change of the page or the page size (A11Y-53); a new total
+   * pager's line in place of the row count, also after a change of the page or the page size; a new total
    * with no change of the query empties it until the next one, so a total that changes by itself is not spoken (set
    * `busy` while an answer is on its way, or its new total is held unspoken too). Null or
-   * undefined: not given. Not of its type: the fault `pageInfoInvalid` (RND-05). Other keys are not read, so the
+   * undefined: not given. Not of its type: the fault `pageInfoInvalid`. Other keys are not read, so the
    * pager's own props object may be passed.
    */
   pageInfo?: DataTablePageInfo | null | undefined;
@@ -583,8 +583,8 @@ export interface DataTableProps<Row> {
    */
   orderColumn?: boolean | null;
   /**
-   * The header row sticks below the top of the viewport while the document scrolls its rows under it (PRD section 5.1,
-   * design D): the region then scrolls nothing itself, so a wide table scrolls the page sideways. It sticks only while
+   * The header row sticks below the top of the viewport while the document scrolls its rows under it:
+   * the region then scrolls nothing itself, so a wide table scrolls the page sideways. It sticks only while
    * `stickyTop` plus its height is at most 30 % of the viewport's height. No ancestor of the table may set `overflow`
    * other than `visible` or `clip`; in a development build a console warning names the nearest one that does. A table
    * wider than its container then overflows it and paints over what lies beside it, so give it a container that can

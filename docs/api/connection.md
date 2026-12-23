@@ -89,7 +89,7 @@ The held search settings; `undefined` while the helper holds none.
 The current query, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and
 `limit` are the pager's, and are given before the first answer too). The same object while the query is
 unchanged. Read it from the returned object, never destructured: it is a getter. The helper holds copies of the
-sort and filters it is given, so a list or object changed later in place reaches nothing (CONN-57).
+sort and filters it is given, so a list or object changed later in place reaches nothing.
 
 ###### Returns
 
