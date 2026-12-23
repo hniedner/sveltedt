@@ -603,7 +603,10 @@ The data table. Its props are {@link DataTableProps}.
     () => ({
       rows: drawn.current,
       getRowId,
-      // Invalid columns may be no list, and are not drawn
+      // Invalid columns may be no list, and are not drawn: the alert stands in their place, and the flush that ends the
+      // fault puts the valid ones here before a paint. So what the empty list holds is equivalent; planted, it passes
+      // the unit suite in both compiles
+      // Stryker disable next-line ArrayDeclaration: equivalent, see above
       columns: fault === null ? shownColumns : [],
       detail,
       selection,

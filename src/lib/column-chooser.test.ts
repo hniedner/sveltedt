@@ -636,6 +636,27 @@ describe("COL-12, move announcements in the simulated DOM", () => {
     expect(seen.added()).toBe(0);
   });
 
+  it("a move to the last place, answered with fewer columns, announces nothing", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const seen = watchAdditions(table.container, "moved to position");
+    (await lineButton(table, "Move to end Name")).click();
+    await tick();
+    expect(
+      table.oncolumnstate,
+      "could not check: the press did not emit the move once",
+    ).toHaveBeenCalledOnce();
+    await table.rerender({
+      columns: columns.slice(0, 2),
+      columnState: { hidden: [], order: ["code", "name"] },
+    });
+    expect(
+      within(table.container).getAllByRole("columnheader"),
+      "could not check: the table does not show two columns",
+    ).toHaveLength(2);
+    expect(seen.added()).toBe(0);
+  });
+
   // The words of the second move equal the first's, so only a new element puts them in the region again
   it("the same move made again, after the application put the order back, is added again", async () => {
     const table = mount();
@@ -992,6 +1013,24 @@ describe("resize announcements in the simulated DOM", () => {
       expect(seen.added()).toBe(1);
     },
   );
+
+  it("a press for a column that is not the first names that column", async () => {
+    const table = await opened(200);
+    const seen = watchAdditions(table.container, "Code width 130 pixels");
+    (await sizeButton(table, "Wider Code")).click();
+    await tick();
+    const [[next]] = table.oncolumnstate.mock.calls;
+    await table.rerender({ columnState: next });
+    expect(seen.added()).toBe(1);
+  });
+
+  it("an answer without widths, which ends the resizing: nothing", async () => {
+    const table = await opened(200);
+    const seen = watchAdditions(table.container, ANY);
+    await press(table, "Wider Name", 210);
+    await table.rerender({ columnState: { hidden: [] } });
+    expect(seen.added()).toBe(0);
+  });
 
   it.each<[string, number]>([
     ["the width it had", 200],
