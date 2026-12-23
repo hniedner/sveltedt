@@ -16,9 +16,8 @@ import type {
   PaginationQueryProps,
 } from "../src/lib/types.ts";
 
-// No marker: the public types' own properties, which no statement of the spec states by number. Vitest's typecheck
-// mode compiles this file under tsconfig.types.json, which sets `exactOptionalPropertyTypes`, the strictest preset an
-// adopter may use (#1089); the main program does not set it
+// The public types' own properties. Vitest's typecheck mode compiles this file under tsconfig.types.json, which sets
+// `exactOptionalPropertyTypes`, the strictest preset an adopter may use (#1089); the main program does not set it
 interface Item {
   id: string;
 }

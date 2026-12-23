@@ -2488,7 +2488,7 @@ describe("RND-06", () => {
       ),
     ),
   )(
-    "a call of $key that returns $given: takes the English default $name",
+    "a call of $key that returns '$given' takes the English default for a name alone (a name: $name)",
     ({ key, given, name, words, args }) => {
       const merged = mergeMessages<object>(words, { [key]: () => given });
       expect(call(merged, key, args)).toBe(
