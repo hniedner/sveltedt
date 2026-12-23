@@ -4,6 +4,68 @@
 the application holds, with no Svelte: the same function runs in the browser, on a Node server and in tests. Its
 reactive wrapper for `DataTable` and `Pagination` is `@coding_doc/sveltedt/local`.
 
+## Variables
+
+### isQueryRefusal
+
+> `const` **isQueryRefusal**: (`error`) => `error is QueryRefusal`
+
+Whether `error` is a `QueryRefusal`: an object with a text `message` whose `name` is `"QueryRefusal"`, not checked to
+be an `Error`, so it also recognises the refusals of `@coding_doc/sveltedt/connection` and of another copy of the
+package. Answer it with HTTP 400, and let every other error reach the log as a fault; wrap only the query call, so no
+other code's error is taken for one. An error passed from a worker is not recognised: `structuredClone` keeps only
+the platform's own error names.
+
+#### Parameters
+
+##### error
+
+`unknown`
+
+#### Returns
+
+`error is QueryRefusal`
+
+## Functions
+
+### createLocalQuery()
+
+> **createLocalQuery**\<`Row`\>(`options`): (`query`) => [`LocalPage`](#localpage)\<`Row`\>
+
+Creates the query function of the local data source over the given rows. It answers a query with one page,
+the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a sort or
+filter on a column id the map lacks, throws an `Error` that names it (a [QueryRefusal](#queryrefusal) when the query is at
+fault): an id of more than 64 characters by its length alone, any other with its control, format and separator
+characters escaped (`\u2028`). The message is plain text, to escape as any text where a page shows it.
+
+Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
+into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a
+request caps `limit`, the length of the search and filter texts and the number of selected values first, as it
+would for a database (the table's field holds at most 255 characters). A sort that names a column twice throws, and
+so does a word or selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome),
+with a message that holds none of its text.
+
+Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
+the order of the last sort and the positions of the rows that passed the last filters and search. A column's
+values for the order (`sortValue` or `value`) are read once; a page change reads no row's value; a change of the
+filters or the search reads the search texts again (`filterValue` or `value`), built per query and kept nowhere.
+
+#### Type Parameters
+
+##### Row
+
+`Row`
+
+#### Parameters
+
+##### options
+
+[`LocalQueryOptions`](#localqueryoptions)\<`Row`\>
+
+#### Returns
+
+(`query`) => [`LocalPage`](#localpage)\<`Row`\>
+
 ## Interfaces
 
 ### LocalColumn
@@ -281,65 +343,3 @@ The column map: an entry for each column id, read by `createLocalQuery` and `cre
 ##### Row
 
 `Row`
-
-## Variables
-
-### isQueryRefusal
-
-> `const` **isQueryRefusal**: (`error`) => `error is QueryRefusal`
-
-Whether `error` is a `QueryRefusal`: an object with a text `message` whose `name` is `"QueryRefusal"`, not checked to
-be an `Error`, so it also recognises the refusals of `@coding_doc/sveltedt/connection` and of another copy of the
-package. Answer it with HTTP 400, and let every other error reach the log as a fault; wrap only the query call, so no
-other code's error is taken for one. An error passed from a worker is not recognised: `structuredClone` keeps only
-the platform's own error names.
-
-#### Parameters
-
-##### error
-
-`unknown`
-
-#### Returns
-
-`error is QueryRefusal`
-
-## Functions
-
-### createLocalQuery()
-
-> **createLocalQuery**\<`Row`\>(`options`): (`query`) => [`LocalPage`](#localpage)\<`Row`\>
-
-Creates the query function of the local data source over the given rows. It answers a query with one page,
-the count of rows that pass its filters and search, and the count of all rows. A bad option or query, or a sort or
-filter on a column id the map lacks, throws an `Error` that names it (a [QueryRefusal](#queryrefusal) when the query is at
-fault): an id of more than 64 characters by its length alone, any other with its control, format and separator
-characters escaped (`\u2028`). The message is plain text, to escape as any text where a page shows it.
-
-Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
-into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a
-request caps `limit`, the length of the search and filter texts and the number of selected values first, as it
-would for a database (the table's field holds at most 255 characters). A sort that names a column twice throws, and
-so does a word or selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome),
-with a message that holds none of its text.
-
-Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
-the order of the last sort and the positions of the rows that passed the last filters and search. A column's
-values for the order (`sortValue` or `value`) are read once; a page change reads no row's value; a change of the
-filters or the search reads the search texts again (`filterValue` or `value`), built per query and kept nowhere.
-
-#### Type Parameters
-
-##### Row
-
-`Row`
-
-#### Parameters
-
-##### options
-
-[`LocalQueryOptions`](#localqueryoptions)\<`Row`\>
-
-#### Returns
-
-(`query`) => [`LocalPage`](#localpage)\<`Row`\>

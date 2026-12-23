@@ -68,7 +68,7 @@ mutant is killed by a test, or named equivalent with its reason, before the rele
   survivor. A real infinite loop still ends as a timeout.
 - By hand, before every release (owner, 2026-12-21): `gh workflow run mutation.yml --ref main` on `main`'s head
   before the release pull request opens, and again if library code merges after that run. It gates no pull request,
-  but a release waits for it (CONTRIBUTING.md, "How a release is made"). Each shard uploads its HTML and JSON
+  but a release waits for it ([how a release is made](releasing.md)). Each shard uploads its HTML and JSON
   report (`mutation-report-<shard>`); the person who started the run reads the survived and uncovered mutants there.
   Each is killed by a test in a pull request merged before the release, or named equivalent with its reason in the
   release pull request, which also names the run.

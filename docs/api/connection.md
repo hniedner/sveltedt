@@ -3,6 +3,108 @@
 `@coding_doc/sveltedt/connection`: the connection helper, which connects `DataTable` and `Pagination` to a server that
 speaks the DataTables server-side protocol.
 
+## Functions
+
+### createConnection()
+
+> **createConnection**\<`Row`\>(`options`): [`Connection`](#connection)\<`Row`\>
+
+Connects `DataTable` and `Pagination` to a server that speaks the DataTables server-side protocol.
+
+Call it in a component's script: it registers an `onMount`, which must run while that component initialises, and
+Svelte does not run it on the server. With `answer` given it shows that page from creation, on the server too, and
+sends nothing on mount; without it, it sends one request on mount. While mounted it sends one more for each
+`pager.onpage`, `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
+`table.onretry`, `reload()` and write to `query` that changes it (none when a sort or a filter is refused; before
+mount an intent only sets the query, which the mount sends), and maps each answer; a later request,
+`table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each request,
+except the query, `answer` and `searchOptions`: these are read once, at creation, and the query is then held by the
+helper, which `query` reads and writes.
+
+`reload()` and the intents can be called from an `$effect`: the effect follows what the application reads in it, never
+the helper's own state, so an answer or a failure does not run it again. `send` and `onerror` run untracked there too.
+Reading `pager`, `query` or a `table` value in the effect does make it depend on them; read them inside `untrack`.
+
+Read `pager` from the returned object, never destructured from it: it is a getter, so a copy would hold the value it
+had when it was copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`,
+`table.status`, `table.busy`, `table.sort`, `table.filters`, `table.search` and `table.pageInfo` from it, not
+destructured; and so `query`, a getter and a setter.
+
+#### Type Parameters
+
+##### Row
+
+`Row` = `unknown`
+
+#### Parameters
+
+##### options
+
+[`ConnectionOptions`](#connectionoptions)
+
+#### Returns
+
+[`Connection`](#connection)\<`Row`\>
+
+***
+
+### createConnectionRequest()
+
+> **createConnectionRequest**\<`Options`\>(`options`, `query`): [`ConnectionRequestFor`](#connectionrequestfor)\<`Options`\>
+
+The request `createConnection` sends on mount for `query`, with the given `columns` and `form`, as draw 1: the
+request a server sends its DataTables backend for the first page it passes to `createConnection` as `answer`. It
+reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
+bracketed (default) or dotted form, the plain object for `form: "json"` ([ConnectionRequestFor](#connectionrequestfor)). It does not
+read `query.searchSettings`: add a search setting to the request yourself, as your `send` does.
+
+Throws a `QueryRefusal`, the error `onerror` would receive, when a field of `query` breaks its type (as a written
+query is refused) or a sort entry or a filter names a column id that no map entry serves. Exported from
+`./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not built by a Svelte-aware
+bundler cannot import it.
+
+#### Type Parameters
+
+##### Options
+
+`Options` *extends* [`ConnectionRequestOptions`](#connectionrequestoptions)
+
+#### Parameters
+
+##### options
+
+`Options`
+
+##### query
+
+[`DataTableQuery`](sveltedt.md#datatablequery) & [`ConnectionSearchSettings`](#connectionsearchsettings)
+
+#### Returns
+
+[`ConnectionRequestFor`](#connectionrequestfor)\<`Options`\>
+
+***
+
+### isQueryRefusal()
+
+> **isQueryRefusal**(`error`): `error is QueryRefusal`
+
+Whether `error` is a `QueryRefusal`: an object with a text `message` whose `name` is `"QueryRefusal"`, not checked to
+be an `Error`, so it also recognises the refusals of `@coding_doc/sveltedt/query` and of another copy of the package.
+Answer it with HTTP 400, and let every other error reach the log as a fault; wrap only the request's creation, so no
+other code's error is taken for one. An error passed from a worker is not recognised: `structuredClone` keeps only
+the platform's own error names.
+
+#### Parameters
+
+##### error
+
+`unknown`
+
+#### Returns
+
+`error is QueryRefusal`
+
 ## Interfaces
 
 ### Connection
@@ -15,6 +117,64 @@ the application's claim about the rows of its answers, which the helper passes o
 ##### Row
 
 `Row`
+
+#### Accessors
+
+##### query
+
+###### Get Signature
+
+> **get** **query**(): [`ConnectionHeldQuery`](#connectionheldquery)
+
+The current query, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and
+`limit` are the pager's, and are given before the first answer too). The same object while the query is
+unchanged. Read it from the returned object, never destructured: it is a getter. The helper holds copies of the
+sort and filters it is given, so a list or object changed later in place reaches nothing.
+
+###### Returns
+
+[`ConnectionHeldQuery`](#connectionheldquery)
+
+###### Set Signature
+
+> **set** **query**(`query`): `void`
+
+Writes a whole query: a field left out takes its default, not its current value, so change one field with
+`connection.query = { ...connection.query, offset: 20 }`. Reading `query` afterwards gives the query held, with its
+defaults filled. A query equal in value to the current one does nothing (`reload()` sends it again). A query whose
+fields break its type (plain JavaScript, or text parsed from the address) is refused, naming the field: `onerror`
+once, nothing changes, nothing is sent; so is a sort or filter on a column id no map entry serves, as
+`table.onsort` refuses it. Otherwise the query becomes the one written and one request is sent for it, aborting a
+running one; the offset is taken as given. "Reset table" still restores the sort of `options.query`, or none if
+that sort breaks its type.
+
+A query read from the page's address is text anyone can put in a link: build it field by field from what you
+parsed (sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds
+and options each column's filter has; a limit from your page sizes), never pass parsed JSON through. A query the
+table cannot show makes it show its invalid-input alert, and your backend checks every request in any case.
+
+Before mount (in the component's script, or during a server render) a write only sets the query: the mount sends
+it, or reports its refusal then, so a server render never calls `onerror`. A different query written then drops a
+given `answer`, which no longer answers it: the table starts loading and the mount sends the query (an `answer`
+that could not be read is still reported at mount). An intent then is a write of the query it gives, and `reload()`
+and `table.onretry` send nothing. After unmount a write only sets the query, with no column id checked, and one
+that breaks its type changes nothing; `reload()`, `table.onretry` and every intent send nothing and call no
+`onerror`. A query known only in the browser (saved in `localStorage`) is written in an `$effect`, so the server's
+HTML and the hydrated page agree, and that write, after the mount's own request, aborts it and sends the query
+written. A write never makes an `$effect` depend on the helper's state; read `query` inside `untrack` when the
+effect spreads it, or the effect runs again on each change the user makes.
+
+###### Parameters
+
+###### query
+
+[`DataTableQuery`](sveltedt.md#datatablequery) & [`ConnectionSearchSettings`](#connectionsearchsettings)
+
+The whole query to hold; a field left out takes its default.
+
+###### Returns
+
+`void`
 
 #### Properties
 
@@ -77,64 +237,6 @@ The declared search options; `undefined` without `searchOptions` or when they we
 > `readonly` **searchSettings**: `Readonly`\<`Record`\<`string`, `string`\>\> \| `undefined`
 
 The held search settings; `undefined` while the helper holds none.
-
-#### Accessors
-
-##### query
-
-###### Get Signature
-
-> **get** **query**(): [`ConnectionHeldQuery`](#connectionheldquery)
-
-The current query, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and
-`limit` are the pager's, and are given before the first answer too). The same object while the query is
-unchanged. Read it from the returned object, never destructured: it is a getter. The helper holds copies of the
-sort and filters it is given, so a list or object changed later in place reaches nothing.
-
-###### Returns
-
-[`ConnectionHeldQuery`](#connectionheldquery)
-
-###### Set Signature
-
-> **set** **query**(`query`): `void`
-
-Writes a whole query: a field left out takes its default, not its current value, so change one field with
-`connection.query = { ...connection.query, offset: 20 }`. Reading `query` afterwards gives the query held, with its
-defaults filled. A query equal in value to the current one does nothing (`reload()` sends it again). A query whose
-fields break its type (plain JavaScript, or text parsed from the address) is refused, naming the field: `onerror`
-once, nothing changes, nothing is sent; so is a sort or filter on a column id no map entry serves, as
-`table.onsort` refuses it. Otherwise the query becomes the one written and one request is sent for it, aborting a
-running one; the offset is taken as given. "Reset table" still restores the sort of `options.query`, or none if
-that sort breaks its type.
-
-A query read from the page's address is text anyone can put in a link: build it field by field from what you
-parsed (sort ids of the table's sortable columns, each once, with their allowed directions; filters of the kinds
-and options each column's filter has; a limit from your page sizes), never pass parsed JSON through. A query the
-table cannot show makes it show its invalid-input alert, and your backend checks every request in any case.
-
-Before mount (in the component's script, or during a server render) a write only sets the query: the mount sends
-it, or reports its refusal then, so a server render never calls `onerror`. A different query written then drops a
-given `answer`, which no longer answers it: the table starts loading and the mount sends the query (an `answer`
-that could not be read is still reported at mount). An intent then is a write of the query it gives, and `reload()`
-and `table.onretry` send nothing. After unmount a write only sets the query, with no column id checked, and one
-that breaks its type changes nothing; `reload()`, `table.onretry` and every intent send nothing and call no
-`onerror`. A query known only in the browser (saved in `localStorage`) is written in an `$effect`, so the server's
-HTML and the hydrated page agree, and that write, after the mount's own request, aborts it and sends the query
-written. A write never makes an `$effect` depend on the helper's state; read `query` inside `untrack` when the
-effect spreads it, or the effect runs again on each change the user makes.
-
-###### Parameters
-
-###### query
-
-[`DataTableQuery`](sveltedt.md#datatablequery) & [`ConnectionSearchSettings`](#connectionsearchsettings)
-
-The whole query to hold; a field left out takes its default.
-
-###### Returns
-
-`void`
 
 ***
 
@@ -673,105 +775,3 @@ do not allow, such as `"jsn"`, is a compile error; a `form` widened to `string` 
 ##### Options
 
 `Options` *extends* [`ConnectionRequestOptions`](#connectionrequestoptions)
-
-## Functions
-
-### createConnection()
-
-> **createConnection**\<`Row`\>(`options`): [`Connection`](#connection)\<`Row`\>
-
-Connects `DataTable` and `Pagination` to a server that speaks the DataTables server-side protocol.
-
-Call it in a component's script: it registers an `onMount`, which must run while that component initialises, and
-Svelte does not run it on the server. With `answer` given it shows that page from creation, on the server too, and
-sends nothing on mount; without it, it sends one request on mount. While mounted it sends one more for each
-`pager.onpage`, `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
-`table.onretry`, `reload()` and write to `query` that changes it (none when a sort or a filter is refused; before
-mount an intent only sets the query, which the mount sends), and maps each answer; a later request,
-`table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each request,
-except the query, `answer` and `searchOptions`: these are read once, at creation, and the query is then held by the
-helper, which `query` reads and writes.
-
-`reload()` and the intents can be called from an `$effect`: the effect follows what the application reads in it, never
-the helper's own state, so an answer or a failure does not run it again. `send` and `onerror` run untracked there too.
-Reading `pager`, `query` or a `table` value in the effect does make it depend on them; read them inside `untrack`.
-
-Read `pager` from the returned object, never destructured from it: it is a getter, so a copy would hold the value it
-had when it was copied. `table` is a plain object, so `const { table } = connection` is fine; read `table.rows`,
-`table.status`, `table.busy`, `table.sort`, `table.filters`, `table.search` and `table.pageInfo` from it, not
-destructured; and so `query`, a getter and a setter.
-
-#### Type Parameters
-
-##### Row
-
-`Row` = `unknown`
-
-#### Parameters
-
-##### options
-
-[`ConnectionOptions`](#connectionoptions)
-
-#### Returns
-
-[`Connection`](#connection)\<`Row`\>
-
-***
-
-### createConnectionRequest()
-
-> **createConnectionRequest**\<`Options`\>(`options`, `query`): [`ConnectionRequestFor`](#connectionrequestfor)\<`Options`\>
-
-The request `createConnection` sends on mount for `query`, with the given `columns` and `form`, as draw 1: the
-request a server sends its DataTables backend for the first page it passes to `createConnection` as `answer`. It
-reads only `columns` and `form`, so the helper's whole options object can be passed. A `URLSearchParams` in the
-bracketed (default) or dotted form, the plain object for `form: "json"` ([ConnectionRequestFor](#connectionrequestfor)). It does not
-read `query.searchSettings`: add a search setting to the request yourself, as your `send` does.
-
-Throws a `QueryRefusal`, the error `onerror` would receive, when a field of `query` breaks its type (as a written
-query is refused) or a sort entry or a filter names a column id that no map entry serves. Exported from
-`./connection`, whose `svelte` condition a SvelteKit server resolves; a server that is not built by a Svelte-aware
-bundler cannot import it.
-
-#### Type Parameters
-
-##### Options
-
-`Options` *extends* [`ConnectionRequestOptions`](#connectionrequestoptions)
-
-#### Parameters
-
-##### options
-
-`Options`
-
-##### query
-
-[`DataTableQuery`](sveltedt.md#datatablequery) & [`ConnectionSearchSettings`](#connectionsearchsettings)
-
-#### Returns
-
-[`ConnectionRequestFor`](#connectionrequestfor)\<`Options`\>
-
-***
-
-### isQueryRefusal()
-
-> **isQueryRefusal**(`error`): `error is QueryRefusal`
-
-Whether `error` is a `QueryRefusal`: an object with a text `message` whose `name` is `"QueryRefusal"`, not checked to
-be an `Error`, so it also recognises the refusals of `@coding_doc/sveltedt/query` and of another copy of the package.
-Answer it with HTTP 400, and let every other error reach the log as a fault; wrap only the request's creation, so no
-other code's error is taken for one. An error passed from a worker is not recognised: `structuredClone` keeps only
-the platform's own error names.
-
-#### Parameters
-
-##### error
-
-`unknown`
-
-#### Returns
-
-`error is QueryRefusal`

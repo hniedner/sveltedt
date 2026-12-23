@@ -3,6 +3,38 @@
 `@coding_doc/sveltedt`: the table and the pager. Their look comes from the stylesheet `@coding_doc/sveltedt/styles.css`,
 whose tokens and classes are in [the styling guide](https://github.com/hniedner/sveltedt/blob/main/docs/styling.md).
 
+- **Components:** [DataTable](#datatable), [Pagination](#pagination), [PageSize](#pagesize)
+- **Their props:** [DataTableProps](#datatableprops), [PaginationProps](#paginationprops), [PageSizeProps](#pagesizeprops)
+- **What the table is given:** [DataTableColumn](#datatablecolumn), [DataTableFilter](#datatablefilter), [DataTableSelection](#datatableselection),
+  [DataTableColumnState](#datatablecolumnstate), [DataTableSearchOption](#datatablesearchoption), [DataTablePageInfo](#datatablepageinfo)
+- **What it reports:** [DataTableSortEntry](#datatablesortentry), [DataTableFilterState](#datatablefilterstate), [DataTableSelectRowEvent](#datatableselectrowevent)
+- **Its words:** [DataTableMessages](#datatablemessages), [PaginationMessages](#paginationmessages), [PageSizeMessages](#pagesizemessages)
+
+## Variables
+
+### DataTable
+
+> `const` **DataTable**: `$$IsomorphicComponent`
+
+The data table. Its props are [DataTableProps](#datatableprops).
+
+***
+
+### PageSize
+
+> `const` **PageSize**: `Component`
+
+The pager's page-size select on its own, for the start of the line above the table. Its props are
+[PageSizeProps](#pagesizeprops).
+
+***
+
+### Pagination
+
+> `const` **Pagination**: `Component`
+
+The pager. Its props are [PaginationProps](#paginationprops).
+
 ## Interfaces
 
 ### DataTableColumnState
@@ -2156,28 +2188,3 @@ The row count before filtering, as the answer reports it.
 > **SortDirection** = `"asc"` \| `"desc"`
 
 A sort direction: ascending or descending.
-
-## Variables
-
-### DataTable
-
-> `const` **DataTable**: `$$IsomorphicComponent`
-
-The data table. Its props are [DataTableProps](#datatableprops).
-
-***
-
-### PageSize
-
-> `const` **PageSize**: `Component`
-
-The pager's page-size select on its own, for the start of the line above the table. Its props are
-[PageSizeProps](#pagesizeprops).
-
-***
-
-### Pagination
-
-> `const` **Pagination**: `Component`
-
-The pager. Its props are [PaginationProps](#paginationprops).

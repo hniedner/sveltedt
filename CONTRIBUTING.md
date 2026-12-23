@@ -1,11 +1,29 @@
 # Contributing to SvelteDT
 
-Thank you for your interest. [What SvelteDT does](docs/features.md) and [what it does not do yet](docs/not-yet.md) say
-where the work stands, and [See it running](docs/guides/see-it-running.md) starts the test site. Every change follows
-[the engineering method](docs/engineering/method.md); [the companion](docs/engineering/gates.md) says how each check
-works. This page is the short version (PRD-D7).
+Thank you for your interest. Questions go to [Discussions](https://github.com/hniedner/sveltedt/discussions/categories/q-a),
+bugs and ideas to [the issue tracker](https://github.com/hniedner/sveltedt/issues). Everyone taking part follows [the code
+of conduct](CODE_OF_CONDUCT.md).
 
-Everyone taking part in the project follows [the code of conduct](CODE_OF_CONDUCT.md).
+## Your first change
+
+You need Node (the major version in `.node-version`) and pnpm (the version in `package.json`'s `packageManager`).
+
+```sh
+pnpm install --frozen-lockfile
+pnpm site:build   # the test site, which some unit tests read, so it comes first
+pnpm test         # the unit tests
+```
+
+1. Start from an issue that names the behaviour to add or the defect to fix; open one if there is none.
+2. Write the test that fails without your change, then the change. The component is in `src/lib/`, its tests beside it,
+   the browser specs in `site/browser/`. `pnpm site:serve` serves the built test site at http://127.0.0.1:4173.
+3. Run `pnpm run static` (formatting, lint and types) and the unit tests.
+4. If adopters get something new or different, add a changeset with `pnpm changeset`.
+5. Open the pull request. CI runs every other check, the browsers included, so you need none of them on your machine.
+
+[What SvelteDT does](docs/features.md) and [what it does not do yet](docs/not-yet.md) say where the work stands. The rest
+of this page is the detail behind these steps: [the engineering method](docs/engineering/method.md) is the full version,
+and [the companion](docs/engineering/gates.md) says how each check works.
 
 ## The gate
 
@@ -73,9 +91,9 @@ CI (`.github/workflows/ci.yml`) runs the same commands (PRD-G3), one browser eng
 plus the secret scan of the commits and their messages, a check that no workflow names an npm token, actionlint and
 zizmor, and the `budget` job: PRD-P2's time budgets in Chromium (`pnpm run budget`), which hold only on CI's runner,
 so a local run of it informs and proves nothing. Its `gate` check is required on `main`. Mutation testing runs by
-hand before every release (gates.md G8). Before a pull request, and before each later push that changes
-code, tests, configuration or the site, run `pnpm gate:push`; a text-only change needs `pnpm run static` only. Run the
-whole `pnpm gate` when the change touches the browser specs, the gate or the build.
+hand before every release (gates.md G8). CI is the proof, so a first change needs only the steps above. With this set-up in place, `pnpm gate:push`
+before a push finds most of what CI would, and the whole `pnpm gate` is worth its time when a change touches the browser
+specs, the gate or the build.
 
 ## Git hooks and commit headers
 
@@ -99,7 +117,7 @@ notes come from changesets (below).
 - **Every automated check reports exactly one of pass, fail or could not check.** Could not check blocks like a fail
   and never shows as a pass: a check that cannot run or finds nothing to scan. Where an engine or tool cannot decide a
   criterion (axe's incomplete items among them), the check does not decide it there: the criterion is assigned by name
-  to a manual step, and the release pull request's description records that step's pass or fail (below); a manual step
+  to a manual step, and the release pull request's description records that step's pass or fail; a manual step
   not recorded is could not check.
 - **Test first, from the outside in.** The acceptance test is written at the outermost layer that can prove the
   behaviour and is shown failing for the right reason before the code is written; the commit message names the break
@@ -122,11 +140,7 @@ notes come from changesets (below).
   its notice in `NOTICE`.
 - **Pull requests** merge with a merge commit after review against the method. Nothing merges automatically.
 
-## How a release is made
-
-A release starts when `package.json`'s version has no tag yet: the release pull request sets it from the changesets
-(below; PRD-S7, PRD-K3). From 1.0.0 a breaking change bumps the major, a feature the minor, anything else the patch;
-below 1.0 a feature or a breaking change bumped the minor.
+## What a change means for adopters
 
 **What counts as breaking** (PRD-K3; REL-11): a change that makes one of these says so in its changeset.
 PRD-K3: "Breaking: removing an `exports` path or condition (READ); removing or renaming a prop, callback, snippet,
@@ -140,104 +154,9 @@ the next major."
 **Changesets.** A pull request that changes what adopters get (the package's code, types, styles or words) adds a
 changeset: `pnpm changeset`, the bump and the sentences an adopter reads (`.changeset/README.md`). A breaking change
 (the list above) says "Breaking:" and what an application changes; a fixed vulnerability names its `GHSA-` or `CVE-`
-id. The review asks for it; nothing in CI does. The release pull request runs `pnpm changeset version`, which sets
-`package.json`'s version, writes that version's section of `CHANGELOG.md` (PRD-D5) from the changesets and deletes
-them; that section is the release's notes. When a release needs a lead paragraph, the release pull request writes it
-into that section by hand, under the version's heading and above its list of changes (Changesets leaves an empty
-changeset out of `CHANGELOG.md`).
+id. The review asks for it; nothing in CI does.
 
-**Mutation testing comes first.** Before the release pull request opens, run the mutation workflow on `main`'s head
-(`gh workflow run mutation.yml --ref main`, gates.md G8) and read every shard's report. Each survived or uncovered
-mutant is killed by a test in a pull request merged before the release, or, when no test can tell it from the code
-(an equivalent mutant), named with its reason in the release pull request. When library code merges after the run
-(such a fix included), run it again; the release goes ahead only on a run of `main`'s head that leaves no survived or
-uncovered mutant but those named equivalent.
-
-**The release pull request's description** holds the release's evidence, which the owner reads before the merge:
-
-- the mutation run of the `main` head the release pull request starts from, with no library code merged after it:
-  its link, and that no mutant survived or went uncovered but the equivalent ones, each named with its reason;
-
-- the accessibility reviews of [PRD section
-  4.3](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md), done by the pull
-  request's author; a `fail` stops the release. For WCAG 1.3.3, read the default-word maps of `src/lib/messages.ts` (or
-  their change since the last release) for a word that relies on shape, size, position, orientation or sound. For the
-  axe items, which the browser specs write to `axe-incomplete-<n>.json` in each test's output folder, list each distinct
-  rule, element and reason of the pull request's finished CI run (latest attempt `<a>`; `repeat/` holds copies), judge
-  each in the page, and record how many lines the list has as `<n> elements`:
-
-  ```sh
-  d=$(mktemp -d)
-  gh run download <id> -p 'browser-results-*-<a>' -p 'webkit-macos-results-*-<a>' -D "$d"
-  find "$d" -name 'axe-incomplete-*.json' -not -path '*/repeat/*' -exec jq -r '.[] | .id as $rule | .nodes[] |
-    [$rule, (.target | tostring), ([(.any, .all, .none)[]? | .data.messageKey? // empty] | join(","))] | @tsv' {} + |
-    sort | uniq -c
-  ```
-
-  ```markdown
-  - Default words (WCAG 1.3.3): reviewed, pass, no word changed since v0.16.0, and none names a shape or position.
-  - axe incomplete items: reviewed, 40 elements, https://github.com/hniedner/sveltedt/actions/runs/<id>, pass, each partly covered element's text meets 4.5:1 against what is behind it.
-  ```
-
-- the screen-reader runs, when the Windows workflow's `nvda` jobs ran for the release: the run's link and, per reader
-  and browser, the versions from each job's log.
-
-**The release list.** The `version` of `site/src/release.ts` (the "New in this release" page of the release preview)
-is the version being released: the release pull request sets it to the version `pnpm changeset version` wrote and
-rewrites the features, with the example views that show them. No CI step compares it with `package.json`'s version;
-the release preview refuses a mismatch (step 3 below). A feature pull request writes its draft entry for the
-list in its description, and the release pull request copies it. `main` stays releasable after every merge: a feature
-that needs several pull requests lives on a short `feat/<issue>` branch with one pull request to `main`, or each part
-is complete on its own.
-
-**The README's image.** `docs/images/table.png` is taken from the test site, and npm and GitHub both show the copy on
-`main`. A pull request that changes how the table looks redoes it: `pnpm site:build`, then
-`node scripts/readme-screenshot.ts`, and commit the image with an updated alt text in the README if what it shows has
-changed.
-
-**The gallery's previews.** The entry page's tiles show `site/gallery/previews/<page>-light.png` and `-dark.png`. A
-pull request that changes how a gallery example or the table looks redoes them: `pnpm site:build`, then
-`node scripts/gallery-previews.ts`, and commit the images.
-
-1. After `gate` passes on a push to `main`, CI's `release` job (`.github/workflows/ci.yml`) reads `package.json`'s
-   version; when it has no tag yet (a merged release pull request), it creates the tag `v<version>` and a draft GitHub
-   release whose notes are that version's `CHANGELOG.md` section, and starts the Release workflow on the tag. It pushes
-   no commit. While a release run is open or a draft release exists, it releases nothing; once that is settled, re-run
-   the job on `main`'s latest run.
-2. The Release workflow (`.github/workflows/release.yml`) packs the tarball of the tag and checks it; then its publish
-   job waits in the `npm` environment for the owner's approval. It does not wait for NVDA: the Windows workflow runs
-   the NVDA jobs weekly and by hand (PRD-A5).
-3. The owner reviews the preview of a release (the test site built from the release candidate, with its "New in
-   this release" page) only when his review could change something: a decision that is not clear-cut, a fact that
-   needs him, or a tiebreak (PRD-S7); then the approval waits for his acceptance. Approve only a run on the tag the
-   draft release names. To start the preview: `git fetch --tags`, a worktree at `v<version>`,
-   `pnpm install --frozen-lockfile`, then `node scripts/preview.ts`. It packs the tag's
-   sources (with the repository's version field, not the release run's tarball), builds the site against that
-   tarball, prints the version and serves http://127.0.0.1:4173/new.html until stopped (4173 must be free). It refuses
-   when the list in `site/src/release.ts`, which the pull requests of each release rewrite, is for another version
-   than the tag, or when the tagged checkout has uncommitted changes.
-4. On approval the tarball is published to npm with provenance (a prerelease under the dist-tag of its identifier),
-   and the draft release gets the tarball and is published.
-5. For a stable version, the Release workflow's `site` job then builds the gallery (`site/dist/gallery`) and its
-   `deploy` job deploys it to https://hniedner.github.io/sveltedt/ (REL-12). A prerelease deploys
-   nothing.
-
-A declined release is **rejected** in the environment, never left waiting, and its draft is deleted
-(`gh release delete v<version>`, which keeps the tag). Its tag stays (`v*` tags can be neither moved nor deleted),
-and its changes go into the next release's notes under the next free version. A release run that failed for good
-(say, a package check finding) is handled the same way: delete its draft, fix,
-and the next release takes its changes. Once the tag exists, a re-run of
-the `release` job does nothing ("is tagged already: no release."). If it stopped after creating the tag, start the
-release by hand: first create the draft release if it is missing, as the job does
-(`gh release create v<version> --draft --verify-tag --title v<version> --notes-file <file>`, the file holding that
-version's `CHANGELOG.md` section, with `--prerelease` for a prerelease), then
-`gh workflow run release.yml --ref v<version>`; its finish job publishes the draft and fails without one. If the
-finish job fails, the package is on
-npm and the release is still a draft: re-run that job. If the site or deploy job fails, the package and the release are
-out: re-run the failed jobs while it is the newest release (the site job's artifact is kept 30 days); after that, the
-next release deploys. A re-run of an older release's deploy puts its gallery back over the newer one. The
-break-glass (a hand publish with two-factor authentication when the workflow cannot publish and a security fix cannot
-wait) is PRD-S7's.
+How a release is made from them is in [the maintainer's page](docs/engineering/releasing.md).
 
 ## Known limits of the merge rules
 
