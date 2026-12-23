@@ -73,7 +73,7 @@ mutant is killed by a test, or named equivalent with its reason, before the rele
   Each is killed by a test in a pull request merged before the release, or named equivalent with its reason in the
   release pull request, which also names the run.
 - Shards: the run is split into shards of whole files (the list in `mutation.yml`'s `shards` job), each a job of
-  its own, so the run takes about as long as its largest shard: `DataTable.svelte` alone, about 31% of the tests
+  its own, so the run takes about as long as its largest shard: `DataTable.svelte` and its parts, about 31% of the tests
   the 0.13.0 run's mutants ran (119 minutes unsplit). A line range cannot split a file: Stryker mutates only nodes
   wholly inside a range, so a mutant across the cut would be in no shard.
 - Limits: each shard's job may take 300 minutes, twice the longest finished run (140). Stryker runs under

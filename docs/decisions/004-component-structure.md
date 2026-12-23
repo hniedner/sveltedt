@@ -84,6 +84,12 @@ decision (see Region order).
 - **2026-12-18:** the size trigger has fired: `ColumnChooser` holds 423 lines, `HeaderCell` 215 and `ColumnFilter` 167.
   None was split; this note records the sizes, not a decision. Added since b20d582: the parts `ColumnChooser` and
   `EntryGrip`, and `Popover` (`parts/popover.svelte.ts`), shared by the chooser and the filter dialogs.
+- **2026-12-23 (#1780), for the 500-line limit of a file:** the root's body, footer, box and details header cells, drop
+  line and loading line are parts (`Body`, `Footer`, `HeadControls`, `DropLine`, `StatusLine`). They fit the size limit,
+  not rule (1) to (3). Cancel's element stays the root's to hand focus from: `StatusLine` reports it through a callback
+  (`keep`), as no part binds two ways. The boxes' logic is in `RowBoxes`, the held Shift in `PressShift`, the table's
+  own focus and ring in `TableFocus`. The root reads its props as `props.name`, one object, so the validation reads
+  each prop from it, and runs again only for a prop it read.
 
 ## State
 
@@ -161,7 +167,7 @@ decision (see Region order).
 - **2026-12-18:** PRD-B2's later items live outside `TableView`, each in a class of its own built per table: the column
   drag in `ColumnDrag`, the sticky header's measures in `StickyHeader` and `StickyCells`, the rows drawn so far in
   `DrawnRows`, the live count in `LiveCount` and a dialog's open state in `Popover`. Since 2026-12-22 the last
-  announcement of a column's move or new width is in `ColumnWords` and a resize under way in `ColumnResize` (#1765).
+  announcement of a column's move or new width is in `ColumnWords` and a resize under way in `ColumnResize` (#1765). `keyShift` is a field of `PressShift` (#1780).
 - **Reopens when:** a third level of nesting needs `TableView`.
 
 ## Region order and what an adopter can change

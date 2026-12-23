@@ -13,6 +13,13 @@ interface Sizing {
   readonly widths: Readonly<Record<string, number>>;
   readonly emit: (next: DataTableColumnState) => void;
 }
+// The resizing of valid input: none unless `widths` and an `oncolumnstate` are given (COL-21)
+export const sizingOf = (
+  state: DataTableColumnState | null | undefined,
+  emit: Sizing["emit"] | null | undefined,
+): Sizing | null =>
+  state?.widths && emit ? { state, widths: state.widths, emit } : null;
+
 // What the resizing reads of its table: `sizing` while the columns are resizable, null otherwise, the shown columns,
 // and the number of box and details columns
 export interface ColumnResizeHost {

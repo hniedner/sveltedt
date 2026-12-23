@@ -18,3 +18,10 @@ export function headerCellOf(
     (cell) => columnOfCell(cell) === id,
   );
 }
+
+// The filter button of column `id`, null or undefined while the column is hidden or has none
+export const filterButtonOf = (
+  table: HTMLTableElement,
+  id: string,
+): HTMLElement | null | undefined =>
+  headerCellOf(table, id)?.querySelector<HTMLElement>("button[popovertarget]");

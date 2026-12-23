@@ -169,7 +169,11 @@ function onChange(read: () => string, act: () => void): void {
   let last: string | undefined;
   $effect.pre(() => {
     const now = read();
-    if (now !== "" && last !== undefined && now !== last) untrack(act);
+    const known = now !== "" && last !== undefined;
+    // Equivalent for the table: both reads come from $deriveds, so a run with the text unchanged is only one between
+    // two states that are not ready, where the count is empty, and the next ready starts the delay again
+    // Stryker disable next-line ConditionalExpression: see above
+    if (known && now !== last) untrack(act);
     last = now === "" ? undefined : now;
   });
 }

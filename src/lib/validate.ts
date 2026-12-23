@@ -25,12 +25,14 @@ import type {
 
 // undefined never reaches here: DataTable.svelte defaults status to 'ready' first; null does, and is refused (RND-05)
 // Listed as the keys of a Record over the union, so a status added to the type and missing here fails to compile
+// Stryker disable BooleanLiteral: equivalent, only the keys are read
 const STATUSES: readonly unknown[] = Object.keys({
   loading: true,
   ready: true,
   failed: true,
   stopped: true,
 } satisfies Record<DataTableStatus, true>);
+// Stryker restore BooleanLiteral
 
 // No type guard on purpose: Array.isArray would widen a readonly array to any[]
 const isList = (value: unknown): boolean => Array.isArray(value);
@@ -53,12 +55,6 @@ const labelEmpty = (column: Column): boolean => isEmpty(column.label);
 const contentMissing = (column: Column): boolean =>
   typeof column.value !== "function" && typeof column.cell !== "function";
 
-// The props of `Keys`, each a required key whose value keeps its own type (undefined for an optional prop left out), so a
-// call that forgets one does not compile. Not mapped over `Keys` itself: that copies `?`, and `-?` would drop undefined
-type Given<Props, Keys extends keyof Props> = {
-  [Key in keyof Required<Pick<Props, Keys>>]: Props[Key];
-};
-
 /**
  * The row-wise checks, `rowFault` and `hooksInvalid` of the same input, each kept by the table in a `$derived` of its
  * own, so a change that only another check reads (a press on a row's box reads the selection) does not call
@@ -69,48 +65,24 @@ export interface CachedChecks {
   readonly hooks: () => boolean;
 }
 
+// What the checks read beside the props: the status with its default, the word for an empty option, and the row-wise
+// checks
+interface TableChecks {
+  readonly status: unknown;
+  readonly emptyOption: string;
+  readonly cached: CachedChecks;
+}
+
 // The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
 // THEME-31's, FTR-06's, THEME-61's and then STK-11's, or null when the input is valid
+//
+// `input` is the table's props, read one by one, so the table's $derived runs again only for a prop that a check read:
+// a copy of them all would call the selection's functions and `detailName` for every row at each change of `busy`
 export function validateTable<Row>(
-  input: Given<
-    DataTableProps<Row>,
-    | "rows"
-    | "columns"
-    | "getRowId"
-    | "caption"
-    | "regionLabel"
-    | "status"
-    | "sort"
-    | "onsort"
-    | "filters"
-    | "onfilters"
-    | "search"
-    | "searchOptions"
-    | "searchSettings"
-    | "onsearchsettings"
-    | "searchDelay"
-    | "maxLength"
-    | "rowClass"
-    | "cellClass"
-    | "columnState"
-    | "selection"
-    | "onselectrow"
-    | "onselectpage"
-    | "detail"
-    | "detailName"
-    | "expanded"
-    | "onexpand"
-    | "striped"
-    | "hover"
-    | "cellBorders"
-    | "orderColumn"
-    | "stickyHeader"
-    | "stickyTop"
-    | "density"
-    | "pageInfo"
-  > & { emptyOption: string; cached: CachedChecks },
+  input: DataTableProps<Row>,
+  { status, emptyOption, cached }: TableChecks,
 ): TableFault | null {
-  const { rows, columns, caption, regionLabel, status } = input;
+  const { rows, columns, caption, regionLabel } = input;
   // The sort faults come after every fault of RND-05's table (SORT-15), the filter faults after those (FILT-32)
   return (
     firstFault<TableFault>([
@@ -140,29 +112,32 @@ export function validateTable<Row>(
         () => input.pageInfo != null && !pageInfoValid(input.pageInfo),
       ],
     ]) ??
-    input.cached.rows() ??
-    propFault(input)
+    cached.rows() ??
+    propFault(input, emptyOption, cached.hooks)
   );
 }
 
 // The faults of the props after RND-05's table, each group after the one before
 const propFault = <Row>(
-  input: Parameters<typeof validateTable<Row>>[0],
+  input: DataTableProps<Row>,
+  emptyOption: string,
+  hooks: CachedChecks["hooks"],
 ): TableFault | null =>
   sortFault(input.columns, input.sort, input.onsort) ??
-  filterFault(input) ??
+  filterFault(input, emptyOption) ??
   searchFault(input) ??
   stateFault(input) ??
-  layoutFault(input);
+  layoutFault(input, hooks);
 
 // The look's faults (THEME-31, FTR-06, THEME-61), then the sticky offset's (STK-11): an offset that is no finite
 // number of 0 or more would place the header where it hides rows; null or undefined is the default
 const layoutFault = <Row>(
-  input: Parameters<typeof validateTable<Row>>[0],
+  input: DataTableProps<Row>,
+  hooks: CachedChecks["hooks"],
 ): TableFault | null => {
   const top = input.stickyTop;
   return (
-    styleFault(input) ??
+    styleFault(input, hooks) ??
     (top == null || (Number.isFinite(top) && top >= 0)
       ? null
       : "stickyTopInvalid")
@@ -171,9 +146,7 @@ const layoutFault = <Row>(
 
 // The faults of the state the application keeps for the table: the column state's (COL-25), then the selection's
 // (SEL-10), then the child rows' (CHILD-09)
-const stateFault = <Row>(
-  input: Parameters<typeof validateTable<Row>>[0],
-): TableFault | null =>
+const stateFault = <Row>(input: DataTableProps<Row>): TableFault | null =>
   columnStateFault(input.columnState) ??
   rowSelectionFault(input) ??
   detailFault(input);
@@ -204,9 +177,7 @@ function columnStateFault(columnState: unknown): TableFault | null {
 // SEL-10: a selection given that is not an object with `isSelected` and `name` functions, with an `isSelectable` given
 // that is not a function, or given without both callbacks; then a fault of `rowsNamed`, which calls `isSelectable` as
 // well. Null and undefined are no selection, and no `isSelectable`
-function rowSelectionFault<Row>(
-  input: Parameters<typeof validateTable<Row>>[0],
-): TableFault | null {
+function rowSelectionFault<Row>(input: DataTableProps<Row>): TableFault | null {
   const { selection } = input;
   if (!given(selection)) return null;
   if (!selectionShaped(selection, input)) return "selectionInvalid";
@@ -223,7 +194,7 @@ function rowSelectionFault<Row>(
 // or not given, passed with both callbacks
 const selectionShaped = <Row>(
   selection: unknown,
-  { onselectrow, onselectpage }: Parameters<typeof validateTable<Row>>[0],
+  { onselectrow, onselectpage }: DataTableProps<Row>,
 ): selection is DataTableSelection<Row> =>
   isObject(selection) &&
   functions(selection.isSelected, selection.name, onselectrow, onselectpage) &&
@@ -232,9 +203,7 @@ const selectionShaped = <Row>(
 // CHILD-09: `expanded` given and not a list of row ids; `detail` given and not a function, or given without both
 // functions, or with a fault of `rowsNamed`. Null and undefined are no list and no detail; `detailName` is read only
 // with `detail`, and an id on no row of the page is no fault
-function detailFault<Row>(
-  input: Parameters<typeof validateTable<Row>>[0],
-): TableFault | null {
+function detailFault<Row>(input: DataTableProps<Row>): TableFault | null {
   const { detail, detailName, expanded } = input;
   const named = (): boolean =>
     typeof detailName === "function" &&
@@ -277,11 +246,13 @@ function rowsNamed<Row>(
 
 // Stryker restore BlockStatement
 // As STATUSES, held to the type of a column's align
+// Stryker disable BooleanLiteral: equivalent, only the keys are read
 const ALIGNS: readonly unknown[] = Object.keys({
   start: true,
   center: true,
   end: true,
 } satisfies Record<NonNullable<DataTableColumn<unknown>["align"]>, true>);
+// Stryker restore BooleanLiteral
 // A setting given as undefined or null counts as not given (the class hooks and the tokens)
 const given = (value: unknown): boolean =>
   value !== undefined && value !== null;
@@ -339,7 +310,8 @@ function resultsInvalid<Row>({
 // They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's go before this call
 // (THEME-55).
 function styleFault<Row>(
-  input: Parameters<typeof validateTable<Row>>[0],
+  input: DataTableProps<Row>,
+  hooks: CachedChecks["hooks"],
 ): TableFault | null {
   const {
     columns,
@@ -360,7 +332,7 @@ function styleFault<Row>(
       () =>
         columns.some(
           (column) => notText(column.class) || notText(column.headerClass),
-        ) || input.cached.hooks(),
+        ) || hooks(),
     ],
     [
       "alignInvalid",
@@ -479,10 +451,8 @@ function sortFault<Row>(
 // Never an id or a value (RND-09). Called only for the fault validateTable found, so the lists it reads are lists
 export function faultPlace<Row>(
   fault: TableFault,
-  input: Pick<
-    Parameters<typeof validateTable<Row>>[0],
-    "columns" | "rows" | "getRowId" | "emptyOption"
-  >,
+  input: Pick<DataTableProps<Row>, "columns" | "rows" | "getRowId">,
+  emptyOption: string,
 ): string {
   const { columns, rows, getRowId } = input;
   const ids = (): (string | null)[] =>
@@ -503,7 +473,7 @@ export function faultPlace<Row>(
     rowIdUnreadable: () => at("rows", [ids().indexOf(null)]),
     sortableInvalid: () => column(sortableInvalid),
     sortHandlerMissing: () => column(isSortable),
-    filterInvalid: () => column(filterInvalid(input.emptyOption)),
+    filterInvalid: () => column(filterInvalid(emptyOption)),
     filterHandlerMissing: () => column(hasFilter),
   };
   return places[fault]?.() ?? "";
@@ -517,7 +487,8 @@ export function faultPlace<Row>(
 export const tableFaultLine = <Row>(
   code: TableFault,
   input: Parameters<typeof faultPlace<Row>>[1],
-): string => faultLine(code, DEV ? faultPlace(code, input) : "");
+  emptyOption: string,
+): string => faultLine(code, DEV ? faultPlace(code, input, emptyOption) : "");
 // Stryker restore StringLiteral
 
 // `columns[1] and columns[2]`
