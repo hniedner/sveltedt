@@ -56,9 +56,9 @@ const contentMissing = (column: Column): boolean =>
   typeof column.value !== "function" && typeof column.cell !== "function";
 
 /**
- * The row-wise checks, `rowFault` and `hooksInvalid` of the same input, each kept by the table in a `$derived` of its
- * own, so a change that only another check reads (a press on a row's box reads the selection) does not call
- * `getRowId` or the class hooks for every row again.
+ * The row-wise checks of the same input: `rowFault`, and for `hooks` `rowClassInvalid` or `cellClassInvalid`. The table
+ * keeps each in a `$derived` of its own, so a change that only another check reads (a press on a row's box reads the
+ * selection, `rowClass` the application's state) does not call `getRowId` or a class hook for every row again.
  */
 export interface CachedChecks {
   readonly rows: () => TableFault | null;
@@ -254,54 +254,57 @@ const ALIGNS: readonly unknown[] = Object.keys({
 } satisfies Record<NonNullable<DataTableColumn<unknown>["align"]>, true>);
 // Stryker restore BooleanLiteral
 // A setting given as undefined or null counts as not given (the class hooks and the tokens)
-const given = (value: unknown): boolean =>
+const given = <T>(value: T): value is NonNullable<T> =>
   value !== undefined && value !== null;
+
+const notClass = (value: unknown): boolean =>
+  given(value) && typeof value !== "string";
 
 // THEME-56: a class hook given that is not a function, or, for the rows a ready table shows, a call that throws or
 // returns anything but a text, undefined or null. A hook that writes state throws too (Svelte's state_unsafe_mutation,
 // since the table runs this check in a $derived). Running before the markup, it keeps a hook that throws from reaching
-// it; a hook that answers differently on a second call is outside the contract ("must only read")
-export function hooksInvalid<Row>(
-  input: Pick<
-    DataTableProps<Row>,
-    "rows" | "columns" | "status" | "rowClass" | "cellClass"
-  > & { readonly hidden: readonly string[] },
+// it; a hook that answers differently on a second call is outside the contract ("must only read"). `some` stops at the
+// first bad call; the check runs again when what that call read changes, and then reads the rest. A ready table's rows
+// are a list here: `rowFault` comes first
+function hookInvalid<Row, Hook>(
+  hook: Hook | null | undefined,
+  { rows, status }: Pick<DataTableProps<Row>, "rows" | "status">,
+  badFor: (hook: Hook, row: Row) => boolean,
 ): boolean {
-  const hooks: unknown[] = [input.rowClass, input.cellClass];
-  if (hooks.some((hook) => given(hook) && typeof hook !== "function"))
-    return true;
-  return (
-    input.status === "ready" &&
-    isList(input.rows) &&
-    isList(input.columns) &&
-    resultsInvalid(input)
-  );
-}
-
-// A hook's call for a shown row or cell that throws or returns no class. `some` stops at the first bad call; the check
-// runs again when what that call read changes, and then reads the rest. A hidden column's cells are not drawn, so
-// `cellClass` is not called for them (THEME-28): `hidden` is the table's own list of the hidden ids, as the markup
-// reads it
-function resultsInvalid<Row>({
-  rows,
-  columns,
-  rowClass,
-  cellClass,
-  hidden,
-}: Parameters<typeof hooksInvalid<Row>>[0]): boolean {
-  const notClass = (value: unknown): boolean =>
-    given(value) && typeof value !== "string";
-  const drawn = columns.filter((column) => !hidden.includes(column.id));
+  if (!given(hook)) return false;
+  if (typeof hook !== "function") return true;
   try {
-    return rows.some(
-      (row) =>
-        notClass(rowClass?.({ row })) ||
-        drawn.some((column) => notClass(cellClass?.({ row, column }))),
-    );
+    return status === "ready" && rows.some((row) => badFor(hook, row));
   } catch {
     return true;
   }
 }
+
+/** Whether `rowClass` breaks THEME-56, called for each shown row. */
+export const rowClassInvalid = <Row>(
+  input: Pick<DataTableProps<Row>, "rows" | "status" | "rowClass">,
+): boolean =>
+  hookInvalid(input.rowClass, input, (rowClass, row) =>
+    notClass(rowClass({ row })),
+  );
+
+/**
+ * Whether `cellClass` breaks THEME-56, called for each drawn cell. A hidden column's cells are not drawn, so it is not
+ * called for them (THEME-28): `hidden` is the table's own list of the hidden ids, as the markup reads it.
+ */
+export const cellClassInvalid = <Row>(
+  input: Pick<
+    DataTableProps<Row>,
+    "rows" | "columns" | "status" | "cellClass"
+  > & { readonly hidden: readonly string[] },
+): boolean =>
+  hookInvalid(input.cellClass, input, (cellClass, row) =>
+    input.columns.some(
+      (column) =>
+        !input.hidden.includes(column.id) &&
+        notClass(cellClass({ row, column })),
+    ),
+  );
 
 // THEME-31's faults, with THEME-56's as classInvalid, then FTR-06's: a footer given and neither text nor a snippet (no
 // place, as alignInvalid), then THEME-61's: `striped` or `hover` given and not a boolean, then THEME-38's: a density
