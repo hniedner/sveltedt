@@ -30,3 +30,19 @@ export function detailRows() {
     },
   };
 }
+
+// A detail row that closes while focus is inside it (its key is not in `kept`) and whose row stays hands focus to that
+// row's button, which is in the row directly before the detail row (CHILD-13)
+export function focusClosing(
+  drawn: ReturnType<typeof detailRows>,
+  kept: ReadonlySet<string>,
+  stays: (key: string) => boolean,
+): void {
+  const closing = drawn.closing(kept);
+  if (closing === null || !stays(closing[0])) return;
+  (
+    (closing[1].previousElementSibling as Element).querySelector(
+      ":scope > td.sdt-control > button",
+    ) as HTMLElement
+  ).focus();
+}

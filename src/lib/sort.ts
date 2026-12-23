@@ -1,4 +1,8 @@
-import type { DataTableSortEntry, SortDirection } from "./types.ts";
+import type {
+  DataTableMessages,
+  DataTableSortEntry,
+  SortDirection,
+} from "./types.ts";
 
 // The column's entry one press on, or null after its last direction: it then leaves the order
 function step(
@@ -59,4 +63,29 @@ export function sortState(
     direction: entry.direction,
     rank: order.length > 1 ? place + 1 : null,
   };
+}
+
+// The order in words while a column of it is hidden, since no header then says how the rows are ordered (SORT-08);
+// empty otherwise. Every id of a valid order names a given column (SORT-15)
+export function hiddenSortSummary(
+  order: readonly DataTableSortEntry[],
+  columns: readonly { readonly id: string; readonly label: string }[],
+  hidden: readonly string[],
+  words: Pick<DataTableMessages, "sortSummary" | "hiddenColumn">,
+): string {
+  if (!order.some((entry) => hidden.includes(entry.id))) return "";
+  return words.sortSummary({
+    entries: order.map((entry) => {
+      // Stryker disable next-line OptionalChaining,LogicalOperator,StringLiteral: unreachable fallback, see above
+      const label = columns.find(({ id }) => id === entry.id)?.label ?? "";
+      const isHidden = hidden.includes(entry.id);
+      return {
+        id: entry.id,
+        direction: entry.direction,
+        label,
+        displayLabel: isHidden ? words.hiddenColumn(label) : label,
+        hidden: isHidden,
+      };
+    }),
+  });
 }

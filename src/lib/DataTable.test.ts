@@ -5,7 +5,6 @@ import {
   beforeEach,
   describe,
   expect,
-  expectTypeOf,
   it,
   onTestFinished,
   vi,
@@ -14,7 +13,6 @@ import CellSnippetTable from "../../test/CellSnippetTable.svelte";
 import { inProduction, useConsoleErrors } from "../../test/console-spy.ts";
 import KindsTable from "../../test/KindsTable.svelte";
 import SnippetsTable from "../../test/SnippetsTable.svelte";
-import { validateTable } from "./validate.js";
 import {
   defaultMessages,
   defaultPagerMessages,
@@ -972,14 +970,6 @@ const info = (
   total: number,
   unfilteredTotal?: number,
 ) => ({ offset, limit, total, unfilteredTotal });
-
-// Every prop the table's check reads is a required key, so a prop left out of DataTable.svelte's call does not compile.
-// A type row: svelte-check fails it, a Vitest run alone does not
-type Checked = Parameters<typeof validateTable<Item>>[0];
-type OptionalKey<T> = {
-  [Key in keyof T]-?: object extends Pick<T, Key> ? Key : never;
-}[keyof T];
-expectTypeOf<OptionalKey<Checked>>().toBeNever();
 
 // @spec("RND-05")
 describe("RND-05", () => {

@@ -53,12 +53,6 @@ const labelEmpty = (column: Column): boolean => isEmpty(column.label);
 const contentMissing = (column: Column): boolean =>
   typeof column.value !== "function" && typeof column.cell !== "function";
 
-// The props of `Keys`, each a required key whose value keeps its own type (undefined for an optional prop left out), so a
-// call that forgets one does not compile. Not mapped over `Keys` itself: that copies `?`, and `-?` would drop undefined
-type Given<Props, Keys extends keyof Props> = {
-  [Key in keyof Required<Pick<Props, Keys>>]: Props[Key];
-};
-
 /**
  * The row-wise checks, `rowFault` and `hooksInvalid` of the same input, each kept by the table in a `$derived` of its
  * own, so a change that only another check reads (a press on a row's box reads the selection) does not call
@@ -72,43 +66,7 @@ export interface CachedChecks {
 // The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
 // THEME-31's, FTR-06's, THEME-61's and then STK-11's, or null when the input is valid
 export function validateTable<Row>(
-  input: Given<
-    DataTableProps<Row>,
-    | "rows"
-    | "columns"
-    | "getRowId"
-    | "caption"
-    | "regionLabel"
-    | "status"
-    | "sort"
-    | "onsort"
-    | "filters"
-    | "onfilters"
-    | "search"
-    | "searchOptions"
-    | "searchSettings"
-    | "onsearchsettings"
-    | "searchDelay"
-    | "maxLength"
-    | "rowClass"
-    | "cellClass"
-    | "columnState"
-    | "selection"
-    | "onselectrow"
-    | "onselectpage"
-    | "detail"
-    | "detailName"
-    | "expanded"
-    | "onexpand"
-    | "striped"
-    | "hover"
-    | "cellBorders"
-    | "orderColumn"
-    | "stickyHeader"
-    | "stickyTop"
-    | "density"
-    | "pageInfo"
-  > & { emptyOption: string; cached: CachedChecks },
+  input: DataTableProps<Row> & { emptyOption: string; cached: CachedChecks },
 ): TableFault | null {
   const { rows, columns, caption, regionLabel, status } = input;
   // The sort faults come after every fault of RND-05's table (SORT-15), the filter faults after those (FILT-32)

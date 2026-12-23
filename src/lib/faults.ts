@@ -57,7 +57,7 @@ export type TableFault =
 // STK-10's warning, naming the ancestor whose overflow keeps the sticky header from sticking. For the developer, as the
 // fault texts: behind DEV, so a production bundle holds no part of it (CON-14 proves it on the consumer's build)
 export function stickyWarning(name: string): string {
-  // Equivalent: the one caller (DataTable's STK-10 effect) returns on !DEV first, and CON-14 proves that a production
+  // Equivalent: the one caller (StickyHeader's STK-10 effect) returns on !DEV first, and CON-14 proves that a production
   // build holds none of the text. Under Vitest DEV is true, so `!DEV` made false is equivalent there too. The directive
   // masks by mutator, so it also hides `!DEV` made true, which STK-10's rows in sticky.test.ts still kill
   // Stryker disable next-line StringLiteral,ConditionalExpression: see above

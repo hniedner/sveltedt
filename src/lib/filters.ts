@@ -1,5 +1,6 @@
 import { KEEPS_RESET } from "./faults.js";
 import type { TableFault } from "./faults.ts";
+import { nextFilters } from "./intents.js";
 import type {
   DataTableColumn,
   DataTableFilter,
@@ -104,6 +105,21 @@ type BadgeWords = Pick<
 // Whether a filter state narrows the rows: a text that is not blank, a selection that is not empty (FILT-08)
 export const applies = (state: DataTableFilterState): boolean =>
   state.kind === "text" ? state.text.trim() !== "" : state.selected.length > 0;
+
+// Whether the table's own search or a column filter narrows the rows (STATE-03)
+export const narrows = (
+  search: string | null | undefined,
+  filters: DataTableProps<never>["filters"],
+): boolean =>
+  (search ?? "").trim() !== "" || Object.values(filters ?? {}).some(applies);
+
+// The next `filters` after a change of one column's: its entry set, or no key for the column while the state applies
+// nothing (FILT-70)
+export const changedFilters = (
+  filters: DataTableProps<never>["filters"],
+  { id, state }: Readonly<{ id: string; state: DataTableFilterState }>,
+): Record<string, DataTableFilterState> =>
+  nextFilters(filters ?? {}, id, applies(state) ? state : null);
 
 // A column's badge, with the label it shows, or null while its state applies nothing
 function badgeText<Row>(
