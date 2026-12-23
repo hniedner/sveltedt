@@ -133,21 +133,12 @@ The data table. Its props are {@link DataTableProps}.
   const pageRows = $derived(
     fault === null && status === "ready" ? props.rows : [],
   );
-  // The row the user points at (#1802)
-  const pointed = new PointedRow<Row>({
-    rows: () => pageRows,
-    getRowId: () => props.getRowId,
-    onpointrow: () => props.onpointrow,
-  });
   // The selection boxes (SEL-02 to SEL-07)
-  const boxes = new RowBoxes<Row>({
-    rows: () => pageRows,
-    selection: () => props.selection,
-    getRowId: () => props.getRowId,
-    onselectrow: () => props.onselectrow,
-    onselectpage: () => props.onselectpage,
+  const boxes = new RowBoxes<Row>(
+    () => props,
+    () => pageRows,
     shift,
-  });
+  );
   // The sticky columns' ids, in their given order: they come first and do not move (STK-07).
   // Read only while the input is valid: in the ordering below and by a grip, which shows only then
   const pinned = $derived(
@@ -241,6 +232,11 @@ The data table. Its props are {@link DataTableProps}.
     () => pageRows,
     (row: Row): string => rowKey(props.getRowId({ row })),
     rootId,
+  );
+  // The row the user points at (#1802)
+  const pointed = new PointedRow(
+    () => drawn.keys,
+    (rowId) => props.onpointrow?.(rowId),
   );
   // Counted only while the rows shown are the answer (A11Y-05): the pager's line where the table is given its page
   // (A11Y-53), else the row count
@@ -380,13 +376,12 @@ The data table. Its props are {@link DataTableProps}.
   );
   // The sticky columns' offsets and the focus scroll (STK-03, STK-05, STK-08). Stryker's runner has no ResizeObserver
   // and no layout, so the host's mutants disabled below are held in the browser, each shown by planting it. A getter
-  // made `() => undefined` fails STK-03's rows (sticky-columns.spec.ts) for headRow and table, and THEME-71's
-  // (focus-ring-clip.spec.ts) or STK-08's (sticky-focus.spec.ts) for table, region, flow, stuck and top. `cells`
+  // made `() => undefined` fails STK-03's rows (sticky-columns.spec.ts) for table, and THEME-71's
+  // (focus-ring-clip.spec.ts) or STK-08's (sticky-focus.spec.ts) for table, region and flow. `cells`
   // emptied fails STK-05's "columns given with Code before Name", `drawn` emptied its "the rows replaced by rows of
   // other ids" (sticky-columns.spec.ts). Vitest kills stickyCount's getter made `() => undefined`, so it has none
   const stickyCells = new StickyCells({
-    // Stryker disable next-line ArrowFunction: see above
-    headRow: () => header.headRow,
+    header,
     // Stryker disable next-line ArrowFunction: see above
     table: () => table,
     // Stryker disable next-line ArrowFunction: see above
@@ -394,10 +389,6 @@ The data table. Its props are {@link DataTableProps}.
     stickyCount: () => stickyCount,
     // Stryker disable next-line ArrowFunction: see above
     flow: () => flow,
-    // Stryker disable next-line ArrowFunction: see above
-    stuck: () => header.stuck,
-    // Stryker disable next-line ArrowFunction: see above
-    top: () => header.top,
     // Stryker disable next-line BlockStatement: see above
     cells: () => {
       void shownColumns;

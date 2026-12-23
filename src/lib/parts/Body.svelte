@@ -42,7 +42,7 @@
     boxes: RowBoxes<Row>;
     shift: PressShift;
     // The row the user points at, and the key of the row the application draws as pointed at, null for none
-    pointed: PointedRow<Row>;
+    pointed: PointedRow;
     pointedKey: string | null;
     // The table's side of a press on a row's details button
     onopen: (rowId: string | number) => void;

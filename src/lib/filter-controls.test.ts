@@ -14,7 +14,7 @@ import type {
   DataTableProps,
 } from "./types.ts";
 import { useConsoleErrors } from "../../test/console-spy.ts";
-import { KEEPS_RESET } from "./faults.ts";
+import { HIDES_RESET, type TableFault } from "./faults.ts";
 
 // The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
 const errors = useConsoleErrors({ faultsOnly: true });
@@ -243,118 +243,97 @@ describe("FILT-30", () => {
     expect(resetButtons()).toHaveLength(1);
   });
 
-  // Every code KEEPS_RESET lists, one input each, Code sortable and onreset given: the alert shows, its code is the one
-  // logged, and "Reset table" stays, so a code added to or dropped from the list shows here
+  // Every code not in HIDES_RESET, one input each, Code sortable and onreset given: the alert shows, its code is the one
+  // logged, and "Reset table" stays. The type check refuses the list while a code is missing
   const sortOnly = (directions: ("asc" | "desc")[]) =>
     column("code", "Code", {
       sortable: directions as ["asc" | "desc", ...("asc" | "desc")[]],
     });
   const bad = <T>(value: unknown): T => value as T;
   const twoRows = [rows[0], { ...rows[0], id: "r2" }];
-  const keptFaults: [string, Partial<DataTableProps<Item>>][] = [
-    ["statusUnknown", { status: bad("x") }],
-    ["rowsNotList", { rows: bad("x") }],
-    ["pageInfoInvalid", { pageInfo: { offset: -1, limit: 10, total: 1 } }],
-    ["rowIdEmpty", { getRowId: () => "" }],
-    ["rowIdDuplicate", { rows: twoRows, getRowId: () => "same" }],
-    [
-      "rowIdUnreadable",
-      {
-        getRowId: () => {
-          throw new Error("x");
+  type Kept = Exclude<TableFault, (typeof HIDES_RESET)[number]>;
+  const kept: Record<Kept, Partial<DataTableProps<Item>>> = {
+    statusUnknown: { status: bad("x") },
+    rowsNotList: { rows: bad("x") },
+    pageInfoInvalid: { pageInfo: { offset: -1, limit: 10, total: 1 } },
+    rowIdEmpty: { getRowId: () => "" },
+    rowIdDuplicate: { rows: twoRows, getRowId: () => "same" },
+    rowIdUnreadable: {
+      getRowId: () => {
+        throw new Error("x");
+      },
+    },
+    sortableInvalid: {
+      columns: [sortableCode, column("note", "Note", { sortable: bad([]) })],
+    },
+    sortHandlerMissing: { onsort: undefined },
+    sortInvalid: { sort: bad("x") },
+    sortColumnUnknown: { sort: [{ id: "zzz", direction: "asc" }] },
+    sortColumnNotSortable: {
+      columns: [sortableCode, noteColumn],
+      sort: [{ id: "note", direction: "asc" }],
+    },
+    sortDirectionNotAllowed: {
+      columns: [sortOnly(["asc"])],
+      sort: [{ id: "code", direction: "desc" }],
+    },
+    sortColumnDuplicate: {
+      sort: [
+        { id: "code", direction: "asc" },
+        { id: "code", direction: "desc" },
+      ],
+    },
+    filterInvalid: {
+      columns: [
+        sortableCode,
+        column("name", "Name", { filter: bad({ kind: "x" }) }),
+      ],
+    },
+    filterHandlerMissing: {
+      columns: [sortableCode, nameColumn],
+      onfilters: undefined,
+    },
+    filterStateInvalid: { filters: bad([]) },
+    searchInvalid: { onsearch: vi.fn(), search: bad(5) },
+    searchOptionsInvalid: {
+      onsearch: vi.fn(),
+      searchOptions: bad("x"),
+      onsearchsettings: vi.fn(),
+    },
+    searchSettingsInvalid: { onsearch: vi.fn(), searchSettings: bad(5) },
+    searchSettingsHandlerMissing: {
+      onsearch: vi.fn(),
+      searchOptions: [
+        {
+          id: "mode",
+          label: "Match",
+          choices: [
+            { value: "a", label: "A" },
+            { value: "b", label: "B" },
+          ],
         },
-      },
-    ],
-    [
-      "sortableInvalid",
-      {
-        columns: [sortableCode, column("note", "Note", { sortable: bad([]) })],
-      },
-    ],
-    ["sortHandlerMissing", { onsort: undefined }],
-    ["sortInvalid", { sort: bad("x") }],
-    ["sortColumnUnknown", { sort: [{ id: "zzz", direction: "asc" }] }],
-    [
-      "sortColumnNotSortable",
-      {
-        columns: [sortableCode, noteColumn],
-        sort: [{ id: "note", direction: "asc" }],
-      },
-    ],
-    [
-      "sortDirectionNotAllowed",
-      {
-        columns: [sortOnly(["asc"])],
-        sort: [{ id: "code", direction: "desc" }],
-      },
-    ],
-    [
-      "sortColumnDuplicate",
-      {
-        sort: [
-          { id: "code", direction: "asc" },
-          { id: "code", direction: "desc" },
-        ],
-      },
-    ],
-    [
-      "filterInvalid",
-      {
-        columns: [
-          sortableCode,
-          column("name", "Name", { filter: bad({ kind: "x" }) }),
-        ],
-      },
-    ],
-    [
-      "filterHandlerMissing",
-      { columns: [sortableCode, nameColumn], onfilters: undefined },
-    ],
-    ["filterStateInvalid", { filters: bad([]) }],
+      ],
+    },
+    searchDelayInvalid: { onsearch: vi.fn(), searchDelay: -1 },
+    maxLengthInvalid: { onsearch: vi.fn(), maxLength: 0 },
+    columnStateInvalid: {
+      columnState: bad({ hidden: "x" }),
+      oncolumnstate: vi.fn(),
+    },
+    selectionInvalid: { selection: bad(5) },
+    detailInvalid: { detail: bad(5) },
+    classInvalid: { columns: [{ ...sortableCode, class: bad(5) }] },
+    alignInvalid: { columns: [{ ...sortableCode, align: bad("left") }] },
+    footerInvalid: { columns: [{ ...sortableCode, footer: bad(5) }] },
+    densityInvalid: { density: bad("dense") },
+    variantInvalid: { striped: bad("yes") },
+    stickyTopInvalid: { stickyHeader: true, stickyTop: -1 },
+  };
+  const keptFaults = [
+    ...Object.entries(kept),
     // The entry-level check of the same code: a filter naming no column
     ["filterStateInvalid", { filters: { zzz: { kind: "text", text: "x" } } }],
-    ["searchInvalid", { onsearch: vi.fn(), search: bad(5) }],
-    [
-      "searchOptionsInvalid",
-      { onsearch: vi.fn(), searchOptions: bad("x"), onsearchsettings: vi.fn() },
-    ],
-    ["searchSettingsInvalid", { onsearch: vi.fn(), searchSettings: bad(5) }],
-    [
-      "searchSettingsHandlerMissing",
-      {
-        onsearch: vi.fn(),
-        searchOptions: [
-          {
-            id: "mode",
-            label: "Match",
-            choices: [
-              { value: "a", label: "A" },
-              { value: "b", label: "B" },
-            ],
-          },
-        ],
-      },
-    ],
-    ["searchDelayInvalid", { onsearch: vi.fn(), searchDelay: -1 }],
-    ["maxLengthInvalid", { onsearch: vi.fn(), maxLength: 0 }],
-    [
-      "columnStateInvalid",
-      { columnState: bad({ hidden: "x" }), oncolumnstate: vi.fn() },
-    ],
-    ["selectionInvalid", { selection: bad(5) }],
-    ["detailInvalid", { detail: bad(5) }],
-    ["classInvalid", { columns: [{ ...sortableCode, class: bad(5) }] }],
-    ["alignInvalid", { columns: [{ ...sortableCode, align: bad("left") }] }],
-    ["footerInvalid", { columns: [{ ...sortableCode, footer: bad(5) }] }],
-    ["densityInvalid", { density: bad("dense") }],
-    ["variantInvalid", { striped: bad("yes") }],
-    ["stickyTopInvalid", { stickyHeader: true, stickyTop: -1 }],
-  ];
-  it("has one row per code KEEPS_RESET lists", () => {
-    expect([...new Set(keptFaults.map(([code]) => code))].sort()).toEqual(
-      [...KEEPS_RESET].sort(),
-    );
-  });
+  ] as const;
   it.each(keptFaults)(
     "keeps the button beside the alert of %s",
     (code, fault) => {
