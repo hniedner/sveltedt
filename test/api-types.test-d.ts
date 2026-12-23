@@ -5,6 +5,7 @@ import type {
   ConnectionColumn,
   ConnectionOptions,
   ConnectionRequestOptions,
+  ConnectionSearchSettings,
 } from "../src/lib/connection/types.ts";
 import type {
   LocalColumn,
@@ -23,6 +24,7 @@ import type {
   DataTableProps,
   DataTableQuery,
   DataTableSelection,
+  DataTableSelectRowEvent,
   PageSizeProps,
   PaginationProps,
   PaginationQueryProps,
@@ -167,6 +169,12 @@ describe("an optional field given as undefined, under the strict preset (#1763)"
     expectTypeOf<MayBeUndefined<Required<DataTableQuery>>>().toBeNever();
     expectTypeOf<MayBeUndefined<Required<DataTableColumnState>>>().toBeNever();
     expectTypeOf<MayBeUndefined<Required<DataTablePageInfo>>>().toBeNever();
+    expectTypeOf<
+      MayBeUndefined<Required<ConnectionSearchSettings>>
+    >().toBeNever();
+    expectTypeOf<
+      MayBeUndefined<Required<DataTableSelectRowEvent>>
+    >().toBeNever();
     expectTypeOf<MayBeUndefined<Connection<Item>["table"]>>().toEqualTypeOf<
       "pageInfo" | "searchOptions" | "searchSettings"
     >();

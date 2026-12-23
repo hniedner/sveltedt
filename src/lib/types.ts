@@ -169,7 +169,7 @@ export interface DataTableSortSummaryEntry extends DataTableSortEntry {
  * `rowCount`), so give them to both components (one object passed to both says the same line in both). The English
  * defaults are `defaultMessages` in `src/lib/messages.ts` (`dist/messages.js` in the installed package). A complete
  * translation typed as `DataTableMessages` must give every key, including `endOfTable` and `columnWidthValue`, both
- * added in 0.18.0; the `messages` prop takes a `Partial` of this type and needs neither.
+ * added in 0.18.0; the `messages` prop takes any of the keys ({@link MessageOverrides}) and needs neither.
  */
 export interface DataTableMessages extends Pick<
   PaginationMessages,
