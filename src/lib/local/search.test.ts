@@ -445,6 +445,25 @@ describe("LOCAL-26", () => {
     expect(found(values, selection(["a (b)"]))).toEqual(["b"]);
     expect(found(values, selection(["x.y"]))).toEqual(["c"]);
   });
+  it("answers many selected values over many rows of few distinct texts in time that grows with them, not with their product (#1764)", () => {
+    const queryOf = (n: number) => {
+      const run = build(
+        Array.from({ length: n }, (_, i) => ({
+          id: String(i),
+          v: `v${i % 5}`,
+        })),
+      );
+      const none = Array.from({ length: n }, (_, i) => `other ${i}`);
+      return () => run(selection([...none, "V3"]));
+    };
+    expect(queryOf(1000)().total).toBe(200);
+    const queries = new Map([2000, 8000].map((n) => [n, queryOf(n)]));
+    const { small, large, linear } = takesLinearTime(
+      (n) => queries.get(n)?.(),
+      8000,
+    );
+    expect(linear, `2,000: ${small} ms, 8,000: ${large} ms`).toBe(true);
+  });
   it("ignores diacritics of text already decomposed", () => {
     expect(found(["Café", "Cafe\u0301"], selection(["cafe"]))).toEqual([
       "a",

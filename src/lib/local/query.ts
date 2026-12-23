@@ -647,10 +647,15 @@ const diacritics = (text: string): string =>
 // The text as the search reads it, in a cell and in the search text alike (LOCAL-20 to LOCAL-22); İ loses its dot
 // to diacritics
 const fold = (text: string): string =>
-  diacritics(text.replace(/\r\n|[\r\n\u2028\u2029]/g, " ")).replace(
-    /\u0131/g,
-    "i",
-  );
+  // Printable ASCII is its own folded text; returned as it is, a search of such rows takes about 40 % less time
+  // (100,000 rows of 20 columns, Node 26, 2026-12-22; #1764)
+  // Stryker disable next-line ConditionalExpression: made true, equivalent, only slower; false fails LOCAL-20
+  /[^ -~]/.test(text)
+    ? diacritics(text.replace(/\r\n|[\r\n\u2028\u2029]/g, " ")).replace(
+        /\u0131/g,
+        "i",
+      )
+    : text;
 
 // Words that must occur, and words that must not, as case-insensitive patterns of escaped text
 interface Words {
@@ -764,7 +769,7 @@ function filterTexts<Row>(
   });
 }
 
-// Each row's folded search text of the column, or a refusal naming the column, the kind and the first row holding
+// Each row's search text of the column, not yet folded, or a refusal naming the column, the kind and the first row holding
 // one with no text, and the remedy (PRD-S4)
 function searchTexts<Row>(
   rows: readonly Row[],
@@ -774,7 +779,7 @@ function searchTexts<Row>(
   shown?: Callback<Row>,
 ): string[] {
   if (entry.filterValue !== undefined)
-    return filterTexts(rows, id, entry.filterValue).map(fold);
+    return filterTexts(rows, id, entry.filterValue);
   if (shown !== undefined) return shownTexts(rows, id, shown);
   const value = accessor(id, entry, ["value"]);
   return rows.map((row, index) => {
@@ -785,16 +790,16 @@ function searchTexts<Row>(
         `The column id ${named(id)} cannot search a value of kind ${typeof held} (row ${index}); give its ` +
           `entry a filterValue that returns its text${remedy}.`,
       );
-    return fold(text as string);
+    return text as string;
   });
 }
 
-// Each row's folded text that a table column's value gives (LOCAL-58)
+// Each row's text that a table column's value gives (LOCAL-58)
 const shownTexts = <Row>(
   rows: readonly Row[],
   id: string,
   shown: Callback<Row>,
-): string[] => filterTexts(rows, id, shown, TABLE_VALUE).map(fold);
+): string[] => filterTexts(rows, id, shown, TABLE_VALUE);
 // The field a message names for a table column's value, apart from the map's own `value`
 const TABLE_VALUE = "value of tableColumns";
 
@@ -847,7 +852,7 @@ function filterTest<Row>(
     if (!applies(words)) return undefined;
     // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
     const texts = searchTexts(rows, id, entry, "", shown.get(id));
-    return (index) => holds(words, [texts[index]]);
+    return (index) => holds(words, [fold(texts[index])]);
   }
   if (state.selected.length === 0) return undefined;
   const selected = state.selected.map((value) =>
@@ -855,7 +860,18 @@ function filterTest<Row>(
   );
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
   const texts = searchTexts(rows, id, entry, "");
-  return (index) => selected.some((value) => value.test(texts[index]));
+  // One verdict per distinct text, so the selected values are tried once for each, not once for each row (#1764)
+  const verdicts = new Map<string, boolean>();
+  return (index) => {
+    const text = texts[index];
+    let verdict = verdicts.get(text);
+    if (verdict === undefined) {
+      const folded = fold(text);
+      verdict = selected.some((value) => value.test(folded));
+      verdicts.set(text, verdict);
+    }
+    return verdict;
+  };
 }
 
 // The global search's test over the searchable columns, or none when its text holds no word
@@ -878,7 +894,7 @@ function searchTest<Row>(
   return (index) =>
     holds(
       words,
-      cells.map((texts) => texts[index]),
+      cells.map((texts) => fold(texts[index])),
     );
 }
 
