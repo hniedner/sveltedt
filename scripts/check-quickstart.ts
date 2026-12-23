@@ -23,6 +23,8 @@ export const DOC_01: Rows = [
   ["docs/guides/local-rows.md", "consumer/src/routes/local/+page.svelte"],
   ["docs/guides/own-server.md", "consumer/src/routes/transport/+page.svelte"],
   ["docs/guides/panels.md", "site/src/PanelsPage.svelte"],
+  ["docs/guides/linked-views.md", "site/src/LinkedLocalPage.svelte"],
+  ["docs/guides/linked-views.md", "site/src/LinkedServerPage.svelte"],
   ["docs/styling.md", "consumer/src/app.css"],
 ];
 

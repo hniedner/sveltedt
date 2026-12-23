@@ -1,0 +1,708 @@
+# Link the table with a second view
+
+An application often shows the same records twice: in the table and in a map, a chart or a graph. This guide couples the
+two in both directions: what the user selects, points at or narrows in one shows in the other. The table imports no
+second view and knows none. The application holds the shared state, and each view is given it and reports to it.
+
+Install the package and import its stylesheet as [the README's quick start](../../README.md#quick-start) shows. The
+code below is that of two pages of the test site, `/linked-local.html` and `/linked-server.html`, proved in Chromium,
+Firefox and WebKit. Their second view is a plain list, where yours draws.
+
+## Three channels
+
+Keep these three apart; none stands in for another.
+
+1. **Selected**: a set of record ids, which lasts. Ids of rows on other pages stay in the set, so a selection made in
+   the second view marks its rows on whichever page they are.
+2. **Pointed**: one record or none, which passes. The table reports it through `onpointrow` and draws it through
+   `pointedRow`. It is about the rows on the page only, and a touch screen has none: let nothing depend on it.
+3. **Restriction**: which records a view shows. It is about all matching records, never the page alone.
+
+Rules that hold for all three:
+
+- **Ids are compared as text**, `String(getRowId({ row }))`. A record's id must stay the same between requests and be
+  unique among records of its kind; where a database can give an internal id out again, use a key of your own.
+- **One set for each kind of record.** A table of places and a table of routes never share a set: a place and a route
+  can have the same id.
+- **Which marks of the second view stand for a record is yours to know**: one, several or none. An id the table does
+  not hold is ignored.
+- **Nothing moves by itself.** A selection or a pointed record set from outside turns no page and scrolls nothing.
+  "Show in the table" and "fit to the selection" are buttons the user presses.
+- **Each view hands over only the result of its own choice**, before anything it was narrowed to by the other. If each
+  handed over what it shows, the two could only shrink: clear the table's search, and the second view, still narrowed
+  to the old matches, would hold the table to them.
+- **No call may go round in a circle.** `onpointrow` is called not only on the user's move but also when rows move under
+  a resting pointer. The pages keep what each view points at in a variable of its own and hand it only to the other
+  view. If yours share one variable, compare before you write.
+
+## The second view of these pages
+
+It draws the records it is given, marks the selected and the pointed one, and reports to the page:
+
+<!-- quick start: site/src/LinkedView.svelte -->
+
+```svelte
+<script lang="ts">
+  // The second view of the linked views' pages: a plain list, where your application has its graph, map or chart. It
+  // draws the records it is given, marks the selected ones and the one pointed at in the table, and reports what the
+  // user selects and points at here. It knows no table
+  interface Props {
+    records: readonly { id: string; name: string }[];
+    selected: ReadonlySet<string>;
+    isSelectable: (id: string) => boolean;
+    pointed: string | null;
+    onselect: (ids: string[], selected: boolean) => void;
+    onpoint: (id: string | null) => void;
+    onreveal?: (id: string) => void;
+  }
+  const {
+    records,
+    selected,
+    isSelectable,
+    pointed,
+    onselect,
+    onpoint,
+    onreveal,
+  }: Props = $props();
+</script>
+
+<button
+  type="button"
+  onclick={() =>
+    onselect(
+      records.map((record) => record.id),
+      true,
+    )}
+>
+  Select all shown
+</button>
+<button type="button" onclick={() => onselect([...selected], false)}>
+  Select none
+</button>
+<ul class="linked-view" aria-label="Second view">
+  {#each records as { id, name } (id)}
+    <li
+      class={{ pointed: id === pointed }}
+      onpointerenter={(event) => {
+        if (event.pointerType !== "touch") onpoint(id);
+      }}
+      onpointerleave={() => onpoint(null)}
+      onfocusin={() => onpoint(id)}
+      onfocusout={() => onpoint(null)}
+    >
+      <label>
+        <input
+          type="checkbox"
+          checked={selected.has(id)}
+          disabled={!isSelectable(id)}
+          onchange={(event) => onselect([id], event.currentTarget.checked)}
+        />
+        {name}
+      </label>
+      {#if onreveal}
+        <button type="button" onclick={() => onreveal(id)}>
+          Show {name} in the table
+        </button>
+      {/if}
+    </li>
+  {/each}
+</ul>
+```
+
+## Selection, shared
+
+One `SvelteSet`, written by both views. A range (Shift and a press) and "select page" work on the rows of the page:
+
+<!-- quick start: site/src/linked-selection.svelte.ts -->
+
+```ts
+// One selection for the table and a second view of the same records: a set of record ids, compared as text, which the
+// application holds. Ids of rows on other pages stay in the set
+import { SvelteSet } from "svelte/reactivity";
+import type { DataTableSelectRowEvent } from "@coding_doc/sveltedt";
+
+export function linkedSelection(options: {
+  // The ids of the rows on the table's page, in the order shown: what a range and "select page" work on
+  page: () => string[];
+  // Whether either view may select the record
+  isSelectable: (id: string) => boolean;
+}) {
+  const ids = new SvelteSet<string>();
+  // Where the next range starts: the row pressed last. A selection made in the other view forgets it
+  let anchor: string | null = null;
+
+  function set(changed: readonly string[], selected: boolean): void {
+    for (const id of changed)
+      if (!selected) ids.delete(id);
+      else if (options.isSelectable(id)) ids.add(id);
+  }
+
+  return {
+    ids: ids as ReadonlySet<string>,
+    // For the table
+    onselectrow: ({
+      rowId,
+      selected,
+      range,
+    }: DataTableSelectRowEvent): void => {
+      const id = String(rowId);
+      const page = options.page();
+      const from = range && anchor !== null ? page.indexOf(anchor) : -1;
+      const to = page.indexOf(id);
+      set(
+        from === -1
+          ? [id]
+          : page.slice(Math.min(from, to), Math.max(from, to) + 1),
+        selected,
+      );
+      anchor = id;
+    },
+    onselectpage: (selected: boolean): void => {
+      set(options.page(), selected);
+    },
+    // For the second view
+    select: (changed: readonly string[], selected: boolean): void => {
+      anchor = null;
+      set(changed, selected);
+    },
+  };
+}
+```
+
+- A record that `selection.isSelectable` refuses is kept out of the set whichever view asks. The table shows what
+  `isSelected` says, so such a row would stand there checked, and the user could not clear it.
+- A selection made in the second view forgets where the last range started, so the next Shift press in the table does
+  not select from a row the user has left.
+- A change of the set makes the table ask `isSelected`, `isSelectable` and `name` again for the rows of the page. The
+  cost follows the page's size, not the number of records.
+
+## Rows in the browser
+
+<!-- quick start: site/src/LinkedLocalPage.svelte -->
+
+```svelte
+<script lang="ts">
+  import {
+    DataTable,
+    Pagination,
+    type DataTableColumn,
+    type DataTableSelection,
+  } from "@coding_doc/sveltedt";
+  import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import { createLocalQuery } from "@coding_doc/sveltedt/query";
+  import LinkedView from "./LinkedView.svelte";
+  import {
+    isSelectable,
+    records,
+    type LinkedRecord,
+  } from "./linked-records.ts";
+  import { linkedSelection } from "./linked-selection.svelte.ts";
+
+  // The most records the second view takes from the table without being asked: this page's own number, not a limit of
+  // the table. As a user's setting it would be a `$state` here
+  const SOFT_CAP = 100;
+
+  const columns: DataTableColumn<LinkedRecord>[] = [
+    {
+      id: "name",
+      label: "Name",
+      value: ({ row }) => row.name,
+      sortable: ["asc", "desc"],
+      filter: { kind: "text" },
+    },
+    { id: "kind", label: "Kind", value: ({ row }) => row.kind },
+  ];
+  // What the source and the page's own queries share, so that all of them match the same rows
+  const reading = {
+    columns: { name: {}, kind: {} },
+    tableColumns: columns,
+    locale: "en",
+  };
+
+  // 1. Selected: one set, written by both views
+  const selection = linkedSelection({
+    page: () => source.table.rows.map((row) => row.id),
+    isSelectable,
+  });
+  const boxes: DataTableSelection<LinkedRecord> = {
+    isSelected: ({ row }) => selection.ids.has(row.id),
+    isSelectable: ({ row }) => isSelectable(row.id),
+    name: ({ row }) => `Select ${row.name}`,
+  };
+  const getRowId = ({ row }: { row: LinkedRecord }): string => row.id;
+
+  // 2. Pointed: each view's own, handed to the other, so neither ever gets its own call back
+  let inTable = $state<string | null>(null);
+  let inView = $state<string | null>(null);
+
+  // 3. Restriction, into the table: the rows it is given. It reads the second view's own choice (`kind`), never the
+  // records that view shows
+  let rowsShown = $state<"all" | "selected" | "view">("all");
+  let kind = $state("");
+  const ofKind = $derived(
+    records.filter((record) => kind === "" || record.kind === kind),
+  );
+  const rows = $derived.by(() => {
+    if (rowsShown === "selected")
+      return records.filter((record) => selection.ids.has(record.id));
+    return rowsShown === "view" ? ofKind : records;
+  });
+  const source = createLocalSource<LinkedRecord>({
+    ...reading,
+    rows: () => rows,
+    query: { limit: 10 },
+  });
+
+  // Restriction, out of the table: what its search and filters match among all records, not among `rows`. The two
+  // `$derived` keep a page or a sort press from asking again. Above the soft cap this view is not narrowed, until the
+  // user asks for all of these matches
+  let follow = $state(false);
+  const filters = $derived(source.query.filters);
+  const search = $derived(source.query.search);
+  const criteriaText = $derived(JSON.stringify({ filters, search }));
+  let allOf = $state<string | null>(null);
+  const cap = $derived(allOf === criteriaText ? records.length : SOFT_CAP);
+  const ask = createLocalQuery({ ...reading, rows: records });
+  const matches = $derived(ask({ filters, search, limit: cap }));
+  const tooMany = $derived(follow && matches.total > matches.rows.length);
+  // "Show all" goes away once pressed, so it hands its focus on
+  let followBox = $state<HTMLInputElement>();
+  const showAll = (): void => {
+    allOf = criteriaText;
+    followBox?.focus();
+  };
+  const inViewNow = $derived.by(() => {
+    if (!follow || tooMany) return ofKind;
+    const ids = new Set(matches.rows.map((row) => row.id));
+    return ofKind.filter((record) => ids.has(record.id));
+  });
+
+  // "Show in the table": the page that holds the record, among the rows the table shows now
+  let missing = $state("");
+  function reveal(id: string): void {
+    const { limit } = source.query;
+    const shown = createLocalQuery({ ...reading, rows })({
+      ...source.query,
+      offset: 0,
+      limit: records.length,
+    });
+    const at = shown.rows.findIndex((row) => row.id === id);
+    missing = at === -1 ? "The table's rows do not hold this record." : "";
+    if (at !== -1)
+      source.query = { ...source.query, offset: at - (at % limit) };
+  }
+</script>
+
+{#snippet criteria()}
+  <label>
+    Rows
+    <select
+      value={rowsShown}
+      onchange={(event) =>
+        (rowsShown = event.currentTarget.value as typeof rowsShown)}
+    >
+      <option value="all">All</option>
+      <option value="selected">Selected</option>
+      <option value="view">Of the second view's kind</option>
+    </select>
+  </label>
+{/snippet}
+
+<main>
+  <h1>Linked views, rows in the browser</h1>
+  <DataTable
+    {...source.table}
+    {columns}
+    {getRowId}
+    caption="Records"
+    regionLabel="Records table"
+    {criteria}
+    messages={{ empty: "No record to show: choose other rows." }}
+    selection={boxes}
+    onselectrow={selection.onselectrow}
+    onselectpage={selection.onselectpage}
+    onpointrow={(id: string | number | null) =>
+      (inTable = id === null ? null : String(id))}
+    pointedRow={inView}
+  />
+  {#if source.pager}
+    <Pagination {...source.pager} label="Records pages" />
+  {/if}
+  <p role="status" aria-label="Rows">
+    {rowsShown === "all"
+      ? `All ${records.length} records.`
+      : `Only ${rows.length} of ${records.length} records.`}
+  </p>
+
+  <section aria-label="Second view">
+    <label>
+      Kind
+      <select
+        value={kind}
+        onchange={(event) => (kind = event.currentTarget.value)}
+      >
+        <option value="">All</option>
+        <option value="city">City</option>
+        <option value="river">River</option>
+        <option value="lake">Lake</option>
+      </select>
+    </label>
+    <label>
+      <input
+        type="checkbox"
+        bind:this={followBox}
+        checked={follow}
+        onchange={(event) => (follow = event.currentTarget.checked)}
+      />
+      Follow the table's search and filters
+    </label>
+    <p role="status" aria-label="Second view">
+      {#if tooMany}
+        {matches.total} records match, too many to show unasked: this view is not
+        narrowed.
+      {/if}
+      {missing}
+    </p>
+    {#if tooMany}
+      <button type="button" onclick={showAll}>Show all {matches.total}</button>
+    {/if}
+    <LinkedView
+      records={inViewNow}
+      selected={selection.ids}
+      {isSelectable}
+      pointed={inTable}
+      onselect={selection.select}
+      onpoint={(id: string | null) => (inView = id)}
+      onreveal={reveal}
+    />
+  </section>
+</main>
+```
+
+**Into the table**, the restriction is a shorter list of `rows`. The user stays on their page, or on the last one when
+the list ends before it. The pager's totals are then those of the shorter list. The table's own live text says nothing
+of such a change, so the page has a status line of its own that announces the new count. "Reset table" does not clear
+the restriction, which is your state: show it, and the way back, in the `criteria` snippet. With no row left the table
+says "No data."; `messages.empty` says it in your words.
+
+"Rows: Selected" is a choice of the user, not something that starts with the first selection: rows would vanish
+under the pointer of a user who selects in the table. While it is on, clearing a row's box takes the row away.
+
+**Out of the table**, the ids of all matching rows come from the query function, `createLocalQuery`, asked with the
+source's filters and search over **all** the records. No sort is given, so none is computed.
+
+**A record on another page.** The page looks up the record's place in the table's present order and writes the offset
+of its page. That sorts the rows once more for each press. A table whose rows come from a server cannot do this unless
+the server tells the place; there, restrict the table to the selected rows instead.
+
+## Rows from a server
+
+<!-- quick start: site/src/LinkedServerPage.svelte -->
+
+```svelte
+<script lang="ts">
+  import {
+    DataTable,
+    Pagination,
+    type DataTableColumn,
+    type DataTableSelection,
+    type DataTableQuery,
+  } from "@coding_doc/sveltedt";
+  import {
+    createConnection,
+    createConnectionRequest,
+    type ConnectionColumn,
+    type ConnectionRequest,
+  } from "@coding_doc/sveltedt/connection";
+  import LinkedView from "./LinkedView.svelte";
+  import {
+    isSelectable,
+    records,
+    type LinkedRecord,
+  } from "./linked-records.ts";
+  import { linkedSelection } from "./linked-selection.svelte.ts";
+
+  // What the routes hold: the most ids the table's takes with a request, and the most the matches' answers
+  const MAX_IDS = 256;
+  const MAX_MATCHES = 1000;
+  // The most records the second view takes from the table without being asked: this page's own number, not a limit of
+  // the table. As a user's setting it would be a `$state` here
+  const SOFT_CAP = 100;
+
+  const columns: DataTableColumn<LinkedRecord>[] = [
+    {
+      id: "name",
+      label: "Name",
+      value: ({ row }) => row.name,
+      sortable: ["asc", "desc"],
+      filter: { kind: "text" },
+    },
+    { id: "kind", label: "Kind", value: ({ row }) => row.kind },
+  ];
+  const map: ConnectionColumn[] = [
+    { data: "name", id: "name" },
+    { data: "kind", id: "kind" },
+  ];
+
+  async function post(
+    path: string,
+    body: object,
+    signal: AbortSignal,
+  ): Promise<unknown> {
+    const answer = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!answer.ok) throw new Error(`${path} answered ${answer.status}.`);
+    return answer.json();
+  }
+
+  // Into the table: the ids its rows are restricted to, or null for all rows
+  let restriction = $state.raw<string[] | null>(null);
+  // The restriction of the rows on screen, which "Cancel" returns to
+  let shownWith: string[] | null = null;
+
+  async function send({
+    request,
+    signal,
+  }: {
+    request: ConnectionRequest;
+    signal: AbortSignal;
+  }): Promise<unknown> {
+    const nodes = restriction;
+    const answer = (await post(
+      "/api/linked/table",
+      nodes === null ? request : { ...request, nodes },
+      signal,
+    )) as { recordsFiltered: number };
+    // More rows than ids: the server did not read `nodes`, so its rows must not be shown as the restricted ones
+    if (nodes !== null && answer.recordsFiltered > nodes.length)
+      throw new Error("The route did not apply the restriction.");
+    if (!signal.aborted) shownWith = nodes;
+    return answer;
+  }
+  const connection = createConnection<LinkedRecord>({
+    form: "json",
+    send,
+    columns: map,
+    query: { limit: 10 },
+    onerror: (error) => console.error(error),
+  });
+
+  let refused = $state("");
+  // One request, for the first page: a search intent always loads, also with the text it has, and aborts the request
+  // that runs
+  function restrict(next: string[] | null): void {
+    refused =
+      next !== null && next.length > MAX_IDS
+        ? `${next.length} records are selected, more than the ${MAX_IDS} the table takes: not restricted.`
+        : "";
+    if (refused !== "") return;
+    restriction = next;
+    connection.table.onsearch(connection.query.search);
+  }
+  // With rows on screen, "Cancel" returns to the query they answer, and here to their restriction too
+  function cancel(): void {
+    const returns = connection.table.busy;
+    connection.table.oncancel();
+    if (returns) restriction = shownWith;
+  }
+
+  // Out of the table: the ids of all rows its search and filters match, without `nodes`. The text changes only when
+  // the search or a filter does, so a page or a sort press asks nothing
+  const criteriaText = $derived(
+    JSON.stringify({
+      filters: connection.query.filters,
+      search: connection.query.search,
+    }),
+  );
+  // Above the soft cap this view is not narrowed, until the user asks for all of these matches
+  let allOf = $state<string | null>(null);
+  const cap = $derived(allOf === criteriaText ? MAX_MATCHES : SOFT_CAP);
+  interface Matches {
+    nodes: string[];
+    matched: number;
+    error?: string | null;
+  }
+  let matches = $state.raw<Matches | null>(null);
+  let matchesFailed = $state(false);
+  let follow = $state(false);
+  $effect(() => {
+    if (!follow) return;
+    const asked = JSON.parse(criteriaText) as Pick<
+      DataTableQuery,
+      "filters" | "search"
+    >;
+    const controller = new AbortController();
+    const { signal } = controller;
+    post(
+      "/api/linked/matches",
+      createConnectionRequest(
+        { columns: map, form: "json" },
+        { ...asked, limit: cap },
+      ),
+      signal,
+    ).then(
+      (body) => {
+        if (signal.aborted) return;
+        const answer = body as Matches;
+        matchesFailed = !!answer.error;
+        if (!answer.error) matches = answer;
+      },
+      (error: unknown) => {
+        if (signal.aborted) return;
+        console.error(error);
+        matchesFailed = true;
+      },
+    );
+    return () => controller.abort();
+  });
+  const tooMany = $derived(
+    follow &&
+      matches !== null &&
+      matches.matched > Math.min(cap, matches.nodes.length),
+  );
+  // "Show all" goes away once answered, so it hands its focus on
+  let followBox = $state<HTMLInputElement>();
+  const showAll = (): void => {
+    allOf = criteriaText;
+    followBox?.focus();
+  };
+  const inViewNow = $derived.by(() => {
+    if (!follow || matches === null || tooMany) return records;
+    const ids = new Set(matches.nodes);
+    return records.filter((record) => ids.has(record.id));
+  });
+
+  const selection = linkedSelection({
+    page: () => connection.table.rows.map((row) => row.id),
+    isSelectable,
+  });
+  const boxes: DataTableSelection<LinkedRecord> = {
+    isSelected: ({ row }) => selection.ids.has(row.id),
+    isSelectable: ({ row }) => isSelectable(row.id),
+    name: ({ row }) => `Select ${row.name}`,
+  };
+  const getRowId = ({ row }: { row: LinkedRecord }): string => row.id;
+  let inTable = $state<string | null>(null);
+  let inView = $state<string | null>(null);
+</script>
+
+{#snippet criteria()}
+  <button type="button" onclick={() => restrict([...selection.ids])}>
+    Only the selected
+  </button>
+  <button type="button" onclick={() => restrict(null)}>All rows</button>
+{/snippet}
+
+<main>
+  <h1>Linked views, rows from a server</h1>
+  <DataTable
+    {...connection.table}
+    oncancel={cancel}
+    {columns}
+    {getRowId}
+    caption="Records"
+    regionLabel="Records table"
+    {criteria}
+    selection={boxes}
+    onselectrow={selection.onselectrow}
+    onselectpage={selection.onselectpage}
+    onpointrow={(id: string | number | null) =>
+      (inTable = id === null ? null : String(id))}
+    pointedRow={inView}
+  />
+  {#if connection.pager}
+    <Pagination {...connection.pager} label="Records pages" />
+  {/if}
+  <p role="status" aria-label="Rows">
+    {restriction === null
+      ? "All records."
+      : `Only the ${restriction.length} records selected before.`}
+    {refused}
+  </p>
+
+  <section aria-label="Second view">
+    <label>
+      <input
+        type="checkbox"
+        bind:this={followBox}
+        checked={follow}
+        onchange={(event) => (follow = event.currentTarget.checked)}
+      />
+      Follow the table's search and filters
+    </label>
+    <p role="status" aria-label="Second view">
+      {#if follow && matchesFailed}
+        The table's matches could not be read; this view stays as it was.
+      {:else if tooMany}
+        {matches?.matched} records match, too many to show unasked: this view is not
+        narrowed.
+      {/if}
+    </p>
+    {#if tooMany && matches !== null && matches.matched <= MAX_MATCHES}
+      <button type="button" onclick={showAll}>
+        Show all {matches.matched}
+      </button>
+    {/if}
+    <LinkedView
+      records={inViewNow}
+      selected={selection.ids}
+      {isSelectable}
+      pointed={inTable}
+      onselect={selection.select}
+      onpoint={(id: string | null) => (inView = id)}
+    />
+  </section>
+</main>
+```
+
+**Into the table**, the ids go with the table's request under a key of your own, here `nodes`. The rest stays
+DataTables' request, to which its own clients add parameters the same way.
+
+- The restriction changes in one handler, which then calls `table.onsearch` with the search as it is: one request, for
+  the first page, and a running one is aborted. An `$effect` that calls `reload()` sends a second request when the page
+  mounts, and stays on a page that may no longer exist.
+- "Cancel" returns the table to the query of the rows on screen, and `cancel` returns the restriction with it.
+- A server that does not know the key ignores it and answers all rows. `send` refuses an answer with more matching
+  rows than ids were sent. That does not catch every case, as a search can leave few rows by itself: when the route is
+  yours, let it refuse a list it cannot use, or repeat in its answer what it applied and compare that.
+- With a first page loaded on the server ([the option `answer`](connect-a-server.md#the-first-page-from-the-server))
+  the browser sends nothing at mount, so the server's load adds the key itself.
+
+**Out of the table**, a second request asks for the ids of all rows that match. `createConnectionRequest` builds it from
+the filters and the search. It leaves out `nodes`, by the rule above, and the sort, which changes no match. It also
+leaves out `searchSettings`: if your table has search options, add their values to the text and to the request, as your
+`send` does. The request goes out again only when that text changes, not for a page or a sort, and a newer one aborts
+it.
+
+**The two routes** here are stand-ins ([site/src/linked-answers.ts](../../site/src/linked-answers.ts)). With
+[datatables-backend](https://github.com/hniedner/datatables-backend), its guide [A table linked to a graph
+view](https://github.com/hniedner/datatables-backend/blob/main/docs/usage.md#a-table-linked-to-a-graph-view) has both
+routes in Python, with the checks they need. Two things to know there: send each id in the type of the key column (a
+number for an integer key), and up to 256 ids go with the request, while a longer selection is stored first and sent as
+one id. Whatever the server: the ids come from the browser, so the route checks them, bounds their number and applies
+them on top of what the user may see, never in place of it.
+
+## How many records
+
+The table has no limit here, and neither has the local source. The numbers on these pages are the application's:
+
+- **A soft cap** (100 here), up to which the second view follows the table without being asked. Above it the view is not
+  narrowed at all. The page says how many records match and offers "Show all", for that search alone. It never shows the
+  first hundred: a cut list depends on the order and reads as the whole result.
+- **The server's maximum** (1,000 here), which bounds one answer. Above it the page only names the count.
+- **The ids one request may carry** (256 here). Above it the page says so and leaves the table as it is.
+
+Set the soft cap to what your second view draws well. To let the user choose, keep it in a variable of your own, as the
+comment in the code says.
+
+## The restriction in the page's address
+
+Keep it beside the query ([Reading and writing the query](connect-a-server.md#reading-and-writing-the-query)): a
+short list as text, a long one stored on your server under an id. Read it before the source or the connection is
+created, so the first rows are already restricted, and check each id as any text from a link. A saved offset can lie
+past the end of the restricted rows. The local source then starts at the first page; the connection helper asks for the
+offset as given, so write offset 0 when the restriction in the address is not the one the offset was saved with.

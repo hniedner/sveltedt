@@ -1,16 +1,25 @@
 // The test site's server, on Node's own http module. At start it reads every file of the build folder into a map
 // from URL path to contents; a request is answered only by a lookup in that map, so no request text ever becomes a
-// file path. The two exceptions are the routes /api/orders, which answers from the site's fixed list, and /api/people,
-// which answers from PRD-W3's rows (site/src/people.ts); both answer through the local data source's query function and
-// read no file.
+// file path. The exceptions are the routes /api/orders, which answers from the site's fixed list, /api/people, which answers
+// from PRD-W3's rows (site/src/people.ts), and the two under /api/linked, which take a posted JSON body
+// (site/src/linked-answers.ts); all answer through the local data source's query function and read no file.
 // Start it after the site's build with: node site/server.ts (it serves the folder dist beside this file)
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { createServer, type Server, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import { extname, join, relative, sep } from "node:path";
 import { createLocalQuery } from "@coding_doc/sveltedt/query";
 import type { DataTableSortEntry } from "@coding_doc/sveltedt";
 import { orders } from "./src/orders.ts";
 import { count } from "./src/count.ts";
+import {
+  answerLinkedMatches,
+  answerLinkedTable,
+} from "./src/linked-answers.ts";
 import { answerPeople } from "./src/people.ts";
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -128,6 +137,40 @@ function answerOrders(query: URLSearchParams, response: ServerResponse): void {
   );
 }
 
+// The linked views' routes by path, each the answer to a parsed body, or undefined to refuse it
+const LINKED = new Map([
+  ["/api/linked/table", answerLinkedTable],
+  ["/api/linked/matches", answerLinkedMatches],
+]);
+// The most a posted body may hold: 256 ids of 255 characters are 66 KB
+const MAX_BODY = 100_000;
+
+// Reads the posted body up to MAX_BODY and answers it; one that is longer, no JSON or refused by the route gets 400
+async function answerPosted(
+  request: IncomingMessage,
+  response: ServerResponse,
+  answer: (body: unknown) => object | undefined,
+): Promise<void> {
+  let body: object | undefined;
+  try {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of request as AsyncIterable<Buffer>) {
+      size += chunk.length;
+      if (size > MAX_BODY) throw new Error("The body is too long.");
+      chunks.push(chunk);
+    }
+    body = answer(JSON.parse(Buffer.concat(chunks).toString()));
+  } catch {
+    body = undefined;
+  }
+  if (body === undefined) refuseRequest(response);
+  else
+    response
+      .writeHead(200, { "Content-Type": "application/json" })
+      .end(JSON.stringify(body));
+}
+
 function serve(files: ReadonlyMap<string, BuiltFile>): Server {
   return createServer((request, response) => {
     const url = request.url ?? "";
@@ -147,6 +190,11 @@ function serve(files: ReadonlyMap<string, BuiltFile>): Server {
         response
           .writeHead(200, { "Content-Type": "application/json" })
           .end(JSON.stringify(answer.body));
+      return;
+    }
+    const linked = LINKED.get(path);
+    if (linked) {
+      void answerPosted(request, response, linked);
       return;
     }
     if (!file) {
