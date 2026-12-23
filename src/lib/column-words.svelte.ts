@@ -28,12 +28,12 @@ export class ColumnWords {
 
   constructor(host: ColumnWordsHost) {
     this.#host = host;
-    // The first `columnState` after a change announces it if it shows it, and only then (COL-12); its `order` and
-    // `widths` are read too, so a state the application changes in place counts as well
+    // The first `columnState` after a change announces it if it shows it, and only then (COL-12); the entries of
+    // its `order` and `widths` are read too, so a state the application changes in place counts as well
     $effect(() => {
       const state = host.columnState();
-      void state?.order;
-      void state?.widths;
+      for (const given of [state?.order, state?.widths])
+        void Object.values(given ?? {});
       untrack(() => {
         const awaited = this.#awaited;
         this.#awaited = null;

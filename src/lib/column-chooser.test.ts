@@ -1073,35 +1073,50 @@ describe("resize announcements in the simulated DOM", () => {
     const table = await opened(200);
     const seen = watchAdditions(table.container, ANY);
     await press(table, "Wider Name", 210);
-    await table.rerender({
+    const invalid = {
       columns: "name",
       columnState: sized(210),
-    });
+    } as unknown as Partial<DataTableProps<Item>>;
+    await table.rerender(invalid);
     expect(within(table.container).getAllByRole("alert")).toHaveLength(1);
     expect(seen.added()).toBe(0);
   });
 
-  // As an application's own $state object whose `widths` it assigns: `columnState` stays the same object
-  it("a columnState whose widths the application changes in place is announced", async () => {
-    let changed = (): void => {};
-    const subscribe = createSubscriber((update) => {
-      changed = update;
-    });
-    let widths = { name: 200 };
-    const state: DataTableColumnState = {
-      hidden: [],
-      get widths() {
+  // As an application's own deep $state object, of which it assigns one width or splices the order: `columnState`, its
+  // `widths` and its `order` stay the same objects, and only the entries tell their readers
+  it("a columnState whose entries the application changes in place is announced: a width, then a move", async () => {
+    // The object, and the call that tells the readers of its entries alone
+    const told = <T extends object>(held: T): [T, () => void] => {
+      let changed = (): void => {};
+      const subscribe = createSubscriber((update) => {
+        changed = update;
+      });
+      const get = (target: T, key: string | symbol): unknown => {
         subscribe();
-        return widths;
-      },
+        return Reflect.get(target, key);
+      };
+      return [new Proxy(held, { get }), () => changed()];
     };
-    const table = await opened(200, { columnState: state });
-    const seen = watchAdditions(table.container, "Name width 210 pixels");
+    const widths = { name: 200 };
+    const order = ["name", "code", "date"];
+    const [toldWidths, widthsChanged] = told(widths);
+    const [toldOrder, orderChanged] = told(order);
+    const table = await opened(200, {
+      columnState: { hidden: [], widths: toldWidths, order: toldOrder },
+    });
+    const resized = watchAdditions(table.container, "Name width 210 pixels");
     await press(table, "Wider Name", 210);
-    widths = { name: 210 };
-    changed();
+    widths.name = 210;
+    widthsChanged();
     await tick();
-    expect(seen.added()).toBe(1);
+    expect(resized.added()).toBe(1);
+    const moved = watchAdditions(table.container, "Name moved to position 2");
+    entryButton(table, "Move later Name").click();
+    await tick();
+    order.splice(0, 2, "code", "name");
+    orderChanged();
+    await tick();
+    expect(moved.added()).toBe(1);
   });
 
   it("the words of a move replace those of a resize, and the reverse", async () => {
