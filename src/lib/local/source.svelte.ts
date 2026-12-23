@@ -194,14 +194,16 @@ function open<Row>(
 // that context). `held` and `page` are read by the returned object's getters, so they are state
 class LocalPages<Row> {
   // The query held, one object replaced as a whole
-  held: HeldQuery;
+  // Its first value is set by the constructor; declared here, as the mutation run's instrumented constructor may not
+  // hold a rune
+  held = $state.raw() as HeldQuery;
   // The answered page; none while the source has failed
   page = $state.raw<LocalPage<Row>>();
   readonly #options: LocalSourceOptions<Row>;
   readonly #locale: string;
   readonly #taken: Taken;
   // What `rows` gives, read again when what it reads changes; a derived value, so it never throws
-  readonly #got: Read<Row>;
+  readonly #got = $derived.by(() => readRows(this.#options));
   // The read last answered, the list it gave (undefined when reading it threw) and the query function over it
   #seen: Read<Row>;
   #rows: readonly Row[] | undefined;
@@ -218,13 +220,12 @@ class LocalPages<Row> {
     this.#options = options;
     this.#locale = locale;
     this.#taken = takeColumns(options);
-    this.#got = $derived.by(() => readRows(options));
     this.#seen = untrack(() => this.#got);
     this.#rows = "list" in this.#seen ? this.#seen.list : undefined;
     this.#run = untrack(() => open(this.#seen, this.#taken, locale));
     // A query that is no object is held as the empty one, whose missing limit the first answer refuses (LOCAL-37)
     const first = hold(isObject(query) ? query : ({} as DataTableQuery));
-    this.held = $state.raw(first);
+    this.held = first;
     this.#initialSort = isSortList(first.sort) ? copySort(first.sort) : [];
     untrack(() =>
       // Stryker disable next-line BooleanLiteral: `true` is equivalent, at creation no page is held, so `#answered` is false

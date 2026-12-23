@@ -75,7 +75,9 @@ class ServerPages<Row> {
   // The current query, one object replaced as a whole, so a read gets the same object until it changes (CONN-46). Not
   // a `$derived` over five fields: on the server a derived created during the render is computed once, so a write in
   // the script would not reach it, and after unmount a derived is no longer recomputed
-  query: ConnectionHeldQuery;
+  // Its first value is set by the constructor; declared here, as the mutation run's instrumented constructor may not
+  // hold a rune
+  query = $state.raw() as ConnectionHeldQuery;
   // The declared search options, none when not given or refused (#1736)
   readonly declared: InitialSearch["declared"];
   readonly #options: ConnectionOptions;
@@ -107,7 +109,7 @@ class ServerPages<Row> {
   constructor(options: ConnectionOptions) {
     const { first, notObject, search, given } = holdStart(options);
     this.#options = options;
-    this.query = $state.raw(first);
+    this.query = first;
     this.declared = search.declared;
     this.#first = first;
     this.#notObject = notObject;
