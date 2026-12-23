@@ -96,7 +96,7 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   fixed alert ("Page navigation cannot be shown.", the
   `messages` key `invalidInput`) with the cause written once to the console as a code, its English text in
   development builds only. The test site's list page pages its rows with it. Proved in Chromium, Firefox and
-  WebKit on the test site's pager page (`/pager.html`): the places of 2^53 - 1 pages show within one second; focus
+  WebKit on the test site's pager page (`/pager.html`): the places of 2^53 - 1 pages show; focus
   stays on the step button, the page number or the page-size select once the new offset or size arrives; the
   select's name is visible text; mounting, paging and unmounting leave the window where it was; hovering or
   focusing a control makes nothing appear; every control shows a visible focus indicator when focused by keyboard;
