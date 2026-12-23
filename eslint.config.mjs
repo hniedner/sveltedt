@@ -26,17 +26,6 @@ const shared = {
   "no-implied-eval": "error",
   "no-new-func": "error",
 };
-// The library's length limits (the owner, 2026-12-22), blank lines and script comments not
-// counted (a component's markup and style comments are): a file, and a function
-const maxLines = (max) => ({
-  "max-lines": ["error", { max, skipBlankLines: true, skipComments: true }],
-});
-const maxLinesPerFunction = (max) => ({
-  "max-lines-per-function": [
-    "error",
-    { max, skipBlankLines: true, skipComments: true },
-  ],
-});
 // No inline configuration: a comment cannot switch a rule off.
 const linterOptions = {
   noInlineConfig: true,
@@ -504,24 +493,21 @@ export default [
   },
   {
     // Library code (src/lib outside its test files) keeps cyclomatic complexity at 5 or less (#278, the owner's
-    // decision); scripts, the test site and tests keep the 20 above.
+    // decision); scripts, the test site and tests keep the 20 above. A file has at most 500 lines and a function 100 (the
+    // owner, 2026-12-22), blank lines and script comments not counted (a component's markup and style comments are).
     files: ["src/lib/**"],
     ignores: ["**/*.test.ts"],
     rules: {
       complexity: ["error", 5],
-      ...maxLines(500),
-      ...maxLinesPerFunction(100),
+      "max-lines": [
+        "error",
+        { max: 500, skipBlankLines: true, skipComments: true },
+      ],
+      "max-lines-per-function": [
+        "error",
+        { max: 100, skipBlankLines: true, skipComments: true },
+      ],
     },
-  },
-  // The places over a length limit when it came, each held at its length of that day, so none grows. Lower the number
-  // when a place shrinks; an entry goes with its issue, and none is added.
-  {
-    files: ["src/lib/connection/connection.svelte.ts"],
-    rules: maxLinesPerFunction(292), // #1783
-  },
-  {
-    files: ["src/lib/local/source.svelte.ts"],
-    rules: maxLinesPerFunction(210), // #1783
   },
   // After the TypeScript blocks: the Svelte parser reads components and .svelte.ts runes, TypeScript inside them.
   ...svelte.configs.recommended,

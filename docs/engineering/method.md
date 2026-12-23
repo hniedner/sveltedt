@@ -101,7 +101,7 @@ Two checks keep the tests honest:
 | Second caller | Where is the second real caller of this interface, base class, factory or generic parameter? | It has one. A component repo's public interface is exempt (the section 7 threshold wins there); its internals are not. |
 | Requested setting | Which requirement or issue asks for this option? | None does |
 | Complexity | Does it pass the linter's complexity limit (ruff `C901`, ESLint `complexity`, clippy `cognitive_complexity`)? | It is over the limit with no recorded reason |
-| Length | Is each library file at 500 lines or less and each function at 100 or less (ESLint `max-lines` and `max-lines-per-function`, blank lines and script comments not counted, tests exempt)? | It is over a limit, or a place on the list in `eslint.config.mjs` grows |
+| Length | Is each library file at 500 lines or less and each function at 100 or less (ESLint `max-lines` and `max-lines-per-function`, blank lines and script comments not counted, tests exempt)? | It is over a limit |
 | Smaller diff | Could the same tests pass with fewer lines or moving parts? | A review shows a smaller way |
 | New dependency | Is there a library-first page (section 8)? | There is none |
 | Duplication | Does copy detection on changed files (e.g. jscpd) find a repeat? | A new block repeats an existing one |
