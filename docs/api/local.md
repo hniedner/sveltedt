@@ -4,6 +4,36 @@
 the application holds for `DataTable` and `Pagination`. Its query function, for a server or a test, is
 `@coding_doc/sveltedt/query`.
 
+## Functions
+
+### createLocalSource()
+
+> **createLocalSource**\<`Row`\>(`options`): [`LocalSource`](#localsource)\<`Row`\>
+
+Sorts, filters, searches and pages rows the application holds, for `DataTable` and `Pagination`: the same
+table and pager props as the connection helper, without its transport, each change computed at once.
+
+Call it in a component's script: it reads `rows` again in an `$effect.pre`, which must be created while that
+component initialises. On the server it computes the first page at creation, so the server-rendered page shows it.
+
+Read `pager` and `table`'s values from the returned object, never destructured: they are getters.
+
+#### Type Parameters
+
+##### Row
+
+`Row` = `unknown`
+
+#### Parameters
+
+##### options
+
+[`LocalSourceOptions`](#localsourceoptions)\<`Row`\>
+
+#### Returns
+
+[`LocalSource`](#localsource)\<`Row`\>
+
 ## Interfaces
 
 ### LocalSource
@@ -15,47 +45,6 @@ What `createLocalSource` returns: the props of `DataTable` and, once a query is 
 ##### Row
 
 `Row`
-
-#### Properties
-
-##### pager
-
-> `readonly` **pager**: [`PaginationQueryProps`](sveltedt.md#paginationqueryprops) \| `undefined`
-
-The props of `Pagination` once a query is answered; `undefined` while the source has failed, at any time (the
-connection helper's `pager` is `undefined` only before its first answer).
-
-##### table
-
-> `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `object`
-
-The props of `DataTable` the source holds: spread them onto the table first (`{...source.table}`).
-
-###### Type Declaration
-
-###### busy
-
-> `readonly` **busy**: `false`
-
-Never busy: each change is answered at once.
-
-###### pageInfo
-
-> `readonly` **pageInfo**: [`DataTablePageInfo`](sveltedt.md#datatablepageinfo) \| `undefined`
-
-`pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is.
-
-###### searchDelay
-
-> `readonly` **searchDelay**: `0`
-
-A search applies as the user types.
-
-###### status
-
-> `readonly` **status**: `"ready"` \| `"failed"`
-
-`'ready'` while a page is answered, `'failed'` while none is: the source never loads, so never `'loading'`.
 
 #### Accessors
 
@@ -106,6 +95,47 @@ The whole query to hold; a field left out takes its default.
 ###### Returns
 
 `void`
+
+#### Properties
+
+##### pager
+
+> `readonly` **pager**: [`PaginationQueryProps`](sveltedt.md#paginationqueryprops) \| `undefined`
+
+The props of `Pagination` once a query is answered; `undefined` while the source has failed, at any time (the
+connection helper's `pager` is `undefined` only before its first answer).
+
+##### table
+
+> `readonly` **table**: [`DataTableQueryProps`](sveltedt.md#datatablequeryprops)\<`Row`\> & `object`
+
+The props of `DataTable` the source holds: spread them onto the table first (`{...source.table}`).
+
+###### Type Declaration
+
+###### busy
+
+> `readonly` **busy**: `false`
+
+Never busy: each change is answered at once.
+
+###### pageInfo
+
+> `readonly` **pageInfo**: [`DataTablePageInfo`](sveltedt.md#datatablepageinfo) \| `undefined`
+
+`pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is.
+
+###### searchDelay
+
+> `readonly` **searchDelay**: `0`
+
+A search applies as the user types.
+
+###### status
+
+> `readonly` **status**: `"ready"` \| `"failed"`
+
+`'ready'` while a page is answered, `'failed'` while none is: the source never loads, so never `'loading'`.
 
 ***
 
@@ -185,36 +215,6 @@ The table's columns, so the search and a text filter match the text a cell shows
 once, at creation. A column's `value` must read only its row: one that reads other state is read again at the
 next change of the filters or the search, or at once when `rows` reads that state too and returns a new list
 (`() => data.rows.slice()`).
-
-## Functions
-
-### createLocalSource()
-
-> **createLocalSource**\<`Row`\>(`options`): [`LocalSource`](#localsource)\<`Row`\>
-
-Sorts, filters, searches and pages rows the application holds, for `DataTable` and `Pagination`: the same
-table and pager props as the connection helper, without its transport, each change computed at once.
-
-Call it in a component's script: it reads `rows` again in an `$effect.pre`, which must be created while that
-component initialises. On the server it computes the first page at creation, so the server-rendered page shows it.
-
-Read `pager` and `table`'s values from the returned object, never destructured: they are getters.
-
-#### Type Parameters
-
-##### Row
-
-`Row` = `unknown`
-
-#### Parameters
-
-##### options
-
-[`LocalSourceOptions`](#localsourceoptions)\<`Row`\>
-
-#### Returns
-
-[`LocalSource`](#localsource)\<`Row`\>
 
 ## References
 

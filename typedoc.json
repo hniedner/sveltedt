@@ -12,6 +12,7 @@
   "cleanOutputDir": true,
   "outputFileStrategy": "modules",
   "readme": "none",
+  "groupOrder": ["Variables", "Functions", "*"],
   "disableSources": true,
   "hidePageHeader": true,
   "hideBreadcrumbs": true,

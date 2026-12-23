@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask a question
+    url: https://github.com/hniedner/sveltedt/discussions/categories/q-a
+    about: How to use SvelteDT, or whether it fits what you are building.
   - name: Report a security vulnerability
     url: https://github.com/hniedner/sveltedt/security/advisories/new
     about: Report it privately through GitHub's private vulnerability reporting, never as a public issue.

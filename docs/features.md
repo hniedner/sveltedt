@@ -1,6 +1,7 @@
 # What SvelteDT does
 
-What SvelteDT does, part by part, with what proves it and its limits. An id such as FILT-07 names the tests that carry
+For an overview, read [the README's feature list](../README.md#features). This page is the full statement: what SvelteDT
+does, part by part, with what proves it and its limits. An id such as FILT-07 names the tests that carry
 it: search the repository for the id to find them. Since 1.0.0 only a major release may break. What it does not do yet
 is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 

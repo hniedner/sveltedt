@@ -386,6 +386,8 @@ away, which close it. Where focus goes, what lies in view and how the table look
 - [Answer the table from your own server](docs/guides/own-server.md): the query each change sets, answers out of
   order, Cancel and Try again with your own transport.
 - [A button that opens a panel](docs/guides/panels.md): the application's own panel in the `panels` snippet.
+- [Migrating from DataTables](docs/guides/migrate-from-datatables.md): each option, event and method, and what stands for
+  it here.
 - [See it running](docs/guides/see-it-running.md): start the test site and run the browser tests.
 
 ## Documentation
@@ -401,7 +403,7 @@ away, which close it. Where focus goes, what lies in view and how the table look
 - [Where SvelteDT departs from DataTables](docs/departures.md). An id that begins with PRD- names a requirement of the
   product requirements, retired at 1.0.0 and kept [as last
   held](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md).
-- [The engineering method](docs/engineering/method.md) and [how each check works](docs/engineering/gates.md).
+- [The documentation index](docs/README.md): every page, those for using SvelteDT apart from those for working on it.
 
 ## Status
 
@@ -411,8 +413,9 @@ release may break, a minor one adds and a patch fixes. [The milestones](https://
 
 ## Contributing and security
 
-Report a bug or ask for a feature in [the issue tracker](https://github.com/hniedner/sveltedt/issues). Contributions
-follow [the contributing guide](CONTRIBUTING.md), which also sets up the checks (`pnpm gate`). Report a vulnerability
+Ask a question in [Discussions](https://github.com/hniedner/sveltedt/discussions/categories/q-a). Report a bug or ask for
+a feature in [the issue tracker](https://github.com/hniedner/sveltedt/issues). Contributions
+follow [the contributing guide](CONTRIBUTING.md), which opens with the few steps a first change needs. Report a vulnerability
 privately as [the security policy](SECURITY.md) says. Everyone taking part follows
 [the code of conduct](CODE_OF_CONDUCT.md).
 
