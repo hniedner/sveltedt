@@ -25,6 +25,7 @@ const EARLIER: readonly { href: string; shows: string }[] = [
   { href: "/filters.html", shows: "Filters" },
   { href: "/filter-dialog.html", shows: "Filter dialog" },
   { href: "/filter-dialog.html?search", shows: "Search" },
+  { href: "/filter-dialog.html?longoption", shows: "Filter dialog" },
   { href: "/panels.html", shows: "Advanced search" },
   { href: "/", shows: "Order 07" },
   { href: "/?tokens=dark", shows: "Order 07" },
