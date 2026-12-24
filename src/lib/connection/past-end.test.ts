@@ -84,11 +84,13 @@ describe("a page past the last one", () => {
     expect(probe.connection.pager?.offset).toBe(50);
   });
 
-  it("asks at mount for the last page when the page given from the server lies past it", async () => {
+  it("starts by loading the last page when the page given from the server lies past it, and never says there are no rows", async () => {
     const probe = mount({
       query: { ...Q0, offset: 400 },
       answer: none(1, 57),
     });
+    expect(probe.connection.table.status).toBe("loading");
+    expect(screen.queryByText("No data.")).toBeNull();
     expect(probe.send).toHaveBeenCalledTimes(1);
     expect(sent(probe, 0, "start")).toBe("50");
     await probe.answer(0, A1({ draw: 2 }));

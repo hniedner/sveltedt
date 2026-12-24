@@ -743,18 +743,22 @@ helper already asks for that page itself. The page:
     untrack(() => (connection.query = query));
   });
 
-  // The helper to the address: compared as `format` writes them, so an address written otherwise (`+` or `%20`,
-  // other keys) is not rewritten while it holds the same query. A search replaces the history entry rather than
-  // add one per word; `reset: false` keeps focus and scroll where they are.
+  // The helper to the address, once the page asked for is there: compared as `format` writes them, so an address
+  // written otherwise (`+` or `%20`, other keys) is not rewritten while it holds the same query. A search replaces the
+  // history entry rather than add one per word, and so does a page that takes the place of one past the last, which
+  // Back would only leave again; `reset: false` keeps focus and scroll where they are.
   $effect(() => {
-    const query = connection.query;
+    const { query, table } = connection;
+    if (table.busy || table.status === "loading") return;
     untrack(() => {
       const shown = parse(page.url.searchParams);
       const next = format(query);
       if (next === format(shown)) return;
       void goto(next === "" ? page.url.pathname : `?${next}`, {
         reset: false,
-        replace: query.search !== shown.search,
+        replace:
+          query.search !== shown.search ||
+          (shown.offset ?? 0) >= (connection.pager?.total ?? Infinity),
       });
     });
   });
@@ -777,8 +781,10 @@ that page; after the page's own navigation the query is the helper's own, and an
 writes the helper's query to the address with `goto`. It compares the two as `format` writes them, not as text: an
 address that writes a space as `%20`, or carries a key of its own, is not rewritten while it holds the same query; the
 page's next change of the query writes the address as `format` does, without those keys. `reset: false` keeps focus on
-the control the reader pressed and the page where it was scrolled. A changed search replaces the history entry, so Back
-does not step through each word typed; any other change adds one.
+the control the reader pressed and the page where it was scrolled. It waits until
+the page asked for is there, since the helper can still change the query then: a page past the last one becomes the last
+one. A changed search replaces the history entry, so Back does not step through each word typed, and so does the last
+page in place of one past it; any other change adds one.
 
 ## Keeping the column state on your server
 

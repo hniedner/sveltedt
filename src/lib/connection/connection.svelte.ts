@@ -63,6 +63,18 @@ function holdStart(options: ConnectionOptions) {
   };
 }
 
+// The query for the last page, where an answer shows that the page asked for lies past it: a page pressed in the pager of
+// the last answer while a search loads, rows removed meanwhile, or an old address. Shown, that answer would say that no
+// row matches. A server with rows it cannot page to answers an offset within its total, which stays
+function lastPage(
+  { rows, total }: Answer<unknown>,
+  asked: ConnectionHeldQuery,
+): ConnectionHeldQuery | undefined {
+  const { offset, limit } = asked;
+  if (rows.length > 0 || total === 0 || offset < total) return undefined;
+  return { ...asked, offset: Math.floor((total - 1) / limit) * limit };
+}
+
 // What a connection holds and does, one per createConnection. The query, the answer and the state of the load are read
 // by the returned object's getters, so they are state; the methods the table and the pager get are fields, so each can
 // be called on its own
@@ -137,7 +149,16 @@ class ServerPages<Row> {
       else this.#unreadable = read;
     }
     if (refused !== undefined || read instanceof Error) this.status = "failed";
-    else {
+    else this.#showOrAsk(read, asked);
+  }
+
+  // Shows the given page, or where it lies past the last one starts as without it, at the last page
+  #showOrAsk(read: Answer<Row>, asked: ConnectionHeldQuery): void {
+    const last = lastPage(read, asked);
+    if (last !== undefined) {
+      this.query = last;
+      this.#given = false;
+    } else {
       this.answer = { ...read, asked };
       this.status = "ready";
     }
@@ -155,7 +176,6 @@ class ServerPages<Row> {
     else {
       const refused = this.#refusalNow();
       if (refused !== undefined) onerror(refused);
-      else if (this.answer !== undefined) this.#toLastPage(this.answer);
     }
     return () => {
       // After unmount a write only sets the query, and a refused one changes nothing
@@ -225,7 +245,7 @@ class ServerPages<Row> {
         if (read instanceof Error) return fail(read);
         this.#controller = undefined;
         // Once: a last page that is empty too is shown as it is
-        if (!isLastPage && this.#toLastPage({ ...read, asked })) return;
+        if (!isLastPage && this.#toLastPage(read, asked)) return;
         this.busy = false;
         this.answer = { ...read, asked };
         this.status = "ready";
@@ -235,19 +255,11 @@ class ServerPages<Row> {
     }
   }
 
-  // Asks for the last page where an answer shows that the page asked for lies past it, and says whether it did: a page
-  // pressed in the pager of the last answer while a search loads, rows removed meanwhile, or an old address. Shown, it
-  // would say that no row matches. A server that has rows it cannot page to answers an offset within its total, which
-  // stays, as does a page of a query that is no longer the one held
-  #toLastPage({
-    rows,
-    total,
-    asked,
-  }: Answer<Row> & { asked: ConnectionHeldQuery }): boolean {
-    const { offset, limit } = asked;
-    if (rows.length > 0 || total === 0 || offset < total) return false;
-    if (asked !== this.query) return false;
-    this.query = { ...asked, offset: Math.floor((total - 1) / limit) * limit };
+  // Asks for the last page in place of a page past it, and says whether it did; not for a query no longer held
+  #toLastPage(answer: Answer<Row>, asked: ConnectionHeldQuery): boolean {
+    const last = lastPage(answer, asked);
+    if (last === undefined || asked !== this.query) return false;
+    this.query = last;
     this.#loadNow(true);
     return true;
   }
