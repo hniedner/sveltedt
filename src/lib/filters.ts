@@ -19,24 +19,55 @@ const noOptions = (filter: unknown): boolean => {
   );
 };
 
-// A column's filter, or null when it has none: left out, null, or categorical with no options yet (FILT-32). Not
-// checked here: what is left may be a fault of FILT-32's table.
-export function filterOf<Filter>(column: {
-  readonly filter?: Filter | null;
-}): Filter | null {
+// A column's entry of `filters`, neither checked yet, read from its own keys only: a column id such as `constructor` or
+// `__proto__` would otherwise read what every object inherits (FILT-31)
+const entryOf = (filters: unknown, id: string): unknown =>
+  filters != null && Object.hasOwn(filters, id)
+    ? (filters as Record<string, unknown>)[id]
+    : undefined;
+
+// Whether an entry of `filters`, not checked yet, selects a value of a categorical filter
+const selects = (entry: unknown): boolean => {
+  const { kind, selected } = (entry ?? {}) as Record<string, unknown>;
+  return (
+    kind === "categorical" && Array.isArray(selected) && selected.length > 0
+  );
+};
+
+// A column's filter, or null when it has none: left out, null, or categorical with no options yet (FILT-32), unless
+// `filters` selects a value, which is then a choice of its own (#1825). Not checked here: what is left may be a fault
+// of FILT-32's table.
+export function filterOf<Filter>(
+  column: { readonly id: string; readonly filter?: Filter | null },
+  filters: unknown,
+): Filter | null {
   const filter = column.filter ?? null;
-  return noOptions(filter) ? null : filter;
+  return noOptions(filter) && !selects(entryOf(filters, column.id))
+    ? null
+    : filter;
 }
 
-// The options a categorical filter offers: its given ones, then with `emptyOption` one more for no value, last, whose
-// value is '' (FILT-53)
+// The options a categorical filter offers: its given ones, then with `emptyOption` one more for no value, whose value
+// is '' (FILT-53), then each of the values `selected` no option has, under its own text, a blank one under the word for
+// no value (#1825)
 export function offered(
   filter: CategoricalFilter,
   emptyLabel: string,
+  selected: readonly string[],
 ): { value: string; label: string }[] {
-  return filter.emptyOption
+  const given = filter.emptyOption
     ? [...filter.options, { value: "", label: emptyLabel }]
-    : [...filter.options];
+    : filter.options;
+  const added = selected.filter(
+    (value) => !given.some((option) => option.value === value),
+  );
+  return [
+    ...given,
+    ...added.map((value) => ({
+      value,
+      label: value.trim() ? value : emptyLabel,
+    })),
+  ];
 }
 
 // A dialog shows a find field above its list while the list holds more than 10 entries: a filter's options (FILT-52)
@@ -59,13 +90,12 @@ export interface Badge {
   text: string;
 }
 
-// The filter the application applied to a column, read from `filters`' own keys only: a column id such as
-// `constructor` or `__proto__` would otherwise read what every object inherits (FILT-31)
-export const appliedFilter = <Row>(
-  filters: DataTableProps<Row>["filters"],
+// The filter the application applied to a column, in valid input
+export const appliedFilter = (
+  filters: DataTableProps<never>["filters"],
   id: string,
 ): DataTableFilterState | undefined =>
-  filters != null && Object.hasOwn(filters, id) ? filters[id] : undefined;
+  entryOf(filters, id) as DataTableFilterState | undefined;
 
 // The badges of the applied filters, in column order whatever the key order of `filters` (FILT-31), those of the
 // hidden columns last, each label marked (FILT-23). A text filter applies while its text is not blank, a categorical
@@ -135,7 +165,11 @@ function badgeText<Row>(
       text: words.badgeText({ label, text: state.text }),
     };
   // An applied categorical state sits on a column whose filter is categorical (FILT-32 refuses the rest)
-  const options = offered(column.filter as CategoricalFilter, words.emptyOption)
+  const options = offered(
+    column.filter as CategoricalFilter,
+    words.emptyOption,
+    state.selected,
+  )
     .filter((option) => state.selected.includes(option.value))
     .map((option) => option.label);
   return {
@@ -165,12 +199,13 @@ export function toggled(
 export function resetShown<Row>(
   fault: TableFault | null,
   columns: readonly DataTableColumn<Row>[],
+  filters: unknown,
   onreset: DataTableProps<Row>["onreset"],
 ): boolean {
   const hidesReset: readonly (string | null)[] = HIDES_RESET;
   return (
     typeof onreset === "function" &&
     !hidesReset.includes(fault) &&
-    columns.some((column) => column.sortable || filterOf(column))
+    columns.some((column) => column.sortable || filterOf(column, filters))
   );
 }

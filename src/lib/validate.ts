@@ -454,10 +454,10 @@ function sortFault<Row>(
 // Never an id or a value (RND-09). Called only for the fault validateTable found, so the lists it reads are lists
 export function faultPlace<Row>(
   fault: TableFault,
-  input: Pick<DataTableProps<Row>, "columns" | "rows" | "getRowId">,
+  input: Pick<DataTableProps<Row>, "columns" | "rows" | "getRowId" | "filters">,
   emptyOption: string,
 ): string {
-  const { columns, rows, getRowId } = input;
+  const { columns, rows, getRowId, filters } = input;
   const ids = (): (string | null)[] =>
     Array.from(rows, (row) => readId(getRowId, row));
   const column = (fails: (column: Column) => boolean): string =>
@@ -477,7 +477,7 @@ export function faultPlace<Row>(
     sortableInvalid: () => column(sortableInvalid),
     sortHandlerMissing: () => column(isSortable),
     filterInvalid: () => column(filterInvalid(emptyOption)),
-    filterHandlerMissing: () => column(hasFilter),
+    filterHandlerMissing: () => column(hasFilter(filters)),
   };
   return places[fault]?.() ?? "";
 }

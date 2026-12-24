@@ -603,6 +603,18 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
     ]);
   });
 
+  // The added choice is the 11th (#1825)
+  it("counts a selected value no option has among the choices, and finds it", async () => {
+    const table = withKind(10, {
+      filters: { kind: { kind: "categorical", selected: ["Omega"] } },
+    });
+    expect(within(table.container).queryAllByRole("alert")).toEqual([]);
+    await toggle(table, 0, "open");
+    expect(shown(table)).toEqual([...greek, "Omega"]);
+    await type(table, "OMEG");
+    expect(shown(table)).toEqual(["Omega"]);
+  });
+
   it("is empty again when the dialog opens again", async () => {
     const table = withKind(11);
     await toggle(table, 0, "open");
@@ -611,5 +623,244 @@ describe("FILT-52 and FILT-18, the find field of a categorical dialog in the sim
     await toggle(table, 0, "open");
     expect(findOf(table)?.value).toBe("");
     expect(shown(table)).toHaveLength(11);
+  });
+});
+
+// #1825. The simulated DOM shows no popover, so the focus of an unticked choice is held in the browser
+// (site/browser/filter-dialog-focus.spec.ts)
+describe("a selected value no option has is a choice of its own in the simulated DOM", () => {
+  const given = [
+    { value: "active", label: "Active" },
+    { value: "inactive", label: "Inactive" },
+  ];
+  // A table with Status alone, so its filter is the only reason for "Reset table"
+  const withOptions = (options: typeof given, emptyOption = false) => ({
+    columns: [
+      {
+        id: "status",
+        label: "Status",
+        value: ({ row }: { row: Item }) => row.name,
+        filter: { kind: "categorical" as const, options, emptyOption },
+      },
+    ],
+  });
+  const selecting = (
+    ...selected: string[]
+  ): { filters: Record<string, DataTableFilterState> } => ({
+    filters:
+      selected.length === 0
+        ? {}
+        : { status: { kind: "categorical" as const, selected } },
+  });
+  type Table = ReturnType<typeof mount>;
+  // The choices the open dialog offers, in order: a checkbox's name, "x" before it while ticked
+  const choices = (table: Table) =>
+    within(table.container)
+      .queryAllByRole<HTMLInputElement>("checkbox", { hidden: true })
+      .map(
+        (box) =>
+          `${box.checked ? "x " : ""}${box.labels?.[0]?.textContent.trim() ?? ""}`,
+      );
+  const choice = (table: Table, name: string) =>
+    within(table.container).getByLabelText<HTMLInputElement>(name, {
+      exact: true,
+    });
+  const badges = (table: Table) =>
+    within(table.container)
+      .queryAllByRole("button", { name: /^Clear filter / })
+      .map((badge) => badge.textContent.trim());
+  const filterButton = (table: Table) =>
+    within(table.container).queryByRole("button", { name: "Filter Status" });
+  // The invalid-input alert stands in the table's place, so a row that reads the dialog first says whether it does
+  const expectTable = (table: Table) => {
+    expect(within(table.container).queryAllByRole("alert")).toEqual([]);
+    expect(within(table.container).getByRole("cell").textContent).toBe("Alpha");
+  };
+
+  it("is offered ticked after the options and the one for no value, in the selection's order, and named by the badge", async () => {
+    const table = mount({
+      ...withOptions(given, true),
+      ...selecting("zeta", "inactive", "", "beta"),
+    });
+    expectTable(table);
+    expect(badges(table)).toEqual(["Status: Inactive, (empty), zeta, beta"]);
+    await toggle(table, 0, "open");
+    expect(choices(table)).toEqual([
+      "Active",
+      "x Inactive",
+      "x (empty)",
+      "x zeta",
+      "x beta",
+    ]);
+  });
+
+  it("has the emptyOption word for '' where the filter has no emptyOption", async () => {
+    const table = mount({
+      ...withOptions(given),
+      ...selecting("zeta", ""),
+      messages: { emptyOption: "None" },
+    });
+    expectTable(table);
+    expect(badges(table)).toEqual(["Status: zeta, None"]);
+    await toggle(table, 0, "open");
+    expect(choices(table)).toEqual(["Active", "Inactive", "x zeta", "x None"]);
+  });
+
+  it("stays selected, after the options, on a press on another option", async () => {
+    const onfilters = vi.fn();
+    const table = mount({
+      ...withOptions(given),
+      ...selecting("zeta", "inactive"),
+      onfilters,
+    });
+    expectTable(table);
+    await toggle(table, 0, "open");
+    await fireEvent.click(choice(table, "Active"));
+    expect(onfilters.mock.calls).toEqual([
+      [selecting("active", "inactive", "zeta").filters],
+    ]);
+  });
+
+  it("goes with its badge", async () => {
+    const onfilters = vi.fn();
+    const table = mount({
+      ...withOptions(given),
+      ...selecting("zeta"),
+      onfilters,
+    });
+    expectTable(table);
+    await fireEvent.click(
+      within(table.container).getByRole("button", {
+        name: "Clear filter Status: zeta",
+      }),
+    );
+    expect(onfilters.mock.calls).toEqual([[{}]]);
+    await table.rerender(selecting());
+    expect(badges(table)).toEqual([]);
+    await toggle(table, 0, "open");
+    expect(choices(table)).toEqual(["Active", "Inactive"]);
+  });
+
+  it("is what a selected option becomes when a later answer lists it no more, until one lists it again", async () => {
+    const table = mount({ ...withOptions(given), ...selecting("inactive") });
+    const drawn = within(table.container).getByRole("table");
+    await toggle(table, 0, "open");
+    await table.rerender(withOptions(given.slice(0, 1)));
+    expectTable(table);
+    expect(within(table.container).getByRole("table")).toBe(drawn);
+    expect(badges(table)).toEqual(["Status: inactive"]);
+    expect(choices(table)).toEqual(["Active", "x inactive"]);
+    await table.rerender(withOptions(given));
+    expect(badges(table)).toEqual(["Status: Inactive"]);
+    expect(choices(table)).toEqual(["Active", "x Inactive"]);
+  });
+
+  it.each([
+    { status: "ready", alerts: [], retry: 0, says: "Alpha" },
+    { status: "loading", alerts: [], retry: 0, says: "Loading data…" },
+    {
+      status: "failed",
+      alerts: ["The data could not be loaded."],
+      retry: 1,
+      says: "Try again",
+    },
+  ] as const)(
+    "gives a column with no options its filter, its badge and Reset table while $status",
+    async ({ status, alerts, retry, says }) => {
+      const table = mount({
+        ...withOptions([]),
+        ...selecting("zeta"),
+        status,
+        onreset: vi.fn(),
+        onretry: vi.fn(),
+      });
+      const inTable = within(table.container);
+      expect(
+        inTable.queryAllByRole("alert").map((alert) => alert.textContent),
+      ).toEqual(alerts);
+      expect(table.container.textContent).toContain(says);
+      expect(
+        inTable.queryAllByRole("button", { name: "Try again" }),
+      ).toHaveLength(retry);
+      expect(badges(table)).toEqual(["Status: zeta"]);
+      expect(
+        inTable.getAllByRole("button", { name: "Reset table" }),
+      ).toHaveLength(1);
+      expect(filterButton(table)).not.toBeNull();
+      await toggle(table, 0, "open");
+      expect(choices(table)).toEqual(["x zeta"]);
+    },
+  );
+
+  // "Reset table" goes too, as the table then has nothing to reset
+  it("with no options: a press of Reset table leaves focus on the table", async () => {
+    const table = mount({
+      ...withOptions([]),
+      ...selecting("zeta"),
+      onreset: () => {},
+    });
+    const reset = within(table.container).getByRole("button", {
+      name: "Reset table",
+    });
+    reset.focus();
+    await table.rerender(selecting());
+    expect(reset.isConnected).toBe(false);
+    expect(document.activeElement).toBe(
+      within(table.container).getByRole("table"),
+    );
+  });
+
+  it.each([
+    { title: "beside options", options: given, names: ["Active", "Inactive"] },
+    { title: "with no options", options: [], names: [] },
+  ])(
+    "$title, stays unticked in the open dialog, can be ticked again, and is gone at the next opening",
+    async ({ options, names }) => {
+      const onfilters = vi.fn();
+      const table = mount({
+        ...withOptions(options),
+        ...selecting("zeta"),
+        onfilters,
+      });
+      expectTable(table);
+      await toggle(table, 0, "open");
+      const box = choice(table, "zeta");
+      await fireEvent.click(box);
+      await table.rerender(selecting());
+      expect(choices(table)).toEqual([...names, "zeta"]);
+      await fireEvent.click(box);
+      await table.rerender(selecting("zeta"));
+      expect(choices(table)).toEqual([...names, "x zeta"]);
+      await fireEvent.click(box);
+      await table.rerender(selecting());
+      // The same element throughout: a box drawn anew would drop the user's focus
+      expect(choice(table, "zeta")).toBe(box);
+      expect(onfilters.mock.calls).toEqual([
+        [{}],
+        [selecting("zeta").filters],
+        [{}],
+      ]);
+      await toggle(table, 0, "closed");
+      if (options.length === 0) {
+        expect(filterButton(table)).toBeNull();
+        return;
+      }
+      await toggle(table, 0, "open");
+      expect(choices(table)).toEqual(names);
+    },
+  );
+
+  // Unticked, it is still offered; the option of that value must take its place, not stand beside it
+  it("unticked in the open dialog, becomes the option a later answer lists, once", async () => {
+    const table = mount({
+      ...withOptions(given.slice(0, 1)),
+      ...selecting("inactive"),
+    });
+    expectTable(table);
+    await toggle(table, 0, "open");
+    await fireEvent.click(choice(table, "inactive"));
+    await table.rerender(selecting());
+    await table.rerender(withOptions(given));
+    expect(choices(table)).toEqual(["Active", "Inactive"]);
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts" generics="Row">
   import type { TableFault } from "../faults.js";
   import { badges, resetShown } from "../filters.js";
+  import { handOver } from "../hand-over.svelte.js";
   import type { DataTableMessages, DataTableProps } from "../types.js";
 
   type Props = Pick<
@@ -14,6 +15,8 @@
     // The table's side of a badge press and of "Clear column filters", which gets the pressed button
     onclear: (change: Readonly<{ id: string }>) => void;
     onclearall: (button: HTMLButtonElement) => void;
+    // Hands the focus of a button that is about to go to the table
+    keep: (button: HTMLElement | null) => void;
   };
 
   const {
@@ -24,6 +27,7 @@
     criteria,
     onclear,
     onclearall,
+    keep,
     onreset,
     hidden,
   }: Props = $props();
@@ -31,6 +35,14 @@
   // validate (FILT-08)
   const badgeList = $derived(
     fault === null ? badges(columns, filters, words, hidden) : [],
+  );
+  // "Reset table" can go with its own press, where the only filter is one that a selected value alone gives (#1825)
+  let resetButton = $state<HTMLButtonElement | null>(null);
+  const resets = handOver(
+    () => resetShown(fault, columns, filters, onreset),
+    (next) => {
+      if (!next) keep(resetButton);
+    },
   );
 </script>
 
@@ -56,9 +68,10 @@
     {words.clearFilters}
   </button>
 {/if}
-{#if resetShown(fault, columns, onreset)}
+{#if resets.current}
   <button
     class="sdt-button"
+    bind:this={resetButton}
     type="button"
     onclick={() =>
       // Stryker disable next-line OptionalChaining: unreachable fallback, the button shows only with an onreset (FILT-30)

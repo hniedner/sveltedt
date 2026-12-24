@@ -491,6 +491,9 @@
    surface */
 /* @spec("THEME-51") */
 :where(.sdt) > .sdt-button {
+  /* A badge names selected values, which can be long and without a space (#1825) */
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   background-color: var(
     --sdt-button-background,
     color-mix(in srgb, CanvasText 5%, Canvas)

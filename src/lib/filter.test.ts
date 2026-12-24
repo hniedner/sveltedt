@@ -317,13 +317,12 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
     "filterStateInvalid",
   ],
   [
-    "selected no option",
-    { filters: { status: { kind: "categorical", selected: ["zzz"] } } },
-    "filterStateInvalid",
-  ],
-  [
-    "selected '' without emptyOption",
-    { filters: { status: { kind: "categorical", selected: [""] } } },
+    "selected a number beside an option",
+    {
+      filters: cast({
+        status: { kind: "categorical", selected: ["active", 3] },
+      }),
+    },
     "filterStateInvalid",
   ],
   [
@@ -336,11 +335,9 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
     "filterStateInvalid",
   ],
   [
-    "selected a given option and an unknown one",
+    "selected twice, a value no option has",
     {
-      filters: {
-        status: { kind: "categorical", selected: ["active", "zzz"] },
-      },
+      filters: { status: { kind: "categorical", selected: ["zzz", "zzz"] } },
     },
     "filterStateInvalid",
   ],
@@ -349,7 +346,7 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
     {
       filters: {
         name: { kind: "text", text: "a" },
-        status: { kind: "categorical", selected: ["zzz"] },
+        status: { kind: "categorical", selected: ["zzz", "zzz"] },
       },
     },
     "filterStateInvalid",
@@ -398,11 +395,36 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
     "filterInvalid",
     "columns[0]",
   ],
-  [
-    "an applied filter on a column whose options are an empty list",
+  // A column whose options are an empty list has a filter while a value is selected, so what is no selection of texts,
+  // each once, is refused there too, and a press needs the handler
+  ...[
+    { kind: "text", text: "a" },
+    { kind: "categorical", selected: "zzz" },
+    { kind: "categorical", selected: [3] },
+    { kind: "categorical", selected: ["zzz", "zzz"] },
+  ].map((entry): [string, Props, keyof typeof TEXTS] => [
+    `options [] and the entry ${JSON.stringify(entry)}`,
     {
-      columns: [nameColumn, withStatus({ options: [], emptyOption: true })],
-      filters: { status: { kind: "categorical", selected: [""] } },
+      columns: [nameColumn, withStatus({ options: [] })],
+      filters: cast({ status: entry }),
+    },
+    "filterStateInvalid",
+  ]),
+  [
+    "no onfilters, a value selected on a column with options []",
+    {
+      columns: [column("name", "Name"), withStatus({ options: [] })],
+      filters: { status: { kind: "categorical", selected: ["zzz"] } },
+      onfilters: undefined,
+    },
+    "filterHandlerMissing",
+    "columns[1]",
+  ],
+  [
+    "a categorical entry on a column whose filter is left out",
+    {
+      columns: [column("status", "Status")],
+      filters: { status: { kind: "categorical", selected: ["active"] } },
     },
     "filterStateInvalid",
   ],
@@ -494,6 +516,39 @@ describe("FILT-32", () => {
         filters: { status: { kind: "categorical", selected: ["", "active"] } },
       },
     ],
+    // A selected value that is no option is a choice of its own (#1825); the words of the added choices take no part in
+    // the check for two options of one label
+    ...(
+      [
+        ["selected no option", ["zzz"], {}],
+        ["selected a given option and an unknown one", ["active", "zzz"], {}],
+        ["selected '' without emptyOption", [""], {}],
+        ["selected a value equal to a given option's label", ["Active"], {}],
+        [
+          "selected a value equal to emptyOption's word, with emptyOption",
+          ["(empty)", ""],
+          { emptyOption: true },
+        ],
+        [
+          "selected '' and a value equal to its word, without emptyOption",
+          ["", "(empty)"],
+          {},
+        ],
+        ["selected a value and options []", ["zzz"], { options: [] }],
+        [
+          "selected '' with options [] and emptyOption",
+          [""],
+          { options: [], emptyOption: true },
+        ],
+        ["selected nothing and options []", [], { options: [] }],
+      ] as [string, string[], object][]
+    ).map(([name, selected, extra]): [string, Props] => [
+      name,
+      {
+        columns: [withStatus(extra)],
+        filters: { status: { kind: "categorical", selected } },
+      },
+    ]),
     [
       "an applied text over maxLength",
       { filters: { name: { kind: "text", text: "a".repeat(300) } } },
@@ -637,7 +692,11 @@ describe("FILT-39", () => {
       "columns[0]",
     ],
     [
-      { filters: { status: { kind: "categorical", selected: ["val-p3"] } } },
+      {
+        filters: {
+          status: { kind: "categorical", selected: ["val-p3", "val-p3"] },
+        },
+      },
       "filterStateInvalid",
       ["val-p3"],
     ],

@@ -2,7 +2,7 @@
 // after SORT-15's
 import { firstFault, hasDuplicate, isEmpty, isObject } from "./checks.js";
 import type { TableFault } from "./faults.js";
-import { filterOf, offered } from "./filters.js";
+import { filterOf } from "./filters.js";
 import { isOptions, isSettings } from "./search-settings.js";
 
 // The props the filter checks read, as unknown: callers the types do not reach can pass anything
@@ -17,14 +17,6 @@ interface FilterInput {
   searchDelay?: unknown;
   maxLength?: unknown;
 }
-
-// The values a categorical filter accepts as selected: those of the options it offers, FILT-53's '' included. Read only
-// for a filter whose shape filterInvalid has passed
-const optionValues = (filter: Record<string, unknown>): string[] =>
-  // Stryker disable next-line StringLiteral: equivalent, the empty option's label is not read, only the values
-  offered(filter as unknown as Parameters<typeof offered>[0], "").map(
-    ({ value }) => value,
-  );
 
 // One filter as its type says (the filterInvalid rows of FILT-32); the label of FILT-53's option counts for the duplicate check
 function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
@@ -68,14 +60,13 @@ function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
   ].some((holds) => holds());
 }
 
-// A categorical entry's selection as its filter allows: a list of its option values, none twice; Array.from reads a
-// hole, which `some` skips, as undefined, no option's value
-function selectionFault(selected: unknown, allowed: string[]): boolean {
+// A categorical entry's selection: a list of texts, none twice. A text no option has is a choice of its own (#1825);
+// Array.from reads a hole, which `some` skips, as undefined
+function selectionFault(selected: unknown): boolean {
   if (!Array.isArray(selected)) return true;
   const values = Array.from(selected as unknown[]);
   return (
-    values.some((value) => !allowed.includes(value as string)) ||
-    hasDuplicate(values)
+    values.some((value) => typeof value !== "string") || hasDuplicate(values)
   );
 }
 
@@ -85,17 +76,19 @@ function entryFault(entry: unknown, filter: unknown): boolean {
     return true;
   return entry["kind"] === "text"
     ? typeof entry["text"] !== "string"
-    : selectionFault(entry["selected"], optionValues(filter));
+    : selectionFault(entry["selected"]);
 }
 
-export const hasFilter = (column: FilterInput["columns"][number]): boolean =>
-  filterOf(column) !== null;
+export const hasFilter =
+  (filters: unknown) =>
+  (column: FilterInput["columns"][number]): boolean =>
+    filterOf(column, filters) !== null;
 
 // A column whose filter is not as its type says, `emptyLabel` the shown label of FILT-53's option
 export const filterInvalid =
   (emptyLabel: string) =>
   (column: FilterInput["columns"][number]): boolean =>
-    hasFilter(column) && filterShapeFault(filterOf(column), emptyLabel);
+    hasFilter(null)(column) && filterShapeFault(column.filter, emptyLabel);
 
 // The filter faults of FILT-32's table, the first row that applies; a filter given as null, or categorical with an
 // empty options list, is no filter, as left out (filterOf). `emptyOption` is the shown label of the option of FILT-53;
@@ -109,7 +102,9 @@ export function filterFault(
     ["filterInvalid", () => columns.some(filterInvalid(emptyOption))],
     [
       "filterHandlerMissing",
-      () => columns.some(hasFilter) && typeof input.onfilters !== "function",
+      () =>
+        columns.some(hasFilter(filters)) &&
+        typeof input.onfilters !== "function",
     ],
     // `filters` given and not an object
     ["filterStateInvalid", () => filters != null && !isObject(filters)],
@@ -119,10 +114,7 @@ export function filterFault(
       () =>
         isObject(filters) &&
         Object.entries(filters).some(([id, entry]) =>
-          entryFault(
-            entry,
-            filterOf(columns.find((column) => column.id === id) ?? {}),
-          ),
+          entryFault(entry, columns.find((column) => column.id === id)?.filter),
         ),
     ],
   ]);

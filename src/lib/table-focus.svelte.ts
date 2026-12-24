@@ -16,14 +16,14 @@ export class TableFocus {
   // input there is no table. It must run before the button leaves the DOM.
   // `?.` never meets a null button: the hand-off runs while the going button is still drawn, and on its first run,
   // before any button is drawn, `table` is null and `table &&` stops first (a plant without `?.` failed no row)
-  keep(button: HTMLElement | null): void {
+  readonly keep = (button: HTMLElement | null | undefined): void => {
     const table = this.#table();
     // Stryker disable next-line OptionalChaining: unreachable, see above
     if (table && button?.matches(":focus")) {
       table.tabIndex = -1;
       table.focus({ preventScroll: true });
     }
-  }
+  };
 
   // Held in the browser by the rows that hold `sdt-table-ring` (the region's class in DataTable.svelte)
   // Stryker disable next-line BlockStatement: see above

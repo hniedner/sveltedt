@@ -2,6 +2,7 @@
   import {
     DataTable,
     type DataTableColumn,
+    type DataTableFilterOption,
     type DataTableFilterState,
     type DataTableMessages,
   } from "@coding_doc/sveltedt";
@@ -13,8 +14,8 @@
   // and `?words` gives the dialog's words in German (FILT-47). `?search` gives `onsearch`, so the
   // search field shows (FILT-65 to FILT-68), and `?form` puts the table in a form with a text field "Note" and a submit
   // button "Save", whose submits are counted and go nowhere (FILT-65). A test replaces the applied filters, `search`,
-  // `busy`, `status` and `count` (the number of rows) through window.__table.set and reads every `onfilters`, `onsort`
-  // and `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an application listener
+  // `busy`, `status`, `statusOptions` (Status's options, #1825) and `count` (the number of rows) through
+  // window.__table.set and reads every `onfilters`, `onsort` and `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an application listener
   // on `document` received, added before the table mounts (FILT-36). `?answer` sets the applied filters to each
   // `onfilters` record at once, as an application does (FILT-24, FILT-50); without it a test answers through
   // window.__table.set, as FILT-61's waiting presses need. `?many` gives Kind 40 options (FILT-69). `hidden`, set the same
@@ -36,7 +37,10 @@
     maxLength: max === null ? undefined : Number(max),
   };
 
+  // `?longoption`: a synthetic address with no place to break it
+  const LONG = "reconciliation.department.coordinator@example.example";
   const table = $state<{
+    statusOptions: DataTableFilterOption[];
     filters: Record<string, DataTableFilterState>;
     search: string;
     busy: boolean;
@@ -44,6 +48,11 @@
     count: number;
     hidden: string[];
   }>({
+    statusOptions: [
+      { value: "active", label: "Active" },
+      { value: "inactive", label: "Inactive" },
+      ...(query.has("longoption") ? [{ value: "long", label: LONG }] : []),
+    ],
     filters: {},
     search: "",
     busy: false,
@@ -101,8 +110,6 @@
       label: `Option ${String(index + 12)}`,
     })),
   ];
-  // `?longoption`: a synthetic address with no place to break it
-  const LONG = "reconciliation.department.coordinator@example.example";
   // The words inside a filter dialog in another language (FILT-47)
   const german: Partial<DataTableMessages> = {
     filterDialog: (label) => `Filter für ${label}`,
@@ -114,31 +121,27 @@
     textHiddenCharacter: "Der Text enthält ein verstecktes Zeichen.",
     textTooLong: (maxLength) => `Höchstens ${String(maxLength)} Zeichen.`,
   };
-  const columns: DataTableColumn<Item>[] = [
+  const columns: DataTableColumn<Item>[] = $derived([
     {
       id: "name",
       label: "Name",
-      value: ({ row }) => row.name,
+      value: ({ row }: { row: Item }) => row.name,
       filter: { kind: "text" },
     },
     {
       id: "status",
       label: "Status",
-      value: ({ row }) => row.status,
+      value: ({ row }: { row: Item }) => row.status,
       filter: {
         kind: "categorical",
-        options: [
-          { value: "active", label: "Active" },
-          { value: "inactive", label: "Inactive" },
-          ...(query.has("longoption") ? [{ value: "long", label: LONG }] : []),
-        ],
+        options: table.statusOptions,
         emptyOption: query.has("empty"),
       },
     },
     {
       id: "kind",
       label: "Kind",
-      value: ({ row }) => row.kind,
+      value: ({ row }: { row: Item }) => row.kind,
       filter: {
         kind: "categorical",
         options: query.has("many")
@@ -150,10 +153,10 @@
     {
       id: "code",
       label: "Code",
-      value: ({ row }) => row.code,
+      value: ({ row }: { row: Item }) => row.code,
       sortable: ["asc", "desc"],
     },
-  ];
+  ]);
   const getRowId = ({ row }: { row: Item }): string => row.id;
 </script>
 
