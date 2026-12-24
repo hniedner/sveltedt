@@ -730,7 +730,7 @@ DataTables' request, to which its own clients add parameters the same way.
 
 - The restriction changes in one handler, which then calls `table.onsearch` with the search as it is: one request, for
   the first page, and a running one is aborted. An `$effect` that calls `reload()` sends a second request when the page
-  mounts, and stays on a page that may no longer exist.
+  mounts, and keeps the page where a new restriction should start at the first.
 - "Cancel" returns the table to the query of the rows on screen, and `cancel` returns the restriction with it.
 - The ids go out in the type of the server's key column, and those that come back are turned into text before they are
   compared: `7` is not `"7"` in a `Set`.
@@ -745,7 +745,8 @@ DataTables' request, to which its own clients add parameters the same way.
 the filters and the search. It leaves out `nodes`, by the rule above, and the sort, which changes no match. It also
 leaves out `searchSettings`: if your table has search options, add their values to the text and to the request, as your
 `send` does. The request goes out again only when that text changes, not for a page or a sort, and a newer one aborts
-it. Each answer is kept with the text it was asked with: until the next one arrives, or when it fails, the view stays as
+it. The effect asks again when anything reactive changes that is read in it before the first `await`, in `post` too: read
+a token kept in `$state` inside `untrack`. Each answer is kept with the text it was asked with: until the next one arrives, or when it fails, the view stays as
 it was, and the notice and "Show all" speak only of the present search.
 
 **The server holds the maximum.** Two routes answer the second request: one up to the soft cap, and one with a larger

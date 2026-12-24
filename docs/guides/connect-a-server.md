@@ -153,7 +153,8 @@ unless the entry says `false`), `columns[i][search][value]` and `columns[i][sear
 `i`, the lead first, `order[i][column]`, `order[i][dir]` and `order[i][name]`. Each key appears once.
 
 - `draw` is 1 in the first request and one more in each later one.
-- `start` is the query's offset and `length` its limit.
+- `start` is the query's offset and `length` its limit. An answer without rows whose `recordsFiltered` is above 0 and no
+  more than `start` means a page past the last one: the helper then asks once for the last page.
 - `order[i][column]` is the index of the map entry that serves the sorted column (the first entry whose `id` is the
   column's id), `order[i][dir]` is `asc` or `desc`, and `order[i][name]` is that entry's `name`. No sort sends no
   `order` key.
