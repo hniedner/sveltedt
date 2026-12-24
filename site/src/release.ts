@@ -25,7 +25,7 @@ export const release: Release = {
     {
       name: "A second view of the same records",
       sentence:
-        "Point at a row and its record is outlined in the list beside the table, or point at a record there and its row gets the hover surface; the selection is shared, and each view can follow what the other shows.",
+        "Point at a row and its record is outlined in the list below the table, or point at a record there and its row gets the hover surface, unless it is selected; the selection is shared, and each view can follow what the other shows.",
       views: [
         {
           label: "Linked views, with the rows in the browser",

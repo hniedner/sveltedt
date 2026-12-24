@@ -10,12 +10,12 @@ adds to a page's download.
 
 ### Upgrading from 1.2.0
 
-Nothing to change, unless your project sets TypeScript's `exactOptionalPropertyTypes`: the second entry below names the
-two places where your types may need a new name.
+Nothing to change, unless your project sets TypeScript's `exactOptionalPropertyTypes`: the second entry below says
+where your types may need a change.
 
 ### Minor Changes
 
-- 082bbaf: Point at a row in the table and in a second view of the same records (a map, a chart, a graph) together. The new `onpointrow` prop is called with the id of the row under a mouse or a pen, else of the row that holds visible keyboard focus, once for each change and with `null` for none. The new `pointedRow` prop draws one row with the hover surface.
+- 082bbaf: Point at a row in the table and in a second view of the same records (a map, a chart, a graph) together. The new `onpointrow` prop is called with the id of the row under a mouse or a pen, else of the row that holds visible keyboard focus, once for each change and with `null` for none. The new `pointedRow` prop draws one row with the hover surface; a selected row keeps its own.
 - b6db391: Under TypeScript's `exactOptionalPropertyTypes`, each optional field you only pass in takes an explicit `undefined`, which reads as the field left out: the props of the three components, column definitions, `messages` entries, and the options and column maps of both helpers. So `messages={{ empty: translate("empty") }}` compiles when `translate` may return `undefined`. The types the library also hands back (`DataTableQuery`, `DataTableColumnState`, `DataTablePageInfo` and the search settings) stay as they were. The new type `MessageOverrides` names what a `messages` prop takes. Nothing changes at run time.
 
   Only with that setting, code that reads such a field back from a type of ours now sees its `undefined`: type a variable that holds a `messages` prop as `MessageOverrides<DataTableMessages>` in place of `Partial<DataTableMessages>`, and wrap a field picked with `Required<Pick<...>>` in `NonNullable`.
