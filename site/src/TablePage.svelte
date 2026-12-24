@@ -13,6 +13,7 @@
   // whether the table is mounted through window.__table.set; every set gives the rows new ids (a generation prefix, as
   // a refetch would). ?status= mounts in that status (an unknown one is the invalid-input alert) and ?busy with busy;
   // ?long puts 2000 px above and below a box of fixed height and leaves the table unmounted until a test sets mounted;
+  // ?total= says how many rows all pages hold (`pageInfo`, the first page of 10), whatever ?rows= gives this one;
   // ?panels fills the panels snippet with a block holding the button "Apply search" (EXP-05); ?dir=rtl sets the page
   // right to left (I18N-03). The views of VIEW-06: `tokens` (no token set by default), `density`, `striped`, `hover`,
   // `cellBorders` (THEME-36) and `orderColumn`, any other value passed as given, as on the list page
@@ -30,6 +31,7 @@
     busy: params.has("busy"),
     mounted: !params.has("long"),
   });
+  const total = params.get("total");
   let generation = $state(1);
   Object.assign(window, {
     __table: {
@@ -83,6 +85,9 @@
       {getRowId}
       caption="Orders"
       regionLabel="Orders table"
+      pageInfo={total === null
+        ? undefined
+        : { offset: 0, limit: 10, total: Number(total) }}
       status={table.status}
       busy={table.busy}
       heading={params.has("heading") ? heading : undefined}

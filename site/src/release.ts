@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "1.3.1",
+  version: "1.4.0",
   features: [
     {
-      name: "A last page that is there",
+      name: "Words for a page without rows",
       sentence:
-        'Press "Last page" while a search still loads and the table shows the last page of what the search finds, where it said that no row matches. This site answers at once: to see it, slow the network down in the browser\'s developer tools.',
+        'A page without rows says "No rows on this page." where the total says there are some; it said "No data.", or "No matching rows." with a search.',
       views: [
         {
-          label: "A table with a search and pages from a server",
-          href: "/linked-server.html",
-          shows: "Linked views, rows from a server",
+          label: "A page without rows, of 34 in all",
+          href: "/table.html?rows=0&total=34",
+          shows: "No rows on this page.",
         },
       ],
     },

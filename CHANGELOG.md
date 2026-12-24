@@ -1,5 +1,21 @@
 # @coding_doc/sveltedt
 
+## 1.4.0
+
+A table whose page has no rows, though the total says there are some, now says so in words of its own.
+The linked-views guide has a new section for [a table whose rows are
+relations](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md#a-table-whose-rows-are-relations),
+such as the edges of a graph.
+
+### Upgrading from 1.3.1
+
+Nothing to change in English. If you pass your own `messages`, add `emptyPage`, or this one text stays English. A complete
+translation typed as `DataTableMessages` does not compile until it has the new key.
+
+### Minor Changes
+
+- c285355: A page without rows says "No rows on this page." while the `total` of `pageInfo` says there are some, as past the last page. It said "No matching rows." or "No data." beside "Showing 0 to 0 of 34 rows". The words are the new entry `emptyPage` of `messages`: translate it where you translate `noMatch` and `empty`.
+
 ## 1.3.1
 
 One correction, for tables whose rows come from a server through the connection helper: a page past the last one no
