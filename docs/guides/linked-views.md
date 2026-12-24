@@ -438,10 +438,11 @@ in the table" goes the other way: the page looks up the record's place in the ta
 of its page. That sorts the rows once more for each press. A table whose rows come from a server cannot do this unless
 the server tells the place; there, restrict the table to the selected rows instead.
 
-Turning the page neither scrolls nor moves the focus, and `pointedRow` only draws. To do both, mark the row through
-[`rowClass`](../styling.md#row-and-cell-classes), wait for it with `await tick()` after writing the offset, then find it
-by that class and call `scrollIntoView({ block: "nearest" })`, or `focus()` on a control in it. On a page of more than
-250 rows the later ones are drawn a moment after the first; look again in the next frame until the row is there.
+Turning the page neither scrolls nor moves the focus, and `pointedRow` only draws. To do both, let a cell of the row hold
+an element of yours with an id made from the record's, through the column's `cell` snippet. Wait for it with
+`await tick()` after writing the offset, then call `scrollIntoView({ block: "nearest" })` on it, or `focus()` where it is
+a control. On a page of more than 250 rows the later ones are drawn a moment after the first; look again in the next
+frame until it is there.
 
 **A view that is hidden for a while.** Where the user chooses between both views and one, leave both in the page and hide
 one with `display: none`; do not remove it with `{#if}`. The source or the connection holds the page, the sort, the
