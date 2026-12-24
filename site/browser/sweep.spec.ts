@@ -60,6 +60,8 @@ const EARLIER: readonly { href: string; shows: string }[] = [
   { href: "/columns.html?many=8", shows: "Extra 8" },
   { href: "/columns.html?many=20", shows: "Extra 20" },
   { href: "/select.html?refuse=r1", shows: "Go Beta" },
+  { href: "/linked-local.html", shows: "Linked views, rows in the browser" },
+  { href: "/linked-server.html", shows: "Linked views, rows from a server" },
   // THEME-11's application-rule pages (PRD section 4.3: axe on every page of the site). Not swept: canary.html, which
   // raises a violation on purpose (POL-02), and the budget pages, which only measure (PRD-P2, P4)
   { href: "/host-none-app.html?app", shows: "Item 2" },
