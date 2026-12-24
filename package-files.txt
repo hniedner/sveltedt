@@ -76,6 +76,8 @@ package/dist/pager.d.ts
 package/dist/pager.js
 package/dist/parts/Body.svelte
 package/dist/parts/Body.svelte.d.ts
+package/dist/parts/Choice.svelte
+package/dist/parts/Choice.svelte.d.ts
 package/dist/parts/ColumnChooser.svelte
 package/dist/parts/ColumnChooser.svelte.d.ts
 package/dist/parts/ColumnFilter.svelte
@@ -92,6 +94,8 @@ package/dist/parts/HeaderCell.svelte
 package/dist/parts/HeaderCell.svelte.d.ts
 package/dist/parts/Search.svelte
 package/dist/parts/Search.svelte.d.ts
+package/dist/parts/SearchOptions.svelte
+package/dist/parts/SearchOptions.svelte.d.ts
 package/dist/parts/StatusLine.svelte
 package/dist/parts/StatusLine.svelte.d.ts
 package/dist/parts/Toolbar.svelte
