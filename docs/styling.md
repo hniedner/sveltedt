@@ -367,7 +367,33 @@ stays at the end. "Try again" sits at the
 end of its line, below the table. The pager (`sdt-pager`) is a flex box too: the information at the start of its line,
 the page buttons at the end.
 
+**A header that stays while the rows scroll in a box of their own.** `stickyHeader` holds the header at the top of the
+page and allows no scrolling ancestor. For a table in a pane of limited height, such as one half of a split view, leave
+`stickyHeader` out and let the table's own region scroll:
+
+```css
+.sdt-region {
+  max-block-size: 18rem;
+  /* At least the header's height, so a focused control is scrolled clear of it */
+  scroll-padding-block-start: 3.5rem;
+}
+.sdt-region > .sdt-table > thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--sdt-surface, Canvas);
+}
+```
+
+The search field, the buttons and the pager then stay outside the scrolling part, and the region is a Tab stop, so the
+arrow keys scroll it. Tried by hand in Chromium, Firefox and WebKit, without sticky columns: the header stays, and
+Shift+Tab leaves no control under it. No test of the package holds it.
+
 ## Column widths
+
+A column without a width of its own is 150 px wide while `columnState.widths` is given. A header with a sort button, a
+grip and a filter button needs more for all but a short label, and wraps: "Category" takes about 200 px on one line. So
+start with `widths` for your columns, not with `{}`, or the separators sit on different lines.
 
 While `columnState.widths` and `oncolumnstate` are given, the table has a fixed layout (`sdt-fixed`), is as wide as its
 shown columns' widths together, plus 40 px for each of the box column and the details column, which are 40 px wide, and
