@@ -863,4 +863,5 @@ Keep it beside the query ([Reading and writing the query](connect-a-server.md#re
 short list as text, a long one stored on your server under an id. Read it before the source or the connection is
 created, so the first rows are already restricted, and check each id as any text from a link. A saved offset can lie
 past the end of the restricted rows. The local source then starts at the first page; the connection helper asks for the
-offset as given, so write offset 0 when the restriction in the address is not the one the offset was saved with.
+offset as given and, when that answer has no rows, for the last page. Write offset 0 when the restriction in the address
+is not the one the offset was saved with.
