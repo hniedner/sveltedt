@@ -18,7 +18,7 @@ changeset out of `CHANGELOG.md`).
 mutant is killed by a test in a pull request merged before the release, or, when no test can tell it from the code
 (an equivalent mutant), named with its reason in the release pull request. When library code merges after the run
 (such a fix included), run it again. A merge of tests alone asks for no second run: the release pull request then names
-each mutant that survived or went uncovered, the test that kills it, and that the test was seen to fail on it.
+each other mutant that survived or went uncovered, the test that kills it, and that the test was seen to fail on it.
 
 **The release pull request's description** holds the release's evidence, which the owner reads before the merge:
 
