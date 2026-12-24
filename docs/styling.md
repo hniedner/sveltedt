@@ -374,8 +374,10 @@ page and allows no scrolling ancestor. For a table in a pane of limited height, 
 ```css
 .sdt-region {
   max-block-size: 18rem;
-  /* At least the header's height, so a focused control is scrolled clear of it */
+  /* At least the header's height, so a focused control is scrolled clear of it: more where a label wraps */
   scroll-padding-block-start: 3.5rem;
+  /* The columns keep their widths when a scroll bar comes and goes */
+  scrollbar-gutter: stable;
 }
 .sdt-region > .sdt-table > thead {
   position: sticky;
@@ -386,8 +388,8 @@ page and allows no scrolling ancestor. For a table in a pane of limited height, 
 ```
 
 The search field, the buttons and the pager then stay outside the scrolling part, and the region is a Tab stop, so the
-arrow keys scroll it. Tried by hand in Chromium, Firefox and WebKit, without sticky columns: the header stays, and
-Shift+Tab leaves no control under it. No test of the package holds it.
+arrow keys scroll it. Tried by hand in Chromium, Firefox and WebKit, with and without sticky columns: the header stays,
+and Shift+Tab leaves no control under it while the padding is as high as the header. No test of the package holds it.
 
 ## Column widths
 
