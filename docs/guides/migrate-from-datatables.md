@@ -348,10 +348,10 @@ without listing them in its manual (`search[fixed]`, `search[groups]`, `search[g
 
 ## ColumnControl: API
 
-| DataTables                                                                      | SvelteDT                                                                                                                                                                    |
-| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `column().columnControl.searchClear()`, `columns().columnControl.searchClear()` | Call `onfilters` (the helper's `table.onfilters`) with the record without those columns' entries, or with `{}` for none.                                                    |
-| `column().columnControl.searchList()`, `columns().columnControl.searchList()`   | Pass the column a new `filter` with the new `options`; while the list is empty the column shows no filter button, so the options can load from your server after the table. |
+| DataTables                                                                      | SvelteDT                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `column().columnControl.searchClear()`, `columns().columnControl.searchClear()` | Call `onfilters` (the helper's `table.onfilters`) with the record without those columns' entries, or with `{}` for none.                                                                            |
+| `column().columnControl.searchList()`, `columns().columnControl.searchList()`   | Pass the column a new `filter` with the new `options`; while the list is empty and nothing is selected the column shows no filter button, so the options can load from your server after the table. |
 
 ## FixedColumns: options
 

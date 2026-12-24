@@ -27,6 +27,11 @@ const ROWS: [string, unknown, unknown][] = [
     { columnControl: { status: [entry(""), entry("open")] } },
     [entry("open")],
   ],
+  [
+    "tells two values apart that differ in white space alone, which the table reads as one label",
+    { columnControl: { status: [entry("open"), entry("open ")] } },
+    [entry("open"), entry("open ", '"open "')],
+  ],
   ["gives an empty list as one", { columnControl: { status: [] } }, []],
   [
     "gives undefined for a column without a list",

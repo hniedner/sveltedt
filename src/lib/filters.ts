@@ -48,8 +48,8 @@ export function filterOf<Filter>(
 }
 
 // The options a categorical filter offers: its given ones, then with `emptyOption` one more for no value, whose value
-// is '' (FILT-53), then each of the values `selected` no option has, under its own text, a blank one under the word for
-// no value (#1825)
+// is '' (FILT-53), then each of the values `selected` no option has, under its own text, or under the word for no value
+// where nothing of it can be seen (#1825). A set, as an address can bring many values
 export function offered(
   filter: CategoricalFilter,
   emptyLabel: string,
@@ -58,17 +58,19 @@ export function offered(
   const given = filter.emptyOption
     ? [...filter.options, { value: "", label: emptyLabel }]
     : filter.options;
-  const added = selected.filter(
-    (value) => !given.some((option) => option.value === value),
-  );
+  const values = new Set(given.map((option) => option.value));
   return [
     ...given,
-    ...added.map((value) => ({
-      value,
-      label: value.trim() ? value : emptyLabel,
-    })),
+    ...selected
+      .filter((value) => !values.has(value))
+      .map((value) => ({
+        value,
+        label: SEEN.test(value) ? value : emptyLabel,
+      })),
   ];
 }
+// A letter, a number, a mark of punctuation or a symbol
+const SEEN = /[\p{L}\p{N}\p{P}\p{S}]/u;
 
 // A dialog shows a find field above its list while the list holds more than 10 entries: a filter's options (FILT-52)
 // and the chooser's columns (COL-44)
@@ -165,12 +167,13 @@ function badgeText<Row>(
       text: words.badgeText({ label, text: state.text }),
     };
   // An applied categorical state sits on a column whose filter is categorical (FILT-32 refuses the rest)
+  const selected = new Set(state.selected);
   const options = offered(
     column.filter as CategoricalFilter,
     words.emptyOption,
     state.selected,
   )
-    .filter((option) => state.selected.includes(option.value))
+    .filter((option) => selected.has(option.value))
     .map((option) => option.label);
   return {
     id: column.id,

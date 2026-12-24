@@ -121,8 +121,8 @@ export type DataTableFilter =
       /** A categorical filter: a list of options to select. */
       readonly kind: "categorical";
       /**
-       * The options offered, in this order. An empty list is no filter yet, as `filter: null`: the column shows no
-       * filter button, so a page can load its options from the server and start with none.
+       * The options offered, in this order. An empty list is no filter yet: the column shows no filter button
+       * while `filters` selects nothing for it, so a page can load its options from the server and start with none.
        */
       readonly options: readonly DataTableFilterOption[];
       /** Offers one more option, for rows with no value, whose value is `''`; default false. */

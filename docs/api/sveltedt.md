@@ -2109,8 +2109,8 @@ A categorical filter: a list of options to select.
 
 > `readonly` **options**: readonly [`DataTableFilterOption`](#datatablefilteroption)[]
 
-The options offered, in this order. An empty list is no filter yet, as `filter: null`: the column shows no
-filter button, so a page can load its options from the server and start with none.
+The options offered, in this order. An empty list is no filter yet: the column shows no filter button
+while `filters` selects nothing for it, so a page can load its options from the server and start with none.
 
 ***
 

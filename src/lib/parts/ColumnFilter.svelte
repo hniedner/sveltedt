@@ -64,13 +64,15 @@
   });
   // Escape and Enter on the button and in the dialog (FILT-07, FILT-36, FILT-65)
   $effect(() => pop.listen());
+  // The browser does not tell that a dialog taken out of the page has closed
+  $effect(() => () => onopen(false));
   // What the dialog shows and works from: the applied selection, or the last press `filters` has not answered (FILT-61)
   const picks = new Picks(
-    // Stryker disable next-line ArrayDeclaration: a value that is no option is never shown or emitted (toggled keeps option values)
     () => (applied?.kind === "categorical" ? applied.selected : []),
     () => pop.open,
   );
-  const isSelected = (value: string) => picks.selected.includes(value);
+  const selected = $derived(new Set(picks.selected));
+  const isSelected = (value: string) => selected.has(value);
   // The values selected since the dialog opened: one that no option has stays a choice, unticked, until it closes, so
   // its box keeps focus and a slip can be undone (#1825). No state: the markup reads it anew at each change of `picks`
   let seen: readonly string[] = [];

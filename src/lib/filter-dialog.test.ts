@@ -706,6 +706,42 @@ describe("a selected value no option has is a choice of its own in the simulated
     expect(choices(table)).toEqual(["Active", "Inactive", "x zeta", "x None"]);
   });
 
+  it.each([
+    ["a zero-width space", "\u200b"],
+    ["a mark for the text direction", "\u202e"],
+    ["spaces", "  "],
+  ])(
+    "has that word too where nothing of the value can be seen: %s",
+    async (_name, value) => {
+      const table = mount({ ...withOptions(given), ...selecting(value) });
+      expect(badges(table)).toEqual(["Status: (empty)"]);
+      await toggle(table, 0, "open");
+      expect(choices(table)).toEqual(["Active", "Inactive", "x (empty)"]);
+    },
+  );
+
+  // As many as an address after its `#` can hold; compared one with each other they took about 10 s here
+  it("names 100,000 values in the badge within 2 s", () => {
+    const many = Array.from({ length: 100_000 }, (_, index) => `v${index}`);
+    const from = performance.now();
+    const table = mount({ ...withOptions(given), ...selecting(...many) });
+    expect(performance.now() - from).toBeLessThan(2_000);
+    expect(badges(table)[0]).toMatch(/^Status: v0, v1, .*, v99999$/);
+  });
+
+  it("the application takes the filter away while its dialog is open and gives it back with no options: no filter", async () => {
+    const table = mount({ ...withOptions([]), ...selecting("zeta") });
+    await toggle(table, 0, "open");
+    const [column] = withOptions([]).columns;
+    await table.rerender({
+      columns: [{ ...column, filter: undefined }],
+      filters: {},
+    });
+    expect(filterButton(table)).toBeNull();
+    await table.rerender(withOptions([]));
+    expect(filterButton(table)).toBeNull();
+  });
+
   it("stays selected, after the options, on a press on another option", async () => {
     const onfilters = vi.fn();
     const table = mount({

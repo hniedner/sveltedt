@@ -129,7 +129,8 @@ search matches.
 one with a list of options, each a `value` the filter state holds and a `label` it shows. The applied filters show as
 badges above the table; a press of a badge removes its filter, and "Clear column filters" removes them all. The table
 reports each change through `onfilters`, which `{...source.table}` answers here. A categorical filter whose `options`
-list is empty shows no filter button, so a page can load its options from the server and start with none.
+list is empty shows no filter button while nothing is selected, so a page can load its options from the server and start
+with none.
 
 A selected value that is none of the options, because it came from the page's address or the options have changed since,
 is a choice of its own: ticked in the dialog, after the options, and named by the badge, with the value as its label. It
@@ -137,7 +138,9 @@ goes once it is no longer selected and the dialog is closed. So the options may 
 with each answer ([The choices of a filter from the answers](connect-a-server.md#the-choices-of-a-filter-from-the-answers)).
 Where your values are ids, keep the options that are selected in your list, or the badge shows the id. A list that you
 restore must hold texts, each once: a number or a value twice still shows the invalid-input alert, so pass
-`[...new Set(values)]`.
+`[...new Set(values)]`. Read no more values from an address than your page could have written, and none longer than your
+longest: anyone can put thousands in a link. A link can also hold a value that reads like one of your options; it is
+then shown beside it, and the rows are those your source finds for the value itself.
 
 **`heading` and `actions`.** `heading` renders first, above the search field and the toolbar: the page's heading for
 the table. `actions` renders after it: here the rows-per-page select, which writes the new page size into

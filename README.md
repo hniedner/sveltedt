@@ -65,7 +65,7 @@ row together.
 
 | Import                                                     | Size    |
 | ---------------------------------------------------------- | ------- |
-| `DataTable` and `Pagination`                               | 23.1 kB |
+| `DataTable` and `Pagination`                               | 23.4 kB |
 | `@coding_doc/sveltedt/connection`, beside them             | 3.3 kB  |
 | `@coding_doc/sveltedt/local`, beside them                  | 5.2 kB  |
 | `@coding_doc/sveltedt/query`, alone                        | 4.2 kB  |

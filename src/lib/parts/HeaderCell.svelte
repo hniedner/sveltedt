@@ -92,7 +92,7 @@
   // An empty categorical options list is no filter (FILT-32) while nothing is selected and the dialog is closed (#1825)
   let open = $state(false);
   const filtered = handOver(
-    () => open || filterOf(column, filters) !== null,
+    () => (open && column.filter != null) || filterOf(column, filters) !== null,
     (next) => {
       if (!next)
         keep(cellElement?.querySelector<HTMLElement>("button[popovertarget]"));
