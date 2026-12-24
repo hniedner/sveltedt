@@ -1313,6 +1313,19 @@ test("CON-52: the production address page keeps the helper's query in its addres
     expect(sent).toEqual([]);
     expect(alerts).toEqual([]);
   });
+  await test.step("an address past the last page shows the last one in its place, and Back leaves the page for the one before", async () => {
+    await page.goto(ADDRESS);
+    await hydrated(page);
+    await page.goto(`${ADDRESS}?sort=name&offset=400`);
+    await hydrated(page);
+    await expect(rows).toHaveText(numbered(16, 20));
+    await expect(page).toHaveURL(`${ADDRESS}?sort=name&offset=15`);
+    await frames();
+    await page.goBack();
+    await hydrated(page);
+    await frames();
+    expect(page.url()).toBe(ADDRESS);
+  });
   expect(data, "no step asks for the page's server data").toEqual([]);
 });
 

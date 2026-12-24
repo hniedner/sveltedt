@@ -49,18 +49,22 @@
     untrack(() => (connection.query = query));
   });
 
-  // The helper to the address: compared as `format` writes them, so an address written otherwise (`+` or `%20`,
-  // other keys) is not rewritten while it holds the same query. A search replaces the history entry rather than
-  // add one per word; `reset: false` keeps focus and scroll where they are.
+  // The helper to the address, once the page asked for is there: compared as `format` writes them, so an address
+  // written otherwise (`+` or `%20`, other keys) is not rewritten while it holds the same query. A search replaces the
+  // history entry rather than add one per word, and so does a page that takes the place of one past the last, which
+  // Back would only leave again; `reset: false` keeps focus and scroll where they are.
   $effect(() => {
-    const query = connection.query;
+    const { query, table } = connection;
+    if (table.busy || table.status === "loading") return;
     untrack(() => {
       const shown = parse(page.url.searchParams);
       const next = format(query);
       if (next === format(shown)) return;
       void goto(next === "" ? page.url.pathname : `?${next}`, {
         reset: false,
-        replace: query.search !== shown.search,
+        replace:
+          query.search !== shown.search ||
+          (shown.offset ?? 0) >= (connection.pager?.total ?? Infinity),
       });
     });
   });
