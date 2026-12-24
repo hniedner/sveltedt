@@ -7,14 +7,18 @@ type Pointed = string | number | null;
 export const pointedKey = (rowId: Pointed | undefined): string | null =>
   rowId == null ? null : rowKey(rowId);
 
-// The row the user points at (#1802): the one under a mouse or a pen, else the one that holds visible keyboard focus.
-// The callback is called once for each change of it. None of this is state: a change draws nothing in this table
+// The row the user points at (#1802): the one under a mouse or a pen or the one that holds visible keyboard focus,
+// whichever moved last (#1821), and the other when that one ends. The callback is called once for each change of it.
+// None of this is state: a change draws nothing in this table
 export class PointedRow {
   #pointer: Pointed = null;
   #focus: Pointed = null;
   // The element with that focus: Firefox and WebKit send no event when it is removed
   #holder: Element | undefined;
+  // Whether focus moved last. Read only once one of the two has a row
+  #focusLeads: boolean | undefined;
   #last: Pointed = null;
+  readonly #drawn: () => ReadonlySet<string | null>;
   readonly #report: (rowId: Pointed) => void;
 
   // `drawn` holds the keys of the rows drawn, none with a fault or while no rows show. A row that is no longer drawn is
@@ -23,10 +27,11 @@ export class PointedRow {
     drawn: () => ReadonlySet<string>,
     report: (rowId: Pointed) => void,
   ) {
+    this.#drawn = drawn;
     this.#report = report;
     $effect(() => {
-      const keys = drawn();
-      untrack(() => this.#keep(keys));
+      drawn();
+      untrack(() => this.#update());
     });
     $effect(() => () => {
       this.#pointer = this.#focus = null;
@@ -34,18 +39,21 @@ export class PointedRow {
     });
   }
 
-  #keep(drawn: ReadonlySet<string | null>): void {
-    if (!drawn.has(pointedKey(this.#pointer))) this.#pointer = null;
-    if (!drawn.has(pointedKey(this.#focus))) this.#focus = null;
-    this.#update();
+  #kept(rowId: Pointed): Pointed {
+    return this.#drawn().has(pointedKey(rowId)) ? rowId : null;
   }
 
-  #now(): Pointed {
-    return this.#pointer ?? (this.#holder?.isConnected ? this.#focus : null);
+  // At each event too: Chromium tells that focus left a removed row before the effect above runs
+  #forget(): void {
+    this.#pointer = this.#kept(this.#pointer);
+    this.#focus = this.#holder?.isConnected ? this.#kept(this.#focus) : null;
   }
 
   #update(): void {
-    const now = this.#now();
+    this.#forget();
+    const now = this.#focusLeads
+      ? (this.#focus ?? this.#pointer)
+      : (this.#pointer ?? this.#focus);
     if (pointedKey(now) === pointedKey(this.#last)) return;
     this.#last = now;
     this.#report(now);
@@ -57,11 +65,30 @@ export class PointedRow {
   // never matches
   move(event: PointerEvent | FocusEvent, rowId: Pointed): void {
     if (!("pointerType" in event)) {
-      this.#holder = event.composedPath()[0] as Element;
-      this.#focus = this.#holder.matches(":focus-visible") ? rowId : null;
+      this.#focusOn(event.composedPath()[0] as Element, event, rowId);
     } else if (event.pointerType !== "touch") this.#pointer = rowId;
     this.#update();
   }
+
+  // Focus that comes from nowhere to the element that had it last has not moved: the table gives it back to a row's
+  // control as it moves the row, and the browser as its window comes to the front
+  #focusOn(element: Element, { relatedTarget }: FocusEvent, rowId: Pointed) {
+    const came = relatedTarget !== null || element !== this.#holder;
+    this.#holder = element;
+    this.#focus = element.matches(":focus-visible") ? rowId : null;
+    if (came) this.#focusLeads = true;
+  }
+
+  // The pointer moved in the body. Rows that move under a resting pointer only send that it came into another row, but
+  // WebKit sends a move too after a scroll, which went no way: that is none. A pen is not asked, as not each browser may
+  // tell how far it went (inferred), and it does not rest
+  readonly lead = (event: PointerEvent): void => {
+    const { pointerType, movementX, movementY } = event;
+    if (pointerType === "touch") return;
+    if (pointerType === "mouse" && !movementX && !movementY) return;
+    this.#focusLeads = false;
+    this.#update();
+  };
 
   // The body's: on the way to another place in the body, that row's own event tells, so nothing is reported in between
   readonly leave = (event: PointerEvent | FocusEvent): void => {

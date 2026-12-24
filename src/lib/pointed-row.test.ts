@@ -7,10 +7,10 @@ import PointedRowHost from "../../test/PointedRowHost.svelte";
 import type { DataTableProps, DataTableSelection } from "./types.ts";
 
 // The row pointed at (#1802): what `onpointrow` is called with, and which row `pointedRow` marks. The simulated DOM
-// moves no pointer, so a test sends the boundary events a browser sends, in its order: out of the old element, then
-// over the new one, each naming the other. What only a browser decides is in site/browser/pointed-row.spec.ts: the
-// events of a layout change under a resting pointer, focus that a mouse press leaves (every focused element matches
-// :focus-visible here), a nested table and the look
+// moves no pointer, so a test sends the events a browser sends, in its order: out of the old element, over the new
+// one, each naming the other, and a pointermove where the pointer itself moved. What only a browser decides is in
+// site/browser/pointed-row.spec.ts: which events a layout change under a resting pointer brings, focus that a mouse
+// press leaves (every focused element matches :focus-visible here), a nested table and the look
 interface Item {
   id: string | number;
   name: string;
@@ -56,18 +56,54 @@ const cell = (text: string): HTMLElement =>
   screen.getByRole("cell", { name: text });
 const detailsButton = (name: string): HTMLElement =>
   screen.getByRole("button", { name: `Details for ${name}` });
+// Where the pointer is on the screen; every real move changes it
+const place = { screenX: 0, screenY: 0 };
+function send(
+  type: string,
+  target: Element,
+  init: PointerEventInit = {},
+): void {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      pointerType: "mouse",
+      ...place,
+      clientX: place.screenX,
+      clientY: place.screenY,
+      ...init,
+    }),
+  );
+}
+function cross(from: Element, to: Element, pointerType = "mouse"): void {
+  send("pointerout", from, { relatedTarget: to, pointerType });
+  send("pointerover", to, { relatedTarget: from, pointerType });
+}
 // The pointer goes from one element to another
 async function move(
   from: Element,
   to: Element,
   pointerType = "mouse",
 ): Promise<void> {
-  const send = (type: string, target: Element, relatedTarget: Element) =>
-    target.dispatchEvent(
-      new PointerEvent(type, { bubbles: true, relatedTarget, pointerType }),
-    );
-  send("pointerout", from, to);
-  send("pointerover", to, from);
+  place.screenY += 40;
+  cross(from, to, pointerType);
+  send("pointermove", to, { movementY: 40, pointerType });
+  await tick();
+}
+// The pointer moves inside the element it is on, along one axis
+async function moveInside(on: Element, axis: "X" | "Y"): Promise<void> {
+  place[`screen${axis}`] += 3;
+  send("pointermove", on, { [`movement${axis}`]: 3 });
+  await tick();
+}
+// The pointer rests, and the page moved so that another element is under it. WebKit sends a pointermove too after a
+// scroll, at the place where the pointer already was
+async function slide(
+  from: Element,
+  to: Element,
+  withMove = false,
+): Promise<void> {
+  cross(from, to);
+  if (withMove) send("pointermove", to);
   await tick();
 }
 async function focus(element: HTMLElement): Promise<void> {
@@ -134,17 +170,6 @@ describe("onpointrow, focus", () => {
     expect(calls()).toEqual([["r1"], [null]]);
   });
 
-  it("gives way to the pointer's row while the pointer is on one, and what changes under it is reported when it leaves", async () => {
-    const { calls } = mount();
-    await focus(detailsButton("Beta"));
-    await move(outside, cell("gamma"));
-    expect(calls()).toEqual([["r1"], ["r3"]]);
-    await focus(detailsButton("alpha"));
-    expect(calls()).toEqual([["r1"], ["r3"]]);
-    await move(cell("gamma"), outside);
-    expect(calls()).toEqual([["r1"], ["r3"], ["r2"]]);
-  });
-
   it("makes no second call for the pointer on the row it is in, whichever leaves first", async () => {
     const { calls } = mount();
     await focus(detailsButton("Beta"));
@@ -154,6 +179,150 @@ describe("onpointrow, focus", () => {
     await focus(detailsButton("Beta"));
     await move(cell("Beta"), outside);
     expect(calls()).toEqual([["r1"]]);
+  });
+});
+
+describe("onpointrow, the pointer on one row and focus in another", () => {
+  it("reports the row of whichever moved last, for a move inside the row the pointer rests on too", async () => {
+    const { calls } = mount();
+    await move(outside, cell("Beta"));
+    await focus(detailsButton("alpha"));
+    expect(calls()).toEqual([["r1"], ["r2"]]);
+    await focus(detailsButton("gamma"));
+    expect(calls()).toEqual([["r1"], ["r2"], ["r3"]]);
+    await moveInside(cell("Beta"), "X");
+    expect(calls()).toEqual([["r1"], ["r2"], ["r3"], ["r1"]]);
+    await focus(detailsButton("alpha"));
+    await moveInside(cell("Beta"), "Y");
+    expect(calls().slice(4)).toEqual([["r2"], ["r1"]]);
+  });
+
+  it("focus that moves inside its row takes the lead back", async () => {
+    const { calls } = mount({ expanded: ["r1"] });
+    await focus(detailsButton("Beta"));
+    await move(outside, cell("gamma"));
+    expect(calls()).toEqual([["r1"], ["r3"]]);
+    await focus(screen.getByRole("link", { name: "Open Beta" }));
+    expect(calls()).toEqual([["r1"], ["r3"], ["r1"]]);
+  });
+
+  it("gives way to the pointer's row as the pointer moves, and what changes under it is reported at once and kept when the pointer leaves", async () => {
+    const { calls } = mount();
+    await focus(detailsButton("Beta"));
+    await move(outside, cell("gamma"));
+    expect(calls()).toEqual([["r1"], ["r3"]]);
+    await focus(detailsButton("alpha"));
+    expect(calls()).toEqual([["r1"], ["r3"], ["r2"]]);
+    await move(cell("gamma"), outside);
+    expect(calls()).toEqual([["r1"], ["r3"], ["r2"]]);
+  });
+
+  it("the pointer leads and leaves the rows: the row with focus", async () => {
+    const { calls } = mount();
+    await focus(detailsButton("Beta"));
+    await move(outside, cell("gamma"));
+    await move(cell("gamma"), outside);
+    expect(calls()).toEqual([["r1"], ["r3"], ["r1"]]);
+  });
+
+  // After the end the pointer leads again, so the next row that comes under it is reported
+  it.each<[string, (rerender: (props: Props) => Promise<void>) => unknown]>([
+    ["focus leaves the body", () => detailsButton("gamma").blur()],
+    [
+      "focus goes to an element that does not match :focus-visible",
+      () =>
+        cell("Beta").dispatchEvent(
+          new FocusEvent("focusin", { bubbles: true }),
+        ),
+    ],
+    ["its row is no longer drawn", (rerender) => rerender({ rows: [r1, r2] })],
+  ])(
+    "the keyboard walked on from the pointer's row and %s: the pointer's row, once",
+    async (_name, end) => {
+      const { calls, rerender } = mount();
+      await move(outside, cell("Beta"));
+      await focus(detailsButton("alpha"));
+      await focus(detailsButton("gamma"));
+      await end(rerender);
+      await tick();
+      expect(calls()).toEqual([["r1"], ["r2"], ["r3"], ["r1"]]);
+      await slide(cell("Beta"), cell("alpha"));
+      expect(calls().slice(4)).toEqual([["r2"]]);
+    },
+  );
+
+  it.each([
+    ["the boundary events only", false],
+    ["a pointermove at the same place too", true],
+  ])(
+    "another row comes under the resting pointer, %s: no call while the keyboard leads, and that row when focus leaves",
+    async (_name, withMove) => {
+      const { calls } = mount();
+      await move(outside, cell("Beta"));
+      await focus(detailsButton("alpha"));
+      await slide(cell("Beta"), cell("gamma"), withMove);
+      expect(calls()).toEqual([["r1"], ["r2"]]);
+      detailsButton("alpha").blur();
+      await tick();
+      expect(calls()).toEqual([["r1"], ["r2"], ["r3"]]);
+    },
+  );
+
+  it("another row comes under the resting pointer while the pointer leads: that row", async () => {
+    const { calls } = mount();
+    await focus(detailsButton("alpha"));
+    await move(outside, cell("Beta"));
+    await slide(cell("Beta"), cell("gamma"));
+    expect(calls()).toEqual([["r2"], ["r1"], ["r3"]]);
+  });
+
+  it("a scroll brings a row under a pointer that rested outside the rows: no lead, also with WebKit's pointermove", async () => {
+    const { calls } = mount();
+    await focus(detailsButton("alpha"));
+    place.screenY += 200;
+    await slide(outside, cell("Beta"), true);
+    expect(calls()).toEqual([["r2"]]);
+    await moveInside(cell("Beta"), "X");
+    expect(calls()).toEqual([["r2"], ["r1"]]);
+  });
+
+  it("the row with focus is moved and the table gives focus back while the pointer leads: the pointer keeps the lead", async () => {
+    const { calls, rerender } = mount();
+    await focus(detailsButton("Beta"));
+    await move(outside, cell("gamma"));
+    await rerender({ rows: [r3, r2, r1] });
+    expect(detailsButton("Beta")).toBe(document.activeElement);
+    await slide(cell("gamma"), cell("alpha"));
+    expect(calls()).toEqual([["r1"], ["r3"], ["r2"]]);
+  });
+
+  it("focus that comes back by keyboard to the control it left takes the lead", async () => {
+    const { calls } = mount();
+    const outer = document.createElement("button");
+    document.body.append(outer);
+    await focus(detailsButton("Beta"));
+    await focus(outer);
+    await move(outside, cell("gamma"));
+    await focus(detailsButton("Beta"));
+    outer.remove();
+    expect(calls()).toEqual([["r1"], [null], ["r3"], ["r1"]]);
+  });
+
+  it("a pen that moves takes the lead, also where the browser does not tell how far it went", async () => {
+    const { calls } = mount();
+    await move(outside, cell("Beta"), "pen");
+    await focus(detailsButton("alpha"));
+    send("pointermove", cell("Beta"), { pointerType: "pen" });
+    expect(calls()).toEqual([["r1"], ["r2"], ["r1"]]);
+  });
+
+  it("a touch that moves on the pointer's row or another takes no lead from the keyboard", async () => {
+    const { calls } = mount();
+    await move(outside, cell("Beta"));
+    await focus(detailsButton("alpha"));
+    await move(outside, cell("Beta"), "touch");
+    await move(cell("Beta"), cell("gamma"), "touch");
+    expect(calls()).toEqual([["r1"], ["r2"]]);
   });
 });
 

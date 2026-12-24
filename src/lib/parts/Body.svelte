@@ -85,7 +85,11 @@
   const detailId = (index: number): string => `${uid}-detail-${index}`;
 </script>
 
-<tbody onpointerout={pointed.leave} onfocusout={pointed.leave}>
+<tbody
+  onpointermove={pointed.lead}
+  onpointerout={pointed.leave}
+  onfocusout={pointed.leave}
+>
   <!-- STATE-20: stopped shows one spanning cell and no rows; loading and failed leave the body empty and
      show their message outside the table (STATE-01, STATE-02, STATE-06, STATE-07) -->
   {#if status === "stopped"}
