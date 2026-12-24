@@ -20,20 +20,15 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "1.3.0",
+  version: "1.3.1",
   features: [
     {
-      name: "A second view of the same records",
+      name: "A last page that is there",
       sentence:
-        "Point at a row and its record is outlined in the list below the table, or point at a record there and its row gets the hover surface, unless it is selected; the selection is shared, and each view can follow what the other shows.",
+        'Press "Last page" while a search still loads and the table shows the last page of what the search finds, where it said that no row matches. This site answers at once: to see it, slow the network down in the browser\'s developer tools.',
       views: [
         {
-          label: "Linked views, with the rows in the browser",
-          href: "/linked-local.html",
-          shows: "Linked views, rows in the browser",
-        },
-        {
-          label: "Linked views, with the rows from a server",
+          label: "A table with a search and pages from a server",
           href: "/linked-server.html",
           shows: "Linked views, rows from a server",
         },

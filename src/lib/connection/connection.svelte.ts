@@ -63,6 +63,18 @@ function holdStart(options: ConnectionOptions) {
   };
 }
 
+// The query for the last page, where an answer shows that the page asked for lies past it: a page pressed in the pager of
+// the last answer while a search loads, rows removed meanwhile, or an old address. Shown, that answer would say that no
+// row matches. A server with rows it cannot page to answers an offset within its total, which stays
+function lastPage(
+  { rows, total }: Answer<unknown>,
+  asked: ConnectionHeldQuery,
+): ConnectionHeldQuery | undefined {
+  const { offset, limit } = asked;
+  if (rows.length > 0 || total === 0 || offset < total) return undefined;
+  return { ...asked, offset: Math.floor((total - 1) / limit) * limit };
+}
+
 // What a connection holds and does, one per createConnection. The query, the answer and the state of the load are read
 // by the returned object's getters, so they are state; the methods the table and the pager get are fields, so each can
 // be called on its own
@@ -137,7 +149,16 @@ class ServerPages<Row> {
       else this.#unreadable = read;
     }
     if (refused !== undefined || read instanceof Error) this.status = "failed";
-    else {
+    else this.#showOrAsk(read, asked);
+  }
+
+  // Shows the given page, or where it lies past the last one starts as without it, at the last page
+  #showOrAsk(read: Answer<Row>, asked: ConnectionHeldQuery): void {
+    const last = lastPage(read, asked);
+    if (last !== undefined) {
+      this.query = last;
+      this.#given = false;
+    } else {
       this.answer = { ...read, asked };
       this.status = "ready";
     }
@@ -183,7 +204,8 @@ class ServerPages<Row> {
       if (this.#mounted) this.#loadNow();
     });
 
-  #loadNow(): void {
+  // `isLastPage`: the request for the last page, in place of one past it
+  #loadNow(isLastPage = false): void {
     const refused = this.#refusalNow();
     if (refused !== undefined) {
       this.status = "failed";
@@ -200,11 +222,11 @@ class ServerPages<Row> {
       this.status = "loading";
       this.busy = false;
     }
-    this.#request(sent, this.#controller.signal);
+    this.#request(sent, this.#controller.signal, isLastPage);
   }
 
   // Sends the query held as request number `sent` and shows its answer
-  #request(sent: number, signal: AbortSignal): void {
+  #request(sent: number, signal: AbortSignal, isLastPage: boolean): void {
     const asked = this.query;
     const request = buildRequest(this.#options.columns, asked, sent);
     // A request that fails for any reason ends the same way: not busy, `'failed'`, then one call of `onerror`. The
@@ -222,6 +244,8 @@ class ServerPages<Row> {
         const read = readAnswer<Row>(body, sent);
         if (read instanceof Error) return fail(read);
         this.#controller = undefined;
+        // Once: a last page that is empty too is shown as it is
+        if (!isLastPage && this.#toLastPage(read, asked)) return;
         this.busy = false;
         this.answer = { ...read, asked };
         this.status = "ready";
@@ -229,6 +253,15 @@ class ServerPages<Row> {
     } catch (thrown) {
       fail(thrown);
     }
+  }
+
+  // Asks for the last page in place of a page past it, and says whether it did; not for a query no longer held
+  #toLastPage(answer: Answer<Row>, asked: ConnectionHeldQuery): boolean {
+    const last = lastPage(answer, asked);
+    if (last === undefined || asked !== this.query) return false;
+    this.query = last;
+    this.#loadNow(true);
+    return true;
   }
 
   // Sends the request in the connection's form (the object for JSON, else its bracketed or dotted pairs) and returns the
