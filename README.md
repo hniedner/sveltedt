@@ -67,7 +67,7 @@ row together.
 | `@coding_doc/sveltedt/local`, beside them                  | 5.2 kB  |
 | `@coding_doc/sveltedt/query`, alone                        | 4.2 kB  |
 | `@coding_doc/sveltedt/styles.css`, minified                | 3.2 kB  |
-| Svelte's runtime, as far as the table and the pager use it | 14.9 kB |
+| Svelte's runtime, as far as the table and the pager use it | 14.2 kB |
 
 An entry point you do not import costs nothing. A Svelte application ships Svelte's runtime once, whatever it imports, so
 part of the last row is in your page already. The package has one dependency beside Svelte, `esm-env`, counted above. The table always brings its search, filter dialogs, column chooser, selection and detail rows, used or

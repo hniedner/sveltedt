@@ -30,6 +30,7 @@ The data table. Its props are {@link DataTableProps}.
   import HeadControls from "./parts/HeadControls.svelte";
   import HeaderCell from "./parts/HeaderCell.svelte";
   import Search from "./parts/Search.svelte";
+  import SearchOptions from "./parts/SearchOptions.svelte";
   import StatusLine from "./parts/StatusLine.svelte";
   import Toolbar from "./parts/Toolbar.svelte";
   import { PressShift } from "./press-shift.js";
@@ -432,10 +433,13 @@ The data table. Its props are {@link DataTableProps}.
       searchOnEnter={props.searchOnEnter}
       maxLength={props.maxLength}
       onsearch={props.onsearch}
-      options={props.searchOptions ?? []}
-      settings={shownSettings}
-      onsettings={props.onsearchsettings}
-    />{/if}
+    >
+      <SearchOptions
+        options={props.searchOptions ?? []}
+        settings={shownSettings}
+        onsettings={props.onsearchsettings}
+      />
+    </Search>{/if}
   <Toolbar
     {fault}
     columns={orderedColumns}
