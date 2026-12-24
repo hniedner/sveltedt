@@ -5,8 +5,8 @@
 A table whose page has no rows, though the total says there are some, now says so in words of its own.
 The linked-views guide has a new section for [a table whose rows are
 relations](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md#a-table-whose-rows-are-relations),
-such as the edges of a graph, and says how [SvelteKG](https://github.com/hniedner/sveltekg), a graph view for Svelte 5,
-fits in as the second view.
+such as the edges of a graph, and the README names [SvelteKG](https://github.com/hniedner/sveltekg), a graph view for
+Svelte 5 that can be the second view.
 
 ### Upgrading from 1.3.1
 
