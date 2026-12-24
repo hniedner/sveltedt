@@ -268,6 +268,25 @@ test.describe("onpointrow, the mouse on r3 and keyboard focus in another row", (
   });
 });
 
+test("onpointrow: the row with focus is moved while the mouse leads: the mouse's rows go on being reported", async ({
+  page,
+  browserName,
+}) => {
+  await recordOver(page);
+  await tabIntoBody(page, browserName);
+  // The page's first pointer event has nothing to have moved from, so the mouse is on the heading before
+  await leave(page);
+  await button(page, "Open r3").hover();
+  await expectCalls(page, "r1 r3");
+  // r3 stays under the mouse, r1 goes to the end and gets its focus back
+  await set(page, { ids: ["r5", "r2", "r3", "r4", "r1"] });
+  await expect(button(page, "Details for r1")).toBeFocused();
+  await expectCalls(page, "r1 r3");
+  await set(page, { ids: ["r5", "r3", "r2", "r4", "r1"] });
+  await expectOver(page, "r2");
+  await expectCalls(page, "r1 r3 r2");
+});
+
 test("onpointrow: the keyboard scrolls the rows under a resting mouse: no call for them, until focus leaves", async ({
   page,
   browserName,

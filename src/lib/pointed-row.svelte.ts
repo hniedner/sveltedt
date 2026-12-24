@@ -15,7 +15,7 @@ export class PointedRow {
   #focus: Pointed = null;
   // The element with that focus: Firefox and WebKit send no event when it is removed
   #holder: Element | undefined;
-  // Whether focus moved last, and where the pointer was at its last move, on the screen
+  // Whether focus moved last, and where the pointer was seen last, on the screen
   #focusLeads = false;
   #at = "";
   #last: Pointed = null;
@@ -66,19 +66,37 @@ export class PointedRow {
   // never matches
   move(event: PointerEvent | FocusEvent, rowId: Pointed): void {
     if (!("pointerType" in event)) {
-      this.#holder = event.composedPath()[0] as Element;
-      this.#focus = this.#holder.matches(":focus-visible") ? rowId : null;
-      this.#focusLeads ||= this.#focus !== null;
-    } else if (event.pointerType !== "touch") this.#pointer = rowId;
+      this.#focusOn(event.composedPath()[0] as Element, event, rowId);
+    } else if (event.pointerType !== "touch") {
+      this.#pointer = rowId;
+      this.#moved(event);
+    }
     this.#update();
   }
 
+  // Focus that comes from nowhere to the element that had it last has not moved: the table gives it back to a row's
+  // control as it moves the row, and the browser as its window comes to the front
+  #focusOn(element: Element, { relatedTarget }: FocusEvent, rowId: Pointed) {
+    const came = relatedTarget !== null || element !== this.#holder;
+    this.#holder = element;
+    this.#focus = element.matches(":focus-visible") ? rowId : null;
+    if (came && this.#focus !== null) this.#focusLeads = true;
+  }
+
+  // Whether the pointer is at another place than at the last event
+  #moved({ screenX, screenY }: PointerEvent): boolean {
+    const last = this.#at;
+    this.#at = `${screenX} ${screenY}`;
+    return this.#at !== last;
+  }
+
   // The pointer moved in the body. Rows that move under a resting pointer only send that it came into another row, but
-  // WebKit sends a move too after a scroll, with the pointer where it was: that is none
-  readonly lead = ({ pointerType, screenX, screenY }: PointerEvent): void => {
-    const at = `${screenX} ${screenY}`;
-    if (pointerType === "touch" || at === this.#at) return;
-    this.#at = at;
+  // WebKit sends a move too after a scroll, which goes no way (`movementX` and `movementY`) from the place that event
+  // told: that is none. The place counts too, as not each pen tells how far it went (inferred)
+  readonly lead = (event: PointerEvent): void => {
+    if (event.pointerType === "touch") return;
+    const elsewhere = this.#moved(event);
+    if (!elsewhere && !event.movementX && !event.movementY) return;
     this.#focusLeads = false;
     this.#update();
   };

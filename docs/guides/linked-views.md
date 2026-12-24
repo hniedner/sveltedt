@@ -31,9 +31,10 @@ Rules that hold for all three:
 - **Each view hands over only the result of its own choice**, before anything it was narrowed to by the other. If each
   handed over what it shows, the two could only shrink: clear the table's search, and the second view, still narrowed
   to the old matches, would hold the table to them.
-- **No call may go round in a circle.** `onpointrow` is called not only on the user's move but also when rows move under
-  a resting pointer. The pages keep what each view points at in a variable of its own and hand it only to the other
-  view. If yours share one variable, compare before you write.
+- **No call may go round in a circle.** `onpointrow` tells the row of the mouse or of the keyboard, whichever moved
+  last, and is called not only on the user's move but also when rows move under a resting mouse that moved last. The
+  pages keep what each view points at in a variable of its own and hand it only to the other view. If yours share one
+  variable, compare before you write.
 
 ## The second view of these pages
 

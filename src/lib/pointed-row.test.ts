@@ -276,6 +276,38 @@ describe("onpointrow, the pointer on one row and focus in another", () => {
     expect(calls()).toEqual([["r2"], ["r1"], ["r3"]]);
   });
 
+  it("a scroll brings a row under a pointer that rested outside the rows: no lead, also with WebKit's pointermove", async () => {
+    const { calls } = mount();
+    await focus(detailsButton("alpha"));
+    place.screenY += 200;
+    await slide(outside, cell("Beta"), true);
+    expect(calls()).toEqual([["r2"]]);
+    await moveInside(cell("Beta"), "X");
+    expect(calls()).toEqual([["r2"], ["r1"]]);
+  });
+
+  it("the row with focus is moved and the table gives focus back while the pointer leads: the pointer keeps the lead", async () => {
+    const { calls, rerender } = mount();
+    await focus(detailsButton("Beta"));
+    await move(outside, cell("gamma"));
+    await rerender({ rows: [r3, r2, r1] });
+    expect(detailsButton("Beta")).toBe(document.activeElement);
+    await slide(cell("gamma"), cell("alpha"));
+    expect(calls()).toEqual([["r1"], ["r3"], ["r2"]]);
+  });
+
+  it("focus that comes back by keyboard to the control it left takes the lead", async () => {
+    const { calls } = mount();
+    const outer = document.createElement("button");
+    document.body.append(outer);
+    await focus(detailsButton("Beta"));
+    await focus(outer);
+    await move(outside, cell("gamma"));
+    await focus(detailsButton("Beta"));
+    outer.remove();
+    expect(calls()).toEqual([["r1"], [null], ["r3"], ["r1"]]);
+  });
+
   it("a touch that moves on the pointer's row or another takes no lead from the keyboard", async () => {
     const { calls } = mount();
     await move(outside, cell("Beta"));
