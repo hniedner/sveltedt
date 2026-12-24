@@ -440,8 +440,8 @@ the server tells the place; there, restrict the table to the selected rows inste
 
 Turning the page neither scrolls nor moves the focus, and `pointedRow` only draws. To do both, let a cell of the row hold
 an element of yours with an id made from the record's, through the column's `cell` snippet. Wait for it with
-`await tick()` after writing the offset, then call `scrollIntoView({ block: "nearest" })` on it, or `focus()` where it is
-a control. On a page of more than 250 rows the later ones are drawn a moment after the first; look again in the next
+`await tick()` after writing the offset, then call `scrollIntoView({ block: "center" })` on it (`"nearest"` can leave it
+under a sticky header), or `focus()` where it is a control. On a page of more than 250 rows the later ones are drawn a moment after the first; look again in the next
 frame until it is there.
 
 **A view that is hidden for a while.** Where the user chooses between both views and one, leave both in the page and hide
