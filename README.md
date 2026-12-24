@@ -41,6 +41,9 @@ The same table styled five ways, each page with its stylesheet: [plain CSS](http
   `default-src 'self'; script-src 'self'; style-src 'self'`.
 - Row selection that can span pages, expandable detail rows, and columns the user can hide, reorder and resize.
 - A sticky header, sticky columns at the start, and a footer row.
+- Linked with a second view of the same records, such as a map, a chart or a graph: they share the selection, the record
+  pointed at and the filtering ([the guide](docs/guides/linked-views.md)). For a graph there is
+  [SvelteKG](https://github.com/hniedner/sveltekg), a graph view for Svelte 5 by the same author.
 - Search options beside the search field, for example to match by words or by meaning, where your server supports it.
 - One stylesheet, `--sdt-*` tokens and public classes; column, row and cell classes and column alignment.
 - Every fixed word replaceable through `messages`, with an English default ([the default words](src/lib/messages.ts)).

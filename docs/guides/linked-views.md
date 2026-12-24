@@ -7,6 +7,7 @@ second view and knows none. The application holds the shared state, and each vie
 Install the package and import its stylesheet as [the README's quick start](../../README.md#quick-start) shows. The
 code below is that of two pages of the test site, `/linked-local.html` and `/linked-server.html`, proved in Chromium,
 Firefox and WebKit. Their second view is a plain list, where yours draws.
+For a graph there is [SvelteKG](https://github.com/hniedner/sveltekg), a package of its own.
 
 ## Three channels
 
