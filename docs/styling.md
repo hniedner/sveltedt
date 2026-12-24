@@ -367,30 +367,6 @@ stays at the end. "Try again" sits at the
 end of its line, below the table. The pager (`sdt-pager`) is a flex box too: the information at the start of its line,
 the page buttons at the end.
 
-**A header that stays while the rows scroll in a box of their own.** `stickyHeader` holds the header at the top of the
-page and allows no scrolling ancestor. For a table in a pane of limited height, such as one half of a split view, leave
-`stickyHeader` out and let the table's own region scroll:
-
-```css
-.sdt-region {
-  max-block-size: 18rem;
-  /* At least the header's height, so a focused control is scrolled clear of it: more where a label wraps */
-  scroll-padding-block-start: 3.5rem;
-  /* The columns keep their widths when a scroll bar comes and goes */
-  scrollbar-gutter: stable;
-}
-.sdt-region > .sdt-table > thead {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
-  background-color: var(--sdt-surface, Canvas);
-}
-```
-
-The search field, the buttons and the pager then stay outside the scrolling part, and the region is a Tab stop, so the
-arrow keys scroll it. Tried by hand in Chromium, Firefox and WebKit, with and without sticky columns: the header stays,
-and Shift+Tab leaves no control under it while the padding is as high as the header. No test of the package holds it.
-
 ## Column widths
 
 A column without a width of its own is 150 px wide while `columnState.widths` is given. A header with a sort button, a

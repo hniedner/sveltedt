@@ -8,6 +8,8 @@ held](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24
 
 Planned, in this order:
 
+- **A sticky header inside a scrolling region** ([#1826]), for a table in a pane of limited height, beside today's
+  `stickyHeader`, with which the page scrolls (PRD-X5, DEP-16). Planned for 1.6.0.
 - **Screen-reader runs beyond the first task script** (PRD-A5, [#753]): NVDA runs the first part of the [screen-reader
   task script](screen-reader-tasks.md) in Firefox, Chrome and Edge in the Windows workflow, which is not a required
   check, VoiceOver is not driven in CI, and no screen reader has been run by hand yet; hand runs, with NVDA and with
@@ -34,8 +36,7 @@ Not planned (owner's decisions; each may follow if adopters ask):
 - **An advanced-search builder** (conditions combined with and/or): it stays the application's (PRD section 5.2),
   shown in the `panels` snippet; a separate optional component may follow.
 - **The rest of the product requirements' Later list**: fitting a column's width to its content (PRD-X2, DEP-40),
-  columns sticky at the inline end (PRD-X3, DEP-83), a sticky layout whose region scrolls, for app-shell pages
-  (PRD-X5, DEP-16), a vocabulary helper for the local data source (PRD-B30), a built-in number or date range filter
+  columns sticky at the inline end (PRD-X3, DEP-83), a vocabulary helper for the local data source (PRD-B30), a built-in number or date range filter
   (PRD-X6, DEP-26) and column groups, multi-row headers (PRD-X8, DEP-79).
 - **Tests in the floor versions and in real Safari** (PRD-E1, decided in [#181]): the browser tests run in
   Playwright's Chromium, Firefox and WebKit at the lockfile's versions, in the stable Google Chrome and in WebKit on
@@ -50,4 +51,5 @@ Not planned (owner's decisions; each may follow if adopters ask):
 [#760]: https://github.com/hniedner/sveltedt/issues/760
 [#1325]: https://github.com/hniedner/sveltedt/issues/1325
 [#1714]: https://github.com/hniedner/sveltedt/issues/1714
+[#1826]: https://github.com/hniedner/sveltedt/issues/1826
 [Mozilla bug 2107606]: https://bugzilla.mozilla.org/show_bug.cgi?id=2107606
