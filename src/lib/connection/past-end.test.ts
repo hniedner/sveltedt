@@ -1,0 +1,146 @@
+import { screen } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { describe, expect, it } from "vitest";
+import { A1, D, M, mount, Q0 } from "../../../test/connection-harness.ts";
+
+// An answer without rows whose filtered total says there are some: the page asked for lies past the last one
+const none = (draw: number, recordsFiltered: number) =>
+  A1({ draw, data: [], recordsFiltered });
+// Whichever words the table has for no rows
+const NO_ROWS = /^No (data|matching rows|rows on this page)\.$/;
+
+describe("a page past the last one", () => {
+  type Mounted = ReturnType<typeof mount>;
+  // What was sent as call `n`, by its pair
+  const sent = (probe: Mounted, n: number, key: string) =>
+    probe.send.mock.calls[n]?.[0]?.request.get(key);
+  // The rows and the pager of A1's 57 rows, then "Last page" pressed while a search that finds 34 still loads
+  const pastEnd = async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.table.onsearch("row");
+    probe.connection.pager?.onpage(50);
+    expect(sent(probe, 2, "start")).toBe("50");
+    expect(sent(probe, 2, "search[value]")).toBe("row");
+    return probe;
+  };
+
+  it("asks for the last page of the new result when the page pressed during a search lies past it", async () => {
+    const probe = await pastEnd();
+    await probe.answer(2, none(3, 34));
+    expect(probe.send).toHaveBeenCalledTimes(4);
+    expect(sent(probe, 3, "start")).toBe("30");
+    expect(sent(probe, 3, "length")).toBe("10");
+    expect(sent(probe, 3, "search[value]")).toBe("row");
+    expect(probe.connection.query.offset).toBe(30);
+    await probe.answer(
+      3,
+      A1({ draw: 4, data: D.slice(0, 4), recordsFiltered: 34 }),
+    );
+    expect(probe.connection.table.rows).toHaveLength(4);
+    expect(probe.connection.pager).toMatchObject({ offset: 30, total: 34 });
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
+
+  it("keeps the rows on screen and stays busy until that page is there, and never says that there are no rows", async () => {
+    const probe = await pastEnd();
+    await probe.answer(2, none(3, 34));
+    const { table } = probe.connection;
+    expect(table.rows).toBe(D);
+    expect([table.status, table.busy]).toEqual(["ready", true]);
+    expect(screen.queryByText(NO_ROWS)).toBeNull();
+  });
+
+  it("returns to the rows on screen and their query on Cancel while that page loads", async () => {
+    const probe = await pastEnd();
+    await probe.answer(2, none(3, 34));
+    probe.connection.table.oncancel();
+    expect(probe.send.mock.calls[3]?.[0]?.signal.aborted).toBe(true);
+    expect(probe.connection.query).toMatchObject({ offset: 0, search: "" });
+    expect(probe.connection.table.busy).toBe(false);
+  });
+
+  it.each([
+    ["one row left on the page before", 20, 20, "10"],
+    ["the total one past a full page", 40, 21, "20"],
+    ["a single row", 10, 1, "0"],
+  ])(
+    "asks for the last page when rows were removed: %s",
+    async (_row, offset, total, start) => {
+      const probe = mount();
+      await probe.answer(0, A1());
+      probe.connection.pager?.onpage(offset);
+      await probe.answer(1, none(2, total));
+      expect(probe.send).toHaveBeenCalledTimes(3);
+      expect(sent(probe, 2, "start")).toBe(start);
+    },
+  );
+
+  it("asks for the last page as the first load of a page kept in an address", async () => {
+    const probe = mount({ query: { ...Q0, offset: 400 } });
+    await probe.answer(0, none(1, 57));
+    expect(sent(probe, 1, "start")).toBe("50");
+    expect(probe.connection.table.status).toBe("loading");
+    await probe.answer(1, A1({ draw: 2 }));
+    expect(probe.connection.table.status).toBe("ready");
+    expect(probe.connection.pager?.offset).toBe(50);
+  });
+
+  it("starts by loading the last page when the page given from the server lies past it, and never says there are no rows", async () => {
+    const probe = mount({
+      query: { ...Q0, offset: 400 },
+      answer: none(1, 57),
+    });
+    expect(probe.connection.table.status).toBe("loading");
+    expect(screen.queryByText(NO_ROWS)).toBeNull();
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(sent(probe, 0, "start")).toBe("50");
+    await probe.answer(0, A1({ draw: 2 }));
+    expect(probe.connection.table.rows).toBe(D);
+  });
+
+  // A column map changed in place once the first answer is on screen: the one way a load is refused while a request runs
+  it("asks for no last page of a query that is no longer the one held", async () => {
+    const columns = M.map((column) => ({ ...column }));
+    const probe = mount({ columns });
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(50);
+    delete (columns[0] as { id?: string }).id;
+    probe.connection.pager?.onpage(10);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    await probe.answer(1, none(2, 34));
+    expect(probe.connection.query.offset).toBe(10);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(probe.send).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks only once: a last page that is empty too is shown as it is", async () => {
+    const probe = await pastEnd();
+    await probe.answer(2, none(3, 34));
+    await probe.answer(3, none(4, 12));
+    await tick();
+    expect(probe.send).toHaveBeenCalledTimes(4);
+    expect(probe.connection.table.rows).toEqual([]);
+    expect(screen.getByText(NO_ROWS).textContent).toBe("No rows on this page.");
+    expect(probe.connection.table.busy).toBe(false);
+    expect(probe.connection.pager).toMatchObject({ offset: 30, total: 12 });
+  });
+
+  it.each([
+    ["nothing matches", 20, none(2, 0)],
+    [
+      "the page lies within the total, as past a search engine's window",
+      50,
+      none(2, 51),
+    ],
+    ["the page past the total has rows", 60, A1({ draw: 2 })],
+  ])("sends no second request when %s", async (_row, offset, body) => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(offset);
+    await probe.answer(1, body);
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    expect(probe.connection.table.busy).toBe(false);
+    expect(probe.connection.pager?.offset).toBe(offset);
+  });
+});

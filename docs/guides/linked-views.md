@@ -730,7 +730,7 @@ DataTables' request, to which its own clients add parameters the same way.
 
 - The restriction changes in one handler, which then calls `table.onsearch` with the search as it is: one request, for
   the first page, and a running one is aborted. An `$effect` that calls `reload()` sends a second request when the page
-  mounts, and stays on a page that may no longer exist.
+  mounts, and keeps the page where a new restriction should start at the first.
 - "Cancel" returns the table to the query of the rows on screen, and `cancel` returns the restriction with it.
 - The ids go out in the type of the server's key column, and those that come back are turned into text before they are
   compared: `7` is not `"7"` in a `Set`.
@@ -745,7 +745,8 @@ DataTables' request, to which its own clients add parameters the same way.
 the filters and the search. It leaves out `nodes`, by the rule above, and the sort, which changes no match. It also
 leaves out `searchSettings`: if your table has search options, add their values to the text and to the request, as your
 `send` does. The request goes out again only when that text changes, not for a page or a sort, and a newer one aborts
-it. Each answer is kept with the text it was asked with: until the next one arrives, or when it fails, the view stays as
+it. The effect asks again when anything reactive changes that is read in it before the first `await`, in `post` too: read
+a token kept in `$state` inside `untrack`. Each answer is kept with the text it was asked with: until the next one arrives, or when it fails, the view stays as
 it was, and the notice and "Show all" speak only of the present search.
 
 **The server holds the maximum.** Two routes answer the second request: one up to the soft cap, and one with a larger
@@ -775,7 +776,7 @@ export interface Relation {
   readonly source: string;
   readonly kind: string;
   readonly target: string;
-  // Which one it is, where several of one kind join the same two records in the same direction: 1, 2, ...
+  // Which one it is, where several of one kind join the same two records in the same direction. Stored, not counted
   readonly number?: number;
 }
 
@@ -811,8 +812,9 @@ export const otherEnd = (
 ```
 
 **The row's id.** `getRowId` gives the id your source has for the relation, or `relationId`. A place in the list is no id:
-it changes with the sort. Where a source can hold several relations of one kind between the same two records, let the
-server number them in a fixed order.
+it changes with the sort. Where a source can hold several relations of one kind between the same two records, store a
+`number` with each when it is written, and never give it out again. A number counted at each request is no id either: when
+the first of two relations is deleted, or a search leaves it out, the second takes its number, and with it its selection.
 
 **Selected.** Hold two sets, one of relations and one of records, and turn neither into the other when the user selects:
 
@@ -822,9 +824,14 @@ server number them in a fixed order.
 | records          | the records' ids   | the rows that touch one of them, by [`rowClass`](../styling.md), not by their boxes |
 
 With one set for both, a selected record would tick the boxes of all its rows, and clearing one of them would have to
-clear the record. If the user is to select all relations of a record, give that a button of its own that adds the ids of
-`touching(...)`. The relations a row's id stands for are on the table's pages, so keep the selected relations themselves,
-by their id, and not the ids alone: `endsOf` needs them when their page has gone.
+clear the record. If the user is to select all relations of a record, give that a button of its own that adds
+their ids. With the rows in the browser they are those of `touching(...)` over all rows. With the rows from a server the
+page holds only some of them, so ask a route for the ids, with a maximum as for the matches.
+
+`endsOf` needs the selected relations themselves, and the selection holds ids only. With the rows in the browser, look
+them up in all rows. With the rows from a server, keep each page's rows in a `Map` by their id as they arrive, and read
+the selected ones from it: a row ticked on an earlier page is still there. Ids that came from a route or a link were on no
+page, so have the route give source and target with them.
 
 **Pointed.** `onpointrow` gives a relation's id. Mark its edge, or both of its ends. Where the second view marks one
 record at a time and the table lists the relations of one record, `otherEnd` gives the one worth marking, since the
@@ -862,4 +869,5 @@ Keep it beside the query ([Reading and writing the query](connect-a-server.md#re
 short list as text, a long one stored on your server under an id. Read it before the source or the connection is
 created, so the first rows are already restricted, and check each id as any text from a link. A saved offset can lie
 past the end of the restricted rows. The local source then starts at the first page; the connection helper asks for the
-offset as given, so write offset 0 when the restriction in the address is not the one the offset was saved with.
+offset as given and, when that answer has no rows, for the last page. Write offset 0 when the restriction in the address
+is not the one the offset was saved with.

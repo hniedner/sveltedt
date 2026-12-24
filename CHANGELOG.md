@@ -1,5 +1,20 @@
 # @coding_doc/sveltedt
 
+## 1.3.1
+
+One correction, for tables whose rows come from a server through the connection helper: a page past the last one no
+longer says that no row matches.
+
+### Upgrading from 1.3.0
+
+Nothing to change. If you copied the page that [keeps the query in the
+address](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md#keeping-the-query-in-the-address),
+take over its last `$effect`, or Back can return to a page that is no longer there and be sent forward again.
+
+### Patch Changes
+
+- 574657b: The connection helper asks for the last page when the page it asked for lies past it. Pressing "Last page" while a slower search was still loading, or opening a page whose rows were removed meanwhile, showed "No matching rows." although rows matched. An answer without rows whose `recordsFiltered` is above 0 and no more than `start` now sends one more request, for the last page of the new result, and the query follows it. A page that keeps the query in its address should replace the entry of such a page: the guide's example does.
+
 ## 1.3.0
 
 The table can now be linked with a second view of the same records, such as a map, a chart or a graph. It reports the

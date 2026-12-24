@@ -4,7 +4,7 @@ export interface Relation {
   readonly source: string;
   readonly kind: string;
   readonly target: string;
-  // Which one it is, where several of one kind join the same two records in the same direction: 1, 2, ...
+  // Which one it is, where several of one kind join the same two records in the same direction. Stored, not counted
   readonly number?: number;
 }
 

@@ -267,7 +267,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   stopped state and keeps the query; `table.onretry` sends the current query again, as `reload()` does; each column
   map entry can say `searchable` and `orderable`; the request goes out in the bracketed
   form by default, dotted with `form: "dotted"`, or as the plain object with `form: "json"`; and a sort or filter on a
-  column id no map entry serves sends nothing and is reported once through `onerror`. With `answer`, the answer body
+  column id no map entry serves sends nothing and is reported once through `onerror`. An answer without rows whose
+  filtered total is above 0 and at or below the offset asked for (a page pressed while a search loads, rows removed
+  meanwhile, an old address) is not shown: one more request asks for the last page. With `answer`, the answer body
   a server loaded for the starting query, it shows that page from the start, in the server's HTML too, sends nothing on
   mount and counts on from `draw=2`; an `answer` it cannot read starts the failed state and reaches `onerror` once, in
   the browser. `createConnectionRequest` builds the request it sends for a query, as `draw=1`, for that server load,
