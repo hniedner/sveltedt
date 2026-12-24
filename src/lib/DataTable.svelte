@@ -177,10 +177,15 @@ The data table. Its props are {@link DataTableProps}.
   const span = $derived(shownColumns.length + controls);
   // The footer row shows while a shown column has a footer (FTR-02)
   const footed = $derived(shownColumns.some(hasFooter));
-  // The empty body's message: no match while the table's own search or a column filter applies; no data otherwise, the
-  // rows the application's own criteria emptied included (STATE-03, STATE-30). Read only while the input is valid
+  // The empty body's message: an empty page while the total says there are rows (#1815); no match while the table's own
+  // search or a column filter applies; no data otherwise, the rows the application's own criteria emptied included
+  // (STATE-03, STATE-30). Read only while the input is valid
   const emptyText = $derived(
-    narrows(props.search, props.filters) ? words.noMatch : words.empty,
+    props.pageInfo?.total
+      ? words.emptyPage
+      : narrows(props.search, props.filters)
+        ? words.noMatch
+        : words.empty,
   );
   // The keys of the open rows' ids (CHILD-02); read only while the input is valid. A placeholder entry in place of
   // the empty fallback would open only a row whose id is that placeholder

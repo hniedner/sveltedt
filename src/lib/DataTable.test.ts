@@ -452,6 +452,29 @@ describe("STATE-30", () => {
       { filters: { note: { kind: "categorical", selected: [] } } },
     ],
     ["neither search nor filters", "No data.", {}],
+    [
+      "a page past the last one, with a search",
+      "No rows on this page.",
+      { search: "zz", pageInfo: { offset: 40, limit: 10, total: 34 } },
+    ],
+    [
+      "an empty page within the total, without a search",
+      "No rows on this page.",
+      { pageInfo: { offset: 20, limit: 10, total: 34 } },
+    ],
+    [
+      "a filtered total of 0, with a search",
+      "No matching rows.",
+      {
+        search: "zz",
+        pageInfo: { offset: 0, limit: 10, total: 0, unfilteredTotal: 34 },
+      },
+    ],
+    [
+      "a total of 0, without a search",
+      "No data.",
+      { pageInfo: { offset: 0, limit: 10, total: 0 } },
+    ],
   ])(
     "with status ready, no rows and %s, shows %s in one cell spanning every column",
     (_applied, text, props) => {
