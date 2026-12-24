@@ -17,13 +17,14 @@ changeset out of `CHANGELOG.md`).
 (`gh workflow run mutation.yml --ref main`, gates.md G8) and read every shard's report. Each survived or uncovered
 mutant is killed by a test in a pull request merged before the release, or, when no test can tell it from the code
 (an equivalent mutant), named with its reason in the release pull request. When library code merges after the run
-(such a fix included), run it again; the release goes ahead only on a run of `main`'s head that leaves no survived or
-uncovered mutant but those named equivalent.
+(such a fix included), run it again. A merge of tests alone asks for no second run: the release pull request then names
+each other mutant that survived or went uncovered, the test that kills it, and that the test was seen to fail on it.
 
 **The release pull request's description** holds the release's evidence, which the owner reads before the merge:
 
-- the mutation run of the `main` head the release pull request starts from, with no library code merged after it:
-  its link, and that no mutant survived or went uncovered but the equivalent ones, each named with its reason;
+- the mutation run of `main`, with no library code merged after it: its link, and that no mutant survived or went
+  uncovered but the ones a test merged since kills, each named with that test, and the equivalent ones, each named with
+  its reason;
 
 - the accessibility reviews of [PRD section
   4.3](https://github.com/hniedner/sveltedt/blob/39fb219ec7a9021d751a9a6ddf030a24b7d5770e/docs/PRD.md), done by the pull

@@ -25,7 +25,8 @@ the ESLint bans (`scripts/lint-bans.test.ts`) and the consumer's development pla
 **The size budgets.** size-limit holds the probes `scripts/size-probes.ts` builds to `.size-limit.json` (PRD-P3,
 PRD-P5; `pnpm run size`, a step of CI's static job and of `gate:push`) and prints each figure beside its budget. A
 figure over its budget stops the work and goes to the owner; no one raises a budget alone. A pull request that moves
-Vite, Rolldown or Lightning CSS shows its effect in that step's figures.
+Vite, Rolldown or Lightning CSS shows its effect in that step's figures. The step also fails when a figure in the
+README's Size table is more than 0.3 kB off the measured one.
 
 ## G2. Secret scan
 
