@@ -255,6 +255,112 @@ recorded.
 [yajra-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/yajra.json
 [spring-set]: https://github.com/hniedner/sveltedt/blob/main/test/fixtures/backends/spring.json
 
+### The choices of a filter from the answers
+
+[datatables-backend](https://github.com/hniedner/datatables-backend) answers each request with the values a column has,
+for each column declared with `options=True`. The helper reads only the fields of DataTables' own answer, so `send` takes
+the list out before it returns the answer. This page of the consumer project does, `src/routes/answer-options/+page.svelte`:
+
+<!-- quick start: consumer/src/routes/answer-options/+page.svelte -->
+
+```svelte
+<script lang="ts">
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type {
+    DataTableColumn,
+    DataTableFilterOption,
+  } from "@coding_doc/sveltedt";
+  import { createConnection } from "@coding_doc/sveltedt/connection";
+  import { answerOptions } from "../../lib/answer-options.ts";
+
+  interface Order {
+    id: string;
+    name: string;
+    category: string;
+  }
+
+  // The Category filter's choices, those of the last answer that had some; none before the first
+  let categories = $state.raw<DataTableFilterOption[]>([]);
+  const columns: DataTableColumn<Order>[] = $derived([
+    { id: "name", label: "Order", value: ({ row }) => row.name },
+    {
+      id: "category",
+      label: "Category",
+      value: ({ row }) => row.category,
+      filter: { kind: "categorical", options: categories },
+    },
+  ]);
+
+  async function send({
+    request,
+    signal,
+  }: {
+    request: URLSearchParams;
+    signal: AbortSignal;
+  }): Promise<unknown> {
+    const answer = await fetch(`/answer-options/orders?${request}`, { signal });
+    if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
+    const body: unknown = await answer.json();
+    categories = answerOptions(body, "category") ?? categories;
+    return body;
+  }
+
+  const connection = createConnection<Order>({
+    send,
+    columns: [
+      { data: "id", name: "id" },
+      { data: "name", name: "name", id: "name" },
+      { data: "category", name: "category", id: "category" },
+    ],
+    query: { limit: 5 },
+    onerror: (error) => console.error(error),
+  });
+</script>
+
+<DataTable
+  {...connection.table}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Orders"
+  regionLabel="Orders"
+/>
+{#if connection.pager}
+  <Pagination {...connection.pager} label="Orders pages" />
+{/if}
+```
+
+`src/lib/answer-options.ts` reads the list:
+
+<!-- quick start: consumer/src/lib/answer-options.ts -->
+
+```ts
+// A column's choices from an answer of datatables-backend: its `columnControl` list, which holds an entry for each
+// column declared with `options=True`, by the name the request gives the column. The value is the choice's label too, as
+// the answer's own label is escaped for HTML and the table shows text. The entry for rows without a value is left out:
+// give the column's filter `emptyOption: true` for it. `undefined` when the answer has no list for the column, as one
+// over the backend's `max_options`
+import type { DataTableFilterOption } from "@coding_doc/sveltedt";
+
+export function answerOptions(
+  answer: unknown,
+  name: string,
+): DataTableFilterOption[] | undefined {
+  const lists = (answer as { columnControl?: Record<string, unknown> } | null)
+    ?.columnControl;
+  const list = lists?.[name];
+  if (!Array.isArray(list)) return undefined;
+  return (list as { value: string | number }[])
+    .map((entry) => String(entry.value))
+    .filter((value) => value.trim() !== "")
+    .map((value) => ({ value, label: value }));
+}
+```
+
+Before the first answer the column has no filter button, unless the query selects a value. A selected value that a later
+answer no longer lists stays selected and is offered as a choice of its own, so the user sees why no row shows and can
+remove it. Where the first page comes from the server ([below](#the-first-page-from-the-server)), have the load return
+the choices beside the answer, as it keeps only the fields the helper reads, and start `categories` with them.
+
 ## The first page from the server
 
 With server rendering, the server can load the first page, so its HTML already shows rows and the browser sends no

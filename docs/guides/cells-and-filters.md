@@ -131,39 +131,13 @@ badges above the table; a press of a badge removes its filter, and "Clear column
 reports each change through `onfilters`, which `{...source.table}` answers here. A categorical filter whose `options`
 list is empty shows no filter button, so a page can load its options from the server and start with none.
 
-A selection restored from the page's address or from storage is checked against the current options before it is
-passed as `filters`: a value that is no option of the column shows the table's invalid-input alert. This module of the
-consumer project, `src/lib/restored-selection.ts`, keeps what the filter offers now:
-
-<!-- quick start: consumer/src/lib/restored-selection.ts -->
-
-```ts
-import type {
-  DataTableFilter,
-  DataTableFilterState,
-} from "@coding_doc/sveltedt";
-
-type Categorical = Extract<DataTableFilter, { kind: "categorical" }>;
-
-// A categorical filter's selection read back from the page's address or from storage, kept to what the filter offers
-// now, each value once: a value that is no option, or a value twice, shows the table's invalid-input alert. `''`, the
-// option for no value, is kept only while `emptyOption` is true. `undefined` when nothing is kept or the options are
-// not loaded yet (an empty list is no filter): leave the column's entry out of `filters` then.
-export function restoredSelection(
-  restored: readonly string[],
-  filter: Categorical,
-): DataTableFilterState | undefined {
-  if (filter.options.length === 0) return undefined;
-  const selected = [...new Set(restored)].filter((value) =>
-    value === ""
-      ? filter.emptyOption === true
-      : filter.options.some((option) => option.value === value),
-  );
-  return selected.length > 0 ? { kind: "categorical", selected } : undefined;
-}
-```
-
-Pass its result as the Category column's entry of `filters`, and leave the entry out when it gives `undefined`.
+A selected value that is none of the options, because it came from the page's address or the options have changed since,
+is a choice of its own: ticked in the dialog, after the options, and named by the badge, with the value as its label. It
+goes once it is no longer selected and the dialog is closed. So the options may come later than the filters, or change
+with each answer ([The choices of a filter from the answers](connect-a-server.md#the-choices-of-a-filter-from-the-answers)).
+Where your values are ids, keep the options that are selected in your list, or the badge shows the id. A list that you
+restore must hold texts, each once: a number or a value twice still shows the invalid-input alert, so pass
+`[...new Set(values)]`.
 
 **`heading` and `actions`.** `heading` renders first, above the search field and the toolbar: the page's heading for
 the table. `actions` renders after it: here the rows-per-page select, which writes the new page size into
