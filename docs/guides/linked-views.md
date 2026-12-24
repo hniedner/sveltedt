@@ -137,14 +137,15 @@ away under a resting pointer sends no event of its own, so the view reports that
 [SvelteKG](https://github.com/hniedner/sveltekg) (`@coding_doc/sveltekg`) draws a graph for Svelte 5. Neither package
 needs the other. Its `GraphView` takes the three channels like this, with the record's id as text for the node's `id`:
 
-| Channel     | Into the graph                                    | Out of the graph                                    |
-| ----------- | ------------------------------------------------- | --------------------------------------------------- |
-| Selected    | `selected`, an array of ids: `[...ids]`           | `onnodeclick`; the page changes the set             |
-| Pointed     | `spotlight`, which mutes all but its surroundings | `oncurrent`, the node the keyboard or a press is at |
-| Restriction | `showNode`, false for a node to hide              | a button of the page that hands over the ids        |
+| Channel     | Into the graph                                    | Out of the graph                             |
+| ----------- | ------------------------------------------------- | -------------------------------------------- |
+| Selected    | `selected`, an array of ids: `[...ids]`           | `onnodeclick`; the page changes the set      |
+| Pointed     | `spotlight`, which mutes all but its surroundings | `oncurrent`, the node the keyboard is on     |
+| Restriction | `showNode`, false for a node to hide              | a button of the page that hands over the ids |
 
 `oncurrent` is also called when the graph itself moves on from a node that is no longer drawn, so compare before you
-write. It reports no pointer that only passes over a node. Where a row stands for an edge, read on at [a table whose rows
+write. SvelteKG 0.1.0 does not report the node under a mouse: from the graph to the table, the pointed record is the one
+the keyboard is on. Where a row stands for an edge, read on at [a table whose rows
 are relations](#a-table-whose-rows-are-relations).
 
 ## Selection, shared
