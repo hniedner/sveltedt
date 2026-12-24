@@ -320,8 +320,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   ([styling guide](styling.md)); an open detail row is not counted, so the rows after it keep their stripes. Limit: a
   row class's background replaces both on its row;
 - a row pointed at, shared with a second view of the same records (a map, a chart, a graph): `onpointrow(rowId)` is
-  called once for each change of the row under a mouse or a pen, else of the row that holds visible keyboard focus, and
-  with `null` for none, also when rows move under a resting pointer or the row is no longer drawn; `pointedRow` draws
+  called once for each change of the row under a mouse or a pen or the row that holds visible keyboard focus, whichever
+  moved last, and with `null` for none, also when rows move under a pointer that rests and moved last or the row is no longer drawn; `pointedRow` draws
   the row with that id with the hover surface, whatever `hover` says and the device can do, and scrolls to nothing
   (proved in Chromium, Firefox and WebKit). [Link the table with a second view](guides/linked-views.md) shares the
   selection and what is shown as well. Limits: a touch is no pointer (only the focus a tap gives a text field in

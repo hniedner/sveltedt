@@ -188,22 +188,137 @@ test.describe("onpointrow, keyboard focus", () => {
     });
 });
 
-test("onpointrow: with focus in one row and the pointer on another the pointer's row wins, and each takes over when the other leaves", async ({
+// Records the row the browser last told the page the pointer is over, as the main element's data-over. A layout change
+// under a resting pointer is told a while after it, so a test that no call came waits for this first
+const recordOver = (page: Page) =>
+  page.locator("main").evaluate((main) => {
+    main.addEventListener("pointerover", (event) => {
+      const row = (event.target as Element).closest("tr");
+      main.dataset.over = /Item (r\d+)/.exec(row?.textContent ?? "")?.[1];
+    });
+  });
+// Two frames first: an idle Chromium page may draw no further frame, and then never looks at what is under the pointer
+async function expectOver(page: Page, id: string): Promise<void> {
+  await settled(page);
+  await expect(page.locator("main")).toHaveAttribute("data-over", id);
+}
+// The mouse really rests: after it is put on r3, only the keys, the page or a script act, unless the test moves it
+test.describe("onpointrow, the mouse on r3 and keyboard focus in another row", () => {
+  test.beforeEach(async ({ page, browserName }) => {
+    await recordOver(page);
+    await button(page, "Open r3").hover();
+    await expectCalls(page, "r3");
+    await tabIntoBody(page, browserName);
+    await expectCalls(page, "r3 r1");
+  });
+
+  test("each row the keys come to is reported, and the mouse's own again as it moves inside it", async ({
+    page,
+    browserName,
+  }) => {
+    await page.keyboard.press(tabKey(browserName));
+    await page.keyboard.press(tabKey(browserName));
+    await expect(button(page, "Details for r2")).toBeFocused();
+    await expectCalls(page, "r3 r1 r2");
+    const box = await button(page, "Open r3").boundingBox();
+    await page.mouse.move((box?.x ?? 0) + 4, (box?.y ?? 0) + 4);
+    await expectCalls(page, "r3 r1 r2 r3");
+  });
+
+  test("each takes over when the other leaves", async ({ page }) => {
+    await button(page, "Code").focus();
+    await expectCalls(page, "r3 r1 r3");
+    await button(page, "Details for r1").focus();
+    await nameCell(page, "r2").hover();
+    await expectCalls(page, "r3 r1 r3 r1 r2");
+    await leave(page);
+    await expectCalls(page, "r3 r1 r3 r1 r2 r1");
+  });
+
+  test("a press of the resting mouse ends the keyboard's row: r3, and null once the mouse has left", async ({
+    page,
+  }) => {
+    await page.mouse.down();
+    await page.mouse.up();
+    await expectCalls(page, "r3 r1 r3");
+    await leave(page);
+    await expectCalls(page, "r3 r1 r3 null");
+  });
+
+  for (const { name, ids } of [
+    { name: "the rows are sorted", ids: ["r1", "r5", "r4", "r3", "r2"] },
+    { name: "a new answer without r3", ids: ["r1", "r2", "r4", "r5"] },
+  ])
+    test(`${name}: no call for the row now under the mouse, until focus leaves`, async ({
+      page,
+    }) => {
+      await set(page, { ids });
+      await expectOver(page, "r4");
+      await expectCalls(page, "r3 r1");
+      await button(page, "Details for r1").blur();
+      await expectCalls(page, "r3 r1 r4");
+    });
+
+  test("the next page: null, then the row now under the mouse", async ({
+    page,
+  }) => {
+    await set(page, { ids: ["r6", "r7", "r8", "r9", "r10"] });
+    await expectOver(page, "r8");
+    await expectCalls(page, "r3 r1 null r8");
+  });
+});
+
+test("onpointrow: the keyboard scrolls the rows under a resting mouse: no call for them, until focus leaves", async ({
   page,
   browserName,
 }) => {
+  await page.setViewportSize({ width: 800, height: 300 });
+  await set(page, { ids: Array.from({ length: 30 }, (_, i) => `r${i + 1}`) });
+  await recordOver(page);
+  await nameCell(page, "r3").hover();
+  await expectCalls(page, "r3");
   await tabIntoBody(page, browserName);
-  await nameCell(page, "r3").hover();
-  await expectCalls(page, "r1 r3");
-  await leave(page);
-  await expectCalls(page, "r1 r3 r1");
-  await nameCell(page, "r3").hover();
-  await expectCalls(page, "r1 r3 r1 r3");
-  // Focus leaves the body while the pointer stays
-  await button(page, "Code").focus();
-  await expectCalls(page, "r1 r3 r1 r3");
-  await leave(page);
-  await expectCalls(page, "r1 r3 r1 r3 null");
+  await expectCalls(page, "r3 r1");
+  const box = await nameCell(page, "r3").boundingBox();
+  const mouse = {
+    x: (box?.x ?? 0) + (box?.width ?? 0) / 2,
+    y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
+  };
+  await page.keyboard.press("End");
+  // Which row is under the mouse at the end differs by engine
+  await expect
+    .poll(async () => {
+      await settled(page);
+      return page.evaluate(({ x, y }) => {
+        const { scrollTop, clientHeight, scrollHeight } =
+          document.documentElement;
+        const row = document.elementFromPoint(x, y)?.closest("tr");
+        const under = /Item (r\d+)/.exec(row?.textContent ?? "")?.[1];
+        return (
+          scrollTop + clientHeight >= scrollHeight - 1 &&
+          under !== undefined &&
+          under !== "r3" &&
+          under === document.querySelector("main")?.dataset.over
+        );
+      }, mouse);
+    }, "could not check: the browser did not tell of the row under the pointer at the scroll's end")
+    .toBe(true);
+  await expectCalls(page, "r3 r1");
+  await button(page, "Details for r1").blur();
+  await settled(page);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const told = document.querySelector("main")?.dataset.over;
+          const text = document.querySelector(
+            '[aria-label="Rows reported"]',
+          )?.textContent;
+          return text === `r3 r1 ${told}` ? "the row under it" : text;
+        }),
+      "the calls after r3 r1",
+    )
+    .toBe("the row under it");
 });
 
 test("onpointrow: a row's details row counts as its row, and a table in it reports its own rows", async ({
