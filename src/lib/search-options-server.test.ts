@@ -59,7 +59,10 @@ describe("the search options control on the server", () => {
     expect(body).toMatch(/<label[^>]*>\s*Match\s*<\/label>/);
     expect(body.match(/<option/g) ?? []).toHaveLength(2);
     expect(body).toContain("Exact phrase");
-    expect(body).toMatch(/<option(?=[^>]*value="any")(?=[^>]*selected)[^>]*>/);
+    // Only the setting's choice is marked: with more of them a browser shows the last until the page has loaded
+    const marked = body.match(/<option(?=[^>]*\sselected)[^>]*>/g) ?? [];
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toContain('value="any"');
     expect(errors()).toEqual([]);
   });
 
