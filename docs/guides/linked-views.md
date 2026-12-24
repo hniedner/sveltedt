@@ -776,7 +776,7 @@ export interface Relation {
   readonly source: string;
   readonly kind: string;
   readonly target: string;
-  // Which one it is, where several of one kind join the same two records in the same direction: 1, 2, ...
+  // Which one it is, where several of one kind join the same two records in the same direction. Stored, not counted
   readonly number?: number;
 }
 
@@ -812,8 +812,9 @@ export const otherEnd = (
 ```
 
 **The row's id.** `getRowId` gives the id your source has for the relation, or `relationId`. A place in the list is no id:
-it changes with the sort. Where a source can hold several relations of one kind between the same two records, let the
-server number them in a fixed order.
+it changes with the sort. Where a source can hold several relations of one kind between the same two records, store a
+`number` with each when it is written, and never give it out again. A number counted at each request is no id either: when
+the first of two relations is deleted, or a search leaves it out, the second takes its number, and with it its selection.
 
 **Selected.** Hold two sets, one of relations and one of records, and turn neither into the other when the user selects:
 
@@ -823,9 +824,14 @@ server number them in a fixed order.
 | records          | the records' ids   | the rows that touch one of them, by [`rowClass`](../styling.md), not by their boxes |
 
 With one set for both, a selected record would tick the boxes of all its rows, and clearing one of them would have to
-clear the record. If the user is to select all relations of a record, give that a button of its own that adds the ids of
-`touching(...)`. The relations a row's id stands for are on the table's pages, so keep the selected relations themselves,
-by their id, and not the ids alone: `endsOf` needs them when their page has gone.
+clear the record. If the user is to select all relations of a record, give that a button of its own that adds
+their ids. With the rows in the browser they are those of `touching(...)` over all rows. With the rows from a server the
+page holds only some of them, so ask a route for the ids, with a maximum as for the matches.
+
+`endsOf` needs the selected relations themselves, and the selection holds ids only. With the rows in the browser, look
+them up in all rows. With the rows from a server, keep each page's rows in a `Map` by their id as they arrive, and read
+the selected ones from it: a row ticked on an earlier page is still there. Ids that came from a route or a link were on no
+page, so have the route give source and target with them.
 
 **Pointed.** `onpointrow` gives a relation's id. Mark its edge, or both of its ends. Where the second view marks one
 record at a time and the table lists the relations of one record, `otherEnd` gives the one worth marking, since the
