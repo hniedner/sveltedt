@@ -25,7 +25,7 @@ export const release: Release = {
     {
       name: "Words for a page without rows",
       sentence:
-        'A page without rows says "No rows on this page." where the total says there are some; it said "No data.", or "No matching rows." with a search.',
+        'A page without rows says "No rows on this page." where the total says there are some; it said "No data.", or "No matching rows." with a search or a filter.',
       views: [
         {
           label: "A page without rows, of 34 in all",
