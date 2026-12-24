@@ -278,6 +278,13 @@ The body's message when the table is ready with no rows and neither its search n
 
 The label of a categorical filter's option for "no value".
 
+##### emptyPage
+
+> `readonly` **emptyPage**: `string`
+
+The body's message, in place of the two above, when the table is ready with no rows while the `total` of `pageInfo`
+says there are some: the page lies past the last one, or the server gave none for it.
+
 ##### endOfTable
 
 > `readonly` **endOfTable**: `string`

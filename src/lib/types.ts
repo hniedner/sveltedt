@@ -183,6 +183,11 @@ export interface DataTableMessages extends Pick<
   readonly empty: string;
   /** The body's message when the table is ready with no rows while its search or a column filter applies. */
   readonly noMatch: string;
+  /**
+   * The body's message, in place of the two above, when the table is ready with no rows while the `total` of `pageInfo`
+   * says there are some: the page lies past the last one, or the server gave none for it.
+   */
+  readonly emptyPage: string;
   /** The message when the user stopped the load (status `'stopped'`). */
   readonly stopped: string;
   /**

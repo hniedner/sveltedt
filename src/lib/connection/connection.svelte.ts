@@ -64,8 +64,8 @@ function holdStart(options: ConnectionOptions) {
 }
 
 // The query for the last page, where an answer shows that the page asked for lies past it: a page pressed in the pager of
-// the last answer while a search loads, rows removed meanwhile, or an old address. Shown, that answer would say that no
-// row matches. A server with rows it cannot page to answers an offset within its total, which stays
+// the last answer while a search loads, rows removed meanwhile, or an old address. Shown, that answer would be a page
+// without rows. A server with rows it cannot page to answers an offset within its total, which stays
 function lastPage(
   { rows, total }: Answer<unknown>,
   asked: ConnectionHeldQuery,

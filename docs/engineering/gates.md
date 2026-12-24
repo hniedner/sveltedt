@@ -61,7 +61,8 @@ README's Size table is more than 0.3 kB off the measured one.
 
 Started by hand, the mutation workflow runs StrykerJS over every `.ts`, `.svelte.ts` and `.svelte` file of the
 library and uploads each shard's HTML and JSON report; it gates no pull request (GATE-06). A survived or uncovered
-mutant is killed by a test, or named equivalent with its reason, before the release (GATE-07).
+mutant is killed by a test, or named equivalent with its reason, before the release (GATE-07); one that only rewords a
+message is listed instead (method.md section 4).
 
 - StrykerJS with the Vitest runner (`stryker.config.mjs`) mutates `src/lib/**/*.ts` and `*.svelte`, tests excluded,
   in Stryker's sandbox copy. A mutant's tests may run 1.5 times their unmutated time plus 30 s (`timeoutMS`), so a

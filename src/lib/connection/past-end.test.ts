@@ -6,6 +6,8 @@ import { A1, D, M, mount, Q0 } from "../../../test/connection-harness.ts";
 // An answer without rows whose filtered total says there are some: the page asked for lies past the last one
 const none = (draw: number, recordsFiltered: number) =>
   A1({ draw, data: [], recordsFiltered });
+// Whichever words the table has for no rows
+const NO_ROWS = /^No (data|matching rows|rows on this page)\.$/;
 
 describe("a page past the last one", () => {
   type Mounted = ReturnType<typeof mount>;
@@ -40,13 +42,13 @@ describe("a page past the last one", () => {
     expect(probe.onerror).not.toHaveBeenCalled();
   });
 
-  it("keeps the rows on screen and stays busy until that page is there, and never says that no row matches", async () => {
+  it("keeps the rows on screen and stays busy until that page is there, and never says that there are no rows", async () => {
     const probe = await pastEnd();
     await probe.answer(2, none(3, 34));
     const { table } = probe.connection;
     expect(table.rows).toBe(D);
     expect([table.status, table.busy]).toEqual(["ready", true]);
-    expect(screen.queryByText("No matching rows.")).toBeNull();
+    expect(screen.queryByText(NO_ROWS)).toBeNull();
   });
 
   it("returns to the rows on screen and their query on Cancel while that page loads", async () => {
@@ -90,7 +92,7 @@ describe("a page past the last one", () => {
       answer: none(1, 57),
     });
     expect(probe.connection.table.status).toBe("loading");
-    expect(screen.queryByText("No data.")).toBeNull();
+    expect(screen.queryByText(NO_ROWS)).toBeNull();
     expect(probe.send).toHaveBeenCalledTimes(1);
     expect(sent(probe, 0, "start")).toBe("50");
     await probe.answer(0, A1({ draw: 2 }));
@@ -119,6 +121,7 @@ describe("a page past the last one", () => {
     await tick();
     expect(probe.send).toHaveBeenCalledTimes(4);
     expect(probe.connection.table.rows).toEqual([]);
+    expect(screen.getByText(NO_ROWS).textContent).toBe("No rows on this page.");
     expect(probe.connection.table.busy).toBe(false);
     expect(probe.connection.pager).toMatchObject({ offset: 30, total: 12 });
   });

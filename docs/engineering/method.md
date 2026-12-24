@@ -87,12 +87,13 @@ Two checks keep the tests honest:
   - repeats another test's proof.
 
   A test with no assertion fails ESLint (`vitest/expect-expect`).
-- **Mutation testing, by hand.** StrykerJS mutates the library's `.ts`, `.svelte.ts` and `.svelte` files
-  (`mutation`, G8), started by hand before every release. The run gates no pull request, but the release waits for
-  it: each survivor in its reports is killed by a test in a pull request merged before the release, or named
-  equivalent with its reason in the release pull request. Logic stays in .ts/.svelte.ts; every markup
-  expression has a component test that kills its mutants. Real-browser tests and static checks are outside mutation
-  scope; each is shown red by its author before the change (section 2, step 5).
+- **Mutation testing, by hand.** StrykerJS mutates the library's `.ts`, `.svelte.ts` and `.svelte` files (`mutation`,
+  G8), started by hand before every release. The run gates no pull request, but the release waits for it: each survivor
+  in its reports is killed by a test in a pull request merged before the release, or named equivalent with its reason in
+  the release pull request. A survivor that only rewords a message needs no test and is listed there; a lost message, a
+  missing value, an error code or a query still needs one. Logic stays in .ts/.svelte.ts; every markup expression has a
+  component test that kills its mutants. Real-browser tests and static checks are outside mutation scope; each is shown
+  red by its author before the change (section 2, step 5).
 
 ## 5. KISS and DRY as checks
 
@@ -242,6 +243,7 @@ up to 2026-11-29 are in the history of this file (`git log -p docs/engineering/m
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-23 | A mutant that only rewords a message needs no test; each is listed in the release pull request. A lost message, a missing value, an error code and a query still need one (section 4) | The owner, 2026-12-23: "Yes, use the reworded-message rule with those limits and update the documents" |
 | 2026-12-22 | A library file has at most 500 lines and a function at most 100; the five places over a limit are listed in `eslint.config.mjs` at their length of that day, each with its issue, until they are split (section 5) | The owner, 2026-12-22: "agreed, 500 line file limit, consider whether 100 line function limit would work" |
 | 2026-12-21 | Mutation testing runs before every release, on `main`'s head before the release pull request; its survivors are fixed before the release, the run repeats if library code merges after it, and the release pull request names it (section 4) | The owner, 2026-12-21: "If we detect surviving tests that need to be fixed ... I think this should all be done before the release - so our process needs updating" |
 | 2026-12-18 | The PRD is retired at 1.0.0, as the spec files were: its ids stay as names, its text is kept at its last commit, and a requirement comes from an issue; rule 4.0 (pass, fail or could not check) moves to CONTRIBUTING.md (section 2) | The owner, 2026-12-18: the PRD is retired at 1.0.0 like the spec files |
