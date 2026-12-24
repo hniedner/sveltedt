@@ -761,6 +761,93 @@ number for an integer key), and up to 256 ids go with the request, while a longe
 one id. Whatever the server: the ids come from the browser, so the route checks them, bounds their number and applies
 them on top of what the user may see, never in place of it.
 
+## A table whose rows are relations
+
+Beside a graph the table often lists relations: each row is an edge and stands for two records. The three channels and
+their rules stay as they are. What is new is that a row's id is no record's id, so something has to turn one into the
+other:
+
+<!-- quick start: site/src/linked-relations.ts -->
+
+```ts
+// A table whose rows are relations beside a second view of the records they join (#1816): from relations to records and
+// back. A record's id and a relation's id are never in one set
+export interface Relation {
+  readonly source: string;
+  readonly kind: string;
+  readonly target: string;
+  // Which one it is, where several of one kind join the same two records in the same direction. Stored, not counted
+  readonly number?: number;
+}
+
+// The row's id. JSON keeps the parts apart, whatever characters they hold
+export const relationId = ({
+  source,
+  kind,
+  target,
+  number = 1,
+}: Relation): string => JSON.stringify([source, kind, target, number]);
+
+// The records at the ends of these relations
+export const endsOf = (relations: Iterable<Relation>): Set<string> => {
+  const ends = new Set<string>();
+  for (const { source, target } of relations) ends.add(source).add(target);
+  return ends;
+};
+
+// The relations that have one of these records at either end
+export const touching = <Row extends Relation>(
+  relations: readonly Row[],
+  records: ReadonlySet<string>,
+): Row[] =>
+  relations.filter(
+    ({ source, target }) => records.has(source) || records.has(target),
+  );
+
+// Where a second view marks one record at a time: the end that is not the record the table is about
+export const otherEnd = (
+  { source, target }: Relation,
+  about: string,
+): string => (source === about ? target : source);
+```
+
+**The row's id.** `getRowId` gives the id your source has for the relation, or `relationId`. A place in the list is no id:
+it changes with the sort. Where a source can hold several relations of one kind between the same two records, store a
+`number` with each when it is written, and never give it out again. A number counted at each request is no id either: when
+the first of two relations is deleted, or a search leaves it out, the second takes its number, and with it its selection.
+
+**Selected.** Hold two sets, one of relations and one of records, and turn neither into the other when the user selects:
+
+| The user selects | What is held       | What the other view marks                                                           |
+| ---------------- | ------------------ | ----------------------------------------------------------------------------------- |
+| rows             | the relations' ids | their edges, or where it marks records only, `endsOf` those relations               |
+| records          | the records' ids   | the rows that touch one of them, by [`rowClass`](../styling.md), not by their boxes |
+
+With one set for both, a selected record would tick the boxes of all its rows, and clearing one of them would have to
+clear the record. If the user is to select all relations of a record, give that a button of its own that adds
+their ids. With the rows in the browser they are those of `touching(...)` over all rows. With the rows from a server the
+page holds only some of them, so ask a route for the ids, with a maximum as for the matches.
+
+`endsOf` needs the selected relations themselves, and the selection holds ids only. With the rows in the browser, look
+them up in all rows. With the rows from a server, keep each page's rows in a `Map` by their id as they arrive, and read
+the selected ones from it: a row ticked on an earlier page is still there. Ids that came from a route or a link were on no
+page, so have the route give source and target with them.
+
+**Pointed.** `onpointrow` gives a relation's id. Mark its edge, or both of its ends. Where the second view marks one
+record at a time and the table lists the relations of one record, `otherEnd` gives the one worth marking, since the
+other is the same in every row. The other way round `pointedRow` takes one row, and a record can have many: use it for an
+edge that is pointed at, and for a record leave it out, or mark its rows by `rowClass`.
+
+**Restricted, into the table.** "Only the relations of these records" sends the records' ids, and the route keeps a
+relation when either end is one of them. Say in the page which it is: with "both ends" the table lists what joins the
+chosen records to each other, which is another question. The check in `send` that compares the number of rows with the
+number of ids does not hold here, as one record has many relations: have the route repeat in its answer what it applied.
+
+**Restricted, out of the table.** The second view needs the matching relations, and `endsOf` them, not the matching rows'
+ids alone: records without their edges fall apart into single marks. Ask the matches' route for source, kind and target,
+and count its maximum in relations. Where the second view can dim instead of hide, dim: what lies between two matches
+then stays in sight.
+
 ## How many records
 
 The table has no limit here, and neither has the local source. The numbers on these pages are the application's:
@@ -782,4 +869,5 @@ Keep it beside the query ([Reading and writing the query](connect-a-server.md#re
 short list as text, a long one stored on your server under an id. Read it before the source or the connection is
 created, so the first rows are already restricted, and check each id as any text from a link. A saved offset can lie
 past the end of the restricted rows. The local source then starts at the first page; the connection helper asks for the
-offset as given, so write offset 0 when the restriction in the address is not the one the offset was saved with.
+offset as given and, when that answer has no rows, for the last page. Write offset 0 when the restriction in the address
+is not the one the offset was saved with.
