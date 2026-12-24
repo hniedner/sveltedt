@@ -15,9 +15,8 @@ export class PointedRow {
   #focus: Pointed = null;
   // The element with that focus: Firefox and WebKit send no event when it is removed
   #holder: Element | undefined;
-  // Whether focus moved last, and where the pointer was seen last, on the screen
-  #focusLeads = false;
-  #at = "";
+  // Whether focus moved last. Read only once one of the two has a row
+  #focusLeads: boolean | undefined;
   #last: Pointed = null;
   readonly #drawn: () => ReadonlySet<string | null>;
   readonly #report: (rowId: Pointed) => void;
@@ -67,10 +66,7 @@ export class PointedRow {
   move(event: PointerEvent | FocusEvent, rowId: Pointed): void {
     if (!("pointerType" in event)) {
       this.#focusOn(event.composedPath()[0] as Element, event, rowId);
-    } else if (event.pointerType !== "touch") {
-      this.#pointer = rowId;
-      this.#moved(event);
-    }
+    } else if (event.pointerType !== "touch") this.#pointer = rowId;
     this.#update();
   }
 
@@ -80,23 +76,16 @@ export class PointedRow {
     const came = relatedTarget !== null || element !== this.#holder;
     this.#holder = element;
     this.#focus = element.matches(":focus-visible") ? rowId : null;
-    if (came && this.#focus !== null) this.#focusLeads = true;
-  }
-
-  // Whether the pointer is at another place than at the last event
-  #moved({ screenX, screenY }: PointerEvent): boolean {
-    const last = this.#at;
-    this.#at = `${screenX} ${screenY}`;
-    return this.#at !== last;
+    if (came) this.#focusLeads = true;
   }
 
   // The pointer moved in the body. Rows that move under a resting pointer only send that it came into another row, but
-  // WebKit sends a move too after a scroll, which goes no way (`movementX` and `movementY`) from the place that event
-  // told: that is none. The place counts too, as not each pen tells how far it went (inferred)
+  // WebKit sends a move too after a scroll, which went no way: that is none. A pen is not asked, as not each browser may
+  // tell how far it went (inferred), and it does not rest
   readonly lead = (event: PointerEvent): void => {
-    if (event.pointerType === "touch") return;
-    const elsewhere = this.#moved(event);
-    if (!elsewhere && !event.movementX && !event.movementY) return;
+    const { pointerType, movementX, movementY } = event;
+    if (pointerType === "touch") return;
+    if (pointerType === "mouse" && !movementX && !movementY) return;
     this.#focusLeads = false;
     this.#update();
   };

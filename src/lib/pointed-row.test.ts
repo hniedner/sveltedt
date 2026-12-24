@@ -308,6 +308,14 @@ describe("onpointrow, the pointer on one row and focus in another", () => {
     expect(calls()).toEqual([["r1"], [null], ["r3"], ["r1"]]);
   });
 
+  it("a pen that moves takes the lead, also where the browser does not tell how far it went", async () => {
+    const { calls } = mount();
+    await move(outside, cell("Beta"), "pen");
+    await focus(detailsButton("alpha"));
+    send("pointermove", cell("Beta"), { pointerType: "pen" });
+    expect(calls()).toEqual([["r1"], ["r2"], ["r1"]]);
+  });
+
   it("a touch that moves on the pointer's row or another takes no lead from the keyboard", async () => {
     const { calls } = mount();
     await move(outside, cell("Beta"));
