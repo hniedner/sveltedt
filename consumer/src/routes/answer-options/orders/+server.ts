@@ -36,7 +36,7 @@ export const GET: RequestHandler = ({ url }) => {
     data: matching.slice(start, start + length),
     columnControl: {
       category: CATEGORIES.map((value) => ({
-        label: value.replace("&", "&amp;"),
+        label: value.replaceAll("&", "&amp;"),
         value,
       })),
     },
