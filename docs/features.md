@@ -137,7 +137,9 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   page). A categorical filter's dialog offers its options as checkboxes in the given order (with `emptyOption: true` one
   more, "(empty)", last, whose value is `''`), each ticked while `filters` selects it, or while a press `filters` has
   not yet answered selects it; a press emits the next selection's values in the options' order through `onfilters` and
-  ticks or unticks its box at once. With more than 10 options, "(empty)" included, a find field "Find <label> options"
+  ticks or unticks its box at once. A selected value that no option has is a choice of its own, after the options, with the
+  value as its label; unticked, it stays until the dialog closes, and a column without options has its filter while such
+  a value is selected (proved by component tests and in the three engines on that page). With more than 10 options, "(empty)" included, a find field "Find <label> options"
   above them narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
   options match." when none does (in a status region, for screen readers), and is empty again when the dialog reopens. A
   press made before `filters` answers the last one builds on it, so quick presses add up; the boxes show `filters` again

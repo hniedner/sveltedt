@@ -82,6 +82,16 @@ authentication). 2.4.1, 2.4.2, 2.4.5, 3.1, 3.2.3, 3.2.4 and 3.2.6 belong to the 
   [consumer project](../consumer/src/app.html) has no wrapper and puts `%sveltekit.body%` directly in `body`. If you
   want a wrapper, give it a class and set `display: contents` in your stylesheet. CON-03 holds the consumer's server
   HTML free of `style` attributes, and turns red when the default wrapper is kept.
+- **The keys that nothing on the page tells.** Say these in your application's help, as far as you use the feature:
+
+  | On                       | Keys                                          | What they do                                                                |
+  | ------------------------ | --------------------------------------------- | --------------------------------------------------------------------------- |
+  | a column's sort button   | Shift+Enter, Shift+Space                      | add the column to the sort                                                  |
+  | a row's box              | Shift+Space                                   | select or clear all rows since the last one                                 |
+  | a column's separator     | Left, Right, Home, End                        | narrower, wider, narrowest, widest                                          |
+  | "Columns", in the dialog | Space on an entry's box, Enter on its buttons | hide a column; move and resize it, which the header's grips do by a pointer |
+  | an open dialog           | Escape                                        | closes it, with the focus back on its button                                |
+
 - **The page's own criteria**: the page title, its language, headings, a skip link to the main content, consistent
   navigation, and the contrast of everything outside the table.
 

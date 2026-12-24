@@ -19,6 +19,8 @@
     filter: DataTableFilter;
     // The filter the application applied to this column
     applied: DataTableFilterState | undefined;
+    // Called as the dialog opens and closes
+    onopen: (open: boolean) => void;
     // The table's side of a change of this column's filter: its id and next state
     onapply: (
       change: Readonly<{ id: string; state: DataTableFilterState }>,
@@ -42,6 +44,7 @@
     label,
     filter,
     applied,
+    onopen,
     words,
     searchDelay,
     searchOnEnter,
@@ -54,16 +57,29 @@
   // Stryker disable next-line StringLiteral: equivalent, the popover clears it at every open, before the field renders
   let find = $state("");
   // The button and its dialog, and how they open and close; the find field's text goes with each change
-  const pop = new Popover(() => (find = ""));
+  const pop = new Popover(() => {
+    find = "";
+    seen = [];
+    onopen(pop.open);
+  });
   // Escape and Enter on the button and in the dialog (FILT-07, FILT-36, FILT-65)
   $effect(() => pop.listen());
+  // The browser does not tell that a dialog taken out of the page has closed
+  $effect(() => () => onopen(false));
   // What the dialog shows and works from: the applied selection, or the last press `filters` has not answered (FILT-61)
   const picks = new Picks(
-    // Stryker disable next-line ArrayDeclaration: a value that is no option is never shown or emitted (toggled keeps option values)
     () => (applied?.kind === "categorical" ? applied.selected : []),
     () => pop.open,
   );
-  const isSelected = (value: string) => picks.selected.includes(value);
+  const selected = $derived(new Set(picks.selected));
+  const isSelected = (value: string) => selected.has(value);
+  // The values selected since the dialog opened: one that no option has stays a choice, unticked, until it closes, so
+  // its box keeps focus and a slip can be undone (#1825). No state: the markup reads it anew at each change of `picks`
+  let seen: readonly string[];
+  const choices = (of: Extract<DataTableFilter, { kind: "categorical" }>) => {
+    seen = [...new Set([...seen, ...picks.selected])];
+    return offered(of, words.emptyOption, seen);
+  };
 </script>
 
 <!-- Adapted from ontoprism, frontend/src/lib/components/data-table/DataTableFilterPopover.svelte (Apache License 2.0,
@@ -120,7 +136,7 @@
           onapply({ id, state: { kind: "text", text: next } })}
       />
     {:else}
-      {@const options = offered(filter, words.emptyOption)}
+      {@const options = choices(filter)}
       <!-- A find field above the options while there are more than 10, the option for no value included (FILT-52) -->
       {@const finds = findable(options.length)}
       {@const shown = finds ? narrowed(options, find) : options}

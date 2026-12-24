@@ -438,6 +438,18 @@ in the table" goes the other way: the page looks up the record's place in the ta
 of its page. That sorts the rows once more for each press. A table whose rows come from a server cannot do this unless
 the server tells the place; there, restrict the table to the selected rows instead.
 
+Turning the page neither scrolls nor moves the focus, and `pointedRow` only draws. To do both, let a cell of the row hold
+an element of yours with an id made from the record's, through the column's `cell` snippet. Wait for it with
+`await tick()` after writing the offset, then call `scrollIntoView({ block: "center" })` on it (`"nearest"` can leave it
+under a sticky header), or `focus()` where it is a control. Of more than 250 new rows the later ones are drawn a moment after the first; look again in the next
+frame until it is there.
+
+**A view that is hidden for a while.** Where the user chooses between both views and one, leave both in the page and hide
+one with `display: none`; do not remove it with `{#if}`. The source or the connection holds the page, the sort, the
+filters and the search, and your sets hold the selection, so those stay. The browser forgets the rest: note each scroll
+place before the change and write it back after (a wider or taller box also resets it), and give the focus back when the
+view that held it returns.
+
 ## Rows from a server
 
 <!-- quick start: site/src/LinkedServerPage.svelte -->

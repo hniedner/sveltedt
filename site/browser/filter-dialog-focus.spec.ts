@@ -590,3 +590,92 @@ test.describe("FILT-50, after the badge of a hidden column is pressed, focus mov
     await expect(region).not.toHaveAttribute("tabindex");
   });
 });
+
+// A selected value no option has is a choice of its own, and stays one, unticked, until its dialog closes (#1825). Where
+// the column has no other choice its filter goes with it, and with the filter what held focus
+test.describe("a selected value no option has: unticking or clearing it leaves focus in the table", () => {
+  const given = [{ value: "active", label: "Active" }];
+  const zeta = { status: { kind: "categorical", selected: ["zeta"] } };
+  // The page answers each record at once, as an application does
+  async function openPage(page: Page, statusOptions: typeof given) {
+    await page.goto("/filter-dialog.html?answer");
+    await page.evaluate(
+      (next) => (window as unknown as DialogWindow).__table.set(next),
+      { statusOptions, filters: zeta },
+    );
+    await expect(
+      page.getByRole("alert"),
+      "the invalid-input alert stands in the table's place",
+    ).toHaveCount(0);
+  }
+  const dialog = (page: Page) =>
+    page.getByRole("dialog", { name: "Status filter", exact: true });
+  const box = (page: Page) =>
+    dialog(page).getByRole("checkbox", { name: "zeta", exact: true });
+  // Unticks, ticks and unticks "zeta" in the open dialog by Space, each answered before the next
+  async function flip(page: Page) {
+    for (const [n, ticked] of [false, true, false].entries()) {
+      await page.keyboard.press("Space");
+      await expect
+        .poll(() => onfilters(page))
+        .toEqual([{}, zeta, {}].slice(0, n + 1));
+      await settled(page);
+      await expect(box(page)).toBeChecked({ checked: ticked });
+      await expect(box(page)).toBeFocused();
+    }
+  }
+  // Focus after what had it may have gone: two frames, then the element of the table that has it
+  async function expectFocusInTable(page: Page) {
+    await settled(page);
+    await expect(
+      page.locator(".sdt :focus"),
+      "focus fell to the page body",
+    ).toHaveCount(1);
+  }
+
+  test("beside an option: Space unticks, ticks and unticks it, then Escape returns focus to the button", async ({
+    page,
+    browserName,
+  }) => {
+    await openPage(page, given);
+    await openBy(statusButton(page));
+    await page.keyboard.press(tabKey(browserName));
+    await expect(box(page)).toBeFocused();
+    await flip(page);
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await settled(page);
+    await expect(statusButton(page)).toBeFocused();
+  });
+
+  for (const [title, close] of [
+    ["Escape", (page: Page) => page.keyboard.press("Escape")],
+    [
+      "a press on its filter button",
+      (page: Page) => statusButton(page).click(),
+    ],
+  ] as const)
+    test(`with no option: Space unticks, ticks and unticks it, then ${title} closes the dialog and leaves focus in the table`, async ({
+      page,
+    }) => {
+      await openPage(page, []);
+      await openBy(statusButton(page));
+      await expect(box(page)).toBeFocused();
+      await flip(page);
+      await close(page);
+      await expect(dialog(page)).toHaveCount(0);
+      await expectFocusInTable(page);
+    });
+
+  test("with no option: its badge, Enter", async ({ page }) => {
+    await openPage(page, []);
+    const badge = page.getByRole("button", {
+      name: "Clear filter Status: zeta",
+      exact: true,
+    });
+    await badge.focus();
+    await page.keyboard.press("Enter");
+    await expect(badge).toHaveCount(0);
+    await expectFocusInTable(page);
+  });
+});

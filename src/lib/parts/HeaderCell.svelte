@@ -1,6 +1,7 @@
 <script lang="ts" generics="Row">
   import { pointerDrag } from "../drag.js";
-  import { filterOf } from "../filters.js";
+  import { appliedFilter, filterOf } from "../filters.js";
+  import { handOver } from "../hand-over.svelte.js";
   import { sortState } from "../sort.js";
   import {
     MAX_WIDTH,
@@ -31,8 +32,6 @@
     onkeydown: (event: KeyboardEvent) => void;
     onblur: () => void;
     onpress: (event: MouseEvent) => void;
-    // The filter the application applied to this column
-    applied: DataTableFilterState | undefined;
     // The table's side of a change of this column's filter: its id and next state
     onapply: (
       change: Readonly<{ id: string; state: DataTableFilterState }>,
@@ -61,6 +60,9 @@
       | undefined;
     // The width that drag draws the column at, null with no drag of this column's separator (COL-37)
     preview: number | null;
+    filters: DataTableProps<Row>["filters"];
+    // Hands the focus of a button that is about to go to the table
+    keep: (button: HTMLElement | null | undefined) => void;
   };
 
   const {
@@ -71,7 +73,6 @@
     onkeydown,
     onblur,
     onpress,
-    applied,
     grip,
     mark,
     width,
@@ -81,12 +82,21 @@
     searchOnEnter,
     maxLength,
     onapply,
+    filters,
+    keep,
   }: Props = $props();
   // The sort mark holds the direction and the rank as attributes, which the stylesheet draws as DataTables' two
   // triangles, and the rank as its text (SORT-13, SORT-29, SORT-05)
   const sorting = $derived(sortState(order, column.id));
-  // An empty categorical options list is no filter (FILT-32)
-  const filter = $derived(filterOf(column));
+  let cellElement = $state<HTMLTableCellElement | null>(null);
+  // An empty categorical options list is no filter (FILT-32) while nothing is selected and the dialog is closed (#1825)
+  let open = $state(false);
+  // Its button is there only as it is about to go, not as it comes
+  const filtered = handOver(
+    () => open || filterOf(column, filters) !== null,
+    () =>
+      keep(cellElement?.querySelector<HTMLElement>("button[popovertarget]")),
+  );
   // The grip, while it is shown, which a pointer drags to move its column (COL-14)
   let gripElement = $state<HTMLSpanElement | null>(null);
   $effect(() => {
@@ -104,7 +114,6 @@
   // The header cell, and the separator while the columns are resizable: the cell is drawn at the column's width, or
   // the dragged one during a drag, and the separator takes the resize keys and a pointer drag (COL-33, COL-22, COL-31,
   // COL-37). The direction is read at the press, as at a key, so a `dir` on any element around the table counts
-  let cellElement = $state<HTMLTableCellElement | null>(null);
   let separatorElement = $state<HTMLSpanElement | null>(null);
   const drawn = $derived(preview ?? width?.now ?? null);
   // The separator's value text. The check made false is unreachable there: the separator shows only while `width` is
@@ -195,11 +204,12 @@
   {:else}
     <!-- An element, so the stylesheet's gap reaches the part after it (THEME-58) -->
     <span>{column.label}</span>
-  {/if}{#if filter}<ColumnFilter
+  {/if}{#if filtered.current && column.filter}<ColumnFilter
       id={column.id}
       label={column.label}
-      {filter}
-      {applied}
+      filter={column.filter}
+      onopen={(next: boolean) => (open = next)}
+      applied={appliedFilter(filters, column.id)}
       {words}
       {searchDelay}
       {searchOnEnter}

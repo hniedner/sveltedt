@@ -1326,3 +1326,76 @@ test.describe("FILT-64, a find field that matches no option says so in a status 
     await expect(dialog.getByRole("status")).toHaveCount(0);
   });
 });
+
+// A selected value no option has is a choice of its own, with the value as its words (#1825)
+test.describe("a selected value of 2,000 characters without a space, at 320 px wide", () => {
+  test.use({ viewport: { width: 320, height: 800 } });
+  // By how many px the page, the region and `box` (a badge, a dialog) are wider than they may be: the page and the box
+  // than the viewport, the region's box than the viewport and its content than `content`
+  const excess = (box: Locator, content: number) =>
+    box.evaluate((element, wide) => {
+      const { clientWidth, scrollWidth } = document.documentElement;
+      const region = document.querySelector('[role="region"]') as Element;
+      const past = (el: Element) => {
+        const { left, right } = el.getBoundingClientRect();
+        return Math.max(
+          0,
+          Math.ceil(Math.max(right - clientWidth, -left) - 0.5),
+        );
+      };
+      return {
+        page: scrollWidth - clientWidth,
+        region: past(region),
+        content: region.scrollWidth - wide,
+        box: past(element),
+        inBox: element.scrollWidth - element.clientWidth,
+      };
+    }, content);
+  const none = { page: 0, region: 0, content: 0, box: 0, inBox: 0 };
+
+  test("widens neither the page nor the table in its badge, nor the dialog it is a choice of", async ({
+    page,
+  }) => {
+    const long = "x".repeat(2000);
+    await page.goto("/filter-dialog.html");
+    const region = page.getByRole("region", { name: "Items table" });
+    // The page's own width, with a short badge: what the long one is held against
+    await setFilters(page, {
+      status: { kind: "categorical", selected: ["active"] },
+    });
+    const short = page.getByRole("button", {
+      name: "Clear filter Status: Active",
+      exact: true,
+    });
+    await expect(short).toHaveCount(1);
+    const content = await region.evaluate((element) => element.scrollWidth);
+    await expect
+      .poll(
+        () => excess(short, content),
+        "could not check: the page is too wide without the long value",
+      )
+      .toEqual(none);
+
+    await setFilters(page, {
+      status: { kind: "categorical", selected: [long] },
+    });
+    await expect(
+      page.getByRole("alert"),
+      "the invalid-input alert stands in the table's place",
+    ).toHaveCount(0);
+    const badge = page.getByRole("button", {
+      name: `Clear filter Status: ${long}`,
+      exact: true,
+    });
+    await expect(badge).toHaveCount(1);
+    await expect.poll(() => excess(badge, content)).toEqual(none);
+
+    const dialog = await openBy(
+      page.getByRole("button", { name: "Filter Status", exact: true }),
+    );
+    await expect(
+      dialog.getByRole("checkbox", { name: long, exact: true }),
+    ).toBeChecked();
+    await expect.poll(() => excess(dialog, content)).toEqual(none);
+  });
+});

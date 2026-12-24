@@ -18,7 +18,7 @@ The data table. Its props are {@link DataTableProps}.
   import { detailRows, focusClosing } from "./detail-rows.js";
   import { DrawnRows } from "./drawn-rows.svelte.js";
   import { handOver, handOverRows } from "./hand-over.svelte.js";
-  import { appliedFilter, changedFilters, narrows } from "./filters.js";
+  import { changedFilters, narrows } from "./filters.js";
   import { settingsOf } from "./search-settings.js";
   import { nextExpanded, nextFilters, tableQueryKey } from "./intents.js";
   import { infoLine } from "./pager.js";
@@ -458,6 +458,7 @@ The data table. Its props are {@link DataTableProps}.
       focus.keep(button);
       emitFilters({});
     }}
+    keep={focus.keep}
     onreset={props.onreset}
     {hidden}
   />
@@ -561,7 +562,8 @@ The data table. Its props are {@link DataTableProps}.
                 width={widths.of(column.id)}
                 resizer={widths.sizing ? widths.resizer : undefined}
                 preview={widths.previewOf(column.id)}
-                applied={appliedFilter(props.filters, column.id)}
+                filters={props.filters}
+                keep={focus.keep}
                 searchDelay={props.searchDelay}
                 searchOnEnter={props.searchOnEnter}
                 maxLength={props.maxLength}

@@ -369,6 +369,10 @@ the page buttons at the end.
 
 ## Column widths
 
+A column without a width of its own is 150 px wide while `columnState.widths` is given. A header with a sort button, a
+grip and a filter button wraps in that width for all but a short label, so start with `widths` for your columns, not
+with `{}`, or the separators sit on different lines.
+
 While `columnState.widths` and `oncolumnstate` are given, the table has a fixed layout (`sdt-fixed`), is as wide as its
 shown columns' widths together, plus 40 px for each of the box column and the details column, which are 40 px wide, and
 wraps every cell's text inside its cell, a long word included. The widths are set on the header cells and the table

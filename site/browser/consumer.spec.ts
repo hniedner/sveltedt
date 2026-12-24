@@ -1684,6 +1684,62 @@ test("CON-30: without the allowance, the plain app raises one style-src-attr vio
   ).resolves.toBe(1);
 });
 
+// The guide's page whose filter choices come with each answer (#1825)
+test("the production answer-options page offers the choices of the last answer, and keeps a selected one that a later answer lists no more", async ({
+  page,
+}) => {
+  const badge = page.getByRole("button", { name: /^Clear filter / });
+  const dialog = page.getByRole("dialog", { name: "Category filter" });
+  const boxes = dialog.getByRole("checkbox");
+  const rows = page
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody")
+    .getByRole("row");
+  const open = () =>
+    page.getByRole("button", { name: "Filter Category", exact: true }).click();
+  await page.goto(`${PROD}/answer-options`);
+  await open();
+  await expect(boxes).toHaveCount(3);
+  // The answer escapes its label for HTML; the page shows the value
+  const tools = dialog.getByRole("checkbox", {
+    name: "Tools & more",
+    exact: true,
+  });
+  await tools.check();
+  await expect(badge).toHaveText("Category: Tools & more");
+  await expect(rows).toHaveCount(5);
+  await expect(
+    rows.locator(":scope > :nth-child(2)").filter({ hasText: "Tools & more" }),
+  ).toHaveCount(5);
+  await page.keyboard.press("Escape");
+
+  // The last row of that category is changed: no row, and no choice of it in the answer
+  await page.route("**/answer-options/orders?*", async (route) => {
+    const answer = await route.fetch();
+    const body = (await answer.json()) as {
+      columnControl: { category: { value: string }[] };
+    };
+    body.columnControl.category = body.columnControl.category.filter(
+      ({ value }) => value !== "Tools & more",
+    );
+    await route.fulfill({
+      response: answer,
+      json: { ...body, recordsFiltered: 0, data: [] },
+    });
+  });
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByText("No matching rows.")).toBeVisible();
+  await expect(badge).toHaveText("Category: Tools & more");
+  await open();
+  await expect(boxes).toHaveCount(3);
+  await expect(tools).toBeChecked();
+  await page.keyboard.press("Escape");
+  await page.unroute("**/answer-options/orders?*");
+  await badge.click();
+  await expect(badge).toHaveCount(0);
+  await expect(rows).toHaveCount(5);
+});
+
 // @spec("CON-54")
 test("CON-54: the production cells page renders its cell, heading and actions snippets and two filters, and answers the page size, the sort, both filters and the search", async ({
   page,
@@ -1909,6 +1965,7 @@ const APPS = [
     other: "/theme",
     pages: [
       "/",
+      "/answer-options",
       "/cells",
       "/connection",
       "/first-page",

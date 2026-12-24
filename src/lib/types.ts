@@ -121,8 +121,8 @@ export type DataTableFilter =
       /** A categorical filter: a list of options to select. */
       readonly kind: "categorical";
       /**
-       * The options offered, in this order. An empty list is no filter yet, as `filter: null`: the column shows no
-       * filter button, so a page can load its options from the server and start with none.
+       * The options offered, in this order. An empty list is no filter yet: the column shows no filter button
+       * while `filters` selects nothing for it, so a page can load its options from the server and start with none.
        */
       readonly options: readonly DataTableFilterOption[];
       /** Offers one more option, for rows with no value, whose value is `''`; default false. */
@@ -473,14 +473,12 @@ export interface DataTableProps<Row> {
    */
   onretry?: (() => void) | undefined;
   /**
-   * The filters the server applied, by column id; null or absent: none. An entry for a column with no filter (a
-   * categorical one whose options are not loaded yet included), or a selected value that is no option of the column,
-   * shows the invalid-input alert. So a selection restored from a URL or from storage is checked against the current
-   * options before it is passed: leave the entry out while the options are empty, and otherwise keep the values that
-   * are options, plus `''` while `emptyOption` is true, each once (a value twice also shows the alert). With
-   * `restored` the stored `selected` list and `filter` the column's categorical filter, the entry's `selected` is
-   * `[...new Set(restored)].filter((v) =>
-   * v === "" ? filter.emptyOption === true : filter.options.some((o) => o.value === v))`.
+   * The filters the server applied, by column id; null or absent: none. A selected value that no option of a categorical
+   * filter has is offered as a choice of its own, after the options and in the order of `selected`, with the value as its
+   * label (a blank one: the word `emptyOption` of `messages`); it goes once it is not selected and the dialog is
+   * closed. So a filter whose options are not loaded yet, or no longer list the value, shows what is selected. An entry
+   * for a column without a filter or of the other kind, and a `selected` that is not a list of texts or holds one twice,
+   * show the invalid-input alert: pass a list restored from a URL or from storage as `[...new Set(restored)]`.
    */
   filters?: Readonly<Record<string, DataTableFilterState>> | null | undefined;
   /**
