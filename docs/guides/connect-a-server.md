@@ -681,7 +681,9 @@ export function format(query: ConnectionQuery): string {
 
 `format` must write every field the table can change: a field it drops is lost on the next page press, because the
 page writes the address's query back to the helper. `parse` reads the address as untrusted text and builds the query
-field by field, as the section above asks, so the query it gives is one the helper accepts.
+field by field, as the section above asks, so the query it gives is one the helper accepts. Use the same `parse`, with the
+same input, in the server load and in the page: the helper takes the load's answer as the answer to the query the page
+gives it, and cannot tell when the two differ.
 
 The server load, `src/routes/url-query/+page.server.ts`, is the first-page load with one change: it takes `url` and
 `untrack` from the load's event and builds the request for `untrack(() => parse(url.searchParams))` instead of a fixed
