@@ -91,12 +91,11 @@
   let cellElement = $state<HTMLTableCellElement | null>(null);
   // An empty categorical options list is no filter (FILT-32) while nothing is selected and the dialog is closed (#1825)
   let open = $state(false);
+  // Its button is there only as it is about to go, not as it comes
   const filtered = handOver(
-    () => (open && column.filter != null) || filterOf(column, filters) !== null,
-    (next) => {
-      if (!next)
-        keep(cellElement?.querySelector<HTMLElement>("button[popovertarget]"));
-    },
+    () => open || filterOf(column, filters) !== null,
+    () =>
+      keep(cellElement?.querySelector<HTMLElement>("button[popovertarget]")),
   );
   // The grip, while it is shown, which a pointer drags to move its column (COL-14)
   let gripElement = $state<HTMLSpanElement | null>(null);

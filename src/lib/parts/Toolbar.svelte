@@ -40,9 +40,7 @@
   let resetButton = $state<HTMLButtonElement | null>(null);
   const resets = handOver(
     () => resetShown(fault, columns, filters, onreset),
-    (next) => {
-      if (!next) keep(resetButton);
-    },
+    () => keep(resetButton),
   );
 </script>
 

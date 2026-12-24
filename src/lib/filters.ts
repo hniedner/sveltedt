@@ -26,12 +26,10 @@ const entryOf = (filters: unknown, id: string): unknown =>
     ? (filters as Record<string, unknown>)[id]
     : undefined;
 
-// Whether an entry of `filters`, not checked yet, selects a value of a categorical filter
+// Whether an entry of `filters`, not checked yet, selects a value
 const selects = (entry: unknown): boolean => {
-  const { kind, selected } = (entry ?? {}) as Record<string, unknown>;
-  return (
-    kind === "categorical" && Array.isArray(selected) && selected.length > 0
-  );
+  const { selected } = (entry ?? {}) as Record<string, unknown>;
+  return Array.isArray(selected) && selected.length > 0;
 };
 
 // A column's filter, or null when it has none: left out, null, or categorical with no options yet (FILT-32), unless

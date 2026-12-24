@@ -828,6 +828,27 @@ describe("a selected value no option has is a choice of its own in the simulated
     },
   );
 
+  it("with no options: its filter button hands focus to the table as it goes", async () => {
+    const table = mount({ ...withOptions([]), ...selecting("zeta") });
+    const button = filterButton(table);
+    button?.focus();
+    expect(document.activeElement).toBe(button);
+    await table.rerender(selecting());
+    expect(filterButton(table)).toBeNull();
+    expect(document.activeElement).toBe(
+      within(table.container).getByRole("table"),
+    );
+  });
+
+  it("with no options, a selection of nothing gives the column no filter", () => {
+    const table = mount({
+      ...withOptions([]),
+      filters: { status: { kind: "categorical", selected: [] } },
+    });
+    expectTable(table);
+    expect(filterButton(table)).toBeNull();
+  });
+
   // "Reset table" goes too, as the table then has nothing to reset
   it("with no options: a press of Reset table leaves focus on the table", async () => {
     const table = mount({

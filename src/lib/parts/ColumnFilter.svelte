@@ -75,7 +75,7 @@
   const isSelected = (value: string) => selected.has(value);
   // The values selected since the dialog opened: one that no option has stays a choice, unticked, until it closes, so
   // its box keeps focus and a slip can be undone (#1825). No state: the markup reads it anew at each change of `picks`
-  let seen: readonly string[] = [];
+  let seen: readonly string[];
   const choices = (of: Extract<DataTableFilter, { kind: "categorical" }>) => {
     seen = [...new Set([...seen, ...picks.selected])];
     return offered(of, words.emptyOption, seen);
