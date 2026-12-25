@@ -78,9 +78,11 @@ html.region-border .sdt-region {
 /* The styles the cells guide names for a long text: on a column's class, and on an element of a snippet */
 .breaks {
   overflow-wrap: anywhere;
+  min-width: 10rem;
 }
 .long-text {
   display: block;
   overflow-wrap: anywhere;
+  min-width: 10rem;
   overflow-y: clip;
 }

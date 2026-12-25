@@ -55,6 +55,19 @@ test("the guide's styles keep a long text of a snippet to its column too", async
     await expect(headerOf(page, label)).toBeInViewport({ ratio: 0.99 });
 });
 
+test("in a table with no room to spare that column stays readable", async ({
+  page,
+}) => {
+  await open(page, "/sticky.html?breaks&cols=30");
+  await set(page, { firstName: "W".repeat(300) });
+  await expect(nameCell(page, 0)).toHaveText("W".repeat(300));
+  await settled(page);
+  await expect
+    .poll(() => widthOf(headerOf(page, "Name")))
+    .toBeGreaterThanOrEqual(160);
+  await expect.poll(() => widthOf(headerOf(page, "Name"))).toBeLessThan(200);
+});
+
 const PILE = `M${"\u033d\u0347".repeat(15)}`.repeat(8);
 // The element's edge towards the piled marks, 100 px wide and 10 high, as painted now
 async function shotOf(

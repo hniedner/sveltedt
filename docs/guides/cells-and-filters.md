@@ -187,14 +187,15 @@ shortened: a browser can take seconds to lay out one of ten thousand characters 
 Chromium does in a language written without spaces, such as Thai, and WebKit where left-to-right and right-to-left
 letters alternate.
 
-**Long texts.** A text without a space, such as a web address or a key, makes its column as wide as itself, and one long
-value moves the other columns out of sight. Where users can store such texts, give the column a `class` of yours with
-`overflow-wrap: anywhere`: the text then breaks where the table runs out of room, and the column takes what the others
-leave. Since 1.4.1 a cell with four accents or more on a letter paints nothing above or below itself. In a snippet of
-yours both are your styles': give the element around such a text `display: block`, `overflow-wrap: anywhere` and
-`overflow-y: clip`. For a column's `label` and `footer`, where users write them, as for fields of their own, allow only
-short texts. And a mark that turns the reading direction, in the label of an option, can turn the labels after it in the
-filter's badge: take such marks out where users write the labels.
+**Long texts.** A text without a space, such as a web address or a key, makes its column as wide as itself, and one
+long value moves the other columns out of sight. Where users can store such texts, give the column a `class` of yours
+with `overflow-wrap: anywhere` and `min-width: 10rem`: the text then breaks where the table runs out of room, and the
+column takes what the others leave, but never a few letters' width. Since 1.4.1 a cell with four accents or more on a
+letter paints nothing above or below itself. In a snippet of yours both are your styles': give the element around such
+a text `display: block`, `overflow-wrap: anywhere`, `min-width: 10rem` and `overflow-y: clip`. For a column's `label`
+and `footer`, where users write them, as for fields of their own, allow only short texts. And a mark that turns the
+reading direction, in the label of an option, can turn the labels after it in the filter's badge: take such marks out
+where users write the labels.
 
 **A cell that fails.** To show a fallback in its place, wrap the table in your own
 `<svelte:boundary>` with a `failed` snippet. This component of the consumer project, `src/lib/GuardedTable.svelte`,

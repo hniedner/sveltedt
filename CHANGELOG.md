@@ -100,8 +100,7 @@ gone.
   characters of Thai or another script without spaces, and WebKit for as many in which left-to-right and right-to-left
   letters alternate. Show such texts shortened.
 - **A long text without a space**, such as a web address or a key, still makes its column as wide as itself and can move
-  the other columns out of sight. Where users can store such texts, give the column a `class` of yours with
-  `overflow-wrap: anywhere`. The guide on [what a cell does with any
+  the other columns out of sight. Where users can store such texts, give the column a `class` of yours with `overflow-wrap: anywhere` and `min-width: 10rem`. The guide on [what a cell does with any
   value](https://github.com/hniedner/sveltedt/blob/main/docs/guides/cells-and-filters.md#what-a-cell-does-with-any-value)
   has the styles for a `cell` snippet too.
 
