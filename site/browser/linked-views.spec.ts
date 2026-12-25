@@ -231,6 +231,8 @@ test.describe("/linked-server.html, restriction", () => {
     });
     await button(page, "Next page").click();
     await expect(pagerLine(page)).toContainText("Showing 11 to 20");
+    // The line follows the press, the rows the answer
+    await expect(rowBox(page, FIRST[0])).toHaveCount(0);
     const box = rows(page).first().getByRole("checkbox");
     const name = (await box.getAttribute("aria-label")) ?? "";
     await box.click();
