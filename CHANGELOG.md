@@ -2,6 +2,10 @@
 
 ## 1.4.1
 
+> **This release repairs a security fault** (denial of service, medium):
+> [GHSA-f36v-pwfq-g9h8](https://github.com/hniedner/sveltedt/security/advisories/GHSA-f36v-pwfq-g9h8). Update if your
+> users can store what the table shows.
+
 Repairs, and no new prop. No code has to change, unless your own code builds a query that sorts by one column twice. But
 **some tables look or behave differently**: read the six changes below before you update. We advise every application
 to update.
