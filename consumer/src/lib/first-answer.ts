@@ -2,9 +2,13 @@
 // reads. When the route fails, one line goes to the server's log and the load gets no answer, so the page asks for its
 // first page in the browser and the table shows its own failed state, with "Try again", if that fails too. The line
 // names the kind of failure, never the answer's body: a backend's error text can carry its internals.
+// `fields` are the fields of a row that the page shows.
+import { plainRows } from "./plain-rows.ts";
+
 export async function firstAnswer(
   fetch: typeof globalThis.fetch,
   request: URLSearchParams,
+  fields: readonly string[],
 ) {
   const fail = (why: string): undefined => {
     console.error(`The first page was not loaded: ${why}.`);
@@ -54,8 +58,14 @@ export async function firstAnswer(
     !isCount(recordsFiltered)
   )
     return fail("the orders route's answer is not a page of rows");
-  // What a load returns is written into the page's HTML: only the fields the helper reads, never the backend's text
-  return { data, recordsTotal, recordsFiltered, error: false };
+  // What a load returns is written into the page's HTML: only the fields the helper reads, never the backend's text, and
+  // of the rows only the fields the page shows
+  return {
+    data: plainRows(data, fields),
+    recordsTotal,
+    recordsFiltered,
+    error: false,
+  };
 }
 
 // A count as the helper reads one: a whole number, 0 or more, or its digits as text

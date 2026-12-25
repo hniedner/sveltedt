@@ -11,7 +11,8 @@
   // Each call of `onpointrow` is added to the text of the output "Rows reported" ("Inner rows reported" for the table
   // in a details row), so a test reads every call there was, in order. A test changes the table through
   // window.__table.set: `ids` the rows, `selected` the ids of the selected rows (null: no selection), and `more` any
-  // other prop that can be written as data
+  // other prop that can be written as data. `?follow` gives the Name column a class made from the row last reported, as an
+  // application does whose columns depend on the row pointed at
   interface Item {
     id: string;
   }
@@ -45,8 +46,8 @@
     label: "Name",
     value: ({ row }) => `Item ${row.id}`,
   };
-  const columns: DataTableColumn<Item>[] = [
-    { ...name, sticky: true },
+  const follows = new URLSearchParams(location.search).has("follow");
+  const others: DataTableColumn<Item>[] = [
     {
       id: "code",
       label: "Code",
@@ -55,6 +56,15 @@
     },
     { id: "open", label: "Open", cell: open },
   ];
+  // With `?follow` the first column's class names the row reported last
+  const columns: DataTableColumn<Item>[] = $derived([
+    {
+      ...name,
+      sticky: true,
+      class: follows ? `at-${calls.at(-1)}` : null,
+    },
+    ...others,
+  ]);
   const sort: DataTableSortEntry[] = [{ id: "code", direction: "asc" }];
   const ignore = (): void => {};
   const selection = $derived.by(() => {

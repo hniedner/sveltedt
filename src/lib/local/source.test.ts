@@ -480,7 +480,8 @@ describe("LOCAL-57", () => {
 
 // @spec("LOCAL-37")
 describe("LOCAL-37", () => {
-  const bad = (): Row[] => R().map((row, i) => (i === 3 ? { id: {} } : row));
+  const bad = (): Row[] =>
+    R().map((row, i) => (i === 3 ? { id: () => 0 } : row));
   const rows: [string, Options, (e: unknown) => void][] = [
     [
       "a locale that is no tag",
@@ -753,7 +754,7 @@ describe("a starting offset on a list that is still empty", () => {
       },
       R(0),
     );
-    probe.setRows(R(100).map((row) => ({ ...row, n: {} })));
+    probe.setRows(R(100).map((row) => ({ ...row, n: () => 0 })));
     await tick();
     expect(probe.source().table.status).toBe("failed");
     expect(onerror).toHaveBeenCalledTimes(1);
@@ -791,7 +792,7 @@ describe("a starting offset on a list that is still empty", () => {
 // @spec("LOCAL-40")
 describe("LOCAL-40", () => {
   const unsortable = (): Row[] =>
-    R().map((row, i) => (i === 3 ? { id: {} } : row));
+    R().map((row, i) => (i === 3 ? { id: () => 0 } : row));
   const byId: DataTableQuery = {
     sort: [{ id: "id", direction: "asc" }],
     limit: 10,
@@ -877,7 +878,7 @@ describe("LOCAL-40", () => {
   it("answers the rows an onerror at creation switches to", () => {
     flag.on = false;
     mount({
-      rows: (list) => (flag.on ? list : [{ id: {} }]),
+      rows: (list) => (flag.on ? list : [{ id: () => 0 }]),
       query: { sort: [{ id: "id", direction: "asc" }], limit: 10 },
       onerror: () => (flag.on = true),
     });
@@ -1170,7 +1171,7 @@ describe("LOCAL-62", () => {
   it("reads the column map once: a changed entry reaches no query function built for new rows", async () => {
     const C = {
       id: { searchable: true },
-      obj: { value: () => ({}), searchable: false },
+      obj: { value: () => () => 0, searchable: false },
     };
     const { probe } = mount({ columns: C });
     edit(C.id, { searchable: false });

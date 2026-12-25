@@ -34,6 +34,12 @@ export function refusal(
     return queryRefusal(
       `No column map entry serves the sort's column id ${named(entry.id)}.`,
     );
+  const names = entries.map((e) => e.id);
+  const twice = names.find((name, at) => names.indexOf(name) < at);
+  if (twice !== undefined)
+    return queryRefusal(
+      `The sort names the column id ${named(twice)} more than once.`,
+    );
   const id = ids.find((key) => servedIndex(columns, key) < 0);
   if (id === undefined) return undefined;
   return queryRefusal(
@@ -56,12 +62,19 @@ export function refusalOf(
 // A new empty search for each use: in the JSON form the application holds the request, and an edit must reach no other
 const noSearch = () => ({ value: "", regex: false });
 
-// The column search a filter sends: a text as given (CONN-09); a selection as an anchored alternation of its escaped
+// A text as given, but one of white space alone is no search: the table shows none, so rows would be missing with nothing
+// on the page that says why
+const textSearch = (text: string) => ({
+  value: text.trim() === "" ? "" : text,
+  regex: false,
+});
+
+// The column search a filter sends: a text (CONN-09); a selection as an anchored alternation of its escaped
 // values, in the order selected, with regex true (CONN-10); an empty search ("", false) for no filter and for an empty
 // selection
 function searchOf(filter: DataTableFilterState | undefined) {
   if (filter === undefined) return noSearch();
-  if (filter.kind === "text") return { value: filter.text, regex: false };
+  if (filter.kind === "text") return textSearch(filter.text);
   if (filter.selected.length === 0) return noSearch();
   return {
     value: `^(${filter.selected.map(escapeRegex).join("|")})$`,
@@ -80,7 +93,7 @@ export function buildRequest(
     draw,
     start: query.offset,
     length: query.limit,
-    search: { value: query.search, regex: false },
+    search: textSearch(query.search),
     columns: columns.map((column, i) => ({
       data: column.data,
       name: nameOf(column),
@@ -122,7 +135,7 @@ export function toParams(
     if (typeof value === "object" && value !== null) {
       const dot = dotted && !Array.isArray(value);
       for (const [k, v] of Object.entries(value)) walk(v, below(key, k, dot));
-    } else params.set(key, String(value));
+    } else params.append(key, String(value));
   };
   walk(request, "");
   return params;

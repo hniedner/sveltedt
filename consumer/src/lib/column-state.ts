@@ -1,7 +1,7 @@
 // The column state the column-state page keeps on its server: `read` builds it from a stored value, and `saver` posts
 // each change the user makes. A stored value outlives your releases and the table shows its invalid-input alert for a
 // state of the wrong shape, so `read` takes each field only where it has its type; ids that name no column are kept,
-// as the table ignores them.
+// as the table ignores them, but for `__proto__`, which SvelteKit refuses to write into a page.
 import type { DataTableColumnState } from "@coding_doc/sveltedt";
 
 // At most as many ids as a table of yours has columns
@@ -28,8 +28,8 @@ export function read(stored: unknown): DataTableColumnState {
       !Array.isArray(widths) &&
       Object.keys(widths).length <= MAX
         ? Object.fromEntries(
-            Object.entries(widths).filter(([, width]) =>
-              Number.isFinite(width),
+            Object.entries(widths).filter(
+              ([id, width]) => id !== "__proto__" && Number.isFinite(width),
             ),
           )
         : {},
@@ -39,9 +39,14 @@ export function read(stored: unknown): DataTableColumnState {
 // Posts each state it is given, one request at a time: a state given while one is on its way waits, and a later one
 // replaces it, so a held key or a quick series of changes sends the first and the last. `keepalive` lets the post on
 // its way finish when the user leaves the page; a state still waiting is lost. A failed post is logged; the page keeps
-// showing the state.
-export function saver(): (state: DataTableColumnState) => void {
+// showing the state. `stop` drops the state that waits and saves none after it, for when the page's user changes: call it
+// before the sign-in or the sign-out is sent, or the state would be saved for the next.
+export function saver(): {
+  save: (state: DataTableColumnState) => void;
+  stop: () => void;
+} {
   let sending = false;
+  let stopped = false;
   let waiting: DataTableColumnState | undefined;
   async function post(state: DataTableColumnState): Promise<void> {
     sending = true;
@@ -62,8 +67,15 @@ export function saver(): (state: DataTableColumnState) => void {
     waiting = undefined;
     if (next) void post(next);
   }
-  return (state) => {
-    if (sending) waiting = state;
-    else void post(state);
+  return {
+    save: (state) => {
+      if (stopped) return;
+      if (sending) waiting = state;
+      else void post(state);
+    },
+    stop: () => {
+      stopped = true;
+      waiting = undefined;
+    },
   };
 }

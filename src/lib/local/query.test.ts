@@ -342,9 +342,9 @@ describe("LOCAL-63", () => {
   ][] = [
     ["an entry field of the wrong kind", { value: 5 }, undefined],
     ["a value that throws", { value: throws }, sortK],
-    ["a value the order cannot read", { value: () => ({}) }, sortK],
+    ["a value the order cannot read", { value: () => () => 0 }, sortK],
     ["a filterValue that returns no text", { filterValue: () => 5 }, searchR],
-    ["a value the search cannot read", { value: () => ({}) }, searchR],
+    ["a value the search cannot read", { value: () => () => 0 }, searchR],
   ];
   it.each(sites)("names the id of %s by the one rule", (_, entry, q) => {
     const message = refusal(() => {
@@ -483,38 +483,27 @@ describe("LOCAL-60", () => {
     expect(run({ limit: 10 }).unfilteredTotal).toBe(25);
   });
 
-  describe("a value that returns no string", () => {
-    const build = () =>
-      createLocalQuery<Row>(
-        // v in the map too, so a text filter on it is no LOCAL-05 refusal
-        options({
-          columns: { ...M, v: {} },
-          tableColumns: [{ id: "v", value: () => 5 }],
-        }),
-      );
-    it.each([
-      ["a search", { search: "x", limit: 10 }],
-      [
-        "a text filter",
-        { filters: { v: { kind: "text", text: "x" } }, limit: 10 },
-      ],
-    ])(
-      "is refused when %s reads it, naming the column, tableColumns, the type and row 0",
-      (_row, query) => {
-        const message = refusal(() => build()(query as DataTableQuery)).message;
-        expect(message).toContain('"v"');
-        expect(message).toContain("tableColumns");
-        expect(message).toContain("number");
-        expect(message).toMatch(/\b0\b/);
-      },
+  // What the table draws of a value its type rules out, as a server's answer can hold one (data-text.test.ts)
+  it.each([
+    [null, "null", 0],
+    [undefined, "undefined", 0],
+    [5, "5", 25],
+    [true, "true", 25],
+    [["red", "blue"], "red,blue", 25],
+    [{ toString: 1 }, "toString", 0],
+  ])("reads a value %j as the text the cell shows", (held, text, total) => {
+    const run = createLocalQuery<Row>(
+      options({
+        columns: { ...M, v: {} },
+        tableColumns: [{ id: "v", value: () => held }],
+      }),
     );
-    // Planted break: the value read, hence refused, at creation or by a query that reads no search text
-    it.each([
-      ["no search", { limit: 10 }],
-      ["a sort", { sort: [{ id: "id", direction: "desc" }], limit: 10 }],
-    ])("is not read by a query with %s", (_row, query) => {
-      expect(build()(query as DataTableQuery).total).toBe(25);
-    });
+    expect(run({ search: "x", limit: 10 }).total).toBe(0);
+    for (const query of [
+      { search: `"${text}"` },
+      { filters: { v: { kind: "text" as const, text } } },
+    ])
+      expect(run({ ...query, limit: 10 }).total).toBe(total);
   });
 
   it("reads the list once, at creation: a later push or replaced value changes no answer", () => {
@@ -644,17 +633,17 @@ describe("LOCAL-64", () => {
       () => createLocalQuery(options(given)),
     ]),
     [
-      "a sort by a column whose value gives {} (LOCAL-10)",
+      "a sort by a column whose value gives a function (LOCAL-10)",
       () =>
         createLocalQuery(
-          options({ rows: V, columns: { v: { value: () => ({}) } } }),
+          options({ rows: V, columns: { v: { value: () => () => 0 } } }),
         )({ ...sortOf("v"), limit: 10 }),
     ],
     [
-      "a search over a column whose value gives {}",
+      "a search over a column whose value gives a function",
       () =>
         createLocalQuery(
-          options({ rows: V, columns: { v: { value: () => ({}) } } }),
+          options({ rows: V, columns: { v: { value: () => () => 0 } } }),
         )({ search: "r", limit: 10 }),
     ],
     [
@@ -703,5 +692,21 @@ describe("LOCAL-64", () => {
     ],
   ])("isQueryRefusal(%s)", (_label, value, expected) => {
     expect(isQueryRefusal(value)).toBe(expected);
+  });
+});
+
+describe("a value of a kind no data holds is a mistake in the map, which a search names", () => {
+  it.each([
+    ["function", () => "Alpha"],
+    ["symbol", Symbol("Alpha")],
+  ])("%s", (kind, held) => {
+    const run = createLocalQuery({
+      rows: [{ id: "a" }],
+      columns: { name: { value: () => held } },
+      locale: "en",
+    });
+    expect(() => run({ search: "Alpha", limit: 10 })).toThrow(
+      `cannot search a value of kind ${kind} (row 0)`,
+    );
   });
 });

@@ -192,6 +192,12 @@
   text-align: start;
 }
 
+/* Marks piled on a letter would lie over the rows above and below: they are cut at the cell's edge, up and down */
+/* @spec("DEP-15") */
+.sdt-piled {
+  overflow-y: clip;
+}
+
 /* The other size tokens of the cells (THEME-37): the font sizes inherit, so the table takes its container's, and so
    does the header cells' alignment, so a row's vertical-align still reaches them (middle by the browser's own sheet);
    the minimum row height is the body cells' height, which a cell's content still grows (THEME-19) */
@@ -1102,6 +1108,8 @@
    the dialog breaks, so the dialog never scrolls sideways (#1760) */
 /* @spec("THEME-52") */
 .sdt-option {
+  /* Marks piled on a letter stay in their option; the box's focus ring fits */
+  overflow-y: clip;
   overflow-wrap: anywhere;
   display: flex;
   align-items: center;

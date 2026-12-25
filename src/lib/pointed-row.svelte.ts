@@ -35,7 +35,7 @@ export class PointedRow {
     });
     $effect(() => () => {
       this.#pointer = this.#focus = null;
-      this.#update();
+      this.#tell();
     });
   }
 
@@ -43,13 +43,13 @@ export class PointedRow {
     return this.#drawn().has(pointedKey(rowId)) ? rowId : null;
   }
 
-  // At each event too: Chromium tells that focus left a removed row before the effect above runs
-  #forget(): void {
-    this.#pointer = this.#kept(this.#pointer);
-    this.#focus = this.#holder?.isConnected ? this.#kept(this.#focus) : null;
+  // Told once the browser and the table are done with a change: as a row moves, Chromium tells that focus left it, and
+  // the table gives it back at once. The callback then runs outside the table's update, whose rows it could change again
+  #update(): void {
+    queueMicrotask(this.#tell);
   }
 
-  #update(): void {
+  readonly #tell = (): void => {
     this.#forget();
     const now = this.#focusLeads
       ? (this.#focus ?? this.#pointer)
@@ -57,6 +57,11 @@ export class PointedRow {
     if (pointedKey(now) === pointedKey(this.#last)) return;
     this.#last = now;
     this.#report(now);
+  };
+
+  #forget(): void {
+    this.#pointer = this.#kept(this.#pointer);
+    this.#focus = this.#holder?.isConnected ? this.#kept(this.#focus) : null;
   }
 
   // The pointer or focus came into a row or its details row, given its id, or left the body, given none. A touch is no

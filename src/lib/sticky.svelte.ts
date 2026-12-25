@@ -143,6 +143,7 @@ export class StickyCells {
       const row = host.header.headRow;
       const count = host.stickyCount();
       if (!row || count === 0 || typeof ResizeObserver === "undefined") return;
+      const scroller = this.#scroller();
       // Read after the check: with a fault the columns may be no list. The box and details columns are read too, as
       // one can replace the other in one change that keeps the count. Dropped, held by STK-05's "Code before Name" row
       // (sticky-columns.spec.ts), measured
@@ -156,12 +157,11 @@ export class StickyCells {
       const cells = [...row.cells].slice(0, count);
       // Equal offsets are not set again, so a resize that moves no sticky cell rewrites none
       const observer = new ResizeObserver(() => {
-        const next = offsetsOf(cells);
+        const next = offsetsOf(cells, scroller);
         // Stryker disable next-line ConditionalExpression,MethodExpression: see above
-        if (next.some((offset, index) => offset !== this.#offsets[index]))
-          this.#offsets = next;
+        if (String(next) !== String(this.#offsets)) this.#offsets = next;
       });
-      for (const cell of cells) observer.observe(cell);
+      for (const watched of [...cells, scroller]) observer.observe(watched);
       return () => observer.disconnect();
     });
     // The offsets go on every sticky cell (placeSticky), again when the drawn rows, the columns or the offsets change.
@@ -191,6 +191,15 @@ export class StickyCells {
     // Emptied is equivalent, measured (#801): a frame left at unmount finds `table` and `region` unbound
     // Stryker disable next-line ArrowFunction: see above
     $effect(() => () => cancelAnimationFrame(this.#focusFrame));
+  }
+
+  // What scrolls sideways, whose width decides whether the cells stick (offsetsOf). The region is there while the header
+  // row is
+  // Stryker disable next-line ConditionalExpression: held in the browser by the rows that let go (sticky-columns.spec.ts)
+  #scroller(): Element {
+    return this.#host.flow()
+      ? document.documentElement
+      : (this.#host.region() as Element);
   }
 
   // A control that receives keyboard focus is scrolled clear of the bar, the stuck header and the sticky cells

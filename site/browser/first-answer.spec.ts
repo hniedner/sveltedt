@@ -3,16 +3,21 @@
 // url-query.spec.ts: Playwright's loader runs the consumer's module, which the consumer's own check types (CON-09).
 import { expect, test } from "@playwright/test";
 
+const { plainRows } = (await import(
+  new URL("../../consumer/src/lib/plain-rows.ts", import.meta.url).href
+)) as { plainRows: (rows: unknown[], fields: string[]) => unknown[] };
 const { firstAnswer } = (await import(
   new URL("../../consumer/src/lib/first-answer.ts", import.meta.url).href
 )) as {
   firstAnswer: (
     fetch: typeof globalThis.fetch,
     request: URLSearchParams,
+    fields: string[],
   ) => Promise<Record<string, unknown> | undefined>;
 };
 
 const SECRET = "sdt-secret";
+const FIELDS = ["id", "name"];
 const answering =
   (response: () => Response): typeof globalThis.fetch =>
   () =>
@@ -83,7 +88,7 @@ test.describe("CON-53, firstAnswer", () => {
       console.error = (...args: unknown[]) => void logged.push(args);
       try {
         await expect(
-          firstAnswer(fetch, new URLSearchParams()),
+          firstAnswer(fetch, new URLSearchParams(), FIELDS),
         ).resolves.toBeUndefined();
       } finally {
         console.error = error;
@@ -109,6 +114,7 @@ test.describe("CON-53, firstAnswer", () => {
             }),
           ),
           new URLSearchParams(),
+          FIELDS,
         ),
       ).resolves.toEqual({
         data: [],
@@ -132,7 +138,7 @@ test.describe("CON-53, firstAnswer", () => {
     try {
       const body = {
         draw: 1,
-        data: [{ id: "o01", name: "Order 01" }],
+        data: [{ id: "o01", name: "Order 01", cost: SECRET }],
         recordsTotal: 20,
         recordsFiltered: 1,
         backend: SECRET,
@@ -141,9 +147,10 @@ test.describe("CON-53, firstAnswer", () => {
         firstAnswer(
           answering(() => Response.json(body)),
           new URLSearchParams(),
+          FIELDS,
         ),
       ).resolves.toEqual({
-        data: body.data,
+        data: [{ id: "o01", name: "Order 01" }],
         recordsTotal: 20,
         recordsFiltered: 1,
         error: false,
@@ -154,4 +161,35 @@ test.describe("CON-53, firstAnswer", () => {
     }
     expect(logged).toEqual([]);
   });
+});
+
+// SvelteKit cannot write each of these into a page, and then one stored value takes the page from every reader
+for (const [title, stored, shown] of [
+  ["an object with a key __proto__", '{"__proto__":1}', "[object Object]"],
+  ["a list that holds one", '[{"__proto__":{}}]', "[object Object]"],
+  ["a list 2,400 deep", `${"[".repeat(2_400)}1${"]".repeat(2_400)}`, "1"],
+  ["an object without a text", '{"toString":1}', ""],
+  ["null", "null", null],
+  ["a number", "5", 5],
+] as const)
+  test(`a row that holds ${title} reaches the page as a plain value`, async () => {
+    const answer = await firstAnswer(
+      answering(
+        () =>
+          new Response(
+            `{"data":[{"id":"o1","name":${stored}},null],"recordsTotal":2,"recordsFiltered":2}`,
+          ),
+      ),
+      new URLSearchParams(),
+      FIELDS,
+    );
+    expect(answer?.["data"]).toEqual([{ id: "o1", name: shown }, null]);
+  });
+
+test("plainRows gives a database's date in the form a column of dates sorts by, and nothing for an invalid one", () => {
+  const at = new Date(Date.UTC(2026, 5, 1, 12));
+  expect(plainRows([{ at }, { at: new Date("x") }], ["at"])).toEqual([
+    { at: "2026-06-01T12:00:00.000Z" },
+    { at: "" },
+  ]);
 });

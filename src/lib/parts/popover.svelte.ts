@@ -41,10 +41,23 @@ export class Popover {
   // The content renders after beforetoggle, so the browser's own focusing found no field: focus goes to the first
   // (FILT-12, COL-26)
   focusFirst = (event: ToggleEvent): void => {
-    if (event.newState !== "open") return;
-    // Stryker disable next-line OptionalChaining: unreachable fallback, every dialog holds a field (a filter dialog: FILT-32; the chooser: a box per column, RND-05)
-    this.dialog.querySelector("input")?.focus();
+    if (event.newState !== "open") return; // The event comes a moment after the opening: rows that cannot be shown, arriving in between, take the dialog away.
+    // Every dialog holds a field (a filter dialog: FILT-32; the chooser: a box per column, RND-05)
+    (this.dialog as HTMLElement | null)?.querySelector("input")?.focus();
   };
+
+  // The element of the open dialog that holds focus, null for none. Held in the browser, as the simulated DOM focuses
+  // nothing in a popover (filter-dialog-focus.spec.ts, "new options …")
+  // Stryker disable next-line BlockStatement: see above
+  get focused(): HTMLElement | null {
+    // Stryker disable next-line ConditionalExpression: see above
+    if (!this.open) return null;
+    const { activeElement } = this.dialog.getRootNode() as
+      Document | ShadowRoot;
+    return this.dialog.contains(activeElement)
+      ? (activeElement as HTMLElement)
+      : null;
+  }
 
   // Escape in the open dialog, or on its button, closes it and gives focus back to the button (FILT-07, COL-27); the
   // key goes no further, so an application's Escape listener on `document`, `window` or an element around the table

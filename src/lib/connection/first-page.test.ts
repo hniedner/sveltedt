@@ -1,6 +1,8 @@
+import { render } from "@testing-library/svelte";
 import { hydrate, tick, unmount } from "svelte";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import Probe from "../../../test/ConnectionProbe.svelte";
+import PerUserProbe from "../../../test/PerUserProbe.svelte";
 import {
   A1,
   A1without,
@@ -46,6 +48,16 @@ const PAGER_LINE =
 
 // @spec("CONN-39")
 describe("CONN-39", () => {
+  it("reads a count of -0, which JSON can hold, as 0", () => {
+    const { connection } = mount(
+      withAnswer(
+        { query: Q0 },
+        { data: [], ...JSON.parse('{"recordsFiltered":-0,"recordsTotal":-0}') },
+      ),
+    );
+    expect(Object.is(connection.pager?.total, 0)).toBe(true);
+    expect(Object.is(connection.pager?.unfilteredTotal, 0)).toBe(true);
+  });
   const rows: [string, unknown, number][] = [
     ["A1, Q0", A1(), 0],
     ["A1 with draw 7, Q0", A1({ draw: 7 }), 0],
@@ -332,3 +344,34 @@ describe("CONN-43", () => {
     },
   );
 });
+
+// The guide's advice for a page that stays while its user changes ("The first page from the server")
+it.each([
+  [true, "shows the next user's first page", []],
+  [false, "keeps the rows it has: an answer is read once", NAMES],
+])(
+  "another user on the same page, the table made anew: %s; it %s",
+  async (perUser, _title, shown) => {
+    const answerOf = (answer: unknown) =>
+      withAnswer(
+        {
+          send: () => new Promise(() => {}),
+          columns: M,
+          query: Q0,
+          onerror: () => {},
+        },
+        answer,
+      );
+    const page = render(PerUserProbe, {
+      user: "ann",
+      perUser,
+      options: answerOf(A1()),
+    });
+    expect(names()).toEqual(NAMES);
+    await page.rerender({
+      user: "bob",
+      options: answerOf({ data: [], recordsTotal: 0, recordsFiltered: 0 }),
+    });
+    expect(names()).toEqual(shown);
+  },
+);

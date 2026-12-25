@@ -155,13 +155,13 @@ test.describe("onpointrow, keyboard focus", () => {
     await expectCalls(page, /^r1( null)? r2 null$/);
   });
 
-  // A moved row's element leaves the document and comes back, and the table puts focus back (A11Y-51), so null and
-  // r1 again may come between; the row reported last is the one that holds focus
+  // A moved row's element leaves the document and comes back, and the table puts focus back (A11Y-51): no change, so
+  // no call
   const CHANGES: { name: string; props: object; then: string | RegExp }[] = [
     {
       name: "the rows are sorted the other way: still r1",
       props: { ids: ["r5", "r4", "r3", "r2", "r1"] },
-      then: /^r1( null r1)?$/,
+      then: "r1",
     },
     {
       name: "the next page: null",
@@ -186,6 +186,20 @@ test.describe("onpointrow, keyboard focus", () => {
       await set(page, props);
       await expectCalls(page, then);
     });
+});
+
+test("onpointrow: the columns depend on the row reported, and the rows are sorted the other way: focus stays on its control", async ({
+  page,
+  browserName,
+}) => {
+  await open(page, "/pointed-row.html?follow");
+  await tabIntoBody(page, browserName);
+  await page.keyboard.press(tabKey(browserName));
+  await expect(button(page, "Open r1")).toBeFocused();
+  await set(page, { ids: ["r5", "r4", "r3", "r2", "r1"] });
+  await settled(page);
+  await expect(button(page, "Open r1")).toBeFocused();
+  await expectCalls(page, "r1");
 });
 
 // Records the row the browser last told the page the pointer is over, as the main element's data-over. A layout change
@@ -365,10 +379,10 @@ test("onpointrow: a row's details row counts as its row, and a table in it repor
   await expectCalls(page, "r1 r2 null r1");
   await expect(innerCalls(page)).toHaveText("n1 null n1");
   // The details row closes under focus: the table moves focus to the row's details button (CHILD-13), so it stays r1
-  // (null and r1 again may come between, as for a moved row), and the table in it goes with its row n1 reported
+  // (no call comes between, as for a moved row), and the table in it goes with its row n1 reported
   await set(page, { more: { expanded: [] } });
   await expect(button(page, "Details for r1")).toBeFocused();
-  await expectCalls(page, /^r1 r2 null r1( null r1)?$/);
+  await expectCalls(page, "r1 r2 null r1");
   await expect(innerCalls(page)).toHaveText("n1 null n1 null");
 });
 

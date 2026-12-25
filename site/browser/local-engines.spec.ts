@@ -108,3 +108,39 @@ test("LOCAL-46: a word too long for this engine is refused in the search, a text
     "selection of 一": expected,
   });
 });
+
+// Firefox's collator goes back over the start two texts share to a letter without a mark, so its time grew with the
+// square of a text of marked letters (64,000 characters: about 5 s). The unit tests run in V8, which does not
+test("two long texts of marked letters are sorted in a time that grows with their length", async ({
+  page,
+}) => {
+  await loadLocalQuery(page);
+  const [small, large] = await page.evaluate(() => {
+    const create = (window as unknown as InPage).__createLocalQuery;
+    const sort = (length: number): number => {
+      const start = "\u0628\u064e\u0651".repeat(length / 3);
+      const query = create({
+        rows: [
+          { id: "b", v: `${start}b` },
+          { id: "a", v: `${start}a` },
+        ],
+        columns: { v: {} },
+        locale: "en",
+      });
+      const from = performance.now();
+      const { rows } = query({
+        sort: [{ id: "v", direction: "asc" }],
+        limit: 2,
+      });
+      const took = performance.now() - from;
+      if (rows[0].id !== "a") throw new Error("not sorted");
+      return took;
+    };
+    const fastest = (length: number) =>
+      Math.min(...Array.from({ length: 3 }, () => sort(length)));
+    return [fastest(7_500), fastest(30_000)];
+  });
+  expect(large, `7,500: ${small} ms, 30,000: ${large} ms`).toBeLessThanOrEqual(
+    small * 8 + 50,
+  );
+});

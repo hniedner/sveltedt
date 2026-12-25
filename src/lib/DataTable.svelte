@@ -38,11 +38,7 @@ The data table. Its props are {@link DataTableProps}.
   import { RowBoxes } from "./row-boxes.svelte.js";
   import { hiddenSortSummary, nextOrder, sortState } from "./sort.js";
   import { TableFocus } from "./table-focus.svelte.js";
-  import type {
-    DataTableColumn,
-    DataTableFilterState,
-    DataTableProps,
-  } from "./types.js";
+  import type { DataTableColumn, DataTableProps } from "./types.js";
   import {
     cellClassInvalid,
     rowClassInvalid,
@@ -120,7 +116,6 @@ The data table. Its props are {@link DataTableProps}.
   const fault = $derived(
     validateTable(props, {
       status,
-      emptyOption: words.emptyOption,
       cached: {
         rows: () => rowsFault,
         hooks: () => rowClassFault || cellClassFault,
@@ -227,7 +222,7 @@ The data table. Its props are {@link DataTableProps}.
   // The cause of a fault goes to the developer (RND-17). The line is a derived text, so the effect runs again only when
   // it changes: once for each change of the code, or in development of the place too, and never on the server
   const faultText = $derived(
-    fault === null ? null : tableFaultLine(fault, props, words.emptyOption),
+    fault === null ? null : tableFaultLine(fault, props),
   );
   $effect(() => {
     if (faultText !== null) console.error(faultText);
@@ -318,12 +313,11 @@ The data table. Its props are {@link DataTableProps}.
   }
   // Every filter change goes out whole, as the next record (FILT-70)
   // Stryker disable OptionalChaining: unreachable fallback, a filter exists only with an onfilters (FILT-32)
-  const emitFilters = (next: Readonly<Record<string, DataTableFilterState>>) =>
+  const emitFilters = (next: ReturnType<typeof nextFilters>) =>
     props.onfilters?.(next);
   // Stryker restore OptionalChaining
-  const applyFilter = (
-    change: Readonly<{ id: string; state: DataTableFilterState }>,
-  ): void => emitFilters(changedFilters(props.filters, change));
+  const applyFilter = (change: Parameters<typeof changedFilters>[1]): void =>
+    emitFilters(changedFilters(props.filters, change));
   // A button that goes with the props hands focus to the table first (A11Y-28, A11Y-30), and so does a detail row that
   // closes while focus is inside it, to its row's button (CHILD-13). The markup reads the copies handOver keeps, which
   // follow the callbacks and `open` only after the hand-off: in Svelte's default compile and under
@@ -409,6 +403,7 @@ The data table. Its props are {@link DataTableProps}.
       void footed;
     },
   });
+  let searchField: { clear: () => void } | undefined = $state();
   let skipTarget: HTMLDivElement | undefined = $state();
 </script>
 
@@ -420,8 +415,7 @@ The data table. Its props are {@link DataTableProps}.
     href="#{rootId}-end"
     onclick={(event) => {
       event.preventDefault();
-      // The target is bound at mount, before a press can run this handler; a press before hydration follows the href
-      // Stryker disable next-line OptionalChaining: unreachable, see above
+      // Stryker disable next-line OptionalChaining: unreachable, bound at mount; before hydration a press follows the href
       skipTarget?.focus();
     }}
   >
@@ -430,6 +424,7 @@ The data table. Its props are {@link DataTableProps}.
   {@render props.heading?.()}
   {@render props.actions?.()}
   {#if props.onsearch && fault === null}<Search
+      bind:this={searchField}
       global
       label={words.searchLabel}
       {words}
@@ -460,6 +455,7 @@ The data table. Its props are {@link DataTableProps}.
     }}
     keep={focus.keep}
     onreset={props.onreset}
+    onpressreset={() => searchField?.clear()}
     {hidden}
   />
   <!-- The view control after the controls that narrow and reset the rows, before the panels (COL-29); it goes with

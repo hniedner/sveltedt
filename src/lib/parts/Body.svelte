@@ -1,5 +1,6 @@
 <script lang="ts" generics="Row">
-  import { rowKey } from "../checks.js";
+  import { isSeen, rowKey } from "../checks.js";
+  import { cellText, isPiled } from "../client-text.js";
   import type { detailRows } from "../detail-rows.js";
   import type { PointedRow } from "../pointed-row.svelte.js";
   import type { PressShift } from "../press-shift.js";
@@ -71,14 +72,16 @@
     pointedKey,
     onopen,
   }: Props = $props();
-  // The name of a row's details button; the fallback cannot be reached: the button shows only with
-  // valid child rows, which have `detailName`
-  // Stryker disable next-line OptionalChaining: unreachable, see above
-  const detailNameOf = (row: Row) => detailName?.({ row });
+  // The name of a row's box or details button: a control needs one, so where nothing of it can be seen, as with a blank
+  // cell or a null, it is the row's id
+  const nameOf = (name: unknown, rowId: string | number): string => {
+    const text = cellText(name);
+    return isSeen(text) ? text : String(rowId);
+  };
   // The text of a cell without a snippet; RND-05 refuses a column with neither, so its value is there
   // Stryker disable OptionalChaining: unreachable, see above
   const textOf = (column: DataTableColumn<Row>, row: Row) =>
-    column.value?.({ row });
+    cellText(column.value?.({ row }));
   // Stryker restore OptionalChaining
   // A detail row's id: unique per table, free of white space whatever the row id, and the same on the server, as the
   // sort hints' ids are (CHILD-11, ID-01 to ID-03). It follows the row's place on the page
@@ -111,7 +114,7 @@
       {@const selected = selection?.isSelected({ row }) ?? false}
       {@const selectable = boxes.canSelect(row)}
       <!-- Its own const, so a press on the row's box, which changes `selected`, does not call it again (THEME-28) -->
-      {@const ownClass = rowClass?.({ row })}
+      {@const ownClass = cellText(rowClass?.({ row }))}
       <tr
         class={[
           "sdt-row",
@@ -134,7 +137,7 @@
             <label class="sdt-box">
               <input
                 type="checkbox"
-                aria-label={selection.name({ row })}
+                aria-label={nameOf(selection.name({ row }), rowId)}
                 aria-disabled={selectable ? undefined : "true"}
                 checked={selected}
                 onkeydown={(event) => {
@@ -160,7 +163,7 @@
             <button
               type="button"
               class="sdt-button"
-              aria-label={detailNameOf(row)}
+              aria-label={nameOf(detailName?.({ row }), rowId)}
               aria-expanded={isOpen}
               aria-controls={isOpen ? detailId(index) : undefined}
               onclick={() => onopen(rowId)}
@@ -182,19 +185,22 @@
                svelte:element #671 had: that element's runtime costs every bundle 2.2 KB gzip (decision 021) -->
           {@const rank =
             orderColumn === true ? sortedRank(order, column.id) : null}
+          {@const text =
+            typeof column.cell === "function" ? "" : textOf(column, row)}
           {#snippet content()}{#if typeof column.cell === "function"}{@render column.cell(
                 { row, column },
-              )}{:else}{textOf(column, row)}{/if}{/snippet}
+              )}{:else}{text}{/if}{/snippet}
           {#if column.rowHeader === true}
             <th
               scope="row"
               class={[
                 "sdt-cell",
                 column.class,
-                cellClass?.({ row, column }),
+                cellText(cellClass?.({ row, column })),
                 column.align === "center" && "sdt-center",
                 column.align === "end" && "sdt-end",
                 column.sticky === true && "sdt-sticky",
+                isPiled(text) && "sdt-piled",
                 rank === 1 && "sdt-sorted-1",
                 rank === 2 && "sdt-sorted-2",
                 rank === 3 && "sdt-sorted-3",
@@ -208,10 +214,11 @@
               class={[
                 "sdt-cell",
                 column.class,
-                cellClass?.({ row, column }),
+                cellText(cellClass?.({ row, column })),
                 column.align === "center" && "sdt-center",
                 column.align === "end" && "sdt-end",
                 column.sticky === true && "sdt-sticky",
+                isPiled(text) && "sdt-piled",
                 rank === 1 && "sdt-sorted-1",
                 rank === 2 && "sdt-sorted-2",
                 rank === 3 && "sdt-sorted-3",

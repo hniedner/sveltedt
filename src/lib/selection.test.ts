@@ -485,30 +485,6 @@ describe("SEL-10", () => {
     ["onselectrow not a function", { onselectrow: cast("x") }],
     ["onselectpage not a function", { onselectpage: cast("x") }],
     [
-      "name returning an empty text for r1",
-      { selection: { isSelected, name: cast(forR1(() => "", name)) } },
-    ],
-    [
-      "name returning a blank text for r1",
-      { selection: { isSelected, name: cast(forR1(() => "  ", name)) } },
-    ],
-    [
-      "name returning a number for r1",
-      { selection: { isSelected, name: cast(forR1(() => 5, name)) } },
-    ],
-    [
-      "name returning null for r1",
-      { selection: { isSelected, name: cast(forR1(() => null, name)) } },
-    ],
-    [
-      "name returning an object for r1",
-      { selection: { isSelected, name: cast(forR1(() => ({}), name)) } },
-    ],
-    [
-      "name returning an empty text for r2, the second row",
-      { selection: { isSelected, name: cast(forRow("r2", () => "", name)) } },
-    ],
-    [
       "name throwing for r1",
       { selection: { isSelected, name: cast(forR1(fail, name)) } },
     ],
@@ -694,4 +670,22 @@ describe("THEME-54", () => {
     ][])
       expect(columns).toContain(context.column);
   });
+});
+
+it("a callback that throws leaves no box showing a selection there is not", () => {
+  const thrown: string[] = [];
+  const caught = (event: ErrorEvent) => {
+    event.preventDefault();
+    thrown.push((event.error as Error).message);
+  };
+  window.addEventListener("error", caught);
+  const fail = () => {
+    throw new Error("planned");
+  };
+  mount([], { onselectrow: fail, onselectpage: fail });
+  const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
+  for (const box of boxes) box.click();
+  window.removeEventListener("error", caught);
+  expect(thrown).toEqual(["planned", "planned", "planned"]);
+  expect(boxes.map((box) => box.checked)).toEqual([false, false, false]);
 });

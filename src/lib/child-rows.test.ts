@@ -128,30 +128,6 @@ describe("CHILD-09", () => {
       "expanded with a hole",
       { expanded: cast(Object.assign([], { 1: "r1" })) },
     ],
-    [
-      "detailName returning an empty text for r1",
-      { detailName: cast(forRow("r1", () => "")) },
-    ],
-    [
-      "detailName returning a blank text for r1",
-      { detailName: cast(forRow("r1", () => "  ")) },
-    ],
-    [
-      "detailName returning a number for r1",
-      { detailName: cast(forRow("r1", () => 5)) },
-    ],
-    [
-      "detailName returning null for r1",
-      { detailName: cast(forRow("r1", () => null)) },
-    ],
-    [
-      "detailName returning an object for r1",
-      { detailName: cast(forRow("r1", () => ({}))) },
-    ],
-    [
-      "detailName returning an empty text for r2, the second row",
-      { detailName: cast(forRow("r2", () => "")) },
-    ],
     ["detailName throwing for r1", { detailName: cast(forRow("r1", fail)) }],
     [
       "detailName throwing for r1, status 'stopped' (the rows given are read in every state, as their ids)",

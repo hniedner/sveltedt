@@ -220,6 +220,26 @@ test.describe("/linked-server.html, restriction", () => {
     await expect(rows(page)).toHaveCount(10);
   });
 
+  test("a server whose ids are numbers: a box ticked in the table shows it, there and in the second view", async ({
+    page,
+  }) => {
+    await page.route(`**${TABLE}`, async (route) => {
+      const answer = await route.fetch();
+      const body = (await answer.json()) as { data: { id: string }[] };
+      const data = body.data.map((row) => ({ ...row, id: Number(row.id) }));
+      await route.fulfill({ json: { ...body, data } });
+    });
+    await button(page, "Next page").click();
+    await expect(pagerLine(page)).toContainText("Showing 11 to 20");
+    // The line follows the press, the rows the answer
+    await expect(rowBox(page, FIRST[0])).toHaveCount(0);
+    const box = rows(page).first().getByRole("checkbox");
+    const name = (await box.getAttribute("aria-label")) ?? "";
+    await box.click();
+    await expect(box).toBeChecked();
+    await expect(entryBox(page, name.replace("Select ", ""))).toBeChecked();
+  });
+
   test("a restriction is one request, for the first page, with the selected ids; all rows sends none", async ({
     page,
   }) => {
@@ -298,6 +318,31 @@ test.describe("/linked-server.html, restriction", () => {
     await button(page, "Next page").click();
     await expect(pagerLine(page)).toContainText("11 to 20");
     expect(held).toBe(1);
+  });
+
+  test("Cancel while the last page of a restriction is asked for returns to the rows on screen, unrestricted", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    for (const name of FIRST.slice(0, 2)) await entryBox(page, name).check();
+    const starts: number[] = [];
+    // The restricted first page is never answered, nor is the last page the helper asks for after an empty one
+    await page.route(`**${TABLE}`, async (route) => {
+      const { nodes, start } = route.request().postDataJSON() as {
+        nodes?: string[];
+        start: number;
+      };
+      if (nodes !== undefined) starts.push(start);
+      if (nodes === undefined || start > 0) await route.continue();
+    });
+    await button(page, "Only the selected").click();
+    await expect.poll(() => starts).toEqual([0]);
+    await button(page, "Next page").click();
+    await expect.poll(() => starts).toEqual([0, 10, 0]);
+    await page.clock.runFor(7000);
+    await button(page, "Cancel").click();
+    await expect(pagerLine(page)).toContainText("of 300 rows");
+    await expect(status(page, "Rows")).toHaveText("All records.");
   });
 
   test("a server that ignores the ids shows the failed table, never unrestricted rows", async ({

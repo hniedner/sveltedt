@@ -4,10 +4,12 @@ import type { PageServerLoad } from "./$types";
 import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
 import { read } from "../../lib/column-state.ts";
 import { firstAnswer } from "../../lib/first-answer.ts";
-import { map, query } from "../../lib/first-page.ts";
+import { fields, map, query } from "../../lib/first-page.ts";
 import { newVisitor, states, VISITOR } from "../../lib/server/column-states.ts";
 
-export const load: PageServerLoad = async ({ cookies, fetch }) => {
+export const load: PageServerLoad = async ({ cookies, fetch, setHeaders }) => {
+  // One visitor's page: no cache may keep it for another
+  setHeaders({ "cache-control": "private, no-store" });
   let visitor = cookies.get(VISITOR);
   if (visitor === undefined || !states.has(visitor)) {
     visitor = newVisitor();
@@ -26,6 +28,7 @@ export const load: PageServerLoad = async ({ cookies, fetch }) => {
     answer: await firstAnswer(
       fetch,
       createConnectionRequest({ columns: map }, query),
+      fields,
     ),
   };
 };

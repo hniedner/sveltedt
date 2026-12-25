@@ -65,11 +65,9 @@ export interface CachedChecks {
   readonly hooks: () => boolean;
 }
 
-// What the checks read beside the props: the status with its default, the word for an empty option, and the row-wise
-// checks
+// What the checks read beside the props: the status with its default, and the row-wise checks
 interface TableChecks {
   readonly status: unknown;
-  readonly emptyOption: string;
   readonly cached: CachedChecks;
 }
 
@@ -80,7 +78,7 @@ interface TableChecks {
 // a copy of them all would call the selection's functions and `detailName` for every row at each change of `busy`
 export function validateTable<Row>(
   input: DataTableProps<Row>,
-  { status, emptyOption, cached }: TableChecks,
+  { status, cached }: TableChecks,
 ): TableFault | null {
   const { rows, columns, caption, regionLabel } = input;
   // The sort faults come after every fault of RND-05's table (SORT-15), the filter faults after those (FILT-32)
@@ -113,18 +111,17 @@ export function validateTable<Row>(
       ],
     ]) ??
     cached.rows() ??
-    propFault(input, emptyOption, cached.hooks)
+    propFault(input, cached.hooks)
   );
 }
 
 // The faults of the props after RND-05's table, each group after the one before
 const propFault = <Row>(
   input: DataTableProps<Row>,
-  emptyOption: string,
   hooks: CachedChecks["hooks"],
 ): TableFault | null =>
   sortFault(input.columns, input.sort, input.onsort) ??
-  filterFault(input, emptyOption) ??
+  filterFault(input) ??
   searchFault(input) ??
   stateFault(input) ??
   layoutFault(input, hooks);
@@ -226,9 +223,10 @@ function detailFault<Row>(input: DataTableProps<Row>): TableFault | null {
 const functions = (...values: unknown[]): boolean =>
   values.every((value) => typeof value === "function");
 
-// For each row given, the name `nameOf` reads (a box's, SEL-10, or a details button's, CHILD-09) is a text with a
-// character and no call throws. Run before the markup, as THEME-56's hooks, so a throw never reaches it. `rows` may be
-// left out while not ready (STATE-08); rows given then are read as RND-05 reads their ids
+// For each row given, the name `nameOf` reads (a box's, SEL-10, or a details button's, CHILD-09) is a text and no
+// call throws; one in which nothing can be seen, as a blank cell gives, is the row's id (Body.svelte). Run before the
+// markup, as THEME-56's hooks, so a throw never reaches it. `rows` may be left out while not ready (STATE-08); rows
+// given then are read as RND-05 reads their ids
 function rowsNamed<Row>(
   rows: DataTableProps<Row>["rows"],
   nameOf: (row: Row) => unknown,
@@ -238,7 +236,8 @@ function rowsNamed<Row>(
     // The catch's block emptied returns undefined, which both callers read as false; this range holds only that
     // block (a directive must lead a statement, and none starts on the catch's line)
     // Stryker disable BlockStatement: equivalent, see above
-    return rows.every((row) => !isEmpty(nameOf(row)));
+    rows.forEach(nameOf);
+    return true;
   } catch {
     return false;
   }
@@ -257,24 +256,22 @@ const ALIGNS: readonly unknown[] = Object.keys({
 const given = <T>(value: T): value is NonNullable<T> =>
   value !== undefined && value !== null;
 
-const notClass = (value: unknown): boolean =>
-  given(value) && typeof value !== "string";
-
-// THEME-56: a class hook given that is not a function, or, for the rows a ready table shows, a call that throws or
-// returns anything but a text, undefined or null. A hook that writes state throws too (Svelte's state_unsafe_mutation,
+// THEME-56: a class hook given that is not a function, or, for the rows a ready table shows, a call that throws.
+// What it returns is often the data's, which must not take the table away: the markup reads any value as text. A hook that writes state throws too (Svelte's state_unsafe_mutation,
 // since the table runs this check in a $derived). Running before the markup, it keeps a hook that throws from reaching
-// it; a hook that answers differently on a second call is outside the contract ("must only read"). `some` stops at the
-// first bad call; the check runs again when what that call read changes, and then reads the rest. A ready table's rows
-// are a list here: `validateTable` reports `rowsNotList` first
+// it; a hook that answers differently on a second call is outside the contract ("must only read"). It stops at the first
+// call that throws; the check runs again when what that call read changes, and then reads the rest. A ready table's
+// rows are a list here: `validateTable` reports `rowsNotList` first
 function hookInvalid<Row, Hook>(
   hook: Hook | null | undefined,
   { rows, status }: Pick<DataTableProps<Row>, "rows" | "status">,
-  badFor: (hook: Hook, row: Row) => boolean,
+  call: (hook: Hook, row: Row) => void,
 ): boolean {
   if (!given(hook)) return false;
   if (typeof hook !== "function") return true;
   try {
-    return status === "ready" && rows.some((row) => badFor(hook, row));
+    if (status === "ready") rows.forEach((row) => call(hook, row));
+    return false;
   } catch {
     return true;
   }
@@ -284,9 +281,9 @@ function hookInvalid<Row, Hook>(
 export const rowClassInvalid = <Row>(
   input: Pick<DataTableProps<Row>, "rows" | "status" | "rowClass">,
 ): boolean =>
-  hookInvalid(input.rowClass, input, (rowClass, row) =>
-    notClass(rowClass({ row })),
-  );
+  hookInvalid(input.rowClass, input, (rowClass, row) => {
+    rowClass({ row });
+  });
 
 /**
  * Whether `cellClass` breaks THEME-56, called for each drawn cell. A hidden column's cells are not drawn, so it is not
@@ -298,13 +295,10 @@ export const cellClassInvalid = <Row>(
     "rows" | "columns" | "status" | "cellClass"
   > & { readonly hidden: readonly string[] },
 ): boolean =>
-  hookInvalid(input.cellClass, input, (cellClass, row) =>
-    input.columns.some(
-      (column) =>
-        !input.hidden.includes(column.id) &&
-        notClass(cellClass({ row, column })),
-    ),
-  );
+  hookInvalid(input.cellClass, input, (cellClass, row) => {
+    for (const column of input.columns)
+      if (!input.hidden.includes(column.id)) cellClass({ row, column });
+  });
 
 // THEME-31's faults, with THEME-56's as classInvalid, then FTR-06's: a footer given and neither text nor a snippet (no
 // place, as alignInvalid), then THEME-61's: `striped` or `hover` given and not a boolean, then THEME-38's: a density
@@ -455,7 +449,6 @@ function sortFault<Row>(
 export function faultPlace<Row>(
   fault: TableFault,
   input: Pick<DataTableProps<Row>, "columns" | "rows" | "getRowId" | "filters">,
-  emptyOption: string,
 ): string {
   const { columns, rows, getRowId, filters } = input;
   const ids = (): (string | null)[] =>
@@ -476,7 +469,7 @@ export function faultPlace<Row>(
     rowIdUnreadable: () => at("rows", [ids().indexOf(null)]),
     sortableInvalid: () => column(sortableInvalid),
     sortHandlerMissing: () => column(isSortable),
-    filterInvalid: () => column(filterInvalid(emptyOption)),
+    filterInvalid: () => column(filterInvalid),
     filterHandlerMissing: () => column(hasFilter(filters)),
   };
   return places[fault]?.() ?? "";
@@ -490,8 +483,7 @@ export function faultPlace<Row>(
 export const tableFaultLine = <Row>(
   code: TableFault,
   input: Parameters<typeof faultPlace<Row>>[1],
-  emptyOption: string,
-): string => faultLine(code, DEV ? faultPlace(code, input, emptyOption) : "");
+): string => faultLine(code, DEV ? faultPlace(code, input) : "");
 // Stryker restore StringLiteral
 
 // `columns[1] and columns[2]`

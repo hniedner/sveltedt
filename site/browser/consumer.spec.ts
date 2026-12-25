@@ -7,6 +7,7 @@
 // plain app built without its style-src-attr allowance, with the planted routes /second (CON-30) and /canary (CON-07's
 // canary); and on 4179 the Bootstrap app's production server.
 import {
+  chromium,
   expect,
   test,
   type APIRequestContext,
@@ -14,6 +15,7 @@ import {
   type Response,
   type Route,
 } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -196,6 +198,8 @@ test.describe("CON-19, the route refuses a request it cannot answer", () => {
     "draw=1&start=-1&length=5",
     "draw=&start=0&length=5",
     "draw=1&start=1e1&length=5",
+    `draw=1&start=0&length=5&search[value]=${"a".repeat(256)}`,
+    `draw=1&start=0&length=5&columns[1][search][value]=${"a".repeat(256)}`,
   ])
     test(`${query}: HTTP 400`, async ({ request }) => {
       const answer = await request.get(`${PROD}/connection/orders?${query}`);
@@ -774,8 +778,124 @@ const chooserButton = (page: Page, name: string) =>
 const separator = (page: Page, label: string) =>
   page.getByRole("separator", { name: `${label} width`, exact: true });
 
+// The server's HTML shows the search field before the page's scripts have come, as on a slow connection
+test("a search typed before and while the page hydrates stays whole and finds its rows", async ({
+  page,
+}) => {
+  let release = () => {};
+  const scripts = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/_app/**/*.js", async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  await page.goto(`${PROD}/local`, { waitUntil: "commit" });
+  const field = page.getByRole("searchbox", { name: "Search" });
+  await field.pressSequentially("Order ");
+  release();
+  await field.pressSequentially("07", { delay: 100 });
+  await hydrated(page);
+  await expect(page.locator("tbody .sdt-row")).toHaveText(["Order 07"]);
+  await expect(field).toHaveValue("Order 07");
+});
+
 // @spec("CON-55")
 test.describe("CON-55: the column-state page keeps the visitor's column state on its server", () => {
+  // The own-server guide's advice for a change of user on an open page
+  test("the bare address loaded afresh for the next visitor shows them their own state, and saves none that waited", async ({
+    page,
+  }) => {
+    await openState(page);
+    const width = () =>
+      headerRow(page)
+        .first()
+        .evaluate((cell) => cell.style.width);
+    const given = await width();
+    const held: Route[] = [];
+    await page.route(`**${STATE}`, (route) => held.push(route));
+    for (let press = 0; press < 3; press++)
+      await separator(page, "Order").press("ArrowRight");
+    await expect.poll(() => held.length).toBe(1);
+    await expect.poll(width).not.toBe(given);
+    // The next visitor: the server gives a new cookie where none is sent
+    await page.context().clearCookies();
+    await page.evaluate(() => location.replace("/column-state"));
+    await expect(headerRow(page)).toHaveText(["Order", "Code"]);
+    await hydrated(page);
+    await held[0]?.abort().catch(() => {});
+    await settled(page);
+    await expect(readOnce(() => Promise.resolve(held.length))).resolves.toBe(1);
+    await expect.poll(width).toBe(given);
+  });
+
+  test("no cache may keep a page of a signed-in user, one without rows of its own included", async ({
+    request,
+  }) => {
+    const signedIn = { headers: { cookie: "example-user=ann" } };
+    const kept = await request.get(`${APP}/transport`, signedIn);
+    expect(kept.headers()["cache-control"]).toBe("private, no-store");
+    const open = await request.get(`${APP}/transport`);
+    expect(open.headers()["cache-control"]).toBeUndefined();
+  });
+
+  // Chromium keeps even a page with `no-store` for Back while no cookie changes, from the second visit on, when its
+  // scripts come from the cache. Playwright turns that keeping off, and its headless shell has none
+  for (const [act, restored] of [
+    ["left as it was", true],
+    ["deleted", false],
+  ] as const)
+    test(`the page of a signed-in user after Back, the session's cookie ${act}: ${restored ? "it can come back as it was" : "it is loaded afresh"}`, async ({
+      browserName,
+    }) => {
+      // The keeping is Chromium's, and only its jobs have its browser
+      if (browserName !== "chromium") return;
+      const browser = await chromium.launch({
+        channel: "chromium",
+        ignoreDefaultArgs: ["--disable-back-forward-cache"],
+      });
+      try {
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        const visit = async () => {
+          await page.goto(`${APP}/first-page`);
+          await hydrated(page);
+        };
+        await context.addCookies([
+          { name: "example-user", value: "ann", url: APP, httpOnly: true },
+        ]);
+        await visit();
+        await page.goto(`${APP}/cells`);
+        await visit();
+        // The mark stays only in a page that comes back as it was
+        await page.evaluate(() => {
+          document.documentElement.dataset.mark = "kept";
+          location.href = "/cells";
+        });
+        await page.waitForURL("**/cells");
+        await hydrated(page);
+        if (!restored) await context.clearCookies();
+        // Playwright's own calls do not follow a page that comes back: the browser's protocol does
+        void page.evaluate(() => history.back()).catch(() => {});
+        const now = async () => {
+          const session = await context.newCDPSession(page);
+          const { result } = await session.send("Runtime.evaluate", {
+            expression:
+              "[location.pathname, document.querySelectorAll('tbody tr').length, document.documentElement.dataset.mark].join()",
+          });
+          return result.value as string;
+        };
+        await expect
+          .poll(() => now().catch(() => "between two pages"))
+          .toBe(`/first-page,5,${restored ? "kept" : ""}`);
+      } finally {
+        await browser.close();
+      }
+    });
+
+  test("no cache may keep a visitor's page", async ({ request }) => {
+    const answer = await request.get(`${APP}/column-state`);
+    expect(answer.headers()["cache-control"]).toBe("private, no-store");
+  });
+
   test("the server's HTML shows the saved order and hidden columns, and the widths apply once hydrated", async ({
     page,
   }) => {
@@ -1110,6 +1230,101 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
     await expect(answer.json()).resolves.toHaveProperty("data.length", 5);
   });
 });
+
+// The page of a layout that loads for each address: the address arrives after the rows, and by then the user has gone on
+test("a press while the address still follows the last one is kept", async ({
+  page,
+}) => {
+  const rows = page
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody")
+    .getByRole("row");
+  const held: Route[] = [];
+  let hold = true;
+  await page.goto(`${PROD}/slow-address`);
+  await hydrated(page);
+  await page.route("**/slow-address/__data.json*", (route) =>
+    hold ? held.push(route) : route.continue(),
+  );
+  const orders: Route[] = [];
+  await press(page, "Page 2");
+  await expect(rows.first()).toHaveText("Order 11");
+  await expect.poll(() => held.length).toBe(1);
+  // The rows of page 3 come only after the address of page 2
+  await page.route("**/connection/orders?*", (route) => orders.push(route));
+  await press(page, "Page 3");
+  await expect.poll(() => orders.length).toBe(1);
+  hold = false;
+  await held[0]?.continue();
+  await expect(page).toHaveURL(`${PROD}/slow-address?offset=5`);
+  await settled(page);
+  await page.unroute("**/connection/orders?*");
+  await orders[0]?.continue();
+  await expect(page).toHaveURL(`${PROD}/slow-address?offset=10`);
+  await expect(rows.first()).toHaveText("Order 02");
+  expect(orders).toHaveLength(1);
+  // Back is still a change of the address that the page takes up
+  await page.goBack();
+  await expect(rows.first()).toHaveText("Order 11");
+  await page.goBack();
+  await expect(rows.first()).toHaveText("Order 07");
+  await page.goForward();
+  await expect(rows.first()).toHaveText("Order 11");
+});
+
+test("a press that goes back while the address still follows leaves the address and the table the same", async ({
+  page,
+}) => {
+  const rows = page
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody")
+    .getByRole("row");
+  const held: Route[] = [];
+  let hold = true;
+  await page.goto(`${PROD}/slow-address`);
+  await hydrated(page);
+  await page.route("**/slow-address/__data.json*", (route) =>
+    hold ? held.push(route) : route.continue(),
+  );
+  await press(page, "Page 2");
+  await expect(rows.first()).toHaveText("Order 11");
+  await expect.poll(() => held.length).toBe(1);
+  await press(page, "Page 1");
+  await expect(rows.first()).toHaveText("Order 07");
+  hold = false;
+  // The navigation to page 2 may be given up by now: its request is then gone
+  for (const route of held) await route.continue().catch(() => {});
+  await settled(page);
+  await expect(page).toHaveURL(`${PROD}/slow-address`);
+  await expect(rows.first()).toHaveText("Order 07");
+});
+
+for (const [title, from, text, shown] of [
+  ["that matches no row", "", "zzz", "No matching rows."],
+  ["with fewer rows than the page shown", "?offset=15", "1", "Order 15"],
+] as const)
+  test(`a filter ${title} adds a history entry: Back returns to the list without it`, async ({
+    page,
+  }) => {
+    const rows = page
+      .getByRole("table", { name: "Orders" })
+      .locator("tbody tr");
+    await page.goto(`${PROD}/theme`);
+    await page.goto(`${PROD}/url-query${from}`);
+    await hydrated(page);
+    const before = await rows.allTextContents();
+    const entries = await page.evaluate(() => history.length);
+    await openBy(page.getByRole("button", { name: "Filter Order" }));
+    await page.getByRole("dialog").getByRole("searchbox").fill(text);
+    await expect(page).toHaveURL(`${PROD}/url-query?name=${text}`);
+    await expect(rows.first()).toHaveText(shown);
+    await expect
+      .poll(() => page.evaluate(() => history.length))
+      .toBe(entries + 1);
+    await page.goBack();
+    await expect(page).toHaveURL(`${PROD}/url-query${from}`);
+    await expect(rows).toHaveText(before);
+  });
 
 // @spec("CON-52")
 test("CON-52: the production address page keeps the helper's query in its address, and Back, Forward, the pager, the filter and the search each show and write it without a request for the page's server data", async ({
@@ -1478,6 +1693,27 @@ test.describe("CON-50, the transport page with requests held", () => {
     await expect(transportRows(page)).toHaveText(SECOND);
   });
 
+  test("the last page, asked for before a search that leaves fewer rows is answered, is the last page there is", async ({
+    page,
+  }) => {
+    await openTransport(page);
+    const held = await hold(page);
+    await searchFor(page, "1");
+    await expect.poll(() => held.length).toBe(1);
+    await press(page, "Last page");
+    await expect.poll(() => held.length).toBe(2);
+    expect(posted(held[1])).toMatchObject({ search: "1", offset: 15 });
+    await held[1]?.continue();
+    await expect.poll(() => held.length).toBe(3);
+    expect(posted(held[2])).toMatchObject({ search: "1", offset: 10 });
+    await held[2]?.continue();
+    await expect(transportRows(page)).toHaveText(["Order 16"]);
+    await expect(
+      page.getByRole("navigation", { name: "Orders pages" }),
+    ).toContainText("Showing 11 to 11 of 11 rows");
+    expect(held).toHaveLength(3);
+  });
+
   test("Cancel on the first load aborts it and shows the stopped state, and Try again sends the query again", async ({
     page,
   }) => {
@@ -1505,7 +1741,17 @@ test.describe("CON-50, the transport page with requests held", () => {
   for (const [title, status, body] of [
     ["a refused request (HTTP 400)", 400, "Invalid query."],
     ["an answer that is no page (HTTP 200, {})", 200, "{}"],
-  ] as const)
+    [
+      "an answer with a row that is null",
+      200,
+      '{"rows":[null],"total":1,"unfilteredTotal":1}',
+    ],
+    [
+      "an answer with a count below 0",
+      200,
+      '{"rows":[],"total":-1,"unfilteredTotal":1}',
+    ],
+  ] as const) {
     test(`${title} shows the failed state, and Try again loads the page`, async ({
       page,
     }) => {
@@ -1521,6 +1767,23 @@ test.describe("CON-50, the transport page with requests held", () => {
       await press(page, "Try again");
       await expect(transportRows(page)).toHaveText(FIRST);
     });
+
+    test(`${title} after a press in the pager leaves focus on its button`, async ({
+      page,
+    }) => {
+      await openTransport(page);
+      await page.route(TRANSPORT, (route) =>
+        route.fulfill({ status, body, contentType: "application/json" }),
+      );
+      await press(page, "Page 2");
+      await expect(
+        page.getByText("The data could not be loaded."),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Page 2", exact: true }),
+      ).toBeFocused();
+    });
+  }
 });
 
 // A POST of `body`'s bytes as they are to the transport route, typed as JSON (SvelteKit refuses a form type from no
@@ -1556,10 +1819,8 @@ test.describe("CON-50, the transport route answers what it can and refuses the r
       'a sort direction "up"',
       '{"limit":5,"sort":[{"id":"name","direction":"up"}]}',
     ],
-    [
-      "a search of 2,000 characters",
-      `{"limit":5,"search":"${"a".repeat(2000)}"}`,
-    ],
+    ["a search of 256 characters", `{"limit":5,"search":"${"a".repeat(256)}"}`],
+    ["a body of 4,001 bytes", `{"limit":5}${" ".repeat(3990)}`],
     ["limit=5, not JSON", "limit=5"],
   ])
     test(`${title}: HTTP 400`, async ({ request }) => {
@@ -1575,6 +1836,101 @@ test.describe("CON-50, the transport route answers what it can and refuses the r
       duplex: "half",
     } as RequestInit);
     expect(answer.status).toBe(400);
+  });
+});
+
+// The own-server guide's route whose users each see their own rows only: "ann" may see one of two regions, "bob" none
+test.describe("the own-orders route answers each user with their own rows only", () => {
+  interface Answer {
+    rows: Record<string, unknown>[];
+    total: number;
+    unfilteredTotal: number;
+  }
+  const ask = (request: APIRequestContext, user: string, query: object) =>
+    request.post(`${PROD}/own-orders`, {
+      data: { limit: 100, ...query },
+      headers: user === "" ? {} : { cookie: `example-user=${user}` },
+    });
+  const select = (selected: string[]) => ({
+    filters: { region: { kind: "categorical", selected } },
+  });
+  // What a client may ask to reach the other region's rows, or to count them
+  const QUERIES: [string, object, number][] = [
+    ["no filter", {}, 10],
+    ["an empty selection", select([]), 10],
+    ["both regions selected", select(["north", "south"]), 10],
+    ["the other region selected", select(["south"]), 0],
+    ["a search for the other region", { search: "south" }, 0],
+    ["a misspelt key", { filter: { region: "south" } }, 10],
+    ["no value selected", select([""]), 0],
+  ];
+  for (const [title, query, count] of QUERIES)
+    test(`${title}: ann gets ${count} of their 10 rows, bob none of none`, async ({
+      request,
+    }) => {
+      const answer = await ask(request, "ann", query);
+      expect(answer.status()).toBe(200);
+      expect(answer.headers()["cache-control"]).toBe("private, no-store");
+      const page = (await answer.json()) as Answer;
+      expect(page.rows).toHaveLength(count);
+      expect([page.total, page.unfilteredTotal]).toEqual([count, 10]);
+      for (const row of page.rows) {
+        expect(Object.keys(row)).toEqual(["id", "name", "region"]);
+        expect(row["region"]).toBe("north");
+      }
+      const none = await ask(request, "bob", query);
+      expect(none.status()).toBe(200);
+      await expect(none.json()).resolves.toMatchObject({
+        rows: [],
+        total: 0,
+        unfilteredTotal: 0,
+      });
+    });
+
+  // The margin, which the page does not show, can be read by no order, filter or search
+  for (const [title, query] of [
+    ["a sort by the margin", { sort: [{ id: "margin", direction: "asc" }] }],
+    [
+      "a filter on the margin",
+      { filters: { margin: { kind: "text", text: "1" } } },
+    ],
+    ["a search of 256 characters", { search: "a".repeat(256) }],
+    [
+      "a filter text of 256 characters",
+      { filters: { name: { kind: "text", text: "a".repeat(256) } } },
+    ],
+    ["filters that hold null", { filters: { name: null } }],
+    [
+      "101 selected values",
+      select(Array.from({ length: 101 }, (_, index) => `v${index}`)),
+    ],
+    ["no page size", { limit: null }],
+    [
+      "a sort by three columns",
+      {
+        sort: ["name", "region", "id"].map((id) => ({ id, direction: "asc" })),
+      },
+    ],
+  ] as [string, object][])
+    test(`${title}: HTTP 400`, async ({ request }) => {
+      await expect(status(ask(request, "ann", query))).resolves.toBe(400);
+    });
+
+  test("the longest search and filter texts the table's fields give are answered", async ({
+    request,
+  }) => {
+    const text = "\u{1f600}".repeat(255);
+    const filter = { kind: "text", text };
+    const answer = await ask(request, "ann", {
+      search: text,
+      filters: { name: filter, region: filter },
+    });
+    expect(answer.status()).toBe(200);
+  });
+
+  test("no user, and one nobody knows: HTTP 401", async ({ request }) => {
+    await expect(status(ask(request, "", {}))).resolves.toBe(401);
+    await expect(status(ask(request, "eve", {}))).resolves.toBe(401);
   });
 });
 
@@ -1738,6 +2094,44 @@ test("the production answer-options page offers the choices of the last answer, 
   await badge.click();
   await expect(badge).toHaveCount(0);
   await expect(rows).toHaveCount(5);
+});
+
+// The guide's ranked search: rows without a score, and with one sent as text, are drawn like the others
+test("the production ranked page shows the best match first, by meaning and by words, and goes back to it after a sort", async ({
+  page,
+}) => {
+  const best = page
+    .getByRole("table", { name: /^Passages, best match first/ })
+    .locator("tbody");
+  const search = page.getByRole("searchbox");
+  await page.goto(`${PROD}/ranked`);
+  await expect(page.getByRole("row")).toHaveCount(4);
+  await expect(best).toHaveCount(0);
+  await search.fill("hearing");
+  await search.press("Enter");
+  await expect(best.getByRole("row")).toHaveText([
+    /^\s*Sound for the hearing\s*0\.91\s*$/,
+    /^\s*A room for each witness\s*0\.80\s*$/,
+    /^\s*Breaks and water\s*$/,
+  ]);
+
+  const title = page.getByRole("button", { name: "Title" });
+  await title.click();
+  await expect(page.locator("tbody").getByRole("row").first()).toContainText(
+    "A room",
+  );
+  await expect(best).toHaveCount(0);
+  await title.click();
+  await expect(best.getByRole("row").first()).toContainText("Sound");
+
+  await title.click();
+  await page.getByLabel("Match").selectOption("Words");
+  await expect(page.locator("tbody").getByRole("row")).toHaveText([
+    /^\s*Breaks and water\s*$/,
+    /^\s*Sound for the hearing\s*$/,
+  ]);
+  await expect(page.locator("[aria-sort]")).toHaveCount(0);
+  await expect(best).toHaveCount(0);
 });
 
 // @spec("CON-54")
@@ -1980,10 +2374,12 @@ const APPS = [
       "/host?controls",
       "/host?chooser",
       "/host?pager",
+      "/slow-address",
       "/url-query",
       "/column-state",
       "/guarded",
       "/sticky",
+      "/ranked",
       "/transport",
       "/prose",
     ],
@@ -2589,6 +2985,21 @@ const STRICT = [
   "style-src 'self'",
   "style-src-attr 'unsafe-hashes' 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=' 'report-sample'",
 ].sort();
+// The accessibility guide's command, as printed, in the consumer project, whose SvelteKit it reads
+test("the accessibility guide's command prints the hash of the policy's allowance", () => {
+  const guide = readFileSync(
+    new URL("../../docs/accessibility.md", import.meta.url),
+    "utf8",
+  );
+  const command = /```sh\n(grep [\s\S]*?)\n```/.exec(guide)?.[1] ?? "exit 1";
+  const hash = execFileSync("sh", ["-c", command], {
+    cwd: COPY,
+    encoding: "utf8",
+  }).trim();
+  expect(STRICT.join()).toContain(`'sha256-${hash}'`);
+  expect(guide).toContain(`this prints \`${hash}\``);
+});
+
 const html = async (request: APIRequestContext, url: string) => {
   const answer = await request.get(url, { headers: { accept: "text/html" } });
   return {

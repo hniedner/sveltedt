@@ -312,25 +312,14 @@ describe("THEME-56", () => {
   it.each<[string, Hooks]>([
     ["rowClass 'hot' (not a function)", { rowClass: "hot" }],
     ["cellClass 'hot' (not a function)", { cellClass: "hot" }],
-    ["rowClass returning 5 for r1", { rowClass: forR1(() => 5 as never) }],
-    [
-      "rowClass returning false for r1",
-      { rowClass: forR1(() => false as never) },
-    ],
     ["rowClass throwing for r1", { rowClass: forR1(throws) }],
-    ["cellClass returning 5 for r1", { cellClass: forR1(() => 5 as never) }],
-    [
-      "cellClass returning false for r1",
-      { cellClass: forR1(() => false as never) },
-    ],
     ["cellClass throwing for r1", { cellClass: forR1(throws) }],
-    ["rowClass returning 5 for r2", { rowClass: forR2(() => 5 as never) }],
-    ["cellClass returning 5 for r2", { cellClass: forR2(() => 5 as never) }],
+    ["rowClass throwing for r2", { rowClass: forR2(throws) }],
     [
-      "cellClass returning false for Code only",
+      "cellClass throwing for Code only",
       {
         cellClass: ({ column }: { column: DataTableColumn<Item> }) =>
-          column.id === "code" ? (false as never) : "",
+          column.id === "code" ? throws() : "",
       },
     ],
     ["rowClass '' (given, not a function)", { rowClass: "" }],

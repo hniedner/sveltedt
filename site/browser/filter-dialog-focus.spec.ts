@@ -667,6 +667,66 @@ test.describe("a selected value no option has: unticking or clearing it leaves f
       await expectFocusInTable(page);
     });
 
+  // The options come with each answer, so they can change under the open dialog
+  for (const [title, options, focused] of [
+    [
+      "in another order",
+      [
+        { value: "zeta", label: "Zeta" },
+        { value: "active", label: "Active" },
+      ],
+      "Zeta",
+    ],
+    ["without the focused one", [{ value: "active", label: "Active" }], null],
+    ["with none", [], null],
+  ] as const)
+    test(`new options ${title}: focus stays in the open dialog, and Escape returns it to the button`, async ({
+      page,
+      browserName,
+    }) => {
+      await openPage(page, [...given, { value: "zeta", label: "Zeta" }]);
+      await page.evaluate(
+        (next) => (window as unknown as DialogWindow).__table.set(next),
+        { filters: {} },
+      );
+      await openBy(statusButton(page));
+      await page.keyboard.press(tabKey(browserName));
+      await expect(
+        dialog(page).getByRole("checkbox", { name: "Zeta" }),
+      ).toBeFocused();
+      await page.evaluate(
+        (next) => (window as unknown as DialogWindow).__table.set(next),
+        { statusOptions: [...options] },
+      );
+      await settled(page);
+      await expect(
+        focused === null
+          ? dialog(page)
+          : dialog(page).getByRole("checkbox", { name: focused }),
+      ).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog(page)).toHaveCount(0);
+      // Without an option the filter goes with the dialog
+      if (options.length > 0) await expect(statusButton(page)).toBeFocused();
+      else await expectFocusInTable(page);
+    });
+
+  test("the application takes the filter away while focus is in its dialog: focus goes to the table", async ({
+    page,
+  }) => {
+    await openPage(page, given);
+    await openBy(statusButton(page));
+    await expect(
+      dialog(page).getByRole("checkbox", { name: "Active" }),
+    ).toBeFocused();
+    await page.evaluate(
+      (next) => (window as unknown as DialogWindow).__table.set(next),
+      { statusOptions: null, filters: {} },
+    );
+    await expect(statusButton(page)).toHaveCount(0);
+    await expectFocusInTable(page);
+  });
+
   test("with no option: its badge, Enter", async ({ page }) => {
     await openPage(page, []);
     const badge = page.getByRole("button", {

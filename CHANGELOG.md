@@ -1,5 +1,145 @@
 # @coding_doc/sveltedt
 
+## 1.4.1
+
+Repairs, and no new prop. No code has to change, unless your own code builds a query that sorts by one column twice. But
+**some tables look or behave differently**: read the six changes below before you update. We advise every application
+to update.
+
+### What changes for you
+
+#### 1. Wide sticky columns scroll along
+
+- **Before:** columns with `sticky: true` stuck however wide they were, and could cover all the others.
+- **Now:** they stick only while together, with the box and details columns, they take at most 70 % of the table
+  region's width, or with `stickyHeader` of the browser window's. Past that they scroll with the others: they keep the
+  class `sdt-sticky` and lose their inline offset.
+- **Who notices:** tables with sticky columns on a phone, at a high zoom, or with several of them or a long value in
+  one; also a user who drags a sticky column wider than that. An example: with resizable columns, where the box and
+  details columns take 80 px, a sticky column of 150 px sticks at 330 px and lets go at 320 px.
+- **What to do:** to keep them stuck, use fewer or narrower ones. `columnState.widths` sets widths, together with
+  `oncolumnstate`: the columns are then resizable, and one without a width of its own is 150 px wide.
+
+#### 2. Any kind of value is read as text
+
+- **Before:** a list or an object in a column stopped the local search, filter and sort. In an option, or as a class, a
+  value of the wrong kind showed "This table cannot be shown."
+- **Now:** a number, a list or an object counts as the text a cell shows, and a null as none. In a `number` or `date`
+  column a list, an object or a true/false counts as empty, and a number in a `date` column is a time in milliseconds.
+- **Who notices:** tables whose data holds mixed or missing values.
+- **What to do:** nothing. The types still ask for a text, so TypeScript code converts as before. If that message was
+  how you found wrong data, check the data where it arrives.
+
+#### 3. A selected value that no option has is shown
+
+- **Before:** "This table cannot be shown."
+- **Now:** the filter's dialog offers it as a choice of its own, and its badge shows the value.
+- **Who notices:** filters that come from the page's address, and options that change.
+- **What to do:** nothing, or take values you do not know out of `filters` first.
+
+#### 4. Two options may have the same label
+
+- **Before:** "This table cannot be shown."
+- **Now:** they are two choices that look alike. "Sales" and "Sales " with a space at its end count as the same label
+  too.
+- **Who notices:** option lists made from data.
+- **What to do:** give each its own label.
+
+#### 5. A blank label or row name gets a stand-in
+
+- **Before:** "This table cannot be shown."
+- **Now:** the option shows its value, or "(empty)" where that is empty too, and a row's box or details button is named
+  by the row's id.
+- **Who notices:** data with empty names.
+- **What to do:** give a label or a name.
+
+#### 6. One value given twice counts once
+
+- **Before:** "This table cannot be shown", for a value twice among the options or the selected ones.
+- **Now:** one choice, in the first one's place and with the last one's label.
+- **Who notices:** option lists made from data.
+- **What to do:** nothing.
+
+Where changes 2 to 6 now show the table, the console says nothing either: the errors that came with the message are
+gone.
+
+#### Smaller changes
+
+- **`onpointrow`** reports the row of whichever moved last, the mouse or the keyboard. It was always the mouse's while
+  the mouse lay on a row. When the one that moved last leaves, the other's row is reported again. So there can be more
+  calls than before: with a mouse resting on one row, a press on another row's box by keyboard now calls `onpointrow`
+  and then `onselectrow`. A call comes just after the table has drawn a change, no longer during it.
+- **"Reset table"** also drops a search text that waits for its pause. With rows from a server that search was sent
+  after the reset.
+- **A search typed into a server-rendered page before its scripts have come** stays in the field and is searched for. It was cut or lost, and the table then searched for the rest of it.
+- **White space alone** is no search and no filter: tabs, line breaks and no-break spaces find every row, as ordinary
+  spaces already did, where they could find none.
+- **A query that sorts by one column twice** is refused by the connection helper, as the local data source already did.
+  The table itself never makes one; a query read from an address or a store can.
+- **Accents piled on a letter**, four or more, no longer paint over the rows around them. Such a cell cuts what reaches
+  out of it above or below, a tooltip of your own CSS included, and has the class `sdt-piled`. No other cell cuts
+  anything. Every option in a filter's dialog and in the "Columns" dialog cuts above and below too, whatever its text.
+- **A long filter badge**, or another button of the table with a long text, wraps inside the table's width, where it
+  could reach out of it.
+- **Size:** the table and the pager are 0.7 kB larger, 23.8 kB gzipped.
+
+### Known limits
+
+- **Keyboard focus** falls back to the page in three cases: the row that holds it goes away, your application changes
+  the order of the columns (an open filter dialog goes then too), or a filter's badge goes as the user presses Back. To
+  be repaired in 1.5.0.
+- **The example page that keeps the query in the address** can, for a moment, show an older address or lose a press made
+  while a slow or cancelled navigation is still on its way. To be repaired in 1.5.0.
+- **A server that returns fewer rows than asked for**, because it caps the page length itself, leaves out rows without a
+  word: with 25 asked for and 10 returned, "Next" starts at row 26. Offer no page size above your server's cap. 1.5.0
+  will show an error.
+- **A sticky header under `dir="rtl"`**: where that is on an element around the table instead of the `html` element,
+  columns beyond the window's start cannot be scrolled to. Set `dir="rtl"` on `html`.
+- **A column's width dragged inside an element your CSS scales**, by `zoom` or `transform: scale`, does not follow the
+  pointer exactly. The browser's own zoom is not meant.
+- **Before a server-rendered page has loaded its scripts**, only what is typed in the search field is kept. A box ticked or a page size chosen that early goes back.
+- **Very long texts are slow to draw** in any table, this one included: Chromium takes seconds for tens of thousands of
+  characters of Thai or another script without spaces, and WebKit for as many in which left-to-right and right-to-left
+  letters alternate. Show such texts shortened.
+- **A long text without a space**, such as a web address or a key, still makes its column as wide as itself and can move
+  the other columns out of sight. Where users can store such texts, give the column a `class` of yours with `overflow-wrap: anywhere` and `min-width: 10rem`. The guide on [what a cell does with any
+  value](https://github.com/hniedner/sveltedt/blob/main/docs/guides/cells-and-filters.md#what-a-cell-does-with-any-value)
+  has the styles for a `cell` snippet too.
+
+### Examples to take over
+
+If you copied one of these, take its new version; the package alone does not change your copy:
+
+- **An application whose users sign in:** after a change of user, Back could show the page of the user before, with
+  their rows, from the browser's own cache. Add the hook and the two steps of [When the user changes on an open
+  page](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md#when-the-user-changes-on-an-open-page).
+- **Rows that differ from user to user:** the guide [Answer the table from your own
+  server](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md#when-users-may-see-different-rows)
+  now shows first how to limit each user's rows. The filters of a query are no access control.
+- **The route and page with [a server of your
+  own](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md):** the route limits what a request may
+  cost; the page keeps focus after a failure and asks for the last page when the one asked for is gone.
+- **[The query in the
+  address](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md#keeping-the-query-in-the-address):**
+  a press made while a slow navigation was on its way could be undone, and Back could leave out the list before a
+  filter.
+- **[The first page from the
+  server](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md#the-first-page-from-the-server)**
+  and **[the column state on your
+  server](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md#keeping-the-column-state-on-your-server):**
+  the page takes only the fields it shows, and a save that waits ends with the page.
+
+### Patch Changes
+
+- 26fe981: Keyboard focus is kept in more cases: when the options of an open filter dialog change or its filter goes, and, in Chromium, when a row that holds focus moves while its columns change too; and, in an application compiled with Svelte's `experimental.async`, in the pager as its page numbers change. `onpointrow` reports nothing for a row that only moves, and is called just after the table has drawn a change. The box of a row or a page goes back to what is selected also when your `onselectrow` or `onselectpage` throws.
+- 26fe981: The local search and sort take less time for long texts with many accents: of a letter's accents they read the first 30, and texts over 1,000 characters are sorted a piece at a time. White space alone, for example from a link, is no search and no filter. A query that sorts by one column twice is refused by the connection helper too, as it already was by the local data source.
+- 1eb7cee: `onpointrow` reports the row of whichever moved last, the pointer or visible keyboard focus. Until now the row under a mouse or a pen always came first, so a mouse left resting on the table hid the row the user reached by keyboard. When the one that moved last ends, the other's row is reported if it still holds. Rows that move under a resting pointer no longer take over from the keyboard.
+- 26fe981: The search field keeps what the user types while the application sets `search` later than the field reports it, as with each answer or in an application compiled with Svelte's `experimental.async`: letters could go missing. A text typed into a server-rendered page before its scripts have come stays in the field and is searched for; it was cut or lost. "Reset table" also ends a search that still waits for its pause, and clears a refused text; until now the search was sent after the reset. Dragging a column shows its landing place also while a detail row holds a table with sticky columns. A blank musical note or hieroglyph counts as a blank label.
+- 79c54e3: A selected value of a categorical filter that is no longer among its options no longer replaces the table by "This table cannot be shown." The table shows it as a choice of its own, with the value as its label and its badge, until it is not selected. The alert showed without a mistake of the application, for example when options come with each answer and the last row of a selected value was changed, or when an address selects a value before the options are loaded. A long badge now wraps instead of leaving the table. A list that holds something other than texts still shows the alert.
+- 26fe981: Sticky columns stick only while together, with the box and details columns, they take at most 70 % of the width that scrolls. Wider ones could cover all the other columns. Past the limit they keep their place and width and scroll with the others.
+- 26fe981: What a text of your data holds no longer replaces the table by "This table cannot be shown." Two options with the same label are two choices, two with the same value are one; an option without a visible label, a value selected twice, and a row whose name for its box or its details button is blank are now shown: the option by its value, the row by its id. The alert still shows for a prop of the wrong shape, and where two things cannot be told apart: two rows with one id, two columns with one id or label. Any kind of value your data holds, a null, a number, a list or an object, is read as text in a cell, in an option's value or label, in a row's name and as a row's or cell's class. The local source searches, filters and sorts by that text, where one list or object in a column refused all three. In a `number` or `date` column a value that is none counts as empty, and a number in a `date` column is a time in milliseconds.
+- 26fe981: A cell with four accents or more on a letter paints nothing above or below itself, and neither does an option in a filter's dialog. An answer that cannot be shown, arriving just as a filter's dialog opens, leaves no error in the console besides its own, and a count of -0 reads as 0.
+
 ## 1.4.0
 
 A table whose page has no rows, though the total says there are some, now says so in words of its own.

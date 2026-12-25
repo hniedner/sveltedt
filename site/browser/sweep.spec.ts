@@ -21,6 +21,7 @@ const EARLIER: readonly { href: string; shows: string }[] = [
   { href: "/table.html?status=failed", shows: "The data could not be loaded." },
   { href: "/table.html?status=stopped", shows: "Loading stopped" },
   { href: "/table.html?rows=0", shows: "No data." },
+  { href: "/table.html?rows=0&total=34", shows: "No rows on this page." },
   { href: "/slow.html", shows: "Loading data…" },
   { href: "/filters.html", shows: "Filters" },
   { href: "/filter-dialog.html", shows: "Filter dialog" },

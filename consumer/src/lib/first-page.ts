@@ -10,3 +10,5 @@ export const map: ConnectionColumn[] = [
   { data: "name", name: "name", id: "name" },
 ];
 export const query: ConnectionQuery = { limit: 5 };
+// The fields of a row that go into the page
+export const fields = ["id", "name"];

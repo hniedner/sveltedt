@@ -50,7 +50,7 @@
     },
     columns: given.options.columns ?? {
       id: {},
-      obj: { value: () => ({}), searchable: false },
+      obj: { value: () => () => 0, searchable: false },
     },
     locale: given.options.locale ?? "en",
     // A query given as null reaches the source as null

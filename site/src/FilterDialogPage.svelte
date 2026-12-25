@@ -14,7 +14,7 @@
   // and `?words` gives the dialog's words in German (FILT-47). `?search` gives `onsearch`, so the
   // search field shows (FILT-65 to FILT-68), and `?form` puts the table in a form with a text field "Note" and a submit
   // button "Save", whose submits are counted and go nowhere (FILT-65). A test replaces the applied filters, `search`,
-  // `busy`, `status`, `statusOptions` (Status's options, #1825) and `count` (the number of rows) through
+  // `busy`, `status`, `statusOptions` (Status's options, #1825; null: no filter) and `count` (the number of rows) through
   // window.__table.set and reads every `onfilters`, `onsort` and `onsearch` argument from window.__calls, with `submits` and `escapes`, the Escape keys an application listener
   // on `document` received, added before the table mounts (FILT-36). `?answer` sets the applied filters to each
   // `onfilters` record at once, as an application does (FILT-24, FILT-50); without it a test answers through
@@ -40,7 +40,7 @@
   // `?longoption`: a synthetic address with no place to break it
   const LONG = "reconciliation.department.coordinator@example.example";
   const table = $state<{
-    statusOptions: DataTableFilterOption[];
+    statusOptions: DataTableFilterOption[] | null;
     filters: Record<string, DataTableFilterState>;
     search: string;
     busy: boolean;
@@ -132,7 +132,7 @@
       id: "status",
       label: "Status",
       value: ({ row }: { row: Item }) => row.status,
-      filter: {
+      filter: table.statusOptions && {
         kind: "categorical",
         options: table.statusOptions,
         emptyOption: query.has("empty"),

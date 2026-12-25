@@ -23,7 +23,7 @@ import {
 import { channels, computed, STRIPE } from "./colours.ts";
 import { open } from "./csp.ts";
 import { readOnce } from "./exempt.ts";
-import { canHover, openBy, settled } from "./reads.ts";
+import { canHover, openBy, settled, tabKey } from "./reads.ts";
 
 const VIEW = { width: 1280, height: 800 };
 const STICKY = "?stickyHeader&cols=30&stickyCols=name,code";
@@ -854,6 +854,23 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
     ).resolves.toBeUndefined();
   });
 
+  test("a sticky column of a table in a detail row leaves the drop line at the landing column", async ({
+    page,
+  }) => {
+    await start(page, "?state&detail&expanded&nested&innerSticky");
+    await expect(
+      page.getByRole("region", { name: "Inner table" }),
+    ).toBeVisible();
+    const drag = await beginDrag(page, gripOf(page, "Date").first());
+    await drag.moveTo(await centreOf(headerOf(page, "Code")));
+    const line = page.locator(".sdt-drop-line");
+    await expect(line).toHaveCount(1);
+    const code = await rectOf(headerOf(page, "Code"));
+    await expect
+      .poll(async () => Math.abs((await rectOf(line)).left - code.left))
+      .toBeLessThan(10);
+  });
+
   test("Date's grip dragged to Name's header cell and released: no oncolumnstate call, while a drag to Column 04 emits one", async ({
     page,
   }) => {
@@ -932,4 +949,106 @@ test.describe("STK-07, sticky columns stay first, in their given order, when col
       expect(new Set(order).size).toBe(30);
       if (ends) expect(order.at(-1)).toBe(ends);
     });
+});
+
+// One long value of a cell must not cover the other columns for every reader: the sticky columns stick only while they
+// take at most 70 % of the width that scrolls under them, as the sticky header does with 30 % of the height
+test.describe("sticky columns let go while they leave the others too little room", () => {
+  // How far the Name header has moved from the start edge of what scrolls, once that is scrolled by 400 px
+  const moved = async (page: Page, flow: boolean): Promise<number> => {
+    if (flow) await scrollWindow(page, 400);
+    else await scrollRegion(page, 400);
+    const name = await rectOf(headerOf(page, "Name"));
+    const edge = flow ? 0 : (await rectOf(region(page))).left;
+    return Math.round(edge - name.left);
+  };
+  const back = (page: Page, flow: boolean) =>
+    flow ? scrollWindow(page, 0) : scrollRegion(page, 0);
+  const VIEWS = [
+    [1280, 100],
+    [375, 36],
+  ] as const;
+  for (const flow of [false, true])
+    for (const [width, length] of VIEWS)
+      test(`${length} characters without a break at ${width} px, ${flow ? "the document" : "the region"} scrolling: let go, and stuck again once the value has gone`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await start(
+          page,
+          `?cols=30&stickyCols=name${flow ? "&stickyHeader" : ""}`,
+        );
+        await expect.poll(() => moved(page, flow)).toBeLessThanOrEqual(1);
+        await back(page, flow);
+        const before = (await rectOf(headerOf(page, "Code"))).width;
+        await set(page, { firstName: "W".repeat(length) });
+        await expect.poll(() => moved(page, flow)).toBeGreaterThanOrEqual(399);
+        // Each other column can be read: Code's cell is on top somewhere along the way
+        await headerOf(page, "Code").scrollIntoViewIfNeeded();
+        await expect
+          .poll(async () => (await rectOf(headerOf(page, "Code"))).width)
+          .toBeCloseTo(before, 0);
+        await back(page, flow);
+        await set(page, { firstName: "Row 001" });
+        await expect.poll(() => moved(page, flow)).toBeLessThanOrEqual(1);
+      });
+
+  test("a phone with the box, the details button and a name of ordinary width still sticks them", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await start(page, "?cols=30&stickyCols=name&select&detail");
+    await set(page, { firstName: "Row 001 of the list" });
+    await expect.poll(() => moved(page, false)).toBeLessThan(0);
+    await expect.poll(() => moved(page, false)).toBeGreaterThan(-150);
+  });
+
+  test("at the limit it does not flicker, and a resize across it lets go and sticks again", async ({
+    page,
+  }) => {
+    await page.setViewportSize(VIEW);
+    await start(page, "?cols=30&stickyCols=name&widths");
+    const inner = await region(page).evaluate((element) => element.clientWidth);
+    const limit = Math.floor(inner * 0.7);
+    await set(page, {
+      columnState: { hidden: [], widths: { name: limit } },
+    });
+    await expect.poll(() => moved(page, false)).toBeLessThanOrEqual(1);
+    await page.setViewportSize({ width: VIEW.width - 20, height: 800 });
+    await expect.poll(() => moved(page, false)).toBeGreaterThanOrEqual(399);
+    // The same answer frame after frame
+    const places = await headerOf(page, "Name").evaluate(async (cell) => {
+      const seen = new Set<number>();
+      for (let frame = 0; frame < 20; frame++) {
+        await new Promise(requestAnimationFrame);
+        seen.add(Math.round(cell.getBoundingClientRect().left));
+      }
+      return seen.size;
+    });
+    expect(places).toBe(1);
+    await page.setViewportSize(VIEW);
+    await expect.poll(() => moved(page, false)).toBeLessThanOrEqual(1);
+  });
+
+  test("a control that receives focus is brought into view with nothing stuck, right to left as well", async ({
+    page,
+    browserName,
+  }) => {
+    await start(page, "?cols=30&stickyCols=name&rtl");
+    await set(page, { firstName: "W".repeat(100) });
+    const link = page.getByRole("link", { name: "Go Row 002" });
+    const button = page.getByRole("button", { name: "Name", exact: true });
+    await button.focus();
+    await page.keyboard.press(tabKey(browserName));
+    await expect(
+      page.getByRole("link", { name: /^Go / }).first(),
+    ).toBeFocused();
+    await page.keyboard.press(tabKey(browserName));
+    await expect(link).toBeFocused();
+    await settled(page);
+    const box = await rectOf(link);
+    const room = await rectOf(region(page));
+    expect(box.left).toBeGreaterThanOrEqual(room.left - 1);
+    expect(box.right).toBeLessThanOrEqual(room.right + 1);
+  });
 });

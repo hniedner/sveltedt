@@ -5,6 +5,7 @@
 The pager. Its props are {@link PaginationProps}.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { faultLine } from "./faults.js";
   import { handOver } from "./hand-over.svelte.js";
   import { defaultPagerMessages, mergeMessages } from "./messages.js";
@@ -44,13 +45,17 @@ The pager. Its props are {@link PaginationProps}.
     // Stryker disable next-line BlockStatement: held in the browser, see above
     () => {
       // Stryker disable next-line LogicalOperator,BooleanLiteral: held in the browser, see above
-      held = !!pagerNav && holdsFocus(pagerNav);
+      held ||= !!pagerNav && holdsFocus(pagerNav);
     },
   );
-  // Stryker disable next-line BlockStatement: held in the browser, see above
+  // It reads the drawn numbers alone: run by another change, such as the page's, it would come before the numbers are
+  // drawn under experimental.async
   $effect(() => {
     void shownItems.drawn;
-    // Used once: a later run (a change of the words) must not take back focus the user has moved on
+    untrack(giveBack);
+  });
+  // Stryker disable next-line BlockStatement: held in the browser, see above
+  function giveBack(): void {
     const was = held;
     // Stryker disable next-line BooleanLiteral: held in the browser, see above
     held = false;
@@ -63,7 +68,7 @@ The pager. Its props are {@link PaginationProps}.
       // Stryker disable next-line ArrowFunction,ConditionalExpression,EqualityOperator,StringLiteral: held in the browser
       .find((button) => button.getAttribute("aria-label") === label)
       ?.focus({ preventScroll: true });
-  });
+  }
 
   // A pressed button takes focus, without scrolling, also where a click does not give it (A11Y-19, A11Y-17), before the
   // callback so an application that moves focus itself keeps its choice. A step that cannot move stays a focusable

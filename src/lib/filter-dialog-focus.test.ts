@@ -127,6 +127,34 @@ describe("FILT-12, the first field takes focus in the simulated DOM", () => {
     expect(focus).toHaveBeenCalledOnce();
   });
 
+  it("a toggle to open that comes after an answer took the dialog away does nothing", async () => {
+    const table = mount();
+    await beforeToggle(table, 0, "open");
+    const dialog = dialogOf(table, 0);
+    const errors: unknown[] = [];
+    const caught = (event: ErrorEvent) => {
+      event.preventDefault();
+      errors.push(event.error);
+    };
+    window.addEventListener("error", caught);
+    onTestFinished(() => {
+      window.removeEventListener("error", caught);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // Two rows with one id: the alert in place of the table
+    await table.rerender({
+      rows: [
+        { id: "r1", name: "Alpha" },
+        { id: "r1", name: "Beta" },
+      ],
+    });
+    expect(within(table.container).getByRole("alert")).toBeTruthy();
+    dialog.dispatchEvent(
+      Object.assign(new Event("toggle"), { newState: "open" }),
+    );
+    expect(errors).toEqual([]);
+  });
+
   it("a toggle to closed focuses nothing", async () => {
     const table = mount();
     await beforeToggle(table, 0, "open");

@@ -127,6 +127,17 @@ describe("onpointrow, the pointer", () => {
     },
   );
 
+  // A browser runs what waits between the event of the row left and that of the row entered
+  it("reports no null between two rows, also where the two events come apart", async () => {
+    const { calls } = mount();
+    await move(outside, cell("Beta"));
+    send("pointerout", cell("Beta"), { relatedTarget: cell("alpha") });
+    await tick();
+    send("pointerover", cell("alpha"), { relatedTarget: cell("Beta") });
+    await tick();
+    expect(calls()).toEqual([["r1"], ["r2"]]);
+  });
+
   it("a touch changes nothing, also while the mouse is on a row", async () => {
     const { calls } = mount();
     await move(outside, cell("alpha"), "touch");
@@ -313,6 +324,7 @@ describe("onpointrow, the pointer on one row and focus in another", () => {
     await move(outside, cell("Beta"), "pen");
     await focus(detailsButton("alpha"));
     send("pointermove", cell("Beta"), { pointerType: "pen" });
+    await tick();
     expect(calls()).toEqual([["r1"], ["r2"], ["r1"]]);
   });
 

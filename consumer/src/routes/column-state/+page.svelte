@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type {
     DataTableColumn,
@@ -44,7 +45,8 @@
 
   // The state the server loaded, then each change the user makes: shown at once, then saved
   let columnState = $state.raw<DataTableColumnState>(data.columnState);
-  const save = saver();
+  const { save, stop } = saver();
+  onDestroy(stop);
   function oncolumnstate(next: DataTableColumnState): void {
     columnState = next;
     save(next);

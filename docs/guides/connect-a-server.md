@@ -81,6 +81,14 @@ The route, `src/routes/connection/orders/+server.ts`, stands in for your backend
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import { orders } from "../../../lib/orders.ts";
+import { plainRows } from "../../../lib/plain-rows.ts";
+
+const byName = new Intl.Collator("en");
+// Each row with the fields the table shows, as text: a stored value of another kind must not fail every request
+const rows = plainRows(orders, ["id", "name"]).map((row) => ({
+  id: row?.id,
+  name: `${(row?.name ?? "") as string}`,
+}));
 
 // A whole number written in one to nine digits, as a number; undefined for anything else
 function whole(text: string | null): number | undefined {
@@ -95,24 +103,33 @@ export const GET: RequestHandler = ({ url }) => {
   // Refuse what the page never sends, a page of more than 100 rows included
   if (draw === undefined || start === undefined || !length || length > 100)
     error(400, "Invalid paging.");
-  const search = (query.get("search[value]") ?? "").toLowerCase();
-  const name = (query.get("columns[1][search][value]") ?? "").toLowerCase();
-  const matching = orders.filter((order) => {
-    const text = order.name.toLowerCase();
-    return text.includes(search) && text.includes(name);
+  const search = query.get("search[value]") ?? "";
+  const name = query.get("columns[1][search][value]") ?? "";
+  // The table's own fields send at most 255 characters
+  if ([...search].length > 255 || [...name].length > 255)
+    error(400, "Invalid search.");
+  const matching = rows.filter(({ name: shown }) => {
+    const text = shown.toLowerCase();
+    return (
+      text.includes(search.toLowerCase()) && text.includes(name.toLowerCase())
+    );
   });
   if (query.get("order[0][column]") === "1") {
     const sign = query.get("order[0][dir]") === "desc" ? -1 : 1;
-    matching.sort((a, b) => sign * a.name.localeCompare(b.name, "en"));
+    matching.sort((a, b) => sign * byName.compare(a.name, b.name));
   }
   return json({
     draw,
-    recordsTotal: orders.length,
+    recordsTotal: rows.length,
     recordsFiltered: matching.length,
     data: matching.slice(start, start + length),
   });
 };
 ```
+
+An address has a limit, 16 KB with its headers in Node: it is reached at about 70 columns, or with some hundred
+selected values. A table that can come near it sends the request in the body of a POST: `body: request` in place of
+`?${request}`, if your server reads it there.
 
 The search goes out as `search[value]`, the Order column's filter as `columns[1][search][value]`, each as the text
 the user applied; the page as `start` and `length`. The answer holds `draw` as sent, `recordsTotal` (all rows),
@@ -122,7 +139,18 @@ Everything in the request comes from the browser, and anyone can send it by hand
 pass the search texts as bound parameters, never as part of the query's text; take a sort column by its index from a
 list of columns your server holds, never by the name the request sends; never run a pattern the request sends (a
 categorical filter sends one with `regex=true`) without a limit on its cost; cap the page size, as this route does at
-100; and check access as on every other route of your app.
+100, and the length of each text (the table's own fields send at most 255 characters); and check access as on every
+other route of your app.
+
+Where users may see different rows, limit the rows to the user's first and answer the request over those alone. A
+filter of the request is no access control: it holds what the user asks for. Both counts are then of the user's rows,
+`recordsTotal` too, or it tells how many others there are; no sort, no filter and no search reads a column that the
+answer leaves out, as the counts would tell its values; and the answer has the header `Cache-Control: private,
+no-store`, so that no cache keeps it for another user. [Answer the table from your own
+server](own-server.md#when-users-may-see-different-rows) shows such a route.
+
+The example's rows are its own. Where users write yours, cap the length of the texts you store, or sort them in your
+database: JavaScript's collators and `normalize` can take seconds for one text of many thousand accents.
 
 Two things a backend must do with that pattern. A server that ignores `regex` and matches by substring, as DataTables'
 `ssp.class.php` does, finds no row for a categorical filter, because the pattern is not a substring of any value:
@@ -153,8 +181,11 @@ unless the entry says `false`), `columns[i][search][value]` and `columns[i][sear
 `i`, the lead first, `order[i][column]`, `order[i][dir]` and `order[i][name]`. Each key appears once.
 
 - `draw` is 1 in the first request and one more in each later one.
-- `start` is the query's offset and `length` its limit. An answer without rows whose `recordsFiltered` is above 0 and no
-  more than `start` means a page past the last one: the helper then asks once for the last page.
+- `start` is the query's offset and `length` its limit. Answer with the rows from `start` on, `length` of them or as
+  many as are left: the table draws the rows it gets, and its counts and pages follow what it asked for. A server that
+  caps the length below a size your page offers leaves out rows without a word, so refuse such a length, as the [route
+  on your own server](own-server.md) does, and offer no such size. An answer without rows whose `recordsFiltered` is
+  above 0 and no more than `start` means a page past the last one: the helper then asks once for the last page.
 - `order[i][column]` is the index of the map entry that serves the sorted column (the first entry whose `id` is the
   column's id), `order[i][dir]` is `asc` or `desc`, and `order[i][name]` is that entry's `name`. No sort sends no
   `order` key.
@@ -257,9 +288,10 @@ recorded.
 
 ### The choices of a filter from the answers
 
-[datatables-backend](https://github.com/hniedner/datatables-backend) answers each request with the values a column has,
-for each column declared with `options=True`. The helper reads only the fields of DataTables' own answer, so `send` takes
-the list out before it returns the answer. This page of the consumer project does, `src/routes/answer-options/+page.svelte`:
+[datatables-backend](https://github.com/hniedner/datatables-backend) answers each request with the values a column
+has, for each column declared with `options=True`. The helper reads only the fields of DataTables' own answer, so
+`send` takes the list out before it returns the answer. This page of the consumer project does,
+`src/routes/answer-options/+page.svelte`:
 
 <!-- quick start: consumer/src/routes/answer-options/+page.svelte -->
 
@@ -336,10 +368,9 @@ the list out before it returns the answer. This page of the consumer project doe
 ```ts
 // A column's choices from an answer of datatables-backend: its `columnControl` list, which holds an entry for each
 // column declared with `options=True`, by the name the request gives the column. The value is the choice's label too, as
-// the answer's own label is escaped for HTML and the table shows text. The entry for rows without a value is left out:
-// give the column's filter `emptyOption: true` for it. The table takes no two choices whose labels differ in white space
-// around them alone, so the second of two such values gets quotation marks. `undefined` when the answer has no list for the column, as one
-// over the backend's `max_options`
+// the answer's own label is escaped for HTML and the table shows text. Each value is given once, as text: 1 and "1" are
+// one choice. The entry for rows without a value is left out: give the column's filter `emptyOption: true` for it.
+// `undefined` when the answer has no list for the column, as one over the backend's `max_options`
 import type { DataTableFilterOption } from "@coding_doc/sveltedt";
 
 export function answerOptions(
@@ -350,22 +381,22 @@ export function answerOptions(
     ?.columnControl;
   const list = lists?.[name];
   if (!Array.isArray(list)) return undefined;
-  const labels = new Set<string>();
-  return (list as { value: string | number }[])
-    .map((entry) => String(entry.value))
-    .filter((value) => value.trim() !== "")
-    .map((value) => {
-      const label = labels.has(value.trim()) ? JSON.stringify(value) : value;
-      labels.add(value.trim());
-      return { value, label };
-    });
+  const values = (list as ({ value?: unknown } | null)[])
+    .map((entry) => entry?.value)
+    .filter((value) => ["string", "number", "boolean"].includes(typeof value))
+    .map(String);
+  return [...new Set(values)]
+    .filter((value) => value !== "")
+    .map((value) => ({ value, label: value }));
 }
 ```
 
-Before the first answer the column has no filter button, unless the query selects a value. A selected value that a later
-answer no longer lists stays selected and is offered as a choice of its own, so the user sees why no row shows and can
-remove it. Where the first page comes from the server ([below](#the-first-page-from-the-server)), have the load return
-the choices beside the answer, as it keeps only the fields the helper reads, and start `categories` with them.
+Before the first answer the column has no filter button, unless the query selects a value. A selected value that a
+later answer no longer lists stays selected and is offered as a choice of its own, so the user sees why no row shows
+and can remove it. The choices tell what the column holds: where users may see different rows, take them from the
+user's own rows only. Send ids and other large numbers as text, as JSON reads two whole numbers above 2^53 as one.
+Where the first page comes from the server ([below](#the-first-page-from-the-server)), have the load return the
+choices beside the answer, as it keeps only the fields the helper reads, and start `categories` with them.
 
 ## The first page from the server
 
@@ -389,6 +420,8 @@ export const map: ConnectionColumn[] = [
   { data: "name", name: "name", id: "name" },
 ];
 export const query: ConnectionQuery = { limit: 5 };
+// The fields of a row that go into the page
+export const fields = ["id", "name"];
 ```
 
 The server load, `src/routes/first-page/+page.server.ts`, builds the request the helper would send for that query
@@ -404,12 +437,13 @@ fields the helper reads:
 import type { PageServerLoad } from "./$types";
 import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
 import { firstAnswer } from "../../lib/first-answer.ts";
-import { map, query } from "../../lib/first-page.ts";
+import { fields, map, query } from "../../lib/first-page.ts";
 
 export const load: PageServerLoad = async ({ fetch }) => ({
   answer: await firstAnswer(
     fetch,
     createConnectionRequest({ columns: map }, query),
+    fields,
   ),
 });
 ```
@@ -423,9 +457,13 @@ export const load: PageServerLoad = async ({ fetch }) => ({
 // reads. When the route fails, one line goes to the server's log and the load gets no answer, so the page asks for its
 // first page in the browser and the table shows its own failed state, with "Try again", if that fails too. The line
 // names the kind of failure, never the answer's body: a backend's error text can carry its internals.
+// `fields` are the fields of a row that the page shows.
+import { plainRows } from "./plain-rows.ts";
+
 export async function firstAnswer(
   fetch: typeof globalThis.fetch,
   request: URLSearchParams,
+  fields: readonly string[],
 ) {
   const fail = (why: string): undefined => {
     console.error(`The first page was not loaded: ${why}.`);
@@ -475,8 +513,14 @@ export async function firstAnswer(
     !isCount(recordsFiltered)
   )
     return fail("the orders route's answer is not a page of rows");
-  // What a load returns is written into the page's HTML: only the fields the helper reads, never the backend's text
-  return { data, recordsTotal, recordsFiltered, error: false };
+  // What a load returns is written into the page's HTML: only the fields the helper reads, never the backend's text, and
+  // of the rows only the fields the page shows
+  return {
+    data: plainRows(data, fields),
+    recordsTotal,
+    recordsFiltered,
+    error: false,
+  };
 }
 
 // A count as the helper reads one: a whole number, 0 or more, or its digits as text
@@ -495,26 +539,74 @@ to the page, which starts failed with "Try again", and the log gets one line say
 error answer's text, or a fetch error's message, which can repeat the whole address, a token included.
 
 `createConnectionRequest` takes the column map and `form` (the helper's whole options object will do) and returns the
-request in that form, as `draw=1`; it throws, with the message `onerror` would get, when a field of the query breaks its
-type or the query sorts or filters by a column id that no map entry serves, which SvelteKit answers as an error 500
-unless your load catches it. That error is named `QueryRefusal`. When the query comes from the page's address, anyone
-with a link can cause that throw: wrap only the `createConnectionRequest` call, catch an error that `isQueryRefusal`
-(from `@coding_doc/sveltedt/connection`) recognises and load the page without a first page, and the helper reports the
-same refusal in the browser; rethrow anything else, a fault of your own server, so that it is logged. When the query is
-your server's own, a refusal is your mistake too (a map that lacks a column of its default sort): write the refusal's
-message, which names only the field or the column id, to the log in one line. A route that answers a client's query
-itself answers a refusal with HTTP 400 instead. The request is as untrusted as one from the browser: your backend checks
-it as the section above says. When your server reads its own data store instead of a DataTables backend, give the page
-the same three fields, `data`, `recordsTotal` and `recordsFiltered`.
+request in that form, as `draw=1`; it throws, with the message `onerror` would get, when a field of the query breaks
+its type or the query sorts or filters by a column id that no map entry serves, which SvelteKit answers as an error
+500 unless your load catches it. That error is named `QueryRefusal`. When the query comes from the page's address,
+anyone with a link can cause that throw: wrap only the `createConnectionRequest` call, catch an error that
+`isQueryRefusal` (from `@coding_doc/sveltedt/connection`) recognises and load the page without a first page, and the
+helper reports the same refusal in the browser; rethrow anything else, a fault of your own server, so that it is
+logged. When the query is your server's own, a refusal is your mistake too (a map that lacks a column of its default
+sort): write the refusal's message, which names only the field or the column id, to the log in one line. A route that
+answers a client's query itself answers a refusal with HTTP 400 instead. The request is as untrusted as one from the
+browser: your backend checks it as the section above says. When your server reads its own data store instead of a
+DataTables backend, give the page the same three fields, `data`, `recordsTotal` and `recordsFiltered`, the rows
+through `plainRows` as `firstAnswer` does.
 
 Everything a load returns is written into the page's HTML, where anyone can read it: return only those fields, whether
-the answer reports an `error` and its `errorCode` (a code your backend defines, never its error text), and rows holding only what the page may show.
+the answer reports an `error` and its `errorCode` (a code your backend defines, never its error text), and rows
+holding only what the page may show, each field a plain value: SvelteKit refuses to write an object with a key
+`__proto__`, or one nested some thousand deep, and one stored value would then take the page from every reader.
+`src/lib/plain-rows.ts` sees to both:
+
+<!-- quick start: consumer/src/lib/plain-rows.ts -->
+
+```ts
+// The rows a load may return: each with only the fields the page shows, and each field a text, a number, a boolean or
+// null. SvelteKit writes what a load returns into the page, and refuses an object that has a key `__proto__` or is
+// nested some thousand deep: one stored value would then take the page from every reader. A list or an object becomes
+// its text, which is what a cell shows of it
+export function plainRows(
+  rows: readonly unknown[],
+  fields: readonly string[],
+): (Record<string, unknown> | null)[] {
+  return rows.map((row) =>
+    typeof row === "object" && row !== null
+      ? Object.fromEntries(
+          fields.map((field) => [
+            field,
+            plain((row as Record<string, unknown>)[field]),
+          ]),
+        )
+      : null,
+  );
+}
+
+function plain(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return value;
+  try {
+    // A date as a database driver gives one: the form a column of `type: "date"` reads, the same in every time zone
+    if (value instanceof Date) return value.toISOString();
+    return `${value as unknown as string}`;
+  } catch {
+    // Such as {"toString": 1}, a list nested too deep to be written out, or an invalid date
+    return "";
+  }
+}
+```
+
+Where users may see different rows, the page is one user's too: call
+`setHeaders({ "cache-control": "private, no-store" })` in the load, so that no cache keeps it for another.
 
 The page is the connection page above, with the map and query imported and one more option, `answer: data.answer`.
 The helper shows that answer from the start, in the server's HTML too, and sends nothing on mount; its first request,
 on a page, sort, filter or search change, sends `draw=2`, as DataTables does after `deferLoading`. An `answer` the
 helper cannot read, such as one with `error` set, is a failure like any other: the table starts in its failed state
 with "Try again", and `onerror` is called once, in the browser.
+
+The helper reads `answer` once, as it is created: a load that runs again gives a new `data.answer`, which changes
+nothing in a table that is there already. If the user can change while the page stays, as with a sign-in form on it,
+the table would keep the rows of the user before: [load the page
+afresh](own-server.md#when-the-user-changes-on-an-open-page).
 
 ## Reading and writing the query
 
@@ -534,7 +626,10 @@ sort ids of the table's sortable columns, each once, with their allowed directio
 each column's filter has; a limit from your page sizes. Never pass parsed JSON through. The helper refuses a query
 whose fields break its type, written or given as its `query` option, and `createConnectionRequest` throws for one; a
 query of the right type that the table cannot show still makes it show its invalid-input alert, and your backend
-checks every request in any case, as the section above says.
+checks every request in any case, as the section above says. A saved sort can name a column that your page no longer
+has, or that this user may not see: it gives the default order then, as `parse` in
+[Keeping the query in the address](#keeping-the-query-in-the-address) does. The server refuses a sort by a column the
+user may not see, too, as the order alone tells its values.
 
 A write in the component's script, before mount, only sets the query: the mount sends it. With `answer` given, a
 different query written there drops that first page, because it no longer answers the query; the table starts loading
@@ -561,7 +656,9 @@ From 2.4.0 `SQLTable` on SQLite with sqlite-vec takes `query_vector=` too, and `
 rows the ranking by words puts first, so a search by words can be ranked as well. The recipe below holds for each.
 Nothing changes on the wire, and the helper sends no order until the user sorts, so the table shows the best match first
 with nothing set. A search option lets the user match by meaning or by words, shown only where the server has search
-by meaning:
+by meaning. This page of the consumer project, `src/routes/ranked/+page.svelte`, does so:
+
+<!-- quick start: consumer/src/routes/ranked/+page.svelte -->
 
 ```svelte
 <script lang="ts">
@@ -575,12 +672,12 @@ by meaning:
     createConnection,
     type ConnectionHeldQuery,
   } from "@coding_doc/sveltedt/connection";
-  import type { Passage } from "../../lib/passages.ts";
+  import { scoreText, type Passage } from "../../lib/passages.ts";
 
   // What the page's load reports of your server: whether it has search by meaning, read once, at creation, as the
   // helper reads its options
-  const props: { semantic: boolean } = $props();
-  const semantic = untrack(() => props.semantic);
+  const { data }: { data: { semantic: boolean } } = $props();
+  const semantic = untrack(() => data.semantic);
 
   const match: DataTableSearchOption = {
     id: "mode",
@@ -599,7 +696,7 @@ by meaning:
       value: ({ row }) => row.title,
       sortable: ["asc"],
     },
-    { id: "score", label: "Score", value: ({ row }) => row.score.toFixed(2) },
+    { id: "score", label: "Score", value: ({ row }) => scoreText(row) },
   ];
 
   // Your server's parameter for the mode, added from the query the request was built from; kept in a module of its
@@ -619,7 +716,7 @@ by meaning:
     query: ConnectionHeldQuery;
   }): Promise<unknown> {
     addMode(request, query);
-    const answer = await fetch(`/passages?${request}`, { signal });
+    const answer = await fetch(`/ranked/passages?${request}`, { signal });
     if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
     return answer.json();
   }
@@ -700,7 +797,30 @@ by meaning:
   no mode, or a mode it does not know (from an old link or bookmark), as the first choice, "Meaning" here, and loads
   the first page under it.
 - **A score column.** The rows are passed on as the server gives them, so a field your server adds, such as a
-  similarity score or a matched passage, is a column like any other.
+  similarity score or a matched passage, is a column like any other. Not every row need have it: a match by words can
+  come without a score, and some databases send a decimal number as text. `src/lib/passages.ts` takes both:
+
+<!-- quick start: consumer/src/lib/passages.ts -->
+
+```ts
+// A row of the ranked search: a passage with its score, as the server gives it. A match by words can come without a
+// score, and some databases send a decimal number as text
+export interface Passage {
+  id: string;
+  title: string;
+  score?: number | string | null;
+}
+
+// The score with two decimals, or nothing for a value that is no number. A `value` that throws would leave the rows of
+// the search before on screen
+export function scoreText({ score }: Passage): string {
+  const number =
+    typeof score === "string" && score.trim() !== "" ? Number(score) : score;
+  return typeof number === "number" && Number.isFinite(number)
+    ? number.toFixed(2)
+    : "";
+}
+```
 
 The test site's ranked page (`/ranked.html`) answers its search by meaning from datatables-backend 1.6.0's recorded
 answers to a ranked list of row keys, and its search by words from a stand-in over the rows those answers hold. Its
@@ -723,7 +843,7 @@ browser test, in Chromium, Firefox and WebKit, proves the points above but the s
 The page's server reads the mode from the request and answers a search by meaning only when the rest of it equals a
 recorded one, so each of these also proves the request sent. The select's return to the applied mode when an
 application ignores a choice, and its absence from a column's filter dialog, are proved by the unit tests, in jsdom;
-the score column is read, not run.
+`scoreText` has a test of its own.
 
 ## Keeping the query in the address
 
@@ -757,10 +877,15 @@ type Params = Pick<URLSearchParams, "get">;
 // The longest text the table's filter and search fields accept, in code points (its `maxLength` default)
 const MAX = 255;
 
-// The text at `key`, or "" when it is absent or longer than the table accepts
+// The text at `key`, or "" when it is absent or one the table's fields never give: longer than they accept, with white
+// space around it, or with a control character in it
 function text(params: Params, key: string): string {
   const value = params.get(key) ?? "";
-  return [...value].length > MAX ? "" : value;
+  return [...value].length > MAX ||
+    value !== value.trim() ||
+    /\p{Cc}/u.test(value)
+    ? ""
+    : value;
 }
 
 export function parse(params: Params): ConnectionQuery {
@@ -793,9 +918,9 @@ export function format(query: ConnectionQuery): string {
 
 `format` must write every field the table can change: a field it drops is lost on the next page press, because the
 page writes the address's query back to the helper. `parse` reads the address as untrusted text and builds the query
-field by field, as the section above asks, so the query it gives is one the helper accepts. Use the same `parse`, with the
-same input, in the server load and in the page: the helper takes the load's answer as the answer to the query the page
-gives it, and cannot tell when the two differ.
+field by field, as the section above asks, so the query it gives is one the helper accepts. Use the same `parse`, with
+the same input, in the server load and in the page: the helper takes the load's answer as the answer to the query the
+page gives it, and cannot tell when the two differ.
 
 The server load, `src/routes/url-query/+page.server.ts`, is the first-page load with one change: it takes `url` and
 `untrack` from the load's event and builds the request for `untrack(() => parse(url.searchParams))` instead of a fixed
@@ -850,29 +975,40 @@ helper already asks for that page itself. The page:
     onerror: (error) => console.error(error),
   });
 
-  // The address to the helper: on Back and Forward, the query of the address reached. After the page's own
-  // navigation the query is the helper's own, and an equal query does nothing.
+  // The query of the address as this page last read or wrote it
+  let known = untrack(() => format(parse(page.url.searchParams)));
+
+  // The address to the helper: on Back and Forward, the query of the address reached. An address the page wrote itself
+  // is known: it can arrive after the reader's next press, which it must not undo.
   $effect(() => {
     const query = parse(page.url.searchParams);
+    const text = format(query);
+    if (text === known) return;
+    known = text;
     untrack(() => (connection.query = query));
   });
 
   // The helper to the address, once the page asked for is there: compared as `format` writes them, so an address
-  // written otherwise (`+` or `%20`, other keys) is not rewritten while it holds the same query. A search replaces the
-  // history entry rather than add one per word, and so does a page that takes the place of one past the last, which
-  // Back would only leave again; `reset: false` keeps focus and scroll where they are.
+  // written otherwise (`+` or `%20`, other keys) is not rewritten while it holds the same query; and compared with the
+  // address written last, which may still be on its way. A search replaces the history entry rather than add one per
+  // word, and so does a page that takes the place of one past the last, which Back would only leave again, and a return
+  // to the address still shown; `reset: false` keeps focus and scroll where they are.
   $effect(() => {
     const { query, table } = connection;
     if (table.busy || table.status === "loading") return;
     untrack(() => {
       const shown = parse(page.url.searchParams);
       const next = format(query);
-      if (next === format(shown)) return;
+      if (next === known) return;
+      known = next;
       void goto(next === "" ? page.url.pathname : `?${next}`, {
         reset: false,
         replace:
+          next === format(shown) ||
           query.search !== shown.search ||
-          (shown.offset ?? 0) >= (connection.pager?.total ?? Infinity),
+          // Only the page differs, and the one shown is past the end
+          (next === format({ ...shown, offset: query.offset }) &&
+            (shown.offset ?? 0) >= (connection.pager?.total ?? Infinity)),
       });
     });
   });
@@ -890,15 +1026,27 @@ helper already asks for that page itself. The page:
 {/if}
 ```
 
-Two effects keep the two in step. The first writes the address's query to the helper, which on Back and Forward asks for
-that page; after the page's own navigation the query is the helper's own, and an equal query does nothing. The second
-writes the helper's query to the address with `goto`. It compares the two as `format` writes them, not as text: an
-address that writes a space as `%20`, or carries a key of its own, is not rewritten while it holds the same query; the
-page's next change of the query writes the address as `format` does, without those keys. `reset: false` keeps focus on
-the control the reader pressed and the page where it was scrolled. It waits until
-the page asked for is there, since the helper can still change the query then: a page past the last one becomes the last
-one. A changed search replaces the history entry, so Back does not step through each word typed, and so does the last
-page in place of one past it; any other change adds one.
+Two effects keep the two in step. The first writes the address's query to the helper, which on Back and Forward asks
+for that page; an address the page wrote itself it leaves alone, as that can arrive after the reader's next press,
+where a layout loads something for each address. The second writes the helper's query to the address with `goto`, also
+while an earlier address is on its way. It compares the two as `format` writes them, not as text: an address that
+writes a space as `%20`, or carries a key of its own, is not rewritten while it holds the same query; the page's next
+change of the query writes the address as `format` does, without those keys. The address also outlives a change of
+user, with the search in it: on sign-in and sign-out [load the page's bare
+address](own-server.md#when-the-user-changes-on-an-open-page). `reset: false` keeps focus on the control the reader
+pressed and the page where it was scrolled. `reset` and `replace` are SvelteKit 3's names; in SvelteKit 2 write
+`keepFocus: true, noScroll: true` and `replaceState`. It waits until the page asked for is there, since the helper can
+still change the query then: a page past the last one becomes the last one. A changed search replaces the history
+entry, so Back does not step through each word typed, and so does the last page in place of one past it; any other
+change adds one.
+
+Limits, where a navigation takes a while, as with a layout that loads something for each address, or is cancelled:
+
+- A press made while Back is on its way can be lost, and so can Back while a page asked for by a press is loading. The
+  address and the table agree in the end.
+- A page turned while a search's address is still on its way takes that address's place in the history.
+- When a guard of yours (`beforeNavigate`) cancels the navigation, the table shows the page asked for and the address the
+  one before, until the next change.
 
 ## Keeping the column state on your server
 
@@ -919,7 +1067,7 @@ One module reads a stored state and posts the changes:
 // The column state the column-state page keeps on its server: `read` builds it from a stored value, and `saver` posts
 // each change the user makes. A stored value outlives your releases and the table shows its invalid-input alert for a
 // state of the wrong shape, so `read` takes each field only where it has its type; ids that name no column are kept,
-// as the table ignores them.
+// as the table ignores them, but for `__proto__`, which SvelteKit refuses to write into a page.
 import type { DataTableColumnState } from "@coding_doc/sveltedt";
 
 // At most as many ids as a table of yours has columns
@@ -946,8 +1094,8 @@ export function read(stored: unknown): DataTableColumnState {
       !Array.isArray(widths) &&
       Object.keys(widths).length <= MAX
         ? Object.fromEntries(
-            Object.entries(widths).filter(([, width]) =>
-              Number.isFinite(width),
+            Object.entries(widths).filter(
+              ([id, width]) => id !== "__proto__" && Number.isFinite(width),
             ),
           )
         : {},
@@ -957,9 +1105,14 @@ export function read(stored: unknown): DataTableColumnState {
 // Posts each state it is given, one request at a time: a state given while one is on its way waits, and a later one
 // replaces it, so a held key or a quick series of changes sends the first and the last. `keepalive` lets the post on
 // its way finish when the user leaves the page; a state still waiting is lost. A failed post is logged; the page keeps
-// showing the state.
-export function saver(): (state: DataTableColumnState) => void {
+// showing the state. `stop` drops the state that waits and saves none after it, for when the page's user changes: call it
+// before the sign-in or the sign-out is sent, or the state would be saved for the next.
+export function saver(): {
+  save: (state: DataTableColumnState) => void;
+  stop: () => void;
+} {
   let sending = false;
+  let stopped = false;
   let waiting: DataTableColumnState | undefined;
   async function post(state: DataTableColumnState): Promise<void> {
     sending = true;
@@ -980,18 +1133,26 @@ export function saver(): (state: DataTableColumnState) => void {
     waiting = undefined;
     if (next) void post(next);
   }
-  return (state) => {
-    if (sending) waiting = state;
-    else void post(state);
+  return {
+    save: (state) => {
+      if (stopped) return;
+      if (sending) waiting = state;
+      else void post(state);
+    },
+    stop: () => {
+      stopped = true;
+      waiting = undefined;
+    },
   };
 }
 ```
 
-The server load reads the visitor's saved state with the first page, so the server's HTML already shows the saved order
-and hidden columns. It passes the state through `read` even though the route stores only what `read` gave: a state your
-database holds from an earlier release, or that other code wrote, may no longer have the shape the table takes, and the
-table would show its invalid-input alert in place of the rows. The widths are set in the browser, as a strict
-content-security policy refuses them in the markup, so they apply once the page hydrates:
+The server load reads the visitor's saved state with the first page, so the server's HTML already shows the saved
+order and hidden columns. It passes the state through `read` even though the route stores only what `read` gave: a
+state your database holds from an earlier release, or that other code wrote, may no longer have the shape the table
+takes, and the table would show its invalid-input alert in place of the rows. The widths are set in the browser, as a
+strict content-security policy refuses them in the markup, so they apply once the page hydrates. The HTML is one
+visitor's, so the load tells caches not to keep it:
 
 <!-- quick start: consumer/src/routes/column-state/+page.server.ts -->
 
@@ -1002,10 +1163,12 @@ import type { PageServerLoad } from "./$types";
 import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
 import { read } from "../../lib/column-state.ts";
 import { firstAnswer } from "../../lib/first-answer.ts";
-import { map, query } from "../../lib/first-page.ts";
+import { fields, map, query } from "../../lib/first-page.ts";
 import { newVisitor, states, VISITOR } from "../../lib/server/column-states.ts";
 
-export const load: PageServerLoad = async ({ cookies, fetch }) => {
+export const load: PageServerLoad = async ({ cookies, fetch, setHeaders }) => {
+  // One visitor's page: no cache may keep it for another
+  setHeaders({ "cache-control": "private, no-store" });
   let visitor = cookies.get(VISITOR);
   if (visitor === undefined || !states.has(visitor)) {
     visitor = newVisitor();
@@ -1024,6 +1187,7 @@ export const load: PageServerLoad = async ({ cookies, fetch }) => {
     answer: await firstAnswer(
       fetch,
       createConnectionRequest({ columns: map }, query),
+      fields,
     ),
   };
 };
@@ -1060,7 +1224,7 @@ function parse(text: string): unknown {
 export const POST: RequestHandler = async ({ cookies, request }) => {
   // The media type, before any parameter (`; charset=utf-8`), in any case: it is JSON all the same, and a page of
   // another site still needs the preflight for it
-  const type = request.headers.get("content-type")?.split(";")[0].trim();
+  const type = request.headers.get("content-type")?.split(";").at(0)?.trim();
   if (type?.toLowerCase() !== "application/json")
     error(415, "Send the column state as JSON.");
   // The body's declared length, before it is read: 16,000 bytes hold the state of 100 columns whose ids
@@ -1095,4 +1259,8 @@ Compared with DataTables' `stateSave`:
   older than `stateDuration`.
 - A failed save is logged, and the page keeps showing the state until it is reloaded.
 - With the page open in two tabs, the last change saved wins.
+- If the user can change while the page stays, [load the page
+  afresh](own-server.md#when-the-user-changes-on-an-open-page): the state of the one before would else be shown to the
+  next, and saved for them at their first change. The page's `onDestroy` drops a change that still waits as the page
+  is left.
 - `keepalive` lets the save on its way finish when the user leaves the page; a change still waiting behind it is lost.

@@ -5,6 +5,14 @@
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import { orders } from "../../../lib/orders.ts";
+import { plainRows } from "../../../lib/plain-rows.ts";
+
+const byName = new Intl.Collator("en");
+// Each row with the fields the table shows, as text: a stored value of another kind must not fail every request
+const rows = plainRows(orders, ["id", "name"]).map((row) => ({
+  id: row?.id,
+  name: `${(row?.name ?? "") as string}`,
+}));
 
 // A whole number written in one to nine digits, as a number; undefined for anything else
 function whole(text: string | null): number | undefined {
@@ -19,19 +27,24 @@ export const GET: RequestHandler = ({ url }) => {
   // Refuse what the page never sends, a page of more than 100 rows included
   if (draw === undefined || start === undefined || !length || length > 100)
     error(400, "Invalid paging.");
-  const search = (query.get("search[value]") ?? "").toLowerCase();
-  const name = (query.get("columns[1][search][value]") ?? "").toLowerCase();
-  const matching = orders.filter((order) => {
-    const text = order.name.toLowerCase();
-    return text.includes(search) && text.includes(name);
+  const search = query.get("search[value]") ?? "";
+  const name = query.get("columns[1][search][value]") ?? "";
+  // The table's own fields send at most 255 characters
+  if ([...search].length > 255 || [...name].length > 255)
+    error(400, "Invalid search.");
+  const matching = rows.filter(({ name: shown }) => {
+    const text = shown.toLowerCase();
+    return (
+      text.includes(search.toLowerCase()) && text.includes(name.toLowerCase())
+    );
   });
   if (query.get("order[0][column]") === "1") {
     const sign = query.get("order[0][dir]") === "desc" ? -1 : 1;
-    matching.sort((a, b) => sign * a.name.localeCompare(b.name, "en"));
+    matching.sort((a, b) => sign * byName.compare(a.name, b.name));
   }
   return json({
     draw,
-    recordsTotal: orders.length,
+    recordsTotal: rows.length,
     recordsFiltered: matching.length,
     data: matching.slice(start, start + length),
   });

@@ -4,12 +4,14 @@
 // matched within one cell rather than over the cells joined (LOCAL-23); line breaks, U+2028 and U+2029 are spaces
 // (DEP-18); the dotless i is i (DEP-21); combining marks are removed from decomposed text too; no HTML entities are
 // decoded.
-import { escapeRegex } from "../client-text.ts";
+import { escapeRegex, fewMarks } from "../client-text.ts";
 import { refuseQuery } from "./refusals.ts";
 
 // Decomposed, without its combining marks (DataTables' _normalize, which keeps the marks of text already decomposed)
 const diacritics = (text: string): string =>
-  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  fewMarks(text)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 
 // The text as the search reads it, in a cell and in the search text alike (LOCAL-20 to LOCAL-22); İ loses its dot
 // to diacritics
@@ -87,13 +89,19 @@ function parts(text: string): string[] {
 
 // The words of a search text, split at spaces, a quoted phrase one word (LOCAL-20)
 export function parseSearch(text: string): Words {
-  const words = parts(escapeRegex(fold(text)))
+  // White space alone is no word, whichever: the table shows no filter for it
+  const words = parts(text.trim() === "" ? "" : escapeRegex(fold(text)))
     .map(wordOf)
     .filter(({ word }) => word !== "");
   const of = (exclude: boolean) =>
-    words
-      .filter((word) => word.exclude === exclude)
-      .map(({ word }) => pattern(word));
+    // A word given again asks nothing more, and each is looked for in every cell
+    [
+      ...new Set(
+        words
+          .filter((word) => word.exclude === exclude)
+          .map(({ word }) => word),
+      ),
+    ].map(pattern);
   return { include: of(false), exclude: of(true) };
 }
 

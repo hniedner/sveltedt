@@ -4,6 +4,7 @@
 import type { PageServerLoad } from "./$types";
 import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
 import { firstAnswer } from "../../lib/first-answer.ts";
+import { fields } from "../../lib/first-page.ts";
 import { map, parse } from "../../lib/url-query.ts";
 
 export const load: PageServerLoad = async ({ fetch, url, untrack }) => {
@@ -12,6 +13,7 @@ export const load: PageServerLoad = async ({ fetch, url, untrack }) => {
     answer: await firstAnswer(
       fetch,
       createConnectionRequest({ columns: map }, query),
+      fields,
     ),
   };
 };

@@ -63,8 +63,8 @@ export function handOverRows<T>(
   table: () => HTMLTableElement | null | undefined,
 ): HandedOver<T> {
   let held: HTMLElement | null = null;
+  // Rows that change again before focus is given back find it on the page body, so what held it is kept until then
   const shown = handOver(given, () => {
-    held = null;
     const element = table();
     if (!element) return;
     const root = element.getRootNode() as Document | ShadowRoot;
@@ -83,6 +83,7 @@ export function handOverRows<T>(
       // Stryker disable next-line ConditionalExpression: see above
       if ([document.body, null].includes(document.activeElement as HTMLElement))
         held?.focus();
+      held = null;
     });
   });
   return shown;

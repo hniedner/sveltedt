@@ -276,10 +276,11 @@ and a header holds only the column's `label` text. Give such a control a class o
 A column's `class` adds its classes, as given, to the column's header cell, to each of its body cells and to its footer
 cell, beside the table's own; `headerClass` adds classes to the header cell only, after `class`. A column's `align`,
 `"start"` (the default), `"center"` or `"end"`, sets the inline alignment of its header cell, body cells and footer
-cell; `"start"` and `"end"` follow the text direction.
+cell; `"start"` and `"end"` follow the text direction. With `Order` the type of your
+rows:
 
 ```ts
-const columns = [
+const columns: DataTableColumn<Order>[] = [
   { id: "name", label: "Name", value: ({ row }) => row.name },
   {
     id: "total",
@@ -318,9 +319,15 @@ calls them again when a row is a new object or reactive state they read changes,
 as a new object.
 
 ```ts
-const rowClass = ({ row }) => (row.overdue ? "overdue" : undefined);
-const cellClass = ({ row, column }) =>
-  column.id === "total" && row.total < 0 ? "negative" : undefined;
+const rowClass = ({ row }: { row: Order }) =>
+  row.overdue ? "overdue" : undefined;
+const cellClass = ({
+  row,
+  column,
+}: {
+  row: Order;
+  column: DataTableColumn<Order>;
+}) => (column.id === "total" && row.total < 0 ? "negative" : undefined);
 ```
 
 A background your row class sets reaches the row's cells, and replaces the stripe, the hover and the selected surface
@@ -339,8 +346,7 @@ Return class names your application picks, as above, not values taken from the d
 lands as classes and can name any class on the page.
 
 A hook must only read the row and state, never change them, and it runs where the table renders, on the server too.
-One that is not a function, throws or returns anything else (a number, `false`) shows the invalid-input alert and logs
-`classInvalid`.
+One that is not a function or throws shows the invalid-input alert and logs `classInvalid`. Anything else it returns is read as text, and nothing for null.
 
 ## Properties set inline
 
@@ -401,6 +407,12 @@ with resizable columns the component pins both columns to its own 40 px and your
 `sdt-box` is the label around a selection box: `.sdt-box > input` reaches the box itself. The label is the box's pointer
 target, at least 24 by 24 px, so a rule that shrinks it gives up the target size the accessibility statement claims
 (WCAG 2.5.8).
+
+**What takes the width without `widths`.** Since 1.4.1, sticky columns stick only while together, with the box and
+details columns, they take at most 70 % of the width they stick in, the region's or, with `stickyHeader`, the browser
+window's: past that they scroll with the others, so on a phone keep them few and narrow. A long text without a space
+makes any column as wide as itself, unless its `class` lets it break ([what a cell does with any
+value](guides/cells-and-filters.md#what-a-cell-does-with-any-value)).
 
 ## Filter dialog placement
 

@@ -21,10 +21,15 @@ type Params = Pick<URLSearchParams, "get">;
 // The longest text the table's filter and search fields accept, in code points (its `maxLength` default)
 const MAX = 255;
 
-// The text at `key`, or "" when it is absent or longer than the table accepts
+// The text at `key`, or "" when it is absent or one the table's fields never give: longer than they accept, with white
+// space around it, or with a control character in it
 function text(params: Params, key: string): string {
   const value = params.get(key) ?? "";
-  return [...value].length > MAX ? "" : value;
+  return [...value].length > MAX ||
+    value !== value.trim() ||
+    /\p{Cc}/u.test(value)
+    ? ""
+    : value;
 }
 
 export function parse(params: Params): ConnectionQuery {

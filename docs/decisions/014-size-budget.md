@@ -49,7 +49,7 @@ with the library-first evaluation of method section 8. Figures were measured on 
 
   | Figure, gzip 9                             | main                                      | feat/selection, bba88b92 | Budget   |
   | ------------------------------------------ | ----------------------------------------- | ------------------------ | -------- |
-  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B                 | 38,000 B |
+  | probe                                      | 30,238 B (minified 84,629, brotli 27,465) | 31,324 B                 | 38,250 B |
   | probe, `svelte` external                   | 13,376 B                                  |                          | none     |
   | stylesheet as packed                       | 7,274 B (raw 24,985, brotli 6,205)        | 7,442 B                  | none     |
   | `./connection`, difference                 | 1,738 B                                   | 1,679 B                  | 8,000 B  |
@@ -73,6 +73,9 @@ with the library-first evaluation of method section 8. Figures were measured on 
   connection helper's refusal texts (37,438 B before); 38,000 B leaves 731 B (MEASURED locally, 2026-12-21). The
   alternative, a control the application imports and passes in, would add API and a step for every adopter to save
   268 B. The figures in the table above stay as measured; only the budget column moved.
+- **The probe budget raised to 38,250 bytes for 1.4.1 (owner, 2026-12-24):** the repairs of 1.4.1 measured 37,962 B
+  locally. CI's figure is about 50 B larger, as its gzip runs on another processor: 37,596 B there against 37,546 B
+  here on the same code (MEASURED, 2026-12-24). Back under 38,000 B is work for 1.5.0.
 - **The stylesheet measured minified (owner, 2026-12-07, #627):** the budget moved from 8,000 bytes on the file as
   packed to 4,000 bytes on the file minified by Lightning CSS. On main at 5e5ac0b5 (0.5.0) the file measured 7,621 B
   gzip as packed (raw 26,081; 147 comments, 15,469 raw bytes of them) and 2,127 B minified (raw 8,413), MEASURED: about

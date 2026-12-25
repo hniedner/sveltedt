@@ -42,6 +42,8 @@ export type DataTableColumn<Row> = {
    * the region without it; any other value: it scrolls. Sticky columns come first, in their given order, whatever
    * `columnState.order` says, and cannot be moved; the box and details columns stick before them. The table computes
    * their offsets from the drawn widths, and scrolls a control that receives keyboard focus under them clear of them.
+   * Since 1.4.1 they stick only while together they take at most 70 % of the width that scrolls, the region's or, with
+   * `stickyHeader`, the viewport's: past that, as one long value can bring it, they scroll with the other columns.
    */
   readonly sticky?: boolean | null | undefined;
   /**
@@ -64,7 +66,10 @@ export type DataTableColumn<Row> = {
     | undefined;
 } & (
   | {
-      /** The cell's text for the row. */
+      /**
+       * The cell's text for the row. A value of another type, as a server's data can hold one, is shown as its text, and
+       * null as none.
+       */
       readonly value: (context: { readonly row: Row }) => string;
       /** Renders the cell in place of `value`'s text. */
       readonly cell?:
@@ -81,7 +86,10 @@ export type DataTableColumn<Row> = {
         | undefined;
     }
   | {
-      /** The cell's text for the row. */
+      /**
+       * The cell's text for the row. A value of another type, as a server's data can hold one, is shown as its text, and
+       * null as none.
+       */
       readonly value?: ((context: { readonly row: Row }) => string) | undefined;
       /** Renders the cell in place of `value`'s text. */
       readonly cell: Snippet<
@@ -101,13 +109,14 @@ export type DataTableColumn<Row> = {
 export type SortDirection = "asc" | "desc";
 
 /**
- * One option of a categorical filter; neither its value nor its label is empty, and no two options share a value or a
- * label (after trimming; the `emptyOption` label counts).
+ * One option of a categorical filter. Since 1.4.1, two options with one value are one choice, at the place of the first and with the
+ * label of the last; two with one label are two choices. A value or a label of another type, as a server's list can hold
+ * one, is read as text.
  */
 export interface DataTableFilterOption {
   /** What the filter state holds while the option is selected. */
   readonly value: string;
-  /** What the option shows. */
+  /** What the option shows; where nothing in it can be seen, the option shows its value. */
   readonly label: string;
 }
 
@@ -362,8 +371,8 @@ export interface DataTableSelection<Row> {
    */
   readonly isSelected: (context: { readonly row: Row }) => boolean;
   /**
-   * The accessible name of the row's box, for example `'Select row ' + row.name`. Called as `isSelected`; an empty
-   * or blank text, another type or a throw shows the invalid-input alert.
+   * The accessible name of the row's box, for example `'Select row ' + row.name`. Called as `isSelected`; for a text in
+   * which nothing can be seen the box is named by the row's id, and a throw shows the invalid-input alert.
    */
   readonly name: (context: { readonly row: Row }) => string;
   /**
@@ -475,10 +484,11 @@ export interface DataTableProps<Row> {
   /**
    * The filters the server applied, by column id; null or absent: none. A selected value that no option of a categorical
    * filter has is offered as a choice of its own, after the options and in the order of `selected`, with the value as its
-   * label (a blank one: the word `emptyOption` of `messages`); it goes once it is not selected and the dialog is
+   * label (an empty one: the word `emptyOption` of `messages`; one in which nothing can be seen: the numbers of its characters,
+   * such as `U+200B`); it goes once it is not selected and the dialog is
    * closed. So a filter whose options are not loaded yet, or no longer list the value, shows what is selected. An entry
-   * for a column without a filter or of the other kind, and a `selected` that is not a list of texts or holds one twice,
-   * show the invalid-input alert: pass a list restored from a URL or from storage as `[...new Set(restored)]`.
+   * for a column without a filter or of the other kind, and a `selected` that is not a list of texts,
+   * show the invalid-input alert.
    */
   filters?: Readonly<Record<string, DataTableFilterState>> | null | undefined;
   /**
@@ -557,8 +567,8 @@ export interface DataTableProps<Row> {
   /**
    * Classes for a body row's `tr`, beside the table's own: a string, or undefined or null for none. Called again, and
    * more than once per row, when the row is a new object or reactive state it reads changes; it must only read, and
-   * give the same answer for the same row and state. A result of another type, or a throw, shows the invalid-input
-   * alert.
+   * give the same answer for the same row and state. A result of another type is read as text; a throw shows the
+   * invalid-input alert.
    */
   rowClass?:
     | ((context: { readonly row: Row }) => string | null | undefined)
@@ -692,7 +702,8 @@ export interface DataTableProps<Row> {
    * the focus a tap gives a text field in a cell counts), so let nothing depend on the call. It is called once for each
    * change of that id, never twice in a row with the same one, and not only on a user's move: also when rows move under
    * a pointer that rests and moved last, with null once the row is no longer drawn, and with null when the table is removed while a row
-   * is pointed at. The table itself changes nothing: to mark the row pointed at in the second view, set `pointedRow`.
+   * is pointed at. Before 1.4.1 the row under a resting mouse always came first. The table itself changes nothing: to mark the row pointed at in the second view, set `pointedRow`.
+   * Focus that comes back to the control that had it last, as when the window comes to the front, is no move.
    * Two limits: content of a cell that stops the propagation of the pointer or focus events hides them, and when a
    * focused control is removed from a row that stays, Firefox and WebKit tell only at the next pointer or focus event.
    */
@@ -725,8 +736,8 @@ export interface DataTableProps<Row> {
   /**
    * The accessible name of the row's details button, for example `'Details for ' + row.name`. Called for the rows
    * given while `detail` is given, and again, more than once per row, when the row is a new object or reactive state
-   * it reads changes; it must only read, and give the same answer for the same row and state. An empty or blank text,
-   * another type or a throw shows the invalid-input alert.
+   * it reads changes; it must only read, and give the same answer for the same row and state. For a text in which
+   * nothing can be seen the button is named by the row's id, and a throw shows the invalid-input alert.
    */
   detailName?: ((context: { readonly row: Row }) => string) | undefined;
   /**

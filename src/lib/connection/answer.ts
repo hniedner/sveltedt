@@ -11,7 +11,8 @@ export interface Answer<Row> {
 function readCount(value: unknown): number | undefined {
   const count =
     typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
-  return isCount(count) ? (count as number) : undefined;
+  // A count of -0, which JSON can hold, is 0
+  return isCount(count) ? (count as number) + 0 : undefined;
 }
 
 const MISMATCH = "The answer does not match the request";

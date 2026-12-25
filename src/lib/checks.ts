@@ -16,6 +16,13 @@ export const hasDuplicate = (values: readonly unknown[]): boolean =>
 export const isEmpty = (text: unknown): boolean =>
   typeof text !== "string" || text.trim() === "";
 
+// Whether a reader can see anything of a text: a letter, a number, a mark of punctuation or a symbol that is not one of
+// the blank ones among them (an empty Braille cell, a note without a head, two blank hieroglyphs)
+export const isSeen = (text: string): boolean =>
+  /(?![\p{DI}\u2800\u{1d159}\u{13441}\u{13442}])[\p{L}\p{N}\p{P}\p{S}]/u.test(
+    text,
+  );
+
 // A plain object, not null and not a list
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

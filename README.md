@@ -65,7 +65,7 @@ row together.
 
 | Import                                                     | Size    |
 | ---------------------------------------------------------- | ------- |
-| `DataTable` and `Pagination`                               | 23.4 kB |
+| `DataTable` and `Pagination`                               | 23.8 kB |
 | `@coding_doc/sveltedt/connection`, beside them             | 3.3 kB  |
 | `@coding_doc/sveltedt/local`, beside them                  | 5.2 kB  |
 | `@coding_doc/sveltedt/query`, alone                        | 4.2 kB  |
@@ -116,6 +116,8 @@ pnpm add -D @coding_doc/sveltedt
 npm install -D @coding_doc/sveltedt
 yarn add -D @coding_doc/sveltedt
 ```
+
+**Updating from 1.4.0 or earlier?** From 1.4.1 some tables look or behave differently, such as wide sticky columns: [what changes for you](https://github.com/hniedner/sveltedt/blob/main/CHANGELOG.md#141).
 
 You need Svelte 5.59.2 or a later Svelte 5. SvelteKit is what the tests use, with server rendering; Svelte with Vite
 alone works too, as the test site does. Tailwind is optional. The types come with the package: `DataTableColumn<Row>`
@@ -342,12 +344,13 @@ sortable column, a rows-per-page select above the table and a pager:
     limit = next;
   }
 
+  const byName = new Intl.Collator("en");
   const sorted = $derived(
     sort[0] === undefined
       ? orders
       : orders.toSorted(
           (a, b) =>
-            a.name.localeCompare(b.name) *
+            byName.compare(a.name, b.name) *
             (sort[0]?.direction === "desc" ? -1 : 1),
         ),
   );

@@ -44,6 +44,16 @@
     }),
     (text) => onsearch(text),
   );
+  // Text typed into the server's HTML before this runs: the field keeps it and searches for it, as for any typing.
+  // Read here, before the markup writes the field; one that no server rendered is not in the document yet, and on the
+  // server there is none
+  const field = globalThis.document?.getElementById(id) as
+    HTMLInputElement | null | undefined;
+  if (field && field.value !== field.defaultValue) box.input(field.value);
+  // "Reset table": the field shows the applied search again, so a pause that still runs finds nothing to emit
+  export const clear = (): void => {
+    box.own = null;
+  };
 </script>
 
 <!-- Shown for the global search and, in a column's filter dialog, for a text filter's field (FILT-01). A plain

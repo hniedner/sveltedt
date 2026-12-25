@@ -1,6 +1,6 @@
 // The filters and the search: the text of each row in a column (LOCAL-24), and a test per row for each filter or search
 // that applies (LOCAL-23)
-import { escapeRegex, named } from "../client-text.ts";
+import { cellText, escapeRegex, named } from "../client-text.ts";
 import type { DataTableFilterState, DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalColumns } from "./query.ts";
 import { refuse } from "./refusals.ts";
@@ -13,16 +13,16 @@ import {
   type Shown,
 } from "./values.ts";
 
-const TEXT_KINDS: readonly string[] = ["string", "number", "bigint", "boolean"];
-// A value's text, or undefined for a kind that has none
+// A value's text, as a cell shows it, or undefined for the two kinds no data holds, which are a mistake in the map
 const valueText = (value: unknown): string | undefined =>
   isEmpty(value)
     ? ""
-    : value instanceof Date || TEXT_KINDS.includes(typeof value)
-      ? String(value)
-      : undefined;
+    : ["function", "symbol"].includes(typeof value)
+      ? undefined
+      : cellText(value);
 
-// Each row's text from the entry's filterValue, which must return a text
+// Each row's text from the entry's filterValue, which must return a text, or from a table column's value, read as the
+// cell shows it
 function filterTexts<Row>(
   rows: readonly Row[],
   id: string,
@@ -31,10 +31,11 @@ function filterTexts<Row>(
 ): string[] {
   const call = callFor(id, field, read);
   return rows.map((row, index) => {
-    const text = call(row, index);
+    const held = call(row, index);
+    const text = field === TABLE_VALUE ? cellText(held) : held;
     if (typeof text !== "string")
       refuse(
-        `The ${field} of the column id ${named(id)} returned a value of kind ${typeof text} (row ${index}); ` +
+        `The ${field} of the column id ${named(id)} returned a value of kind ${typeof held} (row ${index}); ` +
           // Stryker disable next-line StringLiteral: wording that no statement fixes
           "it must return a text.",
       );
@@ -88,7 +89,7 @@ function filterTest<Row>(
     return (index) => holds(words, [fold(texts[index])]);
   }
   if (state.selected.length === 0) return undefined;
-  const selected = state.selected.map((value) =>
+  const selected = Array.from(new Set(state.selected), (value) =>
     pattern(`^${escapeRegex(fold(value))}$`),
   );
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named

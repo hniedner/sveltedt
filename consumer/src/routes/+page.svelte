@@ -33,12 +33,13 @@
     limit = next;
   }
 
+  const byName = new Intl.Collator("en");
   const sorted = $derived(
     sort[0] === undefined
       ? orders
       : orders.toSorted(
           (a, b) =>
-            a.name.localeCompare(b.name) *
+            byName.compare(a.name, b.name) *
             (sort[0]?.direction === "desc" ? -1 : 1),
         ),
   );

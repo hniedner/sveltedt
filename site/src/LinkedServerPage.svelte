@@ -72,12 +72,29 @@
       "/api/linked/table",
       nodes === null ? request : { ...request, nodes },
       signal,
-    )) as { recordsFiltered: number };
+    )) as {
+      data: ({ id: string | number; name: unknown } | null)[];
+      recordsFiltered: number;
+    };
     // More rows than ids: the server did not read `nodes`, so its rows must not be shown as the restricted ones
     if (nodes !== null && answer.recordsFiltered > nodes.length)
       throw new Error("The route did not apply the restriction.");
-    if (!signal.aborted) shownWith = nodes;
-    return answer;
+    // An empty answer for a page past the last one is not shown: the helper asks for the last page
+    const again =
+      answer.data.length === 0 &&
+      answer.recordsFiltered > 0 &&
+      answer.recordsFiltered <= Number(request.start);
+    if (!signal.aborted && !again) shownWith = nodes;
+    // A server's ids can be numbers: from here on they are text, as in the sets. A name that is no text is none
+    const data = answer.data.map(
+      (row) =>
+        row && {
+          ...row,
+          id: typeof row.id === "number" ? String(row.id) : row.id,
+          name: typeof row.name === "string" ? row.name : "",
+        },
+    );
+    return { ...answer, data };
   }
   const connection = createConnection<LinkedRecord>({
     form: "json",

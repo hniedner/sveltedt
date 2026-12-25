@@ -441,3 +441,50 @@ describe("CONN-59", () => {
     expect((error as Error).name).toBe("QueryRefusal");
   });
 });
+
+describe("a query that a link can hold", () => {
+  it.each(["  ", "\t", "\u00a0", "\u3000", "\u2003 "])(
+    "a search and a text filter of white space alone (%j) ask for nothing, as the table shows none",
+    (blank) => {
+      const columns = [{ data: "a", id: "a" }];
+      const request = (search: string, text: string) =>
+        createConnectionRequest(
+          { columns, form: "json" },
+          { limit: 10, search, filters: { a: { kind: "text", text } } },
+        );
+      expect(request(blank, blank)).toEqual(request("", ""));
+      expect(request(` a${blank}`, " b").search.value).toBe(` a${blank}`);
+    },
+  );
+
+  it.each(FORMS)(
+    "a sort that names a column more than once is refused, however often: %s",
+    (form) => {
+      const columns = [
+        { data: "a", id: "a" },
+        { data: "b", id: "b" },
+      ];
+      const twice = (count: number) => () =>
+        createConnectionRequest(
+          { columns, form },
+          {
+            limit: 10,
+            sort: [
+              { id: "b", direction: "asc" },
+              ...Array.from({ length: count }, () => ({
+                id: "a",
+                direction: "asc" as const,
+              })),
+            ],
+          },
+        );
+      expect(twice(1)).not.toThrow();
+      const from = performance.now();
+      for (const count of [2, 100_000])
+        expect(twice(count)).toThrow(
+          'The sort names the column id "a" more than once.',
+        );
+      expect(performance.now() - from).toBeLessThan(1_000);
+    },
+  );
+});

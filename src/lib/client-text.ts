@@ -1,4 +1,4 @@
-// The client's text in a refusal and in a pattern, one rule for the connection helper and the local data source
+// The client's and the data's texts, one rule for the connection helper, the local data source and the table
 
 // A column id as a refusal names it (LOCAL-05, LOCAL-63): past 64 UTF-16 units by its length alone, else as JSON writes
 // it (its short escapes `\n`, `\t` and the like included) with every other control, format and separator character as
@@ -20,3 +20,24 @@ export const named = (id: string): string =>
 // (full text in NOTICE); the set is theirs (CONN-10)
 export const escapeRegex = (text: string): string =>
   text.replace(/[/.*+?|()[\]{}\\$^-]/g, "\\$&");
+
+// The text with no more than 30 combining marks in a row, more than any language writes and as many as Unicode's
+// "stream-safe" text holds: the engines' `normalize` and a collator's `compare` take time that grows with the square of
+// such a run (24,000 marks: 0.6 s)
+export const fewMarks = (text: string): string =>
+  // A shorter text cannot hold so many: only faster
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: see above
+  text.length > 30 ? text.replace(/(\p{M}{30})\p{M}+/gu, "$1") : text;
+
+// The text a cell shows of a column's `value`: its type says text, but an answer can hold any JSON there. What gives no
+// text, as `{"toString": 1}` does not, shows nothing
+export function cellText(value: unknown): string {
+  try {
+    return `${(value ?? "") as string}`;
+  } catch {
+    return "";
+  }
+}
+
+// Whether a letter of the text holds four marks or more, which would paint over what is above and below its cell
+export const isPiled = (text: string): boolean => /\p{M}{4}/u.test(text);

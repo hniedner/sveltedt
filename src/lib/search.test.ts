@@ -228,6 +228,52 @@ describe("FILT-49", () => {
   });
 });
 
+// An application that sets `search` as each answer comes, or one compiled with experimental.async: the texts of the
+// field come back late and one by one
+describe("the applied search follows the field's own texts late", () => {
+  it("keeps what was typed since, and takes a search from elsewhere", async () => {
+    const table = mount({ searchDelay: 0 });
+    await table.type("Ord");
+    expect(table.onsearch.mock.calls).toEqual([["O"], ["Or"], ["Ord"]]);
+    for (const late of ["O", "Or", "Ord"]) {
+      await table.setSearch(late);
+      expect(table.field.value).toBe("Ord");
+    }
+    await table.setSearch("Or");
+    expect(table.field.value).toBe("Or");
+  });
+
+  it("takes a search from elsewhere while its own texts are not all back", async () => {
+    const table = mount({ searchDelay: 0 });
+    await table.type("Ord");
+    await table.setSearch("O");
+    await table.setSearch("gamma");
+    expect(table.field.value).toBe("gamma");
+    // The texts it still waited for are of no more account
+    await table.setSearch("Or");
+    expect(table.field.value).toBe("Or");
+  });
+});
+
+describe('"Reset table" ends a search that waits', () => {
+  it.each([
+    ["a text whose pause still runs", "beta", 100],
+    ["a refused text, with its message", "a\u0001", 500],
+  ])("%s", async (_name, text, ms) => {
+    const onreset = vi.fn();
+    const table = mount(withFilter({ onreset, search: "" }));
+    await table.paste(text);
+    await table.at(ms);
+    await fireEvent.click(screen.getByRole("button", { name: "Reset table" }));
+    expect(onreset).toHaveBeenCalledTimes(1);
+    expect(table.field.isConnected).toBe(true);
+    expect(table.field.value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await table.at(2000);
+    expect(table.onsearch).not.toHaveBeenCalled();
+  });
+});
+
 // @spec("FILT-57")
 describe("FILT-57", () => {
   it("emits the typed text without its outer spaces", async () => {
