@@ -9,9 +9,9 @@ kinds of small requests could hold it for seconds. Everything else works as befo
 
 - **A search or a text filter of more than 255 words is refused.** Before, it could have any number of words. Now
   `createLocalQuery` throws the error `QueryRefusal`, which a route answers with HTTP 400, and a local source in the
-  browser reports it to `onerror` and keeps the rows shown. Who notices: only a page that sets `maxLength` above 510, or
-  code of yours that writes such a query. The table's own fields send at most 255 characters, so at most 128 words. What
-  to do: send fewer words. A word given twice in one text counts once.
+  browser reports it to `onerror` and keeps the rows it has, or shows that the data could not be loaded when it has none
+  yet. Who notices: only a page that sets `maxLength` above 510, or code of yours that writes such a query. The table's
+  own fields send at most 255 characters, so at most 128 words. What to do: send fewer words. The same word twice in one text counts once, `Lung` and `lung` as two.
 
 ### Repaired
 

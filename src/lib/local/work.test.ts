@@ -144,16 +144,19 @@ describe("the selected values of a filter", () => {
       ].flatMap(([language, part]) =>
         [1, 10, 1000].map((count) => [language, count, part] as const),
       ),
-    )("%s, %i selected", (_language, count, part = "") => {
+    )("%s, %i selected", (_, count, part = "") => {
       const texts = Array.from(
         { length: 1500 },
         (_, n) => part.repeat(100) + n,
       );
-      const selected = Array.from({ length: count }, (_, n) => texts[n] ?? "");
+      // Values no cell holds: an expression gives each up at its first letter, so 1.4.1 was fast here
+      const selected = Array.from({ length: count }, (_, n) => `x${n}`);
       const query = ask(texts);
-      expect(query({ selected })).toEqual(as141(texts, selected));
+      expect(query({ selected: [...selected, texts[7] ?? ""] })).toEqual([7]);
       const before = best(() => as141(texts, selected));
-      expect(best(() => query({ selected }))).toBeLessThan(5 * before + 5);
+      // A new function each time: one keeps the rows of its last filter
+      const now = best(() => ask(texts)({ selected }));
+      expect(now).toBeLessThan(5 * before + 5);
     });
   });
 

@@ -552,7 +552,8 @@ export interface DataTableProps<Row> {
     ((next: Readonly<Record<string, string>>) => void) | undefined;
   /**
    * The longest text a filter field or the search field accepts, in code points; a whole number, 1 or more; default
-   * 255.
+   * 255. Above 510 a text can hold more than the 255 words that `createLocalQuery` and `createLocalSource` read; they
+   * refuse it.
    */
   maxLength?: number | undefined;
   /**

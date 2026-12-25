@@ -88,6 +88,11 @@ function selectedKey(value: string): string {
   return caseless(folded);
 }
 
+// The length and the first letters of a text, in the form selected values are compared in, which keeps the length: enough
+// to pass over nearly every cell without putting all of a long one in that form
+const startOf = (text: string): string =>
+  `${text.length} ${caseless(text.slice(0, 16))}`;
+
 // A column filter's test, or none when it does not apply: a text without a word, an empty selection (LOCAL-26)
 function filterTest<Row>(
   rows: readonly Row[],
@@ -108,9 +113,12 @@ function filterTest<Row>(
   const selected = new Set(state.selected.map(selectedKey));
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
   const texts = searchTexts(rows, id, entry, "").map(fold);
+  const starts = new Set([...selected].map(startOf));
   // Each distinct text is compared once (#1764)
   const matching = new Set(
-    [...new Set(texts)].filter((text) => selected.has(caseless(text))),
+    [...new Set(texts)].filter(
+      (text) => starts.has(startOf(text)) && selected.has(caseless(text)),
+    ),
   );
   return (index) => matching.has(texts[index]);
 }

@@ -293,5 +293,6 @@ const tooMuch = ({ limit, sort, search, filters }: DataTableQuery): boolean => {
 ```
 
 It reads a query whose shape is checked: `readQuery` of the guide [Answer the table from your own server](own-server.md)
-has the same limits for a request's body, whatever it holds. Limit how many requests one user or address may have at once
+has the same limits for a request's body, whatever it holds. Refuse a body over 4,000 bytes too, as that guide does: each
+text filter of a query is a search of its own, and twenty of 254 characters took 0.9 s. Limit how many requests one user or address may have at once
 as well, in your server or the proxy before it: one search of 16 words sent ten times costs as much as one of 160.
