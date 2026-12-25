@@ -276,10 +276,11 @@ and a header holds only the column's `label` text. Give such a control a class o
 A column's `class` adds its classes, as given, to the column's header cell, to each of its body cells and to its footer
 cell, beside the table's own; `headerClass` adds classes to the header cell only, after `class`. A column's `align`,
 `"start"` (the default), `"center"` or `"end"`, sets the inline alignment of its header cell, body cells and footer
-cell; `"start"` and `"end"` follow the text direction.
+cell; `"start"` and `"end"` follow the text direction. With `Order` the type of your
+rows:
 
 ```ts
-const columns = [
+const columns: DataTableColumn<Order>[] = [
   { id: "name", label: "Name", value: ({ row }) => row.name },
   {
     id: "total",
@@ -318,9 +319,15 @@ calls them again when a row is a new object or reactive state they read changes,
 as a new object.
 
 ```ts
-const rowClass = ({ row }) => (row.overdue ? "overdue" : undefined);
-const cellClass = ({ row, column }) =>
-  column.id === "total" && row.total < 0 ? "negative" : undefined;
+const rowClass = ({ row }: { row: Order }) =>
+  row.overdue ? "overdue" : undefined;
+const cellClass = ({
+  row,
+  column,
+}: {
+  row: Order;
+  column: DataTableColumn<Order>;
+}) => (column.id === "total" && row.total < 0 ? "negative" : undefined);
 ```
 
 A background your row class sets reaches the row's cells, and replaces the stripe, the hover and the selected surface

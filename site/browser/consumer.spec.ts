@@ -15,6 +15,7 @@ import {
   type Response,
   type Route,
 } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -2984,6 +2985,21 @@ const STRICT = [
   "style-src 'self'",
   "style-src-attr 'unsafe-hashes' 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo=' 'report-sample'",
 ].sort();
+// The accessibility guide's command, as printed, in the consumer project, whose SvelteKit it reads
+test("the accessibility guide's command prints the hash of the policy's allowance", () => {
+  const guide = readFileSync(
+    new URL("../../docs/accessibility.md", import.meta.url),
+    "utf8",
+  );
+  const command = /```sh\n(grep [\s\S]*?)\n```/.exec(guide)?.[1] ?? "exit 1";
+  const hash = execFileSync("sh", ["-c", command], {
+    cwd: COPY,
+    encoding: "utf8",
+  }).trim();
+  expect(STRICT.join()).toContain(`'sha256-${hash}'`);
+  expect(guide).toContain(`this prints \`${hash}\``);
+});
+
 const html = async (request: APIRequestContext, url: string) => {
   const answer = await request.get(url, { headers: { accept: "text/html" } });
   return {
