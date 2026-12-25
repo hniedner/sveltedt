@@ -1,0 +1,205 @@
+import { describe, expect, it } from "vitest";
+import { escapeRegex } from "../client-text.ts";
+import { createLocalQuery, isQueryRefusal } from "./query.ts";
+import { fold, pattern } from "./search.ts";
+
+// What a small query can cost: the selected values of a filter and the words of a search or a text filter are the
+// client's on a server, and each was compared with every text of the rows
+
+const ask = (texts: readonly string[]) => {
+  const query = createLocalQuery({
+    rows: texts.map((v, id) => ({ id, v })),
+    columns: { v: {} },
+    locale: "en",
+  });
+  return (asked: { search?: string; selected?: string[]; text?: string }) =>
+    query({
+      search: asked.search ?? "",
+      filters:
+        asked.selected !== undefined
+          ? { v: { kind: "categorical", selected: asked.selected } }
+          : asked.text !== undefined
+            ? { v: { kind: "text", text: asked.text } }
+            : {},
+      limit: texts.length + 1,
+    }).rows.map(({ id }) => id);
+};
+
+// The comparison of a selected value with a text as it was up to 1.4.1, one expression per value
+const before = (texts: readonly string[], selected: readonly string[]) => {
+  const values = selected.map((value) =>
+    pattern(`^${escapeRegex(fold(value))}$`),
+  );
+  return texts.flatMap((text, id) =>
+    values.some((value) => value.test(fold(text))) ? [id] : [],
+  );
+};
+// The same numbers in each run
+function* random(): Generator<number> {
+  let state = 20261225;
+  for (;;) {
+    state = (state * 48271) % 2147483647;
+    yield state;
+  }
+}
+
+describe("the selected values of a filter", () => {
+  it("keep the rows they kept in 1.4.1: accents, case, signs of an expression, line breaks, empty and odd values", () => {
+    const parts = [
+      ..."aAbBsSkKiIzZ09 .*+?|()[]{}\\$^-/",
+      ..."éÉßẞſKıİµμΜςσΣÅåΩωØøÿŸŉǰ",
+      ..."ᲀвВⅷⅧⓐⒶꙋꭰᏠ一ไ",
+      "e\u0301",
+      "\u0301",
+      "\n",
+      "\r\n",
+      "\u2028",
+      "\u00a0",
+      "\ud800",
+      "😀",
+      "𐐀",
+      "𐐨",
+    ];
+    const next = random();
+    const pick = (length: number) =>
+      Array.from(
+        { length },
+        () => parts[(next.next().value as number) % parts.length] ?? "",
+      ).join("");
+    const texts = ["", ...parts];
+    for (let n = 0; n < 600; n++) texts.push(pick((n % 3) + 1));
+    const query = ask(texts);
+    let kept = 0;
+    for (let round = 0; round < 60; round++) {
+      const selected = Array.from({ length: 12 }, () => pick((round % 3) + 1));
+      if (round % 7 === 0) selected.push("");
+      const rows = query({ selected });
+      expect(rows).toEqual(before(texts, selected));
+      kept += rows.length;
+    }
+    expect(kept).toBeGreaterThan(500);
+  });
+
+  // In each browser engine too: local-engines.spec.ts
+  it("compares each UTF-16 unit that has another case as a case-insensitive expression does", () => {
+    // Marks are removed before the comparison, and a dotless i is an i
+    const units = Array.from({ length: 65536 }, (_, unit) =>
+      String.fromCharCode(unit),
+    ).filter(
+      (unit) =>
+        (unit.toUpperCase() !== unit || unit.toLowerCase() !== unit) &&
+        fold(unit) === unit,
+    );
+    expect(units.length).toBeGreaterThan(1000);
+    const text = units.join("");
+    const query = ask(units);
+    const wrong = units.filter((unit, n) => {
+      if (n % 4 > 0) return false;
+      const kept = query({ selected: [unit] }).map((id) => units[id]);
+      const same = text.match(new RegExp(escapeRegex(unit), "gi")) ?? [];
+      return kept.join("") !== same.join("");
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  // One by one these took minutes
+  it("are looked up, not tried one by one: 100,000 in 20,000 rows are answered at once", () => {
+    const query = ask(Array.from({ length: 20_000 }, (_, n) => `row ${n}`));
+    const selected = Array.from(
+      { length: 100_000 },
+      (_, n) => `ROW ${n + 19_999}`,
+    );
+    expect(query({ selected })).toEqual([19_999]);
+  });
+
+  it("may be of any length", () => {
+    const long = "x".repeat(100_000);
+    expect(ask(["a", long])({ selected: [long.toUpperCase()] })).toEqual([1]);
+  });
+});
+
+describe("the words of a search and of a text filter", () => {
+  const words = (count: number, sign = "") =>
+    Array.from({ length: count }, (_, n) => `${sign}w${n}`).join(" ");
+
+  it.each([
+    ["excluded words", (count: number) => words(count, "!")],
+    ["words", (count: number) => words(count)],
+    [
+      "both kinds together",
+      (count: number) => `${words(count - 100)} ${words(100, "!")}`,
+    ],
+  ])("are at most 255: one more is refused, %s", (_kind, make) => {
+    const query = ask(["a", "b"]);
+    for (const field of ["search", "text"] as const) {
+      expect(() => query({ [field]: make(255) })).not.toThrow();
+      let refused: unknown;
+      try {
+        query({ [field]: make(256) });
+      } catch (error) {
+        refused = error;
+      }
+      expect(isQueryRefusal(refused)).toBe(true);
+      expect((refused as Error).message).toBe(
+        "The search and the filters have 256 words; at most 255 are read.",
+      );
+    }
+  });
+
+  // Tried one by one, the excluded words took a second and more for each such search
+  it("that are excluded are looked for together: 30 searches with 254 of them over 30,000 cells are answered at once", () => {
+    const query = ask(Array.from({ length: 30_000 }, (_, n) => `value ${n}`));
+    for (let n = 0; n < 30; n++)
+      expect(query({ search: `${words(254, "!")} 2999${n % 10}` })).toEqual([
+        29_990 + (n % 10),
+      ]);
+  });
+
+  it("exclude the rows that hold any of them, wherever each stands in the list, long ones and signs of an expression too", () => {
+    const long = Array.from({ length: 8 }, (_, n) => `${"x".repeat(6000)}${n}`);
+    const excluded = ["a.c", "(", "b|d", ...long, "end"];
+    const rows = [
+      "abc",
+      "a.c",
+      "x(",
+      "b",
+      "d",
+      "b|d",
+      ...long,
+      "x".repeat(6000),
+      "THE END",
+    ];
+    const kept = ask(rows)({
+      search: excluded.map((word) => `!${word}`).join(" "),
+    });
+    expect(kept.map((id) => rows[id])).toEqual([
+      "abc",
+      "b",
+      "d",
+      "x".repeat(6000),
+    ]);
+  });
+
+  it("are counted over the search and all text filters together", () => {
+    const query = createLocalQuery({
+      rows: [{ a: "x", b: "y" }],
+      columns: { a: {}, b: {} },
+      locale: "en",
+    });
+    const asked = (last: number) => () =>
+      query({
+        search: words(100, "!"),
+        filters: {
+          a: { kind: "text", text: words(100, "!") },
+          b: { kind: "text", text: words(last, "!") },
+        },
+        limit: 10,
+      });
+    expect(asked(55)().total).toBe(1);
+    expect(asked(56)).toThrow("have 256 words");
+  });
+
+  it("are counted once each: a word given again is no further one", () => {
+    expect(ask(["a", "b"])({ search: "a ".repeat(1000) })).toEqual([0]);
+  });
+});

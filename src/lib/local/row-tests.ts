@@ -1,10 +1,17 @@
 // The filters and the search: the text of each row in a column (LOCAL-24), and a test per row for each filter or search
 // that applies (LOCAL-23)
-import { cellText, escapeRegex, named } from "../client-text.ts";
+import { cellText, named } from "../client-text.ts";
 import type { DataTableFilterState, DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalColumns } from "./query.ts";
 import { refuse } from "./refusals.ts";
-import { applies, fold, holds, parseSearch, pattern } from "./search.ts";
+import {
+  applies,
+  caseless,
+  checkWords,
+  fold,
+  holds,
+  parseSearch,
+} from "./search.ts";
 import {
   accessor,
   callFor,
@@ -89,17 +96,12 @@ function filterTest<Row>(
     return (index) => holds(words, [fold(texts[index])]);
   }
   if (state.selected.length === 0) return undefined;
-  const selected = Array.from(new Set(state.selected), (value) =>
-    pattern(`^${escapeRegex(fold(value))}$`),
-  );
+  // Looked up, not tried one by one: on a server the client chooses how many there are
+  const key = (text: string): string => caseless(fold(text));
+  const selected = new Set(state.selected.map(key));
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
-  const texts = searchTexts(rows, id, entry, "").map(fold);
-  // Each distinct text is tried once, so the selected values are not tried again for every row (#1764)
-  const distinct = [...new Set(texts)];
-  const matching = new Set(
-    distinct.filter((text) => selected.some((value) => value.test(text))),
-  );
-  return (index) => matching.has(texts[index]);
+  const texts = searchTexts(rows, id, entry, "");
+  return (index) => selected.has(key(texts[index]));
 }
 
 // The global search's test over the searchable columns, or none when its text holds no word
@@ -132,6 +134,12 @@ export function rowTests<Row>(
   read: Required<DataTableQuery>,
   shown: Shown<Row>,
 ): RowTest[] {
+  checkWords([
+    read.search,
+    ...Object.values(read.filters).flatMap((state) =>
+      state.kind === "text" ? [state.text] : [],
+    ),
+  ]);
   const tests = Object.entries(read.filters).map(([id, state]) =>
     filterTest(rows, id, columns[id], state, shown),
   );
