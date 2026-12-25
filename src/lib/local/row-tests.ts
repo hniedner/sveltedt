@@ -1,6 +1,6 @@
 // The filters and the search: the text of each row in a column (LOCAL-24), and a test per row for each filter or search
 // that applies (LOCAL-23)
-import { cellText, named } from "../client-text.ts";
+import { cellText, escapeRegex, named } from "../client-text.ts";
 import type { DataTableFilterState, DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalColumns } from "./query.ts";
 import { refuse } from "./refusals.ts";
@@ -10,7 +10,9 @@ import {
   checkWords,
   fold,
   holds,
+  LONG,
   parseSearch,
+  pattern,
 } from "./search.ts";
 import {
   accessor,
@@ -80,6 +82,14 @@ const TABLE_VALUE = "value of tableColumns";
 
 export type RowTest = (index: number) => boolean;
 
+// What a selected value and a cell's text are compared by
+const textKey = (text: string): string => caseless(fold(text));
+function selectedKey(value: string): string {
+  // One too long for the host's expressions is refused, as a word is
+  if (value.length > LONG) pattern(`^${escapeRegex(fold(value))}$`);
+  return textKey(value);
+}
+
 // A column filter's test, or none when it does not apply: a text without a word, an empty selection (LOCAL-26)
 function filterTest<Row>(
   rows: readonly Row[],
@@ -97,11 +107,10 @@ function filterTest<Row>(
   }
   if (state.selected.length === 0) return undefined;
   // Looked up, not tried one by one: on a server the client chooses how many there are
-  const key = (text: string): string => caseless(fold(text));
-  const selected = new Set(state.selected.map(key));
+  const selected = new Set(state.selected.map(selectedKey));
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
   const texts = searchTexts(rows, id, entry, "");
-  return (index) => selected.has(key(texts[index]));
+  return (index) => selected.has(textKey(texts[index]));
 }
 
 // The global search's test over the searchable columns, or none when its text holds no word

@@ -186,7 +186,8 @@ function within(order: Int32Array, kept: Kept): Int32Array {
  * length. A server that reads the query from a request caps `limit`, the number of columns sorted by, the length of the
  * search and filter texts and the number of selected values first, as it would for a database (the table's field holds
  * at most 255 characters). A sort that names a column twice throws, and so do more than 255 words in the search and
- * the text filters together, and a word too long to match (about 32,000 characters in V8, the engine of Node and Chrome), with a message that holds none of its text.
+ * the text filters together, and a word or selected value too long to match (about 32,000 characters in V8, the
+ * engine of Node and Chrome), with a message that holds none of its text.
  *
  * Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
  * the order of the last sort and the positions of the rows that passed the last filters and search. A column's

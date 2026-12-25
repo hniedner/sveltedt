@@ -112,8 +112,8 @@ describe("the selected values of a filter", () => {
     expect(query({ selected })).toEqual([19_999]);
   });
 
-  it("may be of any length", () => {
-    const long = "x".repeat(100_000);
+  it("may be long: one of 20,000 characters is compared", () => {
+    const long = "x".repeat(20_000);
     expect(ask(["a", long])({ selected: [long.toUpperCase()] })).toEqual([1]);
   });
 });

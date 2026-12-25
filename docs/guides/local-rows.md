@@ -253,13 +253,13 @@ characters: about 2 s). A server route that passes a client's query to `createLo
 sorted by, the length of its search and filter texts and the number of selected values first, and declares no column
 of long texts (`searchable: false` keeps it out of the search alone, not out of a filter sent by hand); the table's
 own fields send at most 255 characters (`maxLength`). Reading those texts into words, and a text as a number, takes
-time linear in their length; a sort that names a column twice, or a word too long to match (about 32,000 characters in
-V8, the engine of Node and Chrome), is refused with an `Error` that holds none of the text, and a column id the map
-lacks is named by its length alone when it has more than 64 characters, else with its control, format and separator
-characters escaped, so it cannot split a log line or reorder its text with a bidi control. The connection helper names
-an id the same way. The message is plain text: a page that shows it escapes it as any text, never as HTML. What the
-query alone makes the function refuse (its shape, a column id the map lacks, a filter of neither kind, more than 255
-words, a word too long for the host to match) is an `Error` named `QueryRefusal`, which `isQueryRefusal` from the same
-module recognises: a route answers it with HTTP 400. Anything else it throws (a value no sort orders, a column
-function that throws, a bad option) is a fault of the server's own rows or map: let it reach the log and answer HTTP
-500, as the guide [Answer the table from your own server](own-server.md) does.
+time linear in their length; a sort that names a column twice, or a word or selected value too long to match (about
+32,000 characters in V8, the engine of Node and Chrome), is refused with an `Error` that holds none of the text, and a
+column id the map lacks is named by its length alone when it has more than 64 characters, else with its control,
+format and separator characters escaped, so it cannot split a log line or reorder its text with a bidi control. The
+connection helper names an id the same way. The message is plain text: a page that shows it escapes it as any text,
+never as HTML. What the query alone makes the function refuse (its shape, a column id the map lacks, a filter of
+neither kind, more than 255 words, a word too long for the host to match) is an `Error` named `QueryRefusal`, which
+`isQueryRefusal` from the same module recognises: a route answers it with HTTP 400. Anything else it throws (a value
+no sort orders, a column function that throws, a bad option) is a fault of the server's own rows or map: let it reach
+the log and answer HTTP 500, as the guide [Answer the table from your own server](own-server.md) does.

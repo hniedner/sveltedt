@@ -885,8 +885,10 @@ describe("LOCAL-46", () => {
   it.each([
     ["search", search(word)],
     ["text filter", text(word)],
+    ["selection", selection([word])],
     ["two-byte search", search(wide)],
     ["two-byte text filter", text(wide)],
+    ["two-byte selection", selection([wide])],
   ])(
     "refuses a %s word too long to match, without its text, and answers the next query",
     (_kind, q) => {

@@ -43,7 +43,7 @@ test("LOCAL-16: each text of the tables reads in this engine as the time given, 
 const LENGTH = 1_100_000;
 
 // @spec("LOCAL-46")
-test("LOCAL-46: a word too long for this engine is refused in the search and a text filter, and a selected value of that length is only a value", async ({
+test("LOCAL-46: a word too long for this engine is refused in the search, a text filter and a selection", async ({
   page,
 }) => {
   await loadLocalQuery(page);
@@ -99,14 +99,13 @@ test("LOCAL-46: a word too long for this engine is refused in the search and a t
     return outcome;
   }, LENGTH);
   const expected = "refused, then the search 'y' gives b";
-  const answered = "answered, then the search 'y' gives b";
   expect(outcomes).toEqual({
     "search of x": expected,
     "text filter of x": expected,
-    "selection of x": answered,
+    "selection of x": expected,
     "search of 一": expected,
     "text filter of 一": expected,
-    "selection of 一": answered,
+    "selection of 一": expected,
   });
 });
 

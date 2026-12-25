@@ -113,6 +113,8 @@ function wordsOf(text: string): { include: string[]; exclude: string[] } {
   ];
   return { include: of(false), exclude: of(true) };
 }
+// Far below the length of an expression any host refuses
+export const LONG = 10_000;
 // Excluded words as few expressions of alternatives: a cell is read once for all of them, where one by one each was
 // looked for to its end (200,000 cells, 255 words: 1,254 ms one by one, 6 ms together; Node 26, 2026-12-25). An
 // expression stays far below the length a host refuses, so only a word too long by itself is refused
@@ -120,7 +122,7 @@ function together(words: readonly string[]): string[] {
   const joined: string[] = [];
   for (const word of words) {
     const last = joined.at(-1);
-    if (last === undefined || last.length + word.length > 10_000)
+    if (last === undefined || last.length + word.length > LONG)
       joined.push(word);
     else joined[joined.length - 1] = `${last}|${word}`;
   }
