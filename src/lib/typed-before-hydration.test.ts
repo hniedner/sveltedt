@@ -1,4 +1,5 @@
 import { hydrate, tick, unmount } from "svelte";
+import { SvelteMap } from "svelte/reactivity";
 import { expect, onTestFinished, test, vi } from "vitest";
 import FooterTable from "../../test/FooterTable.svelte";
 import { plant, serverBody } from "../../test/server-html.ts";
@@ -9,7 +10,7 @@ async function typedInto(
   typed: string | undefined,
 ) {
   const onsearch = vi.fn();
-  const given = { onsearch, ...props };
+  const given = Object.assign(props, { onsearch });
   const target = document.body.appendChild(document.createElement("div"));
   plant(target, await serverBody("FooterTable.svelte", given));
   const field = target.querySelector<HTMLInputElement>(".sdt-search input");
@@ -42,4 +43,18 @@ test("a field left as the server wrote it searches for nothing", async () => {
   await vi.advanceTimersByTimeAsync(1000);
   expect(field.value).toBe("beta");
   expect(onsearch).not.toHaveBeenCalled();
+});
+
+test("a field left as the server wrote it shows a search set elsewhere, under searchOnEnter too", async () => {
+  const applied = new SvelteMap([["search", "beta"]]);
+  const props = {
+    get search() {
+      return applied.get("search");
+    },
+    searchOnEnter: true,
+  };
+  const { field } = await typedInto(props, undefined);
+  applied.set("search", "gamma");
+  await tick();
+  expect(field.value).toBe("gamma");
 });
