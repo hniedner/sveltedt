@@ -2,8 +2,7 @@
 // example is tested). A block marked with its file is that file, letter for letter (scripts/check-quickstart.ts), and
 // TESTED names the test that runs the file; OTHERS names each block without a file, and how it is held. A new block is
 // a finding until it stands in one of the two.
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { mount as render, unmount } from "svelte";
 import ts from "typescript";
@@ -168,15 +167,16 @@ const blocksOf = (doc: string, text: string): Block[] =>
     ),
   ].map(([, file, , , body = ""]) => ({ doc, file, text: body }));
 
-const docs = execFileSync("git", ["-C", ROOT, "ls-files", "-z"], {
-  encoding: "utf8",
-})
-  .split("\0")
-  .filter(
-    (file) =>
-      ["README.md", "CONTRIBUTING.md"].includes(file) ||
-      /^docs\/(guides\/|api\/)?[^/]+\.md$/.test(file),
-  );
+// Read from the folders, not from git, which knows no file of the mutation run's copy
+const docs = [
+  "README.md",
+  "CONTRIBUTING.md",
+  ...["docs", "docs/guides", "docs/api"].flatMap((folder) =>
+    readdirSync(join(ROOT, folder))
+      .filter((file) => file.endsWith(".md"))
+      .map((file) => `${folder}/${file}`),
+  ),
+];
 const blocks = docs.flatMap((doc) => blocksOf(doc, read(doc)));
 const key = (doc: string, first: string): string => `${doc}: ${first}`;
 const first = ({ text }: Block): string => text.split("\n", 1)[0] ?? "";
