@@ -26,6 +26,9 @@ const [dir] = process.argv.slice(1);
 const m = JSON.parse(readFileSync(`${dir}/package.json`, "utf8"));
 if (m.repository?.url !== "git+https://github.com/hniedner/sveltedt.git" || "private" in m)
   throw new Error("the packed manifest lacks the repository URL or sets private (REL-08)");
+// No script that npm runs as it installs the package
+const run = ["preinstall", "install", "postinstall"].filter((name) => m.scripts?.[name]);
+if (run.length) throw new Error(`the packed manifest runs a script at install: ${run.join(", ")}`);
 const local = Object.values(m.dependencies ?? {}).filter((v) => /^(file|link|workspace|portal):|^[./~]/.test(v));
 if (local.length) throw new Error(`the packed manifest depends on a local or workspace link: ${local.join(", ")}`);
 const q = await import(`${dir}/dist/local/query.js`);

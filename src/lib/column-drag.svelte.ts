@@ -173,7 +173,7 @@ export class ColumnDrag {
     let left = Math.max(view.left, box.left);
     let right = Math.min(view.right, box.right);
     const rtl = getComputedStyle(table).direction === "rtl";
-    for (const cell of table.querySelectorAll("thead .sdt-sticky")) {
+    for (const cell of table.querySelectorAll(":scope > thead .sdt-sticky")) {
       const edge = cell.getBoundingClientRect();
       if (rtl) right = Math.min(right, edge.left);
       else left = Math.max(left, edge.right);

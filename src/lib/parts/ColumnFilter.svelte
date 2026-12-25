@@ -5,7 +5,9 @@
     DataTableMessages,
     DataTableProps,
   } from "../types.js";
+  import { untrack } from "svelte";
   import { findable, narrowed, offered, toggled } from "../filters.js";
+  import { handOver } from "../hand-over.svelte.js";
   import { Picks } from "../picks.svelte.js";
   import { Popover } from "./popover.svelte.js";
   import Search from "./Search.svelte";
@@ -62,6 +64,25 @@
     seen = [];
     onopen(pop.open);
   });
+  // The options can change with each answer, so under the open dialog. A box that moves, or goes, drops focus to the
+  // page body: it gets it back, or the dialog does, where Escape is heard (FILT-36).
+  // Held in the browser, as the simulated DOM focuses nothing in a popover (filter-dialog-focus.spec.ts, "new options …")
+  // Stryker disable LogicalOperator,ArrowFunction,BlockStatement,ConditionalExpression,BooleanLiteral,ObjectLiteral: see above
+  let held: HTMLElement | null = null;
+  const handed = handOver(
+    () => filter,
+    // Kept while the options change again before focus is back
+    () => (held = pop.focused ?? held),
+  );
+  $effect(() => {
+    void handed.drawn;
+    untrack(() => {
+      if (held && !pop.focused)
+        (held.isConnected ? held : pop.dialog).focus({ preventScroll: true });
+      held = null;
+    });
+  });
+  // Stryker restore all
   // Escape and Enter on the button and in the dialog (FILT-07, FILT-36, FILT-65)
   $effect(() => pop.listen());
   // The browser does not tell that a dialog taken out of the page has closed
@@ -124,6 +145,7 @@
   ontoggle={pop.focusFirst}
 >
   {#if pop.open}
+    {@const filter = handed.current}
     {#if filter.kind === "text"}
       <Search
         label={words.filterText(label)}

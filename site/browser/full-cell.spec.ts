@@ -176,8 +176,9 @@ test.describe("FULL-15, the full page's Date cells hold a link and the page's ow
     await expect(readOnce(calls)).resolves.toEqual([]);
   });
 
-  test.describe("the 320 view", () => {
-    test.use({ viewport: { width: 320, height: 256 }, deviceScaleFactor: 4 });
+  test.describe("the 340 view", () => {
+    // 1360 by 1024 at 400 % zoom: at 320 px Name lets go, past 70 % of the width
+    test.use({ viewport: { width: 340, height: 256 }, deviceScaleFactor: 4 });
     test('"Open r1" half under Name, then Tab from "Details for r1": the link clear of Name', async ({
       page,
       browserName,

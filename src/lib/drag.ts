@@ -102,7 +102,7 @@ export function placeLine(
     const box = element.getBoundingClientRect();
     return sign * (after !== rtl ? box.right : box.left);
   };
-  const sticky = [...table.querySelectorAll("thead .sdt-sticky")];
+  const sticky = [...table.querySelectorAll(":scope > thead .sdt-sticky")];
   const whole = table.getBoundingClientRect();
   const view = region.getBoundingClientRect();
   const x = Math.min(

@@ -2,6 +2,7 @@
   import { DataTable, PageSize, Pagination } from "@coding_doc/sveltedt";
   import type { DataTableColumn } from "@coding_doc/sveltedt";
   import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import { orderHref } from "../../lib/links.ts";
   import { orders } from "../../lib/orders.ts";
 
   // The example orders with an amount and a category, made up from each order's number
@@ -20,6 +21,9 @@
     style: "currency",
     currency: "USD",
   });
+  // The formatter reads null as 0 and a missing amount as "NaN", so a value that is no number shows nothing
+  const shown = ({ amount }: Sale): string =>
+    typeof amount === "number" ? money.format(amount) : "";
 
   const columns: DataTableColumn<Sale>[] = [
     // `cell` renders the cell in place of `value`'s text; the source's column map below says what sorts and searches
@@ -57,7 +61,7 @@
       name: {},
       category: {},
       // Sorted by the number; searched by the text the cell shows, so a search for "$1,000.00" finds it
-      amount: { filterValue: ({ row }) => money.format(row.amount) },
+      amount: { type: "number", filterValue: ({ row }) => shown(row) },
     },
     locale: "en",
     query: { limit: 5 },
@@ -65,12 +69,13 @@
 </script>
 
 {#snippet orderLink({ row }: { readonly row: Sale })}
-  <!-- The order's own page in your application -->
-  <a href={`/orders/${encodeURIComponent(row.id)}`}>{row.name}</a>
+  <a href={orderHref(row.id)}>
+    {typeof row.name === "string" && row.name !== "" ? row.name : row.id}
+  </a>
 {/snippet}
 
 {#snippet amount({ row }: { readonly row: Sale })}
-  <data value={row.amount}>{money.format(row.amount)}</data>
+  <data value={row.amount}>{shown(row)}</data>
 {/snippet}
 
 <DataTable

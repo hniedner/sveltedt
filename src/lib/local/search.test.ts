@@ -96,6 +96,9 @@ describe("LOCAL-20", () => {
     ["RED", "a b"],
     ["apple red", "a"],
     ["RED APPLE", "a"],
+    // White space before the first word and after a phrase is no word
+    [" red apple", "a"],
+    ['"red apple" ', "a"],
     ['"red apple', "a"],
     ['"red apple"', "a"],
     ["“red apple”", "a"],
@@ -255,7 +258,7 @@ describe("LOCAL-23", () => {
   });
   it("reads no value of a column that is not searchable", () => {
     const secret = rows.map((row, i) =>
-      i === 0 ? { ...row, note: { secret: "s3cr3t" } } : row,
+      i === 0 ? { ...row, note: () => "s3cr3t" } : row,
     );
     const run = build(secret, {}, "en", {
       name: {},
@@ -335,11 +338,33 @@ describe("LOCAL-24", () => {
     expect(ids(build(rows, entry)(text("1")).rows)).toEqual([]);
   });
 
+  // One record of a server's answer must not switch off the search for all (data-text.test.ts)
+  it("reads a list or an object by the text its cell shows, in a text filter, a selection and the search", () => {
+    const values: unknown[] = [
+      "red",
+      ["red", ["blue"], null],
+      {},
+      { toString: 1 },
+    ];
+    const query = build(rowsOf(values));
+    for (const [t, expected] of [
+      ["blue", ["b"]],
+      ["red", ["a", "b"]],
+      ["object", ["c"]],
+      ["tostring", []],
+    ] as const) {
+      expect(ids(query(text(t)).rows)).toEqual(expected);
+      expect(ids(query(search(t)).rows)).toEqual(expected);
+    }
+    expect(ids(query(selection(["red,blue,"])).rows)).toEqual(["b"]);
+    expect(ids(query(selection([""])).rows)).toEqual(["d"]);
+  });
+
   describe("a value of another kind", () => {
-    const rows = () => rowsOf(["x", { secret: "s3cr3t" }, "y"]);
+    const rows = () => rowsOf(["x", () => "s3cr3t", "y"]);
     const remedyOf = (message: string) => {
       expect(message).toContain('"v"');
-      expect(message).toContain("object");
+      expect(message).toContain("function");
       expect(message).toMatch(/\b1\b/);
       expect(message).toContain("filterValue");
       expect(message).not.toContain("s3cr3t");
@@ -883,3 +908,12 @@ describe("LOCAL-46", () => {
     },
   );
 });
+
+it.each(["  ", "\t", "\u00a0", "\u3000", "\u2003 "])(
+  "a search and a text filter of white space alone (%j) hide no row, as the table shows none",
+  (blank) => {
+    const run = build(rowsOf(["x", "y"]));
+    expect(ids(run(search(blank)).rows)).toEqual(["a", "b"]);
+    expect(ids(run(text(blank)).rows)).toEqual(["a", "b"]);
+  },
+);

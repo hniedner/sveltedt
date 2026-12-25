@@ -95,8 +95,6 @@ describe("LOCAL-09", () => {
 // @spec("LOCAL-10")
 describe("LOCAL-10", () => {
   const table: [string, unknown, string][] = [
-    ["a plain object", { secret: "s3cr3t" }, "object"],
-    ["an array", ["s3cr3t"], "object"],
     ["a symbol", Symbol("s3cr3t"), "symbol"],
     ["a function", () => "s3cr3t", "function"],
   ];
@@ -111,23 +109,24 @@ describe("LOCAL-10", () => {
   });
 
   it("names the first such row in the given order", () => {
-    const query = build(rowsOf([1, 2, {}, 4, {}]));
+    const fn = () => 0;
+    const query = build(rowsOf([1, 2, fn, 4, fn]));
     const message = refusal(() => query(sortBy("asc"))).message;
     expect(message).toMatch(/\b2\b/);
     expect(message).not.toMatch(/\b4\b/);
   });
 
   it("answers a query without the sort, and refuses the sort again", () => {
-    const query = build(rowsOf([1, { secret: "s3cr3t" }, 2]));
+    const query = build(rowsOf([1, () => "s3cr3t", 2]));
     expect(() => query(sortBy("asc"))).toThrow(Error);
     expect(ids(query({ limit: 100 }).rows)).toEqual(["a", "b", "c"]);
     expect(() => query(sortBy("asc"))).toThrow(Error);
     expect(() => query(sortBy("desc"))).toThrow(Error);
   });
 
-  // The five shapes that carry a text: a key and value, a list, a toString, a symbol, a function's name and text. The
+  // The shapes that carry a text: a symbol, a function's name and text. The
   // refusal is built from the id, the kind, the row and the entry's type, never from the value's characters
-  it.each(["key and value", "list", "toString", "symbol", "function"])(
+  it.each(["symbol", "function"])(
     "never carries a planted string into the message: %s",
     (shape) => {
       const s = "zqplanted7";
@@ -135,9 +134,6 @@ describe("LOCAL-10", () => {
       fn.toString = () => s;
       Object.defineProperty(fn, "name", { value: s });
       const planted: Record<string, unknown> = {
-        "key and value": { [s]: s },
-        list: [s],
-        toString: { toString: () => s },
         symbol: Symbol(s),
         function: fn,
       };
@@ -146,6 +142,34 @@ describe("LOCAL-10", () => {
       expect(message).not.toContain(s);
     },
   );
+});
+
+// One record of a server's answer must not switch off the sort for all (data-text.test.ts)
+describe("a list or an object, as JSON can hold one", () => {
+  // An object without a text shows nothing in its cell, and is sorted as such
+  const values = ["m", ["z"], {}, "b", { toString: 1 }, Object.create(null)];
+  it.each([undefined, { type: "string" as const }])(
+    "is sorted by the text its cell shows, entry %j",
+    (entry) => {
+      expect(order(values, "asc", entry)).toEqual(ofIds("e f c d a b"));
+    },
+  );
+  it.each([
+    ["number", [2, ["1"], {}, true, 1], "b c d e a"],
+    ["date", ["2025", ["2024"], {}, false, "2024"], "b c d e a"],
+  ] as const)(
+    "is empty in a column of type %s, as a boolean is",
+    (type, held, expected) => {
+      expect(order(held, "asc", { type })).toEqual(ofIds(expected));
+    },
+  );
+
+  it("a number in a column of dates is its time in milliseconds", () => {
+    const time = Date.parse("2024-06-01");
+    expect(
+      order(["2025", time, "2024-05-31", time + 1], "asc", { type: "date" }),
+    ).toEqual(ofIds("c b d a"));
+  });
 });
 
 // @spec("LOCAL-11")
@@ -282,7 +306,7 @@ describe("LOCAL-15", () => {
     expect(order(values, "asc", entry)).toEqual(ofIds("a b c"));
   });
   it.each([
-    ["true", true, "boolean"],
+    ["a function", () => 1, "function"],
     ["a date", new Date(0), "object"],
   ])("refuses %s as LOCAL-10 does", (_row, value, word) => {
     const query = build(rowsOf([1, value, 2]), entry);
@@ -293,7 +317,7 @@ describe("LOCAL-15", () => {
     expect(message).toContain("sortValue");
   });
   it("refuses at query time, and answers a query without the sort", () => {
-    const query = build(rowsOf([1, true, 2]), entry);
+    const query = build(rowsOf([1, new Date(0), 2]), entry);
     expect(() => query(sortBy("asc"))).toThrow(Error);
     expect(ids(query({ limit: 100 }).rows)).toEqual(["a", "b", "c"]);
   });
@@ -350,8 +374,9 @@ describe("LOCAL-16", () => {
     expect(order([earliest, text], "asc", entry)).toEqual(ofIds("b a"));
   });
   it.each([
-    ["5", 5, "number"],
-    ["true", true, "boolean"],
+    ["a function", () => 1, "function"],
+    ["a symbol", Symbol("s"), "symbol"],
+    ["a bigint", 5n, "bigint"],
   ])("refuses %s as LOCAL-10 does", (_row, value, word) => {
     const query = build(rowsOf(["2024-01-01", value, "2024-01-02"]), entry);
     const message = refusal(() => query(sortBy("asc"))).message;
@@ -361,7 +386,7 @@ describe("LOCAL-16", () => {
     expect(message).toContain("sortValue");
   });
   it("refuses at query time, and answers a query without the sort", () => {
-    const query = build(rowsOf(["2024-01-01", 5, "2024-01-02"]), entry);
+    const query = build(rowsOf(["2024-01-01", 5n, "2024-01-02"]), entry);
     expect(() => query(sortBy("asc"))).toThrow(Error);
     expect(ids(query({ limit: 100 }).rows)).toEqual(["a", "b", "c"]);
   });
@@ -375,8 +400,6 @@ describe("LOCAL-17", () => {
     ).toEqual(ofIds("e f b c a d"));
   });
   it.each([
-    ["{}", {}, "object"],
-    ["a null-prototype object", Object.create(null), "object"],
     ["a date", new Date(0), "object"],
     ["a symbol", Symbol("s"), "symbol"],
     ["a function", () => 1, "function"],

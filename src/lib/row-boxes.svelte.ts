@@ -68,22 +68,29 @@ export class RowBoxes<Row> {
     const rowId = this.#props().getRowId({ row });
     const selected = !shown();
     const range = this.#shift.take(event);
-    if (selectable)
-      // Stryker disable next-line OptionalChaining: unreachable, see above
-      this.#props().onselectrow?.(
-        range ? { rowId, selected, range: true } : { rowId, selected },
-      );
-    (event.currentTarget as HTMLInputElement).checked = shown();
+    try {
+      if (selectable)
+        // Stryker disable next-line OptionalChaining: unreachable, see above
+        this.#props().onselectrow?.(
+          range ? { rowId, selected, range: true } : { rowId, selected },
+        );
+    } finally {
+      // Also after a callback that throws
+      (event.currentTarget as HTMLInputElement).checked = shown();
+    }
   }
 
   // The header box asks to clear the page only while every selectable row on it is selected, and with none asks
   // nothing (SEL-07). Then it is set back to what the selection says now, as a row's box is (SEL-05). The fallback is
   // unreachable, as pressRow's
   readonly pressPage = (event: MouseEvent): void => {
-    // Stryker disable next-line OptionalChaining: unreachable, see above
-    if (this.selectable.length > 0) this.#props().onselectpage?.(!this.all);
-    const box = event.currentTarget as HTMLInputElement;
-    box.checked = this.all;
-    box.indeterminate = this.mixed;
+    try {
+      // Stryker disable next-line OptionalChaining: unreachable, see above
+      if (this.selectable.length > 0) this.#props().onselectpage?.(!this.all);
+    } finally {
+      const box = event.currentTarget as HTMLInputElement;
+      box.checked = this.all;
+      box.indeterminate = this.mixed;
+    }
   };
 }

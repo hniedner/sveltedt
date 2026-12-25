@@ -30,6 +30,9 @@
   //                     sticky.html before the package's stylesheet): a background of rgb(200, 230, 255) (STK-18)
   //   ?wideCode         Code's `class` "wide-code" (12 rem wide, site/src/sticky.css): the links and "Due" elements of the
   //                     Date column then lie in Code's inline extent when Date's left edge is at Code's (STK-17, STK-19)
+  // The long values (long-values.spec.ts) add:
+  //   ?breaks           Name's `class` "breaks" (`overflow-wrap: anywhere`, sticky.css)
+  //   ?longLinks the links with the styles the cells guide names for a long text ("long-text", sticky.css)
   // The focus scroll (STK-08) adds:
   //   ?rows=50          that many rows (not given: 200)
   //   ?busy             `busy` with `oncancel`: Cancel shows beside the still-loading text from 6 seconds on
@@ -50,11 +53,12 @@
   //                     the footer can scroll up to the header)
   //   ?nested           with `?expanded`, row 1's detail holds a nested table ("Inner table", no rows, `status`
   //                     'stopped' and an `onretry` that passes 'loading') in place of the text and the link
+  //   ?innerSticky      with `?nested`, that table's column is sticky
   //   ?inDialog         the table inside an application `dialog`, opened with `showModal()`
   //   ?regionBorder     an 8 px border at the region's inline start (the class "region-border", sticky.css)
   // A test changes the table after the mount through window.__table.set({ columnState, sticky, given, longName, otherIds }):
   // `columnState` replaces it, `sticky` is the list of the sticky column ids, `given` the ids in the order `columns`
-  // gives them, `longName` true gives every Name a long text of one word, so Name grows wider, `otherIds` true gives every row another id (`s001` for `r001`) and the same texts.
+  // gives them, `longName` true gives every Name a long text of one word, so Name grows wider, `otherIds` true gives every row another id (`s001` for `r001`) and the same texts, `firstName` is row 1's name.
   // The button "Turn on stickyHeader", outside the table, turns `stickyHeader` on after the mount, and "Set stickyTop to
   // 250" sets `stickyTop` to 250 after it (the bar follows); "Before the table" is the focusable element just before the
   // table.
@@ -88,6 +92,7 @@
   let given = $state.raw<string[]>([]);
   let longName = $state.raw(false);
   let otherIds = $state.raw(false);
+  let firstName = $state.raw<string | null>(null);
   let columnState = $state.raw<DataTableColumnState | null>(
     params.has("widths")
       ? { hidden: [], widths: { name: 200 } }
@@ -104,7 +109,10 @@
       const n = String(index + 1).padStart(3, "0");
       return {
         id: `${otherIds ? "s" : "r"}${n}`,
-        name: `Row ${n}${longName ? ` ${"x".repeat(60)}` : ""}`,
+        name:
+          index === 0 && firstName !== null
+            ? firstName
+            : `Row ${n}${longName ? ` ${"x".repeat(60)}` : ""}`,
         code: `C-${n}`,
         date: `2026-01-${String((index % 28) + 1).padStart(2, "0")}`,
       };
@@ -118,6 +126,7 @@
       value: ({ row }) => row.name,
       sortable: ["asc", "desc"],
       ...(params.has("vwName") ? { cell: vw } : {}),
+      ...(params.has("breaks") ? { class: "breaks" } : {}),
       ...(params.has("footer") ? { footer: "Total" } : {}),
     },
     {
@@ -160,12 +169,14 @@
         given?: string[];
         longName?: boolean;
         otherIds?: boolean;
+        firstName?: string;
       }): void => {
         if ("columnState" in next) columnState = next.columnState ?? null;
         if (next.sticky) stickyIds = next.sticky;
         if (next.given) given = next.given;
         if (next.longName !== undefined) longName = next.longName;
         if (next.otherIds !== undefined) otherIds = next.otherIds;
+        if (next.firstName !== undefined) firstName = next.firstName;
       },
     },
   });
@@ -223,7 +234,12 @@
   // The nested table of `?nested`
   let innerStatus = $state<"stopped" | "loading">("stopped");
   const inner: DataTableColumn<Item>[] = [
-    { id: "name", label: "Name", value: ({ row }) => row.name },
+    {
+      id: "name",
+      label: "Name",
+      value: ({ row }) => row.name,
+      sticky: params.has("innerSticky"),
+    },
   ];
   $effect(() => {
     for (const element of [bar, spacer])
@@ -232,7 +248,9 @@
 </script>
 
 {#snippet go({ row }: { readonly row: Item })}
-  <a href="#go-{row.id}">Go {row.name}</a>{#if due}<span class="due">
+  <a href="#go-{row.id}" class={[params.has("longLinks") && "long-text"]}>
+    Go {row.name}
+  </a>{#if due}<span class="due">
       Due
     </span>{/if}{#if row.id === "r001" && params.has("popover")}<div
       popover="manual"

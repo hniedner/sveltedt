@@ -91,11 +91,17 @@
   let cellElement = $state<HTMLTableCellElement | null>(null);
   // An empty categorical options list is no filter (FILT-32) while nothing is selected and the dialog is closed (#1825)
   let open = $state(false);
-  // Its button is there only as it is about to go, not as it comes
   const filtered = handOver(
-    () => open || filterOf(column, filters) !== null,
-    () =>
-      keep(cellElement?.querySelector<HTMLElement>("button[popovertarget]")),
+    () => (open ? column.filter : filterOf(column, filters)) ?? null,
+    // As the filter goes: its button, or what holds focus in its dialog
+    (next) => {
+      if (next === null)
+        keep(
+          cellElement?.querySelector<HTMLElement>(
+            ":is([popovertarget], [popover], [popover] *):focus",
+          ),
+        );
+    },
   );
   // The grip, while it is shown, which a pointer drags to move its column (COL-14)
   let gripElement = $state<HTMLSpanElement | null>(null);
@@ -204,10 +210,10 @@
   {:else}
     <!-- An element, so the stylesheet's gap reaches the part after it (THEME-58) -->
     <span>{column.label}</span>
-  {/if}{#if filtered.current && column.filter}<ColumnFilter
+  {/if}{#if filtered.current}<ColumnFilter
       id={column.id}
       label={column.label}
-      filter={column.filter}
+      filter={filtered.current}
       onopen={(next: boolean) => (open = next)}
       applied={appliedFilter(filters, column.id)}
       {words}

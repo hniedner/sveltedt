@@ -23,14 +23,34 @@ const ROWS: [string, unknown, unknown][] = [
     [entry("7")],
   ],
   [
+    "gives a value once that is listed as a number and as text",
+    { columnControl: { status: [entry(1), entry("2"), entry("1")] } },
+    [entry("1"), entry("2")],
+  ],
+  [
     "leaves out the entry for rows without a value",
     { columnControl: { status: [entry(""), entry("open")] } },
     [entry("open")],
   ],
   [
-    "tells two values apart that differ in white space alone, which the table reads as one label",
+    "keeps two values that differ in white space alone, each as it is",
     { columnControl: { status: [entry("open"), entry("open ")] } },
-    [entry("open"), entry("open ", '"open "')],
+    [entry("open"), entry("open ")],
+  ],
+  [
+    "leaves out an entry that is null or has no value",
+    {
+      columnControl: {
+        status: [
+          null,
+          { value: null },
+          { value: { toString: 1 } },
+          {},
+          entry("open"),
+        ],
+      },
+    },
+    [entry("open")],
   ],
   ["gives an empty list as one", { columnControl: { status: [] } }, []],
   [

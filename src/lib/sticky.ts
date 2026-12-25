@@ -4,19 +4,27 @@
 
 const PROPERTY = "inset-inline-start";
 
-// The offset of each of the header row's leading `cells`: the sum of the widths of those before it, fractional
-export function offsetsOf(cells: readonly Element[]): number[] {
+// The offset of each of the header row's leading `cells`: the sum of the widths of those before it, fractional. None
+// while the cells take more than 70 % of `scroller`'s width, as one long value of a cell can make them: stuck, they
+// would cover the other columns at every scroll place. A cell without an offset keeps its place and width and scrolls
+export function offsetsOf(
+  cells: readonly Element[],
+  scroller: Element,
+): number[] {
   let sum = 0;
-  return cells.map((cell) => {
+  const offsets = cells.map((cell) => {
     const at = sum;
     // Stryker disable next-line AssignmentOperator: in the browser only, STK-03's rows (sticky-columns.spec.ts) kill it
     sum += cell.getBoundingClientRect().width;
     return at;
   });
+  // Held in the browser by the rows that let go (sticky-columns.spec.ts)
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,ArithmeticOperator,ArrayDeclaration: see above
+  return sum > scroller.clientWidth * 0.7 ? [] : offsets;
 }
 
 // Writes the offsets on the sticky cells of each row of `table`, and removes an offset from every cell that has left
-// the sticky set, which a positioned cell (the dragged column's mark, COL-39) would otherwise take. A row's sticky
+// the sticky set, or from all of them where there is no offset, which a positioned cell (the dragged column's mark, COL-39) would otherwise take. A row's sticky
 // cells are its leading ones that carry `sdt-sticky`; a cell that spans its row (a detail row, the message row) carries
 // none
 export function placeSticky(
@@ -24,8 +32,10 @@ export function placeSticky(
   offsets: readonly number[],
 ): void {
   for (const row of table.rows) placeRow(row, offsets);
+  // Stryker disable next-line ConditionalExpression,EqualityOperator,StringLiteral: held in the browser, see above
+  const gone = offsets.length === 0 ? "" : ":not(.sdt-sticky)";
   for (const cell of table.querySelectorAll<HTMLElement>(
-    `:scope > * > tr > :not(.sdt-sticky)[style*="${PROPERTY}"]`,
+    `:scope > * > tr > ${gone}[style*="${PROPERTY}"]`,
   ))
     cell.style.removeProperty(PROPERTY);
 }

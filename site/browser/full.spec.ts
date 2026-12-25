@@ -219,8 +219,9 @@ test.describe("FULL-09, the full page links the spacing stylesheet while its URL
 
 // @spec("FULL-05")
 test.describe("FULL-05, the full page's Name column is sticky", () => {
-  test.use({ viewport: { width: 320, height: 640 } });
-  test("at 320 px the region scrolled to its end: Name keeps its offset after the box and details columns, Date moves", async ({
+  // The box, the details and Name together take 230 px: at 320 px that is more than 70 % of the width, so they let go
+  test.use({ viewport: { width: 400, height: 640 } });
+  test("at 400 px the region scrolled to its end: Name keeps its offset after the box and details columns, Date moves", async ({
     page,
   }) => {
     await page.goto("/full.html");

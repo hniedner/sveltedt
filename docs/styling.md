@@ -339,8 +339,7 @@ Return class names your application picks, as above, not values taken from the d
 lands as classes and can name any class on the page.
 
 A hook must only read the row and state, never change them, and it runs where the table renders, on the server too.
-One that is not a function, throws or returns anything else (a number, `false`) shows the invalid-input alert and logs
-`classInvalid`.
+One that is not a function or throws shows the invalid-input alert and logs `classInvalid`. Anything else it returns is read as text, and nothing for null.
 
 ## Properties set inline
 
@@ -401,6 +400,12 @@ with resizable columns the component pins both columns to its own 40 px and your
 `sdt-box` is the label around a selection box: `.sdt-box > input` reaches the box itself. The label is the box's pointer
 target, at least 24 by 24 px, so a rule that shrinks it gives up the target size the accessibility statement claims
 (WCAG 2.5.8).
+
+**What takes the width without `widths`.** Since 1.4.1, sticky columns stick only while together, with the box and
+details columns, they take at most 70 % of the width they stick in, the region's or, with `stickyHeader`, the browser
+window's: past that they scroll with the others, so on a phone keep them few and narrow. A long text without a space
+makes any column as wide as itself, unless its `class` lets it break ([what a cell does with any
+value](guides/cells-and-filters.md#what-a-cell-does-with-any-value)).
 
 ## Filter dialog placement
 

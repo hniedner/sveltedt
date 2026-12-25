@@ -245,7 +245,7 @@ describe("LOCAL-29", () => {
   it("keeps the values a refused sort read: w asc, v asc is refused, then w desc reads none", () => {
     const rows: Row[] = [
       { id: "a", v: 1, w: 1 },
-      { id: "b", v: {}, w: 2 },
+      { id: "b", v: () => 0, w: 2 },
       { id: "c", v: 3, w: 3 },
     ];
     const { query, take } = counted(rows);
@@ -263,7 +263,7 @@ describe("LOCAL-30", () => {
     const query = createLocalQuery<Row>({
       rows: [
         { id: "a", v: 2, w: "x" },
-        { id: "b", v: 1, w: {} },
+        { id: "b", v: 1, w: () => 0 },
         { id: "c", v: 3, w: "x" },
       ],
       locale: "en",

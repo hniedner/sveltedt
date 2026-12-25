@@ -27,18 +27,33 @@
   let page = $state.raw({ rows: [] as Order[], total: 0, unfilteredTotal: 0 });
   let status: DataTableStatus = $state("loading");
   let busy = $state(false);
+  // Where the rows stand among all, for the pager and the table's own words, once an answer has come. The pager then
+  // stays, also after a failure, so a press in it keeps focus
+  let paged = $state(false);
+  const place = $derived(
+    paged
+      ? {
+          offset: query.offset,
+          limit: query.limit,
+          total: page.total,
+          unfilteredTotal: page.unfilteredTotal,
+        }
+      : null,
+  );
   // The request that runs, if one does
   let running: AbortController | undefined;
 
-  // An answer the table and the pager can show: a list of rows and the two counts
+  // An answer the table and the pager can show: a list of rows with ids and the two counts
   function isPage(answer: unknown): answer is typeof page {
     const { rows, total, unfilteredTotal } = (answer ?? {}) as Partial<
       typeof page
     >;
     return (
       Array.isArray(rows) &&
-      Number.isSafeInteger(total) &&
-      Number.isSafeInteger(unfilteredTotal)
+      rows.every((row) => ["string", "number"].includes(typeof row?.id)) &&
+      [total, unfilteredTotal].every(
+        (count) => Number.isSafeInteger(count) && Number(count) >= 0,
+      )
     );
   }
 
@@ -64,7 +79,12 @@
       const answer: unknown = await response.json();
       if (request.signal.aborted) return;
       if (!isPage(answer)) throw new Error("The route's answer is no page.");
+      // A page past the end, as after a search that left fewer rows or after rows were deleted: ask for the last one
+      const last = Math.floor((answer.total - 1) / next.limit) * next.limit;
+      if (answer.rows.length === 0 && answer.total > 0 && next.offset > last)
+        return await load({ ...next, offset: last });
       page = answer;
+      paged = true;
       answered = next;
       status = "ready";
     } catch (error) {
@@ -107,15 +127,13 @@
   onreset={() => load({ ...initial, limit: query.limit })}
   oncancel={cancel}
   onretry={() => load(query)}
+  pageInfo={place}
   caption="Orders"
   regionLabel="Orders"
 />
-{#if status === "ready"}
+{#if place}
   <Pagination
-    offset={query.offset}
-    limit={query.limit}
-    total={page.total}
-    unfilteredTotal={page.unfilteredTotal}
+    {...place}
     onpage={(offset) => load({ ...query, offset })}
     label="Orders pages"
   />

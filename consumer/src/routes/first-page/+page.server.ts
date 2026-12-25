@@ -4,11 +4,12 @@
 import type { PageServerLoad } from "./$types";
 import { createConnectionRequest } from "@coding_doc/sveltedt/connection";
 import { firstAnswer } from "../../lib/first-answer.ts";
-import { map, query } from "../../lib/first-page.ts";
+import { fields, map, query } from "../../lib/first-page.ts";
 
 export const load: PageServerLoad = async ({ fetch }) => ({
   answer: await firstAnswer(
     fetch,
     createConnectionRequest({ columns: map }, query),
+    fields,
   ),
 });

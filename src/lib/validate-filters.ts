@@ -1,6 +1,6 @@
 // The fault rows of the column filters (FILT-32) and of the search, its options and its limits, which validate.ts asks
 // after SORT-15's
-import { firstFault, hasDuplicate, isEmpty, isObject } from "./checks.js";
+import { firstFault, isObject } from "./checks.js";
 import type { TableFault } from "./faults.js";
 import { filterOf } from "./filters.js";
 import { isOptions, isSettings } from "./search-settings.js";
@@ -18,57 +18,30 @@ interface FilterInput {
   maxLength?: unknown;
 }
 
-// One filter as its type says (the filterInvalid rows of FILT-32); the label of FILT-53's option counts for the duplicate check
-function filterShapeFault(filter: unknown, emptyLabel: string): boolean {
+// One filter as its type says (the filterInvalid rows of FILT-32): its shape alone. What an option's value and label
+// hold is often the data's, which must not take the table away: any value is read as text (offered)
+function filterShapeFault(filter: unknown): boolean {
   // Not null here; a filter that is no object has no kind, and is refused with the kinds that are none of the two
   const { kind, emptyOption, options } = filter as Record<string, unknown>;
   if (kind === "text") return emptyOption === true;
-  // Array.from reads a hole, which `some` and `map` skip, as undefined: no option, as null is. A non-list reads as
-  // none, refused by its own row before any row reads `given`
-  const given = (
-    Array.isArray(options) ? Array.from(options as unknown[]) : []
-  ) as {
-    value: unknown;
-    label: unknown;
-  }[];
   return [
     // Neither a text nor a categorical filter
     () => kind !== "categorical",
     // Options that are not a list (an empty list is no filter: filterOf)
     () => !Array.isArray(options),
-    // An option that is no object, or has an empty value or label
+    // An option that is no object. Array.from reads a hole, which `some` skips, as undefined: no option, as null is
     () =>
-      given.some(
-        (option) =>
-          !isObject(option) ||
-          isEmpty(option["value"]) ||
-          isEmpty(option["label"]),
-      ),
+      Array.isArray(options) &&
+      Array.from(options as unknown[]).some((option) => !isObject(option)),
     // An emptyOption that is neither a boolean nor left out
     () => emptyOption != null && typeof emptyOption !== "boolean",
-    // Two options with one value
-    () => hasDuplicate(given.map((option) => option.value)),
-    // Two options with one label, the option of FILT-53 included; every label is a string here (the option row above)
-    () => {
-      const labels = (given as { label: string }[]).map((option) =>
-        option.label.trim(),
-      );
-      return hasDuplicate(
-        emptyOption === true ? [...labels, emptyLabel.trim()] : labels,
-      );
-    },
   ].some((holds) => holds());
 }
 
-// A categorical entry's selection: a list of texts, none twice. A text no option has is a choice of its own (#1825);
-// Array.from reads a hole, which `some` skips, as undefined
-function selectionFault(selected: unknown): boolean {
-  if (!Array.isArray(selected)) return true;
-  const values = Array.from(selected as unknown[]);
-  return (
-    values.some((value) => typeof value !== "string") || hasDuplicate(values)
-  );
-}
+// A list of texts; Array.from reads a hole, which `every` skips, as undefined
+const isTexts = (list: unknown): boolean =>
+  Array.isArray(list) &&
+  Array.from(list as unknown[]).every((text) => typeof text === "string");
 
 // An applied entry as its column's filter allows (FILT-32, filterStateInvalid)
 function entryFault(entry: unknown, filter: unknown): boolean {
@@ -76,7 +49,7 @@ function entryFault(entry: unknown, filter: unknown): boolean {
     return true;
   return entry["kind"] === "text"
     ? typeof entry["text"] !== "string"
-    : selectionFault(entry["selected"]);
+    : !isTexts(entry["selected"]);
 }
 
 export const hasFilter =
@@ -84,22 +57,17 @@ export const hasFilter =
   (column: FilterInput["columns"][number]): boolean =>
     filterOf(column, filters) !== null;
 
-// A column whose filter is not as its type says, `emptyLabel` the shown label of FILT-53's option
-export const filterInvalid =
-  (emptyLabel: string) =>
-  (column: FilterInput["columns"][number]): boolean =>
-    hasFilter(null)(column) && filterShapeFault(column.filter, emptyLabel);
+// A column whose filter is not as its type says
+export const filterInvalid = (
+  column: FilterInput["columns"][number],
+): boolean => hasFilter(null)(column) && filterShapeFault(column.filter);
 
 // The filter faults of FILT-32's table, the first row that applies; a filter given as null, or categorical with an
-// empty options list, is no filter, as left out (filterOf). `emptyOption` is the shown label of the option of FILT-53;
-// it takes part in the duplicate-label check
-export function filterFault(
-  input: FilterInput,
-  emptyOption: string,
-): TableFault | null {
+// empty options list, is no filter, as left out (filterOf)
+export function filterFault(input: FilterInput): TableFault | null {
   const { columns, filters } = input;
   return firstFault<TableFault>([
-    ["filterInvalid", () => columns.some(filterInvalid(emptyOption))],
+    ["filterInvalid", () => columns.some(filterInvalid)],
     [
       "filterHandlerMissing",
       () =>

@@ -707,16 +707,26 @@ describe("a selected value no option has is a choice of its own in the simulated
   });
 
   it.each([
-    ["a zero-width space", "\u200b"],
-    ["a mark for the text direction", "\u202e"],
-    ["spaces", "  "],
+    ["a zero-width space", "\u200b", "U+200B"],
+    ["a mark for the text direction", "\u202e", "U+202E"],
+    ["spaces", "  ", "U+0020 U+0020"],
+    ["a filler that counts as a letter", "\u3164", "U+3164"],
+    ["a pattern without a dot", "\u2800", "U+2800"],
+    ["marks without a letter", "\u0301", "U+0301"],
+    ["a note without a head", "\u{1d159}", "U+1D159"],
+    ["a blank hieroglyph", "\u{13441}", "U+13441"],
   ])(
-    "has that word too where nothing of the value can be seen: %s",
-    async (_name, value) => {
-      const table = mount({ ...withOptions(given), ...selecting(value) });
-      expect(badges(table)).toEqual(["Status: (empty)"]);
+    "is named by its characters' numbers where nothing of the value can be seen: %s",
+    async (_name, value, words) => {
+      const table = mount({ ...withOptions(given), ...selecting(value, "") });
+      expect(badges(table)).toEqual([`Status: ${words}, (empty)`]);
       await toggle(table, 0, "open");
-      expect(choices(table)).toEqual(["Active", "Inactive", "x (empty)"]);
+      expect(choices(table)).toEqual([
+        "Active",
+        "Inactive",
+        `x ${words}`,
+        "x (empty)",
+      ]);
     },
   );
 
@@ -727,6 +737,17 @@ describe("a selected value no option has is a choice of its own in the simulated
     const table = mount({ ...withOptions(given), ...selecting(...many) });
     expect(performance.now() - from).toBeLessThan(2_000);
     expect(badges(table)[0]).toMatch(/^Status: v0, v1, .*, v99999$/);
+  });
+
+  // More than a page writes into an address; each is a choice of its own
+  it("opens its dialog with 2,000 selected values, each ticked", async () => {
+    const many = Array.from({ length: 2_000 }, (_, index) => `v${index}`);
+    const table = mount({ ...withOptions(given), ...selecting(...many) });
+    await toggle(table, 0, "open");
+    expect(choice(table, "v1999").checked).toBe(true);
+    expect(
+      table.container.querySelectorAll("[popover] input:checked"),
+    ).toHaveLength(2_000);
   });
 
   it("the application takes the filter away while its dialog is open and gives it back with no options: no filter", async () => {
@@ -834,6 +855,20 @@ describe("a selected value no option has is a choice of its own in the simulated
     button?.focus();
     expect(document.activeElement).toBe(button);
     await table.rerender(selecting());
+    expect(filterButton(table)).toBeNull();
+    expect(document.activeElement).toBe(
+      within(table.container).getByRole("table"),
+    );
+  });
+
+  it("the application takes the filter away: its button hands focus to the table, and keeps it as the filter only changes", async () => {
+    const table = mount({ ...withOptions(given), ...selecting() });
+    const button = filterButton(table);
+    button?.focus();
+    await table.rerender(withOptions([...given]));
+    expect(document.activeElement).toBe(button);
+    const [column] = withOptions(given).columns;
+    await table.rerender({ columns: [{ ...column, filter: null }] });
     expect(filterButton(table)).toBeNull();
     expect(document.activeElement).toBe(
       within(table.container).getByRole("table"),

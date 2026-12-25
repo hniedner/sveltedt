@@ -1,3 +1,5 @@
+import { untrack } from "svelte";
+
 // Adapted from ontoprism, frontend/src/lib/components/data-table/DataTableFilterPopover.svelte (Apache License 2.0,
 // the owner's own project): the pause timer with its cancel and teardown, and the apply step that compares the text
 // with the applied one and emits.
@@ -17,6 +19,8 @@ export class SearchText {
   // Typed since the field last took the applied text or applied its own (cleared by an apply that is not refused); a
   // plain field, so the effect below does not rerun on it (`own` does, via `own?.trim()`)
   #newer = false;
+  // The texts emitted that the applied search has not shown yet, oldest first
+  #sent: string[] = [];
   #timer: ReturnType<typeof setTimeout> | undefined;
   readonly #applied: () => string;
   readonly #settings: () => {
@@ -35,10 +39,17 @@ export class SearchText {
     this.#settings = settings;
     this.#emit = emit;
     // A changed applied search replaces the field's text, unless newer typing holds it (FILT-44, FILT-49) or it is the
-    // field's own text trimmed (FILT-58)
+    // field's own text trimmed (FILT-58), or one the field emitted before its last: an application that sets the
+    // search as each answer comes, or whose props wait for an `await`, gives these back late, one by one
     $effect.pre(() => {
       const now = this.#applied();
-      if (!this.#newer && now !== this.own?.trim()) this.own = null;
+      untrack(() => {
+        // Those up to it are answered; a search from elsewhere ends the wait
+        const answered = this.#sent.indexOf(now) + 1;
+        this.#sent = this.#sent.slice(answered || this.#sent.length);
+        const waits = this.#newer || this.#sent.length > 0;
+        if (!waits && now !== this.trimmed) this.own = null;
+      });
     });
     // A pause that is still running when the field goes emits nothing (FOOT-05, FILT-35: a dialog that closes removes
     // its field)
@@ -72,7 +83,9 @@ export class SearchText {
     clearTimeout(this.#timer);
     const { delay, onEnter } = this.#settings();
     if (onEnter) return;
-    if (delay === 0) this.apply();
+    // After the field's own text is drawn: under experimental.async a text set together with the search would wait with it
+    // for the rows, and then be written over newer typing
+    if (delay === 0) queueMicrotask(() => this.apply());
     else this.#timer = setTimeout(() => this.apply(), delay);
   }
 
@@ -85,6 +98,7 @@ export class SearchText {
     // Cleared before the equality return: a field that holds the applied text has taken it (FILT-44)
     this.#newer = false;
     if (text === this.#applied()) return;
+    this.#sent.push(text);
     this.#emit(text);
   }
 }

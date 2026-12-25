@@ -42,29 +42,40 @@
     onerror: (error) => console.error(error),
   });
 
-  // The address to the helper: on Back and Forward, the query of the address reached. After the page's own
-  // navigation the query is the helper's own, and an equal query does nothing.
+  // The query of the address as this page last read or wrote it
+  let known = untrack(() => format(parse(page.url.searchParams)));
+
+  // The address to the helper: on Back and Forward, the query of the address reached. An address the page wrote itself
+  // is known: it can arrive after the reader's next press, which it must not undo.
   $effect(() => {
     const query = parse(page.url.searchParams);
+    const text = format(query);
+    if (text === known) return;
+    known = text;
     untrack(() => (connection.query = query));
   });
 
   // The helper to the address, once the page asked for is there: compared as `format` writes them, so an address
-  // written otherwise (`+` or `%20`, other keys) is not rewritten while it holds the same query. A search replaces the
-  // history entry rather than add one per word, and so does a page that takes the place of one past the last, which
-  // Back would only leave again; `reset: false` keeps focus and scroll where they are.
+  // written otherwise (`+` or `%20`, other keys) is not rewritten while it holds the same query; and compared with the
+  // address written last, which may still be on its way. A search replaces the history entry rather than add one per
+  // word, and so does a page that takes the place of one past the last, which Back would only leave again, and a return
+  // to the address still shown; `reset: false` keeps focus and scroll where they are.
   $effect(() => {
     const { query, table } = connection;
     if (table.busy || table.status === "loading") return;
     untrack(() => {
       const shown = parse(page.url.searchParams);
       const next = format(query);
-      if (next === format(shown)) return;
+      if (next === known) return;
+      known = next;
       void goto(next === "" ? page.url.pathname : `?${next}`, {
         reset: false,
         replace:
+          next === format(shown) ||
           query.search !== shown.search ||
-          (shown.offset ?? 0) >= (connection.pager?.total ?? Infinity),
+          // Only the page differs, and the one shown is past the end
+          (next === format({ ...shown, offset: query.offset }) &&
+            (shown.offset ?? 0) >= (connection.pager?.total ?? Infinity)),
       });
     });
   });

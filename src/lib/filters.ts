@@ -1,3 +1,5 @@
+import { isSeen } from "./checks.js";
+import { cellText } from "./client-text.js";
 import { HIDES_RESET } from "./faults.js";
 import type { TableFault } from "./faults.ts";
 import { nextFilters } from "./intents.js";
@@ -45,30 +47,40 @@ export function filterOf<Filter>(
     : filter;
 }
 
+// The words of a choice: its label, else its value, each where something of it can be seen, else the word for no value
+// where the value is empty, else the numbers of the value's characters. What a text holds is often the data's, so it
+// never makes the filter invalid
+const wordsOf = (value: string, label: string, emptyLabel: string): string =>
+  [label, value].find(isSeen) ??
+  (Array.from(
+    value,
+    (char) =>
+      // Array.from gives no empty text, so each has a code point
+      // Stryker disable next-line OptionalChaining: see above
+      `U+${char.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}`,
+  ).join(" ") ||
+    emptyLabel);
+
 // The options a categorical filter offers: its given ones, then with `emptyOption` one more for no value, whose value
-// is '' (FILT-53), then each of the values `selected` no option has, under its own text, or under the word for no value
-// where nothing of it can be seen (#1825). A set, as an address can bring many values
+// is '' (FILT-53), unless one of them has it, then each of the values `selected` no option has (#1825). Sets, as an
+// address can bring many values
 export function offered(
-  filter: CategoricalFilter,
+  { options, emptyOption }: CategoricalFilter,
   emptyLabel: string,
   selected: readonly string[],
 ): { value: string; label: string }[] {
-  const given = filter.emptyOption
-    ? [...filter.options, { value: "", label: emptyLabel }]
-    : filter.options;
-  const values = new Set(given.map((option) => option.value));
-  return [
-    ...given,
-    ...selected
-      .filter((value) => !values.has(value))
-      .map((value) => ({
-        value,
-        label: SEEN.test(value) ? value : emptyLabel,
-      })),
-  ];
+  // Two options with one value are one choice, at the first one's place and with the last one's label. Each is read
+  // as text, as an answer's list can hold a number or a null
+  const labels = new Map(
+    options.map(({ value, label }) => [cellText(value), cellText(label)]),
+  );
+  for (const value of emptyOption ? ["", ...selected] : selected)
+    if (!labels.has(value)) labels.set(value, "");
+  return Array.from(labels, ([value, label]) => ({
+    value,
+    label: wordsOf(value, label, emptyLabel),
+  }));
 }
-// A letter, a number, a mark of punctuation or a symbol
-const SEEN = /[\p{L}\p{N}\p{P}\p{S}]/u;
 
 // A dialog shows a find field above its list while the list holds more than 10 entries: a filter's options (FILT-52)
 // and the chooser's columns (COL-44)

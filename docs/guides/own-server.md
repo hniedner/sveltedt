@@ -78,18 +78,33 @@ its own with no helper. It posts the whole query as JSON:
   let page = $state.raw({ rows: [] as Order[], total: 0, unfilteredTotal: 0 });
   let status: DataTableStatus = $state("loading");
   let busy = $state(false);
+  // Where the rows stand among all, for the pager and the table's own words, once an answer has come. The pager then
+  // stays, also after a failure, so a press in it keeps focus
+  let paged = $state(false);
+  const place = $derived(
+    paged
+      ? {
+          offset: query.offset,
+          limit: query.limit,
+          total: page.total,
+          unfilteredTotal: page.unfilteredTotal,
+        }
+      : null,
+  );
   // The request that runs, if one does
   let running: AbortController | undefined;
 
-  // An answer the table and the pager can show: a list of rows and the two counts
+  // An answer the table and the pager can show: a list of rows with ids and the two counts
   function isPage(answer: unknown): answer is typeof page {
     const { rows, total, unfilteredTotal } = (answer ?? {}) as Partial<
       typeof page
     >;
     return (
       Array.isArray(rows) &&
-      Number.isSafeInteger(total) &&
-      Number.isSafeInteger(unfilteredTotal)
+      rows.every((row) => ["string", "number"].includes(typeof row?.id)) &&
+      [total, unfilteredTotal].every(
+        (count) => Number.isSafeInteger(count) && Number(count) >= 0,
+      )
     );
   }
 
@@ -115,7 +130,12 @@ its own with no helper. It posts the whole query as JSON:
       const answer: unknown = await response.json();
       if (request.signal.aborted) return;
       if (!isPage(answer)) throw new Error("The route's answer is no page.");
+      // A page past the end, as after a search that left fewer rows or after rows were deleted: ask for the last one
+      const last = Math.floor((answer.total - 1) / next.limit) * next.limit;
+      if (answer.rows.length === 0 && answer.total > 0 && next.offset > last)
+        return await load({ ...next, offset: last });
       page = answer;
+      paged = true;
       answered = next;
       status = "ready";
     } catch (error) {
@@ -158,15 +178,13 @@ its own with no helper. It posts the whole query as JSON:
   onreset={() => load({ ...initial, limit: query.limit })}
   oncancel={cancel}
   onretry={() => load(query)}
+  pageInfo={place}
   caption="Orders"
   regionLabel="Orders"
 />
-{#if status === "ready"}
+{#if place}
   <Pagination
-    offset={query.offset}
-    limit={query.limit}
-    total={page.total}
-    unfilteredTotal={page.unfilteredTotal}
+    {...place}
     onpage={(offset) => load({ ...query, offset })}
     label="Orders pages"
   />
@@ -178,6 +196,10 @@ typed next would show rows that match neither the marks nor the boxes on screen.
 `AbortController`: a new request aborts the one that runs, and an answer or a rejection is dropped once its signal is
 aborted, wherever it arrives. A transport that cannot abort (a message over a socket) numbers its requests and drops
 an answer whose number is not the latest.
+
+**A page past the end.** A search answered after a press on "Last page", or rows deleted meanwhile, can leave no row
+at the offset asked for. The page then asks again, for the last page there is. `pageInfo` gives the table the pager's
+numbers, so its own words agree with them: "No rows on this page." where the total says there are some.
 
 **`status` and `busy`.** While rows are on screen, the next request runs as `busy` true with those rows kept, so they
 stay readable; with none (the first load, or after a failure, whose rows the failed state does not show), as `status`
@@ -207,30 +229,117 @@ held](https://github.com/hniedner/sveltedt/tree/2d664e77e093aa25ce6dd16c38570898
 
 ## The route
 
-The page's route, `src/routes/transport/orders/+server.ts`, answers the query with the local data source's query
-function, `createLocalQuery` from `@coding_doc/sveltedt/query`, the same function that answers the test site's
-`/api/orders`. It stands in for your data store; a route over a database translates the same query into its query
-language:
+Both routes here answer with the local data source's query function, `createLocalQuery` from
+`@coding_doc/sveltedt/query`, the same function that answers the test site's `/api/orders`. It stands in for your data
+store; a route over a database translates the same query into its query language.
 
-<!-- quick start: consumer/src/routes/transport/orders/+server.ts -->
+### When users may see different rows
+
+**The query's filters are no access control.** They are what the user asks for, and anyone can send others by hand.
+They are also made to be forgiving: an empty selection, or a filter under a misspelt key, filters nothing, so every
+row comes back. Do not add a rule such as "only this user's region" to the query, and do not check that the query
+holds one. Limit the rows first, by a comparison of your own, and run the query over the rows that are left:
+
+<!-- quick start: consumer/src/routes/own-orders/+server.ts -->
 
 ```ts
-// The route the transport page posts its query to: it answers with the local data source's query function over the
-// 20 example orders, the function the test site's server answers with. Your route queries your own data store
-// instead, from the same query.
+// A route whose users each see their own rows only. The rows are limited to the user's first, by a comparison of the
+// server's own; the client's query then runs over what is left, so nothing it asks, and no count, can tell of the rest.
 import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
-import type { DataTableQuery } from "@coding_doc/sveltedt";
 import { createLocalQuery, isQueryRefusal } from "@coding_doc/sveltedt/query";
-import { orders } from "../../../lib/orders.ts";
+import { records, regionsOf } from "../../lib/server/own-orders.ts";
+import { readQuery } from "../../lib/server/read-query.ts";
 
-const answer = createLocalQuery({
-  rows: orders,
-  columns: { name: {} },
-  locale: "en",
-});
+export const POST: RequestHandler = async ({ cookies, request }) => {
+  // Take the user from your own authentication (`locals.user` after your hook, for example): this cookie is a stand-in
+  // that anyone can write
+  const regions = regionsOf(cookies.get("example-user"));
+  if (regions === undefined) error(401, "Sign in first.");
+  const query = await readQuery(request);
+  // The user's rows, with only the fields the page shows. A user with no region gets no row
+  const rows = records
+    .filter(({ region }) => regions.includes(region))
+    .map(({ id, name, region }) => ({ id, name, region }));
+  // Only the columns the page shows: a sort or a filter on another one, `margin` for example, is refused
+  const answer = createLocalQuery({
+    rows,
+    columns: { name: {}, region: {} },
+    locale: "en",
+  });
+  try {
+    // One user's rows: no cache may keep them for another
+    return json(answer(query), {
+      headers: { "cache-control": "private, no-store" },
+    });
+  } catch (thrown) {
+    // What the query function cannot answer is the client's fault. Anything else it throws is one of the server's own
+    // rows, map or host: rethrown, so SvelteKit logs it and answers HTTP 500
+    if (isQueryRefusal(thrown)) error(400, "Invalid query.");
+    throw thrown;
+  }
+};
+```
 
-// The body as JSON; undefined for a body that is not
+Four things in it keep the other rows from the user:
+
+- **The rows are limited before the query runs**, in your database best of all (`WHERE region = ANY($1)`, with the
+  user's regions as the parameter). A user who may see nothing gets no row: an empty list of regions matches none.
+  Never read an empty list as "no limit".
+- **Both counts are of the user's rows.** `unfilteredTotal` counts the rows the function was given. A count over all
+  rows would tell how many there are of the others.
+- **Only the columns the page shows are declared.** A client can sort, filter and search by every column in `columns`,
+  and can search every column of `tableColumns` if you pass it. The counts tell whether a guess is right, so the
+  values can be found out even of a column that the answer leaves out. A sort or a filter on a column you do not
+  declare is refused.
+- **The answer holds only the fields the page shows**, as the function returns the row objects it was given whole, and
+  no cache may keep it for another user: `private, no-store`.
+
+The page must forget the user before as well: see [below](#when-the-user-changes-on-an-open-page). A server load that
+wants the same rows calls the same code, not this route: a request made with the load's `fetch` declares no length,
+which `readQuery` refuses.
+
+The data here is a stand-in, `src/lib/server/own-orders.ts`:
+
+<!-- quick start: consumer/src/lib/server/own-orders.ts -->
+
+```ts
+// The orders with their region and their margin, and which regions' orders each user may see: a stand-in for your
+// database and its access rules.
+import { orders } from "../orders.ts";
+
+const REGIONS = ["north", "south"] as const;
+export const records = orders.map((order, index) => ({
+  ...order,
+  region: REGIONS[index % 2] ?? "north",
+  margin: index * 5,
+}));
+
+const MAY_SEE = new Map<string, readonly string[]>([
+  ["ann", ["north"]],
+  // May see no region yet
+  ["bob", []],
+]);
+
+// The regions whose orders a user may see, an empty list for none; undefined for no such user
+export const regionsOf = (
+  user: string | undefined,
+): readonly string[] | undefined =>
+  user === undefined ? undefined : MAY_SEE.get(user);
+```
+
+### What a request may cost
+
+Both routes read the query with `readQuery`, in `src/lib/server/read-query.ts`:
+
+<!-- quick start: consumer/src/lib/server/read-query.ts -->
+
+```ts
+// The query a request's body holds, for the routes that answer with `createLocalQuery`. Everything in it comes from the
+// browser, and anyone can send it by hand, so what a query's cost grows with is capped here, before a row is read.
+import { error } from "@sveltejs/kit";
+import type { DataTableQuery } from "@coding_doc/sveltedt";
+
 function parse(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -239,40 +348,51 @@ function parse(text: string): unknown {
   }
 }
 
-export const POST: RequestHandler = async ({ request }) => {
-  // Cap first what a query's cost grows with. The body's declared length, before it is read: a browser sends it,
-  // the server reads no more, and 2,000 bytes hold any query this page sends. Then the page size.
+export async function readQuery(request: Request): Promise<DataTableQuery> {
+  // The body's declared length, before it is read: a browser sends it, the server reads no more, and 4,000 bytes
+  // hold a search and two filters of the longest texts the table's fields give
   const length = request.headers.get("content-length");
-  if (length === null || !(Number(length) <= 2000))
+  if (length === null || !(Number(length) <= 4000))
     error(400, "Invalid query.");
-  const query = parse(await request.text());
-  const limit = (query as { limit?: unknown } | null | undefined)?.limit;
-  if (
-    typeof limit !== "number" ||
-    !Number.isInteger(limit) ||
-    limit < 1 ||
-    limit > 100
-  )
+  const query = (parse(await request.text()) ?? {}) as Record<string, unknown>;
+  // The page size
+  const { limit } = query;
+  if (!Number.isInteger(limit) || Number(limit) < 1 || Number(limit) > 100)
     error(400, "Invalid query.");
-  // The query function checks the rest of the query (its shape, the directions, the column ids) and throws a
-  // QueryRefusal on what it cannot answer: HTTP 400. Anything else it throws is a fault of the server's own rows, map
-  // or host: rethrown, so SvelteKit logs it and answers HTTP 500. A route over a database checks the query itself.
-  try {
-    return json(answer(query as DataTableQuery));
-  } catch (thrown) {
-    if (isQueryRefusal(thrown)) error(400, "Invalid query.");
-    throw thrown;
-  }
-};
+  // The columns sorted by: each is a sort of all rows. These pages have at most two
+  if (Array.isArray(query.sort) && query.sort.length > 2)
+    error(400, "Invalid query.");
+  // Each text: the table's own fields send at most 255 characters; and the selected values, each compared with every
+  // different value of the column. What a filter does not have is undefined
+  const filters = Object.values(query.filters ?? {}) as ({
+    text?: unknown;
+    selected?: unknown;
+  } | null)[];
+  for (const filter of filters)
+    if (Array.isArray(filter?.selected) && filter.selected.length > 100)
+      error(400, "Invalid query.");
+  for (const text of [query.search, ...filters.map((filter) => filter?.text)])
+    if (typeof text === "string" && [...text].length > 255)
+      error(400, "Invalid query.");
+  // The query function checks the rest: the shape, the directions, the column ids. A route over a database checks them
+  // itself
+  return query as unknown as DataTableQuery;
+}
 ```
 
 Everything in the request comes from the browser, and anyone can send it by hand:
 
-- Cap first what a query's cost grows with: the page size, the length of the search and filter texts and the number
-  of selected values. This route refuses a body whose declared length is over 2,000 bytes before reading it, and a
-  `limit` that is not a whole number from 1 to 100. The table's own fields send at most 255 characters by default
-  (`maxLength`). A body sent without a declared length is refused too; how much your server reads at all is its
-  own limit (adapter-node's `BODY_SIZE_LIMIT`, 512 KB by default).
+- Cap first what a query's cost grows with: the page size, the number of columns sorted by, the length of each search
+  and filter text and the number of selected values. This function refuses a body whose declared length is over 4,000
+  bytes before reading it, a `limit` that is not a whole number from 1 to 100, a sort by more columns than the page
+  has, more than 100 selected values of a column, and a text of more than 255 characters, the most the table's own
+  fields send by default (`maxLength`). A body sent without a declared length is refused too; how much your server
+  reads at all is its own limit (adapter-node's `BODY_SIZE_LIMIT`, 512 KB by default).
+- The length of your cells counts as well: a search reads each searchable cell to its end for each word, and a sort
+  compares texts up to their first difference. Leave a column of long texts out of `columns` and `tableColumns`, or
+  give its search to your database's text index: `searchable: false` keeps a column out of the search alone, and a
+  client can still send a filter on it. [Rows the application holds](local-rows.md), under "On a server", has the
+  measured times.
 - Check the query's shape. The query function refuses what it cannot answer: a direction other than `"asc"` and
   `"desc"`, an unknown column id, an offset or a filter of the wrong kind. A route over a database checks these itself:
   it writes a direction as the fixed keyword `ASC` or `DESC`, and it looks each column id up in a map of the
@@ -280,15 +400,98 @@ Everything in the request comes from the browser, and anyone can send it by hand
   never the id.
 - Pass the texts, the selected values, the offset and the limit as bound parameters, never as part of the query's
   text, even where a type says they are numbers; in a `LIKE` pattern, escape `%`, `_` and the escape character first.
-- Answer only the rows the user may see, and only the fields the page shows: the query function returns the row
-  objects it was given whole. Check access as on every other route of your app.
 
-A query the route cannot answer is refused with HTTP 400, and the page shows the failed state. The query function throws
+### When the user changes on an open page
+
+A page that stays open through a sign-in, a sign-out or a change of user keeps what it holds: the rows and counts, the
+search and the filters, a selection, the column state, a save that waits. Three things together make it forget:
+
+1. **Before the sign-in or the sign-out is sent**, end what still saves for the user who leaves: the [column state's
+   `saver`](connect-a-server.md#keeping-the-column-state-on-your-server) by its `stop`. A state that waited would else
+   be sent once the next user is signed in, and saved for them.
+2. **After it, load the page's bare address afresh:** `location.replace("/orders")`. The page starts anew, for the next
+   user and without the search of the one before, which stands in the address.
+3. **Let no cache keep a signed-in user's page**, or Back can bring it up again as it was, with that user's rows,
+   though the server would not give them any more. This hook of the consumer project, `src/hooks.server.ts`, sees to it
+   for every page and route. The sign-in and the sign-out must also set or delete the session's cookie: a browser may
+   keep such a page all the same for as long as the cookies stay as they were. The hook:
+
+<!-- quick start: consumer/src/hooks.server.ts -->
+
+```ts
+// A signed-in user's pages: no cache may keep one for another user, the browser's own for Back included. A page that
+// fetches its rows in the browser needs this as much as one that is rendered with them
+// In SvelteKit 2 the type comes from "@sveltejs/kit"
+import type { Handle } from "@sveltejs/kit/hooks";
+
+export const handle: Handle = async ({ event, resolve }) => {
+  const response = await resolve(event);
+  // With your own authentication: whether `locals.user` is set. This cookie is a stand-in that anyone can write
+  if (event.cookies.get("example-user") === undefined) return response;
+  // A copy: the headers of a redirect, and of an answer of another server passed on, cannot be written
+  const kept = new Response(response.body, response);
+  kept.headers.set("cache-control", "private, no-store");
+  return kept;
+};
+```
+
+Links and Back can still lead to an address the user before opened, with their search text in it; the rows then come from
+the server, for the present user. Another tab that the user before left open keeps showing their rows, and what is
+changed there is saved for the present user: tell the other tabs to load afresh too, for example by a message on a
+`BroadcastChannel`.
+
+There is no shorter way: a component made anew in a `{#key}` block still starts from the first page, and the address, of
+the user before.
+
+### Rows that every visitor may see
+
+The transport page's route, `src/routes/transport/orders/+server.ts`, needs no user, as the 20 example orders are
+public. It creates the query function once, for all requests:
+
+<!-- quick start: consumer/src/routes/transport/orders/+server.ts -->
+
+```ts
+// The route the transport page posts its query to: it answers with the local data source's query function over the
+// 20 example orders, which every visitor may see. Your route queries your own data store instead, from the same query.
+import { error, json } from "@sveltejs/kit";
+import type { RequestHandler } from "@sveltejs/kit";
+import { createLocalQuery, isQueryRefusal } from "@coding_doc/sveltedt/query";
+import { orders } from "../../../lib/orders.ts";
+import { readQuery } from "../../../lib/server/read-query.ts";
+
+const answer = createLocalQuery({
+  rows: orders,
+  columns: { name: {} },
+  locale: "en",
+});
+
+export const POST: RequestHandler = async ({ request }) => {
+  const query = await readQuery(request);
+  try {
+    return json(answer(query));
+  } catch (thrown) {
+    if (isQueryRefusal(thrown)) error(400, "Invalid query.");
+    throw thrown;
+  }
+};
+```
+
+One query function keeps the order and the matches of its last call for the next one, so a repeated query is answered
+faster, whoever sends it. Someone who measures the times could learn what was searched last. Where that matters,
+create the function for each request, as the route above does. That costs the sort anew each time: measured in Node 26
+on a laptop with 10,000 rows, 31 ms for a sort by a column of short texts, against less than 1 ms for the same order
+again; long texts that start alike and hold many accents or vowel signs take far longer (255 characters of Tibetan:
+1.4 s). If many users see the same rows, as all users of one role do, keep one query function for each such set of
+rows; never one for all users.
+
+### A query the route cannot answer
+
+It is refused with HTTP 400, and the page shows the failed state. The query function throws
 an `Error` named `QueryRefusal` for it, which `isQueryRefusal` recognises; tell the two kinds apart by that, never by
 the message, whose wording may change. Anything else it throws is a fault of the server's own rows, map or host: the
 route rethrows it, so it is logged and answered with HTTP 500, which the page shows the same way. A refusal's message
-may go back to the client; a fault's names your map and must not. What the query function costs on a server, and how it
-reads values, is in the guide [Rows the application holds](local-rows.md), under "On a server".
+may go back to the client; a fault's names your map and must not. How the query function reads values is in the guide
+[Rows the application holds](local-rows.md).
 
 ## A server that already answers DataTables
 

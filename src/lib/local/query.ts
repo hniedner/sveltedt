@@ -23,14 +23,16 @@ export interface LocalColumn<Row> {
    * class included, a name every object inherits excluded). Unlike the table
    * column's `value`, which gives the text a cell shows, this is the value itself. Without a `type`, a sort reads a
    * number, bigint, boolean, `Date` or string by its own kind; `''`, null, undefined, NaN and an invalid date are
-   * empty and sort first; a value of any other kind makes a sort by the column throw.
+   * empty and sort first; a list or an object, as JSON can hold one, is sorted by the text its cell shows; a function
+   * or a symbol makes a sort by the column throw.
    */
   readonly value?: ((context: { readonly row: Row }) => unknown) | undefined;
   /**
    * How a sort reads the value; default each value's own kind. `'number'` reads decimal text as a number (other text
    * is empty), `'date'` reads ISO 8601 text (other text, and a date outside the calendar, is empty; a date alone is
-   * read as UTC and a date with a time but no zone as local time, so give a zone when a list mixes them), `'string'`
-   * compares the text of a string, number, bigint or boolean.
+   * read as UTC and a date with a time but no zone as local time, so give a zone when a list mixes them) and a number
+   * as the time in milliseconds, `'string'` compares the text a cell shows. Under `'number'` and `'date'` a boolean, a
+   * list and an object are empty.
    */
   readonly type?: "string" | "number" | "date" | undefined;
   /** The value to sort by, in place of `value`; filters and the search still read `value`. Read as `value` is. */
@@ -41,7 +43,8 @@ export interface LocalColumn<Row> {
    * with no value, which the categorical filter's option for no value keeps. Without it, a string is its own text; a
    * number, bigint or boolean is `String(value)`; a `Date` is `String(date)`, which depends on the host's time zone,
    * so a server and a browser in different zones can match different rows; `''`, null, undefined, NaN and an invalid
-   * date are empty; a value of any other kind makes a filter or search that reads the column throw. A number the cell
+   * date are empty; a list or an object is read as its cell shows it; a function or a symbol makes a filter or search
+   * that reads the column throw. A number the cell
    * shows formatted is searched by its own text: a cell showing "1,234.50" for 1234.5 is found by "1234.5", not by
    * "1,234.50", unless `filterValue` returns the shown text. Likewise a boolean shown as an icon or "Yes"/"No" is found
    * by "true" and "false" unless it gets a `filterValue` or `searchable: false`.
@@ -175,12 +178,15 @@ function within(order: Int32Array, kept: Kept): Int32Array {
  * fault): an id of more than 64 characters by its length alone, any other with its control, format and separator
  * characters escaped (`\u2028`). The message is plain text, to escape as any text where a page shows it.
  *
- * Its time grows with the rows times the words of the search and the filters and the selected values; reading a text
- * into words, or a text as a number, takes time linear in the text's length. A server that reads the query from a
- * request caps `limit`, the length of the search and filter texts and the number of selected values first, as it
- * would for a database (the table's field holds at most 255 characters). A sort that names a column twice throws, and
- * so does a word or selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome),
- * with a message that holds none of its text.
+ * The query is the reader's request, never a permission: an empty selection filters nothing. On a server, pass only the
+ * rows this reader may see.
+ *
+ * Its time grows with the rows times the words of the search and the filters and the selected values, and with a sort of
+ * all rows for each column sorted by; reading a text into words, or a text as a number, takes time linear in the text's
+ * length. A server that reads the query from a request caps `limit`, the number of columns sorted by, the length of the
+ * search and filter texts and the number of selected values first, as it would for a database (the table's field holds
+ * at most 255 characters). A sort that names a column twice throws, and so does a word or selected value too long to
+ * match (about 32,000 characters in V8, the engine of Node and Chrome), with a message that holds none of its text.
  *
  * Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
  * the order of the last sort and the positions of the rows that passed the last filters and search. A column's

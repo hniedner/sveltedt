@@ -17,6 +17,8 @@
     onclearall: (button: HTMLButtonElement) => void;
     // Hands the focus of a button that is about to go to the table
     keep: (button: HTMLElement | null) => void;
+    // The table's side of a press of "Reset table": the search field forgets a text that waits for its pause or is refused
+    onpressreset: () => void;
   };
 
   const {
@@ -29,6 +31,7 @@
     onclearall,
     keep,
     onreset,
+    onpressreset,
     hidden,
   }: Props = $props();
   // The applied filters as badges; none while the alert shows, as the table cannot vouch for filters it could not
@@ -71,9 +74,11 @@
     class="sdt-button"
     bind:this={resetButton}
     type="button"
-    onclick={() =>
+    onclick={() => {
+      onpressreset();
       // Stryker disable next-line OptionalChaining: unreachable fallback, the button shows only with an onreset (FILT-30)
-      onreset?.()}
+      onreset?.();
+    }}
   >
     {words.reset}
   </button>

@@ -603,6 +603,17 @@ describe("COL-12, move announcements in the simulated DOM", () => {
     expect(seen.added()).toBe(1);
   });
 
+  it("a later state of the application's own leaves the announcement as it is", async () => {
+    const table = mount();
+    await beforeToggle(table, "open");
+    const seen = watchAdditions(table.container, MOVED);
+    await pressMoveLater(table);
+    await table.rerender({ columnState: follows });
+    await table.rerender({ columnState: { ...follows } });
+    expect(seen.inRegion()).toBe(true);
+    expect(seen.added()).toBe(1);
+  });
+
   // The state that answers the move comes with a `columns` that is not a list: the order cannot be read
   it("a move pending when the input turns invalid: the alert, and nothing announced", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});

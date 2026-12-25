@@ -19,10 +19,9 @@ const SORTS: ConnectionQuery["sort"][] = [
   [{ id: "name", direction: "asc" }],
   [{ id: "name", direction: "desc" }],
 ];
-// Text the address has to carry: spaces, the separators, the escape and fragment characters, non-ASCII letters, an
+// Text the address has to carry: a space, the separators, the escape and fragment characters, non-ASCII letters, an
 // already percent-encoded look-alike, and 255 code points of which the first is an astral one (256 UTF-16 units)
 const TEXTS = [
-  " ",
   "Order 1",
   "a&b",
   "a=b",
@@ -61,7 +60,7 @@ test.describe("CON-52, the address's query", () => {
             expect(read(format(q))).toEqual(q);
             checked++;
           }
-    expect(checked).toBe(3 * 11 * 11 * 3);
+    expect(checked).toBe(3 * 10 * 10 * 3);
   });
 
   test("the empty query is the empty address; each field is written under its key, in order, and only off its default", () => {
@@ -101,8 +100,13 @@ test.describe("CON-52, the address's query", () => {
     ["sort", "up", "up"],
     ["sort", "name,-name", "name,-name"],
     ["sort", "-id", "-id"],
+    ["sort", "a column the page no longer has", "-price"],
     ["name", "256 astral code points", "😀".repeat(256)],
     ["name", "256 ASCII code points", "x".repeat(256)],
+    ["name", "white space alone", "  "],
+    ["name", "white space at its end", "Order "],
+    ["search", "a no-break space", "\u00a0"],
+    ["search", "a control character", "a\u0000b"],
     ["search", "256 astral code points", "😀".repeat(256)],
     ["search", "256 ASCII code points", "x".repeat(256)],
     ["offset", "-3", "-3"],

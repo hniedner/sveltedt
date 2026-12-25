@@ -1,5 +1,5 @@
 // The sort of the local data source: a key per value, a rank per row and the rows' positions in order
-import { named } from "../client-text.ts";
+import { cellText, fewMarks, named } from "../client-text.ts";
 import type { LocalColumn } from "./query.ts";
 import { refuse } from "./refusals.ts";
 import { accessor, isEmpty } from "./values.ts";
@@ -16,6 +16,16 @@ const numberKey = (value: number | bigint): Key =>
 const dateKey = (time: number): Key =>
   Number.isNaN(time) ? EMPTY_KEY : [DATE, time];
 
+const textKey = (text: string): Key => [STRING, fewMarks(text)];
+
+// A list or an object, as JSON can hold one where the column's type says text; a date is a value of its own
+const isData = (value: unknown): boolean =>
+  typeof value === "object" && !(value instanceof Date);
+
+// What JSON can hold in a column of numbers or dates that is neither: empty there, as a text that reads as none is
+const isNoNumber = (value: unknown): boolean =>
+  typeof value === "boolean" || isData(value);
+
 const KINDS: Readonly<Record<string, number>> = {
   boolean: BOOLEAN,
   number: NUMBER,
@@ -26,9 +36,11 @@ const KINDS: Readonly<Record<string, number>> = {
 const ownKey: Reader = (value) =>
   value instanceof Date
     ? [DATE, value.getTime()]
-    : (typeof value) in KINDS
-      ? [KINDS[typeof value], value]
-      : undefined;
+    : typeof value === "string" || isData(value)
+      ? textKey(cellText(value))
+      : (typeof value) in KINDS
+        ? [KINDS[typeof value], value]
+        : undefined;
 
 // ECMAScript's date time string format, a time allowed after each date form (a year, a year and month, a full date),
 // a space allowed for the T and any digits in the fraction (LOCAL-16), with its fields captured: 1 year, 2 month,
@@ -111,16 +123,25 @@ const READERS: Readonly<Record<string, Reader>> = {
       ? textNumber(value)
       : KINDS[typeof value] === NUMBER
         ? numberKey(value as number | bigint)
-        : undefined,
+        : isNoNumber(value)
+          ? EMPTY_KEY
+          : undefined,
+  // A number is the time in milliseconds, as `Date` reads one
   date: (value) =>
     value instanceof Date
       ? dateKey(value.getTime())
       : typeof value === "string"
         ? dateKey(parseIsoDate(value))
-        : undefined,
-  // Text, numbers, bigints and booleans; an object's text says nothing of its order, a date's depends on the zone
+        : typeof value === "number"
+          ? dateKey(value)
+          : isNoNumber(value)
+            ? EMPTY_KEY
+            : undefined,
+  // The text a cell shows; not a date's, which depends on the zone
   string: (value) =>
-    (typeof value) in KINDS ? [STRING, String(value)] : undefined,
+    (typeof value) in KINDS || isData(value)
+      ? textKey(cellText(value))
+      : undefined,
 };
 
 const order = (a: unknown, b: unknown): number =>
@@ -130,10 +151,24 @@ const order = (a: unknown, b: unknown): number =>
   // Stryker disable next-line ConditionalExpression: see above
   (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;
 
+// Two texts by the collator, 1,000 characters at a time: over the start two texts share, Firefox's takes time that
+// grows with the square of its length when no letter in it is without a mark. A text of up to 1,000 characters is one
+// piece; only a run of digits, or a letter and its mark, that lies across a cut can be ordered in another way
+const PIECE = 1_000;
+function compareTexts(a: string, b: string, collator: Intl.Collator): number {
+  const end = Math.max(a.length, b.length);
+  let found = 0;
+  // `at <= end` is equivalent: two pieces past both ends are empty, and equal
+  // Stryker disable next-line EqualityOperator: see above
+  for (let at = 0; found === 0 && at < end; at += PIECE)
+    found = collator.compare(a.slice(at, at + PIECE), b.slice(at, at + PIECE));
+  return found;
+}
+
 function compareKeys(a: Key, b: Key, collator: Intl.Collator): number {
   if (a[0] !== b[0]) return a[0] - b[0];
   return a[0] === STRING
-    ? collator.compare(a[1] as string, b[1] as string)
+    ? compareTexts(a[1] as string, b[1] as string, collator)
     : order(a[1], b[1]);
 }
 

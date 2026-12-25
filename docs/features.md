@@ -23,11 +23,11 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   visible, as without the package stylesheet) is none. A change of the region's overflow or maximum height that resizes
   neither the region nor the table is read at the next resize;
 - the "Skip past table" link: the component's first Tab stop, hidden until it has focus and then shown over the
-  table's first corner, at least 24 by 24 CSS px; a press moves focus to an element with no content at the component's end, named "End of table", that
-  only script can focus, so the next Tab reaches the first control after the table (a `Pagination` placed there
-  included), and leaves the URL and history alone. Its words come from `messages.skipTable`, and the end element's name from `messages.endOfTable`. Proved in Chromium,
-  Firefox and WebKit on the test site's table and full pages; in forced colours (Chromium's emulation) its focus ring
-  shows;
+  table's first corner, at least 24 by 24 CSS px; a press moves focus to an element with no content at the component's
+  end, named "End of table", that only script can focus, so the next Tab reaches the first control after the table (a
+  `Pagination` placed there included), and leaves the URL and history alone. Its words come from `messages.skipTable`,
+  and the end element's name from `messages.endOfTable`. Proved in Chromium, Firefox and WebKit on the test site's
+  table and full pages; in forced colours (Chromium's emulation) its focus ring shows;
 - the alert for invalid input (an empty caption, missing or duplicate column ids and labels, columns, or rows while
   ready, that are not a list, empty, duplicate or unreadable row ids), shown instead of a wrong table;
 - row ids that are strings or finite numbers, as server JSON gives them;
@@ -89,19 +89,18 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   sort page (`/sort.html`) with an axe check of the sort controls; the focused sort button shows the component's focus
   ring, and with no token defined (`/sort-plain.html`, the package stylesheet alone) axe still finds no serious or
   critical violation and the ring still shows;
-- the pager core, a separate `Pagination` component: a labelled `nav` with step buttons and at most seven page
-  places (gaps hidden from assistive technology), `aria-current` on the current page, steps that cannot move
-  marked `aria-disabled`, a press emitting the page's offset through `onpage`, an optional page-size select
-  emitting through `onsize` (also a component of its own, `PageSize`, for the start of the line above the table, with
-  the same words and `onsize` and its own default alert text, "Rows per page cannot be shown."), and for invalid input one
-  fixed alert ("Page navigation cannot be shown.", the
-  `messages` key `invalidInput`) with the cause written once to the console as a code, its English text in
-  development builds only. The test site's list page pages its rows with it. Proved in Chromium, Firefox and
-  WebKit on the test site's pager page (`/pager.html`): the places of 2^53 - 1 pages show; focus
-  stays on the step button, the page number or the page-size select once the new offset or size arrives; the
-  select's name is visible text; mounting, paging and unmounting leave the window where it was; hovering or
-  focusing a control makes nothing appear; every control shows a visible focus indicator when focused by keyboard;
-  axe finds no serious or critical violation with 20 pages, with none, and on the alert; with no token defined
+- the pager core, a separate `Pagination` component: a labelled `nav` with step buttons and at most seven page places
+  (gaps hidden from assistive technology), `aria-current` on the current page, steps that cannot move marked
+  `aria-disabled`, a press emitting the page's offset through `onpage`, an optional page-size select emitting through
+  `onsize` (also a component of its own, `PageSize`, for the start of the line above the table, with the same words
+  and `onsize` and its own default alert text, "Rows per page cannot be shown."), and for invalid input one fixed
+  alert ("Page navigation cannot be shown.", the `messages` key `invalidInput`) with the cause written once to the
+  console as a code, its English text in development builds only. The test site's list page pages its rows with it.
+  Proved in Chromium, Firefox and WebKit on the test site's pager page (`/pager.html`): the places of 2^53 - 1 pages
+  show; focus stays on the step button, the page number or the page-size select once the new offset or size arrives;
+  the select's name is visible text; mounting, paging and unmounting leave the window where it was; hovering or
+  focusing a control makes nothing appear; every control shows a visible focus indicator when focused by keyboard; axe
+  finds no serious or critical violation with 20 pages, with none, and on the alert; with no token defined
   (`/pager-plain.html`, the package stylesheet alone) axe still finds none and the indicator still shows;
 - the pager's information line ("Showing 1 to 10 of 57 rows", with "(filtered from 1,000 total rows)" when an
   unfiltered total is given and differs), plain text between the page-size select and the step buttons and not
@@ -112,11 +111,12 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   leading or trailing white space, while the field keeps what was typed. A text that, trimmed, holds a control
   character or is longer than `maxLength` (255 by default, counted in code points, not bytes) is not emitted: the
   field is marked invalid, with a message of its own for each condition. It shows the applied `search`, and keeps
-  newer typing when `search` changes.
-  An application that wants another field leaves out `onsearch` and renders its own, and then has neither the pause,
-  the trimming, the refusal nor the newer-typing rule. Enter in the field never submits a `<form>` the table sits in,
-  and Enter that ends an input method's composition does not apply the search. Limit: an application that applies
-  `search` only after the answer arrives should still pass the new text at once, as the connection helper does;
+  newer typing when `search` changes, and a text typed into a server-rendered page before it hydrates, which it then
+  searches for. A press on another control before that does nothing, or is taken back. An application that wants
+  another field leaves out `onsearch` and renders its own, and then has neither the pause, the trimming, the refusal
+  nor the newer-typing rule. Enter in the field never submits a `<form>` the table sits in, and Enter that ends an
+  input method's composition does not apply the search. Limit: an application that applies `search` only after the
+  answer arrives should still pass the new text at once, as the connection helper does;
 - the search options, such as matching the words or the meaning: with `searchOptions`, one labelled select per
   option after the search field, its hint and its alerts, one entry per choice, showing `searchSettings` (the first
   choice for an option given none or a value that is no choice of it; an entry naming no option is ignored). A choice
@@ -130,113 +130,118 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - the filter controls, driven by the application's `filters`: a button "Filter <label>" in the header cell of each
   filtered column, which opens the column's filter dialog, a popover named "<label> filter". A text filter's field in
   it emits through `onfilters` by the search field's rules (the pause, at once on Enter, on Enter only with
-  `searchOnEnter`, outer white space trimmed and the typed text kept; the field shows the applied text when its
-  dialog opens and takes a newer one while nothing new is typed in it; under `searchOnEnter` it is described by "Press
-  Enter to apply."; text that, trimmed, holds a control character or is longer than `maxLength` is marked invalid with
-  one alert per reason and not emitted; proved in Chromium, Firefox and WebKit on the test site's filter dialog
-  page). A categorical filter's dialog offers its options as checkboxes in the given order (with `emptyOption: true` one
-  more, "(empty)", last, whose value is `''`), each ticked while `filters` selects it, or while a press `filters` has
-  not yet answered selects it; a press emits the next selection's values in the options' order through `onfilters` and
-  ticks or unticks its box at once. A selected value that no option has is a choice of its own, after the options, with the
-  value as its label; unticked, it stays until the dialog closes, and a column without options has its filter while such
-  a value is selected (proved by component tests and in the three engines on that page). With more than 10 options, "(empty)" included, a find field "Find <label> options"
-  above them narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
-  options match." when none does (in a status region, for screen readers), and is empty again when the dialog reopens. A
-  press made before `filters` answers the last one builds on it, so quick presses add up; the boxes show `filters` again
-  once it changes to anything but an earlier press's selection, or when the dialog closes. An application that refuses a
-  press, by giving the old selection back or by leaving `filters` as it is, leaves the press shown until the dialog
-  closes. When an answer equals a selection pressed earlier than the last one (an application that answers only some
-  presses, after three presses of one box), the boxes may keep showing the quick presses until the dialog closes, even
-  after `filters` changes from outside to that earlier selection. Text typed and not yet sent (still within the pause,
-  or not yet confirmed with Enter under `searchOnEnter`) is dropped when the dialog closes. The filter button's
-  `popovertarget` names its dialog, which gives the button its expanded state (the button has no `aria-expanded`), and
-  opening a dialog closes any other one and moves focus to its first field.
-  Enter on a field of a dialog, other than one that ends an input method's composition, never submits a `<form>`
-  the table sits in.
-  Escape in the open dialog, or on its button, closes it, returns focus to the button and goes no further: an
-  application's own Escape listener on the page never sees it (a listener in the capture phase hears it first). Tab
-  out of the dialog, or a press outside it, closes it (the press still acts on what it hits); a press on its button
-  closes it and keeps focus there; Shift+Tab back to its button keeps it open. Focus that goes to no element keeps the
-  dialog open: a switch to another window, and a Tab that leaves the page (from the last control, or in Safari, whose
-  Tab skips buttons by default). The dialog is a popover, so the region never clips it (all proved in Chromium,
-  Firefox and WebKit on the filter dialog page). An Escape that cancels an input method's composition is left alone:
-  the dialog stays open and the key reaches the page (proved by component tests). A clearable badge for each applied
-  filter, whose press moves focus to the column's filter button (proved on that page too), or, for a hidden column,
-  which has no filter button, to the table's region without scrolling the window (proved in Chromium, Firefox and
-  WebKit), "Clear column filters",
-  "Reset table" (while `onreset` is given) and the application's own `criteria` snippet, every header cell named by
-  its column label alone (proved in Chromium, Firefox and WebKit on the test site's filter page), and an invalid
-  filter, `search`, `searchDelay` or `maxLength` prop gets the alert. Every filter change, a badge press and "Clear
-  column filters" included, calls `onfilters` once with the whole next `filters` record: the other entries as given,
-  and no key for a column whose next state applies nothing (proved by component tests and in the three engines);
+  `searchOnEnter`, outer white space trimmed and the typed text kept; the field shows the applied text when its dialog
+  opens and takes a newer one while nothing new is typed in it; under `searchOnEnter` it is described by "Press Enter
+  to apply."; text that, trimmed, holds a control character or is longer than `maxLength` is marked invalid with one
+  alert per reason and not emitted; proved in Chromium, Firefox and WebKit on the test site's filter dialog page). A
+  categorical filter's dialog offers its options as checkboxes in the given order (with `emptyOption: true` one more,
+  "(empty)", last, whose value is `''`), each ticked while `filters` selects it, or while a press `filters` has not
+  yet answered selects it; a press emits the next selection's values in the options' order through `onfilters` and
+  ticks or unticks its box at once. A selected value that no option has is a choice of its own, after the options,
+  with the value as its label; unticked, it stays until the dialog closes, and a column without options has its filter
+  while such a value is selected (proved by component tests and in the three engines on that page). With more than 10
+  options, "(empty)" included, a find field "Find <label> options" above them narrows the ones shown to those whose
+  label contains its text, ignoring case; it emits nothing, says "No options match." when none does (in a status
+  region, for screen readers), and is empty again when the dialog reopens. A press made before `filters` answers the
+  last one builds on it, so quick presses add up; the boxes show `filters` again once it changes to anything but an
+  earlier press's selection, or when the dialog closes. An application that refuses a press, by giving the old
+  selection back or by leaving `filters` as it is, leaves the press shown until the dialog closes. When an answer
+  equals a selection pressed earlier than the last one (an application that answers only some presses, after three
+  presses of one box), the boxes may keep showing the quick presses until the dialog closes, even after `filters`
+  changes from outside to that earlier selection. Text typed and not yet sent (still within the pause, or not yet
+  confirmed with Enter under `searchOnEnter`) is dropped when the dialog closes. The filter button's `popovertarget`
+  names its dialog, which gives the button its expanded state (the button has no `aria-expanded`), and opening a
+  dialog closes any other one and moves focus to its first field. Enter on a field of a dialog, other than one that
+  ends an input method's composition, never submits a `<form>` the table sits in. Escape in the open dialog, or on its
+  button, closes it, returns focus to the button and goes no further: an application's own Escape listener on the page
+  never sees it (a listener in the capture phase hears it first). Tab out of the dialog, or a press outside it, closes
+  it (the press still acts on what it hits); a press on its button closes it and keeps focus there; Shift+Tab back to
+  its button keeps it open. Focus that goes to no element keeps the dialog open: a switch to another window, and a Tab
+  that leaves the page (from the last control, or in Safari, whose Tab skips buttons by default). The dialog is a
+  popover, so the region never clips it (all proved in Chromium, Firefox and WebKit on the filter dialog page). An
+  Escape that cancels an input method's composition is left alone: the dialog stays open and the key reaches the page
+  (proved by component tests). A clearable badge for each applied filter, whose press moves focus to the column's
+  filter button (proved on that page too), or, for a hidden column, which has no filter button, to the table's region
+  without scrolling the window (proved in Chromium, Firefox and WebKit), "Clear column filters", "Reset table" (while
+  `onreset` is given) and the application's own `criteria` snippet, every header cell named by its column label alone
+  (proved in Chromium, Firefox and WebKit on the test site's filter page), and an invalid filter, `search`,
+  `searchDelay` or `maxLength` prop gets the alert. Every filter change, a badge press and "Clear column filters"
+  included, calls `onfilters` once with the whole next `filters` record: the other entries as given, and no key for a
+  column whose next state applies nothing (proved by component tests and in the three engines);
 - state of its own, held only while it is mounted: besides its props, the table keeps only search and filter text
   not yet sent and its pause, an open filter dialog or column chooser, a categorical selection not yet answered, and
   the rows drawn so far while a long page is added in parts; all of it is dropped when the table unmounts, so the next
   mount starts from its props alone;
-- the columns, driven by the application's `columnState` (`hidden`, `order`, `widths`), which it keeps and stores: with
-  `oncolumnstate`, the button "Columns" opens the column chooser, a dialog with a checkbox per column (the last shown
-  column cannot be hidden) and, on each entry's line, icon buttons named "Move earlier", "Move later" and "More
+- the columns, driven by the application's `columnState` (`hidden`, `order`, `widths`), which it keeps and stores:
+  with `oncolumnstate`, the button "Columns" opens the column chooser, a dialog with a checkbox per column (the last
+  shown column cannot be hidden) and, on each entry's line, icon buttons named "Move earlier", "Move later" and "More
   actions", the last opening a line with "Move to start" and "Move to end" and, while the columns are resizable,
   "Narrower" and "Wider". With more than 10 columns, hidden ones included, a find field "Find columns" above the
   entries narrows the ones shown to those whose label contains its text, ignoring case; it emits nothing, says "No
   columns match." when none does (in a status region), and is empty again when the chooser reopens; a box or move
   pressed while it narrows acts on all columns, and a move is announced with the column's place among all of them.
-  Each header cell of a column that is not sticky holds a grip that takes mouse, pen and touch drags to reorder, and so does each chooser entry of a
-  column that is not sticky, a hidden column's included, dropped on another such entry; a touch drag does not scroll the
-  chooser, so in a list longer than the chooser a touch user reaches a far place with the move buttons. With
-  `widths` the columns are resizable: each header cell ends with a separator, a Tab stop that Left and Right move in
-  steps of 10 px, Home and End to the narrowest (50 px) and the widest (1000 px), and that takes a drag; the
-  chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way with one press and a way
-  by keyboard. Each change calls `oncolumnstate` once with the whole next column
-  state and shows on screen only once `columnState` does; a move is announced, and so is the new width after a press on "Narrower" or "Wider". A hidden column keeps its place in the
-  sort, which the table then states in words before the table, and its filter, whose badge is marked as a hidden
-  column's. An invalid column state gets the alert. Proved by component tests, and in Chromium, Firefox and WebKit on
-  the test site's columns page. The widths are set in the browser, as a strict content-security policy refuses them in
-  the markup, so a server-rendered table that gives `widths` shows equal columns until it hydrates;
+  Each header cell of a column that is not sticky holds a grip that takes mouse, pen and touch drags to reorder, and
+  so does each chooser entry of a column that is not sticky, a hidden column's included, dropped on another such
+  entry; a touch drag does not scroll the chooser, so in a list longer than the chooser a touch user reaches a far
+  place with the move buttons. With `widths` the columns are resizable: each header cell ends with a separator, a Tab
+  stop that Left and Right move in steps of 10 px, Home and End to the narrowest (50 px) and the widest (1000 px), and
+  that takes a drag; the chooser's "Narrower" and "Wider" resize with one pointer and no drag. Every drag has a way
+  with one press and a way by keyboard. Each change calls `oncolumnstate` once with the whole next column state and
+  shows on screen only once `columnState` does; a move is announced, and so is the new width after a press on
+  "Narrower" or "Wider". A hidden column keeps its place in the sort, which the table then states in words before the
+  table, and its filter, whose badge is marked as a hidden column's. An invalid column state gets the alert. Proved by
+  component tests, and in Chromium, Firefox and WebKit on the test site's columns page. The widths are set in the
+  browser, as a strict content-security policy refuses them in the markup, so a server-rendered table that gives
+  `widths` shows equal columns until it hydrates;
 - row selection, driven by the application's `selection` (`isSelected({ row })` and `name({ row })`): a first column
   of boxes, its header cell a column header with no visible text. Each row's box is named by `name` and shows
-  `isSelected`; the header box, "Select all rows on this page" (the `selectPage` message), is checked while every selectable
-  row on the page is selected, mixed while some are, and `aria-disabled` with none, also while loading, stopped or
-  failed. A press on the box of a row that `isSelectable` allows calls `onselectrow({ rowId, selected, range })` once, with the opposite of what
-  `isSelected` says, `rowId` as `getRowId` gave it, and `range: true` only while Shift is held; a press on the header
-  box calls `onselectpage(false)` while every selectable row on the page is selected and `onselectpage(true)` otherwise,
-  and nothing with no selectable rows; a press on the row outside its box calls nothing. Each box sits in a label (`sdt-box`) across
-  its cell's width and at least 24 px tall, so a press anywhere on that band is the box's (WCAG 2.5.8); on a line of
-  24 px or more the box keeps its place and no row grows, on a shorter line the box sits (24 - line) / 2 px higher.
-  In Firefox, Shift-click the box itself: Firefox does not forward a Shift-click on the area around it, so there it
-  gives no range. The application keeps the selected set, across pages, and the range's anchor. An optional
-  `isSelectable({ row })` refuses rows: a refused row's box stays a Tab stop, `aria-disabled` and at half opacity
-  (full while it has keyboard focus), shows what `isSelected` says, and a press on it calls nothing; `name` can say
-  why. The header box then counts only the selectable rows, and is `aria-disabled` and dimmed when there are none; the
-  application adds no refused row to its set. The empty and stopped cells span the box column. A `selection` that is
-  not an object with both functions, an `isSelectable` that is not a function, a missing callback, or a `name` that is
-  empty, not a text or throws (or an `isSelected` or `isSelectable` that throws) for a row given gets the alert, which
-  keeps "Reset table". Proved by component tests, and in Chromium, Firefox and WebKit on the test site's selection
-  page: a box shows only what `isSelected` says, also after a press the application refuses, Shift+Space, the box
-  column staying first when columns move, and the box column 40 px wide, counted in the table's width, while columns
-  are resizable; while they are not, the box and details columns as wide as their content;
+  `isSelected`; the header box, "Select all rows on this page" (the `selectPage` message), is checked while every
+  selectable row on the page is selected, mixed while some are, and `aria-disabled` with none, also while loading,
+  stopped or failed. A press on the box of a row that `isSelectable` allows calls `onselectrow({ rowId, selected,
+range })` once, with the opposite of what `isSelected` says, `rowId` as `getRowId` gave it, and `range: true` only
+  while Shift is held; a press on the header box calls `onselectpage(false)` while every selectable row on the page is
+  selected and `onselectpage(true)` otherwise, and nothing with no selectable rows; a press on the row outside its box
+  calls nothing. Each box sits in a label (`sdt-box`) across its cell's width and at least 24 px tall, so a press
+  anywhere on that band is the box's (WCAG 2.5.8); on a line of 24 px or more the box keeps its place and no row
+  grows, on a shorter line the box sits (24 - line) / 2 px higher. In Firefox, Shift-click the box itself: Firefox
+  does not forward a Shift-click on the area around it, so there it gives no range. The application keeps the selected
+  set, across pages, and the range's anchor. An optional `isSelectable({ row })` refuses rows: a refused row's box
+  stays a Tab stop, `aria-disabled` and at half opacity (full while it has keyboard focus), shows what `isSelected`
+  says, and a press on it calls nothing; `name` can say why. The header box then counts only the selectable rows, and
+  is `aria-disabled` and dimmed when there are none; the application adds no refused row to its set. The empty and
+  stopped cells span the box column. A `selection` that is not an object with both functions, an `isSelectable` that
+  is not a function, a missing callback, or a `name` that is empty, not a text or throws (or an `isSelected` or
+  `isSelectable` that throws) for a row given gets the alert, which keeps "Reset table". Proved by component tests,
+  and in Chromium, Firefox and WebKit on the test site's selection page: a box shows only what `isSelected` says, also
+  after a press the application refuses, Shift+Space, the box column staying first when columns move, and the box
+  column 40 px wide, counted in the table's width, while columns are resizable; while they are not, the box and
+  details columns as wide as their content;
 - child rows, driven by the application's `expanded` (the ids of the open rows; 1 and "1" are one id): with the
   `detail` snippet, a column after the box column whose header cell is a column header that says "Details" (the
   `detailsColumn` message) to assistive technology and shows no text, and in each row a disclosure button named by
   `detailName({ row })`, with `aria-expanded` true while the row's id is in `expanded`. A press calls `onexpand(next)`
   once with the whole next list: the entries as given, with the row's id, as `getRowId` gave it, added at the end, or
-  every entry that is the row's id left out; the table changes nothing until `expanded` does. Each open row is followed
-  by a detail row whose one cell spans every shown column and holds `detail({ row })`, named by the open row's button
-  in `aria-controls`; a detail row keeps its elements when the rows come again in another order, takes no `rowClass`
-  or `cellClass`, and is not counted by the live count. The empty and stopped cells span the details column. A
-  `detail` that is not a snippet, a `detail` without a `detailName` or an `onexpand`, an `expanded` that is not a list
-  of row ids, or a `detailName` that gives no text for a row gets the alert, which keeps "Reset table". Proved by
-  component tests, and in Chromium, Firefox and WebKit on the test site's selection page: focus staying on a pressed
-  button, the details column 40 px wide, counted in the table's width, while columns are resizable, the details column
-  staying directly after the box column when columns move, the Tab order through a row and its open detail row, the
-  button's icon pointing right, and down while its row is open, and an open detail row divided as any body row: the
-  row divider below its row and below it, or the rule below the last row where it is last, and focus moving to a row's
-  button when `expanded` closes its detail row while focus is inside it, also where its row moves to another place in
-  the same change. When `rows` changes while focus is on an element inside a row that stays, or inside its open detail
-  row, focus stays on that element wherever the row moves. Limits: the icon is not mirrored under `dir="rtl"`, as
-  DataTables' is not; focus inside a detail row that goes with its row, or with the details column, is not moved and
-  falls to the page body, as does focus on an element the application's snippet draws anew. The focus moves hold in an
-  application compiled with Svelte's `experimental.async` option too (proved in the simulated DOM);
+  every entry that is the row's id left out; the table changes nothing until `expanded` does. Each open row is
+  followed by a detail row whose one cell spans every shown column and holds `detail({ row })`, named by the open
+  row's button in `aria-controls`; a detail row keeps its elements when the rows come again in another order, takes no
+  `rowClass` or `cellClass`, and is not counted by the live count. The empty and stopped cells span the details
+  column. A `detail` that is not a snippet, a `detail` without a `detailName` or an `onexpand`, an `expanded` that is
+  not a list of row ids, or a `detailName` that is no function or throws gets the alert, which keeps "Reset table".
+  Proved by component tests, and in Chromium, Firefox and WebKit on the test site's selection page: focus staying on a
+  pressed button, the details column 40 px wide, counted in the table's width, while columns are resizable, the
+  details column staying directly after the box column when columns move, the Tab order through a row and its open
+  detail row, the button's icon pointing right, and down while its row is open, and an open detail row divided as any
+  body row: the row divider below its row and below it, or the rule below the last row where it is last, and focus
+  moving to a row's button when `expanded` closes its detail row while focus is inside it, also where its row moves to
+  another place in the same change. When `rows` changes while focus is on an element inside a row that stays, or
+  inside its open detail row, focus stays on that element wherever the row moves. Limits: the icon is not mirrored
+  under `dir="rtl"`, as DataTables' is not; focus inside a row that goes, as when a press on its box takes it out of a
+  list of selected rows, or inside a detail row that goes with its row or with the details column, is not moved and
+  falls to the page body, as does focus on an element the application's snippet draws anew, and focus on a filter's
+  badge, or on "Clear column filters", that goes without a press on it, as when Back returns to an address without the
+  filter, and focus in a header cell or its open filter dialog as your application, not a press, gives the columns
+  another order. The focus moves hold in an application compiled with Svelte's `experimental.async` option too (proved
+  in the simulated DOM);
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block
@@ -249,42 +254,42 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - the connection helper, exported as `@coding_doc/sveltedt/connection`: `createConnection` sends the first request
   through the application's `send({ request, signal })`, maps the answer to rows and totals, and changes page through
   `pager.onpage` with the rows kept while busy. An answer it cannot map (its message names the check that failed), an
-  answer with a truthy `error` (the server's text counts), and a `send` that rejects, throws or returns no promise each
-  show the failed state and reach `onerror` once, and no server text is shown. An answer's failure carries `code`, a
-  string or `null` (the answer's `errorCode` when it is a string); a rejection is your `send`'s own error, passed as it
-  is; if your transport's errors carry a string `code` (axios does), tell them apart in `send`. To show your own text
-  for a code, pass it as `messages.failed` of `DataTable`. The answer or rejection of a superseded request, or of one
-  running at unmount, is dropped, and its signal is aborted. Its sort intent (`table.onsort`) and page-size intent
-  (`pager.onsize`) each set the query at once and send one request; so do its filter intent (`table.onfilters`,
-  which takes the whole next record) and its search intent (`table.onsearch`), and each of these filter and search
-  intents returns to the first page (the page-size intent keeps the page of the first row shown): a text filter and
-  the search go out as given, a categorical filter as an anchored alternation of its escaped values with `regex=true`
-  (a server that ignores `regex` and matches by substring finds no row), `query.filters` and `query.search` give the
-  starting filters and search and are read back as `table.filters` and `table.search`, and `table.onsearch` is the
-  `onsearch` of `DataTable`; `table.onreset`, the `onreset` of `DataTable`, sends one request with the starting sort,
-  no filter, an empty search and the first page, keeping the page size; `reload()` sends the current query again, the
-  page included; `table.oncancel` and `table.onretry` are the `oncancel` and `onretry` of `DataTable`: a cancel aborts
-  the running request and drops its answer or rejection, then, with rows on screen, returns the query (sort, filters,
-  search, page and page size) to the one those rows were asked with and sends nothing, and with none, shows the
-  stopped state and keeps the query; `table.onretry` sends the current query again, as `reload()` does; each column
-  map entry can say `searchable` and `orderable`; the request goes out in the bracketed
-  form by default, dotted with `form: "dotted"`, or as the plain object with `form: "json"`; and a sort or filter on a
-  column id no map entry serves sends nothing and is reported once through `onerror`. An answer without rows whose
-  filtered total is above 0 and at or below the offset asked for (a page pressed while a search loads, rows removed
-  meanwhile, an old address) is not shown: one more request asks for the last page. With `answer`, the answer body
-  a server loaded for the starting query, it shows that page from the start, in the server's HTML too, sends nothing on
-  mount and counts on from `draw=2`; an `answer` it cannot read starts the failed state and reaches `onerror` once, in
-  the browser. `createConnectionRequest` builds the request it sends for a query, as `draw=1`, for that server load,
-  and throws when the query names a column id no map entry serves. Its tests use answers written by hand and the recorded answers of datatables-backend (CONN-38); the
-  consumer project's first-page page loads its first page on the server.
-  The test site's connection page (`/connection.html`) loads its orders through it from the site's own route
-  `/api/orders`, pages them with `Pagination`, sorts them by the Order column and changes the page size, proved in
-  Chromium, Firefox and WebKit ([Connect a server](guides/connect-a-server.md)). The test site's ranked page
-  (`/ranked.html`) answers its search from datatables-backend 1.6.0's recorded answers to a ranked list of row keys:
-  best match first while unsorted, by name after a press on Name, best first again after the next press or a new
-  search text, by pointer and by keyboard; its "Match" select switches between search by meaning and by words, kept
-  through "Cancel" and returned by "Reset table", and is absent where the server has no search by meaning; proved in
-  Chromium, Firefox and WebKit ([Ranked search results](guides/connect-a-server.md#ranked-search-results));
+  answer with a truthy `error` (the server's text counts), and a `send` that rejects, throws or returns no promise
+  each show the failed state and reach `onerror` once, and no server text is shown. An answer's failure carries
+  `code`, a string or `null` (the answer's `errorCode` when it is a string); a rejection is your `send`'s own error,
+  passed as it is; if your transport's errors carry a string `code` (axios does), tell them apart in `send`. To show
+  your own text for a code, pass it as `messages.failed` of `DataTable`. The answer or rejection of a superseded
+  request, or of one running at unmount, is dropped, and its signal is aborted. Its sort intent (`table.onsort`) and
+  page-size intent (`pager.onsize`) each set the query at once and send one request; so do its filter intent
+  (`table.onfilters`, which takes the whole next record) and its search intent (`table.onsearch`), and each of these
+  filter and search intents returns to the first page (the page-size intent keeps the page of the first row shown): a
+  text filter and the search go out as given, a categorical filter as an anchored alternation of its escaped values
+  with `regex=true` (a server that ignores `regex` and matches by substring finds no row), `query.filters` and
+  `query.search` give the starting filters and search and are read back as `table.filters` and `table.search`, and
+  `table.onsearch` is the `onsearch` of `DataTable`; `table.onreset`, the `onreset` of `DataTable`, sends one request
+  with the starting sort, no filter, an empty search and the first page, keeping the page size; `reload()` sends the
+  current query again, the page included; `table.oncancel` and `table.onretry` are the `oncancel` and `onretry` of
+  `DataTable`: a cancel aborts the running request and drops its answer or rejection, then, with rows on screen,
+  returns the query (sort, filters, search, page and page size) to the one those rows were asked with and sends
+  nothing, and with none, shows the stopped state and keeps the query; `table.onretry` sends the current query again,
+  as `reload()` does; each column map entry can say `searchable` and `orderable`; the request goes out in the
+  bracketed form by default, dotted with `form: "dotted"`, or as the plain object with `form: "json"`; and a sort or
+  filter on a column id no map entry serves sends nothing and is reported once through `onerror`. An answer without
+  rows whose filtered total is above 0 and at or below the offset asked for (a page pressed while a search loads, rows
+  removed meanwhile, an old address) is not shown: one more request asks for the last page. With `answer`, the answer
+  body a server loaded for the starting query, it shows that page from the start, in the server's HTML too, sends
+  nothing on mount and counts on from `draw=2`; an `answer` it cannot read starts the failed state and reaches
+  `onerror` once, in the browser. `createConnectionRequest` builds the request it sends for a query, as `draw=1`, for
+  that server load, and throws when the query names a column id no map entry serves. Its tests use answers written by
+  hand and the recorded answers of datatables-backend (CONN-38); the consumer project's first-page page loads its
+  first page on the server. The test site's connection page (`/connection.html`) loads its orders through it from the
+  site's own route `/api/orders`, pages them with `Pagination`, sorts them by the Order column and changes the page
+  size, proved in Chromium, Firefox and WebKit ([Connect a server](guides/connect-a-server.md)). The test site's
+  ranked page (`/ranked.html`) answers its search from datatables-backend 1.6.0's recorded answers to a ranked list of
+  row keys: best match first while unsorted, by name after a press on Name, best first again after the next press or a
+  new search text, by pointer and by keyboard; its "Match" select switches between search by meaning and by words,
+  kept through "Cancel" and returned by "Reset table", and is absent where the server has no search by meaning; proved
+  in Chromium, Firefox and WebKit ([Ranked search results](guides/connect-a-server.md#ranked-search-results));
 - the local data source, for rows the application holds: `createLocalSource`, exported as
   `@coding_doc/sveltedt/local`, gives `DataTable` and `Pagination` the connection helper's props and answers each
   sort, filter, search and page change at once, in the browser and for the server-rendered first page; its query
@@ -299,14 +304,13 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   footer of the wrong kind gets the alert. Proved in Chromium, Firefox and WebKit for the cells' place, look and role,
   the rest in the simulated DOM and the server render. Limit: a snippet footer that renders nothing still makes the
   row show;
-- column classes and alignment: a column's `class` on its header cell, body cells and footer cell, `headerClass` on its
-  header cell only, after `class`, and `align` (`"start"`, the default, `"center"` or `"end"`, following the text
-  direction) for its header, body and footer cells, while its filter dialog keeps its own alignment (the alignment proved in
-  Chromium, Firefox and WebKit); a value of the wrong kind gets the alert ([styling guide](styling.md));
-- row and cell classes from the data: `rowClass({ row })` adds classes to a body row's `tr` and
-  `cellClass({ row, column })` to a body cell's `td`, after the column's `class`, called again when a row is a new
-  object or reactive state they read changes; a hook that is not a function, returns anything but a string,
-  `undefined` or `null`, or throws gets the alert ([styling guide](styling.md));
+- column classes and alignment: a column's `class` on its header cell, body cells and footer cell, `headerClass` on
+  its header cell only, after `class`, and `align` (`"start"`, the default, `"center"` or `"end"`, following the text
+  direction) for its header, body and footer cells, while its filter dialog keeps its own alignment (the alignment
+  proved in Chromium, Firefox and WebKit); a value of the wrong kind gets the alert ([styling guide](styling.md));
+- row and cell classes from the data: `rowClass({ row })` adds classes to a body row's `tr` and `cellClass({ row,
+column })` to a body cell's `td`, after the column's `class`, called again when a row is a new object or reactive
+  state they read changes; a hook that is not a function or throws gets the alert ([styling guide](styling.md));
 - a finished look with the stylesheet alone, after DataTables' default one (proved in Chromium, Firefox and WebKit
   on the host pages with no token defined): the table fills its region, with padded cells, light dividers between
   rows and a stronger rule below the header and below the last row; the header's parts stand apart, with DataTables'
@@ -322,31 +326,36 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   ([styling guide](styling.md)); an open detail row is not counted, so the rows after it keep their stripes. Limit: a
   row class's background replaces both on its row;
 - a row pointed at, shared with a second view of the same records (a map, a chart, a graph): `onpointrow(rowId)` is
-  called once for each change of the row under a mouse or a pen or the row that holds visible keyboard focus, whichever
-  moved last, and with `null` for none, also when rows move under a pointer that rests and moved last or the row is no longer drawn; `pointedRow` draws
-  the row with that id with the hover surface, whatever `hover` says and the device can do, and scrolls to nothing
-  (proved in Chromium, Firefox and WebKit). [Link the table with a second view](guides/linked-views.md) shares the
-  selection and what is shown as well. Limits: a touch is no pointer (only the focus a tap gives a text field in
-  a cell counts); content of a cell that stops the propagation of pointer or focus events hides them; when a focused
-  control is removed from a row that stays, Firefox and WebKit report it only at the next pointer or focus event;
+  called once for each change of the row under a mouse or a pen or the row that holds visible keyboard focus,
+  whichever moved last, and with `null` for none, also when rows move under a pointer that rests and moved last or the
+  row is no longer drawn; `pointedRow` draws the row with that id with the hover surface, whatever `hover` says and
+  the device can do, and scrolls to nothing (proved in Chromium, Firefox and WebKit). [Link the table with a second
+  view](guides/linked-views.md) shares the selection and what is shown as well. Limits: a touch is no pointer (only
+  the focus a tap gives a text field in a cell counts); content of a cell that stops the propagation of pointer or
+  focus events hides them; when a focused control is removed from a row that stays, Firefox and WebKit report it only
+  at the next pointer or focus event;
 - cell borders, off by default: `cellBorders` draws a border between the columns in the divider's token, so that with
   the row dividers and the header's rule each side two cells share has one (proved in Chromium, Firefox and WebKit);
   a value that is not a boolean gets the alert;
-- a sticky header: with `stickyHeader` the header row sticks `stickyTop` CSS px below the viewport's top (the height of
-  the application's fixed bar) while the page scrolls the rows under it, opaque over them; it sticks only while
+- a sticky header: with `stickyHeader` the header row sticks `stickyTop` CSS px below the viewport's top (the height
+  of the application's fixed bar) while the page scrolls the rows under it, opaque over them; it sticks only while
   `stickyTop` plus its height is at most 30 % of the viewport's height, so on a small or zoomed screen it scrolls with
   the table; the region then scrolls nothing itself, so a wide table scrolls the page sideways, toolbar and status
-  line included (proved in Chromium, Firefox and WebKit). The application keeps every ancestor's `overflow` at
-  `visible` or `clip` and gives a wide table a container that can grow, as it overflows and paints over what lies
-  beside it; the table becomes a stacking context. A `stickyTop` that is not a finite number of 0 or more, or a
-  `stickyHeader` that is not a boolean, gets the alert;
+  line included (proved in Chromium, Firefox and WebKit). With `dir="rtl"` on an element around the table instead of
+  the `html` element, columns beyond the window's start cannot be scrolled to. The application keeps every ancestor's
+  `overflow` at `visible` or `clip` and gives a wide table a container that can grow, as it overflows and paints over
+  what lies beside it; the table becomes a stacking context. A `stickyTop` that is not a finite number of 0 or more,
+  or a `stickyHeader` that is not a boolean, gets the alert;
 - sticky columns: a column with `sticky: true` stays at the inline start while the page (with `stickyHeader`) or the
   region (without it) scrolls sideways, at the sum of the drawn widths of the sticky columns before it, which the
   table follows after a resize, a hidden column, a new order or a wider content, also right-to-left; the box and
-  details columns stick before them, and their header, body and footer cells paint over what scrolls under them,
-  body cells keeping their row's stripe and hover (proved in Chromium, Firefox and WebKit). Sticky columns come first,
-  in their given order, whatever `columnState.order` says, with no grip and no move buttons, and no move or drop
-  places a column before them; with one, the table becomes a stacking context;
+  details columns stick before them. Since 1.4.1 they stick only while together they take at most 70 % of the region's
+  width, or of the viewport's with `stickyHeader`, so on a small or zoomed screen, or with one long value in a cell,
+  they scroll with the other columns; it is no limit of their width, and a table that fits scrolls nothing. Their
+  header, body and footer cells paint over what scrolls under them, body cells keeping their row's stripe and hover
+  (proved in Chromium, Firefox and WebKit). Sticky columns come first, in their given order, whatever
+  `columnState.order` says, with no grip and no move buttons, and no move or drop places a column before them; with
+  one, the table becomes a stacking context;
 - a warning for a header that cannot stick: with `stickyHeader`, a development build warns in the console naming the
   nearest ancestor whose `overflow` keeps the header from sticking (proved in Chromium, Firefox and WebKit);
 - focus clear of the sticky parts: a control inside the component that receives keyboard focus under the application's

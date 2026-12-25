@@ -21,8 +21,10 @@ Keep these three apart; none stands in for another.
 
 Rules that hold for all three:
 
-- **Ids are compared as text**, `String(getRowId({ row }))`. A record's id must stay the same between requests and be
-  unique among records of its kind; where a database can give an internal id out again, use a key of your own.
+- **Ids are compared as text**, `String(getRowId({ row }))`. Where your source gives numbers, turn them into text
+  once, as the rows arrive (`send` in the second page below does): a set that holds "7" does not hold 7. A record's id
+  must stay the same between requests and be unique among records of its kind; where a database can give an internal
+  id out again, use a key of your own.
 - **One set for each kind of record.** A table of places and a table of routes never share a set: a place and a route
   can have the same id.
 - **Which marks of the second view stand for a record is yours to know**: one, several or none. An id the table does
@@ -32,10 +34,15 @@ Rules that hold for all three:
 - **Each view hands over only the result of its own choice**, before anything it was narrowed to by the other. If each
   handed over what it shows, the two could only shrink: clear the table's search, and the second view, still narrowed
   to the old matches, would hold the table to them.
+- **All of this belongs to one user.** The snippets write a record's name as it is: records whose fields can hold any
+  JSON go through [`plainRows`](connect-a-server.md#the-first-page-from-the-server) first. If the user can change
+  while the page stays, as with a sign-in form on it, [load the page
+  afresh](own-server.md#when-the-user-changes-on-an-open-page), or the next one finds the selection, the restriction
+  and the search of the one before.
 - **No call may go round in a circle.** `onpointrow` tells the row of the mouse or of the keyboard, whichever moved
-  last, and is called not only on the user's move but also when rows move under a resting mouse that moved last. The
-  pages keep what each view points at in a variable of its own and hand it only to the other view. If yours share one
-  variable, compare before you write.
+  last (before 1.4.1 the mouse always came first), and is called not only on the user's move but also when rows move
+  under a resting mouse that moved last. The pages keep what each view points at in a variable of its own and hand it
+  only to the other view. If yours share one variable, compare before you write.
 
 ## The second view of these pages
 
@@ -434,21 +441,21 @@ under the pointer of a user who selects in the table. While it is on, clearing a
 source's filters and search over **all** the records. No sort is given, so none is computed.
 
 **Bringing a record into view.** "Find" in a cell of the table moves the focus to the record in the second view. "Show
-in the table" goes the other way: the page looks up the record's place in the table's present order and writes the offset
-of its page. That sorts the rows once more for each press. A table whose rows come from a server cannot do this unless
-the server tells the place; there, restrict the table to the selected rows instead.
+in the table" goes the other way: the page looks up the record's place in the table's present order and writes the
+offset of its page. That sorts the rows once more for each press. A table whose rows come from a server cannot do this
+unless the server tells the place; there, restrict the table to the selected rows instead.
 
-Turning the page neither scrolls nor moves the focus, and `pointedRow` only draws. To do both, let a cell of the row hold
-an element of yours with an id made from the record's, through the column's `cell` snippet. Wait for it with
-`await tick()` after writing the offset, then call `scrollIntoView({ block: "center" })` on it (`"nearest"` can leave it
-under a sticky header), or `focus()` where it is a control. Of more than 250 new rows the later ones are drawn a moment after the first; look again in the next
-frame until it is there.
+Turning the page neither scrolls nor moves the focus, and `pointedRow` only draws. To do both, let a cell of the row
+hold an element of yours with an id made from the record's, through the column's `cell` snippet. Wait for it with
+`await tick()` after writing the offset, then call `scrollIntoView({ block: "center" })` on it (`"nearest"` can leave
+it under a sticky header), or `focus()` where it is a control. Of more than 250 new rows the later ones are drawn a
+moment after the first; look again in the next frame until it is there.
 
-**A view that is hidden for a while.** Where the user chooses between both views and one, leave both in the page and hide
-one with `display: none`; do not remove it with `{#if}`. The source or the connection holds the page, the sort, the
-filters and the search, and your sets hold the selection, so those stay. The browser forgets the rest: note each scroll
-place before the change and write it back after (a wider or taller box also resets it), and give the focus back when the
-view that held it returns.
+**A view that is hidden for a while.** Where the user chooses between both views and one, leave both in the page and
+hide one with `display: none`; do not remove it with `{#if}`. The source or the connection holds the page, the sort,
+the filters and the search, and your sets hold the selection, so those stay. The browser forgets the rest: note each
+scroll place before the change and write it back after (a wider or taller box also resets it), and give the focus back
+when the view that held it returns.
 
 ## Rows from a server
 
@@ -529,12 +536,29 @@ view that held it returns.
       "/api/linked/table",
       nodes === null ? request : { ...request, nodes },
       signal,
-    )) as { recordsFiltered: number };
+    )) as {
+      data: ({ id: string | number; name: unknown } | null)[];
+      recordsFiltered: number;
+    };
     // More rows than ids: the server did not read `nodes`, so its rows must not be shown as the restricted ones
     if (nodes !== null && answer.recordsFiltered > nodes.length)
       throw new Error("The route did not apply the restriction.");
-    if (!signal.aborted) shownWith = nodes;
-    return answer;
+    // An empty answer for a page past the last one is not shown: the helper asks for the last page
+    const again =
+      answer.data.length === 0 &&
+      answer.recordsFiltered > 0 &&
+      answer.recordsFiltered <= Number(request.start);
+    if (!signal.aborted && !again) shownWith = nodes;
+    // A server's ids can be numbers: from here on they are text, as in the sets. A name that is no text is none
+    const data = answer.data.map(
+      (row) =>
+        row && {
+          ...row,
+          id: typeof row.id === "number" ? String(row.id) : row.id,
+          name: typeof row.name === "string" ? row.name : "",
+        },
+    );
+    return { ...answer, data };
   }
   const connection = createConnection<LinkedRecord>({
     form: "json",
@@ -755,13 +779,14 @@ DataTables' request, to which its own clients add parameters the same way.
   the browser sends nothing at mount, so the server's load adds the key itself, and `initial` in the page is that same
   restriction, or "Cancel" would drop it.
 
-**Out of the table**, a second request asks for the ids of all rows that match. `createConnectionRequest` builds it from
-the filters and the search. It leaves out `nodes`, by the rule above, and the sort, which changes no match. It also
-leaves out `searchSettings`: if your table has search options, add their values to the text and to the request, as your
-`send` does. The request goes out again only when that text changes, not for a page or a sort, and a newer one aborts
-it. The effect asks again when anything reactive changes that is read in it before the first `await`, in `post` too: read
-a token kept in `$state` inside `untrack`. Each answer is kept with the text it was asked with: until the next one arrives, or when it fails, the view stays as
-it was, and the notice and "Show all" speak only of the present search.
+**Out of the table**, a second request asks for the ids of all rows that match. `createConnectionRequest` builds it
+from the filters and the search. It leaves out `nodes`, by the rule above, and the sort, which changes no match. It
+also leaves out `searchSettings`: if your table has search options, add their values to the text and to the request,
+as your `send` does. The request goes out again only when that text changes, not for a page or a sort, and a newer one
+aborts it. The effect asks again when anything reactive changes that is read in it before the first `await`, in `post`
+too: read a token kept in `$state` inside `untrack`. Each answer is kept with the text it was asked with: until the
+next one arrives, or when it fails, the view stays as it was, and the notice and "Show all" speak only of the present
+search.
 
 **The server holds the maximum.** Two routes answer the second request: one up to the soft cap, and one with a larger
 maximum for "Show all". The page chooses the route and never sends a number. A route answers all the ids or, when they
@@ -770,10 +795,10 @@ are too many, none, with both counts.
 **The routes** here are stand-ins ([site/src/linked-answers.ts](../../site/src/linked-answers.ts)). With
 [datatables-backend](https://github.com/hniedner/datatables-backend), its guide [A table linked to a graph
 view](https://github.com/hniedner/datatables-backend/blob/main/docs/usage.md#a-table-linked-to-a-graph-view) has them
-in Python, with answers of the same form, with the checks they need. Two things to know there: send each id in the type of the key column (a
-number for an integer key), and up to 256 ids go with the request, while a longer selection is stored first and sent as
-one id. Whatever the server: the ids come from the browser, so the route checks them, bounds their number and applies
-them on top of what the user may see, never in place of it.
+in Python, with answers of the same form, with the checks they need. Two things to know there: send each id in the
+type of the key column (a number for an integer key), and up to 256 ids go with the request, while a longer selection
+is stored first and sent as one id. Whatever the server: the ids come from the browser, so the route checks them,
+bounds their number and applies them on top of what the user may see, never in place of it.
 
 ## A table whose rows are relations
 
@@ -825,10 +850,11 @@ export const otherEnd = (
 ): string => (source === about ? target : source);
 ```
 
-**The row's id.** `getRowId` gives the id your source has for the relation, or `relationId`. A place in the list is no id:
-it changes with the sort. Where a source can hold several relations of one kind between the same two records, store a
-`number` with each when it is written, and never give it out again. A number counted at each request is no id either: when
-the first of two relations is deleted, or a search leaves it out, the second takes its number, and with it its selection.
+**The row's id.** `getRowId` gives the id your source has for the relation, or `relationId`. A place in the list is no
+id: it changes with the sort. Where a source can hold several relations of one kind between the same two records,
+store a `number` with each when it is written, and never give it out again. A number counted at each request is no id
+either: when the first of two relations is deleted, or a search leaves it out, the second takes its number, and with
+it its selection.
 
 **Selected.** Hold two sets, one of relations and one of records, and turn neither into the other when the user selects:
 
@@ -843,24 +869,24 @@ their ids. With the rows in the browser they are those of `touching(...)` over a
 page holds only some of them, so ask a route for the ids, with a maximum as for the matches.
 
 `endsOf` needs the selected relations themselves, and the selection holds ids only. With the rows in the browser, look
-them up in all rows. With the rows from a server, keep each page's rows in a `Map` by their id as they arrive, and read
-the selected ones from it: a row ticked on an earlier page is still there. Ids that came from a route or a link were on no
-page, so have the route give source and target with them.
+them up in all rows. With the rows from a server, keep each page's rows in a `Map` by their id as they arrive, and
+read the selected ones from it: a row ticked on an earlier page is still there. Ids that came from a route or a link
+were on no page, so have the route give source and target with them.
 
 **Pointed.** `onpointrow` gives a relation's id. Mark its edge, or both of its ends. Where the second view marks one
 record at a time and the table lists the relations of one record, `otherEnd` gives the one worth marking, since the
-other is the same in every row. The other way round `pointedRow` takes one row, and a record can have many: use it for an
-edge that is pointed at, and for a record leave it out, or mark its rows by `rowClass`.
+other is the same in every row. The other way round `pointedRow` takes one row, and a record can have many: use it for
+an edge that is pointed at, and for a record leave it out, or mark its rows by `rowClass`.
 
 **Restricted, into the table.** "Only the relations of these records" sends the records' ids, and the route keeps a
 relation when either end is one of them. Say in the page which it is: with "both ends" the table lists what joins the
 chosen records to each other, which is another question. The check in `send` that compares the number of rows with the
 number of ids does not hold here, as one record has many relations: have the route repeat in its answer what it applied.
 
-**Restricted, out of the table.** The second view needs the matching relations, and `endsOf` them, not the matching rows'
-ids alone: records without their edges fall apart into single marks. Ask the matches' route for source, kind and target,
-and count its maximum in relations. Where the second view can dim instead of hide, dim: what lies between two matches
-then stays in sight.
+**Restricted, out of the table.** The second view needs the matching relations, and `endsOf` them, not the matching
+rows' ids alone: records without their edges fall apart into single marks. Ask the matches' route for source, kind and
+target, and count its maximum in relations. Where the second view can dim instead of hide, dim: what lies between two
+matches then stays in sight.
 
 ## How many records
 
@@ -881,7 +907,32 @@ variable of your own, as the comment in the code says.
 
 Keep it beside the query ([Reading and writing the query](connect-a-server.md#reading-and-writing-the-query)): a
 short list as text, a long one stored on your server under an id. Read it before the source or the connection is
-created, so the first rows are already restricted, and check each id as any text from a link. A saved offset can lie
+created, so the first rows are already restricted, and check each id as any text from a link. A restriction is what the
+page shows, not what the user may see: that is your server's own check
+([When users may see different rows](own-server.md#when-users-may-see-different-rows)). A saved offset can lie
 past the end of the restricted rows. The local source then starts at the first page; the connection helper asks for the
 offset as given and, when that answer has no rows, for the last page. Write offset 0 when the restriction in the address
 is not the one the offset was saved with.
+
+`src/lib/restriction.ts` of the consumer project reads a short list. What it cannot read is an empty list, which must show no row, never all rows. So limit the rows themselves by it, as `rows.filter(({ id }) => ids === null || ids.includes(id))` does, here or on your server; as a filter of the query an empty list would filter nothing:
+
+<!-- quick start: consumer/src/lib/restriction.ts -->
+
+```ts
+// The ids a page's address limits the table to, for example `?only=o03,o07`. Anyone can put any text in a link, so an
+// id not written as yours are is left out, and more ids than your page writes are refused as a whole.
+
+// The most ids the page writes into an address
+const MAX = 100;
+
+// `null` when the address has no limit: all rows. A limit that cannot be read is an empty list, which shows no row,
+// never all of them
+export function onlyIds(params: Pick<URLSearchParams, "get">): string[] | null {
+  const text = params.get("only");
+  if (text === null) return null;
+  const ids = text.split(",", MAX + 1);
+  return ids.length > MAX
+    ? []
+    : [...new Set(ids.filter((id) => /^o\d{1,9}$/.test(id)))];
+}
+```

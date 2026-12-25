@@ -116,37 +116,6 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
     "filterInvalid",
     "columns[0]",
   ],
-  // an option's value or label is empty
-  [
-    "an empty value",
-    {
-      columns: [
-        withStatus({
-          options: [
-            { value: "a", label: "A" },
-            { value: "", label: "None" },
-          ],
-        }),
-      ],
-    },
-    "filterInvalid",
-    "columns[0]",
-  ],
-  [
-    "an empty label",
-    {
-      columns: [
-        withStatus({
-          options: [
-            { value: "a", label: "A" },
-            { value: "b", label: " " },
-          ],
-        }),
-      ],
-    },
-    "filterInvalid",
-    "columns[0]",
-  ],
   [
     "an option null",
     { columns: [withStatus({ options: [{ value: "a", label: "A" }, null] })] },
@@ -186,50 +155,6 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
   [
     "emptyOption on text",
     { columns: [column("name", "Name", { kind: "text", emptyOption: true })] },
-    "filterInvalid",
-    "columns[0]",
-  ],
-  // duplicates
-  [
-    "a shared value",
-    {
-      columns: [
-        withStatus({
-          options: [
-            { value: "a", label: "A" },
-            { value: "a", label: "B" },
-          ],
-        }),
-      ],
-    },
-    "filterInvalid",
-    "columns[0]",
-  ],
-  [
-    "labels equal after trimming",
-    {
-      columns: [
-        withStatus({
-          options: [
-            { value: "a", label: "A" },
-            { value: "b", label: "A " },
-          ],
-        }),
-      ],
-    },
-    "filterInvalid",
-    "columns[0]",
-  ],
-  [
-    "the shown label of emptyOption",
-    {
-      columns: [
-        withStatus({
-          emptyOption: true,
-          options: [{ value: "none", label: "(empty)" }],
-        }),
-      ],
-    },
     "filterInvalid",
     "columns[0]",
   ],
@@ -326,44 +251,14 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
     "filterStateInvalid",
   ],
   [
-    "selected twice",
-    {
-      filters: {
-        status: { kind: "categorical", selected: ["active", "active"] },
-      },
-    },
-    "filterStateInvalid",
-  ],
-  [
-    "selected twice, a value no option has",
-    {
-      filters: { status: { kind: "categorical", selected: ["zzz", "zzz"] } },
-    },
-    "filterStateInvalid",
-  ],
-  [
     "a second entry that is not valid",
     {
       filters: {
         name: { kind: "text", text: "a" },
-        status: { kind: "categorical", selected: ["zzz", "zzz"] },
+        status: cast({ kind: "categorical", selected: [3] }),
       },
     },
     "filterStateInvalid",
-  ],
-  [
-    "the shown label of emptyOption, trimmed",
-    {
-      columns: [
-        withStatus({
-          emptyOption: true,
-          options: [{ value: "n", label: "(none)" }],
-        }),
-      ],
-      messages: { emptyOption: "(none) " },
-    },
-    "filterInvalid",
-    "columns[0]",
   ],
   // more than one column or entry
   [
@@ -383,25 +278,12 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
     "filterInvalid",
     "columns[1]",
   ],
-  [
-    "an option value that is no text",
-    { columns: [withStatus({ options: [{ value: 5, label: "A" }] })] },
-    "filterInvalid",
-    "columns[0]",
-  ],
-  [
-    "an option label that is no text",
-    { columns: [withStatus({ options: [{ value: "a", label: 5 }] })] },
-    "filterInvalid",
-    "columns[0]",
-  ],
   // A column whose options are an empty list has a filter while a value is selected, so what is no selection of texts,
   // each once, is refused there too, and a press needs the handler
   ...[
     { kind: "text", text: "a" },
     { kind: "categorical", selected: "zzz" },
     { kind: "categorical", selected: [3] },
-    { kind: "categorical", selected: ["zzz", "zzz"] },
   ].map((entry): [string, Props, keyof typeof TEXTS] => [
     `options [] and the entry ${JSON.stringify(entry)}`,
     {
@@ -680,10 +562,7 @@ describe("FILT-39", () => {
       {
         columns: [
           withStatus({
-            options: [
-              { value: "val-q8", label: "Secret-6" },
-              { value: "val-q8", label: "Other" },
-            ],
+            options: [{ value: "val-q8", label: "Secret-6" }, null as never],
           }),
         ],
       },
@@ -694,7 +573,7 @@ describe("FILT-39", () => {
     [
       {
         filters: {
-          status: { kind: "categorical", selected: ["val-p3", "val-p3"] },
+          status: cast({ kind: "categorical", selected: ["val-p3", 3] }),
         },
       },
       "filterStateInvalid",
