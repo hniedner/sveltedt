@@ -6,8 +6,16 @@
 > [GHSA-q2pf-mmvp-2gj9](https://github.com/hniedner/sveltedt/security/advisories/GHSA-q2pf-mmvp-2gj9). Update now if a
 > route of yours answers the table with `createLocalQuery`.
 
-A repair for servers, and no new prop. If a route of yours answers the table with `createLocalQuery`, update now: two
-kinds of small requests could hold it for seconds. Everything else works as before.
+A security repair for servers, and no new prop. If a route of yours answers the table with `createLocalQuery`, update
+now: two kinds of small requests could hold it for seconds. What a query finds is the same as before; a few filters take
+longer (below).
+
+**The update alone does not protect such a route.** It needs the guides' limits too, among them at most 16 words in a
+search or a text filter, which is new, and a request of at most 4,000 bytes. **If you copied `readQuery` from the guide
+of 1.4.1 or before, copy
+[it](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md#what-a-request-may-cost) again:** the old
+one has no limit on the words, and lets a search of 278 bytes pass that takes about 1 s with 1.4.2 too (85 words that
+every row holds, 10,000 rows of 20 columns).
 
 ### What changes for you
 
@@ -23,12 +31,15 @@ kinds of small requests could hold it for seconds. Everything else works as befo
   With 10,000 rows, 6,000 values took 4.2 s and take 0.02 s.
 - **Many excluded words** (`!word`) are looked for together, where each was looked for in every cell. With 10,000 rows of 3
   columns, 255 of them took 0.4 s and take 0.02 s. What a filter and a search find is the same.
-- One case is slower: a selected value over thousands of long texts that have its length and its first 16 letters, and
-  mix plain letters with ones like `ß` throughout. 10,000 such texts of 1,900 characters took 0.06 s and take 1.4 s.
+- **A filter by a selected value is slower where many texts have its length and its first 16 letters.** Few tables
+  notice: with 10,000 rows of such texts, 100 characters of German take 0.02 s instead of 0.01 s, 100 of Russian 0.03 s
+  instead of 0.02 s, and 2,000 plain letters 0.02 s instead of 0.01 s. The worst case is texts that mix plain letters
+  with ones like `ß` throughout: 10,000 of 1,900 characters took 0.06 s and take 1.4 s.
 - **The guide on [rows you already
-  have](https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md)** names two limits it left out, on the
-  number of selected values and on the page size, and says what still takes long: many words that every row holds, and a
-  sort of long texts that start alike. Give a route of yours all the limits it names, with this version too.
+  have](https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md)** names four limits it left out: 100
+  selected values in a filter, a page of 100 rows, 16 words in a search or a text filter and 4,000 bytes for the
+  request. It has a function to copy, and says what still takes long: many words that every row holds, and a sort of long
+  texts that start alike. Give a route of yours all the limits it names, with this version too.
 
 ## 1.4.1
 
