@@ -174,7 +174,7 @@ creation is reported before `createLocalSource` returns. Stated limit: it must n
 connection helper's: a failure here comes from the page's own rows, column map or query, which the console shows
 during development, while the helper's come at run time from a network and a server. A refused change shows
 nothing on the table: give `onerror` when the page must tell the user. A query refused for what it says (its
-shape, an unknown column id) is a `QueryRefusal` (`isQueryRefusal` of `@coding_doc/sveltedt/query`).
+shape, an unknown column id, a text of more than 255 words) is a `QueryRefusal` (`isQueryRefusal` of `@coding_doc/sveltedt/query`).
 
 ###### Parameters
 

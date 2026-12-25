@@ -25,8 +25,8 @@ export async function readQuery(request: Request): Promise<DataTableQuery> {
   // The columns sorted by: each is a sort of all rows. These pages have at most two
   if (Array.isArray(query.sort) && query.sort.length > 2)
     error(400, "Invalid query.");
-  // Each text: the table's own fields send at most 255 characters; and the selected values, each compared with every
-  // different value of the column. What a filter does not have is undefined
+  // Each text: the table's own fields send at most 255 characters; and the selected values, more than
+  // a page of yours offers. What a filter does not have is undefined
   const filters = Object.values(query.filters ?? {}) as ({
     text?: unknown;
     selected?: unknown;

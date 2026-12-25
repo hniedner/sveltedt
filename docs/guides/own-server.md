@@ -362,8 +362,8 @@ export async function readQuery(request: Request): Promise<DataTableQuery> {
   // The columns sorted by: each is a sort of all rows. These pages have at most two
   if (Array.isArray(query.sort) && query.sort.length > 2)
     error(400, "Invalid query.");
-  // Each text: the table's own fields send at most 255 characters; and the selected values, each compared with every
-  // different value of the column. What a filter does not have is undefined
+  // Each text: the table's own fields send at most 255 characters; and the selected values, more than
+  // a page of yours offers. What a filter does not have is undefined
   const filters = Object.values(query.filters ?? {}) as ({
     text?: unknown;
     selected?: unknown;
@@ -480,9 +480,9 @@ One query function keeps the order and the matches of its last call for the next
 faster, whoever sends it. Someone who measures the times could learn what was searched last. Where that matters,
 create the function for each request, as the route above does. That costs the sort anew each time: measured in Node 26
 on a laptop with 10,000 rows, 31 ms for a sort by a column of short texts, against less than 1 ms for the same order
-again; long texts that start alike and hold many accents or vowel signs take far longer (255 characters of Tibetan:
-1.4 s). If many users see the same rows, as all users of one role do, keep one query function for each such set of
-rows; never one for all users.
+again; long texts that start alike and hold many accents or vowel signs take far longer (250 Tibetan vowel signs: 4.5
+s; 250 digits: 1 s), so limit the length of what users store in a column that can be sorted. If many users see the
+same rows, as all users of one role do, keep one query function for each such set of rows; never one for all users.
 
 ### A query the route cannot answer
 

@@ -30,7 +30,7 @@ export const release: Release = {
         {
           label: "A table with rows in the browser",
           href: "/local.html",
-          shows: "Local data",
+          shows: "Item 22",
         },
       ],
     },

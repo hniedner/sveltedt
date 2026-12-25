@@ -7,7 +7,6 @@ import { refuse } from "./refusals.ts";
 import {
   applies,
   caseless,
-  checkWords,
   fold,
   holds,
   LONG,
@@ -82,12 +81,11 @@ const TABLE_VALUE = "value of tableColumns";
 
 export type RowTest = (index: number) => boolean;
 
-// What a selected value and a cell's text are compared by
-const textKey = (text: string): string => caseless(fold(text));
+// What a selected value is looked up by. One too long for the host's expressions is refused, as a word is
 function selectedKey(value: string): string {
-  // One too long for the host's expressions is refused, as a word is
-  if (value.length > LONG) pattern(`^${escapeRegex(fold(value))}$`);
-  return textKey(value);
+  const folded = fold(value);
+  if (value.length > LONG) pattern(`^${escapeRegex(folded)}$`);
+  return caseless(folded);
 }
 
 // A column filter's test, or none when it does not apply: a text without a word, an empty selection (LOCAL-26)
@@ -109,8 +107,12 @@ function filterTest<Row>(
   // Looked up, not tried one by one: on a server the client chooses how many there are
   const selected = new Set(state.selected.map(selectedKey));
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
-  const texts = searchTexts(rows, id, entry, "");
-  return (index) => selected.has(textKey(texts[index]));
+  const texts = searchTexts(rows, id, entry, "").map(fold);
+  // Each distinct text is compared once (#1764)
+  const matching = new Set(
+    [...new Set(texts)].filter((text) => selected.has(caseless(text))),
+  );
+  return (index) => matching.has(texts[index]);
 }
 
 // The global search's test over the searchable columns, or none when its text holds no word
@@ -143,12 +145,6 @@ export function rowTests<Row>(
   read: Required<DataTableQuery>,
   shown: Shown<Row>,
 ): RowTest[] {
-  checkWords([
-    read.search,
-    ...Object.values(read.filters).flatMap((state) =>
-      state.kind === "text" ? [state.text] : [],
-    ),
-  ]);
   const tests = Object.entries(read.filters).map(([id, state]) =>
     filterTest(rows, id, columns[id], state, shown),
   );

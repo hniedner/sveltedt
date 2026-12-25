@@ -112,6 +112,23 @@ describe("the selected values of a filter", () => {
     expect(query({ selected })).toEqual([19_999]);
   });
 
+  // 1.4.1 took about a second here; a form made letter by letter took half a minute
+  it.each([
+    ["English", "the quick brown fox "],
+    ["Russian", "съешь ещё этих мягких "],
+    ["Chinese", "天地玄黃宇宙洪荒 "],
+    ["German", "Straße und Fuß, groß "],
+  ])("are looked for in long cells without delay: %s", (_language, part) => {
+    const long = part.repeat(100);
+    const query = ask(Array.from({ length: 5000 }, (_, n) => long + n));
+    for (let n = 0; n < 5; n++)
+      expect(
+        query({
+          selected: [`${long}${n}`.toUpperCase().replaceAll("SS", "ß")],
+        }),
+      ).toEqual([n]);
+  });
+
   it("may be long: one of 20,000 characters is compared", () => {
     const long = "x".repeat(20_000);
     expect(ask(["a", long])({ selected: [long.toUpperCase()] })).toEqual([1]);
@@ -141,7 +158,7 @@ describe("the words of a search and of a text filter", () => {
       }
       expect(isQueryRefusal(refused)).toBe(true);
       expect((refused as Error).message).toBe(
-        "The search and the filters have 256 words; at most 255 are read.",
+        "The search or a text filter has 256 words; at most 255 are read.",
       );
     }
   });
@@ -180,23 +197,21 @@ describe("the words of a search and of a text filter", () => {
     ]);
   });
 
-  it("are counted over the search and all text filters together", () => {
+  // The table's own fields send at most 128 words each, so no use of them passes the limit
+  it("are counted for the search and for each text filter apart", () => {
     const query = createLocalQuery({
       rows: [{ a: "x", b: "y" }],
       columns: { a: {}, b: {} },
       locale: "en",
     });
-    const asked = (last: number) => () =>
+    const text = words(255, "!");
+    expect(
       query({
-        search: words(100, "!"),
-        filters: {
-          a: { kind: "text", text: words(100, "!") },
-          b: { kind: "text", text: words(last, "!") },
-        },
+        search: text,
+        filters: { a: { kind: "text", text }, b: { kind: "text", text } },
         limit: 10,
-      });
-    expect(asked(55)().total).toBe(1);
-    expect(asked(56)).toThrow("have 256 words");
+      }).total,
+    ).toBe(1);
   });
 
   it("are counted once each: a word given again is no further one", () => {

@@ -25,16 +25,28 @@ export const fold = (text: string): string =>
         .replace(/\u0131/g, "i")
     : text;
 
-// The form a case-insensitive expression without the flag u compares a text in: each UTF-16 unit in capitals, but where
-// that is no single unit or would turn a sign beyond ASCII into an ASCII letter (ECMAScript, Canonicalize). Two texts
-// have the same form exactly where `pattern` of the one, from its start to its end, finds the other
+// The form a case-insensitive expression without the flag u compares a text in (ECMAScript, Canonicalize): each UTF-16
+// unit in capitals, but for the units that stay: halves of a pair, and those whose capital such an expression does not
+// find, as it is more than one unit or lies in ASCII. Two texts have the same form exactly where `pattern` of the one, from its start to
+// its end, finds the other. The units that stay are asked of the host, once, for the first text beyond ASCII; the runs
+// between them are put in capitals whole, as one by one a long cell took 60 times as long
+let turned: RegExp | undefined;
+function turnedRuns(): RegExp {
+  let stay = "";
+  for (let code = 0x80; code < 0x10000; code++) {
+    const unit = String.fromCharCode(code);
+    const capital = unit.toUpperCase();
+    // An engine's expressions can be older than its capitals: WebKit 27.2 has eight letters whose capitals they miss
+    if (capital !== unit && !new RegExp(`^${unit}$`, "i").test(capital))
+      stay += unit;
+  }
+  return new RegExp(`[^\\ud800-\\udfff${stay}]+`, "g");
+}
 export const caseless = (text: string): string =>
-  text.replace(/[a-z]+|[^\0-\x7f]/g, (part) => {
-    const capital = part.toUpperCase();
-    return capital.length > part.length || (part > "\x7f" && capital < "\x80")
-      ? part
-      : capital;
-  });
+  // Stryker disable next-line ConditionalExpression,Regex: equivalent but for the time
+  /[^\0-\x7f]/.test(text)
+    ? text.replace((turned ??= turnedRuns()), (run) => run.toUpperCase())
+    : text.toUpperCase();
 
 // Words that must occur, and words that must not, as case-insensitive patterns of escaped text; one pattern may stand
 // for several words that must not
@@ -128,29 +140,22 @@ function together(words: readonly string[]): string[] {
   }
   return joined;
 }
+
+// The most words of a search or a text filter. Each that every row holds is looked for in every row, so one request
+// could hold a server for long. The table's own fields send at most 255 characters, so 128 words. Counted before any is
+// made a pattern
+const MOST_WORDS = 255;
 export function parseSearch(text: string): Words {
   const { include, exclude } = wordsOf(text);
+  const count = include.length + exclude.length;
+  if (count > MOST_WORDS)
+    refuseQuery(
+      `The search or a text filter has ${count} words; at most ${MOST_WORDS} are read.`,
+    );
   return {
     include: include.map(pattern),
     exclude: together(exclude).map(pattern),
   };
-}
-
-// The most words the search and the text filters of a query may have together: each that every row holds is looked for
-// in every row, so a small request could hold a server for seconds. The table's own fields send at most 255 characters,
-// 128 words. Counted before any is made a pattern
-const MOST_WORDS = 255;
-export function checkWords(texts: readonly string[]): void {
-  const count = texts
-    .map(wordsOf)
-    .reduce(
-      (sum, { include, exclude }) => sum + include.length + exclude.length,
-      0,
-    );
-  if (count > MOST_WORDS)
-    refuseQuery(
-      `The search and the filters have ${count} words; at most ${MOST_WORDS} are read.`,
-    );
 }
 
 export const applies = (words: Words): boolean =>

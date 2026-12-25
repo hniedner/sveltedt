@@ -2,26 +2,27 @@
 
 ## 1.4.2
 
-One repair, and no new prop. If a server of yours answers the table with `createLocalQuery`, update now. The table, the
-connection helper and a local data source in the browser work as before.
+A repair for servers, and no new prop. If a route of yours answers the table with `createLocalQuery`, update now: two
+kinds of small requests could hold it for seconds. Everything else works as before.
 
 ### What changes for you
 
-- **More than 255 words in one query are refused.** Before, a search and the text filters could have any number of words.
-  Now `createLocalQuery` and `createLocalSource` refuse a query with more than 255 different words in the search and the
-  text filters together, with the error `QueryRefusal`, which a route answers with HTTP 400. Who notices: only a page of
-  yours that raises `maxLength` far above its default, or code of yours that writes such a query. The table's own fields
-  send at most 255 characters each, so at most 128 words. What to do: nothing, else send fewer words.
+- **A search or a text filter of more than 255 words is refused.** Before, it could have any number of words. Now
+  `createLocalQuery` throws the error `QueryRefusal`, which a route answers with HTTP 400, and a local source in the
+  browser reports it to `onerror` and keeps the rows shown. Who notices: only a page that sets `maxLength` above 510, or
+  code of yours that writes such a query. The table's own fields send at most 255 characters, so at most 128 words. What
+  to do: send fewer words. A word given twice in one text counts once.
 
 ### Repaired
 
-- **A small query can no longer hold a server for seconds.** The values selected in a filter are looked up, where each
-  was compared with each text of the column. The words a search excludes (`!word`) are looked for together, where each was
-  looked for in every cell. With 10,000 rows, 6,000 selected values took 4.2 s and take 0.02 s; 255 excluded words took
-  0.4 s and take 0.02 s. What a filter and a search find is the same.
-- **The guide on [rows you already have](https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md)** names
-  the limit on the number of selected values, which it left out. Give a route of yours all the limits it names, with this
-  version too.
+- **Many selected values** in a categorical filter are looked up, where each was compared with each text of the column.
+  With 10,000 rows, 6,000 values took 4.2 s and take 0.02 s.
+- **Many excluded words** (`!word`) are looked for together, where each was looked for in every cell. With 10,000 rows of 3
+  columns, 255 of them took 0.4 s and take 0.02 s. What a filter and a search find is the same.
+- **The guide on [rows you already
+  have](https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md)** names two limits it left out, on the
+  number of selected values and on the page size, and says what still takes long: many words that every row holds, and a
+  sort of long texts that start alike. Give a route of yours all the limits it names, with this version too.
 
 ## 1.4.1
 

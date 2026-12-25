@@ -240,26 +240,31 @@ offers no "Try again": the source answers again when new rows arrive or a later 
 bundler and no Svelte: it takes the rows, the column map, the locale and `tableColumns`, and answers a query with one
 page and the two counts the pager shows. The test site's route `/api/orders` answers the connection page with it. A
 search's cost grows with the rows times the searchable cells times the words of the search text, and on a server the
-client chooses that text. Since 1.4.2 the search and the text filters of a query have at most 255 words together, or
-it is refused; excluded words are looked for together, and selected values are looked up. Measured in Node 26 on a
-laptop: a search of 255 words that every row holds, in the last of 20 columns of 10,000 rows, took 0.9 s (3.5 KB); 255
-excluded words took 0.04 s there, and 5,000 values selected in each of the 20 columns 0.07 s. The time grows with the
-length of the cells and, in the worst case, with the length of a word as well (a word of 255 characters that almost
-fits everywhere in a cell of 2,000 times the same letter: about 0.07 ms). Each cell with other letters than plain
-ASCII is first freed of its accents, once for each query: about 0.03 ms for 2,000 characters of French, 0.13 ms of
-Vietnamese and up to 0.5 ms with 30 marks on each letter. A sort takes a time for each column sorted by, and longer
-where texts start alike; in Firefox a text that holds a mark on every letter is slow to sort (1,000 rows of 1,000 such
-characters: about 2 s). A server route that passes a client's query to `createLocalQuery` caps the number of columns
-sorted by, the length of its search and filter texts and the number of selected values first, and declares no column
-of long texts (`searchable: false` keeps it out of the search alone, not out of a filter sent by hand); the table's
-own fields send at most 255 characters (`maxLength`). Reading those texts into words, and a text as a number, takes
-time linear in their length; a sort that names a column twice, or a word or selected value too long to match (about
-32,000 characters in V8, the engine of Node and Chrome), is refused with an `Error` that holds none of the text, and a
-column id the map lacks is named by its length alone when it has more than 64 characters, else with its control,
-format and separator characters escaped, so it cannot split a log line or reorder its text with a bidi control. The
-connection helper names an id the same way. The message is plain text: a page that shows it escapes it as any text,
-never as HTML. What the query alone makes the function refuse (its shape, a column id the map lacks, a filter of
-neither kind, more than 255 words, a word too long for the host to match) is an `Error` named `QueryRefusal`, which
-`isQueryRefusal` from the same module recognises: a route answers it with HTTP 400. Anything else it throws (a value
-no sort orders, a column function that throws, a bad option) is a fault of the server's own rows or map: let it reach
-the log and answer HTTP 500, as the guide [Answer the table from your own server](own-server.md) does.
+client chooses that text. Since 1.4.2 a search or a text filter has at most 255 words, or it is refused; excluded
+words are looked for together, and selected values are looked up. A word that every row holds is still looked for in
+every row: 85 such words (267 bytes), in the last of 20 columns of 100 characters, 10,000 rows, took about 1 to 2 s in
+Node 26 on a busy laptop, and 255 of them 4 s; 255 excluded words took less than 0.1 s. The time grows with the rows,
+the searchable columns and the length of the cells, and one such request stops all others, as the function does not
+wait for anything. For more rows than a few thousand, let a database answer, or run the function in a worker and limit
+how many requests a user has at once. In the worst case the time grows with the length of a word as well (a word of
+255 characters that almost fits everywhere in a cell of 2,000 times the same letter: about 0.07 ms). Each cell with
+other letters than plain ASCII is first freed of its accents, once for each text filter and once for the search: about
+0.03 ms for 2,000 characters of French, 0.13 ms of Vietnamese and up to 0.5 ms with 30 marks on each letter. A sort
+takes a time for each column sorted by, and longer where texts start alike: 10,000 rows that share their first 250
+digits took about 1 s, and 250 Tibetan vowel signs 4.5 s; so limit the length of texts that users store in a sortable
+column; in Firefox a text that holds a mark on every letter is slow to sort (1,000 rows of 1,000 such characters:
+about 2 s). A server route that passes a client's query to `createLocalQuery` caps the page size, the number of
+columns sorted by, the length of its search and filter texts and the number of selected values first, and declares no
+column of long texts (`searchable: false` keeps it out of the search alone, not out of a filter sent by hand); the
+table's own fields send at most 255 characters (`maxLength`). Reading those texts into words, and a text as a number,
+takes time linear in their length; a sort that names a column twice, or a word or selected value too long to match
+(about 32,000 characters in V8, the engine of Node and Chrome), is refused with an `Error` that holds none of the
+text, and a column id the map lacks is named by its length alone when it has more than 64 characters, else with its
+control, format and separator characters escaped, so it cannot split a log line or reorder its text with a bidi
+control. The connection helper names an id the same way. The message is plain text: a page that shows it escapes it as
+any text, never as HTML. What the query alone makes the function refuse (its shape, a column id the map lacks, a
+filter of neither kind, a text of more than 255 words, a word too long for the host to match) is an `Error` named
+`QueryRefusal`, which `isQueryRefusal` from the same module recognises: a route answers it with HTTP 400. Anything
+else it throws (a value no sort orders, a column function that throws, a bad option) is a fault of the server's own
+rows or map: let it reach the log and answer HTTP 500, as the guide [Answer the table from your own
+server](own-server.md) does.
