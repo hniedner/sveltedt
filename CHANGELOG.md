@@ -2,6 +2,10 @@
 
 ## 1.4.2
 
+> **This release repairs a security fault** (denial of service, high):
+> [GHSA-q2pf-mmvp-2gj9](https://github.com/hniedner/sveltedt/security/advisories/GHSA-q2pf-mmvp-2gj9). Update now if a
+> route of yours answers the table with `createLocalQuery`.
+
 A repair for servers, and no new prop. If a route of yours answers the table with `createLocalQuery`, update now: two
 kinds of small requests could hold it for seconds. Everything else works as before.
 
