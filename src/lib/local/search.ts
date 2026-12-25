@@ -25,7 +25,31 @@ export const fold = (text: string): string =>
         .replace(/\u0131/g, "i")
     : text;
 
-// Words that must occur, and words that must not, as case-insensitive patterns of escaped text
+// The form a case-insensitive expression without the flag u compares a text in (ECMAScript, Canonicalize): each UTF-16
+// unit in capitals, but for the units that stay: halves of a pair, and those whose capital such an expression does not
+// find, as it is more than one unit or lies in ASCII. Two texts have the same form exactly where `pattern` of the one, from its start to
+// its end, finds the other. The units that stay are asked of the host, once, for the first text beyond ASCII; the runs
+// between them are put in capitals whole, as one by one a long cell took 60 times as long
+let turned: RegExp | undefined;
+function turnedRuns(): RegExp {
+  let stay = "";
+  for (let code = 0x80; code < 0x10000; code++) {
+    const unit = String.fromCharCode(code);
+    const capital = unit.toUpperCase();
+    // An engine's expressions can be older than its capitals: WebKit 27.2 has eight letters whose capitals they miss
+    if (capital !== unit && !new RegExp(`^${unit}$`, "i").test(capital))
+      stay += unit;
+  }
+  return new RegExp(`[^\\ud800-\\udfff${stay}]+`, "g");
+}
+export const caseless = (text: string): string =>
+  // Stryker disable next-line ConditionalExpression,Regex: equivalent but for the time
+  /[^\0-\x7f]/.test(text)
+    ? text.replace((turned ??= turnedRuns()), (run) => run.toUpperCase())
+    : text.toUpperCase();
+
+// Words that must occur, and words that must not, as case-insensitive patterns of escaped text; one pattern may stand
+// for several words that must not
 interface Words {
   readonly include: readonly RegExp[];
   readonly exclude: readonly RegExp[];
@@ -87,22 +111,51 @@ function parts(text: string): string[] {
   ];
 }
 
-// The words of a search text, split at spaces, a quoted phrase one word (LOCAL-20)
-export function parseSearch(text: string): Words {
+// The words of a search text, split at spaces, a quoted phrase one word (LOCAL-20). A word given again asks nothing
+// more, and each is looked for in every cell
+function wordsOf(text: string): { include: string[]; exclude: string[] } {
   // White space alone is no word, whichever: the table shows no filter for it
   const words = parts(text.trim() === "" ? "" : escapeRegex(fold(text)))
     .map(wordOf)
     .filter(({ word }) => word !== "");
-  const of = (exclude: boolean) =>
-    // A word given again asks nothing more, and each is looked for in every cell
-    [
-      ...new Set(
-        words
-          .filter((word) => word.exclude === exclude)
-          .map(({ word }) => word),
-      ),
-    ].map(pattern);
+  const of = (exclude: boolean) => [
+    ...new Set(
+      words.filter((word) => word.exclude === exclude).map(({ word }) => word),
+    ),
+  ];
   return { include: of(false), exclude: of(true) };
+}
+// Far below the length of an expression any host refuses
+export const LONG = 10_000;
+// Excluded words as few expressions of alternatives: a cell is read once for all of them, where one by one each was
+// looked for to its end (200,000 cells, 255 words: 1,254 ms one by one, 6 ms together; Node 26, 2026-12-25). An
+// expression stays far below the length a host refuses, so only a word too long by itself is refused
+function together(words: readonly string[]): string[] {
+  const joined: string[] = [];
+  for (const word of words) {
+    const last = joined.at(-1);
+    if (last === undefined || last.length + word.length > LONG)
+      joined.push(word);
+    else joined[joined.length - 1] = `${last}|${word}`;
+  }
+  return joined;
+}
+
+// The most words of a search or a text filter. Each that every row holds is looked for in every row, so one request
+// could hold a server for long. The table's own fields send at most 255 characters, so 128 words. Counted before any is
+// made a pattern
+const MOST_WORDS = 255;
+export function parseSearch(text: string): Words {
+  const { include, exclude } = wordsOf(text);
+  const count = include.length + exclude.length;
+  if (count > MOST_WORDS)
+    refuseQuery(
+      `The search or a text filter has ${count} words; at most ${MOST_WORDS} are read.`,
+    );
+  return {
+    include: include.map(pattern),
+    exclude: together(exclude).map(pattern),
+  };
 }
 
 export const applies = (words: Words): boolean =>

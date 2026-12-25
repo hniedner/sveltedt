@@ -240,26 +240,65 @@ offers no "Try again": the source answers again when new rows arrive or a later 
 bundler and no Svelte: it takes the rows, the column map, the locale and `tableColumns`, and answers a query with one
 page and the two counts the pager shows. The test site's route `/api/orders` answers the connection page with it. A
 search's cost grows with the rows times the searchable cells times the words of the search text, and on a server the
-client chooses that text. Measured in Node 26 on a laptop, with every word found in every row: 10,000 rows of 3
-columns took 217 ms for a search of 1,000 one-letter words (2 KB) and 828 ms for 4,000 (8 KB), and 100,000 rows took
-16 seconds for 8,000 (16 KB), about 7 ns per row, cell and word. That is for cells of a few characters: a word that is
-not found is looked for to the cell's end, so the time grows with the length of the cells too (measured with cells of
-2,000 characters: about 600 ns per row, cell and word), and in the worst case with the length of the word as well (a
-word of 255 characters that almost fits everywhere in a cell of 2,000 times the same letter: about 0.07 ms). Each cell
-with other letters than plain ASCII is first freed of its accents, once for each query: about 0.03 ms for 2,000
-characters of French, 0.13 ms of Vietnamese and up to 0.5 ms with 30 marks on each letter. A sort takes a time for
-each column sorted by, and longer where texts start alike; in Firefox a text that holds a mark on every letter is slow
-to sort (1,000 rows of 1,000 such characters: about 2 s). A server route that passes a client's query to
-`createLocalQuery` caps the number of columns sorted by and the length of its search and filter texts first, and
-declares no column of long texts (`searchable: false` keeps it out of the search alone, not out of a filter sent by
-hand); the table's own fields send at most 255 characters (`maxLength`). Reading those texts into words, and a text as
-a number, takes time linear in their length; a sort that names a column twice, or a word or selected value too long to
-match (about 32,000 characters in V8, the engine of Node and Chrome), is refused with an `Error` that holds none of
-the text, and a column id the map lacks is named by its length alone when it has more than 64 characters, else with
+client chooses that text. Since 1.4.2 a search or a text filter has at most 255 words, or it is refused; excluded words
+are looked for together, and selected values are looked up. A word that every row holds is still looked for in every
+row: 85 such words (267 bytes), in the last of 20 columns of 100 characters, 10,000 rows, took about 1 to 2 s in Node 26
+on a busy laptop, and 255 of them 4 s; 255 excluded words took less than 0.1 s (0.5 s over Korean cells of 100
+characters). The time grows with the rows, the searchable columns and the length of the cells, and one such request
+stops all others, as the function does not wait for anything. For more rows than a few thousand, let a database answer,
+or run the function in a worker and limit how many requests a user has at once. In the worst case the time grows with
+the length of a word as well (a word of 255 characters that almost fits everywhere in a cell of 2,000 times the same
+letter: about 0.07 ms). Each cell with other letters than plain ASCII is first freed of its accents, once for each text
+filter and once for the search: about 0.03 ms for 2,000 characters of French, 0.13 ms of Vietnamese and up to 0.5 ms
+with 30 marks on each letter. These add up: over 10,000 rows of 20 columns whose texts all have 30 marks on each letter,
+a request of 718 bytes, a word in the search and in each of 20 text filters, took 6 s. Limit the marks or the length of
+what users store in such columns. A sort takes a time for each column sorted by, and longer where texts start alike:
+10,000 rows that share their first 250 digits took about 1 s, and 250 Tibetan vowel signs 4.5 s; so limit the length of
+texts that users store in a sortable column; in Firefox a text that holds a mark on every letter is slow to sort (1,000
+rows of 1,000 such characters: about 2 s). A server route that passes a client's query to `createLocalQuery` caps the
+page size, the number of columns sorted by, the length of its search and filter texts and the number of selected values
+first, and declares no column of long texts (`searchable: false` keeps it out of the search alone, not out of a filter
+sent by hand); the table's own fields send at most 255 characters (`maxLength`). Reading those texts into words, and a
+text as a number, takes time linear in their length; a sort that names a column twice, or a word or selected value too
+long to match (about 32,000 characters in V8, the engine of Node and Chrome), is refused with an `Error` that holds none
+of the text, and a column id the map lacks is named by its length alone when it has more than 64 characters, else with
 its control, format and separator characters escaped, so it cannot split a log line or reorder its text with a bidi
 control. The connection helper names an id the same way. The message is plain text: a page that shows it escapes it as
-any text, never as HTML. What the query alone makes the function refuse (its shape, a column id the map lacks, a
-filter of neither kind, a word too long for the host to match) is an `Error` named `QueryRefusal`, which
-`isQueryRefusal` from the same module recognises: a route answers it with HTTP 400. Anything else it throws (a value
-no sort orders, a column function that throws, a bad option) is a fault of the server's own rows or map: let it reach
-the log and answer HTTP 500, as the guide [Answer the table from your own server](own-server.md) does.
+any text, never as HTML. What the query alone makes the function refuse (its shape, a column id the map lacks, a filter
+of neither kind, a text of more than 255 words, a word too long for the host to match) is an `Error` named
+`QueryRefusal`, which `isQueryRefusal` from the same module recognises: a route answers it with HTTP 400. Anything else
+it throws (a value no sort orders, a column function that throws, a bad option) is a fault of the server's own rows or
+map: let it reach the log and answer HTTP 500, as the guide [Answer the table from your own server](own-server.md) does.
+
+A route that anyone can call refuses such a query before it is answered, with HTTP 400. Set the numbers to what your page
+offers:
+
+```ts
+// Whether a client's query asks for more work than a person at the page does
+const tooMuch = ({ limit, sort, search, filters }: DataTableQuery): boolean => {
+  const states = Object.values(filters ?? {});
+  const texts = states.map((state) =>
+    state.kind === "text" ? state.text : "",
+  );
+  // A word ends at a space, a line break or a phrase's quote; one too many counted is the safe side
+  return (
+    limit > 100 ||
+    (sort?.length ?? 0) > 2 ||
+    states.some(
+      (state) => state.kind !== "text" && state.selected.length > 100,
+    ) ||
+    [search ?? "", ...texts].some(
+      (text) => [...text].length > 255 || text.split(/[\s"“”]/).length > 16,
+    )
+  );
+};
+```
+
+The table's own field takes more than 16 words, up to 128 in 255 characters: who pastes that many sees that the data
+could not be loaded. Quotes and double spaces count too, so six quoted words can reach the limit. Allow more if your
+users do so and your rows are few.
+
+It reads a query whose shape is checked: `readQuery` of the guide [Answer the table from your own server](own-server.md)
+has the same limits for a request's body, whatever it holds. Refuse a body over 4,000 bytes too, as that guide does: each
+text filter of a query is a search of its own, and twenty of 254 characters took 0.9 s. Limit how many requests one user or address may have at once
+as well, in your server or the proxy before it: one search of 16 words sent ten times costs as much as one of 160.

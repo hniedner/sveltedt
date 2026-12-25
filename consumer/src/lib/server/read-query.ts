@@ -25,8 +25,8 @@ export async function readQuery(request: Request): Promise<DataTableQuery> {
   // The columns sorted by: each is a sort of all rows. These pages have at most two
   if (Array.isArray(query.sort) && query.sort.length > 2)
     error(400, "Invalid query.");
-  // Each text: the table's own fields send at most 255 characters; and the selected values, each compared with every
-  // different value of the column. What a filter does not have is undefined
+  // Each text: the table's own fields send at most 255 characters; and the selected values, more than
+  // a page of yours offers. What a filter does not have is undefined
   const filters = Object.values(query.filters ?? {}) as ({
     text?: unknown;
     selected?: unknown;
@@ -34,8 +34,13 @@ export async function readQuery(request: Request): Promise<DataTableQuery> {
   for (const filter of filters)
     if (Array.isArray(filter?.selected) && filter.selected.length > 100)
       error(400, "Invalid query.");
+  // The words too: each that a row holds is looked for in its cells, so many of them take long over many rows. 16 are
+  // more than a person types. A word ends at a space, a line break or a phrase's quote; one too many is the safe side
   for (const text of [query.search, ...filters.map((filter) => filter?.text)])
-    if (typeof text === "string" && [...text].length > 255)
+    if (
+      typeof text === "string" &&
+      ([...text].length > 255 || text.split(/[\s"“”]/).length > 16)
+    )
       error(400, "Invalid query.");
   // The query function checks the rest: the shape, the directions, the column ids. A route over a database checks them
   // itself

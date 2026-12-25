@@ -144,3 +144,42 @@ test("two long texts of marked letters are sorted in a time that grows with thei
     small * 8 + 50,
   );
 });
+
+// The engines' case-insensitive expressions and capitals are their own: a selected value keeps what the expression of
+// 1.4.1 kept, for each UTF-16 unit that has another case
+test("a selected value is compared as a case-insensitive expression compares it, each UTF-16 unit with another case", async ({
+  page,
+}) => {
+  await loadLocalQuery(page);
+  const outcome = await page.evaluate(() => {
+    const create = (window as unknown as InPage).__createLocalQuery;
+    const units = Array.from({ length: 65536 }, (_, unit) =>
+      String.fromCharCode(unit),
+    ).filter(
+      (unit) =>
+        (unit.toUpperCase() !== unit || unit.toLowerCase() !== unit) &&
+        // Marks are removed before the comparison, and a dotless i is an i
+        unit.normalize("NFD").replace(/[\u0300-\u036f]/g, "") === unit &&
+        unit !== "\u0131",
+    );
+    const query = create({
+      rows: units.map((v) => ({ id: v, v })),
+      columns: { v: {} },
+      locale: "en",
+    });
+    const text = units.join("");
+    const wrong: string[] = [];
+    for (const unit of units) {
+      const kept = query({
+        filters: { v: { kind: "categorical", selected: [unit] } },
+        limit: units.length,
+      }).rows.map((r) => r.id);
+      const same = text.match(new RegExp(unit, "gi")) ?? [];
+      if (kept.join("") !== same.join(""))
+        wrong.push(`U+${unit.charCodeAt(0).toString(16)}`);
+    }
+    return { units: units.length, wrong };
+  });
+  expect(outcome.units).toBeGreaterThan(1000);
+  expect(outcome.wrong).toEqual([]);
+});

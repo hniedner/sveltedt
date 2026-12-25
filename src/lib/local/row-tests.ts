@@ -4,7 +4,15 @@ import { cellText, escapeRegex, named } from "../client-text.ts";
 import type { DataTableFilterState, DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalColumns } from "./query.ts";
 import { refuse } from "./refusals.ts";
-import { applies, fold, holds, parseSearch, pattern } from "./search.ts";
+import {
+  applies,
+  caseless,
+  fold,
+  holds,
+  LONG,
+  parseSearch,
+  pattern,
+} from "./search.ts";
 import {
   accessor,
   callFor,
@@ -73,6 +81,18 @@ const TABLE_VALUE = "value of tableColumns";
 
 export type RowTest = (index: number) => boolean;
 
+// What a selected value is looked up by. One too long for the host's expressions is refused, as a word is
+function selectedKey(value: string): string {
+  const folded = fold(value);
+  if (folded.length > LONG) pattern(`^${escapeRegex(folded)}$`);
+  return caseless(folded);
+}
+
+// The length and the first letters of a text, in the form selected values are compared in, which keeps the length: enough
+// to pass over nearly every cell without putting all of a long one in that form
+const startOf = (text: string): string =>
+  `${text.length} ${caseless(text.slice(0, 16))}`;
+
 // A column filter's test, or none when it does not apply: a text without a word, an empty selection (LOCAL-26)
 function filterTest<Row>(
   rows: readonly Row[],
@@ -89,15 +109,16 @@ function filterTest<Row>(
     return (index) => holds(words, [fold(texts[index])]);
   }
   if (state.selected.length === 0) return undefined;
-  const selected = Array.from(new Set(state.selected), (value) =>
-    pattern(`^${escapeRegex(fold(value))}$`),
-  );
+  // Looked up, not tried one by one: on a server the client chooses how many there are
+  const selected = new Set(state.selected.map(selectedKey));
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
   const texts = searchTexts(rows, id, entry, "").map(fold);
-  // Each distinct text is tried once, so the selected values are not tried again for every row (#1764)
-  const distinct = [...new Set(texts)];
+  const starts = new Set([...selected].map(startOf));
+  // Each distinct text is compared once (#1764)
   const matching = new Set(
-    distinct.filter((text) => selected.some((value) => value.test(text))),
+    [...new Set(texts)].filter(
+      (text) => starts.has(startOf(text)) && selected.has(caseless(text)),
+    ),
   );
   return (index) => matching.has(texts[index]);
 }

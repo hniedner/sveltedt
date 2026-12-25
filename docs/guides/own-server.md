@@ -362,8 +362,8 @@ export async function readQuery(request: Request): Promise<DataTableQuery> {
   // The columns sorted by: each is a sort of all rows. These pages have at most two
   if (Array.isArray(query.sort) && query.sort.length > 2)
     error(400, "Invalid query.");
-  // Each text: the table's own fields send at most 255 characters; and the selected values, each compared with every
-  // different value of the column. What a filter does not have is undefined
+  // Each text: the table's own fields send at most 255 characters; and the selected values, more than
+  // a page of yours offers. What a filter does not have is undefined
   const filters = Object.values(query.filters ?? {}) as ({
     text?: unknown;
     selected?: unknown;
@@ -371,8 +371,13 @@ export async function readQuery(request: Request): Promise<DataTableQuery> {
   for (const filter of filters)
     if (Array.isArray(filter?.selected) && filter.selected.length > 100)
       error(400, "Invalid query.");
+  // The words too: each that a row holds is looked for in its cells, so many of them take long over many rows. 16 are
+  // more than a person types. A word ends at a space, a line break or a phrase's quote; one too many is the safe side
   for (const text of [query.search, ...filters.map((filter) => filter?.text)])
-    if (typeof text === "string" && [...text].length > 255)
+    if (
+      typeof text === "string" &&
+      ([...text].length > 255 || text.split(/[\s"“”]/).length > 16)
+    )
       error(400, "Invalid query.");
   // The query function checks the rest: the shape, the directions, the column ids. A route over a database checks them
   // itself
@@ -382,12 +387,13 @@ export async function readQuery(request: Request): Promise<DataTableQuery> {
 
 Everything in the request comes from the browser, and anyone can send it by hand:
 
-- Cap first what a query's cost grows with: the page size, the number of columns sorted by, the length of each search
-  and filter text and the number of selected values. This function refuses a body whose declared length is over 4,000
-  bytes before reading it, a `limit` that is not a whole number from 1 to 100, a sort by more columns than the page
-  has, more than 100 selected values of a column, and a text of more than 255 characters, the most the table's own
-  fields send by default (`maxLength`). A body sent without a declared length is refused too; how much your server
-  reads at all is its own limit (adapter-node's `BODY_SIZE_LIMIT`, 512 KB by default).
+- Cap first what a query's cost grows with: the page size, the number of columns sorted by, the length and the words of
+  each search and filter text and the number of selected values. This function refuses a body whose declared length is
+  over 4,000 bytes before reading it, a `limit` that is not a whole number from 1 to 100, a sort by more columns than
+  the page has, more than 100 selected values of a column, a text of more than 16 words (quotes and double spaces count
+  towards them), and one of more than 255 characters, the most the table's own fields send by default (`maxLength`). A
+  body sent without a declared length is refused too; how much your server reads at all is its own limit (adapter-node's
+  `BODY_SIZE_LIMIT`, 512 KB by default).
 - The length of your cells counts as well: a search reads each searchable cell to its end for each word, and a sort
   compares texts up to their first difference. Leave a column of long texts out of `columns` and `tableColumns`, or
   give its search to your database's text index: `searchable: false` keeps a column out of the search alone, and a
@@ -480,9 +486,9 @@ One query function keeps the order and the matches of its last call for the next
 faster, whoever sends it. Someone who measures the times could learn what was searched last. Where that matters,
 create the function for each request, as the route above does. That costs the sort anew each time: measured in Node 26
 on a laptop with 10,000 rows, 31 ms for a sort by a column of short texts, against less than 1 ms for the same order
-again; long texts that start alike and hold many accents or vowel signs take far longer (255 characters of Tibetan:
-1.4 s). If many users see the same rows, as all users of one role do, keep one query function for each such set of
-rows; never one for all users.
+again; long texts that start alike and hold many accents or vowel signs take far longer (250 Tibetan vowel signs: 4.5
+s; 250 digits: 1 s), so limit the length of what users store in a column that can be sorted. If many users see the
+same rows, as all users of one role do, keep one query function for each such set of rows; never one for all users.
 
 ### A query the route cannot answer
 

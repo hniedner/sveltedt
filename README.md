@@ -67,8 +67,8 @@ row together.
 | ---------------------------------------------------------- | ------- |
 | `DataTable` and `Pagination`                               | 23.8 kB |
 | `@coding_doc/sveltedt/connection`, beside them             | 3.3 kB  |
-| `@coding_doc/sveltedt/local`, beside them                  | 5.2 kB  |
-| `@coding_doc/sveltedt/query`, alone                        | 4.2 kB  |
+| `@coding_doc/sveltedt/local`, beside them                  | 5.7 kB  |
+| `@coding_doc/sveltedt/query`, alone                        | 4.6 kB  |
 | `@coding_doc/sveltedt/styles.css`, minified                | 3.2 kB  |
 | Svelte's runtime, as far as the table and the pager use it | 14.2 kB |
 
