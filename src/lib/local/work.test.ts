@@ -112,21 +112,49 @@ describe("the selected values of a filter", () => {
     expect(query({ selected })).toEqual([19_999]);
   });
 
-  // 1.4.1 took about a second here; a form made letter by letter took half a minute
-  it.each([
-    ["English", "the quick brown fox "],
-    ["Russian", "съешь ещё этих мягких "],
-    ["Chinese", "天地玄黃宇宙洪荒 "],
-    ["German", "Straße und Fuß, groß "],
-  ])("are looked for in long cells without delay: %s", (_language, part) => {
-    const long = part.repeat(100);
-    const query = ask(Array.from({ length: 5000 }, (_, n) => long + n));
-    for (let n = 0; n < 5; n++)
-      expect(
-        query({
-          selected: [`${long}${n}`.toUpperCase().replaceAll("SS", "ß")],
+  // Against the comparison of 1.4.1 on the same rows and machine, the best of five runs each. A form made letter by
+  // letter took 8 to 20 times as long
+  describe("take no longer than in 1.4.1 over long cells", () => {
+    const best = (run: () => unknown): number =>
+      Math.min(
+        ...Array.from({ length: 5 }, () => {
+          const start = performance.now();
+          run();
+          return performance.now() - start;
         }),
-      ).toEqual([n]);
+      );
+    const as141 = (texts: readonly string[], selected: readonly string[]) => {
+      const values = selected.map((value) =>
+        pattern(`^${escapeRegex(fold(value))}$`),
+      );
+      const folded = texts.map(fold);
+      const matching = new Set(
+        [...new Set(folded)].filter((text) =>
+          values.some((value) => value.test(text)),
+        ),
+      );
+      return folded.flatMap((text, id) => (matching.has(text) ? [id] : []));
+    };
+    it.each(
+      [
+        ["English", "the quick brown fox "],
+        ["Russian", "съешь ещё этих мягких "],
+        ["Korean", "한국어 서울 "],
+        ["German", "Straße und Fuß, groß "],
+      ].flatMap(([language, part]) =>
+        [1, 10, 1000].map((count) => [language, count, part] as const),
+      ),
+    )("%s, %i selected", (_language, count, part = "") => {
+      const texts = Array.from(
+        { length: 1500 },
+        (_, n) => part.repeat(100) + n,
+      );
+      const selected = Array.from({ length: count }, (_, n) => texts[n] ?? "");
+      const query = ask(texts);
+      expect(query({ selected })).toEqual(as141(texts, selected));
+      const before = best(() => as141(texts, selected));
+      expect(best(() => query({ selected }))).toBeLessThan(5 * before + 5);
+    });
   });
 
   it("may be long: one of 20,000 characters is compared", () => {

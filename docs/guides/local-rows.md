@@ -268,3 +268,30 @@ filter of neither kind, a text of more than 255 words, a word too long for the h
 else it throws (a value no sort orders, a column function that throws, a bad option) is a fault of the server's own
 rows or map: let it reach the log and answer HTTP 500, as the guide [Answer the table from your own
 server](own-server.md) does.
+
+A route that anyone can call refuses such a query before it is answered, with HTTP 400. Set the numbers to what your page
+offers:
+
+```ts
+// Whether a client's query asks for more work than the page itself ever does
+const tooMuch = ({ limit, sort, search, filters }: DataTableQuery): boolean => {
+  const states = Object.values(filters ?? {});
+  const texts = states.map((state) =>
+    state.kind === "text" ? state.text : "",
+  );
+  return (
+    limit > 100 ||
+    (sort?.length ?? 0) > 2 ||
+    states.some(
+      (state) => state.kind !== "text" && state.selected.length > 100,
+    ) ||
+    [search ?? "", ...texts].some(
+      (text) => text.length > 255 || text.split(" ").length > 16,
+    )
+  );
+};
+```
+
+It reads a query whose shape is checked: `readQuery` of the guide [Answer the table from your own server](own-server.md)
+has the same limits for a request's body, whatever it holds. Limit how many requests one user or address may have at once
+as well, in your server or the proxy before it: one search of 16 words sent ten times costs as much as one of 160.

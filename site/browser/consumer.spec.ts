@@ -1895,6 +1895,11 @@ test.describe("the own-orders route answers each user with their own rows only",
       { filters: { margin: { kind: "text", text: "1" } } },
     ],
     ["a search of 256 characters", { search: "a".repeat(256) }],
+    ["a search of 17 words", { search: "ab ".repeat(17).trim() }],
+    [
+      "a filter text of 17 words",
+      { filters: { name: { kind: "text", text: "ab ".repeat(17).trim() } } },
+    ],
     [
       "a filter text of 256 characters",
       { filters: { name: { kind: "text", text: "a".repeat(256) } } },

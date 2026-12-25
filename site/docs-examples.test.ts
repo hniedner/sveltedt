@@ -10,6 +10,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { A1, M, mount, Q0 } from "../test/connection-harness.ts";
 import { DataTable } from "@coding_doc/sveltedt";
 import { createLocalQuery } from "@coding_doc/sveltedt/query";
+import type { DataTableQuery } from "@coding_doc/sveltedt";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
@@ -128,6 +129,8 @@ const TESTED: Readonly<Record<string, readonly [test: string, by: string]>> = {
 const JSON_SEND = 'const answer = await fetch("/connection/orders", {';
 const AMOUNT =
   "// A `value` or `filterValue` that throws for one row stops the search for all, so look at the value first";
+const TOO_MUCH =
+  "// Whether a client's query asks for more work than the page itself ever does";
 const COLUMNS = "const columns: DataTableColumn<Order>[] = [";
 const CLASSES = "const rowClass = ({ row }: { row: Order }) =>";
 const RING = ".my-cell-action:focus-visible {";
@@ -147,6 +150,7 @@ const OTHERS: readonly (readonly [doc: string, first: string])[] = [
   ["docs/datatables-index.md", LICENCE],
   ["docs/guides/connect-a-server.md", JSON_SEND],
   ["docs/guides/local-rows.md", AMOUNT],
+  ["docs/guides/local-rows.md", TOO_MUCH],
   ["docs/guides/see-it-running.md", SCRIPTS],
   ["docs/guides/see-it-running.md", BROWSERS],
   // Drawn by docs-examples.spec.ts
@@ -238,6 +242,7 @@ const BEFORE: Readonly<Record<string, string>> = {
 declare const request: ConnectionRequest;
 declare const signal: AbortSignal;\n`,
   [AMOUNT]: `interface Item { id: string; amount: number | null }\n`,
+  [TOO_MUCH]: `import type { DataTableQuery } from "../src/lib/types.ts";\n`,
   [COLUMNS]: `import type { DataTableColumn } from "../src/lib/types.ts";
 interface Order { name: string; total: string }\n`,
   [CLASSES]: `import type { DataTableColumn } from "../src/lib/types.ts";
@@ -323,6 +328,45 @@ describe("the blocks without a file do what their page says", () => {
       start: 0,
       length: Q0.limit,
     });
+  });
+
+  it("the limits of a public route refuse each query over one of them, and none the page sends", async () => {
+    const { tooMuch } = await run<{
+      tooMuch: (query: DataTableQuery) => boolean;
+    }>(TOO_MUCH, "tooMuch");
+    const words = (count: number) => Array(count).fill("ab").join(" ");
+    const text = (value: string) =>
+      ({ a: { kind: "text", text: value } }) as const;
+    const selected = (count: number) =>
+      ({
+        a: { kind: "categorical", selected: Array(count).fill("x") },
+      }) as const;
+    const sort = (count: number) =>
+      Array.from({ length: count }, (_, n) => ({
+        id: `c${n}`,
+        direction: "asc" as const,
+      }));
+    for (const query of [
+      { limit: 10 },
+      {
+        limit: 100,
+        sort: sort(2),
+        search: words(16),
+        filters: text(words(16)),
+      },
+      { limit: 10, search: "x".repeat(255), filters: selected(100) },
+    ])
+      expect(tooMuch(query)).toBe(false);
+    for (const query of [
+      { limit: 101 },
+      { limit: 10, sort: sort(3) },
+      { limit: 10, search: words(17) },
+      { limit: 10, search: "x".repeat(256) },
+      { limit: 10, filters: text(words(17)) },
+      { limit: 10, filters: text("x".repeat(256)) },
+      { limit: 10, filters: selected(101) },
+    ])
+      expect(tooMuch(query)).toBe(true);
   });
 
   it("the amount's filterValue finds the text the cell shows, and a null stops no search", async () => {

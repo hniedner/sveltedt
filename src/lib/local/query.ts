@@ -184,7 +184,7 @@ function within(order: Int32Array, kept: Kept): Int32Array {
  * Its time grows with the rows times the words of the search and the filters that they hold, and with a sort of
  * all rows for each column sorted by; reading a text into words, or a text as a number, takes time linear in the text's
  * length. A server that reads the query from a request caps `limit`, the number of columns sorted by, the length of the
- * search and filter texts and the number of selected values first, as it would for a database (the table's field holds
+ * search and filter texts, their words (`text.split(" ").length > 16`) and the number of selected values first, as it would for a database (the table's field holds
  * at most 255 characters). A sort that names a column twice throws, and so does a search or a text filter of more
  * than 255 words, and a word or selected value too long to match (about 32,000 characters in V8, the
  * engine of Node and Chrome), with a message that holds none of its text.

@@ -34,8 +34,13 @@ export async function readQuery(request: Request): Promise<DataTableQuery> {
   for (const filter of filters)
     if (Array.isArray(filter?.selected) && filter.selected.length > 100)
       error(400, "Invalid query.");
+  // The words too: each that a row holds is looked for in its cells, so many of them take long over many rows. 16 are
+  // more than a person types
   for (const text of [query.search, ...filters.map((filter) => filter?.text)])
-    if (typeof text === "string" && [...text].length > 255)
+    if (
+      typeof text === "string" &&
+      ([...text].length > 255 || text.split(" ").length > 16)
+    )
       error(400, "Invalid query.");
   // The query function checks the rest: the shape, the directions, the column ids. A route over a database checks them
   // itself
