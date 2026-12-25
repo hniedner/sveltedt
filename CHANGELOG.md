@@ -93,6 +93,8 @@ gone.
 - **A server that returns fewer rows than asked for**, because it caps the page length itself, leaves out rows without a
   word: with 25 asked for and 10 returned, "Next" starts at row 26. Offer no page size above your server's cap. 1.5.0
   will show an error.
+- **A sticky header under `dir="rtl"`**: where that is on an element around the table instead of the `html` element,
+  columns beyond the window's start cannot be scrolled to. Set `dir="rtl"` on `html`.
 - **A column's width dragged inside an element your CSS scales**, by `zoom` or `transform: scale`, does not follow the
   pointer exactly. The browser's own zoom is not meant.
 - **Before a server-rendered page has loaded its scripts**, only what is typed in the search field is kept. A box ticked or a page size chosen that early goes back.

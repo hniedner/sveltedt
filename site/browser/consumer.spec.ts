@@ -2095,6 +2095,44 @@ test("the production answer-options page offers the choices of the last answer, 
   await expect(rows).toHaveCount(5);
 });
 
+// The guide's ranked search: rows without a score, and with one sent as text, are drawn like the others
+test("the production ranked page shows the best match first, by meaning and by words, and goes back to it after a sort", async ({
+  page,
+}) => {
+  const best = page
+    .getByRole("table", { name: /^Passages, best match first/ })
+    .locator("tbody");
+  const search = page.getByRole("searchbox");
+  await page.goto(`${PROD}/ranked`);
+  await expect(page.getByRole("row")).toHaveCount(4);
+  await expect(best).toHaveCount(0);
+  await search.fill("hearing");
+  await search.press("Enter");
+  await expect(best.getByRole("row")).toHaveText([
+    /^\s*Sound for the hearing\s*0\.91\s*$/,
+    /^\s*A room for each witness\s*0\.80\s*$/,
+    /^\s*Breaks and water\s*$/,
+  ]);
+
+  const title = page.getByRole("button", { name: "Title" });
+  await title.click();
+  await expect(page.locator("tbody").getByRole("row").first()).toContainText(
+    "A room",
+  );
+  await expect(best).toHaveCount(0);
+  await title.click();
+  await expect(best.getByRole("row").first()).toContainText("Sound");
+
+  await title.click();
+  await page.getByLabel("Match").selectOption("Words");
+  await expect(page.locator("tbody").getByRole("row")).toHaveText([
+    /^\s*Breaks and water\s*$/,
+    /^\s*Sound for the hearing\s*$/,
+  ]);
+  await expect(page.locator("[aria-sort]")).toHaveCount(0);
+  await expect(best).toHaveCount(0);
+});
+
 // @spec("CON-54")
 test("CON-54: the production cells page renders its cell, heading and actions snippets and two filters, and answers the page size, the sort, both filters and the search", async ({
   page,
@@ -2340,6 +2378,7 @@ const APPS = [
       "/column-state",
       "/guarded",
       "/sticky",
+      "/ranked",
       "/transport",
       "/prose",
     ],

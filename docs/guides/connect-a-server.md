@@ -656,7 +656,9 @@ From 2.4.0 `SQLTable` on SQLite with sqlite-vec takes `query_vector=` too, and `
 rows the ranking by words puts first, so a search by words can be ranked as well. The recipe below holds for each.
 Nothing changes on the wire, and the helper sends no order until the user sorts, so the table shows the best match first
 with nothing set. A search option lets the user match by meaning or by words, shown only where the server has search
-by meaning:
+by meaning. This page of the consumer project, `src/routes/ranked/+page.svelte`, does so:
+
+<!-- quick start: consumer/src/routes/ranked/+page.svelte -->
 
 ```svelte
 <script lang="ts">
@@ -674,8 +676,8 @@ by meaning:
 
   // What the page's load reports of your server: whether it has search by meaning, read once, at creation, as the
   // helper reads its options
-  const props: { semantic: boolean } = $props();
-  const semantic = untrack(() => props.semantic);
+  const { data }: { data: { semantic: boolean } } = $props();
+  const semantic = untrack(() => data.semantic);
 
   const match: DataTableSearchOption = {
     id: "mode",
@@ -714,7 +716,7 @@ by meaning:
     query: ConnectionHeldQuery;
   }): Promise<unknown> {
     addMode(request, query);
-    const answer = await fetch(`/passages?${request}`, { signal });
+    const answer = await fetch(`/ranked/passages?${request}`, { signal });
     if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
     return answer.json();
   }
