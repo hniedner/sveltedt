@@ -295,7 +295,8 @@ const tooMuch = ({ limit, sort, search, filters }: DataTableQuery): boolean => {
 ```
 
 The table's own field takes more than 16 words, up to 128 in 255 characters: who pastes that many sees that the data
-could not be loaded. Allow more if your users do so and your rows are few.
+could not be loaded. Quotes and double spaces count too, so six quoted words can reach the limit. Allow more if your
+users do so and your rows are few.
 
 It reads a query whose shape is checked: `readQuery` of the guide [Answer the table from your own server](own-server.md)
 has the same limits for a request's body, whatever it holds. Refuse a body over 4,000 bytes too, as that guide does: each

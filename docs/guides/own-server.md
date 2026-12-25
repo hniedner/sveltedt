@@ -387,13 +387,13 @@ export async function readQuery(request: Request): Promise<DataTableQuery> {
 
 Everything in the request comes from the browser, and anyone can send it by hand:
 
-- Cap first what a query's cost grows with: the page size, the number of columns sorted by, the length and the words
-  of each search and filter text and the number of selected values. This function refuses a body whose declared length
-  is over 4,000 bytes before reading it, a `limit` that is not a whole number from 1 to 100, a sort by more columns
-  than the page has, more than 100 selected values of a column, a text of more than 16 words, and one of more than 255
-  characters, the most the table's own fields send by default (`maxLength`). A body sent without a declared length is
-  refused too; how much your server reads at all is its own limit (adapter-node's `BODY_SIZE_LIMIT`, 512 KB by
-  default).
+- Cap first what a query's cost grows with: the page size, the number of columns sorted by, the length and the words of
+  each search and filter text and the number of selected values. This function refuses a body whose declared length is
+  over 4,000 bytes before reading it, a `limit` that is not a whole number from 1 to 100, a sort by more columns than
+  the page has, more than 100 selected values of a column, a text of more than 16 words (quotes and double spaces count
+  towards them), and one of more than 255 characters, the most the table's own fields send by default (`maxLength`). A
+  body sent without a declared length is refused too; how much your server reads at all is its own limit (adapter-node's
+  `BODY_SIZE_LIMIT`, 512 KB by default).
 - The length of your cells counts as well: a search reads each searchable cell to its end for each word, and a sort
   compares texts up to their first difference. Leave a column of long texts out of `columns` and `tableColumns`, or
   give its search to your database's text index: `searchable: false` keeps a column out of the search alone, and a

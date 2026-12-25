@@ -19,6 +19,8 @@ kinds of small requests could hold it for seconds. Everything else works as befo
   With 10,000 rows, 6,000 values took 4.2 s and take 0.02 s.
 - **Many excluded words** (`!word`) are looked for together, where each was looked for in every cell. With 10,000 rows of 3
   columns, 255 of them took 0.4 s and take 0.02 s. What a filter and a search find is the same.
+- One case is slower: a selected value over thousands of long texts that have its length and its first 16 letters, and
+  mix plain letters with ones like `ß` throughout. 10,000 such texts of 1,900 characters took 0.06 s and take 1.4 s.
 - **The guide on [rows you already
   have](https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md)** names two limits it left out, on the
   number of selected values and on the page size, and says what still takes long: many words that every row holds, and a
