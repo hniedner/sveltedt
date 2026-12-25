@@ -1896,6 +1896,8 @@ test.describe("the own-orders route answers each user with their own rows only",
     ],
     ["a search of 256 characters", { search: "a".repeat(256) }],
     ["a search of 17 words", { search: "ab ".repeat(17).trim() }],
+    ["a search of 17 lines", { search: "ab\n".repeat(17).trim() }],
+    ["a search of 17 phrases that touch", { search: '"ab"'.repeat(17) }],
     [
       "a filter text of 17 words",
       { filters: { name: { kind: "text", text: "ab ".repeat(17).trim() } } },

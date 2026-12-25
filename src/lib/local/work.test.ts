@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { escapeRegex } from "../client-text.ts";
 import { createLocalQuery, isQueryRefusal } from "./query.ts";
-import { fold, pattern } from "./search.ts";
+import { fold, parseSearch, pattern } from "./search.ts";
 
 // What a small query can cost: the selected values of a filter and the words of a search or a text filter are the
 // client's on a server, and each was compared with every text of the rows
@@ -100,6 +101,12 @@ describe("the selected values of a filter", () => {
       return kept.join("") !== same.join("");
     });
     expect(wrong).toEqual([]);
+  });
+
+  it("compares the plain letters beside other ones without their case too", () => {
+    const letters = "abcdefghijklmnopqrstuvwxyz";
+    const query = ask([`я${letters}`, `Я${letters.toUpperCase()}`, letters]);
+    expect(query({ selected: [`я${letters.toUpperCase()}`] })).toEqual([0, 1]);
   });
 
   // One by one these took minutes
@@ -247,5 +254,49 @@ describe("the words of a search and of a text filter", () => {
 
   it("are counted once each: a word given again is no further one", () => {
     expect(ask(["a", "b"])({ search: "a ".repeat(1000) })).toEqual([0]);
+  });
+});
+
+// What the guides tell a public route to refuse; docs-examples.test.ts runs the function printed there
+describe("the count of words the guides give", () => {
+  const read = (text: string) => parseSearch(text).include.length;
+
+  it.each([
+    "docs/guides/local-rows.md",
+    "docs/guides/own-server.md",
+    "docs/api/query.md",
+    "consumer/src/lib/server/read-query.ts",
+  ])("is the one tested here: %s", (file) => {
+    expect(readFileSync(file, "utf8")).toContain(
+      'text.split(/[\\s"“”]/).length > 16',
+    );
+  });
+
+  it("is never lower than the number of words the search reads", () => {
+    const units = Array.from({ length: 65536 }, (_, unit) =>
+      String.fromCharCode(unit),
+    );
+    expect(units.filter((unit) => read(`a${unit}b`) > 1)).toEqual([
+      "\n",
+      "\r",
+      " ",
+      "\u2028",
+      "\u2029",
+    ]);
+    // Each text of five of these: a word, what ends one, what opens or closes a phrase, and a space no word ends at
+    const parts = ["w", " ", "\n", '"', "“", "”", "!", "\u00a0"];
+    const lower: string[] = [];
+    for (let n = 0; n < 8 ** 5; n++) {
+      let word = 0;
+      const text = Array.from(
+        { length: 5 },
+        (_, place) => parts[Math.floor(n / 8 ** place) % 8],
+      )
+        .join("")
+        .repeat(4)
+        .replaceAll("w", () => `w${word++}`);
+      if (text.split(/[\s"“”]/).length < read(text)) lower.push(text);
+    }
+    expect(lower).toEqual([]);
   });
 });

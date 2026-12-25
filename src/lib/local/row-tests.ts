@@ -84,7 +84,7 @@ export type RowTest = (index: number) => boolean;
 // What a selected value is looked up by. One too long for the host's expressions is refused, as a word is
 function selectedKey(value: string): string {
   const folded = fold(value);
-  if (value.length > LONG) pattern(`^${escapeRegex(folded)}$`);
+  if (folded.length > LONG) pattern(`^${escapeRegex(folded)}$`);
   return caseless(folded);
 }
 

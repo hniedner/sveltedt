@@ -130,7 +130,7 @@ const JSON_SEND = 'const answer = await fetch("/connection/orders", {';
 const AMOUNT =
   "// A `value` or `filterValue` that throws for one row stops the search for all, so look at the value first";
 const TOO_MUCH =
-  "// Whether a client's query asks for more work than the page itself ever does";
+  "// Whether a client's query asks for more work than a person at the page does";
 const COLUMNS = "const columns: DataTableColumn<Order>[] = [";
 const CLASSES = "const rowClass = ({ row }: { row: Order }) =>";
 const RING = ".my-cell-action:focus-visible {";
@@ -355,6 +355,8 @@ describe("the blocks without a file do what their page says", () => {
         filters: text(words(16)),
       },
       { limit: 10, search: "x".repeat(255), filters: selected(100) },
+      // As the field counts: code points
+      { limit: 10, search: "😀".repeat(255) },
     ])
       expect(tooMuch(query)).toBe(false);
     for (const query of [
@@ -363,6 +365,11 @@ describe("the blocks without a file do what their page says", () => {
       { limit: 10, search: words(17) },
       { limit: 10, search: "x".repeat(256) },
       { limit: 10, filters: text(words(17)) },
+      // The search reads a line break as a space, and quoted phrases that touch as words
+      ...["\n", "\r", "\u2028", "\u2029", '""', "”“"].map((between) => ({
+        limit: 10,
+        search: `"${words(17).replaceAll(" ", between)}"`,
+      })),
       { limit: 10, filters: text("x".repeat(256)) },
       { limit: 10, filters: selected(101) },
     ])

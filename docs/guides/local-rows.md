@@ -274,12 +274,13 @@ A route that anyone can call refuses such a query before it is answered, with HT
 offers:
 
 ```ts
-// Whether a client's query asks for more work than the page itself ever does
+// Whether a client's query asks for more work than a person at the page does
 const tooMuch = ({ limit, sort, search, filters }: DataTableQuery): boolean => {
   const states = Object.values(filters ?? {});
   const texts = states.map((state) =>
     state.kind === "text" ? state.text : "",
   );
+  // A word ends at a space, a line break or a phrase's quote; one too many counted is the safe side
   return (
     limit > 100 ||
     (sort?.length ?? 0) > 2 ||
@@ -287,11 +288,14 @@ const tooMuch = ({ limit, sort, search, filters }: DataTableQuery): boolean => {
       (state) => state.kind !== "text" && state.selected.length > 100,
     ) ||
     [search ?? "", ...texts].some(
-      (text) => text.length > 255 || text.split(" ").length > 16,
+      (text) => [...text].length > 255 || text.split(/[\s"“”]/).length > 16,
     )
   );
 };
 ```
+
+The table's own field takes more than 16 words, up to 128 in 255 characters: who pastes that many sees that the data
+could not be loaded. Allow more if your users do so and your rows are few.
 
 It reads a query whose shape is checked: `readQuery` of the guide [Answer the table from your own server](own-server.md)
 has the same limits for a request's body, whatever it holds. Refuse a body over 4,000 bytes too, as that guide does: each
