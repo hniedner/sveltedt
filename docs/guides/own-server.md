@@ -385,6 +385,10 @@ export async function readQuery(request: Request): Promise<DataTableQuery> {
 }
 ```
 
+**If you copied `readQuery` before 1.4.2, copy it again.** The limit of 16 words is new in it, and the package cannot set
+it for you: without it a search of 278 bytes, 85 words that every row holds, takes about 1 s over 10,000 rows of 20
+columns, with 1.4.2 too.
+
 Everything in the request comes from the browser, and anyone can send it by hand:
 
 - Cap first what a query's cost grows with: the page size, the number of columns sorted by, the length and the words of
@@ -394,6 +398,9 @@ Everything in the request comes from the browser, and anyone can send it by hand
   towards them), and one of more than 255 characters, the most the table's own fields send by default (`maxLength`). A
   body sent without a declared length is refused too; how much your server reads at all is its own limit (adapter-node's
   `BODY_SIZE_LIMIT`, 512 KB by default).
+- Set the numbers to what your page offers. Long option values, or ones that are not in Latin letters, reach the 4,000
+  bytes before the 100 values: about 58 values of 33 Cyrillic letters do. The table then shows that the data could not
+  be loaded, and "Try again" sends the same request.
 - The length of your cells counts as well: a search reads each searchable cell to its end for each word, and a sort
   compares texts up to their first difference. Leave a column of long texts out of `columns` and `tableColumns`, or
   give its search to your database's text index: `searchable: false` keeps a column out of the search alone, and a
