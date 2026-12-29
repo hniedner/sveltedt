@@ -120,7 +120,12 @@ describe("a query that passes maxTime is stopped, naming the column", () => {
     expect(clock.calls).toBeLessThanOrEqual(SOON);
   });
 
-  it("a sort comparing texts, at the second of two columns", () => {
+  // The three weigh differently: a short text, one of a single piece, one compared piece by piece
+  it.each([
+    ["short texts", 0],
+    ["texts of 900 characters", 880],
+    ["texts of 5,000 characters", 4_980],
+  ])("a sort comparing %s, at the second of two columns", (_name, more) => {
     const compare = Object.getOwnPropertyDescriptor(
       Intl.Collator.prototype,
       "compare",
@@ -142,10 +147,11 @@ describe("a query that passes maxTime is stopped, naming the column", () => {
       Object.defineProperty(Intl.Collator.prototype, "compare", compare);
     });
     // amber holds numbers, which no collator compares
-    const query = make({
-      amber: { value: ({ row }) => row.n },
-      cobalt: {},
-    });
+    const query = make(
+      { amber: { value: ({ row }) => row.n }, cobalt: {} },
+      500,
+      ROWS.map((row) => ({ ...row, cobalt: row.cobalt + "-".repeat(more) })),
+    );
     const asked = { limit: 3, sort: [asc("cobalt"), asc("amber")].reverse() };
     expectStop(
       stopped(() => query(asked)),
