@@ -229,6 +229,23 @@ export async function touchDrag(
   });
   await cdp.detach();
 }
+// A trusted swipe of 150 px up the page and 60 px to the side, from the middle of `target`, scrolls the page and emits
+// nothing (bundled Chromium only)
+export async function swipeScrolls(
+  page: Page,
+  context: BrowserContext,
+  target: Locator,
+) {
+  await page.evaluate(() => {
+    document.body.style.paddingBlock = "300px 200vh";
+  });
+  const from = await centreOf(target);
+  await touchDrag(page, context, from, { x: from.x + 60, y: from.y - 150 });
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(50);
+  await expectEmitted(page, []);
+}
 // A column's separator: the width control of its header cell, named by its label
 export const separator = (page: Page, label: string) =>
   page.getByRole("separator", { name: `${label} width`, exact: true });

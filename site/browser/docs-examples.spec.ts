@@ -1,6 +1,12 @@
 // The styling guide's rule that gives a control of the application the table's focus ring, read from the page as printed
 // (the other blocks without a file of their own: site/docs-examples.test.ts)
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import {
+  devices,
+  expect,
+  test,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { set } from "./columns-page.ts";
 
@@ -191,3 +197,39 @@ test("the cells guide's class for a long text in an element of a snippet: it bre
     },
   );
 });
+
+// Chrome on Android zooms a page out to its widest part, and a sticky header then sticks to that wider page
+const viewport =
+  /<meta\s+name="viewport"\s+content="([^"]+)"/.exec(
+    readFileSync(new URL("../../docs/styling.md", import.meta.url), "utf8"),
+  )?.[1] ?? "";
+for (const [title, content] of [
+  ["without the guide's viewport line the page is wider than the screen", ""],
+  ["with it, the page is as wide as the screen", viewport],
+] as const)
+  test(`a wide table with stickyHeader on an emulated phone: ${title}`, async ({
+    browser,
+    browserName,
+  }) => {
+    // Only Chromium emulates a phone's zoom
+    if (browserName !== "chromium") return;
+    expect(viewport).toContain("minimum-scale=1");
+    const context = await browser.newContext({ ...devices["Pixel 7"] });
+    const page = await context.newPage();
+    await page.route("**/sticky.html*", async (route) => {
+      const response = await route.fetch();
+      const html = await response.text();
+      const given = "width=device-width, initial-scale=1";
+      expect(html).toContain(given);
+      await route.fulfill({
+        response,
+        body: html.replace(given, content || given),
+      });
+    });
+    await page.goto("/sticky.html?stickyHeader&cols=30");
+    await expect(page.getByRole("table").first()).toBeVisible();
+    const seen = await page.evaluate(() => [window.innerWidth, screen.width]);
+    if (content === "") expect(seen[0]).toBeGreaterThan(seen[1]);
+    else expect(seen[0]).toBe(seen[1]);
+    await context.close();
+  });

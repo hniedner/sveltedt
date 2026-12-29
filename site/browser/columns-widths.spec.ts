@@ -21,6 +21,7 @@ import {
   openChooser,
   separator,
   set,
+  swipeScrolls,
   touchDrag,
   type Point,
   watchPress,
@@ -752,7 +753,7 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
 
   // Every engine: each separator's touch-action and cursor. The trusted touch drag goes through the Chrome DevTools
   // Protocol in Chromium only (COL-19's stated limit)
-  test("each separator's touch-action is none and its cursor col-resize; in Chromium, a trusted touch drag of Name width 60 px towards the end emits once", async ({
+  test("each separator's touch-action is pan-y and its cursor col-resize; in Chromium, a trusted touch drag of Name width 60 px towards the end emits once", async ({
     page,
     context,
   }, testInfo) => {
@@ -763,7 +764,7 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
         return { touchAction, cursor };
       });
       expect(style, `${label} width`).toEqual({
-        touchAction: "none",
+        touchAction: "pan-y",
         cursor: "col-resize",
       });
     }
@@ -771,6 +772,15 @@ test.describe("COL-31, a drag of a separator emits once, on the release, with th
     const from = await centreOf(separator(page, "Name"));
     await touchDrag(page, context, from, { x: from.x + 60, y: from.y });
     await expectEmitted(page, [nameState(260)]);
+  });
+
+  test("in Chromium, a swipe up the page that starts on Name's separator and drifts 60 px resizes nothing: the page scrolls", async ({
+    page,
+    context,
+  }, testInfo) => {
+    if (testInfo.project.name !== "chromium") return;
+    await start(page, WIDTHS, STILL);
+    await swipeScrolls(page, context, separator(page, "Name"));
   });
 });
 

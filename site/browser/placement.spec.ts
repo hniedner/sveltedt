@@ -128,6 +128,56 @@ test.describe("FILT-69", () => {
         expectWhole(found);
       });
 
+      // A table scrolled sideways on a phone puts a button there. The dialog shrank to what lay beside it, down to 60 px, its
+      // options broken letter by letter
+      for (const [column, dir] of [
+        ["Name", "ltr"],
+        ["Kind", "ltr"],
+        ["Kind", "rtl"],
+      ] as const)
+        test(`the button 60 px from the viewport's end, dir ${dir}, press "Filter ${column}": as wide as with room beside it, whole`, async ({
+          page,
+        }) => {
+          await page.goto("/filter-dialog.html");
+          // As wide as the dialog is with room beside it: the button at the start of a wide window
+          await page.setViewportSize({ width: 1280, height: viewport.height });
+          await page.evaluate((value) => {
+            document.documentElement.dir = value;
+          }, dir);
+          const { box: roomy, dialog } = await openAndMeasure(page, column);
+          await page.keyboard.press("Escape");
+          await expect(dialog).toBeHidden();
+          await page.setViewportSize(viewport);
+          await page
+            .getByRole("button", { name: `Filter ${column}`, exact: true })
+            .evaluate((button, rtl) => {
+              const main = button.closest("main");
+              if (main === null) throw new Error("could not check: no main");
+              const { left, right } = button.getBoundingClientRect();
+              const room = rtl
+                ? left
+                : document.documentElement.clientWidth - right;
+              main.style.position = "relative";
+              main.style.insetInlineStart = `${String(room - 60)}px`;
+              document.documentElement.style.overflowX = "clip";
+            }, dir === "rtl");
+          const found = await openAndMeasure(page, column);
+          const { button, box, view } = found;
+          expect(
+            Math.abs(
+              (dir === "rtl"
+                ? button.x
+                : view.width - button.x - button.width) - 60,
+            ),
+            "could not check: the button is not 60 px from the end",
+          ).toBeLessThanOrEqual(TOLERANCE);
+          const wanted = Math.min(roomy.width, view.width - 16);
+          expect(Math.abs(box.width - wanted)).toBeLessThanOrEqual(TOLERANCE);
+          expect(box.x).toBeGreaterThanOrEqual(-TOLERANCE);
+          expect(box.x + box.width).toBeLessThanOrEqual(view.width + TOLERANCE);
+          expectWhole(found);
+        });
+
       test('?many, press "Filter Kind": centred, no taller than the viewport less 16 px, whole, it scrolls', async ({
         page,
       }) => {

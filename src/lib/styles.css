@@ -791,10 +791,16 @@
   min-block-size: 24px;
 }
 
-/* The grip takes touch drags for itself, so the page does not scroll instead */
+/* The grip takes touch drags for itself, so the page does not scroll instead. In the header only sideways ones: a swipe
+   up or down the page that starts there scrolls it, and moved the column where the finger drifted */
 /* @spec("COL-19") */
 .sdt-grip {
   touch-action: none;
+}
+
+/* @spec("COL-19") */
+:where(.sdt-th) > .sdt-grip {
+  touch-action: pan-y;
 }
 
 /* The grip's mark is muted until the grip is in use (PRD-T17): it is its ::before's border, in the controls' muted
@@ -1039,7 +1045,7 @@
 /* @spec("COL-31") */
 .sdt-separator {
   cursor: col-resize;
-  touch-action: none;
+  touch-action: pan-y;
 }
 
 /* The end edge is on the left in a right-to-left table. `float: inline-end` says so (Chrome 118, Firefox 55, Safari 15);
@@ -1116,6 +1122,9 @@
 /* @spec("THEME-52") */
 .sdt-dialog {
   box-sizing: border-box;
+  /* As wide as its content, not as the room beside its button: with less room a fallback below takes over, where the
+     dialog else shrank to a few letters at the edge of a phone */
+  inline-size: max-content;
   max-inline-size: min(20rem, calc(100vw - 1rem));
   max-block-size: calc(100dvh - 1rem);
   overflow: auto;
