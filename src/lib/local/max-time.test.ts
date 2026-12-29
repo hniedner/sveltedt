@@ -222,6 +222,21 @@ describe("a query that passes maxTime is stopped, naming the column", () => {
     expect(matched).toBeLessThanOrEqual(SOON);
   });
 
+  it("a filter by selected values, stopped once every text is read", () => {
+    const { clock, read } = slow("cobalt");
+    const last = (cell: { readonly row: Row }): string => {
+      if (clock.calls === COUNT - 1) clock.jump = 501;
+      return read(cell);
+    };
+    const query = make({ amber: {}, cobalt: { filterValue: last } });
+    const filters = selection("cobalt", ["cobalt-secret-1001"]);
+    expectStop(
+      stopped(() => query({ limit: 3, filters })),
+      "cobalt",
+    );
+    expect(clock.calls).toBe(COUNT);
+  });
+
   it("counts the time of the whole query, not of each column", () => {
     // 400 ms each
     const query = make({
