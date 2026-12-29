@@ -164,14 +164,14 @@ test.describe("onpointrow, keyboard focus", () => {
       then: "r1",
     },
     {
-      name: "the next page: null",
+      name: "the next page: the row in its place, which has focus then",
       props: { ids: ["r6", "r7", "r8", "r9", "r10"] },
-      then: "r1 null",
+      then: "r1 r6",
     },
     {
-      name: "the row is removed: null",
+      name: "the row is removed: the row in its place, which has focus then",
       props: { ids: ["r2", "r3", "r4", "r5"] },
-      then: "r1 null",
+      then: "r1 r2",
     },
     {
       name: "a fault replaces the table: null",
@@ -273,12 +273,14 @@ test.describe("onpointrow, the mouse on r3 and keyboard focus in another row", (
       await expectCalls(page, "r3 r1 r4");
     });
 
-  test("the next page: null, then the row now under the mouse", async ({
+  test("the next page: the row that takes focus, and the one now under the mouse once focus leaves", async ({
     page,
   }) => {
     await set(page, { ids: ["r6", "r7", "r8", "r9", "r10"] });
     await expectOver(page, "r8");
-    await expectCalls(page, "r3 r1 null r8");
+    await expectCalls(page, "r3 r1 r6");
+    await page.locator("tr.sdt-row:focus").blur();
+    await expectCalls(page, "r3 r1 r6 r8");
   });
 });
 

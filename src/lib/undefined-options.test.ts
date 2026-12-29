@@ -175,7 +175,10 @@ const featured: DataTableProps<Item> = {
 // What a mount draws, without the ids Svelte counts up from mount to mount; a fault would make two alerts equal
 function drawn(mount: () => { container: HTMLElement; unmount: () => void }) {
   const { container, unmount } = mount();
-  const html = container.innerHTML.replace(/\bc\d+\b/g, "uid");
+  // Without Svelte's own comments: the cells of a column with a `cell`, undefined too, hold one more
+  const html = container.innerHTML
+    .replaceAll("<!---->", "")
+    .replace(/\bc\d+\b/g, "uid");
   expect(container.querySelector("[role=alert]")).toBeNull();
   expect(errors()).toEqual([]);
   unmount();

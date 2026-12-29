@@ -305,6 +305,23 @@ describe("the hooks on a change of state that only one of them reads", () => {
     expect(shown()).toEqual([false, true]);
     expect(still).not.toHaveBeenCalled();
   });
+  // A `value` may format a number or a date, and a hover may change what `cellClass` reads: no text is made again
+  it.each([true, false])(
+    "cellClass reads it: no column's value is called (row header: %s)",
+    (rowHeader) => {
+      flag.on = true;
+      const value = vi.fn(({ row }: { row: Item }) => row.code);
+      const cellClass = ({ row }: { row: Item }) => marked(row.id);
+      mount({ cellClass }, {}, [name, { ...code, rowHeader, value }]);
+      const code1 = screen.getByText("B-2");
+      expect(code1.classList.contains("hot")).toBe(true);
+      value.mockClear();
+      flag.on = false;
+      flushSync();
+      expect(code1.classList.contains("hot")).toBe(false);
+      expect(value).not.toHaveBeenCalled();
+    },
+  );
 });
 
 // @spec("THEME-56")

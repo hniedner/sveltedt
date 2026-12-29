@@ -115,39 +115,34 @@ type Call = (...args: unknown[]) => unknown;
 // The defaults with each given entry that is one of the defaults' own keys, of its default's type and not a blank
 // text; an undefined, null, wrongly typed or blank entry keeps the default (RND-06, PAGE-19). A given function's call
 // that returns no text (undefined, null, not a text) takes that call's default, so no "undefined" is shown; an empty
-// text is the consumer's choice for display text, never for a name (NAMES)
+// text is the consumer's choice for display text, never for a name (SHOWN)
 export function mergeMessages<Words extends object>(
   defaults: Words,
   given: Partial<Words> | undefined,
 ): Words {
-  // The message functions whose text becomes an accessible name (an aria-label, a field's label, an option's text) or
-  // a control's or an alert's only text (a badge's, a page button's, the column a badge or the sort summary names, the
-  // too-long alert): an empty name breaks WCAG 4.1.2, an empty label 2.5.3 and an empty alert says nothing, so for
-  // them an empty or blank call takes the default too (RND-06, PAGE-19)
-  const NAMES: ReadonlySet<string> = new Set([
-    "filterButton",
-    "filterDialog",
-    "filterText",
-    "findOptions",
-    "clearFilter",
-    "columnWidth",
-    "columnWidthValue",
-    "badgeText",
-    "badgeOptions",
-    "hiddenColumn",
-    "textTooLong",
-    "pageLabel",
-    "pageNumber",
-    "sizeOption",
+  // The message functions whose text is only shown, so an empty one is the consumer's choice. Any other's becomes an
+  // accessible name (an aria-label, a field's label, an option's text) or a control's or an alert's only text (a
+  // badge's, a page button's, the column a badge or the sort summary names, the too-long alert): an empty name breaks
+  // WCAG 4.1.2, an empty label 2.5.3 and an empty alert says nothing, so for them an empty or blank call takes the
+  // default too (RND-06, PAGE-19)
+  const SHOWN: ReadonlySet<string> = new Set([
+    "rowCount",
+    "info",
+    "infoFiltered",
+    "columnMoved",
+    "columnResized",
+    "sortRank",
+    "sortDescription",
+    "sortSummary",
   ]);
   // Whether a word is a text with something in it
   const said = (word: unknown): word is string =>
     typeof word === "string" && word.trim() !== "";
   // A given message function whose call takes `english`'s text when it gives no text, or an empty one for a name
   function guarded(key: string, own: Call, english: Call): Call {
-    const kept = NAMES.has(key)
-      ? said
-      : (text: unknown): text is string => typeof text === "string";
+    const kept = SHOWN.has(key)
+      ? (text: unknown): text is string => typeof text === "string"
+      : said;
     return (...args) => {
       const text = own(...args);
       return kept(text) ? text : english(...args);

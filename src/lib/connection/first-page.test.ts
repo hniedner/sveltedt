@@ -150,7 +150,10 @@ describe("CONN-40", () => {
   it("returns to the given page's own query on table.oncancel(), with no default in it", () => {
     const sort = [{ id: "code", direction: "desc" }] as const;
     const probe = mount(
-      withAnswer({ query: { sort, search: "b", offset: 20, limit: 5 } }, A1()),
+      withAnswer(
+        { query: { sort, search: "b", offset: 20, limit: 5 } },
+        A1({ data: D.slice(0, 5) }),
+      ),
     );
     probe.connection.pager?.onpage(25);
     probe.connection.table.oncancel();

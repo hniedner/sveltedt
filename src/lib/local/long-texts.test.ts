@@ -105,6 +105,146 @@ it("orders long texts by their first difference, wherever it is, and a text befo
   // Two that differ in case alone, past the first piece, tie: the rows keep their order
   const tied = [`${long}X`, `${long}x`];
   expect(query(tied, { sort }).rows.map(({ v }) => v)).toEqual(tied);
+  // As do two whose numbers have other zeros in front, one of them before the cut
+  const start = "x".repeat(900);
+  const zeros = ["07", "7"].map((n) => `${start}${n}${"x".repeat(110)}1b`);
+  expect(query(zeros, { sort }).rows.map(({ v }) => v)).toEqual(zeros);
+  // The second ends with the number the cut stands before
+  const ends = [`${"x".repeat(1_010)}1 b`, `${"x".repeat(1_010)}1`];
+  expect(query(ends, { sort }).rows.map(({ v }) => v)).toEqual(
+    ends.toReversed(),
+  );
+});
+
+it.each([
+  ["2", "10"],
+  ["1234567", "1234568"],
+  ["9".repeat(40), `1${"0".repeat(40)}`],
+  ["\u0662", "\u0661\u0660"],
+])(
+  "orders a number across the 1,000th character by its value: %s before %s",
+  (low, high) => {
+    for (const before of [
+      960, 994, 999, 1_000, 1_010, 1_037, 1_039, 1_040, 1_041, 2_037, 2_079,
+      2_081,
+    ]) {
+      const cells = [high, low].map((end) => "a".repeat(before) + end);
+      expect(query(cells, { sort }).rows.map(({ v }) => v)).toEqual(
+        cells.toReversed(),
+      );
+    }
+  },
+);
+
+it("orders long texts the same way whatever order the rows come in, and by the text ahead of a number as by all of it", () => {
+  const x = "x".repeat(1_037);
+  const digit = "\u{1d7ce}";
+  for (const three of [
+    [`${x}1😀122`, `${x}2 1 👍`, `${x}👍 122😀`],
+    [`${x}${digit.repeat(8)}`, `x${x}${digit}1aa`, `${x}5`],
+    [`${x}1a`, `${x}12`, `${x}007`],
+    [`${x}-1`, `${x}1`, `${x}a`],
+    [x.slice(7), `${x.slice(7)}1234567890a`, `${x.slice(7)}123456789012`],
+  ]) {
+    const [a = "", b = "", c = ""] = three;
+    const orders = [
+      [a, b, c],
+      [a, c, b],
+      [b, a, c],
+      [b, c, a],
+      [c, a, b],
+      [c, b, a],
+    ].map((cells) => query(cells, { sort }).rows.map(({ v }) => v));
+    // Compared whole, as texts this short can be
+    const whole = three.toSorted(
+      new Intl.Collator("en", { numeric: true, sensitivity: "accent" }).compare,
+    );
+    expect(orders).toEqual(orders.map(() => whole));
+  }
+});
+
+it("orders texts of up to 1,000 characters as the platform does, whole", () => {
+  const platform = new Intl.Collator("en", {
+    numeric: true,
+    sensitivity: "accent",
+  });
+  for (const [a, b] of [
+    [`Lot 007 ${"x".repeat(951)} 12 b`, `Lot 7 ${"x".repeat(951)} 5 b`],
+    [`\u200d${"x".repeat(959)}12 b`, `\u200d${"x".repeat(959)}5 b`],
+    [`é${"x".repeat(960)}1 b`, `e${"x".repeat(960)}2 b`],
+    [`${"x".repeat(998)}10`, `${"x".repeat(999)}9`],
+  ])
+    for (const cells of [
+      [a, b],
+      [b, a],
+    ])
+      expect(query(cells, { sort }).rows.map(({ v }) => v)).toEqual(
+        cells.toSorted(platform.compare),
+      );
+});
+
+it("cuts no character of two units in half, nor a number written in such digits", () => {
+  const adlam = (digits: string) =>
+    Array.from(digits, (digit) =>
+      String.fromCodePoint(0x1e950 + Number(digit)),
+    ).join("");
+  for (let before = 985; before <= 1_045; before++) {
+    const x = "x".repeat(before);
+    for (const [low, high] of [
+      [`${x}😀`, `${x}a`],
+      [x + adlam("100060"), x + adlam("1000500")],
+      [x + adlam("9".repeat(8)), x + adlam(`1${"0".repeat(8)}`)],
+    ]) {
+      const cells = [high, low];
+      expect(
+        query(cells, { sort }).rows.map(({ v }) => v),
+        `${before} before it`,
+      ).toEqual([low, high]);
+    }
+  }
+});
+
+it("orders random long texts of digits, letters and faces the same way from both ends", () => {
+  const parts = [..."01289 -ab", "😀"];
+  let state = 20261226;
+  const next = (below: number) =>
+    (state = (state * 48271) % 2147483647) % below;
+  const cells = Array.from(
+    { length: 1_500 },
+    () =>
+      "x".repeat(1_030 + next(8)) +
+      Array.from({ length: 6 }, () => parts[next(parts.length)]).join(""),
+  );
+  const sorted = (given: string[]) => {
+    const all = createLocalQuery<{ v: string }>({
+      rows: given.map((v) => ({ v })),
+      columns: { v: {} },
+      locale: "en",
+    })({ sort, limit: 2_000 }).rows.map(({ v }) => v);
+    return all;
+  };
+  const once = sorted(cells);
+  // Equal texts keep the order given, so one consistent order leaves a sorted list as it is
+  expect(sorted(once)).toEqual(once);
+  const back = sorted(once.toReversed());
+  const place = new Map(once.map((v, at) => [v, at]));
+  // Turned round, only texts that compare equal may change places, and those stand side by side
+  const equal = (a: string, b: string) =>
+    query([a, b], { sort }).rows[0]?.v === a &&
+    query([b, a], { sort }).rows[0]?.v === b;
+  const wrong = back.filter(
+    (v, at) => v !== once[at] && !(place.has(v) && equal(v, once[at] ?? "")),
+  );
+  expect(wrong).toEqual([]);
+});
+
+it("orders a number of more than 1,000 digits, to an end", () => {
+  const cells = ["9".repeat(3_000), "1".repeat(3_000), "5"];
+  expect(query(cells, { sort }).rows.map(({ v }) => v[0])).toEqual([
+    "5",
+    "1",
+    "9",
+  ]);
 });
 
 it("orders texts by the first 30 marks of a run, and by no later one", () => {

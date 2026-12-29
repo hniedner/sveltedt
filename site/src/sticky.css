@@ -86,3 +86,8 @@ html.region-border .sdt-region {
   min-width: 10rem;
   overflow-y: clip;
 }
+
+/* The table in a pane (?pane) */
+html.view-in-pane .sdt {
+  block-size: 320px;
+}

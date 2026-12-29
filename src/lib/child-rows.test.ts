@@ -605,12 +605,12 @@ describe("CHILD-13, the focus move of a closing detail row in the simulated DOM"
     return seen;
   };
 
-  it("detail and expanded [] at once, focus Open Beta: the details column goes and nothing in the table takes focus", async () => {
+  it("detail and expanded [] at once, focus Open Beta: the details column goes and Beta's row takes focus", async () => {
     const { rerender, container } = mount({ expanded: ["r1"] });
     link("Open Beta").focus();
     const seen = focusins(container);
     await rerender({ detail: undefined, expanded: [] });
-    expect(seen).toEqual([]);
+    expect(seen).toEqual([screen.getByRole("row", { name: /Beta/ })]);
   });
 
   // The application's own $state, changed in place: `rows` stays the same array while its rows change
@@ -630,7 +630,7 @@ describe("CHILD-13, the focus move of a closing detail row in the simulated DOM"
     return { ...view, own: () => own };
   }
 
-  it("rows [r1, r2, r3] spliced in place to [r1, r3] and expanded [] at once, focus Open alpha: nothing in the table takes focus", async () => {
+  it("rows [r1, r2, r3] spliced in place to [r1, r3] and expanded [] at once, focus Open alpha: gamma's row, in alpha's place, takes focus", async () => {
     const r3: Item = {
       id: "r3",
       name: "gamma",
@@ -645,7 +645,7 @@ describe("CHILD-13, the focus move of a closing detail row in the simulated DOM"
     await tick();
     // The change reached the table: alpha's row and its detail row are gone
     expect(bodyShape()).toEqual(["Beta", "gamma"]);
-    expect(seen).toEqual([]);
+    expect(seen).toEqual([screen.getByRole("row", { name: /gamma/ })]);
   });
 });
 

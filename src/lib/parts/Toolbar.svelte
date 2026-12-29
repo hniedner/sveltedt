@@ -36,8 +36,20 @@
   }: Props = $props();
   // The applied filters as badges; none while the alert shows, as the table cannot vouch for filters it could not
   // validate (FILT-08)
-  const badgeList = $derived(
-    fault === null ? badges(columns, filters, words, hidden) : [],
+  // Held one step behind, so a badge, or "Clear column filters", that goes without a press hands its focus on first
+  // (#1828). A press has moved focus before
+  let focused: { id?: string; button: HTMLElement } | undefined;
+  const badgeList = handOver(
+    () => (fault === null ? badges(columns, filters, words, hidden) : []),
+    (next) => {
+      if (
+        focused &&
+        (focused.id === undefined
+          ? next.length === 0
+          : !next.some(({ id }) => id === focused?.id))
+      )
+        keep(focused.button);
+    },
   );
   // "Reset table" can go with its own press, where the only filter is one that a selected value alone gives (#1825)
   let resetButton = $state<HTMLButtonElement | null>(null);
@@ -49,21 +61,27 @@
 
 <!-- No element of its own: the controls render in place, in this order, as the table's direct children. A wrapper, a
      role="toolbar" included, would change the document and how it reads -->
-{#each badgeList as badge (badge.id)}
+{#each badgeList.current as badge (badge.id)}
   <button
     class="sdt-button"
     type="button"
     aria-label={words.clearFilter(badge.text)}
+    onfocus={(event) => {
+      focused = { id: badge.id, button: event.currentTarget };
+    }}
     onclick={() => onclear({ id: badge.id })}
   >
     {badge.text}
   </button>
 {/each}
 {@render criteria?.()}
-{#if badgeList.length > 0}
+{#if badgeList.current.length > 0}
   <button
     class="sdt-button"
     type="button"
+    onfocus={(event) => {
+      focused = { button: event.currentTarget };
+    }}
     onclick={(event) => onclearall(event.currentTarget)}
   >
     {words.clearFilters}

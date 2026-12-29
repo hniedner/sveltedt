@@ -60,22 +60,63 @@ export function resizedColumnState(
   return { ...state, widths: { ...state.widths, [id]: width } };
 }
 
-// Sets an element's width through the CSSOM, which a strict content-security policy allows where a `style` attribute
+// The window an element is in, null once that is gone: a popup closed, or a frame taken away, with the table in it
+export const windowOf = (element: Element | null): Window | null =>
+  element && element.ownerDocument.defaultView;
+
+// Runs at the next frame of the window the element is in: that of the script's own stands still while it is hidden, as
+// behind a popup. Without a window nothing runs. Returns what cancels it
+export function nextFrame(
+  element: Element,
+  run: FrameRequestCallback,
+): () => void {
+  const view = windowOf(element);
+  const frame = view?.requestAnimationFrame(run);
+  return () => {
+    if (frame !== undefined) view?.cancelAnimationFrame(frame);
+  };
+}
+
+// How many px of the screen one CSS px of the element is; 1 without a layout (jsdom), and for none. `offsetWidth` is a whole number, so
+// a wide element gives the smaller error. Down it can be another number, as with `scale(1, 0.5)`
+export const scaleOf = (element: HTMLElement | null): number =>
+  (element?.offsetWidth &&
+    element.getBoundingClientRect().width / element.offsetWidth) ||
+  1;
+export const scaleDown = (element: HTMLElement | null): number =>
+  (element?.offsetHeight &&
+    element.getBoundingClientRect().height / element.offsetHeight) ||
+  1;
+
+// Sets a length of an element, its width or its `top`, through the CSSOM, which a strict content-security policy allows where a `style` attribute
 // is refused (THEME-07), and takes it away again; null sets nothing, so the element keeps the stylesheet's width. For
 // an $effect, whose cleanup runs before it runs again and when the element goes
-export function pinWidth(
+export function pinPx(
   element: HTMLElement | null,
-  width: number | null,
+  property: "top" | "width",
+  px: number | null,
 ): (() => void) | undefined {
   if (
     element === null ||
     // The CSSOM ignores the value "nullpx", so the element keeps the stylesheet's width as with no call
     // Stryker disable next-line ConditionalExpression: equivalent, see above
-    width === null
+    px === null
   )
     return undefined;
-  element.style.setProperty("width", `${String(width)}px`);
-  return () => element.style.removeProperty("width");
+  element.style.setProperty(property, `${String(px)}px`);
+  return () => element.style.removeProperty(property);
+}
+
+// Calls `changed` at once and on each change of an element's size, null being none, until the function it returns is called: for an
+// $effect. Without a ResizeObserver (an adopter's jsdom test) it does nothing
+export function watchSizes(
+  elements: Iterable<Element | null>,
+  changed: () => void,
+): (() => void) | undefined {
+  if (typeof ResizeObserver === "undefined") return undefined;
+  const observer = new ResizeObserver(changed);
+  for (const element of elements) if (element) observer.observe(element);
+  return () => observer.disconnect();
 }
 
 // A column's separator, while the columns are resizable: its column's drawn width and the table's side of a resize

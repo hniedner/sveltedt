@@ -25,7 +25,7 @@ export class DrawnRows<Row> {
 
   // Keyed by the given list: one the effect has not seen yet gets its first part here, as the effect then writes it,
   // so the first part is right whether the blocks update before the effect (Svelte's experimental.async) or after
-  readonly current = $derived.by(() => {
+  readonly #current = $derived.by(() => {
     const rows = this.#rows();
     const progress = this.#progress;
     return progress.list === rows
@@ -34,6 +34,9 @@ export class DrawnRows<Row> {
         ? rows
         : drawnOf(rows, this.#keyOf, progress.shown, FIRST);
   });
+  get current(): readonly Row[] {
+    return this.#current;
+  }
 
   // The keys of the rows drawn so far
   get keys(): ReadonlySet<string> {

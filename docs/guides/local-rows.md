@@ -65,32 +65,41 @@ the spread overrides a prop before it.
   match; `searchable: false` keeps the column out of the search.
 - `tableColumns`, optional: the table's columns, passed as they are. The search and a text filter then match the
   text each column's `value` gives for the cell (see below).
-- `locale`, the language whose collation orders text ("item2" before "item10", case ignored).
+- `locale`, the language whose collation orders text ("item2" before "item10", case ignored). Texts of more than
+  1,000 characters are compared a piece at a time: where two are equal that far and a number with more than 40 digits, or
+  a letter and its accent, stands across a cut, it can be ordered by its parts and not as one, and so can a number there
+  where the two texts write an earlier part with another number of characters, as "007" and "7".
 - `query`, the initial sort, filters, search, offset and page size (`limit`, required); `onerror`, optional.
 
 The search follows DataTables' smart search: words in any order, quoted phrases, `!` to exclude a word of two or more
-characters (`!` with one letter or digit, such as `!5`, is ignored, as in DataTables), case and accents ignored. The
+characters or of one symbol, such as `!$` (`!` with one letter or digit, such as `!5`, is ignored, as in DataTables),
+case and accents ignored. A column's text filter reads its text the same way; one of marks alone, such as `"`, keeps the
+rows that hold it. The
 order and the search depart from DataTables where [departures](../departures.md) DEP-18 to DEP-21 say, and the page
 that new rows leave where DEP-70 says. Every option is in the API reference: [the wrapper](../api/local.md) and [the
 query function](../api/query.md).
 
 With `tableColumns`, the search and a text filter match a column's text as its `value` gives it for the cell: its map
-entry's `filterValue` if it has one, else the table column's `value`, else the value's own text; a `cell` snippet is
-not read. A shown column with a `value` that the map does not name is searched too, but cannot be sorted or filtered;
-one with only a `cell` is not searched. To keep a column the map does not name out of the search, leave it out of
+entry's `filterValue` if it has one, else the table column's `value`, else the value's own text; a `cell` snippet is not
+read. A shown column with a `value` that the map does not name is searched too, but cannot be sorted or filtered; one
+with only a `cell` is not searched. To keep a column the map does not name out of the search, leave it out of
 `tableColumns`: a map entry `{ searchable: false }` for it would let a sort or a filter read it. A column filter with
-options (categorical) still matches the value's own text, since its options hold your values; like the search it
-ignores case and accents, so a ticked "us" also finds "US". A number shown "1,234.50" is then found by "1,234", not by
-"1234"; a `filterValue` that returns both texts finds either. A table column's `value` must read only its row: one
-that reads other state (a unit switch) is read again at the next change of the filters or the search, or at once if
-`rows` reads that state too and returns a new list (`() => data.rows.slice()`).
+options (categorical) still matches the value's own text, since its options hold your values; like the search it ignores
+case and accents, so a ticked "us" also finds "US", and "straße" also "STRAẞE" (not "STRASSE"). A number shown "1,234.50" is then found by "1,234", not by "1234"; a
+`filterValue` that returns both texts finds either. A table column's `value` must read only its row: one that reads
+other state (a unit switch) is read again at the next change of the filters or the search, or at once if `rows` reads
+that state too and returns a new list (`() => data.rows.slice()`).
 
 Without `tableColumns`, a value is searched by its own text, not by the text its cell shows, and only the columns the
 map names are searched (DEP-81). A list or an object, as JSON can hold one, is searched and sorted as `String(value)`
 gives it, so an object as "[object Object]": where your rows hold them, let `value` or `filterValue` pick the part to
-read. In a column of `type: "number"` or `"date"` a value that is none counts as empty; a number in a column of dates
-is a time in milliseconds, as `Date` reads one. A number shown formatted needs a `filterValue` that gives the shown
-text:
+read. A list with more than 100 lists in one another has no text: its cell is empty, a search or a filter for a word
+does not find it, and it is sorted as an empty list is. Do lists of your own go deeper? In this map,
+`value: ({ row }) => JSON.stringify(row.data)` searches and sorts the column as JSON. Not for lists that strangers store:
+in Node 20 to 24 `JSON.stringify` throws for one some thousand deep, which stops the search for all rows. For those see
+[what a request may cost](own-server.md#what-a-request-may-cost). In a column of `type: "number"` or `"date"` a value
+that is none counts as empty, but a `bigint` in a column of dates is refused, as a function is; a number in one is a time
+in milliseconds, as `Date` reads one. A number shown formatted needs a `filterValue` that gives the shown text:
 
 ```ts
 // A `value` or `filterValue` that throws for one row stops the search for all, so look at the value first
@@ -251,55 +260,88 @@ the length of a word as well (a word of 255 characters that almost fits everywhe
 letter: about 0.07 ms). Each cell with other letters than plain ASCII is first freed of its accents, once for each text
 filter and once for the search: about 0.03 ms for 2,000 characters of French, 0.13 ms of Vietnamese and up to 0.5 ms
 with 30 marks on each letter. These add up: over 10,000 rows of 20 columns whose texts all have 30 marks on each letter,
-a request of 718 bytes, a word in the search and in each of 20 text filters, took 6 s. Limit the marks or the length of
-what users store in such columns. A sort takes a time for each column sorted by, and longer where texts start alike:
-10,000 rows that share their first 250 digits took about 1 s, and 250 Tibetan vowel signs 4.5 s; so limit the length of
-texts that users store in a sortable column; in Firefox a text that holds a mark on every letter is slow to sort (1,000
-rows of 1,000 such characters: about 2 s). A server route that passes a client's query to `createLocalQuery` caps the
-size of the request (4,000 bytes), the page size, the number of columns sorted by, the length of its search and filter
-texts, their words (16 in each) and the number of selected values first, and declares no column of long texts
-(`searchable: false` keeps it out of the search alone, not out of a filter sent by hand); the table's own fields send at
-most 255 characters (`maxLength`). Reading those texts into words, and a text as a number, takes time linear in their
-length; a sort that names a column twice, or a word or selected value too long to match (about 32,000 characters in V8,
-the engine of Node and Chrome), is refused with an `Error` that holds none of the text, and a column id the map lacks is
-named by its length alone when it has more than 64 characters, else with its control, format and separator characters
-escaped, so it cannot split a log line or reorder its text with a bidi control. The connection helper names an id the
-same way. The message is plain text: a page that shows it escapes it as any text, never as HTML. What the query alone
-makes the function refuse (its shape, a column id the map lacks, a filter of neither kind, a text of more than 255
-words, a word too long for the host to match) is an `Error` named `QueryRefusal`, which `isQueryRefusal` from the same
-module recognises: a route answers it with HTTP 400. Anything else it throws (a value no sort orders, a column function
-that throws, a bad option) is a fault of the server's own rows or map: let it reach the log and answer HTTP 500, as the
-guide [Answer the table from your own server](own-server.md) does.
+a request of 718 bytes, a word in the search and in each of 20 text filters, took 6 s in Node 26 and up to 18 s in Node
+20 to 24, which are slower over marks. Limit the marks or the length of what users store in such columns. A sort takes a
+time for each column sorted by, and longer where texts start alike: 10,000 rows that share their first 250 digits took
+about 1 s, and texts of 250 characters that someone stored to fit, with marks of several scripts, more than 2 minutes.
+So sort such a column by the beginning of its texts without their marks:
+`sortValue: ({ row }) => text(row.note).slice(0, 20).replace(/\p{M}/gu, "")`, where `text` gives "" for what is no
+string ([what a request may cost](own-server.md#what-a-request-may-cost)). The slowest such texts we found then took
+about half a second; the beginning alone, with its marks, still took 6 s. Rows alike that far keep the order of your
+list, reversed in a descending sort, and what is written as a mark of its own, as the vowel signs of Hindi and Thai are,
+does not count in the order. In Firefox a text that holds a mark on every letter is slow to sort (1,000 rows of 1,000
+such characters: about 2 s). A server route that passes a client's query to `createLocalQuery` first caps the size of
+the request, the page size, the number of columns sorted by and of columns filtered, the length and the words of its
+search and filter texts, and the number and the length of the selected values (the function below), and declares no
+column of long texts (`searchable: false` keeps it out of the search alone, not out of a filter sent by hand); the
+table's own fields send at most 255 characters (`maxLength`). Reading those texts into words, and a text as a number,
+takes time linear in their length; a sort that names a column twice, or a word or selected value too long to match
+(about 32,000 characters in V8, the engine of Node and Chrome), is refused with an `Error` that holds none of the text,
+and a column id the map lacks is named by its length alone when it has more than 64 characters, else with its control,
+format and separator characters escaped, so it cannot split a log line or reorder its text with a bidi control. The
+connection helper names an id the same way. The message is plain text: a page that shows it escapes it as any text,
+never as HTML. What the query alone makes the function refuse (its shape, a column id the map lacks, a filter of neither
+kind, a text of more than 255 words, a word too long for the host to match) is an `Error` named `QueryRefusal`, which
+`isQueryRefusal` from the same module recognises: a route answers it with HTTP 400. Anything else it throws (a value no
+sort orders, a column function that throws, a bad option) is a fault of the server's own rows or map: let it reach the
+log and answer HTTP 500, as the guide [Answer the table from your own server](own-server.md) does.
 
 A route that anyone can call refuses such a query before it is answered, with HTTP 400. Set the numbers to what your page
 offers:
 
 ```ts
-// Whether a client's query asks for more work than a person at the page does
+// Whether a client's query asks for more work than a person at the page does. It takes a query whose shape is checked;
+// `readQuery` of the guide on your own server takes any body
 const tooMuch = ({ limit, sort, search, filters }: DataTableQuery): boolean => {
   const states = Object.values(filters ?? {});
-  const texts = states.map((state) =>
-    state.kind === "text" ? state.text : "",
+  const texts = [
+    search ?? "",
+    ...states.map((state) => (state.kind === "text" ? state.text : "")),
+  ];
+  const selected = states.map((state) =>
+    state.kind === "text" ? [] : state.selected,
   );
-  // A word ends at a space, a line break or a phrase's quote; one too many counted is the safe side
   return (
     limit > 100 ||
     (sort?.length ?? 0) > 2 ||
-    states.some(
-      (state) => state.kind !== "text" && state.selected.length > 100,
-    ) ||
-    [search ?? "", ...texts].some(
-      (text) => [...text].length > 255 || text.split(/[\s"“”]/).length > 16,
-    )
+    states.length > 8 ||
+    selected.some((values) => values.length > 100) ||
+    [...texts, ...selected.flat()].some((text) => [...text].length > 255) ||
+    texts.reduce((sum, text) => sum + wordsIn(text), 0) > 16
   );
 };
+// The words of a text as the search reads them: a phrase in quotes is one, a line break is a space, and the same word
+// again is none
+const wordsIn = (text: string): number =>
+  new Set(
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[\r\n\u2028\u2029]/g, " ")
+      .match(/!?["“][^"”]+["”]|[^ ]+/g),
+  ).size;
 ```
 
 The table's own field takes more than 16 words, up to 128 in 255 characters: who pastes that many sees that the data
-could not be loaded. Quotes and double spaces count too, so six quoted words can reach the limit. Allow more if your
-users do so and your rows are few.
+could not be loaded. The words of the search and of all text filters count together; a phrase in quotes is one, and the
+same word again in a text none. Allow more if your users do so and your rows are few.
 
-It reads a query whose shape is checked: `readQuery` of the guide [Answer the table from your own server](own-server.md)
-has the same limits for a request's body, whatever it holds. Refuse a body over 4,000 bytes too, as that guide does: each
-text filter of a query is a search of its own, and twenty of 254 characters took 0.9 s. Limit how many requests one user or address may have at once
-as well, in your server or the proxy before it: one search of 16 words sent ten times costs as much as one of 160.
+It throws a `TypeError` for a query whose shape is not checked, such as a selected value that is a number: `readQuery`
+of the guide [Answer the table from your own server](own-server.md) has the same limits for a request's body, whatever
+it holds. Refuse a body over 32,000 bytes too, as that guide does.
+
+**What these limits leave.** They end no long query, they bound it. The slowest we built within them, over 10,000 rows
+of 20 columns, are a sort of texts stored to fit (below) and a search of 16 words that every row holds in its last
+column. Over cells of 255 letters the search took 0.5 to 0.7 s of processor time with plain Latin letters and 2 s with
+Cyrillic ones; with texts that someone stored to fit, full of words that almost match, 3 to 4.5 s in Cyrillic or Greek,
+10 s in Korean, 15 s in letters with many marks (20 s with 8 filters beside it) and 14 s in musical signs (Node 26 on a
+laptop; Node 20 to 24 take up to three times as long over letters with many marks, and on a busy machine the user waits
+several times as long). A selected value in each of 8 columns whose texts, 255 letters like `aßaß`, someone stored to
+fit took 0.8 s (with many marks 4 s, in Node 20 to 24 12 s), and a word in the search and 8 filters over texts of three
+letters with 30 accents each 5 to 7 s, more with longer ones. A sort took 1 s for each column whose texts share their
+first 250 digits, and more than 2 minutes for each whose texts of 250 characters were stored to fit, with marks of
+several scripts. The size of a body costs next to nothing by itself: `readQuery` read 32,000 bytes in under 1 ms. So
+limit the length of what users store in a column that can be sorted or searched, sort long texts by their beginning
+without its marks (`sortValue`, as above), let the search read only theirs (`filterValue`; with the first 50 characters
+of 19 of the 20 columns the slowest took 2 to 4 s, in Node 20 to 24 up to 8 s), and limit how many requests one user or
+address may have at once, in your server or the proxy before it.

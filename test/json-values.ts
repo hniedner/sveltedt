@@ -7,6 +7,8 @@ export interface JsonRow {
 
 const nested = (depth: number): string =>
   `${"[".repeat(depth)}1${"]".repeat(depth)}`;
+// More than 100 lists in one another have no text
+const DEEP = nested(500);
 export const JSON_VALUES: readonly string[] = [
   "null",
   "true",
@@ -27,7 +29,8 @@ export const JSON_VALUES: readonly string[] = [
   "[null]",
   '["red","blue"]',
   '[1,[2,{"a":null}]]',
-  nested(500),
+  nested(100),
+  DEEP,
   "{}",
   '{"a":{"b":[1]}}',
   '{"toString":1}',
@@ -37,9 +40,10 @@ export const JSON_VALUES: readonly string[] = [
   '{"value":"a","label":"b"}',
 ];
 
-// The text a cell shows of the value: `String`'s, or nothing for one that has none
+// The text a cell shows of the value: `String`'s, or nothing for one that has none and for a list too deep
 export function shownText(value: unknown): string {
   try {
+    if (JSON.stringify(value) === DEEP) return "";
     return `${(value ?? "") as string}`;
   } catch {
     return "";

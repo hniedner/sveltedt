@@ -149,11 +149,24 @@ export const applies = (state: DataTableFilterState): boolean =>
   state.kind === "text" ? state.text.trim() !== "" : state.selected.length > 0;
 
 // Whether the table's own search or a column filter narrows the rows (STATE-03)
-export const narrows = (
-  search: string | null | undefined,
-  filters: DataTableProps<never>["filters"],
-): boolean =>
+const narrows = ({
+  search,
+  filters,
+}: Pick<DataTableProps<never>, "search" | "filters">): boolean =>
   (search ?? "").trim() !== "" || Object.values(filters ?? {}).some(applies);
+
+// The empty body's message: an empty page while the total says there are rows (#1815); no match while the table's own
+// search or a column filter applies; no data otherwise, the rows the application's own criteria emptied included
+// (STATE-03, STATE-30)
+export const emptyOf = (
+  props: Pick<DataTableProps<never>, "search" | "filters" | "pageInfo">,
+  words: DataTableMessages,
+): string =>
+  props.pageInfo?.total
+    ? words.emptyPage
+    : narrows(props)
+      ? words.noMatch
+      : words.empty;
 
 // The next `filters` after a change of one column's: its entry set, or no key for the column while the state applies
 // nothing (FILT-70)

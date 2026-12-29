@@ -100,6 +100,39 @@ test("saver sends the first and the last of a quick series, and after stop neith
   }
 });
 
+test("saver goes on after a save that is never answered: after 30 seconds it is logged and the state that waits is sent", async () => {
+  const sent: unknown[] = [];
+  const logged: unknown[] = [];
+  const waits: number[] = [];
+  const { fetch } = globalThis;
+  const { error } = console;
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  globalThis.fetch = (_address, init) => {
+    sent.push(JSON.parse(init?.body as string));
+    return new Promise((_resolve, reject) => {
+      const { signal } = init ?? {};
+      signal?.addEventListener("abort", () => reject(signal.reason as Error));
+    });
+  };
+  console.error = (line: unknown) => void logged.push(line);
+  AbortSignal.timeout = (ms) => {
+    waits.push(ms);
+    return timeout(1);
+  };
+  try {
+    const { save } = saver();
+    for (const id of ["a", "b"]) save({ hidden: [id] });
+    await expect.poll(() => logged.length).toBe(2);
+  } finally {
+    globalThis.fetch = fetch;
+    console.error = error;
+    AbortSignal.timeout = timeout;
+  }
+  expect(sent).toEqual([{ hidden: ["a"] }, { hidden: ["b"] }]);
+  expect(waits).toEqual([30_000, 30_000]);
+  expect(logged[0]).toBe("The column state was not saved.");
+});
+
 // The hook of the own-server guide, whose answers' headers cannot always be written
 const { handle } = (await import(
   new URL("../../consumer/src/hooks.server.ts", import.meta.url).href

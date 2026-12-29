@@ -40,7 +40,8 @@ The same table styled five ways, each page with its stylesheet: [plain CSS](http
 - No inline script or style of its own: the test site serves every page under
   `default-src 'self'; script-src 'self'; style-src 'self'`.
 - Row selection that can span pages, expandable detail rows, and columns the user can hide, reorder and resize.
-- A sticky header, sticky columns at the start, and a footer row.
+- A header that sticks while the page scrolls, or while the table scrolls in a pane of its own; sticky columns at the
+  start, and a footer row.
 - Linked with a second view of the same records, such as a map, a chart or a graph: they share the selection, the record
   pointed at and the filtering ([the guide](docs/guides/linked-views.md)). For a graph there is
   [SvelteKG](https://github.com/hniedner/sveltekg), a graph view for Svelte 5 by the same author.
@@ -61,14 +62,14 @@ to you; choose one when you need to build those yourself.
 
 What each import adds to a page's download, gzipped, in a production build with Vite. Svelte's runtime has a row of its
 own and is in no other: the table and the pager in a page with nothing else of Svelte download the first and the last
-row together.
+row together, and about 1.1 kB for Svelte's `mount`, which starts the page.
 
 | Import                                                     | Size    |
 | ---------------------------------------------------------- | ------- |
-| `DataTable` and `Pagination`                               | 23.8 kB |
-| `@coding_doc/sveltedt/connection`, beside them             | 3.3 kB  |
-| `@coding_doc/sveltedt/local`, beside them                  | 5.7 kB  |
-| `@coding_doc/sveltedt/query`, alone                        | 4.6 kB  |
+| `DataTable` and `Pagination`                               | 24.5 kB |
+| `@coding_doc/sveltedt/connection`, beside them             | 3.6 kB  |
+| `@coding_doc/sveltedt/local`, beside them                  | 6.4 kB  |
+| `@coding_doc/sveltedt/query`, alone                        | 5.2 kB  |
 | `@coding_doc/sveltedt/styles.css`, minified                | 3.2 kB  |
 | Svelte's runtime, as far as the table and the pager use it | 14.2 kB |
 

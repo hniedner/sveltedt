@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createLocalQuery, isQueryRefusal } from "./query.ts";
 import type { DataTableQuery } from "../types.ts";
 import type { LocalColumn, LocalQueryOptions } from "./query.ts";
+import { NULLS, UNCLEAR } from "../../../test/unclear-queries.ts";
 
 // The examples: R is 25 rows r0 to r24 in order, M is the map { id: {} }
 type Row = { id: string };
@@ -76,6 +77,15 @@ describe("LOCAL-02", () => {
   });
 });
 
+it("applies filters held in an object without a prototype, as a query parser makes one", () => {
+  const filters = Object.assign(
+    Object.create(null) as NonNullable<DataTableQuery["filters"]>,
+    { id: { kind: "text", text: "r7" } },
+  );
+  const page = createLocalQuery<Row>(options())({ filters, limit: 10 });
+  expect(ids(page.rows)).toEqual(["r7"]);
+});
+
 // @spec("LOCAL-03")
 describe("LOCAL-03", () => {
   it.each([
@@ -133,7 +143,8 @@ const QUERIES_04: [string, unknown, string][] = [
     "sort",
   ],
   ["filters []", { filters: [], limit: 10 }, "filters"],
-  ["filters null", { filters: null, limit: 10 }, "filters"],
+  ...UNCLEAR,
+  ...NULLS,
   ["search 3", { search: 3, limit: 10 }, "search"],
   ["null", null, "query"],
   ["'q'", "q", "query"],

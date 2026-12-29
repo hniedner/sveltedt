@@ -4,6 +4,7 @@
 // matched within one cell rather than over the cells joined (LOCAL-23); line breaks, U+2028 and U+2029 are spaces
 // (DEP-18); the dotless i is i (DEP-21); combining marks are removed from decomposed text too; no HTML entities are
 // decoded.
+import { isSeen } from "../checks.ts";
 import { escapeRegex, fewMarks } from "../client-text.ts";
 import { refuseQuery } from "./refusals.ts";
 
@@ -23,6 +24,9 @@ export const fold = (text: string): string =>
     ? diacritics(text)
         .replace(/\r\n|[\r\n\u2028\u2029]/g, " ")
         .replace(/\u0131/g, "i")
+        // An expression without the flag u does not find some capitals by their small letters: ẞ, ϴ, and those that take
+        // two UTF-16 units (Deseret to Adlam). All others it finds either way (work.test.ts)
+        .toLowerCase()
     : text;
 
 // The form a case-insensitive expression without the flag u compares a text in (ECMAScript, Canonicalize): each UTF-16
@@ -84,15 +88,48 @@ const unquote = (word: string): string =>
     ? PHRASES[word.charAt(0)].exec(word)?.[1]
     : undefined) ?? word;
 
-// One part of the search text: a `!` word excludes only when longer than one character once escaped, and keeps its
-// inner quotes; another word drops them; an empty word is none
+const LETTER = /[\p{L}\p{N}]/u;
+// Whether a text says nothing a search reads as a word, but something its reader sees: marks alone, such as a quote
+export const isMarks = (text: string): boolean =>
+  text !== "" && !LETTER.test(text);
+
+// Whether a text holds `marks`, in time that grows with the text alone (Knuth, Morris and Pratt): the engine's own
+// search goes over all of a repeating text again at each place, 16 s for 5,000 quotes in 2,000 texts of 10,000
+// (Node 26, 2026-12-27). An ordinary word is looked for by its pattern
+export function finder(marks: string): (text: string) => boolean {
+  // For each length found so far, the next shorter one that its end can also be the start of
+  const shorter = [0];
+  const grown = (found: number, sign: string): number => {
+    let length = found;
+    while (length > 0 && marks[length] !== sign) length = shorter[length - 1];
+    return marks[length] === sign ? length + 1 : 0;
+  };
+  for (let at = 1; at < marks.length; at++)
+    shorter.push(grown(shorter[at - 1], marks[at]));
+  return (text) => {
+    let length = 0;
+    for (let at = 0; at < text.length && length < marks.length; at++)
+      length = grown(length, text[at]);
+    return length === marks.length;
+  };
+}
+
+// Such a text its reader does see: no space and no invisible character
+const isSymbol = (text: string): boolean => isSeen(text) && isMarks(text);
+
+// One part of the search text: a `!` word excludes only when it is more than one letter or digit, and keeps its inner
+// quotes; another word drops them; an empty word is none
 function wordOf(part: string): {
   readonly exclude: boolean;
   readonly word: string;
 } {
   const exclude = part.charAt(0) === "!";
   const word = unquote(exclude ? part.substring(1) : part);
-  if (exclude) return { exclude, word: word.length > 1 ? word : "" };
+  if (exclude)
+    return {
+      exclude,
+      word: word.length > 1 || isSymbol(word) ? word : "",
+    };
   return { exclude, word: word.replace(/"/g, "") };
 }
 

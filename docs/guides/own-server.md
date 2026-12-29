@@ -340,6 +340,37 @@ Both routes read the query with `readQuery`, in `src/lib/server/read-query.ts`:
 import { error } from "@sveltejs/kit";
 import type { DataTableQuery } from "@coding_doc/sveltedt";
 
+// The most a query may ask for: set each to what your page offers. A refusal names the one it went over
+const MOST = {
+  // 100 options of 100 letters each in Latin, Cyrillic, Chinese, Korean and most other scripts
+  bytes: 32_000,
+  // The page size
+  rows: 100,
+  // The columns sorted by: each is a sort of all rows
+  sorts: 2,
+  // The columns filtered: each filter reads its column in all rows
+  filters: 8,
+  // The options selected in one filter
+  options: 100,
+  // The letters of a text, which the table's own fields hold to 255, and of a selected option: raise it for longer ones
+  letters: 255,
+  // The words of the search and all text filters together: each that a row holds is looked for in its cells
+  words: 16,
+};
+const refuse = (most: keyof typeof MOST): never =>
+  error(400, `Invalid query: more than MOST.${most} allows.`);
+
+// The words of a text as the search reads them: a phrase in quotes is one, a line break is a space, and the same word
+// again is none
+const wordsIn = (text: string): number =>
+  new Set(
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[\r\n\u2028\u2029]/g, " ")
+      .match(/!?["“][^"”]+["”]|[^ ]+/g),
+  ).size;
+
 function parse(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -349,63 +380,94 @@ function parse(text: string): unknown {
 }
 
 export async function readQuery(request: Request): Promise<DataTableQuery> {
-  // The body's declared length, before it is read: a browser sends it, the server reads no more, and 4,000 bytes
-  // hold a search and two filters of the longest texts the table's fields give
+  // The body's declared length, before it is read: a browser sends it, and the server reads no more
   const length = request.headers.get("content-length");
-  if (length === null || !(Number(length) <= 4000))
-    error(400, "Invalid query.");
+  if (length === null) error(400, "Invalid query.");
+  if (!(Number(length) <= MOST.bytes)) refuse("bytes");
   const query = (parse(await request.text()) ?? {}) as Record<string, unknown>;
-  // The page size
   const { limit } = query;
-  if (!Number.isInteger(limit) || Number(limit) < 1 || Number(limit) > 100)
+  if (!Number.isInteger(limit) || Number(limit) < 1)
     error(400, "Invalid query.");
-  // The columns sorted by: each is a sort of all rows. These pages have at most two
-  if (Array.isArray(query.sort) && query.sort.length > 2)
-    error(400, "Invalid query.");
-  // Each text: the table's own fields send at most 255 characters; and the selected values, more than
-  // a page of yours offers. What a filter does not have is undefined
+  if (Number(limit) > MOST.rows) refuse("rows");
+  if (Array.isArray(query.sort) && query.sort.length > MOST.sorts)
+    refuse("sorts");
+  // What a filter does not have is undefined
   const filters = Object.values(query.filters ?? {}) as ({
     text?: unknown;
     selected?: unknown;
   } | null)[];
-  for (const filter of filters)
-    if (Array.isArray(filter?.selected) && filter.selected.length > 100)
-      error(400, "Invalid query.");
-  // The words too: each that a row holds is looked for in its cells, so many of them take long over many rows. 16 are
-  // more than a person types. A word ends at a space, a line break or a phrase's quote; one too many is the safe side
-  for (const text of [query.search, ...filters.map((filter) => filter?.text)])
-    if (
-      typeof text === "string" &&
-      ([...text].length > 255 || text.split(/[\s"“”]/).length > 16)
+  const texts = [query.search, ...filters.map((filter) => filter?.text)].map(
+    (text) => (typeof text === "string" ? text : ""),
+  );
+  const selected = filters.map((filter) =>
+    Array.isArray(filter?.selected) ? (filter.selected as unknown[]) : [],
+  );
+  if (filters.length > MOST.filters) refuse("filters");
+  if (selected.some((options) => options.length > MOST.options))
+    refuse("options");
+  if (
+    [...texts, ...selected.flat()].some(
+      (text) => typeof text === "string" && [...text].length > MOST.letters,
     )
-      error(400, "Invalid query.");
+  )
+    refuse("letters");
+  if (texts.reduce((sum, text) => sum + wordsIn(text), 0) > MOST.words)
+    refuse("words");
   // The query function checks the rest: the shape, the directions, the column ids. A route over a database checks them
   // itself
   return query as unknown as DataTableQuery;
 }
 ```
 
-**If you copied `readQuery` before 1.4.2, copy it again.** The limit of 16 words is new in it, and the package cannot set
-it for you: without it a search of 278 bytes, 85 words that every row holds, takes about 1 s over 10,000 rows of 20
-columns, with 1.4.2 too.
+**If you copied `readQuery` before 1.5.0, copy it again.** The one of 1.4.2 refuses much normal use, such as five full
+names in quotes or a long title. The ones before have no limit on the words, and the package cannot set it for
+you: a search of 278 bytes, 85 words that every row holds, takes about 1 s over 10,000 rows of 20 columns.
 
 Everything in the request comes from the browser, and anyone can send it by hand:
 
-- Cap first what a query's cost grows with: the page size, the number of columns sorted by, the length and the words of
-  each search and filter text and the number of selected values. This function refuses a body whose declared length is
-  over 4,000 bytes before reading it, a `limit` that is not a whole number from 1 to 100, a sort by more columns than
-  the page has, more than 100 selected values of a column, a text of more than 16 words (quotes and double spaces count
-  towards them), and one of more than 255 characters, the most the table's own fields send by default (`maxLength`). A
-  body sent without a declared length is refused too; how much your server reads at all is its own limit (adapter-node's
+- Cap first what a query's cost grows with: the page size, the columns sorted by, the columns filtered, the length and
+  the words of the search and filter texts, and the number and the length of the selected values. This function refuses
+  a body whose declared length is over 32,000 bytes before reading it, a `limit` that is not a whole number from 1 to
+  100, a sort by more than 2 columns, filters on more than 8, more than 100 selected values of a column, a text of more
+  than 255 characters, the most the table's own fields send by default (`maxLength`), a selected value of more than 255,
+  and more than 16 words in the search and the text filters together (a phrase in quotes is one word, and the same word
+  again in a text none). A body sent
+  without a declared length is refused too; how much your server reads at all is its own limit (adapter-node's
   `BODY_SIZE_LIMIT`, 512 KB by default).
-- Set the numbers to what your page offers. Long option values, or ones that are not in Latin letters, reach the 4,000
-  bytes before the 100 values: about 58 values of 33 Cyrillic letters do. The table then shows that the data could not
-  be loaded, and "Try again" sends the same request.
-- The length of your cells counts as well: a search reads each searchable cell to its end for each word, and a sort
-  compares texts up to their first difference. Leave a column of long texts out of `columns` and `tableColumns`, or
-  give its search to your database's text index: `searchable: false` keeps a column out of the search alone, and a
-  client can still send a filter on it. [Rows the application holds](local-rows.md), under "On a server", has the
-  measured times.
+- Set the numbers of `MOST` to what your page offers, such as the length of your longest option. The table itself has no
+  limit on the words, the columns sorted by or the options selected: who goes past one of yours sees that the data could
+  not be loaded, and "Try again" sends the same request; the answer names the number. A sort by a third column, added
+  with Shift, takes `sorts: 3`; its cost is that of one more sort of all rows, 0.03 s for 10,000 short texts and seconds
+  for long ones that start alike ([measured times](local-rows.md)). To keep two and let the third press do nothing, pass
+  `sort.slice(0, 2)` on in `onsort`.
+- The length of your cells counts as well: a search reads each searchable cell to its end for each word, a filter by
+  selected values reads each text of its column, and a sort compares texts up to their first difference. Leave a column
+  of long texts out of `columns` and `tableColumns`, or give its search to your database's text index:
+  `searchable: false` keeps a column out of the search alone, and a client can still send a filter on it. [Rows the
+  application holds](local-rows.md), under "On a server", has the measured times.
+- Where strangers can store what the table shows, no limit on the request is enough: texts made for it can hold the
+  server. Over 10,000 rows, the slowest we found were a sort by one column of 250 characters, more than 2 minutes, and a
+  search of 16 words over 20 columns of 255 characters, 10 to 20 s, in Node 20 to 24 up to 40 s where the letters have
+  many marks. Let both read only the beginning of such a column, in its entry of `columns`, and through a function that
+  gives "" for what is no text, as a stored null or number would else stop every sort and search:
+  `const text = (value: unknown) => (typeof value === "string" ? value : "")`.
+  `sortValue: ({ row }) => text(row.note).slice(0, 20).replace(/\p{M}/gu, "")` leaves the slowest sort about half a
+  second for each column (with its marks, the beginning alone still took 6 s): rows alike that far keep the order of
+  your list, reversed in a descending sort, and what is written as a mark of its own, as the vowel signs of Hindi and
+  Thai are, does not count in the order. `filterValue: ({ row }) => text(row.note).slice(0, 50)` leaves the slowest
+  search 2 to 4 s, in Node 20 to 24 up to 8 s: the search and the column's filters then read nothing that comes later in
+  the text, so `!word` keeps a row that holds the word later, and a selected value of more than 50 characters finds
+  none. The time adds up over the rows, so fewer rows, shorter texts and fewer requests at one time help too. Ordinary
+  texts are not affected: 10,000 different ones of 256 letters are sorted in less than 0.1 s, or in 0.1 to 0.3 s where
+  they differ only near the end. Where a table shows many rows that strangers write, let a database sort and search
+  them.
+- Can strangers write into a column of JSON, and do your rows hold what they wrote as lists? Then one search or sort can
+  hold the server, and with it every visitor, for seconds: the time grows with the rows and with the lists they hold.
+  Let your database query give such a column as text, in
+  PostgreSQL `data::text`, and give it the two functions above, `sortValue` and `filterValue`, with `text(row.data)`: both
+  took less than 0.5 s, where texts made to be slow and read whole took more than a minute. Is a part of the JSON enough?
+  The same two functions read it, with `text(row.data?.title)`: a part can be a list or a slow text too. Limit the size of
+  what users store there as well.
 - Check the query's shape. The query function refuses what it cannot answer: a direction other than `"asc"` and
   `"desc"`, an unknown column id, an offset or a filter of the wrong kind. A route over a database checks these itself:
   it writes a direction as the fixed keyword `ASC` or `DESC`, and it looks each column id up in a map of the

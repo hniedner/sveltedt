@@ -182,10 +182,25 @@ unless the entry says `false`), `columns[i][search][value]` and `columns[i][sear
 
 - `draw` is 1 in the first request and one more in each later one.
 - `start` is the query's offset and `length` its limit. Answer with the rows from `start` on, `length` of them or as
-  many as are left: the table draws the rows it gets, and its counts and pages follow what it asked for. A server that
-  caps the length below a size your page offers leaves out rows without a word, so refuse such a length, as the [route
-  on your own server](own-server.md) does, and offer no such size. An answer without rows whose `recordsFiltered` is
-  above 0 and no more than `start` means a page past the last one: the helper then asks once for the last page.
+  many as are left: the table draws the rows it gets, and the pager counts `length` of them to a page. A server that
+  ignores `length` so shows every row from `start` on; in development the console says it. And if your server caps
+  the length below a size your page offers, the reader sees "1 to 25" over fewer rows, and "Next" goes on after the
+  25th. So refuse such a length on the server, as the [route on your own server](own-server.md) does, and offer no
+  such size. Take out the rows this user may not see before you cut the page, not after it, or pages come short.
+  **End each sort with a unique column**, such as the id: with equal values a database may order two requests
+  differently, so that a row stands on two pages and another on none. To help you find a server that caps, the
+  helper sends one more request in development, which a unit test is too, never in production: after a page of two
+  rows or more, but fewer than `recordsFiltered` says it holds, it asks for the one row after it (`length` 1), so
+  `send` should only send, not keep `query` or show a failure itself. If the page does not show the row that comes,
+  the console names the numbers, once for each table. It is a hint and no proof, as rows can change between two
+  requests; and it is not given for a row that has the page's value in a field that differs in every row of the
+  page, such as an id or a number counted on each page, nor where the rows have no such field, nor where the server
+  also takes rows out after it cut the page, as the row that comes may be one shown. And ids made anew for each
+  request can bring the line where no row is left out. The console also names a `recordsFiltered` below the
+  number of the last row that came, as when the count is old or estimated, or the server ignores `start`: the pager
+  ends there, and the reader cannot reach the rows after it.
+  So send the exact count, or one that is never too low. An answer without rows whose `recordsFiltered` is above 0
+  and no more than `start` means a page past the last one: the helper then asks once for the last page.
 - `order[i][column]` is the index of the map entry that serves the sorted column (the first entry whose `id` is the
   column's id), `order[i][dir]` is `asc` or `desc`, and `order[i][name]` is that entry's `name`. No sort sends no
   `order` key.
@@ -455,10 +470,15 @@ export const load: PageServerLoad = async ({ fetch }) => ({
 ```ts
 // The first page for a server load: the orders route's answer to the request, as the fields the connection helper
 // reads. When the route fails, one line goes to the server's log and the load gets no answer, so the page asks for its
-// first page in the browser and the table shows its own failed state, with "Try again", if that fails too. The line
-// names the kind of failure, never the answer's body: a backend's error text can carry its internals.
+// first page in the browser and the table shows its own failed state, with "Try again", if that fails too. A route that
+// has not answered in full after `WAIT` counts as failed: until this load ends, the visitor does not get the page. The
+// line names the kind of failure, never the answer's body: a backend's error text can carry its internals.
 // `fields` are the fields of a row that the page shows.
 import { plainRows } from "./plain-rows.ts";
+
+// How long the page waits for its rows, in milliseconds; after that it comes without them, and the browser asks again.
+// Yours to choose: more than the route takes on a busy day, or a slow backend is asked twice for each visit
+const WAIT = 5_000;
 
 export async function firstAnswer(
   fetch: typeof globalThis.fetch,
@@ -471,9 +491,18 @@ export async function firstAnswer(
   };
   let text: string;
   try {
-    const answer = await fetch(`/connection/orders?${request}`);
+    // Waited for as well as passed on: SvelteKit's `fetch` of a route of your own heeds the signal only until the route
+    // answers, not while the body is read
+    const signal = AbortSignal.timeout(WAIT);
+    const late = new Promise<never>((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason as Error));
+    });
+    const answer = await Promise.race([
+      fetch(`/connection/orders?${request}`, { signal }),
+      late,
+    ]);
     if (!answer.ok) return fail(`the orders route answered ${answer.status}`);
-    text = await answer.text();
+    text = await Promise.race([answer.text(), late]);
   } catch (e) {
     // The name and the system's code only: a fetch error's message can repeat the whole address, a token included
     const name = e instanceof Error ? e.name : typeof e;
@@ -531,12 +560,21 @@ const isCount = (value: unknown): boolean => {
 };
 ```
 
-When the route answers an error status, a body that is not JSON, not an object or no page of rows, or the request
-itself fails, `firstAnswer` writes one line to the server's log and the page gets no `answer`: the helper then asks for
-the first page in the browser, so a passing fault still shows rows, and a lasting one shows the table's failed state
-with "Try again", as any failed request does. An answer that reports an `error` is the backend's own failure: it goes
-to the page, which starts failed with "Try again", and the log gets one line saying so. No line holds the body, an
-error answer's text, or a fetch error's message, which can repeat the whole address, a token included.
+When the route answers an error status, a body that is not JSON, not an object or no page of rows, or the request itself
+fails or has no full answer after five seconds (`WAIT`), `firstAnswer` writes one line to the server's log and the page
+gets no `answer`: the helper then asks for the first page in the browser, so a passing fault still shows rows, and a
+lasting one shows the table's failed state with "Try again", as any failed request does. An answer that reports an
+`error` is the backend's own failure: it goes to the page, which starts failed with "Try again", and the log gets one
+line saying so. No line holds the body, an error answer's text, or a fetch error's message, which can repeat the whole
+address, a token included.
+
+While a backend is silent, the visitor waits up to those five seconds without the page: a first visit shows nothing yet,
+and after a press on a link the page before stays, with no sign of loading unless your layout shows one. Then the page
+comes with its table loading, and "Cancel" as for any slow answer; the browser's request has no limit unless your `send`
+sets one. `WAIT` is yours to choose: above what the route takes on a busy day, below what a visitor will wait for a
+page. It ends the wait, not the backend's work: the browser's request then comes on top of the first. Pass the
+`request.signal` of the route on to your backend's `fetch` or database driver, where it takes one, so that the first
+stops.
 
 `createConnectionRequest` takes the column map and `form` (the helper's whole options object will do) and returns the
 request in that form, as `draw=1`; it throws, with the message `onerror` would get, when a field of the query breaks
@@ -564,7 +602,7 @@ holding only what the page may show, each field a plain value: SvelteKit refuses
 // The rows a load may return: each with only the fields the page shows, and each field a text, a number, a boolean or
 // null. SvelteKit writes what a load returns into the page, and refuses an object that has a key `__proto__` or is
 // nested some thousand deep: one stored value would then take the page from every reader. A list or an object becomes
-// its text, which is what a cell shows of it
+// its text, which is what a cell shows of it: none for lists more than 100 deep
 export function plainRows(
   rows: readonly unknown[],
   fields: readonly string[],
@@ -581,27 +619,82 @@ export function plainRows(
   );
 }
 
+// Whether the list holds lists more than 100 deep. `open` are the lists being read, as one can hold itself
+function isDeep(list: readonly unknown[], open: unknown[] = []): boolean {
+  open.push(list);
+  const deep =
+    open.length > 100 ||
+    list.some(
+      (item) =>
+        Array.isArray(item) && !open.includes(item) && isDeep(item, open),
+    );
+  open.pop();
+  return deep;
+}
+
 function plain(value: unknown): unknown {
+  // A whole number beyond JavaScript's own, as a database driver gives a large id: JSON cannot hold one
+  if (typeof value === "bigint") return String(value);
   if (typeof value !== "object" || value === null) return value;
   try {
-    // A date as a database driver gives one: the form a column of `type: "date"` reads, the same in every time zone
+    // Bytes, as a driver gives a binary column: an id or a checksum in hexadecimal, as text different ones can come out
+    // the same. More than 64 are a file, which is no text for a cell and could take all of the server's memory
+    if (value instanceof Uint8Array || value instanceof ArrayBuffer)
+      return value.byteLength > 64
+        ? ""
+        : Array.from(new Uint8Array(value), (byte) =>
+            byte.toString(16).padStart(2, "0"),
+          ).join("");
+    // A moment, in UTC. A day without a time (a DATE) must come from the query as its text: as a Date it is midnight in
+    // the server's time zone, which can be the day before in UTC
     if (value instanceof Date) return value.toISOString();
+    if (Array.isArray(value) && isDeep(value)) return "";
     return `${value as unknown as string}`;
   } catch {
-    // Such as {"toString": 1}, a list nested too deep to be written out, or an invalid date
+    // Such as {"toString": 1}, an invalid date, or bytes handed to another thread
     return "";
   }
 }
 ```
 
+**A binary column**, such as an id in a `BINARY(16)`, comes out of `plainRows` as its bytes in hexadecimal, and
+empty beyond 64 bytes: leave a column of files out of the query. The route needs the same form, or a row has one id in
+the load and another after it, so best let the query give it as text, for example `LOWER(HEX(id))` in MySQL.
+
+**A DATE column must come as text**, in the load and in the route alike. PostgreSQL's driver `pg` gives a DATE as
+midnight in the time zone of your server, and written in UTC, by `plainRows` or as JSON, that is the day before wherever
+the server's clock is ahead of UTC: 1 March becomes 28 February, 23:00, in Berlin. Let the table's own query give the day
+as its text, and filter and sort by the column itself, with the table's name before it (`t.due`), as a bare `due` in
+`ORDER BY` means the text:
+
+```sql
+SELECT t.id, t.title, to_char(t.due, 'YYYY-MM-DD') AS due
+FROM tasks AS t
+WHERE t.owner_id = $1
+ORDER BY t.due, t.id
+LIMIT $2 OFFSET $3
+```
+
+`$1` is the signed-in user from the session, never from the request: where users may see different rows, this limit
+stands in the query for the counts too. Check `$2` and `$3` first, as the [route on your own server](own-server.md)
+does: with a `LIMIT` of null PostgreSQL gives every row. To filter by the day, compare the column, as in `t.due >= $4`,
+with the day as text, `2026-03-01`, not with a `Date`, which can be a day off too. An empty day or `infinity` comes as
+null, an empty cell.
+
+Do not change how the driver reads every DATE instead, with `pg.types.setTypeParser`, as is often advised: that holds
+for the whole server process, so a check elsewhere such as `user.validUntil < new Date()` then compares a text with a
+date, is never true, and lets an expired account in. The query was tried with `pg` 8 on servers in Berlin's, Tokyo's,
+Los Angeles' time and UTC; other drivers were not tried, so look at what yours gives for a day.
+
 Where users may see different rows, the page is one user's too: call
 `setHeaders({ "cache-control": "private, no-store" })` in the load, so that no cache keeps it for another.
 
-The page is the connection page above, with the map and query imported and one more option, `answer: data.answer`.
-The helper shows that answer from the start, in the server's HTML too, and sends nothing on mount; its first request,
-on a page, sort, filter or search change, sends `draw=2`, as DataTables does after `deferLoading`. An `answer` the
-helper cannot read, such as one with `error` set, is a failure like any other: the table starts in its failed state
-with "Try again", and `onerror` is called once, in the browser.
+The page is the connection page above, with the map and query imported and one more option,
+`answer: untrack(() => data.answer)` (`untrack` from `svelte` tells its compiler that the answer is read once). The
+helper shows that answer from the start, in the server's HTML too, and sends nothing on mount; its first
+request, on a page, sort, filter or search change, sends `draw=2`, as DataTables does after `deferLoading`. (In development a short page is followed by [the question for the row
+after it](#the-request-and-the-answer), which then has `draw=2`.) An `answer` the helper cannot read, such as one with
+`error` set, is a failure like any other: the table starts in its failed state with "Try again", and `onerror` is called once, in the browser.
 
 The helper reads `answer` once, as it is created: a load that runs again gives a new `data.answer`, which changes
 nothing in a table that is there already. If the user can change while the page stays, as with a sign-in form on it,
@@ -646,9 +739,10 @@ the query you created the helper with.
 ## Ranked search results
 
 A semantic search (pgvector, OpenSearch k-NN, a vector database) answers with rows in relevance order, best match
-first. From 1.6.0, datatables-backend's `fetch` takes that order as `ranked=`, a list of row keys, best first:
-it filters to the listed rows, and while the request has no order the rows come in the list's order; a column order
-from the client applies as always. From 2.1.0 the server can run the search itself: on PostgreSQL with pgvector,
+first. datatables-backend can do that; install `datatables-backend>=2.8.3,<3`, as earlier versions have known security
+faults ([its advisories](https://github.com/hniedner/datatables-backend/security/advisories)). From 1.6.0, its `fetch`
+takes that order as `ranked=`, a list of row keys, best first: it filters to the listed rows, and while the request
+has no order the rows come in the list's order; a column order from the client applies as always. From 2.1.0 the server can run the search itself: on PostgreSQL with pgvector,
 `fetch` takes `query_vector=`, the vector of the search text from your own model, and answers with at most `top_k`
 rows (100 by default), nearest first while the request has no order. From 2.2.0 a table that declares
 `full_text_search` also takes `query_text=`, the search text itself, and adds a ranking by words beside the vector.
@@ -934,7 +1028,7 @@ helper already asks for that page itself. The page:
 <script lang="ts">
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
+  import { navigating, page } from "$app/state";
   import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type { DataTableColumn } from "@coding_doc/sveltedt";
   import { createConnection } from "@coding_doc/sveltedt/connection";
@@ -971,9 +1065,20 @@ helper already asks for that page itself. The page:
     send,
     columns: map,
     query: parse(page.url.searchParams),
-    answer: data.answer,
+    answer: untrack(() => data.answer),
     onerror: (error) => console.error(error),
   });
+
+  // The address shown. A shallow navigation, as this page makes, leaves `page.url` at the address the page was loaded
+  // with
+  const address = $derived(page.shallow?.url ?? page.url);
+  // Not this page's to read or write: the address of a dialog your application opens over it by a shallow navigation, and
+  // any while the reader's own link to another page is loading, which a new address would cancel
+  const elsewhere = $derived(
+    [address, navigating.to?.url].some(
+      (url) => url && url.pathname !== page.url.pathname,
+    ),
+  );
 
   // The query of the address as this page last read or wrote it
   let known = untrack(() => format(parse(page.url.searchParams)));
@@ -981,7 +1086,8 @@ helper already asks for that page itself. The page:
   // The address to the helper: on Back and Forward, the query of the address reached. An address the page wrote itself
   // is known: it can arrive after the reader's next press, which it must not undo.
   $effect(() => {
-    const query = parse(page.url.searchParams);
+    if (elsewhere) return;
+    const query = parse(address.searchParams);
     const text = format(query);
     if (text === known) return;
     known = text;
@@ -990,21 +1096,20 @@ helper already asks for that page itself. The page:
 
   // The helper to the address, once the page asked for is there: compared as `format` writes them, so an address
   // written otherwise (`+` or `%20`, other keys) is not rewritten while it holds the same query; and compared with the
-  // address written last, which may still be on its way. A search replaces the history entry rather than add one per
-  // word, and so does a page that takes the place of one past the last, which Back would only leave again, and a return
-  // to the address still shown; `reset: false` keeps focus and scroll where they are.
+  // address written last. The navigation is shallow: it changes the address at once and loads nothing, as the helper
+  // loads the rows, and it keeps focus and scroll where they are. A search replaces the history entry rather than add
+  // one per word, and so does a page that takes the place of one past the last, which Back would only leave again.
   $effect(() => {
     const { query, table } = connection;
-    if (table.busy || table.status === "loading") return;
+    if (elsewhere || table.busy || table.status === "loading") return;
     untrack(() => {
-      const shown = parse(page.url.searchParams);
+      const shown = parse(address.searchParams);
       const next = format(query);
       if (next === known) return;
       known = next;
-      void goto(next === "" ? page.url.pathname : `?${next}`, {
-        reset: false,
+      void goto(next === "" ? address.pathname : `?${next}`, {
+        shallow: true,
         replace:
-          next === format(shown) ||
           query.search !== shown.search ||
           // Only the page differs, and the one shown is past the end
           (next === format({ ...shown, offset: query.offset }) &&
@@ -1027,26 +1132,29 @@ helper already asks for that page itself. The page:
 ```
 
 Two effects keep the two in step. The first writes the address's query to the helper, which on Back and Forward asks
-for that page; an address the page wrote itself it leaves alone, as that can arrive after the reader's next press,
-where a layout loads something for each address. The second writes the helper's query to the address with `goto`, also
-while an earlier address is on its way. It compares the two as `format` writes them, not as text: an address that
-writes a space as `%20`, or carries a key of its own, is not rewritten while it holds the same query; the page's next
-change of the query writes the address as `format` does, without those keys. The address also outlives a change of
-user, with the search in it: on sign-in and sign-out [load the page's bare
-address](own-server.md#when-the-user-changes-on-an-open-page). `reset: false` keeps focus on the control the reader
-pressed and the page where it was scrolled. `reset` and `replace` are SvelteKit 3's names; in SvelteKit 2 write
-`keepFocus: true, noScroll: true` and `replaceState`. It waits until the page asked for is there, since the helper can
-still change the query then: a page past the last one becomes the last one. A changed search replaces the history
-entry, so Back does not step through each word typed, and so does the last page in place of one past it; any other
-change adds one.
+for that page; an address the page wrote itself it leaves alone. The second writes the helper's query to the address
+with `goto`. It compares the two as `format` writes them, not as text: an address that writes a space as `%20`, or
+carries a key of its own, is not rewritten while it holds the same query; the page's next change of the query writes
+the address as `format` does, without those keys. The address also outlives a change of user, with the search in it:
+on sign-in and sign-out [load the page's bare address](own-server.md#when-the-user-changes-on-an-open-page). It waits
+until the page asked for is there, since the helper can still change the query then: a page past the last one becomes
+the last one. A changed search replaces the history entry, so Back does not step through each word typed, and so does
+the last page in place of one past it; any other change adds one.
 
-Limits, where a navigation takes a while, as with a layout that loads something for each address, or is cancelled:
+Changed in 1.5.0: the navigation is `shallow`, so the address changes at once and SvelteKit runs no `load` for it; the
+helper loads the rows. A press during Back, or a page turned right after a search, has no navigation of the table to
+wait for. While a link of yours to another page is loading, the page writes no address, as that would cancel the link;
+and it leaves alone the address of a dialog that your application opens over it by a shallow navigation of its own.
+What that means for the rest of your application:
 
-- A press made while Back is on its way can be lost, and so can Back while a page asked for by a press is loading. The
-  address and the table agree in the end.
-- A page turned while a search's address is still on its way takes that address's place in the history.
-- When a guard of yours (`beforeNavigate`) cancels the navigation, the table shows the page asked for and the address the
-  one before, until the next change.
+- `page.url` stays the address the page was loaded with. The address shown is `page.shallow?.url ?? page.url`, as in
+  the page above. A layout that loads or shows something for each address does not see the table's changes; read the
+  address the same way there.
+- `beforeNavigate` is still called. In a guard for unsaved work, `if (navigation.shallow) return;` lets the table's
+  changes pass. A guard that cancels them leaves the address at the page before, until the next change.
+- `shallow`, `replace` and `page.shallow` are SvelteKit 3's; the page is tested with 3.5.3. In SvelteKit 2, read
+  `page.url` and write with `goto` and `keepFocus: true, noScroll: true` and `replaceState`: there the navigation is a
+  full one, and where a layout loads something for each address, a press made during it can be lost.
 
 ## Keeping the column state on your server
 
@@ -1102,11 +1210,16 @@ export function read(stored: unknown): DataTableColumnState {
   };
 }
 
+// How long a save may take, in milliseconds, before the next one is sent. Yours to choose: well above your slowest
+// save. Giving up does not stop the server: a save it stores late can overwrite the newer one
+const WAIT = 30_000;
+
 // Posts each state it is given, one request at a time: a state given while one is on its way waits, and a later one
 // replaces it, so a held key or a quick series of changes sends the first and the last. `keepalive` lets the post on
 // its way finish when the user leaves the page; a state still waiting is lost. A failed post is logged; the page keeps
 // showing the state. `stop` drops the state that waits and saves none after it, for when the page's user changes: call it
-// before the sign-in or the sign-out is sent, or the state would be saved for the next.
+// before the sign-in or the sign-out is sent, or the state would be saved for the next. A post that has no answer after
+// `WAIT` counts as failed, or it would hold back every later one.
 export function saver(): {
   save: (state: DataTableColumnState) => void;
   stop: () => void;
@@ -1122,6 +1235,7 @@ export function saver(): {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(state),
         keepalive: true,
+        signal: AbortSignal.timeout(WAIT),
       });
       if (!answer.ok)
         console.error(`The column state was not saved: ${answer.status}.`);
@@ -1257,7 +1371,10 @@ Compared with DataTables' `stateSave`:
 - A state saved before you added or removed a column still applies: ids that name no column change nothing, and the
   columns it does not name follow the named ones, in their given order. Nothing expires; DataTables drops a state
   older than `stateDuration`.
-- A failed save is logged, and the page keeps showing the state until it is reloaded.
+- A failed save is logged and not sent again, and the page keeps showing the state until it is reloaded. One without an
+  answer after 30 seconds (`WAIT`) counts as failed, and a change that waits behind it is then sent. If the server still
+  stores the late one after the newer, the next visit shows the older state, so choose `WAIT` well above your slowest
+  save.
 - With the page open in two tabs, the last change saved wins.
 - If the user can change while the page stays, [load the page
   afresh](own-server.md#when-the-user-changes-on-an-open-page): the state of the one before would else be shown to the

@@ -6,8 +6,9 @@
   import {
     MAX_WIDTH,
     MIN_WIDTH,
-    pinWidth,
+    pinPx,
     resizeKeys,
+    scaleOf,
     type Resize,
   } from "../widths.js";
   import type {
@@ -111,10 +112,9 @@
     // Stryker disable next-line LogicalOperator: equivalent, the grip is rendered exactly while `grip` is given
     if (element && table)
       return pointerDrag(element, {
+        ...table,
         start: (x, y) => table.start(column.id, x, y),
-        move: (x, y) => table.move(x, y),
         drop: (x, y) => table.drop(column.id, x, y),
-        cancel: () => table.cancel(),
       });
   });
   // The header cell, and the separator while the columns are resizable: the cell is drawn at the column's width, or
@@ -128,21 +128,25 @@
     // Stryker disable next-line ConditionalExpression: see above
     drawn === null ? undefined : words.columnWidthValue(drawn),
   );
-  $effect(() => pinWidth(cellElement, drawn));
+  $effect(() => pinPx(cellElement, "width", drawn));
   $effect(() => {
     const element = separatorElement;
     const table = resizer;
     // Stryker disable next-line LogicalOperator: equivalent, the separator is rendered exactly while `resizer` is given
-    if (element && table)
+    if (element && table) {
+      // An element around the table may be scaled by the application (`zoom`, a transform)
+      let scale = 1;
       return pointerDrag(element, {
+        ...table,
         start: (x) => {
           const rtl = getComputedStyle(element).direction === "rtl";
-          return table.start(column.id, x, rtl);
+          scale = scaleOf(element.closest("table"));
+          return table.start(column.id, x / scale, rtl);
         },
-        move: (x) => table.move(x),
-        drop: (x) => table.drop(x),
-        cancel: () => table.cancel(),
+        move: (x) => table.move(x / scale),
+        drop: (x) => table.drop(x / scale),
       });
+    }
   });
   $effect(() => {
     const element = separatorElement;
@@ -189,9 +193,9 @@
       class="sdt-sort"
       type="button"
       aria-describedby={describedBy}
-      {onkeydown}
-      {onblur}
-      onclick={onpress}
+      onkeydown={(event) => onkeydown(event)}
+      onblur={() => onblur()}
+      onclick={(event) => onpress(event)}
     >
       {column.label}<span
         class="sdt-order"

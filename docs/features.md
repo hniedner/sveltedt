@@ -235,13 +235,33 @@ range })` once, with the opposite of what `isSelected` says, `rowId` as `getRowI
   moving to a row's button when `expanded` closes its detail row while focus is inside it, also where its row moves to
   another place in the same change. When `rows` changes while focus is on an element inside a row that stays, or
   inside its open detail row, focus stays on that element wherever the row moves. Limits: the icon is not mirrored
-  under `dir="rtl"`, as DataTables' is not; focus inside a row that goes, as when a press on its box takes it out of a
-  list of selected rows, or inside a detail row that goes with its row or with the details column, is not moved and
-  falls to the page body, as does focus on an element the application's snippet draws anew, and focus on a filter's
-  badge, or on "Clear column filters", that goes without a press on it, as when Back returns to an address without the
-  filter, and focus in a header cell or its open filter dialog as your application, not a press, gives the columns
-  another order. The focus moves hold in an application compiled with Svelte's `experimental.async` option too (proved
-  in the simulated DOM);
+  under `dir="rtl"`, as DataTables' is not; focus on an element the application's snippet draws anew in a row that stays
+  can fall to the page body. Since 1.5.0 focus stays in the table in more cases (proved in Chromium, Firefox and
+  WebKit). Where a change of the rows, the selection or the open details takes a control in a row away while it has focus, its row
+  takes focus, and where the row goes too, the row now in its place, else the last row, else the table: as when a press on its box takes it out of a list of selected rows, your own "Delete" removes it, or a new answer
+  comes without it. The row and no control in it, so typing or a held Enter does nothing to the next record; it shows
+  the focus ring after a key, a screen reader can read it, and the next Tab goes to its first control. A filter's badge,
+  or "Clear column filters", that goes without a press on it, as when Back returns to an address without the filter,
+  hands focus to the table, and so does a control in a header cell whose column goes, or which moves because your
+  application, not a press, gives the columns another order; an open filter dialog in such a cell closes. None of this
+  scrolls the page or the region, except to a control in a row that moves or whose columns do, and except that a region
+  that scrolls the rows (`stickyHeader="region"`) keeps what holds focus in view as the rows of another query come.
+  Since 1.5.0 this holds in a table your script mounts into another document, such as an iframe's, too, and focus that
+  the user took to the page around the frame stays there. Nothing in the table takes focus from where the user goes as
+  an edit in a row ends (proved in Chromium, Firefox and WebKit for edits that end by Enter, by Escape, on `change`,
+  `blur` or `focusout`, or at a press outside them, left by Tab, by a press on a field, a button or text, while the
+  row stays, goes or moves). Limits: a control that goes while its row stays as it is, as an inline "Save" or one
+  hidden by the `hidden` attribute, leaves focus on the page body, so give the row's next control focus yourself; a
+  button of yours that you disable while its request runs loses focus at once, in every browser, and nothing takes it
+  as its row goes: give it `aria-disabled` instead, and the row in its place does; as a row moves while someone types
+  in it, fields and text areas keep their caret, but that of an element with `contenteditable` jumps to the start of
+  its text, in every browser, so sort such a list when the edit has ended; Chromium sends `change` for an edited field
+  in a row that moves, so an edit that ends on `change` ends there; focus on a filter's badge falls to the page body
+  where a new column order moves the badge; and where more than 250 other rows come at once, which are drawn in parts,
+  the row that takes focus is one of the first part. The focus moves hold in an application compiled with Svelte's
+  `experimental.async` option too (proved in the simulated DOM), but for the select-page box, a control in the
+  footer, and a field that goes in the same change as its row moves, leaves or is replaced, as at the end of an edit:
+  there focus falls to the page body;
 - the `panels` snippet, for the application's own panels (an advanced search, batch actions) that a button in its
   `actions` snippet opens: rendered after the toolbar's controls and before the status line, in every state, the
   invalid-input alert's included, with its elements kept when the state changes (proved by component tests). A block
@@ -278,18 +298,19 @@ range })` once, with the opposite of what `isSelected` says, `rowId` as `getRowI
   rows whose filtered total is above 0 and at or below the offset asked for (a page pressed while a search loads, rows
   removed meanwhile, an old address) is not shown: one more request asks for the last page. With `answer`, the answer
   body a server loaded for the starting query, it shows that page from the start, in the server's HTML too, sends
-  nothing on mount and counts on from `draw=2`; an `answer` it cannot read starts the failed state and reaches
-  `onerror` once, in the browser. `createConnectionRequest` builds the request it sends for a query, as `draw=1`, for
-  that server load, and throws when the query names a column id no map entry serves. Its tests use answers written by
-  hand and the recorded answers of datatables-backend (CONN-38); the consumer project's first-page page loads its
-  first page on the server. The test site's connection page (`/connection.html`) loads its orders through it from the
-  site's own route `/api/orders`, pages them with `Pagination`, sorts them by the Order column and changes the page
-  size, proved in Chromium, Firefox and WebKit ([Connect a server](guides/connect-a-server.md)). The test site's
-  ranked page (`/ranked.html`) answers its search from datatables-backend 1.6.0's recorded answers to a ranked list of
-  row keys: best match first while unsorted, by name after a press on Name, best first again after the next press or a
-  new search text, by pointer and by keyboard; its "Match" select switches between search by meaning and by words,
-  kept through "Cancel" and returned by "Reset table", and is absent where the server has no search by meaning; proved
-  in Chromium, Firefox and WebKit ([Ranked search results](guides/connect-a-server.md#ranked-search-results));
+  nothing on mount (in development, only the question for the row after a short page), and counts on from
+  `draw=2`; an `answer` it cannot read starts the failed state and reaches `onerror` once, in the browser. `createConnectionRequest` builds the request it
+  sends for a query, as `draw=1`, for that server load, and throws when the query names a column id no map entry
+  serves. Its tests use answers written by hand and the recorded answers of datatables-backend (CONN-38); the consumer
+  project's first-page page loads its first page on the server. The test site's connection page (`/connection.html`)
+  loads its orders through it from the site's own route `/api/orders`, pages them with `Pagination`, sorts them by the
+  Order column and changes the page size, proved in Chromium, Firefox and WebKit ([Connect a
+  server](guides/connect-a-server.md)). The test site's ranked page (`/ranked.html`) answers its search from
+  datatables-backend 1.6.0's recorded answers to a ranked list of row keys: best match first while unsorted, by name
+  after a press on Name, best first again after the next press or a new search text, by pointer and by keyboard; its
+  "Match" select switches between search by meaning and by words, kept through "Cancel" and returned by "Reset table",
+  and is absent where the server has no search by meaning; proved in Chromium, Firefox and WebKit ([Ranked search
+  results](guides/connect-a-server.md#ranked-search-results));
 - the local data source, for rows the application holds: `createLocalSource`, exported as
   `@coding_doc/sveltedt/local`, gives `DataTable` and `Pagination` the connection helper's props and answers each
   sort, filter, search and page change at once, in the browser and for the server-rendered first page; its query
@@ -328,12 +349,12 @@ column })` to a body cell's `td`, after the column's `class`, called again when 
 - a row pointed at, shared with a second view of the same records (a map, a chart, a graph): `onpointrow(rowId)` is
   called once for each change of the row under a mouse or a pen or the row that holds visible keyboard focus,
   whichever moved last, and with `null` for none, also when rows move under a pointer that rests and moved last or the
-  row is no longer drawn; `pointedRow` draws the row with that id with the hover surface, whatever `hover` says and
-  the device can do, and scrolls to nothing (proved in Chromium, Firefox and WebKit). [Link the table with a second
-  view](guides/linked-views.md) shares the selection and what is shown as well. Limits: a touch is no pointer (only
-  the focus a tap gives a text field in a cell counts); content of a cell that stops the propagation of pointer or
-  focus events hides them; when a focused control is removed from a row that stays, Firefox and WebKit report it only
-  at the next pointer or focus event;
+  row is no longer drawn (where it held focus, the row that takes focus is reported); `pointedRow` draws the row with
+  that id with the hover surface, whatever `hover` says and the device can do, and scrolls to nothing (proved in
+  Chromium, Firefox and WebKit). [Link the table with a second view](guides/linked-views.md) shares the selection and
+  what is shown as well. Limits: a touch is no pointer (only the focus a tap gives a text field in a cell counts);
+  content of a cell that stops the propagation of pointer or focus events hides them; when a focused control is
+  removed from a row that stays, Firefox and WebKit report it only at the next pointer or focus event;
 - cell borders, off by default: `cellBorders` draws a border between the columns in the divider's token, so that with
   the row dividers and the header's rule each side two cells share has one (proved in Chromium, Firefox and WebKit);
   a value that is not a boolean gets the alert;
@@ -342,10 +363,18 @@ column })` to a body cell's `td`, after the column's `class`, called again when 
   `stickyTop` plus its height is at most 30 % of the viewport's height, so on a small or zoomed screen it scrolls with
   the table; the region then scrolls nothing itself, so a wide table scrolls the page sideways, toolbar and status
   line included (proved in Chromium, Firefox and WebKit). With `dir="rtl"` on an element around the table instead of
-  the `html` element, columns beyond the window's start cannot be scrolled to. The application keeps every ancestor's
-  `overflow` at `visible` or `clip` and gives a wide table a container that can grow, as it overflows and paints over
-  what lies beside it; the table becomes a stacking context. A `stickyTop` that is not a finite number of 0 or more,
-  or a `stickyHeader` that is not a boolean, gets the alert;
+  the `html` element, the last columns of a table wider than the page cannot be scrolled to: set `dir="rtl"` on
+  `html`, or use `stickyHeader="region"`, whose region scrolls to each column there too. The application keeps every
+  ancestor's `overflow` at `visible` or `clip` and gives a wide table a container that can grow, as it overflows and
+  paints over what lies beside it; the table becomes a stacking context. A `stickyTop` that is not a finite number of
+  0 or more, or a `stickyHeader` that is neither a boolean nor `"region"`, gets the
+  alert;
+- a table that scrolls in a pane (since 1.5.0): with `stickyHeader="region"` the rows scroll in both directions inside
+  the table's region, under the header row, which sticks to the region's top while it takes at most half of its height;
+  the search field and the buttons above stay in place. Your stylesheet gives the table's root its height, a largest
+  one or a fixed one ([a table in a pane](styling.md#a-table-in-a-pane)). Once the rows of a new page, page size, sort,
+  filter or search are drawn, the region goes back to its top, unless focus is in a row; a page turn is seen only where
+  the table is given `pageInfo`. `stickyTop` is ignored there (proved in Chromium, Firefox and WebKit);
 - sticky columns: a column with `sticky: true` stays at the inline start while the page (with `stickyHeader`) or the
   region (without it) scrolls sideways, at the sum of the drawn widths of the sticky columns before it, which the
   table follows after a resize, a hidden column, a new order or a wider content, also right-to-left; the box and
@@ -360,7 +389,10 @@ column })` to a body cell's `td`, after the column's `class`, called again when 
   nearest ancestor whose `overflow` keeps the header from sticking (proved in Chromium, Firefox and WebKit);
 - focus clear of the sticky parts: a control inside the component that receives keyboard focus under the application's
   bar, the stuck header or a sticky column is scrolled just far enough to uncover it, also in a smooth-scrolling page
-  (proved in Chromium, Firefox and WebKit).
+  (proved in Chromium, Firefox and WebKit). Limits: with `stickyHeader={true}` inside an element under
+  `transform: scale` a control can stay hidden, outside the window or under the header; `zoom` or the region has none of
+  that. With `stickyHeader="region"` inside an element your CSS enlarges by `zoom`, Safari's engine scrolls once more by
+  itself, and Shift+Tab can leave a part of the control under the header.
 
 What it does not do yet: [What SvelteDT does not do yet](not-yet.md).
 

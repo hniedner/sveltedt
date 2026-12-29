@@ -12,6 +12,7 @@ import { plant, serverBody } from "../../../test/server-html.ts";
 import { wanted } from "../../../test/wanted.svelte.ts";
 import type { LocalSource } from "./index.ts";
 import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
+import { NULLS, UNCLEAR } from "../../../test/unclear-queries.ts";
 
 // The tests of the local source's query, read and written (LOCAL-52 to LOCAL-56), and the two
 // example rows of LOCAL-35 and LOCAL-37 that name it. Each row first asserts what only the source's own `query` gives
@@ -177,8 +178,14 @@ describe("LOCAL-53", () => {
       { search: "r1", offset: 0, limit: 5 },
     ],
     [
-      "sort, filters, search and offset each null",
-      { sort: null, filters: null, search: null, offset: null, limit: 10 },
+      "sort, filters, search and offset each undefined",
+      {
+        sort: undefined,
+        filters: undefined,
+        search: undefined,
+        offset: undefined,
+        limit: 10,
+      },
       range(0, 9),
       "Showing 1 to 10 of 25 rows",
       { limit: 10 },
@@ -214,21 +221,25 @@ describe("LOCAL-53", () => {
       expect(onerror).toHaveBeenCalledTimes(1);
     },
   );
-  // As the connection helper takes a written query's (CONN-53); the query function refuses them (LOCAL-04)
-  it("creates from a query whose sort, filters, search and offset are each null, each taking its default", () => {
-    const { probe, onerror } = mount({
-      query: broken({
-        sort: null,
-        filters: null,
-        search: null,
-        offset: null,
-        limit: 10,
-      }),
-    });
-    expect(probe.source().query).toEqual(full({ limit: 10 }));
-    expect(ids()).toEqual(range(0, 9));
-    expect(probe.source().table.status).toBe("ready");
-    expect(onerror).not.toHaveBeenCalled();
+  it.each(NULLS)(
+    "reads %s as none, at creation and written",
+    async (_row, given) => {
+      const { probe, onerror } = mount({ query: broken(given) });
+      expect(probe.source().query).toEqual(full({ limit: 10 }));
+      expect(ids()).toEqual(range(0, 9));
+      await write(probe, { search: "r1", limit: 10 });
+      await write(probe, given);
+      expect(probe.source().query).toEqual(full({ limit: 10 }));
+      expect(ids()).toEqual(range(0, 9));
+      expect(onerror).not.toHaveBeenCalled();
+    },
+  );
+  it.each(UNCLEAR)("fails at creation with %s", (_row, created, field) => {
+    const { probe, onerror } = mount({ query: broken(created) });
+    expect(onerror).toHaveBeenCalledTimes(1);
+    expect(message(onerror.mock.calls[0]?.[0])).toContain(field);
+    expect(probe.source().table.status).toBe("failed");
+    expect(probe.source().pager).toBeUndefined();
   });
   it("answers a query written in the probe's script at once, with no onerror", () => {
     const { probe, onerror } = mount({
@@ -315,6 +326,11 @@ describe("LOCAL-54", () => {
       /nope/,
     ],
     ["a sort no order covers", { sort: [objAsc], limit: 10 }, /"obj"/],
+    ...UNCLEAR.map(([row, query, field]): [string, unknown, RegExp] => [
+      row,
+      query,
+      new RegExp(field),
+    ]),
   ];
   it.each(rows)(
     "calls onerror once for %s and changes nothing",

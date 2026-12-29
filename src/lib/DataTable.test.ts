@@ -264,6 +264,14 @@ describe("RND-02", () => {
       ["r2", "Open Gamma in name"],
     ]);
   });
+
+  it("renders the cell snippet of a column of row headers", () => {
+    const rows = [{ id: "r1", name: "Beta" }];
+    render(CellSnippetTable, { rows, rowHeader: true });
+    const name = "Open Beta in name";
+    const shown = screen.getByRole("rowheader", { name });
+    expect(within(shown).getByRole("link", { name }).isConnected).toBe(true);
+  });
 });
 
 const twentyFive: Item[] = Array.from({ length: 25 }, (_, index) => {

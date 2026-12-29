@@ -1,5 +1,206 @@
 # @coding_doc/sveltedt
 
+## 1.5.0-next.0
+
+The table can scroll in a pane of its own, keyboard focus stays in the table where it used to fall to the page, and your
+server's mistakes are easier to find. No prop goes away. Four things behave differently: read them before you update.
+
+**This is a candidate.** `npm i @coding_doc/sveltedt@next` installs it; without `@next` you stay on 1.4.2. It stands at
+least 48 hours before 1.5.0. Something broken or worse than in 1.4.2? Say so in
+[an issue](https://github.com/hniedner/sveltedt/issues); a security fault goes to
+[a private report](https://github.com/hniedner/sveltedt/security/advisories/new) instead.
+
+**Did you copy `readQuery`, `tooMuch`, `firstAnswer`, `saver` or `plainRows` from our guides?** Updating the package does not change
+your copy, and each has a repair: see [Examples to take over](#examples-to-take-over).
+
+**Does a Node server of yours answer the table with `createLocalQuery`, over texts or JSON that strangers can write?** Someone
+can store texts that hold it for minutes, in every version. Two short functions prevent it: see
+[Known limits](#known-limits).
+
+**Does your server send DATE columns to the table, through our guide's `plainRows` or straight as JSON? Then check the
+days it shows.** They can be the day before, without a word: PostgreSQL's driver `pg` gives a DATE as midnight in the
+time zone of your server, and both write it in UTC. Where the server's clock is ahead of UTC, as in Europe or Asia, 1
+March becomes 28 February, 23:00. A server in UTC shows the right day. Updating the package does not change this. Let
+the table's own query give the day as its text, and filter and sort by the column itself (`t.due`), not by the text:
+
+```sql
+SELECT t.id, t.title, to_char(t.due, 'YYYY-MM-DD') AS due
+FROM tasks AS t
+WHERE t.owner_id = $1
+ORDER BY t.due, t.id
+LIMIT $2 OFFSET $3
+```
+
+`$1` is the signed-in user from the session, never from the request: where users may see different rows, this limit
+stands in the query for the counts too. Check `$2` and `$3` first: with a `LIMIT` of null PostgreSQL gives every row. To
+filter by the day, compare the column, as in `t.due >= $4`, with the day as text, `2026-03-01`, not with a `Date`, which
+can be a day off too. An empty day or `infinity` comes as null, an empty cell.
+
+Do not change how the driver reads every DATE instead, with `pg.types.setTypeParser`: that holds for the whole server
+process, and a check elsewhere such as `user.validUntil < new Date()` then lets an expired account in.
+
+We tried the query with `pg` in four time zones, over both changes of the clock; other drivers were not tried. The guide
+says it now too:
+[the first page from the server](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md#the-first-page-from-the-server).
+
+### What changes for you
+
+#### 1. Filters that cannot be read are refused everywhere
+
+- **Before:** `createLocalSource`, `createConnection` and `createConnectionRequest` took `filters: null` as "none", and
+  all helpers took a `Map`, a promise you forgot to await, `URLSearchParams` or an instance of a class as "no filter".
+  The table then showed more rows than it should, without a word.
+- **Now:** all four helpers refuse them, as `createLocalQuery` already refused `null`. A table given such `filters`
+  shows its alert.
+- **Who notices:** plain JavaScript, or code behind a cast. TypeScript refused all of these already.
+- **What to do:** leave the field out, or write `filters: value ?? {}`. The table's own `filters` prop still takes
+  `null` as "none", and so do the helpers for `sort`, `search` and `offset`, as before.
+
+#### 2. Some searches in the local data source find other rows
+
+- **The capitals ẞ and ϴ and those of Adlam, Osage, Deseret and the like** count as their small letters: "straße" finds
+  "STRAẞE", in the search, a text filter and a selection. Before, each spelling found only itself.
+- **`!` with one symbol**, such as `!%` or `!#`, leaves out the rows that hold it. Before, some symbols did (`!$`, `!+`)
+  and others did nothing. `!` with one letter or digit is still ignored, as in DataTables.
+- **A column's text filter of marks alone**, such as `"`, keeps the rows that hold them. Before, every row stayed while
+  the badge said that the filter applied.
+- **Who notices:** users who type these, and stored searches that hold them. **What to do:** nothing.
+
+#### 3. Keyboard focus stays in the table
+
+- **Before:** when the row with the focused control went away, or a filter's badge or a column did, focus fell to the
+  page and the next Tab began at its top.
+- **Now:** the row that takes the old one's place has focus, else the last row, else the table. It is the row itself and
+  no control in it, so a held key does nothing to the next record; the next Tab goes to its first control. Where a badge
+  or a column's control goes, or your application gives the columns another order, the table takes focus.
+- **Who notices:** a row can have focus now. It shows the focus ring in `--sdt-focus`, a style of yours for `tr:focus`
+  applies to it, and `onpointrow` reports that row where it reported null.
+- **What to do:** nothing, unless your own code moved focus after a delete: it still can.
+
+#### 4. In development, one more request after a short page
+
+- **Now:** when a page has fewer rows than asked for although the count says that more follow, the connection helper
+  asks for the one row after it. If the page does not show that row, the console names the numbers, once for each table:
+  your server probably caps the page length by itself. It is a hint, as a sort with equal values can cause it too; end
+  each sort with a unique column. The console also names a `recordsFiltered` below the number of the last row that came.
+  And it names an answer with more rows than asked for, which is drawn whole, as before.
+- **Who notices:** your `send` gets a request with a `query` of `limit` 1, and a unit test that counts requests can see
+  one more, as a test runs as development. In production there is no such request.
+- **What to do:** let `send` only send.
+
+#### Smaller changes
+
+- **Long texts with numbers** are ordered by the number's value too where it stands across the 1,000th character:
+  `createLocalSource` and `createLocalQuery` put "item 2" before "item 10" there as well.
+- **A column object without `cell` that is given one later**, as for an inline edit, draws that column's `<td>` elements
+  anew. Does your page keep such an element? Write `cell: undefined` from the start.
+- **`onfilters(null)`** of `createConnection` or `createLocalSource` clears the filters as before, and the console says so
+  in development: `null` there is often a slip.
+- **A value with more than 100 lists in one another has no text any more**, in the cell, the search, a filter, the sort and
+  the guide's `plainRows`. From some thousand on that was so before. Do lists of your own go deeper? Write them as JSON:
+  `value: ({ row }) => JSON.stringify(row.data)`. For what strangers store, let your database query give it as text:
+  `JSON.stringify` throws in Node 20 to 24 for a list some thousand deep.
+- **`source.query` of a local source**, read in the same handler as a new list, already has the offset that list allows;
+  before, it had it after the update.
+
+### New
+
+- **A table in a pane:** with `stickyHeader="region"` the rows scroll inside the table's region, under a header row that
+  sticks to its top, while the search field and the buttons above stay in place. Give the table's root a height in your
+  stylesheet: [A table in a pane](https://github.com/hniedner/sveltedt/blob/main/docs/styling.md#a-table-in-a-pane). A
+  new page, page size, sort, filter or search goes back to the top, unless focus is in a row: that row then comes into view. The page still
+  scrolls by default.
+
+### Quicker
+
+- **A large page takes less memory and time:** 1,000 rows of 15 text columns hold 57 MB in Chromium where they held 81. The
+  first table, a sort and the first letter typed in the search take about 12 % less time, a new page 7 to 12 %. The
+  elements, their classes and their texts are the same. The styling guide says why a long, wide table is quicker in a
+  pane.
+
+### Repaired
+
+- **A table your script mounts into an iframe or a popup** goes by that window: whether header and columns stick, the
+  scroll while a column is dragged, and keyboard focus, which it leaves to the page around it where the user goes there.
+- **Sticky cells** keep their place when your page changes `rowHeader` in place in `$state` columns.
+- **Inside an element your CSS scales**, by `zoom` or `transform: scale`, a dragged column's width follows the pointer,
+  sticky columns stand side by side, and the line of a dragged column stands at the column's edge.
+- **A wide table with a sticky header inside `dir="rtl"`**, in a page that reads from left to right, can now reach its
+  last columns: use `stickyHeader="region"`. `dir="rtl"` on `html` helps as before.
+- **In a table of `createLocalSource`**, focus stays on a control in a row that moves as your rows change, as it did in
+  other tables, and rows of a new list have their sticky columns in place at once.
+- **Size:** the table and the pager are 0.7 kB larger, 24.5 kB gzipped; the connection helper 0.3 kB, the local data
+  source 0.7 kB. The limits we hold ourselves to are 39 kB for table, pager and Svelte's runtime, and 45.5 kB with
+  `./local`: 0.75 and 0.5 kB more than in 1.4.2.
+
+### Known limits
+
+- **A server that caps the page length by itself:** the pager reads "1 to 25" over fewer rows, and "Next" begins at
+  row 26. In production nothing says so. Offer no page size above your server's cap. (1.4.1's notes announced an error
+  for this; it is the line in the development console instead, as a short page can be right.)
+- **A ticked value finds its other spellings too:** the local data source ignores case and accents in a column's ticked
+  values, as in its search, so "us" finds "US" and "ús" as well. A server decides for itself and can answer differently:
+  datatables-backend, for one, does not ignore case by itself. Where two values differ only by case or accents, the
+  local filter cannot tell them apart.
+- **A sort or a search of texts that a stranger stored to make it slow** can hold a Node server that answers with
+  `createLocalQuery`, for longer than the guide said and whatever limits the request has: a sort of 10,000 texts of 250
+  characters took more than 2 minutes, a search of 16 words 10 to 20 s, in Node 20 to 24 up to 40 s over letters with
+  many marks. One long word that almost matches takes
+  long too: over 1,000 texts of 10,000 letters 0.34 s with 255 letters, 1.2 s with 1,000, and 5 s in Korean. The
+  length limit of the guide's `readQuery`, 255, stops the longer ones. Let both read only the beginning of such a column:
+  with `const text = (value: unknown) => (typeof value === "string" ? value : "")`,
+  `sortValue: ({ row }) => text(row.note).slice(0, 20).replace(/\p{M}/gu, "")` takes about half a second at worst.
+  Marks of their
+  own, as the vowel signs of Hindi and Thai are, then do not count in the order.
+  `filterValue: ({ row }) => text(row.note).slice(0, 50)` 2 to 4 s, in Node 20 to 24 up to 8 s:
+  [what a request may cost](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md#what-a-request-may-cost).
+- **Large JSON columns that strangers can write**, held as lists by the rows of a Node server that answers with
+  `createLocalQuery`: one search or sort can hold the server for seconds, and with it every visitor. Let your database
+  query give such a column as text, in PostgreSQL `data::text`, and read its beginning alone with the two functions
+  above.
+- **A long text without a space**, such as a web address, does not break by itself and makes its column as wide as
+  itself. Give the column a class:
+  [what a cell does with any value](https://github.com/hniedner/sveltedt/blob/main/docs/guides/cells-and-filters.md#what-a-cell-does-with-any-value).
+- **A button you disable while its request runs** loses focus at once, in every browser. Keep it enabled, or give it
+  `aria-disabled`. A control that goes while its row stays, as an inline "Save", or that you hide with `hidden`, leaves
+  focus on the page too: focus the row's next control yourself.
+- **Editing in a row that moves:** the caret of an element with `contenteditable` jumps to the start of its text, in every
+  browser, so the next letters land there; fields and text areas keep theirs. And Chromium sends `change` for an edited
+  field as its row moves, so an edit that you end on `change` ends there. Sort such a list when the edit has ended, not
+  while someone types. Both are as in 1.4.2.
+- **Inside `transform: scale`, with `stickyHeader={true}`**, a control that Tab or Shift+Tab reaches can be hidden, outside the
+  window or under the header, in every browser; the header and a sticky column stand off their edges as in any HTML table
+  there. Use `zoom` or `stickyHeader="region"`: with neither did we find a hidden control in that walk. As in 1.4.2.
+- **WebKit, `stickyHeader="region"` inside an element enlarged by `zoom`:** Shift+Tab can leave a part of a control under the
+  header.
+- **An application compiled with Svelte's `experimental.async`:** a field that goes in the same change as its row moves or
+  leaves, as at the end of an edit, leaves focus on the page.
+- **Very long texts are slow to draw**, as in any table: Chromium takes seconds for tens of thousands of characters of a
+  script without spaces. Show such texts shortened.
+
+### Examples to take over
+
+If you copied one of these, take its new version; the package alone does not change your copy:
+
+- **`plainRows`**: a whole number beyond JavaScript's own (a bigint, as a driver gives a large id) becomes its text;
+  before, one such id could take the page from every reader. The bytes of a
+  binary column come out in hexadecimal, as two ids could look the same as text; more than 64 bytes, a stored file, come
+  out empty. And lists more than 100 deep come out empty, as in the table. For days, see the top of these notes.
+- **`readQuery` and `tooMuch`**, which limit what a client may ask of your server. **Copy them again.** They refused
+  normal use, such as five full names in quotes. Words are counted as the search reads them, and a request may have
+  32,000 bytes, where it had 4,000. Three limits are new or stricter, so that no request takes longer than before: 16
+  words in the search and all text filters together, 255 characters for a selected value, and filters on 8 columns at
+  once. `readQuery` has its numbers in one place, `MOST`, and a refusal names the one it went over:
+  [What a request may cost](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md#what-a-request-may-cost).
+- **`firstAnswer` and `saver`** have a time limit, `WAIT`. Without one, a backend that never answers holds the first page,
+  so the visitor sees no page at all, and a save of the column state that is never answered holds back every later one.
+  Copied them, also from an earlier version? Add `signal: AbortSignal.timeout(WAIT)` to the options of their `fetch`,
+  5 seconds in the first and 30 in the second, or take the new files:
+  [connect a server](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md).
+- **The page that keeps the query in the address** no longer loses a press made during Back, or a history entry of a
+  page turned right after a search. It writes the address with a shallow navigation, so `page.url` stays the address the
+  page was loaded with; the guide says what that means for a layout and for a `beforeNavigate` guard.
+
 ## 1.4.2
 
 > **This release repairs a security fault** (denial of service, high):

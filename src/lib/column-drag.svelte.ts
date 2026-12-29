@@ -1,5 +1,7 @@
 import { columnOfCell } from "./cells.js";
 import { scrollStep, type Band } from "./drag.js";
+import { innerBox, viewport } from "./sticky.js";
+import { nextFrame } from "./widths.js";
 
 // What a header grip's drag reads of its table: the table and its region (a grip shows only with both), whether the
 // document scrolls the table (`flow`, STK-09), the sticky columns' ids, the columns' ids in their order, and the move
@@ -35,7 +37,8 @@ export class ColumnDrag {
   // Equivalent as true: grip.start sets `armed` before anything reads it
   // Stryker disable next-line BooleanLiteral: see above
   #armed = false;
-  #scrollFrame = 0;
+  // Cancels the frame the loop waits for, null while it waits for none
+  #cancelFrame: (() => void) | null = null;
   #entered: number | null = null;
   #previous = 0;
   #carry = 0;
@@ -46,7 +49,7 @@ export class ColumnDrag {
     // Equivalent: the loop runs only during a drag, and a table that goes takes the dragged grip with it, whose
     // pointerDrag cleanup cancels the drag, which stops the loop; this cleanup stays as the loop's own guard
     // Stryker disable next-line ArrowFunction: see above
-    $effect(() => () => cancelAnimationFrame(this.#scrollFrame));
+    $effect(() => () => this.#cancelFrame?.());
   }
 
   // What the header cells' grips report: a press, a move and a release at a point, and a drag ended with no drop
@@ -129,7 +132,7 @@ export class ColumnDrag {
           el.matches(".sdt-th, .sdt-row > .sdt-cell, tfoot > tr > td") &&
           el.closest("table") === table,
       );
-    const id = cell instanceof HTMLTableCellElement ? columnOfCell(cell) : null;
+    const id = cell ? columnOfCell(cell as HTMLTableCellElement) : null;
     // A drop on a sticky column is held by STK-07's drag rows in the browser (sticky-columns.spec.ts), which Stryker
     // does not run; `id !== null` made true is equivalent, as `pinned` holds only ids
     // Stryker disable next-line ConditionalExpression,EqualityOperator: see above
@@ -137,8 +140,8 @@ export class ColumnDrag {
   }
 
   #stopScroll(): void {
-    cancelAnimationFrame(this.#scrollFrame);
-    this.#scrollFrame = 0;
+    this.#cancelFrame?.();
+    this.#cancelFrame = null;
     this.#entered = null;
     this.#carry = 0;
   }
@@ -149,41 +152,26 @@ export class ColumnDrag {
     const table = this.#host.table() as HTMLTableElement;
     const box = table.getBoundingClientRect();
     const scroller = this.#host.region() as HTMLDivElement;
-    const view = this.#host.flow()
-      ? {
-          left: 0,
-          right: document.documentElement.clientWidth,
-          top: 0,
-          bottom: innerHeight,
-        }
-      : (() => {
-          // Cut to the viewport, so a region wider than it has its zones where the pointer can reach them
-          const outer = scroller.getBoundingClientRect();
-          const left = outer.left + scroller.clientLeft;
-          return {
-            left: Math.max(left, 0),
-            right: Math.min(
-              left + scroller.clientWidth,
-              document.documentElement.clientWidth,
-            ),
-            top: Math.max(outer.top, 0),
-            bottom: Math.min(outer.bottom, innerHeight),
-          };
-        })();
-    let left = Math.max(view.left, box.left);
-    let right = Math.min(view.right, box.right);
+    const { flow } = this.#host;
+    // Cut to the viewport, so a region wider than it has its zones where the pointer can reach them
+    const views = [
+      viewport(0, scroller),
+      box,
+      ...(flow() ? [] : [innerBox(scroller)]),
+    ];
+    const band = {
+      left: Math.max(...views.map((view) => view.left)),
+      right: Math.min(...views.map((view) => view.right)),
+      top: Math.max(...views.map((view) => view.top)),
+      bottom: Math.min(...views.map((view) => view.bottom)),
+    };
     const rtl = getComputedStyle(table).direction === "rtl";
     for (const cell of table.querySelectorAll(":scope > thead .sdt-sticky")) {
       const edge = cell.getBoundingClientRect();
-      if (rtl) right = Math.min(right, edge.left);
-      else left = Math.max(left, edge.right);
+      if (rtl) band.right = Math.min(band.right, edge.left);
+      else band.left = Math.max(band.left, edge.right);
     }
-    return {
-      left,
-      right,
-      top: Math.max(view.top, box.top),
-      bottom: Math.min(view.bottom, box.bottom),
-    };
+    return band;
   }
 
   // The pointer is in a zone or past its outer line: a step at full ramp would move
@@ -191,9 +179,15 @@ export class ColumnDrag {
     return scrollStep(this.#last.x, this.#last.y, at, 400, 50) !== 0;
   }
 
+  // The window the table is in: a page can mount it into a frame's
+  get #window(): Window {
+    const table = this.#host.table() as HTMLTableElement;
+    return table.ownerDocument.defaultView as Window;
+  }
+
   #position(): number {
     return this.#host.flow()
-      ? scrollX
+      ? this.#window.scrollX
       : (this.#host.region() as HTMLDivElement).scrollLeft;
   }
 
@@ -201,8 +195,12 @@ export class ColumnDrag {
   #armScroll(): void {
     const zoned = this.#inZone();
     this.#armed ||= !zoned;
-    if (this.#armed && zoned && this.#scrollFrame === 0)
-      this.#scrollFrame = requestAnimationFrame(this.#autoScroll);
+    if (this.#armed && zoned && this.#cancelFrame === null) this.#nextStep();
+  }
+
+  #nextStep(): void {
+    const table = this.#host.table() as HTMLTableElement;
+    this.#cancelFrame = nextFrame(table, this.#autoScroll);
   }
 
   // The next frame is asked for first, so a move the frame itself causes (follow) finds the loop running
@@ -210,7 +208,7 @@ export class ColumnDrag {
     if (this.current === null) return this.#stopScroll();
     const at = this.#band();
     if (!this.#inZone(at)) return this.#stopScroll();
-    this.#scrollFrame = requestAnimationFrame(this.#autoScroll);
+    this.#nextStep();
     if (this.#entered === null) this.#entered = this.#previous = now;
     this.#carry += scrollStep(
       this.#last.x,
@@ -233,19 +231,16 @@ export class ColumnDrag {
     const step = { left: by, behavior: "instant" } as const;
     const flow = this.#host.flow();
     if (!flow) (this.#host.region() as HTMLDivElement).scrollBy(step);
-    else if (this.#beyond(by)) scrollBy(step);
+    else if (this.#beyond(by)) this.#window.scrollBy(step);
     if (this.#position() === before) this.#stopScroll();
     else if (flow) this.follow();
   }
 
   #beyond(by: number): boolean {
-    const box = (
-      this.#host.table() as HTMLTableElement
-    ).getBoundingClientRect();
+    const table = this.#host.table() as HTMLTableElement;
+    const box = table.getBoundingClientRect();
     // `>=` is equivalent: scrollOn is only called with `whole !== 0`, so `by` is never 0
     // Stryker disable next-line EqualityOperator: see above
-    return by > 0
-      ? box.right > document.documentElement.clientWidth
-      : box.left < 0;
+    return by > 0 ? box.right > viewport(0, table).right : box.left < 0;
   }
 }

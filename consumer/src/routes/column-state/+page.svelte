@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type {
     DataTableColumn,
@@ -39,12 +39,14 @@
     send,
     columns: map,
     query,
-    answer: data.answer,
+    answer: untrack(() => data.answer),
     onerror: (error) => console.error(error),
   });
 
   // The state the server loaded, then each change the user makes: shown at once, then saved
-  let columnState = $state.raw<DataTableColumnState>(data.columnState);
+  let columnState = $state.raw<DataTableColumnState>(
+    untrack(() => data.columnState),
+  );
   const { save, stop } = saver();
   onDestroy(stop);
   function oncolumnstate(next: DataTableColumnState): void {

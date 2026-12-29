@@ -1,5 +1,5 @@
 // The query read and checked: its shape, its column ids and its filter states
-import { isCount, isObject, isSortList } from "../checks.ts";
+import { isCount, isObject, isRecord, isSortList } from "../checks.ts";
 import { named } from "../client-text.ts";
 import type { DataTableQuery } from "../types.ts";
 import { refuseQuery } from "./refusals.ts";
@@ -34,9 +34,9 @@ const QUERY_FIELDS: readonly (readonly [
   [
     "filters",
     {},
-    isObject,
+    isRecord,
     // Stryker disable next-line StringLiteral: wording that no statement fixes
-    "an object of filter states by column id",
+    "a plain object of filter states by column id",
   ],
   [
     "search",

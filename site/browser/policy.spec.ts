@@ -61,6 +61,8 @@ test.describe("POL-04", () => {
         await expect(
           page.getByRole("heading", { level: 1, name: "Local source memory" }),
         ).toBeVisible();
+      // The empty page a script mounts a table into (framed.spec.ts): its title
+      else if (file === "frame.html") await expect(page).toHaveTitle("Table");
       // The pager pages hold a pager and no table: its navigation
       else if (file === "pager.html" || file === "pager-plain.html")
         await expect(page.getByRole("navigation")).toBeVisible();

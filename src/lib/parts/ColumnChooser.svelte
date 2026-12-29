@@ -235,8 +235,9 @@
   $effect(() => {
     void columns;
     untrack(() => {
-      const lost = [document.body, null, pop.dialog].includes(
-        document.activeElement as HTMLElement | null,
+      const { body, activeElement } = pop.dialog.ownerDocument;
+      const lost = [body, null, pop.dialog].includes(
+        activeElement as HTMLElement | null,
       );
       if (pop.open && lost)
         (pressed?.isConnected ? pressed : pop.dialog).focus({
@@ -296,8 +297,8 @@
   type="button"
   aria-expanded={pop.open}
   popovertarget={dialogId}
-  onfocusout={pop.closeOnLeave}
-  onclick={pop.keepFocusOnClose}
+  onfocusout={(event) => pop.closeOnLeave(event)}
+  onclick={() => pop.keepFocusOnClose()}
 >
   {words.columns}
 </button>
@@ -309,10 +310,10 @@
   tabindex="-1"
   role="dialog"
   aria-label={words.columns}
-  onfocusout={pop.closeOnLeave}
+  onfocusout={(event) => pop.closeOnLeave(event)}
   onscroll={follow}
-  onbeforetoggle={pop.beforeToggle}
-  ontoggle={pop.focusFirst}
+  onbeforetoggle={(event) => pop.beforeToggle(event)}
+  ontoggle={(event) => pop.focusFirst(event)}
 >
   {#if pop.open}
     {#if finds}

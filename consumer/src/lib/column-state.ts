@@ -36,11 +36,16 @@ export function read(stored: unknown): DataTableColumnState {
   };
 }
 
+// How long a save may take, in milliseconds, before the next one is sent. Yours to choose: well above your slowest
+// save. Giving up does not stop the server: a save it stores late can overwrite the newer one
+const WAIT = 30_000;
+
 // Posts each state it is given, one request at a time: a state given while one is on its way waits, and a later one
 // replaces it, so a held key or a quick series of changes sends the first and the last. `keepalive` lets the post on
 // its way finish when the user leaves the page; a state still waiting is lost. A failed post is logged; the page keeps
 // showing the state. `stop` drops the state that waits and saves none after it, for when the page's user changes: call it
-// before the sign-in or the sign-out is sent, or the state would be saved for the next.
+// before the sign-in or the sign-out is sent, or the state would be saved for the next. A post that has no answer after
+// `WAIT` counts as failed, or it would hold back every later one.
 export function saver(): {
   save: (state: DataTableColumnState) => void;
   stop: () => void;
@@ -56,6 +61,7 @@ export function saver(): {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(state),
         keepalive: true,
+        signal: AbortSignal.timeout(WAIT),
       });
       if (!answer.ok)
         console.error(`The column state was not saved: ${answer.status}.`);

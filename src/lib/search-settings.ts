@@ -1,34 +1,28 @@
 // The search options' checks and the settings they read (#1736, #1737), shared by the table, which shows them, and
 // the connection helper, which holds them; pure, and free of the helper's refusal texts, which the table's bundle
 // does not need
-import { isObject } from "./checks.js";
+import { hasDuplicate, isEmpty, isObject } from "./checks.js";
 import type { DataTableSearchOption } from "./types.ts";
 
 /** The search settings: each option's id with the value of one of its choices. */
 export type SearchSettings = Readonly<Record<string, string>>;
 
-// A text with a character that is not white space
-const isWords = (value: unknown): boolean =>
-  typeof value === "string" && value.trim() !== "";
-// Whether a list's values (each read by `key`) are each found once
-const allOnce = <T>(list: readonly T[], key: (item: T) => unknown): boolean =>
-  new Set(list.map(key)).size === list.length;
 // A choice as its type says: a text value and words
 const isChoice = (choice: unknown): boolean =>
   isObject(choice) &&
   typeof choice["value"] === "string" &&
-  isWords(choice["label"]);
+  !isEmpty(choice["label"]);
 // At least two choices, each as its type says, each value once
 const isChoices = (choices: unknown): boolean =>
   Array.isArray(choices) &&
   choices.length >= 2 &&
   Array.from(choices).every(isChoice) &&
-  allOnce(choices as { value: string }[], (choice) => choice.value);
+  !hasDuplicate((choices as { value: string }[]).map(({ value }) => value));
 // An option as its type says: a text id, words, and its choices
 const isOption = (option: unknown): boolean =>
   isObject(option) &&
   typeof option["id"] === "string" &&
-  isWords(option["label"]) &&
+  !isEmpty(option["label"]) &&
   isChoices(option["choices"]);
 
 /**
@@ -38,7 +32,7 @@ const isOption = (option: unknown): boolean =>
 export const isOptions = (options: unknown): boolean =>
   Array.isArray(options) &&
   Array.from(options).every(isOption) &&
-  allOnce(options as DataTableSearchOption[], (option) => option.id);
+  !hasDuplicate((options as DataTableSearchOption[]).map(({ id }) => id));
 
 /** Whether `given` is settings as their type says: none (undefined or null), or a record of texts. */
 export const isSettings = (given: unknown): boolean =>

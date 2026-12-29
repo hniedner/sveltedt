@@ -131,6 +131,8 @@ const AMOUNT =
   "// A `value` or `filterValue` that throws for one row stops the search for all, so look at the value first";
 const TOO_MUCH =
   "// Whether a client's query asks for more work than a person at the page does";
+const READ_QUERY =
+  "// The query a request's body holds, for the routes that answer with `createLocalQuery`.";
 const COLUMNS = "const columns: DataTableColumn<Order>[] = [";
 const CLASSES = "const rowClass = ({ row }: { row: Order }) =>";
 const RING = ".my-cell-action:focus-visible {";
@@ -139,6 +141,12 @@ const HASH = 'grep -o \'style="[^"]*"\' ';
 const INSTALL = "pnpm add -D @coding_doc/sveltedt";
 const SCRIPTS = "pnpm install --frozen-lockfile";
 const BROWSERS = "pnpm exec playwright install";
+const CAPPED =
+  "/* At most as tall as the window without what stands around the table; shorter with few rows */";
+const PANE = "@media screen and (min-width: 40rem) and (min-height: 36rem) {";
+const LONG =
+  "/* A column's class: the text breaks where the table runs out of room, and the column stays readable */";
+const DATE_QUERY = "SELECT t.id, t.title, to_char(t.due, 'YYYY-MM-DD') AS due";
 const LICENCE = "The MIT License (MIT)";
 const OTHERS: readonly (readonly [doc: string, first: string])[] = [
   ["README.md", INSTALL],
@@ -149,6 +157,9 @@ const OTHERS: readonly (readonly [doc: string, first: string])[] = [
   // A notice, no code
   ["docs/datatables-index.md", LICENCE],
   ["docs/guides/connect-a-server.md", JSON_SEND],
+  // Not run here, which would need a database: run by hand with `pg` 8 over PostgreSQL in four time zones, for its days,
+  // its order, its user and a filter. Run it so again when it changes
+  ["docs/guides/connect-a-server.md", DATE_QUERY],
   ["docs/guides/local-rows.md", AMOUNT],
   ["docs/guides/local-rows.md", TOO_MUCH],
   ["docs/guides/see-it-running.md", SCRIPTS],
@@ -157,6 +168,9 @@ const OTHERS: readonly (readonly [doc: string, first: string])[] = [
   ["docs/styling.md", RING],
   ["docs/styling.md", COLUMNS],
   ["docs/styling.md", CLASSES],
+  ["docs/styling.md", CAPPED],
+  ["docs/styling.md", PANE],
+  ["docs/guides/cells-and-filters.md", LONG],
 ];
 
 interface Block {
@@ -244,7 +258,7 @@ declare const signal: AbortSignal;\n`,
   [AMOUNT]: `interface Item { id: string; amount: number | null }\n`,
   [TOO_MUCH]: `import type { DataTableQuery } from "../src/lib/types.ts";\n`,
   [COLUMNS]: `import type { DataTableColumn } from "../src/lib/types.ts";
-interface Order { name: string; total: string }\n`,
+interface Order { name: string; total: number }\n`,
   [CLASSES]: `import type { DataTableColumn } from "../src/lib/types.ts";
 interface Order { overdue: boolean; total: number }\n`,
 };
@@ -330,50 +344,173 @@ describe("the blocks without a file do what their page says", () => {
     });
   });
 
-  it("the limits of a public route refuse each query over one of them, and none the page sends", async () => {
-    const { tooMuch } = await run<{
-      tooMuch: (query: DataTableQuery) => boolean;
-    }>(TOO_MUCH, "tooMuch");
-    const words = (count: number) => Array(count).fill("ab").join(" ");
-    const text = (value: string) =>
-      ({ a: { kind: "text", text: value } }) as const;
-    const selected = (count: number) =>
-      ({
-        a: { kind: "categorical", selected: Array(count).fill("x") },
-      }) as const;
+  describe("the limits of a public route", () => {
+    // Each another word: the same one again asks nothing more
+    const words = (count: number) =>
+      Array.from({ length: count }, (_, n) => `w${n}`).join(" ");
+    const text = (value: string) => ({ kind: "text", text: value }) as const;
+    const selected = (count: number, value = "x") =>
+      ({ kind: "categorical", selected: Array(count).fill(value) }) as const;
     const sort = (count: number) =>
       Array.from({ length: count }, (_, n) => ({
         id: `c${n}`,
         direction: "asc" as const,
       }));
-    for (const query of [
-      { limit: 10 },
-      {
-        limit: 100,
-        sort: sort(2),
-        search: words(16),
-        filters: text(words(16)),
+    const filters = (count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, n) => [`c${n}`, text("ab")]),
+      );
+    const Q = { limit: 10 };
+
+    // Each function of the guides, as a page calls it: whether it refuses the query
+    const refuses = {
+      tooMuch: async (query: DataTableQuery): Promise<boolean> => {
+        const { tooMuch } = await run<{
+          tooMuch: (query: DataTableQuery) => boolean;
+        }>(TOO_MUCH, "tooMuch");
+        return tooMuch(query);
       },
-      { limit: 10, search: "x".repeat(255), filters: selected(100) },
-      // As the field counts: code points
-      { limit: 10, search: "😀".repeat(255) },
-    ])
-      expect(tooMuch(query)).toBe(false);
-    for (const query of [
-      { limit: 101 },
-      { limit: 10, sort: sort(3) },
-      { limit: 10, search: words(17) },
-      { limit: 10, search: "x".repeat(256) },
-      { limit: 10, filters: text(words(17)) },
-      // The search reads a line break as a space, and quoted phrases that touch as words
-      ...["\n", "\r", "\u2028", "\u2029", '""', "”“"].map((between) => ({
-        limit: 10,
-        search: `"${words(17).replaceAll(" ", between)}"`,
-      })),
-      { limit: 10, filters: text("x".repeat(256)) },
-      { limit: 10, filters: selected(101) },
-    ])
-      expect(tooMuch(query)).toBe(true);
+      readQuery: async (query: DataTableQuery): Promise<boolean> => {
+        // SvelteKit is installed in the consumer project alone; its `error` throws an object with the status
+        const source = block(READ_QUERY).replace(
+          'import { error } from "@sveltejs/kit";',
+          "const error = (status: number) => { throw { status }; };",
+        );
+        const { outputText } = ts.transpileModule(source, {
+          compilerOptions: { target: ts.ScriptTarget.ESNext },
+        });
+        const { readQuery } = (await import(
+          /* @vite-ignore */ `data:text/javascript,${encodeURIComponent(outputText)}`
+        )) as { readQuery: (request: Request) => Promise<unknown> };
+        const body = JSON.stringify(query);
+        const length = String(new TextEncoder().encode(body).length);
+        return readQuery({
+          headers: new Headers({ "content-length": length }),
+          text: () => Promise.resolve(body),
+        } as Request).then(
+          (read) => {
+            expect(read).toEqual(query);
+            return false;
+          },
+          (thrown: unknown) => {
+            expect(thrown).toEqual({ status: 400 });
+            return true;
+          },
+        );
+      },
+    };
+
+    describe.each(Object.entries(refuses))("%s", (_name, refused) => {
+      it.each<[string, DataTableQuery]>([
+        ["a page", Q],
+        ["100 rows", { limit: 100 }],
+        ["a sort by two columns", { ...Q, sort: sort(2) }],
+        ["16 words", { ...Q, search: words(16) }],
+        [
+          "16 words in a filter, beside an empty search and an empty filter",
+          {
+            ...Q,
+            search: "",
+            filters: { a: selected(0), b: text(words(16)) },
+          },
+        ],
+        [
+          "five full names in quotes",
+          { ...Q, search: '"Ann Lee" "Bo Li" "Cy Day" "Di Fox" "Ed Ray"' },
+        ],
+        [
+          "words with two spaces between them",
+          { ...Q, search: words(16).replaceAll(" ", "  ") },
+        ],
+        [
+          "16 phrases of three words",
+          {
+            ...Q,
+            search: Array.from({ length: 16 }, (_, n) => `"a b ${n}"`).join(
+              " ",
+            ),
+          },
+        ],
+        [
+          "a pasted title",
+          {
+            ...Q,
+            search:
+              "A study of the effect of a new drug on the risk of a stroke in men over the age of 65",
+          },
+        ],
+        // As the field counts: code points
+        ["255 emoji", { ...Q, search: "😀".repeat(255) }],
+        [
+          "a search and three filters of 255 emoji",
+          {
+            ...Q,
+            search: "😀".repeat(255),
+            filters: Object.fromEntries(
+              ["a", "b", "c"].map((id) => [id, text("😀".repeat(255))]),
+            ),
+          },
+        ],
+        [
+          "100 options of 100 letters that are not Latin",
+          { ...Q, filters: { a: selected(100, "가".repeat(100)) } },
+        ],
+        [
+          "an option of 255 letters",
+          { ...Q, filters: { a: selected(1, "x".repeat(255)) } },
+        ],
+        ["filters on eight columns", { ...Q, filters: filters(8) }],
+      ])("takes %s", async (_title, query) => {
+        await expect(refused(query)).resolves.toBe(false);
+      });
+
+      it.each<[string, DataTableQuery]>([
+        ["101 rows", { limit: 101 }],
+        ["a sort by three columns", { ...Q, sort: sort(3) }],
+        ["17 words", { ...Q, search: words(17) }],
+        ["17 words in a filter", { ...Q, filters: { a: text(words(17)) } }],
+        [
+          "17 words in the search and the filters together",
+          { ...Q, search: words(9), filters: { a: text(words(8)) } },
+        ],
+        // Line breaks are spaces to the search, phrases may touch, and a phrase needs a quote at a word's start
+        ...["\n", "\r", "\u2028", "\u2029"].map(
+          (between): [string, DataTableQuery] => [
+            `17 words with ${JSON.stringify(between)} between them`,
+            { ...Q, search: words(17).replaceAll(" ", between) },
+          ],
+        ),
+        [
+          "17 phrases that touch",
+          { ...Q, search: `"${words(17).replaceAll(" ", '""')}"` },
+        ],
+        [
+          "17 words between two quotes that open no phrase",
+          { ...Q, search: `x"${words(17)}"` },
+        ],
+        [
+          "a quote opened in the search and closed in a filter",
+          {
+            ...Q,
+            search: `"${words(9)}`,
+            filters: { a: text(`${words(8)}"`) },
+          },
+        ],
+        ["256 letters", { ...Q, search: "x".repeat(256) }],
+        [
+          "256 letters in a filter",
+          { ...Q, filters: { a: text("x".repeat(256)) } },
+        ],
+        ["101 options", { ...Q, filters: { a: selected(101) } }],
+        [
+          "an option of 256 letters",
+          { ...Q, filters: { a: selected(1, "x".repeat(256)) } },
+        ],
+        ["filters on nine columns", { ...Q, filters: filters(9) }],
+      ])("refuses %s", async (_title, query) => {
+        await expect(refused(query)).resolves.toBe(true);
+      });
+    });
   });
 
   it("the amount's filterValue finds the text the cell shows, and a null stops no search", async () => {

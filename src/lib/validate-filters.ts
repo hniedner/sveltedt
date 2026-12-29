@@ -1,6 +1,6 @@
 // The fault rows of the column filters (FILT-32) and of the search, its options and its limits, which validate.ts asks
 // after SORT-15's
-import { firstFault, isObject } from "./checks.js";
+import { firstFault, isObject, isRecord } from "./checks.js";
 import type { TableFault } from "./faults.js";
 import { filterOf } from "./filters.js";
 import { isOptions, isSettings } from "./search-settings.js";
@@ -75,7 +75,7 @@ export function filterFault(input: FilterInput): TableFault | null {
         typeof input.onfilters !== "function",
     ],
     // `filters` given and not an object
-    ["filterStateInvalid", () => filters != null && !isObject(filters)],
+    ["filterStateInvalid", () => filters != null && !isRecord(filters)],
     // An entry that is not as its column's filter allows
     [
       "filterStateInvalid",

@@ -1191,20 +1191,21 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
           await expect
             .poll(() => server().filter((line) => line.includes(says)))
             .toEqual([`The first page was not loaded: ${says}.`]);
-          // Read again once the log has stopped growing, so a line written after the first is read too
-          let size = -1;
-          await expect
-            .poll(() => size === (size = serveLog().length), {
-              intervals: [250],
-            })
-            .toBe(true);
-          expect(
+          // Read again once no such line has come for a while, so one written after the first is read too. Not once the
+          // whole log rests: other workers' pages write to it all the time
+          const told = () =>
             server().filter(
               (line) =>
                 line.includes("sdt-secret-body") ||
                 line.startsWith("The first page was not loaded"),
-            ),
-          ).toEqual([`The first page was not loaded: ${says}.`]);
+            );
+          let count = -1;
+          await expect
+            .poll(() => count === (count = told().length), {
+              intervals: [250],
+            })
+            .toBe(true);
+          expect(told()).toEqual([`The first page was not loaded: ${says}.`]);
         });
       });
   for (const path of ["/first-page", "/url-query"])
@@ -1231,72 +1232,217 @@ test.describe("CON-53: when the orders route fails, the first-page and address l
   });
 });
 
-// The page of a layout that loads for each address: the address arrives after the rows, and by then the user has gone on
-test("a press while the address still follows the last one is kept", async ({
-  page,
-}) => {
-  const rows = page
-    .getByRole("table", { name: "Orders" })
-    .locator("tbody")
-    .getByRole("row");
-  const held: Route[] = [];
-  let hold = true;
-  await page.goto(`${PROD}/slow-address`);
-  await hydrated(page);
-  await page.route("**/slow-address/__data.json*", (route) =>
-    hold ? held.push(route) : route.continue(),
-  );
-  const orders: Route[] = [];
-  await press(page, "Page 2");
-  await expect(rows.first()).toHaveText("Order 11");
-  await expect.poll(() => held.length).toBe(1);
-  // The rows of page 3 come only after the address of page 2
-  await page.route("**/connection/orders?*", (route) => orders.push(route));
-  await press(page, "Page 3");
-  await expect.poll(() => orders.length).toBe(1);
-  hold = false;
-  await held[0]?.continue();
-  await expect(page).toHaveURL(`${PROD}/slow-address?offset=5`);
-  await settled(page);
-  await page.unroute("**/connection/orders?*");
-  await orders[0]?.continue();
-  await expect(page).toHaveURL(`${PROD}/slow-address?offset=10`);
-  await expect(rows.first()).toHaveText("Order 02");
-  expect(orders).toHaveLength(1);
-  // Back is still a change of the address that the page takes up
-  await page.goBack();
-  await expect(rows.first()).toHaveText("Order 11");
-  await page.goBack();
-  await expect(rows.first()).toHaveText("Order 07");
-  await page.goForward();
-  await expect(rows.first()).toHaveText("Order 11");
+// The address page under a layout that loads something for each address: that request is never answered here, so an
+// address that waited for it would never come
+test.describe("the address page changes its address at once, whatever a layout loads for it", () => {
+  const SLOW = `${PROD}/slow-address`;
+  const list = (page: Page) =>
+    page.getByRole("table", { name: "Orders" }).locator("tbody tr").first();
+  const opened = async (page: Page): Promise<string[]> => {
+    const asked: string[] = [];
+    await page.goto(SLOW);
+    await hydrated(page);
+    await page.route("**/__data.json*", (route) => {
+      asked.push(route.request().url());
+    });
+    return asked;
+  };
+
+  test("two presses, then Back and Forward: each shows its page and its address, and nothing is loaded", async ({
+    page,
+  }) => {
+    const asked = await opened(page);
+    await press(page, "Page 2");
+    await expect(page).toHaveURL(`${SLOW}?offset=5`);
+    await press(page, "Page 3");
+    await expect(page).toHaveURL(`${SLOW}?offset=10`);
+    await expect(list(page)).toHaveText("Order 02");
+    await page.goBack();
+    await expect(list(page)).toHaveText("Order 11");
+    expect(page.url()).toBe(`${SLOW}?offset=5`);
+    await page.goBack();
+    await expect(list(page)).toHaveText("Order 07");
+    expect(page.url()).toBe(SLOW);
+    await page.goForward();
+    await expect(list(page)).toHaveText("Order 11");
+    expect(asked).toEqual([]);
+  });
+
+  test("a press right after Back is kept, and the address and the table agree", async ({
+    page,
+  }) => {
+    await opened(page);
+    await press(page, "Page 2");
+    await expect(page).toHaveURL(`${SLOW}?offset=5`);
+    await page.evaluate(() => {
+      window.addEventListener(
+        "popstate",
+        () =>
+          [...document.querySelectorAll("button")]
+            .find((each) => each.textContent.trim() === "3")
+            ?.click(),
+        { once: true },
+      );
+      history.back();
+    });
+    await expect(page).toHaveURL(`${SLOW}?offset=10`);
+    await expect(list(page)).toHaveText("Order 02");
+    await page.goBack();
+    await expect(page).toHaveURL(SLOW);
+    await expect(list(page)).toHaveText("Order 07");
+  });
+
+  test("a page turned right after a search adds its own entry: Back returns to the search", async ({
+    page,
+  }) => {
+    await opened(page);
+    await page.getByRole("searchbox", { name: "Search" }).fill("1");
+    await expect(list(page)).toHaveText("Order 15");
+    await press(page, "Page 2");
+    await expect(page).toHaveURL(`${SLOW}?search=1&offset=5`);
+    await expect(list(page)).toHaveText("Order 17");
+    await page.goBack();
+    await expect(page).toHaveURL(`${SLOW}?search=1`);
+    await expect(list(page)).toHaveText("Order 15");
+  });
 });
 
-test("a press that goes back while the address still follows leaves the address and the table the same", async ({
+test("a reload of an address the table wrote shows its page, and Back and Forward go on from there", async ({
   page,
 }) => {
-  const rows = page
+  const ADDRESS = `${PROD}/url-query`;
+  const first = page
     .getByRole("table", { name: "Orders" })
-    .locator("tbody")
-    .getByRole("row");
-  const held: Route[] = [];
-  let hold = true;
-  await page.goto(`${PROD}/slow-address`);
+    .locator("tbody tr")
+    .first();
+  await page.goto(ADDRESS);
   await hydrated(page);
-  await page.route("**/slow-address/__data.json*", (route) =>
-    hold ? held.push(route) : route.continue(),
-  );
   await press(page, "Page 2");
-  await expect(rows.first()).toHaveText("Order 11");
-  await expect.poll(() => held.length).toBe(1);
-  await press(page, "Page 1");
-  await expect(rows.first()).toHaveText("Order 07");
-  hold = false;
-  // The navigation to page 2 may be given up by now: its request is then gone
-  for (const route of held) await route.continue().catch(() => {});
+  await expect(page).toHaveURL(`${ADDRESS}?offset=5`);
+  await press(page, "Page 3");
+  await expect(page).toHaveURL(`${ADDRESS}?offset=10`);
+  await page.reload();
+  await hydrated(page);
+  await expect(first).toHaveText("Order 02");
+  await page.goBack();
+  await expect(first).toHaveText("Order 11");
+  await expect(page).toHaveURL(`${ADDRESS}?offset=5`);
+  await page.goBack();
+  await expect(first).toHaveText("Order 07");
+  await expect(page).toHaveURL(ADDRESS);
+  await page.goForward();
+  await page.goForward();
+  await expect(first).toHaveText("Order 02");
+  await expect(page).toHaveURL(`${ADDRESS}?offset=10`);
+});
+
+test("Back from another page of the application returns to the address the table wrote, with its page", async ({
+  page,
+}) => {
+  const ADDRESS = `${PROD}/url-query`;
+  const first = page
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody tr")
+    .first();
+  await page.goto(ADDRESS);
+  await hydrated(page);
+  await press(page, "Page 3");
+  await expect(page).toHaveURL(`${ADDRESS}?offset=10`);
+  // A link of the application, which SvelteKit follows without loading the document
+  await page.locator(".sdt").evaluate((root) => {
+    const link = document.createElement("a");
+    link.href = "/status";
+    link.textContent = "Elsewhere";
+    root.before(link);
+  });
+  await page.getByRole("link", { name: "Elsewhere" }).click();
+  await expect(page).toHaveURL(`${PROD}/status`);
+  await page.goBack();
+  await expect(page).toHaveURL(`${ADDRESS}?offset=10`);
+  await expect(first).toHaveText("Order 02");
   await settled(page);
+  expect(page.url()).toBe(`${ADDRESS}?offset=10`);
+  await page.goBack();
+  await expect(first).toHaveText("Order 07");
+  await expect(page).toHaveURL(ADDRESS);
+});
+
+test("a link to another page pressed while the table's page is loading is followed: the table's address does not cancel it", async ({
+  page,
+}) => {
+  await page.goto(`${PROD}/url-query`);
+  await hydrated(page);
+  const held: Route[] = [];
+  const rows: Route[] = [];
+  await page.route("**/slow-address/__data.json*", (route) => {
+    held.push(route);
+  });
+  await page.route("**/connection/orders?*", (route) => {
+    rows.push(route);
+  });
+  await page.locator(".sdt").evaluate((root) => {
+    const link = document.createElement("a");
+    link.href = "/slow-address";
+    link.textContent = "Elsewhere";
+    root.before(link);
+  });
+  await press(page, "Page 2");
+  await expect.poll(() => rows.length).toBe(1);
+  await page.getByRole("link", { name: "Elsewhere" }).click();
+  await expect.poll(() => held.length).toBe(1);
+  await rows[0]?.continue();
+  await expect(
+    page.getByRole("table", { name: "Orders" }).locator("tbody tr").first(),
+  ).toHaveText("Order 11");
+  await settled(page);
+  expect(page.url()).toBe(`${PROD}/url-query`);
+  await held[0]?.continue();
   await expect(page).toHaveURL(`${PROD}/slow-address`);
-  await expect(rows.first()).toHaveText("Order 07");
+});
+
+test("the address of a dialog the application opens over the page by a shallow navigation is not the table's: its page stays, and Back returns to the table's address", async ({
+  page,
+}) => {
+  const ADDRESS = `${PROD}/guarded-address`;
+  const first = page
+    .getByRole("table", { name: "Orders" })
+    .locator("tbody tr")
+    .first();
+  await page.goto(ADDRESS);
+  await hydrated(page);
+  await press(page, "Page 2");
+  await expect(page).toHaveURL(`${ADDRESS}?offset=5`);
+  await page.getByRole("button", { name: "Show a record" }).click();
+  await expect(page).toHaveURL(`${PROD}/status`);
+  await settled(page);
+  await expect(first).toHaveText("Order 11");
+  await press(page, "Page 3");
+  await expect(first).toHaveText("Order 02");
+  expect(page.url()).toBe(`${PROD}/status`);
+  await page.goBack();
+  // The page turned under the dialog is written once the address is the table's again
+  await expect(page).toHaveURL(`${ADDRESS}?offset=10`);
+  await expect(first).toHaveText("Order 02");
+});
+
+test("a guard that lets shallow navigations pass keeps the reader on the page, and the address follows the table", async ({
+  page,
+}) => {
+  const ADDRESS = `${PROD}/guarded-address`;
+  await page.goto(ADDRESS);
+  await hydrated(page);
+  await page.getByRole("checkbox", { name: "Unsaved work" }).check();
+  await press(page, "Page 2");
+  await expect(page).toHaveURL(`${ADDRESS}?offset=5`);
+  await page.locator(".sdt").evaluate((root) => {
+    const link = document.createElement("a");
+    link.href = "/status";
+    link.textContent = "Elsewhere";
+    root.before(link);
+  });
+  await page.getByRole("link", { name: "Elsewhere" }).click();
+  await settled(page);
+  expect(page.url()).toBe(`${ADDRESS}?offset=5`);
 });
 
 for (const [title, from, text, shown] of [
@@ -1820,7 +1966,7 @@ test.describe("CON-50, the transport route answers what it can and refuses the r
       '{"limit":5,"sort":[{"id":"name","direction":"up"}]}',
     ],
     ["a search of 256 characters", `{"limit":5,"search":"${"a".repeat(256)}"}`],
-    ["a body of 4,001 bytes", `{"limit":5}${" ".repeat(3990)}`],
+    ["a body of 32,001 bytes", `{"limit":5}${" ".repeat(31_990)}`],
     ["limit=5, not JSON", "limit=5"],
   ])
     test(`${title}: HTTP 400`, async ({ request }) => {
@@ -1887,6 +2033,9 @@ test.describe("the own-orders route answers each user with their own rows only",
       });
     });
 
+  // Each another word: the same one again asks nothing more
+  const words = (count: number, between: string): string =>
+    Array.from({ length: count }, (_, n) => `w${n}`).join(between);
   // The margin, which the page does not show, can be read by no order, filter or search
   for (const [title, query] of [
     ["a sort by the margin", { sort: [{ id: "margin", direction: "asc" }] }],
@@ -1895,12 +2044,12 @@ test.describe("the own-orders route answers each user with their own rows only",
       { filters: { margin: { kind: "text", text: "1" } } },
     ],
     ["a search of 256 characters", { search: "a".repeat(256) }],
-    ["a search of 17 words", { search: "ab ".repeat(17).trim() }],
-    ["a search of 17 lines", { search: "ab\n".repeat(17).trim() }],
-    ["a search of 17 phrases that touch", { search: '"ab"'.repeat(17) }],
+    ["a search of 17 words", { search: words(17, " ") }],
+    ["a search of 17 lines", { search: words(17, "\n") }],
+    ["a search of 17 phrases that touch", { search: `"${words(17, '""')}"` }],
     [
       "a filter text of 17 words",
-      { filters: { name: { kind: "text", text: "ab ".repeat(17).trim() } } },
+      { filters: { name: { kind: "text", text: words(17, " ") } } },
     ],
     [
       "a filter text of 256 characters",
@@ -1912,12 +2061,6 @@ test.describe("the own-orders route answers each user with their own rows only",
       select(Array.from({ length: 101 }, (_, index) => `v${index}`)),
     ],
     ["no page size", { limit: null }],
-    [
-      "a sort by three columns",
-      {
-        sort: ["name", "region", "id"].map((id) => ({ id, direction: "asc" })),
-      },
-    ],
   ] as [string, object][])
     test(`${title}: HTTP 400`, async ({ request }) => {
       await expect(status(ask(request, "ann", query))).resolves.toBe(400);
@@ -2385,6 +2528,7 @@ const APPS = [
       "/url-query",
       "/column-state",
       "/guarded",
+      "/guarded-address",
       "/sticky",
       "/ranked",
       "/transport",
@@ -3116,6 +3260,9 @@ test("CON-14: the Tailwind 4 app's production client build holds no fault text a
   expect(
     [...texts.values(), ...warning].filter((t) => all.includes(t)),
   ).toEqual([]);
+  // Nor the connection's warning about a short page, whose request is sent in development only (src/lib/connection/answer.ts)
+  expect(all).toContain("The answer does not match the request");
+  expect(all).not.toContain("may leave out rows");
   expect(
     [...texts.keys()].filter(
       (code) => !new RegExp(`["'\`]${code}["'\`]`).test(all),

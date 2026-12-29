@@ -10,8 +10,8 @@ const inComposition = (event: KeyboardEvent): boolean =>
  */
 export function keepFormOnEnter(event: KeyboardEvent): void {
   if (event.key !== "Enter" || inComposition(event)) return;
-  const { target } = event;
-  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement)
+  // By its name: in a table mounted into a frame its class is the frame's (as in `closeOnLeave`)
+  if ((event.target as Element).matches("input, select"))
     event.preventDefault();
 }
 
@@ -59,6 +59,13 @@ export class Popover {
       : null;
   }
 
+  // The browser closes a dialog without an event as its header cell moves
+  // Stryker disable next-line all: the browser only, which has popovers (focus-kept.spec.ts)
+  #gone(): boolean {
+    // Stryker disable next-line all: see above
+    return "popover" in this.dialog && !this.dialog.matches(":popover-open");
+  }
+
   // Escape in the open dialog, or on its button, closes it and gives focus back to the button (FILT-07, COL-27); the
   // key goes no further, so an application's Escape listener on `document`, `window` or an element around the table
   // never acts on a press that only closed the dialog (FILT-36, COL-28; the listeners: `listen` below). Stated limit:
@@ -68,7 +75,7 @@ export class Popover {
   // is, also where the button lies outside it (A11Y-38)
   closeOnEscape = (event: KeyboardEvent): void => {
     if (!this.open || event.key !== "Escape") return;
-    if (event.isComposing || event.keyCode === 229) return;
+    if (inComposition(event) || this.#gone()) return;
     event.preventDefault();
     event.stopPropagation();
     this.dialog.hidePopover();
@@ -79,8 +86,8 @@ export class Popover {
   // stays open (FILT-21). Focus that goes to no element, as on a switch to another window, leaves it open: it returns
   // where it was
   closeOnLeave = (event: FocusEvent): void => {
-    const to = event.relatedTarget;
-    if (!this.open || !(to instanceof Node)) return;
+    const to = event.relatedTarget as Node | null;
+    if (!this.open || !to) return;
     if (this.dialog.contains(to) || this.button.contains(to)) return;
     this.dialog.hidePopover();
   };

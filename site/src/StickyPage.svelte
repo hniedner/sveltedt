@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     DataTable,
+    PageSize,
     type DataTableColumn,
     type DataTableColumnState,
     type DataTableSortEntry,
@@ -23,7 +24,7 @@
   //   ?widths           as `?state`, with `columnState.widths` `{ name: 200 }` (the columns are resizable)
   //   ?order=date,code,name  as `?state`, with that `columnState.order`
   //   ?footer           Name's `footer` "Total" and Date's `footer` "Last"
-  //   ?rtl              `dir="rtl"` on the page's html element
+  //   ?rtl              `dir="rtl"` on the page's html element, `?rtlWrapper` on its main element instead
   //   ?vwName           Name's body cells hold a text (the name in an inline-block element) 20 % of the viewport's width
   //                     wide, so Name's width follows the viewport (STK-05)
   //   ?cellBg           `cellClass` gives r2's Name cell the class "app-mark" (site/public/sticky-app.css, loaded by
@@ -31,7 +32,8 @@
   //   ?wideCode         Code's `class` "wide-code" (12 rem wide, site/src/sticky.css): the links and "Due" elements of the
   //                     Date column then lie in Code's inline extent when Date's left edge is at Code's (STK-17, STK-19)
   // The long values (long-values.spec.ts) add:
-  //   ?breaks           Name's `class` "breaks" (`overflow-wrap: anywhere`, sticky.css)
+  //   ?breaks           Name's `class` "breaks" (`overflow-wrap: anywhere`, sticky.css), `?longValues` the cells
+  //                     guide's "long-values", which docs-examples.spec.ts styles as the guide prints it
   //   ?longLinks the links with the styles the cells guide names for a long text ("long-text", sticky.css)
   // The focus scroll (STK-08) adds:
   //   ?rows=50          that many rows (not given: 200)
@@ -56,9 +58,21 @@
   //   ?innerSticky      with `?nested`, that table's column is sticky
   //   ?inDialog         the table inside an application `dialog`, opened with `showModal()`
   //   ?regionBorder     an 8 px border at the region's inline start (the class "region-border", sticky.css)
-  // A test changes the table after the mount through window.__table.set({ columnState, sticky, given, longName, otherIds }):
+  // The layout with its own scrolling region (sticky-region.spec.ts) adds:
+  //   ?region           `stickyHeader="region"` from the mount; a test gives the table's root its height through the
+  //                     CSSOM
+  //   ?pane             with `?region`, the table's root 320 px high (the class "view-in-pane", sticky.css): the view of the pane
+  //                     on "New in this release"
+  //   ?controls         what stands on the line above the region: a `heading`, the search field (`onsearch`), "Reset
+  //                     table" (`onreset`) and an `actions` snippet with `PageSize` and the button "Export"
+  //   ?paged            `pageInfo` with 100 rows a page; the button "Next page", outside the table, shows the next one
+  // The focus of a control that goes (focus-kept.spec.ts) adds:
+  //   ?act              after each link the buttons "Delete <name>", disabled for 200 ms (with ?slow 800 ms) until its row goes, and "Save
+  //                     <name>", which its cell puts the text "Saved" for at once; with ?act=fail the row stays and its "Delete" is enabled again
+  // A test changes the table after the mount through window.__table.set({ columnState, sticky, given, longName, otherIds, offset }):
   // `columnState` replaces it, `sticky` is the list of the sticky column ids, `given` the ids in the order `columns`
-  // gives them, `longName` true gives every Name a long text of one word, so Name grows wider, `otherIds` true gives every row another id (`s001` for `r001`) and the same texts, `firstName` is row 1's name.
+  // gives them, `longName` true gives every Name a long text of one word, so Name grows wider, `otherIds` true gives every row another id (`s001` for `r001`) and the same texts, `firstName` is row 1's name,
+  // `offset` the page's first row with `?paged`.
   // The button "Turn on stickyHeader", outside the table, turns `stickyHeader` on after the mount, and "Set stickyTop to
   // 250" sets `stickyTop` to 250 after it (the bar follows); "Before the table" is the focusable element just before the
   // table.
@@ -74,7 +88,9 @@
   if (tokens === "light" || tokens === "dark")
     document.documentElement.dataset.theme = tokens;
 
-  let stickyHeader = $state(params.has("stickyHeader"));
+  let stickyHeader = $state<boolean | "region">(
+    params.has("region") ? "region" : params.has("stickyHeader"),
+  );
   let stickyTop = $state(
     params.has("stickyTop") ? Number(params.get("stickyTop")) : undefined,
   );
@@ -82,6 +98,8 @@
   if (params.has("smooth")) document.documentElement.classList.add("smooth");
   if (params.has("regionBorder"))
     document.documentElement.classList.add("region-border");
+  if (params.has("pane"))
+    document.documentElement.classList.add("view-in-pane");
   const wide = Number(params.get("cols") ?? 3);
   const due = params.has("due");
   const list = (name: string): string[] | undefined =>
@@ -104,7 +122,38 @@
   );
   const calls: { oncolumnstate: unknown[] } = { oncolumnstate: [] };
 
-  const rows: Item[] = $derived(
+  // `?act`: the rows deleted, and the one whose request runs; with `?act=fail` no row goes. `?edit`: an
+  // edit in each row, one field, that ends by Enter and Escape and by `change`, `blur`, `focusout` or `press`, a press
+  // outside it; the field goes, with `&after=row` its row, and with `&after=move` its row moves to the top.
+  let deleted = $state.raw<string[]>([]);
+  let deleting = $state.raw<string | null>(null);
+  let saved = $state.raw<string[]>([]);
+  const remove = (id: string): void => {
+    deleting = id;
+    setTimeout(
+      () => {
+        deleting = null;
+        if (params.get("act") !== "fail") deleted = [...deleted, id];
+      },
+      params.has("slow") ? 800 : 200,
+    );
+  };
+
+  const edit = params.get("edit");
+  let first = $state.raw<string | null>(null);
+  const endEdit = (id: string): void => {
+    if (params.get("after") === "row") deleted = [...deleted, id];
+    else saved = [...saved, id];
+    if (params.get("after") === "move") first = id;
+  };
+  if (edit === "press")
+    window.addEventListener("pointerdown", ({ target }) => {
+      const field = document.activeElement;
+      if (field instanceof HTMLInputElement && field !== target)
+        endEdit(field.name);
+    });
+
+  const every: Item[] = $derived(
     Array.from({ length: Number(params.get("rows") ?? 200) }, (_, index) => {
       const n = String(index + 1).padStart(3, "0");
       return {
@@ -118,6 +167,16 @@
       };
     }),
   );
+  const rows = $derived(
+    every
+      .filter(({ id }) => !deleted.includes(id))
+      .toSorted((a, b) => Number(b.id === first) - Number(a.id === first)),
+  );
+  let offset = $state(0);
+  const PAGE = 100;
+  const shown = $derived(
+    params.has("paged") ? rows.slice(offset, offset + PAGE) : rows,
+  );
   const getRowId = ({ row }: { row: Item }): string => row.id;
   const base: DataTableColumn<Item>[] = [
     {
@@ -127,6 +186,7 @@
       sortable: ["asc", "desc"],
       ...(params.has("vwName") ? { cell: vw } : {}),
       ...(params.has("breaks") ? { class: "breaks" } : {}),
+      ...(params.has("longValues") ? { class: "long-values" } : {}),
       ...(params.has("footer") ? { footer: "Total" } : {}),
     },
     {
@@ -170,7 +230,9 @@
         longName?: boolean;
         otherIds?: boolean;
         firstName?: string;
+        offset?: number;
       }): void => {
+        if (next.offset !== undefined) offset = next.offset;
         if ("columnState" in next) columnState = next.columnState ?? null;
         if (next.sticky) stickyIds = next.sticky;
         if (next.given) given = next.given;
@@ -186,6 +248,14 @@
   const sticky = $derived({ stickyHeader, stickyTop });
   // The props of the sticky columns' statements, each only while its parameter is given
   const extra = {
+    ...(params.has("controls")
+      ? {
+          heading,
+          actions,
+          onsearch: () => undefined,
+          onreset: () => undefined,
+        }
+      : {}),
     // A refetch that runs on: busy with the rows on screen and `oncancel` given, so "Cancel" shows beside the
     // still-loading text once the table has been busy 6 seconds (2.4.11's Cancel row of PRD section 4.3)
     ...(params.has("busy") ? { busy: true, oncancel: () => undefined } : {}),
@@ -247,6 +317,15 @@
   });
 </script>
 
+{#snippet heading()}
+  <div>All items</div>
+{/snippet}
+
+{#snippet actions()}
+  <PageSize limit={25} sizes={[25, 50]} onsize={() => undefined} />
+  <button type="button">Export</button>
+{/snippet}
+
 {#snippet go({ row }: { readonly row: Item })}
   <a href="#go-{row.id}" class={[params.has("longLinks") && "long-text"]}>
     Go {row.name}
@@ -273,7 +352,24 @@
       aria-label="Note {row.name}"
     />{/if}{#if row.id === "r001" && params.has("tall")}<textarea
       class="tall"
-      aria-label="Tall {row.name}"></textarea>{/if}
+      aria-label="Tall {row.name}"
+    ></textarea>{/if}{#if params.has("act")}<button
+      type="button"
+      disabled={deleting === row.id}
+      onclick={() => remove(row.id)}
+    >
+      Delete {row.name}
+    </button>{/if}{#if edit !== null && !saved.includes(row.id)}<input
+      aria-label="Count {row.name}"
+      name={row.id}
+      onkeydown={({ key }) => {
+        if (key === "Escape" || (key === "Enter" && edit !== "change"))
+          endEdit(row.id);
+      }}
+      onchange={() => edit === "change" && endEdit(row.id)}
+      onblur={() => edit === "blur" && endEdit(row.id)}
+      onfocusout={() => edit === "focusout" && endEdit(row.id)}
+    />{/if}
 {/snippet}
 
 {#snippet detail({ row }: { readonly row: Item })}
@@ -310,7 +406,7 @@
   <div class="bar" bind:this={bar}>Bar</div>
   <div class="bar-spacer" bind:this={spacer}></div>
 {/if}
-<main>
+<main dir={params.has("rtlWrapper") ? "rtl" : undefined}>
   <h1>Sticky header</h1>
   <button type="button" onclick={() => (stickyHeader = true)}>
     Turn on stickyHeader
@@ -321,6 +417,12 @@
   <button type="button" onclick={() => (stickyTop = 250)}>
     Set stickyTop to 250
   </button>
+  {#if params.has("paged")}<button
+      type="button"
+      onclick={() => (offset += PAGE)}
+    >
+      Next page
+    </button>{/if}
   <button type="button">Before the table</button>
   {#if params.has("inDialog")}<dialog
       aria-label="Table dialog"
@@ -333,7 +435,10 @@
 
 {#snippet items()}
   <DataTable
-    {rows}
+    rows={shown}
+    pageInfo={params.has("paged")
+      ? { offset, limit: PAGE, total: rows.length }
+      : undefined}
     {columns}
     {getRowId}
     caption="Items"

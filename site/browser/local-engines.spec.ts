@@ -147,8 +147,9 @@ test("two long texts of marked letters are sorted in a time that grows with thei
 
 // The engines' case-insensitive expressions and capitals are their own: a selected value keeps what the expression of
 // 1.4.1 kept, for each UTF-16 unit that has another case
-test("a selected value is compared as a case-insensitive expression compares it, each UTF-16 unit with another case", async ({
+test("a selected value is compared as a case-insensitive expression compares it, each UTF-16 unit with another case, but for ẞ and ϴ, which are found by their small letters", async ({
   page,
+  browserName,
 }) => {
   await loadLocalQuery(page);
   const outcome = await page.evaluate(() => {
@@ -176,10 +177,22 @@ test("a selected value is compared as a case-insensitive expression compares it,
       }).rows.map((r) => r.id);
       const same = text.match(new RegExp(unit, "gi")) ?? [];
       if (kept.join("") !== same.join(""))
-        wrong.push(`U+${unit.charCodeAt(0).toString(16)}`);
+        wrong.push(`${unit}: ${kept.join("")}`);
     }
     return { units: units.length, wrong };
   });
   expect(outcome.units).toBeGreaterThan(1000);
-  expect(outcome.wrong).toEqual([]);
+  const both = [
+    ...["ß: ßẞ", "Θ: Θθϑϴ", "θ: Θθϑϴ", "ϑ: Θθϑϴ", "ϴ: Θθϑϴ", "ẞ: ßẞ"],
+  ];
+  // WebKit's expressions also miss the capitals of some letters new to Unicode (eight in 27.2), found here all the same
+  const others = outcome.wrong.filter((each) => !both.includes(each));
+  expect(outcome.wrong).toEqual(expect.arrayContaining(both));
+  if (browserName === "webkit")
+    for (const each of others) {
+      const [unit = "", kept = ""] = each.split(": ");
+      const small = unit.toLowerCase();
+      expect(kept.toLowerCase(), each).toBe(small.repeat(kept.length));
+    }
+  else expect(others).toEqual([]);
 });

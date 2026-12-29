@@ -16,6 +16,7 @@ import type { DataTableQuery, DataTableSortEntry } from "../types.ts";
 import type { Connection, ConnectionParamsOptions } from "./index.ts";
 import { createConnectionRequest } from "./index.ts";
 import { useConsoleErrors } from "../../../test/console-spy.ts";
+import { NULLS, UNCLEAR } from "../../../test/unclear-queries.ts";
 
 // The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
 useConsoleErrors({ faultsOnly: true });
@@ -455,7 +456,13 @@ describe("CONN-50, reload() and the intents called from an effect", () => {
       pager = probe.connection.pager;
       await trigger();
       expect(probe.send).toHaveBeenCalledTimes(2);
-      await probe.answer(1, A1({ draw: 2 }));
+      // A full page, so no row after it is asked for
+      const { limit } = probe.connection.query;
+      const data = Array.from({ length: limit ?? 0 }, (_, i) => ({
+        id: `r${i}`,
+        name: `Row ${i}`,
+      }));
+      await probe.answer(1, A1({ draw: 2, data }));
       await tick();
       expect(probe.send).toHaveBeenCalledTimes(2);
       probe.connection.table.onsort([codeDesc]);
@@ -810,6 +817,7 @@ describe("CONN-53", () => {
       "filters",
     ],
     ["filters given as a number", { filters: 5, limit: 10 }, "filters"],
+    ...UNCLEAR,
     ["a sort list with a hole", { sort: new Array(1), limit: 10 }, "sort"],
     ["an offset of -1", { offset: -1, limit: 10 }, "offset"],
     ["an offset given as text", { offset: "10", limit: 10 }, "offset"],
@@ -921,6 +929,7 @@ describe("CONN-53", () => {
     probe.connection.query = {
       sort: null,
       search: null,
+      offset: null,
       limit: 25,
     } as unknown as DataTableQuery;
     expect(probe.connection.query).toEqual(full({ limit: 25 }));
@@ -1034,6 +1043,12 @@ describe("CONN-54", () => {
     ["a text", "limit=10", "not an object", FAILED],
     ["a list", [], "not an object", FAILED],
   ];
+  it.each(NULLS)("starts from a query with %s as without it", (_row, query) => {
+    const probe = mount({ query: query as unknown as DataTableQuery });
+    expect(probe.connection.query).toEqual(full({ limit: 10 }));
+    expect(probe.send).toHaveBeenCalledTimes(1);
+    expect(probe.onerror).not.toHaveBeenCalled();
+  });
   // The refusal createConnectionRequest throws for the same query, with the same columns (CONN-54's closing sentence)
   const thrownFor = (query: unknown): string => {
     try {

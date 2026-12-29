@@ -151,18 +151,34 @@ const order = (a: unknown, b: unknown): number =>
   // Stryker disable next-line ConditionalExpression: see above
   (a as number) < (b as number) ? -1 : (a as number) > (b as number) ? 1 : 0;
 
-// Two texts by the collator, 1,000 characters at a time: over the start two texts share, Firefox's takes time that
-// grows with the square of its length when no letter in it is without a mark. A text of up to 1,000 characters is one
-// piece; only a run of digits, or a letter and its mark, that lies across a cut can be ordered in another way
-const PIECE = 1_000;
+// Two texts by the collator, a piece of 1,000 to 1,040 characters at a time: over the start two texts share, Firefox's
+// takes time that grows with the square of its length when no letter in it is without a mark. A text of up to 1,000
+// characters is one piece. A longer one is cut before the first number that starts in the 40 characters after them, and
+// a zero stands there for the number. Each text is cut by itself, never by what it is compared with, or three texts
+// could each come before the next. A number of more than 40 digits, or a letter and its mark, can still be cut in two,
+// and where one text has other zeros in front of an earlier number, the two are cut at different places
+const NUMBER_START = /(?<=[^\p{Nd}\udc00-\udfff])\p{Nd}/u;
+function cut(text: string): readonly [piece: string, rest: string] {
+  // Not between the two units of one character
+  const end = (text.codePointAt(1_039) ?? 0) > 0xffff ? 1_041 : 1_040;
+  const at = text.slice(999, end).search(NUMBER_START);
+  return at < 0
+    ? [text.slice(0, end), text.slice(end)]
+    : [`${text.slice(0, 999 + at)}0`, text.slice(999 + at)];
+}
 function compareTexts(a: string, b: string, collator: Intl.Collator): number {
-  const end = Math.max(a.length, b.length);
-  let found = 0;
-  // `at <= end` is equivalent: two pieces past both ends are empty, and equal
-  // Stryker disable next-line EqualityOperator: see above
-  for (let at = 0; found === 0 && at < end; at += PIECE)
-    found = collator.compare(a.slice(at, at + PIECE), b.slice(at, at + PIECE));
-  return found;
+  let restA = a;
+  let restB = b;
+  while (Math.max(restA.length, restB.length) > 1_000) {
+    const ofA = cut(restA);
+    const ofB = cut(restB);
+    const found = collator.compare(ofA[0], ofB[0]);
+    if (found !== 0) return found;
+    restA = ofA[1];
+    restB = ofB[1];
+  }
+  // One piece each
+  return collator.compare(restA, restB);
 }
 
 function compareKeys(a: Key, b: Key, collator: Intl.Collator): number {

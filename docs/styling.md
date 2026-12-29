@@ -93,7 +93,7 @@ Set a token on any ancestor of the table and the pager (or on `:root`) to change
 | `--sdt-selected-text`               | the text of a selected data row, set with `--sdt-selected`                                                                                                                                                                                                                                                                                                                                                                                         | `CanvasText`                                                  |
 | `--sdt-border`                      | the divider between two body rows, a row and its open detail row too, and the cell borders                                                                                                                                                                                                                                                                                                                                                         | `color-mix(in srgb, CanvasText 15%, Canvas)`                  |
 | `--sdt-header-border`               | the rule below the header cells and below the last body row                                                                                                                                                                                                                                                                                                                                                                                        | `color-mix(in srgb, CanvasText 30%, Canvas)`                  |
-| `--sdt-focus`                       | the focus ring of the component's controls, the region and the table                                                                                                                                                                                                                                                                                                                                                                               | `--sdt-text`, else `CanvasText`                               |
+| `--sdt-focus`                       | the focus ring of the component's controls, the region, the table and a row                                                                                                                                                                                                                                                                                                                                                                        | `--sdt-text`, else `CanvasText`                               |
 | `--sdt-progress`                    | the progress indicator's bar                                                                                                                                                                                                                                                                                                                                                                                                                       | `CanvasText`                                                  |
 | `--sdt-control-border`              | the border of the buttons and fields of the table and the pager (not the sort buttons; of the filter and chooser icon buttons only under the pointer, on focus and while open; of the pager's buttons only the current page's and the hovered one), and of the filter dialogs and the column chooser                                                                                                                                               | `color-mix(in srgb, CanvasText 55%, Canvas)`                  |
 | `--sdt-control-muted`               | the controls' muted marks: the search box's placeholder text, a sort mark's muted triangles, and, until in use, a column's grip, separator and drag frame and the column chooser's glyphs; it needs 4.5:1 against the page (the placeholder is text) and 3:1 against the surface and the dialog's background; wherever it is unset, `--sdt-control-border` paints them, so set it, and the borders alone can go quieter, down to the 3:1 they need | `--sdt-control-border`                                        |
@@ -133,7 +133,7 @@ The size tokens take any length; their fallbacks are in `rem`, so the table foll
 font sizes inherit, so the table takes its container's. `density 'compact'` swaps the cell padding pair for the compact
 pair and changes nothing else.
 
-The component draws its own focus ring on its controls, the region and the table: a solid 2 px outline in `--sdt-focus`,
+The component draws its own focus ring on its controls, the region, the table and a row that takes focus: a solid 2 px outline in `--sdt-focus`,
 1 px outside the control (a column separator's inside its own box; the table's ring is drawn around the region, whose
 cells would cover one inside the table; keep a few pixels between the region and the edge of the viewport, or of a
 container that clips its overflow, or that side of the ring is cut). Without the token the ring takes `--sdt-text`, else
@@ -240,8 +240,9 @@ token itself, so a token your application leaves out takes its fallback.
 
 ## Classes
 
-Nine classes are public, and removing one or moving it to another element is a breaking change: `sdt` (the
-component's root element), `sdt-table`, `sdt-head-row`, `sdt-th`, `sdt-row`, `sdt-cell`, `sdt-pager` (the pager's
+Ten classes are public, and removing one or moving it to another element is a breaking change: `sdt` (the
+component's root element), `sdt-above` (with `stickyHeader="region"` only: the element that holds what stands above the
+region), `sdt-table`, `sdt-head-row`, `sdt-th`, `sdt-row`, `sdt-cell`, `sdt-pager` (the pager's
 `nav`), `sdt-control` (the header and body cells of the selection column and the details column) and `sdt-box` (the
 label around each row's selection box and around the header box). For state, select on these attributes instead: `aria-sort` on the lead sorted header, `aria-busy` on the table
 while it loads, and `aria-current="page"` on the pager's current page. Every other `sdt-*` class is internal and can
@@ -253,20 +254,23 @@ order. Restyle the controls that way:
 | Controls                                                                 | Selector                                   |
 | ------------------------------------------------------------------------ | ------------------------------------------ |
 | the sort buttons and the filter buttons in the header                    | `.sdt-th button`                           |
-| the filter badges, "Clear column filters", "Reset table" and "Try again" | `.sdt > button`                            |
+| the filter badges, "Clear column filters", "Reset table" and "Try again" | `:is(.sdt, .sdt-above) > button`           |
 | the search field and the filter dialogs' text and find fields            | `.sdt input[type="search"]`                |
 | the search options' selects, beside the search field                     | `.sdt-search select`                       |
 | the pager's buttons and its page-size select                             | `.sdt-pager button`, `.sdt-pager select`   |
-| `PageSize`'s select, placed in the table's `actions`                     | `.sdt > label select`                      |
+| `PageSize`'s select, placed in the table's `actions`                     | `:is(.sdt, .sdt-above) > label select`     |
 | the filter dialogs and their option labels                               | `.sdt-th [role="dialog"]`, `.sdt-th label` |
+
+With `stickyHeader="region"` the controls above the region lie in `sdt-above`, not directly in the root, so a rule on
+`.sdt > button` alone reaches only "Try again" there; the two selectors with `:is` hold in every layout.
 
 The page-size select has a fixed height (the line, the padding and the border, or 24 px: WebKit ignores a minimum
 height on a select). A rule that gives it more padding or a thicker border sets `block-size: auto` too, or the text is
 squeezed.
 
-Three of these selectors also reach controls of your own: `.sdt > label select` reaches a select your snippet puts
+Three of these selectors also reach controls of your own: the one for `PageSize`'s select reaches a select your snippet puts
 in a `label` directly in the table's root, `.sdt input[type="search"]` reaches a search field at any
-depth in the table, a cell snippet's included, and `.sdt > button` reaches a button your `heading`, `actions`,
+depth in the table, a cell snippet's included, and the one for the badges reaches a button your `heading`, `actions`,
 `criteria` or `panels` snippet puts directly in the table's root. No selector above reaches a button in a cell snippet,
 and a header holds only the column's `label` text. Give such a control a class of your own and a more specific rule.
 "Cancel" has no such selector yet.
@@ -277,7 +281,7 @@ A column's `class` adds its classes, as given, to the column's header cell, to e
 cell, beside the table's own; `headerClass` adds classes to the header cell only, after `class`. A column's `align`,
 `"start"` (the default), `"center"` or `"end"`, sets the inline alignment of its header cell, body cells and footer
 cell; `"start"` and `"end"` follow the text direction. With `Order` the type of your
-rows:
+rows, `total` a number in it:
 
 ```ts
 const columns: DataTableColumn<Order>[] = [
@@ -285,7 +289,7 @@ const columns: DataTableColumn<Order>[] = [
   {
     id: "total",
     label: "Total",
-    value: ({ row }) => row.total,
+    value: ({ row }) => row.total.toFixed(2),
     class: "num",
     align: "end",
   },
@@ -352,7 +356,7 @@ One that is not a function or throws shows the invalid-input alert and logs `cla
 
 The table sets a few properties on its elements through the CSSOM, which a strict content-security policy allows, and
 keeps them in step with its props: a sticky column's cells' `inset-inline-start` (their offset), the sticky header's
-`top` (`stickyTop`), and, while the columns are resizable, the `width` of the header cells and the table
+`top` (`stickyTop`, or 0 with `stickyHeader="region"`), and, while the columns are resizable, the `width` of the header cells and the table
 (`columnState.widths`, and 40 px for the box and details columns). Such a value beats every rule of a class or an
 element; only `!important` overrides it, and the table then no longer follows its props there. Change these through the
 props, and restyle a hook class through tokens.
@@ -372,6 +376,59 @@ placed first in `actions`, it starts the line above the table, where DataTables 
 stays at the end. "Try again" sits at the
 end of its line, below the table. The pager (`sdt-pager`) is a flex box too: the information at the start of its line,
 the page buttons at the end.
+
+## A table in a pane
+
+By default the table is as long as its rows and the page scrolls. Since 1.5.0, `stickyHeader="region"` scrolls the rows
+inside the table's own region instead, below its header row. Give the table's root a height, in your stylesheet:
+
+```css
+/* At most as tall as the window without what stands around the table; shorter with few rows */
+@media screen and (min-width: 40rem) and (min-height: 36rem) {
+  .orders .sdt {
+    max-block-size: calc(100dvh - 12rem);
+  }
+}
+```
+
+- **The height goes on the root**, the class `sdt`, not on the region: the search field, the buttons and your snippets
+  above the region take their part of it, and the region the rest. With `max-block-size` the table is as tall as its
+  rows up to that height, with `block-size` it fills the height.
+- **The region keeps 16rem**, or its table's height if that is less. In a smaller root it overflows the root downwards,
+  over what follows the table, such as the pager. So the rules give the root a height only in a window that has room for
+  it: **`min-width: 40rem` and `min-height: 36rem`** leave out a phone, where the buttons above the rows take several
+  lines, and a page zoomed far in. There the table is as long as its rows and the page scrolls. Raise them if more
+  stands above or around the rows, or if your stylesheet makes the root font larger than the browser's: these two count
+  in the browser's own font size, the heights in yours. Give a pane that is lower than the window a condition of its
+  own.
+- **`@media screen`** keeps the height off paper, where the table then prints whole.
+- **In a flex column with the pager**, let the root take what the pager leaves:
+
+```css
+@media screen and (min-width: 40rem) and (min-height: 36rem) {
+  .pane {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+  }
+
+  .pane > .sdt {
+    flex: 1;
+    min-block-size: 0;
+  }
+}
+```
+
+**A long table that is wider than its region is quicker in a pane.** Without one, Chromium paints every row of the page
+again for each step of a scroll and each ticked box, also those far out of view; in a pane it paints the rows near the
+view. With 1,000 rows of 15 columns, in Chromium on a processor slowed to a quarter, scrolling took 86 % less time in a
+pane, ticking a box 78 % and the next page 21 %. Where the page must scroll, `stickyHeader={true}` with a sticky column
+helped too: 63 % for scrolling and 75 % for ticking a box. Fewer rows on a page help with everything.
+
+The header sticks while it takes at most half of the region's height. A row your page brings into view with
+`scrollIntoView` can end under the header: give the rows a `scroll-margin-block-start` of the header's height. Switching
+between the layouts while the table is shown draws the parts around the region anew: a text typed in the search field and
+not yet searched for is lost, so choose the layout once.
 
 ## Column widths
 
