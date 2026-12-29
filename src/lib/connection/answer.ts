@@ -24,6 +24,62 @@ const failure = (message: string, code: unknown): Error =>
   });
 const mismatch = (reason: string, code: unknown = null): Error =>
   failure(`${MISMATCH}: ${reason}.`, code);
+// Whether the answer about the row after a page speaks for rows the page leaves out: its first row is none the page
+// shows. A server that takes rows out after it cut the page, as for rights read late, answers short pages too, and
+// the place after its last row holds a row shown already. That one can differ from the row shown, by a signed address
+// made anew or a field the page's own mapping dropped, so the two are compared by the fields that tell the shown rows
+// apart (an id is one): one of them alike is a row shown already, and no row, no field to compare, or one JSON cannot
+// hold, says nothing
+export function isLeftOut(
+  found: readonly unknown[],
+  shown: readonly unknown[],
+): boolean {
+  try {
+    // Without a row this throws
+    const [first] = found as Record<string, unknown>[];
+    const telling = Object.keys(first)
+      .map((key) => ({
+        own: JSON.stringify(first[key]),
+        // A field a shown row lacks is `undefined` here
+        others: new Set<string | undefined>(
+          (shown as Record<string, unknown>[]).map((row) =>
+            JSON.stringify(row[key]),
+          ),
+        ),
+      }))
+      .filter(
+        ({ others }) => others.size === shown.length && !others.has(undefined),
+      );
+    return (
+      telling.length > 0 && telling.every(({ own, others }) => !others.has(own))
+    );
+  } catch {
+    return false;
+  }
+}
+// What the console says of such a page, in development only
+export const leftOutWarning = (
+  limit: number,
+  received: number,
+  offset: number,
+): string =>
+  `SvelteDT: this page may leave out rows: ${limit} were asked for and ${received} received, and the server has one at offset ${offset} that the page does not show. Does the server cap "length"? Then offer no larger page size. Or its sort has equal values: end it with a unique column. Shown in development only.`;
+
+// What the console says, in development only, of a filtered total that ends the pager before the rows received
+export const lowTotalWarning = (
+  total: number,
+  received: number,
+  offset: number,
+): string =>
+  `SvelteDT: recordsFiltered is ${total}, but the page at offset ${offset} has ${received} rows. The pager ends at that count, so rows after it cannot be reached. Does the server count too few? Then send the number of all rows that match. Or does it ignore "start"? Then answer with the rows from there on. Shown in development only.`;
+
+// What the console says, in development only, of an answer with more rows than asked for
+export const surplusWarning = (
+  limit: number,
+  received: number,
+  offset: number,
+): string =>
+  `SvelteDT: ${limit} rows were asked for at offset ${offset} and ${received} received. The table draws them all, and the pager counts ${limit} to a page. Does the server ignore "length"? Then let it answer with that many rows at most. Shown in development only.`;
 
 function read<Row>(
   body: unknown,
@@ -75,8 +131,8 @@ function counted<Row>(
 
 // An answer body read as given: its `data` is the rows, the list itself, each count is read by `readCount`, and a
 // `draw` that is given must read to `sent`, the draw of the request answered (no check when `sent` is undefined: an
-// answer the helper did not ask for, loaded on the server). An `Error` when the answer's `error` is
-// truthy, when a check fails, naming the first one, or when a property of the body throws when read.
+// answer the helper did not ask for, loaded on the server). An `Error` when the answer's `error` is truthy, when a check
+// fails, naming the first one, or when a property of the body throws when read.
 export function readAnswer<Row>(
   body: unknown,
   sent: number | undefined,

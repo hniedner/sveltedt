@@ -5,6 +5,7 @@ import {
   firstFault,
   isCount,
   isObject,
+  isRecord,
   isSortEntry,
   rowKey,
 } from "./checks.js";
@@ -33,6 +34,15 @@ export const copySort = <T>(sort: T): T =>
       )
     : sort) as T;
 
+// What the console says, in development only, of `onfilters(null)`, which plain JavaScript can call: it has always
+// cleared the filters, while a query with null filters is refused
+export function warnOfNull(filters: unknown): void {
+  if (filters === null)
+    console.warn(
+      "SvelteDT: onfilters was called with null, which cleared every filter. If that was meant, call it with {}: a query whose filters are null is refused, and a later version may refuse this too. Shown in development only.",
+    );
+}
+
 // A filter state read as its kind's type names it, its selected list copied; anything else kept as it is for the type
 // checks to refuse
 const copyState = (state: unknown): unknown => {
@@ -51,23 +61,38 @@ const copyState = (state: unknown): unknown => {
  * keeps an id such as `__proto__` an own key (FILT-31); a value that is no record (a list too) is kept as it is.
  */
 const copyFilters = <T>(filters: T): T =>
-  (isObject(filters)
+  (isRecord(filters)
     ? Object.fromEntries(
         Object.entries(filters).map(([id, state]) => [id, copyState(state)]),
       )
     : filters) as T;
 
-/**
- * `query` with each default applied, field by field: a field given as `undefined` or `null` takes its default too.
- * The sort list and the filters record are copies (CONN-57, LOCAL-62).
- */
-export const hold = (query: DataTableQuery): HeldQuery => ({
-  sort: copySort(query.sort ?? []),
-  filters: copyFilters(query.filters ?? {}),
-  search: query.search ?? "",
-  offset: query.offset ?? 0,
-  limit: query.limit,
+// `query` with each default applied, field by field: a field given as `undefined` or `null` takes its default too. Only
+// `filters` keep a null, for the type checks to refuse: from a database or a JSON text it can mean "unknown", and a limit
+// of the rows read as none would show more of them without a word
+const filled = ({
+  sort,
+  filters = {},
+  search,
+  offset,
+  limit,
+}: DataTableQuery): HeldQuery => ({
+  sort: sort ?? [],
+  filters,
+  search: search ?? "",
+  offset: offset ?? 0,
+  limit,
 });
+
+/** `query` with its defaults (`filled`), its sort list and its filters record as copies (CONN-57, LOCAL-62). */
+export function hold(query: DataTableQuery): HeldQuery {
+  const held = filled(query);
+  return {
+    ...held,
+    sort: copySort(held.sort),
+    filters: copyFilters(held.filters),
+  };
+}
 
 // The query as one text: its sort entries by id and direction, its filters by id in sorted order, each by its kind and
 // its text or its selected values in their order (another order is another request, CONN-10), then the search, the
@@ -91,7 +116,7 @@ export const queryKey = (query: HeldQuery): string =>
   ]);
 
 // The query a table's props show, as one text; a table not given its page has no offset and no limit.
-// `hold` reads a null as absent too, which its type does not say
+// A prop given as null is absent, as `filled` reads it, which its type does not say
 export const tableQueryKey = (
   {
     sort,
@@ -101,9 +126,9 @@ export const tableQueryKey = (
   page: DataTableProps<never>["pageInfo"],
 ): string =>
   queryKey(
-    hold({
+    filled({
       sort,
-      filters,
+      filters: filters ?? undefined,
       search,
       offset: page?.offset,
       limit: page?.limit ?? 0,
@@ -172,7 +197,7 @@ export function misfit(query: unknown): HeldQuery | Error {
     [
       "filters",
       () =>
-        !isObject(held.filters) ||
+        !isRecord(held.filters) ||
         !Object.values(held.filters).every(isFilterState),
     ],
     ["search", () => typeof held.search !== "string"],

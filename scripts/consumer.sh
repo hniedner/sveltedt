@@ -58,9 +58,11 @@ case $(field "$PWD/bootstrap/node_modules/bootstrap/package.json" .version) in
 esac
 
 # Each app's production build (it also writes SvelteKit's generated tsconfig, which the type check extends), then its
-# type check (CON-09, CON-25, CON-36)
+# type check (CON-09, CON-25, CON-36). The first app holds the guides' pages, which an adopter's own check may refuse for
+# a warning; the plain app shows a rule Svelte warns of (CON-46)
 for app in . plain bootstrap; do
-  (cd "$app" && node_modules/.bin/vite build && node_modules/.bin/svelte-check --tsconfig ./tsconfig.json --threshold error)
+  level="--threshold error"; [ "$app" = . ] && level=--fail-on-warnings
+  (cd "$app" && node_modules/.bin/vite build && node_modules/.bin/svelte-check --tsconfig ./tsconfig.json $level)
 done
 
 # CON-27 and CON-38: no Tailwind output in the plain and Bootstrap apps' client CSS; CON-44 and CON-47: no app's own

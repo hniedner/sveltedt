@@ -118,8 +118,8 @@
   type="button"
   aria-label={words.filterButton(label)}
   popovertarget={dialogId}
-  onfocusout={pop.closeOnLeave}
-  onclick={pop.keepFocusOnClose}
+  onfocusout={(event) => pop.closeOnLeave(event)}
+  onclick={() => pop.keepFocusOnClose()}
 >
   <svg
     aria-hidden="true"
@@ -140,9 +140,9 @@
   tabindex="-1"
   role="dialog"
   aria-label={words.filterDialog(label)}
-  onfocusout={pop.closeOnLeave}
-  onbeforetoggle={pop.beforeToggle}
-  ontoggle={pop.focusFirst}
+  onfocusout={(event) => pop.closeOnLeave(event)}
+  onbeforetoggle={(event) => pop.beforeToggle(event)}
+  ontoggle={(event) => pop.focusFirst(event)}
 >
   {#if pop.open}
     {@const filter = handed.current}

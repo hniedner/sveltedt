@@ -1,9 +1,14 @@
 // The first page for a server load: the orders route's answer to the request, as the fields the connection helper
 // reads. When the route fails, one line goes to the server's log and the load gets no answer, so the page asks for its
-// first page in the browser and the table shows its own failed state, with "Try again", if that fails too. The line
-// names the kind of failure, never the answer's body: a backend's error text can carry its internals.
+// first page in the browser and the table shows its own failed state, with "Try again", if that fails too. A route that
+// has not answered in full after `WAIT` counts as failed: until this load ends, the visitor does not get the page. The
+// line names the kind of failure, never the answer's body: a backend's error text can carry its internals.
 // `fields` are the fields of a row that the page shows.
 import { plainRows } from "./plain-rows.ts";
+
+// How long the page waits for its rows, in milliseconds; after that it comes without them, and the browser asks again.
+// Yours to choose: more than the route takes on a busy day, or a slow backend is asked twice for each visit
+const WAIT = 5_000;
 
 export async function firstAnswer(
   fetch: typeof globalThis.fetch,
@@ -16,9 +21,18 @@ export async function firstAnswer(
   };
   let text: string;
   try {
-    const answer = await fetch(`/connection/orders?${request}`);
+    // Waited for as well as passed on: SvelteKit's `fetch` of a route of your own heeds the signal only until the route
+    // answers, not while the body is read
+    const signal = AbortSignal.timeout(WAIT);
+    const late = new Promise<never>((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason as Error));
+    });
+    const answer = await Promise.race([
+      fetch(`/connection/orders?${request}`, { signal }),
+      late,
+    ]);
     if (!answer.ok) return fail(`the orders route answered ${answer.status}`);
-    text = await answer.text();
+    text = await Promise.race([answer.text(), late]);
   } catch (e) {
     // The name and the system's code only: a fetch error's message can repeat the whole address, a token included
     const name = e instanceof Error ? e.name : typeof e;

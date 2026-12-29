@@ -14,15 +14,20 @@ export class TableFocus {
   // A focused button about to go hands focus to the table, which takes it without scrolling (A11Y-28, A11Y-30). The
   // tabindex is set only for this focus and goes with the table's blur. With invalid
   // input there is no table. It must run before the button leaves the DOM.
-  // `?.` never meets a null button: the hand-off runs while the going button is still drawn, and on its first run,
-  // before any button is drawn, `table` is null and `table &&` stops first (a plant without `?.` failed no row)
+  // The hand-off runs while the going button is still drawn; on its first run no button is
   readonly keep = (button: HTMLElement | null | undefined): void => {
-    const table = this.#table();
     // Stryker disable next-line OptionalChaining: unreachable, see above
-    if (table && button?.matches(":focus")) {
-      table.tabIndex = -1;
-      table.focus({ preventScroll: true });
-    }
+    if (button?.matches(":focus")) this.take();
+  };
+  // `row`: a data row takes it instead, the one now in the place of the row whose control had it (hand-over.svelte.ts)
+  readonly take = (row?: HTMLElement): void => {
+    const element = row ?? this.#table();
+    if (!element) return;
+    element.tabIndex = -1;
+    element.focus({ preventScroll: true });
+    row?.addEventListener("blur", () => row.removeAttribute("tabindex"), {
+      once: true,
+    });
   };
 
   // Held in the browser by the rows that hold `sdt-table-ring` (the region's class in DataTable.svelte)

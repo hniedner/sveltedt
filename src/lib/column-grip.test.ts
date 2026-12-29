@@ -2,6 +2,7 @@ import { render } from "@testing-library/svelte";
 import { flushSync, tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import DetailTable from "../../test/DetailTable.svelte";
+import { stubView } from "../../test/view-stub.ts";
 import { watchAdditions } from "../../test/watch-additions.ts";
 import DataTable from "./DataTable.svelte";
 import type {
@@ -749,13 +750,25 @@ describe("the drop line's place (COL-39)", () => {
   // Name, Code and Date in a row from the table's start; the table spans x 20 to 400 (LTR) or 410 (RTL)
   const LTR: Cells = { Name: [30, 130], Code: [130, 230], Date: [230, 330] };
   const RTL: Cells = { Name: [300, 400], Code: [200, 300], Date: [100, 200] };
-  type Options = { span?: readonly number[]; sticky?: readonly string[] };
+  type Options = {
+    span?: readonly number[];
+    sticky?: readonly string[];
+    // The region's width in its own px, where the application scales it
+    own?: number;
+    // The table's place and height in the region, in the region's own px
+    at?: readonly [top: number, height: number];
+  };
   // The line's place, `from`'s grip held over `to`'s header cell, with the columns of `sticky` sticky
   function place(
     dir: "ltr" | "rtl",
     cells: Cells,
     [from, to]: readonly [string, string],
-    { span = [20, dir === "ltr" ? 400 : 410], sticky = [] }: Options = {},
+    {
+      span = [20, dir === "ltr" ? 400 : 410],
+      sticky = [],
+      own = 990,
+      at = [32, 200],
+    }: Options = {},
   ) {
     const table = mount({
       columns: [
@@ -767,10 +780,16 @@ describe("the drop line's place (COL-39)", () => {
     const area = region(table);
     stub(area, 10, 1000, 20);
     const scrollLeft = dir === "ltr" ? 7 : -7;
-    const offsets = { scrollLeft, scrollTop: 5, clientLeft: 2, clientTop: 3 };
+    const offsets = {
+      ...{ scrollLeft, scrollTop: 5, clientLeft: 2, clientTop: 3 },
+      offsetWidth: own,
+    };
     for (const [key, value] of Object.entries(offsets))
       Object.defineProperty(area, key, { get: () => value, set() {} });
-    stub(table.container.querySelector("table")!, span[0], span[1], 50);
+    const element = table.container.querySelector("table")!;
+    stub(element, span[0], span[1], 50);
+    Object.defineProperty(element, "offsetTop", { get: () => at[0] });
+    Object.defineProperty(element, "offsetHeight", { get: () => at[1] });
     for (const [label, [left, right]] of Object.entries(cells))
       stub(headerCell(table, label), left, right);
     const held = gripOf(table, from);
@@ -800,6 +819,17 @@ describe("the drop line's place (COL-39)", () => {
       expect(place(dir, cells, [from, to])).toEqual(expected(dir, centre));
     },
   );
+
+  // The region 990 px wide on the screen is 495 of its own px: the boxes count half, its scroll and border as they are
+  it("inside an element the application scales by 2: the line's place in the region's own px", () => {
+    expect(
+      place("ltr", LTR, ["Name", "Date"], { own: 495, at: [17, 100] }),
+    ).toEqual({
+      left: `${String((330 - 1.5 - 10) / 2 + 7 - 2)}px`,
+      top: "17px",
+      height: "100px",
+    });
+  });
 
   // The table as wide as Name, Code and Date: the landing edge is the table's own, and the centre stays 1.5 px inside
   it.each([
@@ -867,6 +897,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
     cancelled.length = 0;
     vi.unstubAllGlobals();
     Reflect.deleteProperty(document.documentElement, "clientWidth");
+    Reflect.deleteProperty(document.documentElement, "clientHeight");
   });
   // Runs the frames asked for so far at `now`
   function frame(now: number) {
@@ -892,14 +923,14 @@ describe("the edge scroll of a drag (COL-47)", () => {
     span = { left: 0, right: 1000, top: 50, bottom: 250 },
     end = 1000,
   }: Options = {}) {
-    vi.stubGlobal(
+    stubView(
       "requestAnimationFrame",
       vi.fn((run: FrameRequestCallback) => {
         frames.set(++nextFrame, run);
         return nextFrame;
       }),
     );
-    vi.stubGlobal(
+    stubView(
       "cancelAnimationFrame",
       vi.fn((id: number) => {
         cancelled.push(id);
@@ -907,7 +938,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
       }),
     );
     define(document.documentElement, "clientWidth", () => 1024);
-    vi.stubGlobal("innerHeight", 768);
+    define(document.documentElement, "clientHeight", () => 768);
     const table = mount({
       columns: columns.map((c) => ({ ...c, sticky: sticky.includes(c.id) })),
       stickyHeader: flow,
@@ -917,6 +948,7 @@ describe("the edge scroll of a drag (COL-47)", () => {
     box(element, area);
     define(element, "clientLeft", () => area.clientLeft ?? 0);
     define(element, "clientWidth", () => area.clientWidth ?? 600);
+    define(element, "clientHeight", () => area.bottom - area.top);
     let position = 0;
     const scrollTo = ({ left }: ScrollToOptions) => {
       position = Math.min(Math.max(position + (left ?? 0), -end), end);

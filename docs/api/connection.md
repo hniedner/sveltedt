@@ -17,9 +17,11 @@ sends nothing on mount; without it, it sends one request on mount. While mounted
 `pager.onpage`, `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
 `table.onretry`, `reload()` and write to `query` that changes it (none when a sort or a filter is refused; before
 mount an intent only sets the query, which the mount sends), and maps each answer; a later request,
-`table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each request,
-except the query, `answer` and `searchOptions`: these are read once, at creation, and the query is then held by the
-helper, which `query` reads and writes.
+`table.oncancel` and unmounting abort the one still running. In development it sends one more after a page with two
+rows or more, but fewer than the total says it holds, a given `answer` included: for the row after it. A row there
+that the page does not show is named in the console, once, as the server may have left out rows. It reads `options`
+when it builds each request, except the query, `answer` and `searchOptions`: these are read once, at creation, and
+the query is then held by the helper, which `query` reads and writes.
 
 `reload()` and the intents can be called from an `$effect`: the effect follows what the application reads in it, never
 the helper's own state, so an answer or a failure does not run it again. `send` and `onerror` run untracked there too.
@@ -328,12 +330,13 @@ The options of the JSON form: `send` receives the plain object, which the applic
 
 > `readonly` `optional` **answer?**: `unknown`
 
-The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the
-table shows it from creation, so the server's HTML holds its rows, and no request goes out on mount. It is read
-with the checks of every answer, except `draw`, and counts as draw 1, so the first request sends `draw=2`. Build
-the server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no
-map entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server.
-`undefined` is no answer: the helper then loads the first page on mount.
+The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the table
+shows it from creation, so the server's HTML holds its rows, and no request goes out on mount (in
+development one can, for the row after a short page; it counts in `draw`). It is read with the checks of every
+answer, except `draw`, and counts as draw 1, so the next request sends `draw=2`. Build the
+server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no map
+entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server. `undefined`
+is no answer: the helper then loads the first page on mount.
 
 What a SvelteKit `load` returns is written into the page's HTML: pass only `data`, `recordsTotal`,
 `recordsFiltered` and whether there is an `error`, never the backend's error text, and rows holding only what
@@ -481,12 +484,13 @@ JavaScript) is sent bracketed.
 
 > `readonly` `optional` **answer?**: `unknown`
 
-The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the
-table shows it from creation, so the server's HTML holds its rows, and no request goes out on mount. It is read
-with the checks of every answer, except `draw`, and counts as draw 1, so the first request sends `draw=2`. Build
-the server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no
-map entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server.
-`undefined` is no answer: the helper then loads the first page on mount.
+The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the table
+shows it from creation, so the server's HTML holds its rows, and no request goes out on mount (in
+development one can, for the row after a short page; it counts in `draw`). It is read with the checks of every
+answer, except `draw`, and counts as draw 1, so the next request sends `draw=2`. Build the
+server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no map
+entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server. `undefined`
+is no answer: the helper then loads the first page on mount.
 
 What a SvelteKit `load` returns is written into the page's HTML: pass only `data`, `recordsTotal`,
 `recordsFiltered` and whether there is an `error`, never the backend's error text, and rows holding only what
@@ -595,7 +599,10 @@ Read once, at creation: options given later, through a getter filled after mount
 The application's transport: it resolves with the parsed answer body, not a `Response`. The helper calls it with
 one object holding the `request` and an abort `signal`, which is aborted when a later request is sent, the request
 is cancelled (`table.oncancel`) or the component unmounts while this one runs. A rejection, a synchronous throw or
-a missing promise is a failure, passed to `onerror` as it is.
+a missing promise is a failure, passed to `onerror` as it is. In development it is called once more after a page
+with two rows or more, but fewer than `recordsFiltered` says it holds, its `query` and `request` asking for the one
+row after that page (`limit` 1); a failure of that call is not reported. So `send` only sends: what the page keeps
+of the query, it reads from the connection.
 
 ###### Parameters
 

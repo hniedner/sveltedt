@@ -10,7 +10,8 @@
    so they are named; an application that wants its own line wraps its snippet in a div. PageSize's label, placed
    first, starts the line instead (PRD-B9) */
 /* @spec("THEME-60") */
-.sdt {
+.sdt,
+.sdt-above {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -19,18 +20,19 @@
 }
 
 /* @spec("THEME-60") */
-.sdt > * {
+:is(.sdt, .sdt-above) > * {
   flex: 1 1 100%;
 }
 
 /* @spec("THEME-60") */
-.sdt > :where(.sdt-search, .sdt-button, a, button, input, label, select, span) {
+:is(.sdt, .sdt-above)
+  > :where(.sdt-search, .sdt-button, a, button, input, label, select, span) {
   flex: 0 1 auto;
 }
 
 /* PageSize's label takes the line's free space after it, so it sits at the line's start and the rest at its end */
 /* @spec("THEME-60") */
-:where(.sdt) > .sdt-size {
+:where(.sdt, .sdt-above) > .sdt-size {
   margin-inline-end: auto;
 }
 
@@ -67,6 +69,40 @@
   min-width: 0;
 }
 
+/* `stickyHeader="region"` (#1826): the application gives the root its height, and the region takes what the parts above
+   it leave, scrolling the rows. The root is a column, so the parts that share the line above the region have an element
+   of their own there, `sdt-above`, laid out as the root is without a region. `sdt-room` holds the region at 16rem at the
+   least, or as tall as its table: the automatic minimum of a flex item is the smaller of its height and its content's,
+   but 0 for one that scrolls, which the region is. Below that the root overflows downwards */
+/* @spec("STK-20") */
+.sdt:where(.sdt-boxed) {
+  flex-flow: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+/* @spec("STK-20") */
+.sdt-boxed > * {
+  flex: none;
+}
+
+/* @spec("STK-20") */
+.sdt-room {
+  display: flex;
+  flex-direction: column;
+  block-size: 16rem;
+}
+
+/* @spec("STK-20") */
+.sdt-room:where(.sdt-boxed > *) {
+  flex: 1 1 content;
+}
+
+/* @spec("STK-20") */
+.sdt-region:where(.sdt-room > *) {
+  flex: 1 1 auto;
+}
+
 /* Separate borders with no spacing: every border here is one cell's side, so they draw as collapsed ones would, and a
    stuck header keeps its rule, which a collapsed border leaves behind in all three engines (STK-16) */
 /* @spec("THEME-10") */
@@ -97,6 +133,19 @@
 :where(.sdt-stuck) > thead {
   position: sticky;
   z-index: 2;
+}
+
+/* On paper nothing scrolls: the region shows all its rows */
+@media print {
+  /* @spec("STK-20") */
+  .sdt-region:where(.sdt-room > *) {
+    overflow: visible;
+  }
+
+  /* @spec("STK-20") */
+  :where(.sdt-room > .sdt-region > .sdt-stuck) > thead {
+    position: static;
+  }
 }
 
 /* The table fills its region; a wider one still scrolls it (PRD-T17) */
@@ -482,7 +531,8 @@
    0.375em below it; the margins are even, so the centres meet also for an item whose font differs (an engine's own
    for an application's button). After the controls' rule, which they tie with */
 /* @spec("THEME-60") */
-.sdt > :where(.sdt-search, .sdt-button, a, button, input, label, select, span) {
+:is(.sdt, .sdt-above)
+  > :where(.sdt-search, .sdt-button, a, button, input, label, select, span) {
   margin-block: 0.375em;
 }
 
@@ -492,11 +542,17 @@
   margin-block: 0.75em 0;
 }
 
+/* @spec("STK-20") */
+.sdt-boxed > :where(.sdt-button) {
+  align-self: flex-end;
+  margin-block: 0.75em 0;
+}
+
 /* The table's own buttons, on the line above the region and "Try again", have a light surface (PRD-T17); its text
    comes with it, so a page that themes its own colours without a colour scheme never puts its text on the system
    surface */
 /* @spec("THEME-51") */
-:where(.sdt) > .sdt-button {
+:where(.sdt, .sdt-above) > .sdt-button {
   /* A badge names selected values, which can be long and without a space (#1825) */
   max-inline-size: 100%;
   overflow-wrap: anywhere;
@@ -552,6 +608,16 @@
 /* @spec("THEME-71") */
 .sdt-table:where(:focus-visible) {
   outline-style: none;
+}
+
+/* The row that takes focus where another went (#1828): its ring is drawn inside it, as the region cuts one outside. A
+   sticky cell paints over it, so it draws its own */
+.sdt-row:where(:focus-visible),
+.sdt-sticky:where(.sdt-row:focus-visible > *) {
+  outline-style: solid;
+  outline-width: 2px;
+  outline-color: var(--sdt-focus, var(--sdt-text, CanvasText));
+  outline-offset: -2px;
 }
 
 /* A separator's ring is drawn inside its own box (THEME-71): the box ends at its header cell's end edge, where the
@@ -1088,7 +1154,7 @@
   /* The column chooser, a child of the root, opens under "Columns" with its end at the button's, as "Columns" ends the
      line above the region; it takes the fallbacks above. After the rule above, which it ties with */
   /* @spec("COL-40") */
-  :where(.sdt) > .sdt-dialog {
+  :where(.sdt, .sdt-above) > .sdt-dialog {
     position-area: block-end span-inline-start;
   }
 

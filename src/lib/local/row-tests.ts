@@ -7,8 +7,10 @@ import { refuse } from "./refusals.ts";
 import {
   applies,
   caseless,
+  finder,
   fold,
   holds,
+  isMarks,
   LONG,
   parseSearch,
   pattern,
@@ -93,7 +95,77 @@ function selectedKey(value: string): string {
 const startOf = (text: string): string =>
   `${text.length} ${caseless(text.slice(0, 16))}`;
 
-// A column filter's test, or none when it does not apply: a text without a word, an empty selection (LOCAL-26)
+// Whether a text may be put in a Set, or looked up in one. V8 finds texts of 16,384 letters and more there by their
+// length alone, so it goes through all it met of one length: 2,000 rows of 17,000 letters took 2.4 s, and nearly as
+// long when only looked up in a Set of one text (Node 26, 2026-12-26)
+const isShort = (text: string): boolean => text.length <= LONG;
+
+// What stands for a text in a Set: a short one itself, a longer one a number, the same for equal texts only. Its pieces
+// are short, so each gets its number by a lookup, and so does the row of their numbers. The letter before a short one
+// makes it no whole number: early Node 20, 22 and 24 find those by their value, and 32,000 chosen ones took 3 s
+function keysOfTexts(): (text: string) => string | number {
+  const numbers = new Map<string, number>();
+  const numberOf = (text: string): number => {
+    const number = numbers.get(text) ?? numbers.size;
+    numbers.set(text, number);
+    return number;
+  };
+  return (text) => {
+    if (isShort(text)) return `x${text}`;
+    const pieces: number[] = [];
+    for (let at = 0; at < text.length; at += LONG)
+      pieces.push(numberOf(text.slice(at, at + LONG)));
+    return numberOf(pieces.join());
+  };
+}
+
+// A text filter's test: its words, or a text of marks alone as it is, as the filter's badge says "contains"; none for a
+// text without either
+function textTest<Row>(
+  rows: readonly Row[],
+  id: string,
+  entry: LocalColumn<Row>,
+  text: string,
+  shown: Shown<Row>,
+): RowTest | undefined {
+  const words = parseSearch(text);
+  const marks = text.trim();
+  if (!applies(words) && !isMarks(marks)) return undefined;
+  // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
+  const texts = searchTexts(rows, id, entry, "", shown.get(id));
+  if (applies(words)) return (index) => holds(words, [fold(texts[index])]);
+  const found = finder(marks);
+  return (index) => found(texts[index]);
+}
+
+// The test of the selected values, of which there is one at least
+function selectedTest<Row>(
+  rows: readonly Row[],
+  id: string,
+  entry: LocalColumn<Row>,
+  chosen: readonly string[],
+): RowTest {
+  const values = chosen.map(selectedKey);
+  const keyOf = keysOfTexts();
+  // Looked up, not tried one by one: on a server the client chooses how many there are, and how long
+  const selected = new Set(values.map(keyOf));
+  const starts = new Set(values.map(startOf));
+  // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
+  const texts = searchTexts(rows, id, entry, "").map(fold);
+  // A long text gets its key only where it starts as a selected value does
+  const keys = texts.map((text) =>
+    isShort(text) || starts.has(startOf(text)) ? keyOf(text) : undefined,
+  );
+  // Each distinct text is compared once (#1764). Those without a key are one entry, which no value starts as
+  const distinct = new Map(keys.map((key, index) => [key, texts[index]]));
+  const matching = new Set<string | number | undefined>();
+  for (const [key, text] of distinct)
+    if (starts.has(startOf(text)) && selected.has(keyOf(caseless(text))))
+      matching.add(key);
+  return (index) => matching.has(keys[index]);
+}
+
+// A column filter's test, or none when it does not apply: an empty selection (LOCAL-26)
 function filterTest<Row>(
   rows: readonly Row[],
   id: string,
@@ -101,26 +173,11 @@ function filterTest<Row>(
   state: DataTableFilterState,
   shown: Shown<Row>,
 ): RowTest | undefined {
-  if (state.kind === "text") {
-    const words = parseSearch(state.text);
-    if (!applies(words)) return undefined;
-    // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
-    const texts = searchTexts(rows, id, entry, "", shown.get(id));
-    return (index) => holds(words, [fold(texts[index])]);
-  }
-  if (state.selected.length === 0) return undefined;
-  // Looked up, not tried one by one: on a server the client chooses how many there are
-  const selected = new Set(state.selected.map(selectedKey));
-  // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
-  const texts = searchTexts(rows, id, entry, "").map(fold);
-  const starts = new Set([...selected].map(startOf));
-  // Each distinct text is compared once (#1764)
-  const matching = new Set(
-    [...new Set(texts)].filter(
-      (text) => starts.has(startOf(text)) && selected.has(caseless(text)),
-    ),
-  );
-  return (index) => matching.has(texts[index]);
+  if (state.kind === "text")
+    return textTest(rows, id, entry, state.text, shown);
+  return state.selected.length === 0
+    ? undefined
+    : selectedTest(rows, id, entry, state.selected);
 }
 
 // The global search's test over the searchable columns, or none when its text holds no word

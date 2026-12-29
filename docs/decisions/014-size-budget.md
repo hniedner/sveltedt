@@ -76,6 +76,45 @@ with the library-first evaluation of method section 8. Figures were measured on 
 - **The probe budget raised to 38,250 bytes for 1.4.1 (owner, 2026-12-24):** the repairs of 1.4.1 measured 37,962 B
   locally. CI's figure is about 50 B larger, as its gzip runs on another processor: 37,596 B there against 37,546 B
   here on the same code (MEASURED, 2026-12-24). Back under 38,000 B is work for 1.5.0.
+- **The probe budget raised to 38,500 bytes for 1.5.0 (owner, 2026-12-25):** 1.5.0 measured 38,209 B on the
+  maintainer's Mac with gzip level 9, which the size step uses here and in CI, and 38,250 B with level 6, which comes
+  closest to CI's figure for the same code (about 50 B more there, see 1.4.1). The room above it is for repairs found
+  before the release, not for features. The figures below are of level 6. The second scroll layout came to 353 B more
+  than 1.4.1 at first; repeated work taken out (one helper for the size observers, one for a length set through the
+  CSSOM, the query's key without a copy of the query) brought it back to 37,956 B, and the repairs of keyboard focus
+  followed. What each new part costs, measured by taking it out and building, and what would come back without it:
+
+  | Part                                                                   | Cost | Without it                                                              |
+  | ---------------------------------------------------------------------- | ---- | ----------------------------------------------------------------------- |
+  | the scrolling pane goes back to its top for a new page, sort or search | 93 B | the reader sees the middle of the new page                              |
+  | the row in its place takes the focus of a row that goes (#1828)        | 74 B | the table takes it, and the keyboard user walks back through the header |
+  | a filter's badge that goes with Back hands its focus on (#1828)        | 67 B | focus falls to the page, as in 1.4.1                                    |
+  | a dragged width follows the pointer inside a scaled element            | 59 B | the known limit of 1.4.1                                                |
+  | Escape is the application's after a reorder closed a filter's dialog   | 26 B | a dialog of the application around the table does not hear it           |
+  | the pane's header lets go where it takes more than half of the pane    | 9 B  | in a small pane the header can cover the rows                           |
+
+  Only without the first five together would it be under 38,000 B (37,930 B). Proposed, not decided: after 1.5.0 a new
+  feature saves its own room or comes as an import of its own.
+
+- **The probe budget raised to 39,000 bytes, and that with `./local` to 45,500 bytes, for 1.5.0 (owner, 2026-12-26):**
+  the repairs of focus, panes and frames bring the probe from 38,365 B to 38,607 B, and those of the local source the
+  table with `./local` to 44,935 B (MEASURED locally, gzip level 9); with the limit for lists within lists 38,648 B and
+  45,063 B (2026-12-28). It takes the place of the 38,500 B above, as these repairs were first meant for a release of
+  their own. It is no room to fill: each repair names its bytes. About 380 B more, focus for a control that its own cell takes away or disables,
+  were taken out again before the release: four rounds of testers each found a case in which it took focus from the user.
+  Each measured by taking it out and building; together they are not the sum:
+
+  | Repair                                                                      | Table and pager | With `./local` |
+  | --------------------------------------------------------------------------- | --------------- | -------------- |
+  | a table in a frame takes no focus from a field of the page around it        | 85 B            | 95 B           |
+  | a table in a frame or popup goes by its window                              | 60 B            | 77 B           |
+  | Tab in a region partly outside the window keeps the control in the window   | 14 B            | 39 B           |
+  | Tab in a region under two scales, as `scale(1, 0.5)`                        | 9 B             | 29 B           |
+  | what holds focus stays in view as the rows of another query come            | 12 B            | 14 B           |
+  | the drop line's height under two scales                                     | -11 B           | -13 B          |
+  | a number across the 1,000th character of long texts is ordered by its value | 0 B             | 123 B          |
+  | capitals ẞ, ϴ, Adlam, Osage, Deseret found by their small letters           | 0 B             | 9 B            |
+
 - **The stylesheet measured minified (owner, 2026-12-07, #627):** the budget moved from 8,000 bytes on the file as
   packed to 4,000 bytes on the file minified by Lightning CSS. On main at 5e5ac0b5 (0.5.0) the file measured 7,621 B
   gzip as packed (raw 26,081; 147 comments, 15,469 raw bytes of them) and 2,127 B minified (raw 8,413), MEASURED: about

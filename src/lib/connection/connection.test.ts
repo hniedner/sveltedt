@@ -1750,8 +1750,16 @@ describe("CONN-29", () => {
       });
       await probe.answer(0, A1());
       expect(probe.connection.table.filters).not.toEqual({});
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      onTestFinished(() => warn.mockRestore());
       probe.connection.table.onfilters(
         given as unknown as Record<string, DataTableFilterState>,
+      );
+      // Null is named in development, as a query's null filters are refused; undefined is none everywhere
+      expect(warn.mock.calls).toEqual(
+        given === null
+          ? [[expect.stringMatching(/onfilters.*null.*cleared.*\{\}/)]]
+          : [],
       );
       expect(probe.onerror).not.toHaveBeenCalled();
       expect(probe.connection.table.filters).toEqual({});
@@ -1847,7 +1855,12 @@ describe("CONN-14", () => {
       table.onsearch("x");
       await probe.answer(3, A1({ draw: 4 }));
       probe.connection.pager?.onsize(25);
-      await probe.answer(4, A1({ draw: 5 }));
+      // A full page of 25, so no row after it is asked for
+      const full = Array.from({ length: 25 }, (_, i) => ({
+        id: `r${i}`,
+        name: `Row ${i}`,
+      }));
+      await probe.answer(4, A1({ draw: 5, data: full }));
       probe.connection.pager?.onpage(50);
       await probe.answer(5, A1({ draw: 6 }));
       expect(probe.send).toHaveBeenCalledTimes(6);

@@ -1,3 +1,4 @@
+import { DEV } from "esm-env";
 import { onMount, untrack } from "svelte";
 import type {
   DataTableFilterState,
@@ -13,10 +14,17 @@ import {
   nextQuery,
   pagerMisfit,
   sameQuery,
+  warnOfNull,
 } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
 import { isObject } from "../checks.js";
-import { readAnswer } from "./answer.js";
+import {
+  isLeftOut,
+  leftOutWarning,
+  lowTotalWarning,
+  readAnswer,
+  surplusWarning,
+} from "./answer.js";
 import type { Answer } from "./answer.ts";
 import { buildRequest, refusal, refusalOf, toParams } from "./request.js";
 import { initialSearch, readSettings, sameSettings } from "./settings.js";
@@ -75,6 +83,33 @@ function lastPage(
   return { ...asked, offset: Math.floor((total - 1) / limit) * limit };
 }
 
+// Where the row after a short page would be: a page with two rows or more, but fewer than the total says it holds. A server
+// that caps the length by itself answers so, and its reader would never see the rest; so does one whose total is an
+// estimate, or a row deleted between its count and its read, and there no row is missing. No rows at all are not
+// asked about, as past a search engine's window: the table says that in words of its own. Nor is a single row, as
+// nothing would tell the row found from it
+function afterShort(
+  { rows, total }: Answer<unknown>,
+  { offset, limit }: ConnectionHeldQuery,
+): number | undefined {
+  const count = rows.length;
+  return count > 1 && count < Math.min(limit, total - offset)
+    ? offset + count
+    : undefined;
+}
+
+// The mistake of the server that an answer shows by itself: more rows than asked for, or else a filtered total that ends
+// before the rows received. A page past it without rows is one to leave, no wrong count
+function mistakeIn(
+  { rows: { length }, total }: Answer<unknown>,
+  { offset, limit }: ConnectionHeldQuery,
+): string | undefined {
+  if (length > limit) return surplusWarning(limit, length, offset);
+  return length > 0 && offset + length > total
+    ? lowTotalWarning(total, length, offset)
+    : undefined;
+}
+
 // What a connection holds and does, one per createConnection. The query, the answer and the state of the load are read
 // by the returned object's getters, so they are state; the methods the table and the pager get are fields, so each can
 // be called on its own
@@ -107,6 +142,9 @@ class ServerPages<Row> {
   #draw: number;
   // The controller of the request now running; none once it settled
   #controller: AbortController | undefined;
+  // The controller of the last question about the row after a short page, and whether a row it found was named
+  #question: AbortController | undefined;
+  #warned = false;
   // Requests are sent only while mounted: before mount (in the script, or during a server render) the mount sends the
   // query, and after unmount nothing is left to show an answer (CONN-51)
   #mounted = false;
@@ -176,6 +214,7 @@ class ServerPages<Row> {
     else {
       const refused = this.#refusalNow();
       if (refused !== undefined) onerror(refused);
+      else if (this.answer !== undefined) this.#askAfter(this.answer);
     }
     return () => {
       // After unmount a write only sets the query, and a refused one changes nothing
@@ -183,6 +222,7 @@ class ServerPages<Row> {
       this.#refuse = () => {};
       this.#mounted = false;
       this.#controller?.abort();
+      this.#question?.abort();
     };
   }
 
@@ -201,7 +241,9 @@ class ServerPages<Row> {
   // would run it again (CONN-50, #1755)
   readonly load = (): void =>
     untrack(() => {
-      if (this.#mounted) this.#loadNow();
+      if (!this.#mounted) return;
+      this.#question?.abort();
+      this.#loadNow();
     });
 
   // `isLastPage`: the request for the last page, in place of one past it
@@ -249,10 +291,46 @@ class ServerPages<Row> {
         this.busy = false;
         this.answer = { ...read, asked };
         this.status = "ready";
+        this.#askAfter(this.answer);
       }, fail);
     } catch (thrown) {
       fail(thrown);
     }
+  }
+
+  // In development, names in the console more rows than asked for, or a total below them; else asks quietly for the
+  // one row after a short page, and names a row there that the page does not show. One line for each table. The page
+  // stays: a row there is a sign that the server caps the length, no proof, as a sort with equal values can order
+  // two requests differently, and rows can go between them. So a reader is told nothing, and in production no
+  // request is sent. A later load and the unmount drop the question
+  #askAfter(shown: Answer<Row> & { asked: ConnectionHeldQuery }): void {
+    // Not beside a load, which `onerror` may have started at mount. A failure of the request says nothing about the row
+    if (!DEV || this.#warned || this.#controller) return;
+    const mistake = mistakeIn(shown, shown.asked);
+    if (mistake !== undefined) {
+      this.#warned = true;
+      console.warn(mistake);
+    } else this.#findLeftOut(shown).catch(() => {});
+  }
+
+  async #findLeftOut(
+    shown: Answer<Row> & { asked: ConnectionHeldQuery },
+  ): Promise<void> {
+    const { rows, asked } = shown;
+    const offset = afterShort(shown, asked);
+    if (offset === undefined) return;
+    const sent = ++this.#draw;
+    const { signal } = (this.#question = new AbortController());
+    const query = { ...asked, offset, limit: 1 };
+    const request = buildRequest(this.#options.columns, query, sent);
+    const read = readAnswer<Row>(
+      await this.#send(request, signal, query),
+      sent,
+    );
+    if (signal.aborted || read instanceof Error || !isLeftOut(read.rows, rows))
+      return;
+    this.#warned = true;
+    console.warn(leftOutWarning(asked.limit, rows.length, offset));
   }
 
   // Asks for the last page in place of a page past it, and says whether it did; not for a query no longer held
@@ -425,7 +503,8 @@ class ServerPages<Row> {
   readonly onfilters = (
     next: Readonly<Record<string, DataTableFilterState>>,
   ): void => {
-    const held = misfit({ filters: next, limit: 1 });
+    if (DEV) warnOfNull(next);
+    const held = misfit({ filters: next ?? undefined, limit: 1 });
     untrack(() => {
       if (held instanceof Error) return this.#refuse(held);
       const { filters } = held;
@@ -494,9 +573,11 @@ class ServerPages<Row> {
  * `pager.onpage`, `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
  * `table.onretry`, `reload()` and write to `query` that changes it (none when a sort or a filter is refused; before
  * mount an intent only sets the query, which the mount sends), and maps each answer; a later request,
- * `table.oncancel` and unmounting abort the one still running. It reads `options` when it builds each request,
- * except the query, `answer` and `searchOptions`: these are read once, at creation, and the query is then held by the
- * helper, which `query` reads and writes.
+ * `table.oncancel` and unmounting abort the one still running. In development it sends one more after a page with two
+ * rows or more, but fewer than the total says it holds, a given `answer` included: for the row after it. A row there
+ * that the page does not show is named in the console, once, as the server may have left out rows. It reads `options`
+ * when it builds each request, except the query, `answer` and `searchOptions`: these are read once, at creation, and
+ * the query is then held by the helper, which `query` reads and writes.
  *
  * `reload()` and the intents can be called from an `$effect`: the effect follows what the application reads in it, never
  * the helper's own state, so an answer or a failure does not run it again. `send` and `onerror` run untracked there too.

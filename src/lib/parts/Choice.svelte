@@ -30,7 +30,7 @@
   {id}
   class="sdt-field"
   onchange={choose}
-  onkeydown={keepFormOnEnter}
+  onkeydown={(event) => keepFormOnEnter(event)}
 >
   {#each choices as choice (choice.value)}
     <option value={choice.value} selected={choice.value === value}>

@@ -192,6 +192,7 @@ const faults: [string, Props, keyof typeof TEXTS, string?][] = [
   // applied filters
   ["filters a list", { filters: cast([]) }, "filterStateInvalid"],
   ["filters a text", { filters: cast("name") }, "filterStateInvalid"],
+  ["filters a Map", { filters: cast(new Map()) }, "filterStateInvalid"],
   ["an entry null", { filters: cast({ name: null }) }, "filterStateInvalid"],
   [
     "an unknown column",

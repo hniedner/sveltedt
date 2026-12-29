@@ -1,4 +1,5 @@
 import { on } from "svelte/events";
+import { scaleOf } from "./widths.js";
 
 // The table's side of a pointer drag of an element: a press at a point, which may refuse the drag, its moves, its
 // release at a point, and a drag ended with no release (Escape, a cancelled pointer, the element gone)
@@ -112,11 +113,14 @@ export function placeLine(
     ),
     whole.right - 1.5,
   );
+  // The box's px are the screen's, the line's are the region's own, where the application scales it
+  const left = (x - 1.5 - view.left) / scaleOf(region);
   const place = (name: string, value: number) =>
     line.style.setProperty(name, `${String(value)}px`);
-  place("left", x - 1.5 - view.left + region.scrollLeft - region.clientLeft);
-  place("top", whole.top - view.top + region.scrollTop - region.clientTop);
-  place("height", whole.height);
+  place("left", left + region.scrollLeft - region.clientLeft);
+  // The region is the table's offset parent, so these are its own px already
+  place("top", table.offsetTop);
+  place("height", table.offsetHeight);
 }
 
 // The scroller's free box during a drag, in viewport pixels: from the sticky columns' end to the scroller's end, cut to

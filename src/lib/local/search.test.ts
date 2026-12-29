@@ -119,9 +119,10 @@ describe("LOCAL-20", () => {
     ["!r", "all"],
     ["", "all"],
     ["   ", "all"],
-    ['"', "all"],
-    ['""', "all"],
-    ["!", "all"],
+    // Marks alone are looked for as they are
+    ['"', "g"],
+    ['""', "none"],
+    ["!", "none"],
     ['“red apple"', "none"],
     ['"red" pear', "b"],
     ['"red apple" red', "a"],
@@ -171,6 +172,51 @@ describe("LOCAL-21", () => {
   it("applies to the search as to a filter", () => {
     expect(found(values, search("isik"))).toEqual(["a", "b"]);
     expect(found(values, search("DIYARBAKIR"))).toEqual(["c"]);
+  });
+});
+
+// A host's case-insensitive expression without the flag u does not find these
+describe("a capital that only its own small letter spells", () => {
+  const values = [
+    "STRAẞE",
+    "Straße",
+    "strasse",
+    "𞤀𞤁",
+    "𞤢𞤣",
+    "𐓏𐓐",
+    "𐓷𐓸",
+    "𐐀",
+    "𐐨",
+    "ϴ",
+    "θ",
+  ];
+  const pairs: [string, string][] = [
+    ["straße", "a b"],
+    ["STRAẞE", "a b"],
+    ["strasse", "c"],
+    // Adlam, Osage and Deseret, small and capital
+    ["𞤢𞤣", "d e"],
+    ["𞤀𞤁", "d e"],
+    ["𐓷𐓸", "f g"],
+    ["𐓏𐓐", "f g"],
+    ["𐐨", "h i"],
+    ["𐐀", "h i"],
+    // The capital theta that is a symbol
+    ["θ", "j k"],
+    ["ϴ", "j k"],
+  ];
+  it.each(pairs)(
+    "%s: the search, a text filter and a selection keep %s",
+    (given, expected) => {
+      for (const query of [search(given), text(given), selection([given])])
+        expect(found(values, query)).toEqual(answer(expected, 11));
+    },
+  );
+  it("leaves the letters an expression keeps apart as they were: a dotted or long s, Kelvin's K, a face", () => {
+    expect(found(["ſ", "s", "S"], text("s"))).toEqual(["b", "c"]);
+    expect(found(["ſ", "s", "S"], selection(["ſ"]))).toEqual(["a"]);
+    expect(found(["😀", "😁"], text("a 😀"))).toEqual([]);
+    expect(found(["😀 a", "😁 a"], text("a 😀"))).toEqual(["a"]);
   });
 });
 
@@ -426,6 +472,51 @@ describe("LOCAL-25", () => {
   it.each(table)("search %j keeps %s", (filter, expected) => {
     expect(found(values, search(filter))).toEqual(answer(expected, 4));
   });
+});
+
+// A filter's badge says "contains", so a text of marks alone, which gives the search no word, is looked for as it is
+describe("a text filter without a word", () => {
+  const values = ['3" pipe', "3 pipe", "wait!", "e\u0301", "$5", "5 %", null];
+  it.each([
+    ['"', "a"],
+    [' " ', "a"],
+    ['""', "none"],
+    ["!", "c"],
+    ["\u0301", "d"],
+    // A letter or digit after "!" is ignored, as in DataTables: one more makes it a word left out
+    ["!p", "all"],
+    ["!5", "all"],
+    [" ", "all"],
+  ])("%j keeps %s", (filter, expected) => {
+    expect(found(values, text(filter))).toEqual(answer(expected, 7));
+  });
+  it.each(['!" "', "!\u200b", "!\u2800"])(
+    "a search of %j leaves out no row, as nobody sees what stands after the mark",
+    (query) => {
+      const blanks = ["a b", "a\u200b", "a\u2800"];
+      expect(found(blanks, search(query))).toEqual(answer("all", 3));
+    },
+  );
+  it("of white space alone is no filter, so a column whose values cannot be searched is not refused", () => {
+    const held = [Symbol("a"), Symbol("b")];
+    expect(found(held, text(" "))).toEqual(answer("all", 2));
+    expect(() => found(held, text('"'))).toThrow("cannot search a value");
+  });
+  it('a search of " alone keeps all rows, as one who types a phrase begins with it', () => {
+    expect(found(values, search('"'))).toEqual(answer("all", 7));
+  });
+  // Of the symbols, DataTables leaves out those an expression has a meaning for, and ignores the others
+  it.each([
+    ["!$", "a b c d f g"],
+    ["!%", "a b c d e g"],
+    ["!!", "a b d e f g"],
+  ])(
+    "%s leaves out the rows with the symbol, in a filter and in a search",
+    (query, expected) => {
+      expect(found(values, text(query))).toEqual(answer(expected, 7));
+      expect(found(values, search(query))).toEqual(answer(expected, 7));
+    },
+  );
 });
 
 // @spec("LOCAL-26")

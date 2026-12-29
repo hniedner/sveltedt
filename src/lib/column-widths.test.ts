@@ -9,6 +9,7 @@ import type {
   DataTableColumnState,
   DataTableProps,
 } from "./types.ts";
+import { scaleOf } from "./widths.ts";
 
 // The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
 const errors = useConsoleErrors({ faultsOnly: true });
@@ -292,6 +293,22 @@ describe("a pointer drag of a separator (COL-31, COL-37)", () => {
     expect(cellWidth("Name")).toBe(`${width}px`);
     expect([cellWidth("Code"), cellWidth("Date")]).toEqual(["120px", "120px"]);
     expect(tableWidth()).toBe(`${Number(width) + 240}px`);
+  });
+
+  // The table is drawn twice as wide on the screen as its own px say, as inside an element with `zoom: 2`
+  it("inside an element the application scales by 2, 60 px of the screen are 30 of the table's: valuenow and the release", () => {
+    const { oncolumnstate } = mount();
+    const table = screen.getByRole("table");
+    Object.defineProperty(table, "offsetWidth", { value: 440 });
+    vi.spyOn(table, "getBoundingClientRect").mockReturnValue({
+      width: 880,
+    } as DOMRect);
+    const separator = pressAndMove(160);
+    expect(now(separator)).toBe("230");
+    separator.dispatchEvent(pointer("pointerup", 180));
+    expect(oncolumnstate.mock.calls).toEqual([
+      [{ hidden: [], widths: { ...NAMED, name: 240 } }],
+    ]);
   });
 
   // The press focuses the separator, so Escape reaches it (COL-16), and scrolls nothing to show it: the column under
@@ -585,5 +602,22 @@ describe("invalid input while widths and oncolumnstate are given (COL-21, RND-05
     ).toEqual(["This table cannot be shown."]);
     expect(container.querySelector("table")).toBeNull();
     expect(errors()).toEqual([expect.stringMatching(/^SvelteDT: \w+/)]);
+  });
+});
+
+describe("the scale of an element", () => {
+  it.each([
+    ["drawn as wide as its own px say", 300, 300, 1],
+    ["scaled up", 300, 450, 1.5],
+    ["scaled down", 300, 150, 0.5],
+    ["without a layout, as in jsdom", 0, 0, 1],
+    ["with a box a test gave it and no width of its own", 0, 300, 1],
+  ])("%s", (_name, own, drawn, scale) => {
+    const element = document.createElement("div");
+    Object.defineProperty(element, "offsetWidth", { value: own });
+    vi.spyOn(element, "getBoundingClientRect").mockReturnValue({
+      width: drawn,
+    } as DOMRect);
+    expect(scaleOf(element)).toBe(scale);
   });
 });

@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "1.4.2",
+  version: "1.5.0-next.0",
   features: [
     {
-      name: "A search that leaves out many words answers at once",
+      name: "A table in a pane",
       sentence:
-        'Type words with a "!" in front, such as !a1 !b2 !c3, into the search field: the rows that hold none of them stay, however many you type.',
+        'With stickyHeader="region" the rows scroll inside the table, under a header row that stays at its top, while the page stands still. Your stylesheet gives the table its height.',
       views: [
         {
-          label: "A table with rows in the browser",
-          href: "/local.html",
-          shows: "Item 22",
+          label: "A table 320 pixels high",
+          href: "/sticky.html?region&pane",
+          shows: "Row 001",
         },
       ],
     },

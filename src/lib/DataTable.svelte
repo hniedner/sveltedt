@@ -18,7 +18,7 @@ The data table. Its props are {@link DataTableProps}.
   import { detailRows, focusClosing } from "./detail-rows.js";
   import { DrawnRows } from "./drawn-rows.svelte.js";
   import { handOver, handOverRows } from "./hand-over.svelte.js";
-  import { changedFilters, narrows } from "./filters.js";
+  import { changedFilters, emptyOf } from "./filters.js";
   import { settingsOf } from "./search-settings.js";
   import { nextExpanded, nextFilters, tableQueryKey } from "./intents.js";
   import { infoLine } from "./pager.js";
@@ -47,7 +47,7 @@ The data table. Its props are {@link DataTableProps}.
     validateTable,
   } from "./validate.js";
   import { LiveCount, TableView } from "./view.svelte.js";
-  import { pinWidth } from "./widths.js";
+  import { pinPx } from "./widths.js";
 
   const props: DataTableProps<Row> = $props();
   // Only an absent status is ready: null is a fault (RND-05)
@@ -116,10 +116,8 @@ The data table. Its props are {@link DataTableProps}.
   const fault = $derived(
     validateTable(props, {
       status,
-      cached: {
-        rows: () => rowsFault,
-        hooks: () => rowClassFault || cellClassFault,
-      },
+      rows: () => rowsFault,
+      hooks: () => rowClassFault || cellClassFault,
     }),
   );
   // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
@@ -172,16 +170,8 @@ The data table. Its props are {@link DataTableProps}.
   const span = $derived(shownColumns.length + controls);
   // The footer row shows while a shown column has a footer (FTR-02)
   const footed = $derived(shownColumns.some(hasFooter));
-  // The empty body's message: an empty page while the total says there are rows (#1815); no match while the table's own
-  // search or a column filter applies; no data otherwise, the rows the application's own criteria emptied included
-  // (STATE-03, STATE-30). Read only while the input is valid
-  const emptyText = $derived(
-    props.pageInfo?.total
-      ? words.emptyPage
-      : narrows(props.search, props.filters)
-        ? words.noMatch
-        : words.empty,
-  );
+  // The empty body's message (STATE-03). Read only while the input is valid
+  const emptyText = $derived(emptyOf(props, words));
   // The keys of the open rows' ids (CHILD-02); read only while the input is valid. A placeholder entry in place of
   // the empty fallback would open only a row whose id is that placeholder
   // Stryker disable next-line ArrayDeclaration: equivalent, see above
@@ -193,7 +183,7 @@ The data table. Its props are {@link DataTableProps}.
     shown: () => shownColumns,
     controls: () => controls,
   });
-  $effect(() => pinWidth(table, widths.table));
+  $effect(() => pinPx(table, "width", widths.table));
   // The words of the last move or resize `columnState` showed (COL-12, COL-18, #1759)
   const changes = new ColumnWords({
     columnState: () => props.columnState,
@@ -239,21 +229,21 @@ The data table. Its props are {@link DataTableProps}.
     () => drawn.keys,
     (rowId) => props.onpointrow?.(rowId),
   );
-  // Counted only while the rows shown are the answer (A11Y-05): the pager's line where the table is given its page
+  // The rows shown are the answer to the query
+  const settled = $derived(fault === null && status === "ready" && !busy);
+  // Counted only while they are (A11Y-05): the pager's line where the table is given its page
   // (A11Y-53), else the row count
   const count = $derived(
-    fault !== null || status !== "ready" || busy
+    !settled
       ? ""
       : props.pageInfo == null
         ? words.rowCount(props.rows.length)
         : infoLine(words, props.pageInfo),
   );
-  // The search settings each select shows: every option's id with its entry, or its first choice (#1737); none while
-  // a fault shows, as reading them needs valid input
+  // The search settings each select shows: every option's id with its entry, or its first choice (#1737); read only
+  // with valid input
   const shownSettings = $derived(
-    fault === null
-      ? settingsOf(props.searchOptions ?? [], props.searchSettings)
-      : {},
+    settingsOf(props.searchOptions ?? [], props.searchSettings),
   );
   // The table's query by value, with the page's offset and limit where it is given its page (A11Y-53) and the search
   // settings shown, so a change of a setting is a change of the query too (#1737); read only with valid input
@@ -263,19 +253,18 @@ The data table. Its props are {@link DataTableProps}.
   // Spoken after the settle delay that follows a change of the query or the end of a load (A11Y-05): the query with
   // whether the table is ready, so a load's end is a change too
   const live = new LiveCount(
-    () => (fault === null ? `${status === "ready" && !busy} ${asked}` : ""),
+    () => (fault === null ? `${settled} ${asked}` : ""),
     () => count,
     () => props.pageInfo != null,
   );
   // Loading or busy, with valid input: what the slow-load feedback waits on (STATE-09)
   const pending = $derived(fault === null && (status === "loading" || busy));
-  // With the sticky header and valid input the region scrolls nothing and the document scrolls the table (STK-09,
-  // PRD section 5.1, design D)
-  // `fault === null` made true is equivalent: with a fault there is no table, header or region for `flow` to act on
-  // (a plant failed no vitest row and no sticky, sticky-focus or slow-load.spec.ts row); the `stickyHeader === true`
-  // operand's mutants are killed by vitest rows (Stryker run on #801)
-  // Stryker disable next-line ConditionalExpression: see above
-  const flow = $derived(fault === null && props.stickyHeader === true);
+  // With the sticky header the region scrolls nothing and the document scrolls the table (STK-09, PRD section 5.1,
+  // design D). With a fault there is no table, header or region for it to act on
+  const flow = $derived(props.stickyHeader === true);
+  // The region scrolls in both axes and the header sticks to its top (#1826). The elements around the region follow the
+  // prop alone: with a fault they stay, and so do the application's controls in them
+  const boxed = $derived(props.stickyHeader === "region");
   // The slow-load state of PRD-B2
   const view = new TableView(
     () => pending,
@@ -286,11 +275,15 @@ The data table. Its props are {@link DataTableProps}.
     () => flow,
   );
   // The sticky header: whether it fits, `stuck`, and its offset (STK-01, STK-04)
-  const header = new StickyHeader(
-    () => flow,
-    () => props.stickyTop,
-    () => table,
-  );
+  const header = new StickyHeader({
+    flow: () => flow,
+    boxed: () => boxed,
+    stickyTop: () => props.stickyTop,
+    // Stryker disable next-line ArrowFunction: see `stickyCells` below
+    table: () => table,
+    // Stryker disable next-line ArrowFunction: see `stickyCells` below
+    region: () => region,
+  });
   // For the focus hand-off and the region's Tab stop: bind:this sets them, and nulls them when their element goes.
   // State, because a variable that bind:this sets inside an {#if} must be declared with $state(...) (the compiler warns
   // otherwise)
@@ -362,6 +355,7 @@ The data table. Its props are {@link DataTableProps}.
   // moves in the same change, the element found is the button it handed focus to (CHILD-13)
   const shownRows = handOverRows(
     () => ({
+      status,
       rows: drawn.current,
       getRowId: props.getRowId,
       // Invalid columns may be no list, and are not drawn: the alert stands in their place, and the flush that ends the
@@ -373,41 +367,33 @@ The data table. Its props are {@link DataTableProps}.
       selection: props.selection,
     }),
     () => table,
+    focus.take,
   );
   // The sticky columns' offsets and the focus scroll (STK-03, STK-05, STK-08). Stryker's runner has no ResizeObserver
   // and no layout, so the host's mutants disabled below are held in the browser, each shown by planting it. A getter
   // made `() => undefined` fails STK-03's rows (sticky-columns.spec.ts) for table, and THEME-71's
-  // (focus-ring-clip.spec.ts) or STK-08's (sticky-focus.spec.ts) for table, region and flow. `cells`
-  // emptied fails STK-05's "columns given with Code before Name", `drawn` emptied its "the rows replaced by rows of
+  // (focus-ring-clip.spec.ts) or STK-08's (sticky-focus.spec.ts) for table, region and flow. `drawn`
+  // emptied fails STK-05's "columns given with Code before Name" and "the rows replaced by rows of
   // other ids" (sticky-columns.spec.ts). Vitest kills stickyCount's getter made `() => undefined`, so it has none
   const stickyCells = new StickyCells({
     header,
-    // Stryker disable next-line ArrowFunction: see above
-    table: () => table,
-    // Stryker disable next-line ArrowFunction: see above
-    region: () => region,
     stickyCount: () => stickyCount,
-    // Stryker disable next-line ArrowFunction: see above
-    flow: () => flow,
-    // Stryker disable next-line BlockStatement: see above
-    cells: () => {
-      void shownColumns;
-      void props.selection;
-      void props.detail;
-    },
+    shownQuery: () => (settled ? asked : null),
+    // `shownRows.drawn`, as the header's cells are drawn after its row under `experimental.async`
     // Stryker disable next-line BlockStatement: see above
     drawn: () => {
-      void shownRows.drawn;
-      void props.selection;
-      void props.detail;
-      void footed;
+      // Stryker disable next-line ArrayDeclaration: see above
+      void [shownRows.drawn, props.selection, props.detail, footed];
+      // Either, changed in place in a page's own $state columns, draws a column's cells anew
+      for (const column of shownColumns)
+        void ["cell" in column, column.rowHeader];
     },
   });
   let searchField: { clear: () => void } | undefined = $state();
   let skipTarget: HTMLDivElement | undefined = $state();
 </script>
 
-<div class="sdt" id={rootId} onfocusin={stickyCells.onfocusin}>
+{#snippet above()}
   <!-- The way past the table, its first stop (A11Y-36). The href works before hydration; a press focuses the target
        without a navigation, which would change the application's URL and history (A11Y-48) -->
   <a
@@ -470,6 +456,126 @@ The data table. Its props are {@link DataTableProps}.
       widthOf={changes.sizeOf}
     />{/if}
   {@render props.panels?.()}
+{/snippet}
+
+{#snippet scroller()}
+  <div
+    bind:this={region}
+    class={[
+      "sdt-region",
+      // Stryker disable next-line StringLiteral: held in the browser by STK-09's rows (sticky.spec.ts)
+      flow && "sdt-flow",
+      // Held in the browser by THEME-71's "the table" row (focus-ring-clip.spec.ts) and THEME-70's rows of the
+      // region, the table and the skip link's target (focus-ring.spec.ts)
+      // Stryker disable next-line StringLiteral: see above
+      focus.ring && "sdt-table-ring",
+    ]}
+    onscroll={() => drag.follow()}
+    role="region"
+    aria-label={props.regionLabel}
+  >
+    <table
+      bind:this={table}
+      class={[
+        "sdt-table",
+        widths.sizing && "sdt-fixed",
+        (props.striped ?? true) && "sdt-striped",
+        (props.hover ?? true) && "sdt-hover",
+        props.cellBorders && "sdt-cell-borders",
+        // Stryker disable next-line StringLiteral: held in the browser by STK-04 and STK-16 (sticky.spec.ts)
+        header.wanted && "sdt-sticky-header",
+        // Stryker disable next-line StringLiteral: held in the browser by STK-01 (sticky.spec.ts)
+        header.stuck && "sdt-stuck",
+        // Stryker disable next-line StringLiteral: held in the browser by STK-17 (sticky-columns.spec.ts)
+        sticks && "sdt-sticky-columns",
+        props.density === "compact" && "sdt-compact",
+      ]}
+      aria-busy={busy || status === "loading"}
+      onfocus={(event) => focus.onfocus(event)}
+      onblur={(event) => focus.onblur(event)}
+    >
+      <caption class="sdt-caption">
+        {props.caption}{#if shownColumns.some((column) => column.sortable)}{SPACE}<span>
+            {words.sortableHint}
+          </span>{/if}
+      </caption>
+      <thead bind:this={header.thead}>
+        <tr class="sdt-head-row" bind:this={header.headRow}>
+          <HeadControls
+            selection={props.selection}
+            detail={props.detail}
+            {words}
+            {sticks}
+            {boxes}
+            width={widths.control}
+          />
+          {#each shownRows.current.columns as column (column.id)}
+            <HeaderCell
+              {column}
+              {order}
+              describedBy={sortHintId(column)}
+              {words}
+              onkeydown={shift.onkey}
+              onblur={shift.clear}
+              onpress={(event: MouseEvent) => press(column, event)}
+              grip={props.oncolumnstate &&
+              // Held by STK-07 (sticky-columns.spec.ts)
+              // Stryker disable next-line ConditionalExpression,BooleanLiteral: see above
+              column.sticky !== true
+                ? drag.grip
+                : undefined}
+              mark={drag.markOf(column.id)}
+              width={widths.of(column.id)}
+              resizer={widths.sizing ? widths.resizer : undefined}
+              preview={widths.previewOf(column.id)}
+              filters={props.filters}
+              keep={focus.keep}
+              searchDelay={props.searchDelay}
+              searchOnEnter={props.searchOnEnter}
+              maxLength={props.maxLength}
+              onapply={applyFilter}
+            />
+          {/each}
+        </tr>
+      </thead>
+      <Body
+        detailName={props.detailName}
+        rowClass={props.rowClass}
+        cellClass={props.cellClass}
+        orderColumn={props.orderColumn}
+        shown={shownRows.current}
+        open={shownOpen.current}
+        {drawnDetails}
+        {order}
+        {words}
+        {uid}
+        {emptyText}
+        {span}
+        {sticks}
+        {boxes}
+        {shift}
+        {pointed}
+        pointedKey={pointedKey(props.pointedRow)}
+        onopen={expand}
+      />
+      {#if footed}<Footer
+          columns={shownColumns}
+          selection={props.selection}
+          detail={props.detail}
+          {sticks}
+        />{/if}
+    </table>
+    <DropLine {drag} {table} columns={shownColumns} />
+  </div>
+{/snippet}
+
+<div
+  class={["sdt", boxed && "sdt-boxed"]}
+  id={rootId}
+  onfocusin={(event) => stickyCells.onfocusin(event)}
+>
+  {#if boxed}<div class="sdt-above">{@render above()}</div>
+  {:else}{@render above()}{/if}
   <StatusLine
     {status}
     valid={fault === null}
@@ -489,117 +595,8 @@ The data table. Its props are {@link DataTableProps}.
       <div role="alert">{words.failed}</div>
     {/if}
     {#if sortSummary}<div>{sortSummary}</div>{/if}
-    <div
-      bind:this={region}
-      class={[
-        "sdt-region",
-        // Stryker disable next-line StringLiteral: held in the browser by STK-09's rows (sticky.spec.ts)
-        flow && "sdt-flow",
-        // Held in the browser by THEME-71's "the table" row (focus-ring-clip.spec.ts) and THEME-70's rows of the
-        // region, the table and the skip link's target (focus-ring.spec.ts)
-        // Stryker disable next-line StringLiteral: see above
-        focus.ring && "sdt-table-ring",
-      ]}
-      onscroll={drag.follow}
-      role="region"
-      aria-label={props.regionLabel}
-    >
-      <table
-        bind:this={table}
-        class={[
-          "sdt-table",
-          widths.sizing && "sdt-fixed",
-          (props.striped ?? true) && "sdt-striped",
-          (props.hover ?? true) && "sdt-hover",
-          props.cellBorders && "sdt-cell-borders",
-          // Stryker disable next-line StringLiteral: held in the browser by STK-04 and STK-16 (sticky.spec.ts)
-          flow && "sdt-sticky-header",
-          // Stryker disable next-line StringLiteral: held in the browser by STK-01 (sticky.spec.ts)
-          header.stuck && "sdt-stuck",
-          // Stryker disable next-line StringLiteral: held in the browser by STK-17 (sticky-columns.spec.ts)
-          sticks && "sdt-sticky-columns",
-          props.density === "compact" && "sdt-compact",
-        ]}
-        aria-busy={busy || status === "loading"}
-        onfocus={focus.onfocus}
-        onblur={focus.onblur}
-      >
-        <caption class="sdt-caption">
-          {props.caption}{#if shownColumns.some((column) => column.sortable)}{SPACE}<span>
-              {words.sortableHint}
-            </span>{/if}
-        </caption>
-        <thead bind:this={header.thead}>
-          <tr class="sdt-head-row" bind:this={header.headRow}>
-            <HeadControls
-              selection={props.selection}
-              detail={props.detail}
-              {words}
-              {sticks}
-              {boxes}
-              width={widths.control}
-            />
-            {#each shownColumns as column (column.id)}
-              <HeaderCell
-                {column}
-                {order}
-                describedBy={sortHintId(column)}
-                {words}
-                onkeydown={shift.onkey}
-                onblur={shift.clear}
-                onpress={(event: MouseEvent) => press(column, event)}
-                grip={props.oncolumnstate &&
-                // Held by STK-07 (sticky-columns.spec.ts)
-                // Stryker disable next-line ConditionalExpression,BooleanLiteral: see above
-                column.sticky !== true
-                  ? drag.grip
-                  : undefined}
-                mark={drag.markOf(column.id)}
-                width={widths.of(column.id)}
-                resizer={widths.sizing ? widths.resizer : undefined}
-                preview={widths.previewOf(column.id)}
-                filters={props.filters}
-                keep={focus.keep}
-                searchDelay={props.searchDelay}
-                searchOnEnter={props.searchOnEnter}
-                maxLength={props.maxLength}
-                onapply={applyFilter}
-              />
-            {/each}
-          </tr>
-        </thead>
-        <Body
-          {status}
-          selection={props.selection}
-          detail={props.detail}
-          detailName={props.detailName}
-          rowClass={props.rowClass}
-          cellClass={props.cellClass}
-          orderColumn={props.orderColumn}
-          shown={shownRows.current}
-          open={shownOpen.current}
-          {drawnDetails}
-          {order}
-          {words}
-          {uid}
-          {emptyText}
-          {span}
-          {sticks}
-          {boxes}
-          {shift}
-          {pointed}
-          pointedKey={pointedKey(props.pointedRow)}
-          onopen={expand}
-        />
-        {#if footed}<Footer
-            columns={shownColumns}
-            selection={props.selection}
-            detail={props.detail}
-            {sticks}
-          />{/if}
-      </table>
-      <DropLine {drag} {table} columns={shownColumns} />
-    </div>
+    {#if boxed}<div class="sdt-room">{@render scroller()}</div>
+    {:else}{@render scroller()}{/if}
     {#if shownRetry.current}<button
         class="sdt-button"
         bind:this={retryButton}

@@ -1,4 +1,5 @@
 import { untrack } from "svelte";
+import { watchSizes } from "./widths.js";
 import { SEARCH_DELAY_MS } from "./search.svelte.js";
 
 // A focus by script on a region that is no Tab stop: tabindex -1 for that focus, gone when the region loses it, unless
@@ -41,7 +42,7 @@ function scrolls(box: HTMLElement): boolean {
 export class TableView {
   shown = $state(false);
   // Stryker disable next-line BooleanLiteral: equivalent, a wrongly true start only skips a reset of shown and still, which are false then
-  held = $state(false);
+  #held = $state(false);
   still = $state(false);
   // Set by the first load or refetch with valid input and never cleared: from then on the status line keeps its room
   // until unmount (STATE-15); before it, none (STATE-29). The table's markup also reads `pending`, because this field
@@ -62,7 +63,7 @@ export class TableView {
     // the minimum has passed, the indicator goes (STATE-10) and the still-loading text with it (STATE-12)
     $effect(() => {
       if (!pending()) {
-        if (!this.held) {
+        if (!this.#held) {
           this.shown = false;
           this.still = false;
         }
@@ -72,7 +73,7 @@ export class TableView {
       if (this.shown) return;
       const delay = setTimeout(() => {
         this.shown = true;
-        this.held = true;
+        this.#held = true;
       }, 1000);
       return () => clearTimeout(delay);
     });
@@ -80,7 +81,7 @@ export class TableView {
     // (STATE-12), both ended when it goes or the table unmounts (FOOT-05)
     $effect(() => {
       if (!this.shown) return;
-      const minimum = setTimeout(() => (this.held = false), 500);
+      const minimum = setTimeout(() => (this.#held = false), 500);
       const long = setTimeout(() => (this.still = true), 5000);
       return () => {
         clearTimeout(minimum);
@@ -97,16 +98,14 @@ export class TableView {
     $effect(() => {
       const box = region();
       const flowing = flow();
-      if (!box || typeof ResizeObserver === "undefined") return;
-      const observer = new ResizeObserver(() => {
+      if (!box) return;
+      return watchSizes([box, ...box.children], () => {
         if (!flowing && scrolls(box)) box.tabIndex = 0;
         // A focused region keeps a stop for its focus (FILT-50): with none, the browser would move focus to the body.
         // :focus, not document.activeElement, which is the shadow host for a table inside a shadow root
         else if (box.matches(":focus")) holdFocus(box);
         else box.removeAttribute("tabindex");
       });
-      for (const element of [box, ...box.children]) observer.observe(element);
-      return () => observer.disconnect();
     });
   }
 

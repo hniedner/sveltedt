@@ -66,9 +66,8 @@ export interface CachedChecks {
 }
 
 // What the checks read beside the props: the status with its default, and the row-wise checks
-interface TableChecks {
+interface TableChecks extends CachedChecks {
   readonly status: unknown;
-  readonly cached: CachedChecks;
 }
 
 // The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
@@ -78,7 +77,7 @@ interface TableChecks {
 // a copy of them all would call the selection's functions and `detailName` for every row at each change of `busy`
 export function validateTable<Row>(
   input: DataTableProps<Row>,
-  { status, cached }: TableChecks,
+  { status, rows: rowsFault, hooks }: TableChecks,
 ): TableFault | null {
   const { rows, columns, caption, regionLabel } = input;
   // The sort faults come after every fault of RND-05's table (SORT-15), the filter faults after those (FILT-32)
@@ -110,8 +109,8 @@ export function validateTable<Row>(
         () => input.pageInfo != null && !pageInfoValid(input.pageInfo),
       ],
     ]) ??
-    cached.rows() ??
-    propFault(input, cached.hooks)
+    rowsFault() ??
+    propFault(input, hooks)
   );
 }
 
@@ -160,15 +159,14 @@ function columnStateFault(columnState: unknown): TableFault | null {
   if (!given(columnState)) return null;
   const state = isObject(columnState) ? columnState : {};
   const { hidden, order, widths } = state;
-  return firstFault<TableFault>([
-    [
-      "columnStateInvalid",
-      () =>
-        !isObject(columnState) || !isList(hidden) || holed(hidden as unknown[]),
-    ],
-    ["columnStateInvalid", () => given(order) && !isList(order)],
-    ["columnStateInvalid", () => given(widths) && !isObject(widths)],
-  ]);
+  return [
+    () =>
+      !isObject(columnState) || !isList(hidden) || holed(hidden as unknown[]),
+    () => given(order) && !isList(order),
+    () => given(widths) && !isObject(widths),
+  ].some((wrong) => wrong())
+    ? "columnStateInvalid"
+    : null;
 }
 
 // SEL-10: a selection given that is not an object with `isSelected` and `name` functions, with an `isSelectable` given
@@ -205,19 +203,15 @@ function detailFault<Row>(input: DataTableProps<Row>): TableFault | null {
   const named = (): boolean =>
     typeof detailName === "function" &&
     rowsNamed(input.rows, (row) => detailName({ row }));
-  return firstFault<TableFault>([
-    [
-      "detailInvalid",
-      () =>
-        given(expanded) &&
-        // Array.from reads a hole, which `every` skips, as undefined: no row id
-        !(isList(expanded) && Array.from(expanded as unknown[]).every(isRowId)),
-    ],
-    [
-      "detailInvalid",
-      () => given(detail) && !(functions(detail, input.onexpand) && named()),
-    ],
-  ]);
+  return [
+    () =>
+      given(expanded) &&
+      // Array.from reads a hole, which `every` skips, as undefined: no row id
+      !(isList(expanded) && Array.from(expanded as unknown[]).every(isRowId)),
+    () => given(detail) && !(functions(detail, input.onexpand) && named()),
+  ].some((wrong) => wrong())
+    ? "detailInvalid"
+    : null;
 }
 
 const functions = (...values: unknown[]): boolean =>
@@ -302,8 +296,8 @@ export const cellClassInvalid = <Row>(
 
 // THEME-31's faults, with THEME-56's as classInvalid, then FTR-06's: a footer given and neither text nor a snippet (no
 // place, as alignInvalid), then THEME-61's: `striped` or `hover` given and not a boolean, then THEME-38's: a density
-// given and not 'normal' or 'compact', then `cellBorders`, `orderColumn` or `stickyHeader` given and not a boolean (one
-// variantInvalid row). Null and undefined are the default.
+// given and not 'normal' or 'compact', then `cellBorders`, `orderColumn` or `stickyHeader` given and not a boolean, or
+// 'region' for the last (one variantInvalid row). Null and undefined are the default.
 // They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's go before this call
 // (THEME-55).
 function styleFault<Row>(
@@ -353,7 +347,9 @@ function styleFault<Row>(
     ],
     [
       "variantInvalid",
-      () => [cellBorders, orderColumn, stickyHeader].some(notBoolean),
+      () =>
+        [cellBorders, orderColumn].some(notBoolean) ||
+        (stickyHeader !== "region" && notBoolean(stickyHeader)),
     ],
   ]);
 }

@@ -246,7 +246,6 @@ describe("onpointrow, the pointer on one row and focus in another", () => {
           new FocusEvent("focusin", { bubbles: true }),
         ),
     ],
-    ["its row is no longer drawn", (rerender) => rerender({ rows: [r1, r2] })],
   ])(
     "the keyboard walked on from the pointer's row and %s: the pointer's row, once",
     async (_name, end) => {
@@ -261,6 +260,17 @@ describe("onpointrow, the pointer on one row and focus in another", () => {
       expect(calls().slice(4)).toEqual([["r2"]]);
     },
   );
+
+  it("the keyboard's row is no longer drawn: the row its focus moves to, while a pointer rests on another", async () => {
+    const { calls, rerender } = mount();
+    await move(outside, cell("Beta"));
+    await focus(detailsButton("alpha"));
+    await focus(detailsButton("gamma"));
+    await rerender({ rows: [r1, r2] });
+    await tick();
+    expect(document.activeElement).toBe(cell("alpha").closest("tr"));
+    expect(calls()).toEqual([["r1"], ["r2"], ["r3"], ["r2"]]);
+  });
 
   it.each([
     ["the boundary events only", false],
@@ -376,11 +386,6 @@ describe("onpointrow, the rows change and the browser sends no event", () => {
   // The pointer is on r1 and focus in r2, so a table that forgot only one of them would report the other. The rows
   // that come back are the same ones
   it.each<[string, Props, Props]>([
-    [
-      "rows replaced",
-      { rows: [r3, { id: "r4", name: "delta" }] },
-      { rows: base.rows },
-    ],
     ["no rows", { rows: [] }, { rows: base.rows }],
     ["status loading", { status: "loading" }, { status: "ready" }],
     ["status failed", { status: "failed" }, { status: "ready" }],
@@ -401,6 +406,16 @@ describe("onpointrow, the rows change and the browser sends no event", () => {
       expect(calls()).toEqual([["r2"], ["r1"], [null]]);
     },
   );
+
+  it("other rows come while a row's button has focus, and go again: the row focus moves to, each time", async () => {
+    const { calls, rerender } = mount();
+    await focus(detailsButton("alpha"));
+    await rerender({ rows: [{ id: "r4", name: "delta" }] });
+    await tick();
+    await rerender({ rows: base.rows });
+    await tick();
+    expect(calls()).toEqual([["r2"], ["r4"], ["r1"]]);
+  });
 
   it("the pointer's row goes and the row with focus stays: that row", async () => {
     const { calls, rerender } = mount();

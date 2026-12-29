@@ -16,18 +16,12 @@
 
   type Props = Pick<
     DataTableProps<Row>,
-    | "status"
-    | "selection"
-    | "detail"
-    | "detailName"
-    | "rowClass"
-    | "cellClass"
-    | "orderColumn"
+    "detailName" | "rowClass" | "cellClass" | "orderColumn"
   > & {
     // The rows drawn, with what the blocks call with a row, as handOverRows keeps them
     shown: Pick<
       DataTableProps<Row>,
-      "rows" | "getRowId" | "columns" | "detail" | "selection"
+      "status" | "rows" | "getRowId" | "columns" | "detail" | "selection"
     >;
     // The keys of the open rows as drawn (CHILD-02), and the record of the drawn detail rows (CHILD-13)
     open: ReadonlySet<string>;
@@ -50,9 +44,6 @@
   };
 
   const {
-    status,
-    selection,
-    detail,
     detailName,
     rowClass,
     cellClass,
@@ -72,46 +63,64 @@
     pointedKey,
     onopen,
   }: Props = $props();
+  // Each on its own: a new list of rows gives a new `shown`, which without this went through every cell of the rows it
+  // keeps (under `experimental.async` it still does). `getRowId` and the selection stay in `shown`, as they are asked
+  // again for a new list (types.ts)
+  const { columns, detail } = $derived(shown);
   // The name of a row's box or details button: a control needs one, so where nothing of it can be seen, as with a blank
   // cell or a null, it is the row's id
   const nameOf = (name: unknown, rowId: string | number): string => {
     const text = cellText(name);
     return isSeen(text) ? text : String(rowId);
   };
-  // The text of a cell without a snippet; RND-05 refuses a column with neither, so its value is there
+  // The text of a cell, none beside a snippet; RND-05 refuses a column with neither, so its value is there
   // Stryker disable OptionalChaining: unreachable, see above
-  const textOf = (column: DataTableColumn<Row>, row: Row) =>
-    cellText(column.value?.({ row }));
+  const textOf = (column: DataTableColumn<Row>, row: Row): string =>
+    typeof column.cell === "function" ? "" : cellText(column.value?.({ row }));
   // Stryker restore OptionalChaining
+  const alignClass = ({ align }: DataTableColumn<Row>) =>
+    align === "center" ? "sdt-center" : align === "end" && "sdt-end";
+  const rankClass = (id: string) => {
+    const rank = orderColumn === true ? sortedRank(order, id) : null;
+    return rank !== null && `sdt-sorted-${rank}`;
+  };
+  // The class list of a body cell. Apart from its text, so state that only `cellClass` reads calls no `value` again
+  const classesOf = (column: DataTableColumn<Row>, row: Row, text: string) => [
+    "sdt-cell",
+    column.class,
+    cellText(cellClass?.({ row, column })),
+    alignClass(column),
+    column.sticky === true && "sdt-sticky",
+    isPiled(text) && "sdt-piled",
+    rankClass(column.id),
+  ];
   // A detail row's id: unique per table, free of white space whatever the row id, and the same on the server, as the
   // sort hints' ids are (CHILD-11, ID-01 to ID-03). It follows the row's place on the page
   const detailId = (index: number): string => `${uid}-detail-${index}`;
 </script>
 
 <tbody
-  onpointermove={pointed.lead}
-  onpointerout={pointed.leave}
-  onfocusout={pointed.leave}
+  onpointermove={(event) => pointed.lead(event)}
+  onpointerout={(event) => pointed.leave(event)}
+  onfocusout={(event) => pointed.leave(event)}
 >
   <!-- STATE-20: stopped shows one spanning cell and no rows; loading and failed leave the body empty and
      show their message outside the table (STATE-01, STATE-02, STATE-06, STATE-07) -->
-  {#if status === "stopped"}
+  {#if shown.status === "stopped"}
     <tr>
       <td class="sdt-cell" colspan={span}>
         {words.stopped}
       </td>
     </tr>
-  {:else if status === "ready"}
+  {:else if shown.status === "ready"}
     <!-- Keyed by the id's key, so an id that comes as 7 and later as "7" keeps its elements (RND-15, CHILD-06).
          A detail row is inside its row's item, so it moves with it. The rows drawn so far: all, unless a large
          page is being added in parts (ROWS-02) -->
     {#each shown.rows as row, index (rowKey(shown.getRowId({ row })))}
       {@const rowId = shown.getRowId({ row })}
       {@const key = rowKey(rowId)}
-      {@const point = (event: PointerEvent | FocusEvent) =>
-        pointed.move(event, rowId)}
       {@const isOpen = open.has(key)}
-      {@const selected = selection?.isSelected({ row }) ?? false}
+      {@const selected = shown.selection?.isSelected({ row }) ?? false}
       {@const selectable = boxes.canSelect(row)}
       <!-- Its own const, so a press on the row's box, which changes `selected`, does not call it again (THEME-28) -->
       {@const ownClass = cellText(rowClass?.({ row }))}
@@ -123,10 +132,10 @@
           pointedKey === key && "sdt-pointed",
           ownClass,
         ]}
-        onpointerover={point}
-        onfocusin={point}
+        onpointerover={(event) => pointed.move(event, rowId)}
+        onfocusin={(event) => pointed.move(event, rowId)}
       >
-        {#if selection && shown.selection}<td
+        {#if shown.selection}<td
             class={[
               // Held by SEL-12, SEL-14, CHILD-19 and CHILD-20 (select.spec.ts)
               // Stryker disable next-line StringLiteral: see above
@@ -137,20 +146,20 @@
             <label class="sdt-box">
               <input
                 type="checkbox"
-                aria-label={nameOf(selection.name({ row }), rowId)}
+                aria-label={nameOf(shown.selection.name({ row }), rowId)}
                 aria-disabled={selectable ? undefined : "true"}
                 checked={selected}
                 onkeydown={(event) => {
                   shift.onboxkey(event);
                   keepFormOnEnter(event);
                 }}
-                onblur={shift.clear}
+                onblur={() => shift.clear()}
                 onclick={(event) =>
                   boxes.pressRow(row, () => selected, selectable, event)}
               />
             </label>
           </td>{/if}
-        {#if detail && shown.detail}<td
+        {#if detail}<td
             class={[
               "sdt-cell sdt-control",
               // Held by STK-03 and STK-17 (sticky-columns.spec.ts); `all` names the StringLiteral,
@@ -179,71 +188,59 @@
               </svg>
             </button>
           </td>{/if}
-        {#each shown.columns as column (column.id)}
-          <!-- A row header is a th scope="row" with a body cell's hooks, never sdt-th (THEME-67). The th and
-               the td carry one class list, written twice for THEME-08's check. An if block, not the
-               svelte:element #671 had: that element's runtime costs every bundle 2.2 KB gzip (decision 021) -->
-          {@const rank =
-            orderColumn === true ? sortedRank(order, column.id) : null}
-          {@const text =
-            typeof column.cell === "function" ? "" : textOf(column, row)}
-          {#snippet content()}{#if typeof column.cell === "function"}{@render column.cell(
-                { row, column },
-              )}{:else}{text}{/if}{/snippet}
+        {#each columns as column (column.id)}
+          <!-- A row header is a th scope="row" with a body cell's hooks, never sdt-th (THEME-67). If blocks, not the
+               svelte:element #671 had: that element's runtime costs every bundle 2.2 KB gzip (decision 021). A column
+               that has a `cell`, undefined too, keeps one td as the page switches it. Without one, as most columns of a
+               large table are, the td holds the text and no block, which spares memory and time for each cell -->
           {#if column.rowHeader === true}
+            {@const text = textOf(column, row)}
             <th
               scope="row"
-              class={[
-                "sdt-cell",
-                column.class,
-                cellText(cellClass?.({ row, column })),
-                column.align === "center" && "sdt-center",
-                column.align === "end" && "sdt-end",
-                column.sticky === true && "sdt-sticky",
-                isPiled(text) && "sdt-piled",
-                rank === 1 && "sdt-sorted-1",
-                rank === 2 && "sdt-sorted-2",
-                rank === 3 && "sdt-sorted-3",
-              ]}
+              class={classesOf(column, row, text)}
               data-sdt-column={column.id}
             >
-              {@render content()}
+              {#if typeof column.cell === "function"}{@render column.cell({
+                  row,
+                  column,
+                })}{:else}{text}{/if}
             </th>
-          {:else}
+          {:else if "cell" in column}
+            {@const text = textOf(column, row)}
             <td
-              class={[
-                "sdt-cell",
-                column.class,
-                cellText(cellClass?.({ row, column })),
-                column.align === "center" && "sdt-center",
-                column.align === "end" && "sdt-end",
-                column.sticky === true && "sdt-sticky",
-                isPiled(text) && "sdt-piled",
-                rank === 1 && "sdt-sorted-1",
-                rank === 2 && "sdt-sorted-2",
-                rank === 3 && "sdt-sorted-3",
-              ]}
+              class={classesOf(column, row, text)}
               data-sdt-column={column.id}
             >
-              {@render content()}
+              {#if typeof column.cell === "function"}{@render column.cell({
+                  row,
+                  column,
+                })}{:else}{text}{/if}
+            </td>
+          {:else}
+            {@const text = textOf(column, row)}
+            <td
+              class={classesOf(column, row, text)}
+              data-sdt-column={column.id}
+            >
+              {text}
             </td>
           {/if}
         {/each}
       </tr>
       <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
            THEME-65) -->
-      {#if shown.detail && isOpen}<tr
+      {#if detail && isOpen}<tr
           id={detailId(index)}
           bind:this={
             () => drawnDetails.get(key),
             (element: HTMLTableRowElement | null) =>
               drawnDetails.keep(key, element)
           }
-          onpointerover={point}
-          onfocusin={point}
+          onpointerover={(event) => pointed.move(event, rowId)}
+          onfocusin={(event) => pointed.move(event, rowId)}
         >
           <td class="sdt-cell" colspan={span}>
-            {@render shown.detail({ row })}
+            {@render detail({ row })}
           </td>
         </tr>{/if}
     {:else}

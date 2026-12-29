@@ -153,7 +153,8 @@ search matches.
 **Filters.** `filter: { kind: "text" }` gives the column a filter button with one text field; `kind: "categorical"`
 one with a list of options, each a `value` the filter state holds and a `label` it shows. The applied filters show as
 badges above the table; a press of a badge removes its filter, and "Clear column filters" removes them all. The table
-reports each change through `onfilters`, which `{...source.table}` answers here. A categorical filter whose `options`
+reports each change through `onfilters`, which `{...source.table}` answers here. To clear the filters from your own
+code, call it with `{}`: null clears them too, but the console asks in development whether that was meant. A categorical filter whose `options`
 list is empty shows no filter button while nothing is selected, so a page can load its options from the server and
 start with none. Two options with the same value are one choice, at the place of the first and with the label of the
 last; what the labels say is free. A number or a null in either, as a server's list can hold one, is read as text. An
@@ -188,14 +189,29 @@ Chromium does in a language written without spaces, such as Thai, and WebKit whe
 letters alternate.
 
 **Long texts.** A text without a space, such as a web address or a key, makes its column as wide as itself, and one
-long value moves the other columns out of sight. Where users can store such texts, give the column a `class` of yours
-with `overflow-wrap: anywhere` and `min-width: 10rem`: the text then breaks where the table runs out of room, and the
-column takes what the others leave, but never a few letters' width. Since 1.4.1 a cell with four accents or more on a
-letter paints nothing above or below itself. In a snippet of yours both are your styles': give the element around such
-a text `display: block`, `overflow-wrap: anywhere`, `min-width: 10rem` and `overflow-y: clip`. For a column's `label`
-and `footer`, where users write them, as for fields of their own, allow only short texts. And a mark that turns the
-reading direction, in the label of an option, can turn the labels after it in the filter's badge: take such marks out
-where users write the labels.
+long value moves the other columns out of sight. Where users can store such texts, give the column a `class` of yours,
+here `class: "long-values"`, and the element around such a text in a `cell` snippet the second one:
+
+```css
+/* A column's class: the text breaks where the table runs out of room, and the column stays readable */
+.long-values {
+  overflow-wrap: anywhere;
+  min-width: 10rem;
+}
+
+/* The same for an element of yours in a cell snippet, which cuts accents piled on a letter too */
+.long-value {
+  display: block;
+  overflow-wrap: anywhere;
+  min-width: 10rem;
+  overflow-y: clip;
+}
+```
+
+The column then takes the room the others leave, but never a few letters' width. Since 1.4.1 a cell with four accents
+or more on a letter paints nothing above or below itself. For a column's `label` and `footer`, where users write them,
+as for fields of their own, allow only short texts. And a mark that turns the reading direction, in the label of an
+option, can turn the labels after it in the filter's badge: take such marks out where users write the labels.
 
 **A cell that fails.** To show a fallback in its place, wrap the table in your own
 `<svelte:boundary>` with a `failed` snippet. This component of the consumer project, `src/lib/GuardedTable.svelte`,

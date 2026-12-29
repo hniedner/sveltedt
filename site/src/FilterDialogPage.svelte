@@ -19,7 +19,7 @@
   // on `document` received, added before the table mounts (FILT-36). `?answer` sets the applied filters to each
   // `onfilters` record at once, as an application does (FILT-24, FILT-50); without it a test answers through
   // window.__table.set, as FILT-61's waiting presses need. `?many` gives Kind 40 options (FILT-69). `hidden`, set the same
-  // way, is the column state's hidden columns (FILT-50). `?stickyHeader` gives `stickyHeader` and
+  // way, is the column state's hidden columns (FILT-50), and `order`, set too, its order of the column ids. `?stickyHeader` gives `stickyHeader` and
   // `stickyTop` 48 (STK-08).
   interface Item {
     id: string;
@@ -47,6 +47,7 @@
     status: "loading" | "ready";
     count: number;
     hidden: string[];
+    order: string[] | null;
   }>({
     statusOptions: [
       { value: "active", label: "Active" },
@@ -60,6 +61,7 @@
     // `?rows=` gives that many rows at load, and `?short` a region 20 CSS px tall that scrolls (FILT-34)
     count: Number(query.get("rows") ?? 2),
     hidden: [],
+    order: null,
   });
   const calls: {
     onfilters: unknown[];
@@ -189,7 +191,10 @@
     searchOnEnter={settings.searchOnEnter}
     maxLength={settings.maxLength}
     messages={query.has("words") ? german : undefined}
-    columnState={{ hidden: table.hidden }}
+    columnState={{
+      hidden: table.hidden,
+      ...(table.order && { order: table.order }),
+    }}
   />
 {/snippet}
 

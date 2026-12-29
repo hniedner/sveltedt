@@ -1,7 +1,7 @@
 <script lang="ts" generics="Row">
   import type { RowBoxes } from "../row-boxes.svelte.js";
   import type { DataTableMessages, DataTableProps } from "../types.js";
-  import { pinWidth } from "../widths.js";
+  import { pinPx } from "../widths.js";
   import { keepFormOnEnter } from "./popover.svelte.js";
 
   type Props = Pick<DataTableProps<Row>, "selection" | "detail"> & {
@@ -18,8 +18,8 @@
   // CHILD-12)
   let boxHead = $state<HTMLTableCellElement | null>(null);
   let detailsHead = $state<HTMLTableCellElement | null>(null);
-  $effect(() => pinWidth(boxHead, width));
-  $effect(() => pinWidth(detailsHead, width));
+  $effect(() => pinPx(boxHead, "width", width));
+  $effect(() => pinPx(detailsHead, "width", width));
 </script>
 
 <!-- The header cells of the box and details columns, which come before the data columns' -->
@@ -40,8 +40,8 @@
         aria-disabled={boxes.selectable.length === 0 ? "true" : undefined}
         checked={boxes.all}
         indeterminate={boxes.mixed}
-        onkeydown={keepFormOnEnter}
-        onclick={boxes.pressPage}
+        onkeydown={(event) => keepFormOnEnter(event)}
+        onclick={(event) => boxes.pressPage(event)}
       />
     </label>
   </th>{/if}

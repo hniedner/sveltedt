@@ -19,6 +19,7 @@ import type {
   ConnectionRequest,
 } from "./index.ts";
 import { useConsoleErrors } from "../../../test/console-spy.ts";
+import { NULLS, UNCLEAR } from "../../../test/unclear-queries.ts";
 
 // The faults these tests cause on purpose: the table writes its fault line (RND-17), kept out of the run's output
 useConsoleErrors({ faultsOnly: true });
@@ -207,6 +208,7 @@ describe("CONN-45", () => {
       { limit: 10, search: { $ne: "" } },
       "search",
     ],
+    ...UNCLEAR,
     ["null", null, "object"],
     ["a list", [], "object"],
   ];
@@ -221,6 +223,11 @@ describe("CONN-45", () => {
       expect(build).toThrow(named);
     },
   );
+  it.each(NULLS)("builds from a query with %s as without it", (_row, query) => {
+    const built = (given: unknown) =>
+      String(createConnectionRequest({ columns: M }, given as ConnectionQuery));
+    expect(built(query)).toBe(built({ limit: 10 }));
+  });
   // Every row, the misfits included: a query that is no object gives the same message (CONN-45, CONN-54)
   it.each(
     [...rows, ...misfits].flatMap((row) =>

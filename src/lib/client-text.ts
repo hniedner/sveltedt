@@ -29,11 +29,29 @@ export const fewMarks = (text: string): string =>
   // Stryker disable next-line ConditionalExpression,EqualityOperator: see above
   text.length > 30 ? text.replace(/(\p{M}{30})\p{M}+/gu, "$1") : text;
 
+// Whether the list holds lists more than 100 deep. The engine takes time that grows with the square of the depth to give
+// such a list's text: 1,000 of 4 KB each, 2,000 deep, took 3 s (Node 26, 2026-12-27). `open` are the lists being read:
+// one that holds itself is no deeper for it, and the engine gives nothing for it there
+const isDeep = (list: readonly unknown[], open: unknown[] = []): boolean => {
+  open.push(list);
+  const deep =
+    open.length > 100 ||
+    list.some(
+      (item) =>
+        Array.isArray(item) && !open.includes(item) && isDeep(item, open),
+    );
+  open.pop();
+  return deep;
+};
+
 // The text a cell shows of a column's `value`: its type says text, but an answer can hold any JSON there. What gives no
-// text, as `{"toString": 1}` does not, shows nothing
+// text, as `{"toString": 1}` does not, shows nothing, and so does a list too deep, in the search, the filters and the
+// sort too
 export function cellText(value: unknown): string {
   try {
-    return `${(value ?? "") as string}`;
+    return Array.isArray(value) && isDeep(value)
+      ? ""
+      : `${(value ?? "") as string}`;
   } catch {
     return "";
   }

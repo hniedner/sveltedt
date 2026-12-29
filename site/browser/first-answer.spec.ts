@@ -96,6 +96,55 @@ test.describe("CON-53, firstAnswer", () => {
       expect(logged).toEqual([[line]]);
     });
 
+  // `event.fetch` of SvelteKit rejects with an error of its own for a route that never answers, and does not stop the
+  // reading of a body once the route has answered
+  for (const [what, silent] of [
+    [
+      "a route that never answers",
+      (_address, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(
+              new DOMException("The operation was aborted.", "AbortError"),
+            );
+          });
+        }),
+    ],
+    [
+      "a route whose answer never ends",
+      () => Promise.resolve(new Response(new ReadableStream())),
+    ],
+  ] as [string, typeof globalThis.fetch][])
+    test(`${what}: after five seconds no answer, and one line saying so`, async () => {
+      const logged: unknown[][] = [];
+      const { error } = console;
+      const timeout = AbortSignal.timeout.bind(AbortSignal);
+      const waits: number[] = [];
+      console.error = (...args: unknown[]) => void logged.push(args);
+      AbortSignal.timeout = (ms) => {
+        waits.push(ms);
+        return timeout(1);
+      };
+      try {
+        const late = new Promise((done) => setTimeout(done, 1_000, "late"));
+        await expect(
+          Promise.race([
+            firstAnswer(silent, new URLSearchParams(), FIELDS),
+            late,
+          ]),
+        ).resolves.toBeUndefined();
+      } finally {
+        console.error = error;
+        AbortSignal.timeout = timeout;
+      }
+      expect(waits).toEqual([5_000]);
+      expect(logged).toEqual([
+        [
+          "The first page was not loaded: the request to the orders route failed (TimeoutError).",
+        ],
+      ]);
+    });
+
   // Its data and counts go nowhere either, whatever the backend put in them
   test("an error answer is the backend's own failure: it goes to the page, with one line and none of its text", async () => {
     const logged: unknown[][] = [];
@@ -167,7 +216,8 @@ test.describe("CON-53, firstAnswer", () => {
 for (const [title, stored, shown] of [
   ["an object with a key __proto__", '{"__proto__":1}', "[object Object]"],
   ["a list that holds one", '[{"__proto__":{}}]', "[object Object]"],
-  ["a list 2,400 deep", `${"[".repeat(2_400)}1${"]".repeat(2_400)}`, "1"],
+  ["a list 100 deep", `${"[".repeat(100)}1${"]".repeat(100)}`, "1"],
+  ["a list 101 deep", `${"[".repeat(101)}1${"]".repeat(101)}`, ""],
   ["an object without a text", '{"toString":1}', ""],
   ["null", "null", null],
   ["a number", "5", 5],
@@ -185,6 +235,37 @@ for (const [title, stored, shown] of [
     );
     expect(answer?.["data"]).toEqual([{ id: "o1", name: shown }, null]);
   });
+
+test("plainRows gives a database's whole number beyond JavaScript's as its text", () => {
+  expect(plainRows([{ id: 9007199254740993n }], ["id"])).toEqual([
+    { id: "9007199254740993" },
+  ]);
+});
+
+test("plainRows gives the bytes of a binary column in hexadecimal: two ids that are no text stay two", () => {
+  const ids = [
+    Buffer.from([0xff, 0x01]),
+    new Uint8Array([0xfe, 0x01]),
+    new Uint8Array([0xfd, 0x01]).buffer,
+  ];
+  expect(
+    plainRows(
+      ids.map((id) => ({ id })),
+      ["id"],
+    ),
+  ).toEqual([{ id: "ff01" }, { id: "fe01" }, { id: "fd01" }]);
+});
+
+test("plainRows gives no text for more than 64 bytes: a stored file would hold or end the server", () => {
+  const rows = [64, 65, 200_000_000].map((length) => ({
+    file: new Uint8Array(length),
+  }));
+  expect(plainRows(rows, ["file"])).toEqual([
+    { file: "00".repeat(64) },
+    { file: "" },
+    { file: "" },
+  ]);
+});
 
 test("plainRows gives a database's date in the form a column of dates sorts by, and nothing for an invalid one", () => {
   const at = new Date(Date.UTC(2026, 5, 1, 12));

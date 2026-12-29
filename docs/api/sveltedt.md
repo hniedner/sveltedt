@@ -971,7 +971,8 @@ visible keyboard focus (`:focus-visible`), whichever moved last, and the other w
 row counts as its row. A touch is no pointer here (only
 the focus a tap gives a text field in a cell counts), so let nothing depend on the call. It is called once for each
 change of that id, never twice in a row with the same one, and not only on a user's move: also when rows move under
-a pointer that rests and moved last, with null once the row is no longer drawn, and with null when the table is removed while a row
+a pointer that rests and moved last, with null once the row is no longer drawn (or, since 1.5.0, the next row
+where focus moves on to it), and with null when the table is removed while a row
 is pointed at. Before 1.4.1 the row under a resting mouse always came first. The table itself changes nothing: to mark the row pointed at in the second view, set `pointedRow`.
 Focus that comes back to the control that had it last, as when the window comes to the front, is no move.
 Two limits: content of a cell that stops the propagation of the pointer or focus events hides them, and when a
@@ -1231,7 +1232,7 @@ Where the rows stand; default `'ready'`.
 
 ##### stickyHeader?
 
-> `optional` **stickyHeader?**: `boolean` \| `null`
+> `optional` **stickyHeader?**: `boolean` \| `"region"` \| `null`
 
 The header row sticks below the top of the viewport while the document scrolls its rows under it:
 the region then scrolls nothing itself, so a wide table scrolls the page sideways. It sticks only while
@@ -1243,15 +1244,22 @@ not in the top layer stays inside it; the header row takes the body's surface, w
 `thead` (one on the row or a cell still shows). It sticks only in a browser: where `ResizeObserver` or
 `matchMedia` is missing (a jsdom test, a server render until hydration) it does not. A control inside the component
 that receives keyboard focus under the bar, the stuck header or a sticky column is scrolled clear of them. Default
-false; null or undefined is the default; any value but a boolean shows the invalid-input alert.
+false; null or undefined is the default; any value but a boolean or `'region'` shows the invalid-input alert.
+
+`'region'`, since 1.5.0: the table scrolls in its own region instead, in both directions, and the header row sticks
+to the region's top while it takes at most half of the region's height; `stickyTop` is then ignored. Give the
+component's root (the class `sdt`) a `max-block-size` or a `block-size` in your stylesheet: without one the region
+is as tall as its table. What stands above the region lies in an element of its own there (`sdt-above`). Once the
+rows of a new page (seen only with `pageInfo`), page size, sort, filter or search are drawn, the region goes back
+to its top, unless focus is in a row. An ancestor's `overflow` does not matter there.
 
 ##### stickyTop?
 
 > `optional` **stickyTop?**: `number` \| `null`
 
 The distance in CSS px from the viewport's top at which the sticky header sticks: the height of the application's
-fixed bar. Default 0; null or undefined is the default; any value but a finite number of 0 or more shows the
-invalid-input alert.
+fixed bar; ignored with `stickyHeader` `'region'`. Default 0; null or undefined is the default; any value but a
+finite number of 0 or more shows the invalid-input alert.
 
 ##### striped?
 
@@ -1265,7 +1273,8 @@ is the default; any value but a boolean shows the invalid-input alert.
 ### DataTableQuery
 
 A query over a table's rows: the order, the filters and the search the table applies, and the page the pager shows.
-The connection helper and the local data source read it in this shape.
+The connection helper and the local data source read it in this shape. A field left out takes its default. Filters that
+are no plain object (`null`, a `Map`, a promise) are refused: read as none, they would show more rows.
 
 #### Properties
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type { DataTableColumn } from "@coding_doc/sveltedt";
   import { createConnection } from "@coding_doc/sveltedt/connection";
@@ -35,7 +36,7 @@
     send,
     columns: map,
     query,
-    answer: data.answer,
+    answer: untrack(() => data.answer),
     onerror: (error) => console.error(error),
   });
 </script>

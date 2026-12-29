@@ -17,7 +17,10 @@ export class RowBoxes<Row> {
   // The header box speaks for the selectable rows only (SEL-02). Read only through the header box and pressPage.
   // Without `selection` it is reached only when `onselectpage` took the selection away, and then only sets the state
   // of a box the next update removes
-  readonly selectable = $derived.by(() => this.#rows().filter(this.canSelect));
+  readonly #selectable = $derived.by(() => this.#rows().filter(this.canSelect));
+  get selectable(): readonly Row[] {
+    return this.#selectable;
+  }
   // Stryker disable ArrayDeclaration: equivalent, see above
   readonly #selected = $derived.by(() => {
     const selection = this.#props().selection;
@@ -26,12 +29,15 @@ export class RowBoxes<Row> {
       : [];
   });
   // Stryker restore ArrayDeclaration
-  readonly all = $derived.by(
-    () =>
+  get all(): boolean {
+    return (
       this.selectable.length > 0 &&
-      this.#selected.length === this.selectable.length,
-  );
-  readonly mixed = $derived.by(() => this.#selected.length > 0 && !this.all);
+      this.#selected.length === this.selectable.length
+    );
+  }
+  get mixed(): boolean {
+    return this.#selected.length > 0 && !this.all;
+  }
 
   constructor(
     props: () => BoxProps<Row>,

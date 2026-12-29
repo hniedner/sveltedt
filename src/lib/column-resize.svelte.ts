@@ -34,7 +34,10 @@ export class ColumnResize {
   // While `columnState.widths` and `oncolumnstate` are given and the input is valid, the columns are resizable
   // (COL-21): the state a resize builds on, the drawn width of each shown column, and the table as wide as their sum
   // (COL-33); null otherwise, which leaves the browser's layout. COL-25 refuses `widths` that are not an object
-  readonly sizing = $derived.by(() => this.#host.sizing());
+  readonly #sizing = $derived.by(() => this.#host.sizing());
+  get sizing(): Sizing | null {
+    return this.#sizing;
+  }
   // The pointer drag of a separator (COL-31): its column, the width and the point at the press, the direction, and the
   // width it draws its column at (COL-37); null with no drag
   #resizing = $state<{
@@ -46,7 +49,7 @@ export class ColumnResize {
   } | null>(null);
   // The table's width while the columns are resizable: the shown columns' widths and the box and details columns'
   // (SEL-12, CHILD-12)
-  readonly table = $derived.by(() => {
+  readonly #table = $derived.by(() => {
     const { sizing } = this;
     return sizing === null
       ? null
@@ -58,8 +61,13 @@ export class ColumnResize {
             this.#host.controls() * CONTROL_WIDTH,
           );
   });
+  get table(): number | null {
+    return this.#table;
+  }
   // The width of a box or details column's header cell, while the columns are resizable
-  readonly control = $derived.by(() => (this.sizing ? CONTROL_WIDTH : null));
+  get control(): number | null {
+    return this.sizing ? CONTROL_WIDTH : null;
+  }
 
   constructor(host: ColumnResizeHost) {
     this.#host = host;

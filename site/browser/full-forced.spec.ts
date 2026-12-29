@@ -74,8 +74,9 @@ test.describe("A11Y-11: in forced colours, focus indicators, box states, sort ma
     page,
     browserName,
   }, testInfo) => {
-    // Two Tab walks of every control in Chromium (own colours, then forced): 22 s on a laptop, past 30 s in CI
-    test.setTimeout(90_000);
+    // Two Tab walks of every control in Chromium (own colours, then forced): 22 s on a laptop, up to 80 s on a busy Linux
+    // machine
+    test.setTimeout(180_000);
     await start(page);
     await inBoth(page, testInfo, async (forced) => {
       await page.locator("h1").click();

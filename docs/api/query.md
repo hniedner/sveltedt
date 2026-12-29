@@ -43,13 +43,13 @@ rows this reader may see.
 
 Its time grows with the rows times the words of the search and the filters that they hold, and with a sort of all
 rows for each column sorted by; reading a text into words, or a text as a number, takes time linear in the text's
-length. A server that reads the query from a request caps the size of the request (4,000 bytes hold a search and
-two filters of the longest texts the table's fields send), `limit`, the number of columns sorted by, the length of
-the search and filter texts, their words (`text.split(/[\s"“”]/).length > 16`: a line break and a quote end a word
-as a space does) and the number of selected values first, as it would for a database (the table's field holds at
-most 255 characters). A sort that names a column twice throws, and so does a search or a text filter of more than
-255 words, and a word or selected value too long to match (about 32,000 characters in V8, the engine of Node and
-Chrome), with a message that holds none of its text.
+length. A server that reads the query from a request first caps, as it would for a database, the size of the request,
+`limit`, the number of columns sorted by and of columns filtered, the length of the search and filter texts (the
+table's fields hold at most 255 characters), the number and the length of the selected values, and the words of all
+texts together; the guide on rows you already have has the function to copy, which counts words as the search does. A
+sort that names a column twice throws, and so does a search or a text filter of more than 255 words, and a word or
+selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome), with a message that
+holds none of its text.
 
 Between queries the function keeps integers only (4 bytes per row each): the ranks of each column sorted so far,
 the order of the last sort and the positions of the rows that passed the last filters and search. A column's

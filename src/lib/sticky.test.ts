@@ -4,7 +4,8 @@ import { useConsoleErrors } from "../../test/console-spy.ts";
 import PanelTable from "../../test/PanelTable.svelte";
 import FooterTable from "../../test/FooterTable.svelte";
 import DataTable from "./DataTable.svelte";
-import { clearance } from "./sticky.ts";
+import { stubView } from "../../test/view-stub.ts";
+import { clearance, offsetsOf } from "./sticky.ts";
 import type { DataTableColumn, DataTableProps } from "./types.ts";
 
 // The sticky statements' examples at the component layer: r1 Beta and r2 alpha, the columns Name, Code and Date
@@ -339,6 +340,53 @@ describe("STK-04 in an engine that lacks one of the two APIs the fit needs", () 
   );
 });
 
+it("a sticky header whose window answers no media query, as WebKit's does once a popup is closed: no error, the header not stuck", () => {
+  vi.stubGlobal("matchMedia", () => null);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      readonly observe: () => void;
+      constructor(report: () => void) {
+        this.observe = report;
+      }
+      disconnect(): void {}
+    },
+  );
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const { container } = mount({ stickyHeader: true });
+  expect(container.querySelector(".sdt-stuck")).toBeNull();
+  expect(errors()).toEqual([]);
+});
+
+// A popup that is closed, or a frame that is taken away, leaves its document without a window. The simulated DOM keeps
+// it, so it is taken away here
+describe("a table whose window is gone while it is mounted", () => {
+  it.each(["region", true] as const)(
+    "stickyHeader %j: another query, stickyTop and focus change without an error",
+    async (stickyHeader) => {
+      const shown = {
+        columns: [column("name", "Name"), column("code", "Code")],
+        stickyHeader,
+        onsearch: () => undefined,
+        search: "",
+      };
+      const { container, rerender } = mount(shown);
+      const inner = document.defaultView;
+      const gone = vi
+        .spyOn(container.ownerDocument, "defaultView", "get")
+        .mockReturnValue(null);
+      onTestFinished(() => {
+        gone.mockRestore();
+      });
+      expect(inner).not.toBeNull();
+      await rerender({ ...shown, search: "b", stickyTop: 20 });
+      await rerender({ ...shown, search: "", stickyTop: 0 });
+      expect(gone).toHaveBeenCalled();
+      expect(errors()).toEqual([]);
+    },
+  );
+});
+
 // @spec("STK-03")
 // In both kinds of body cell: td, and th scope row (THEME-67), whose class lists the markup writes apart
 describe.each([false, true])(
@@ -389,11 +437,11 @@ describe("STK-08's frame in jsdom, with a recorded requestAnimationFrame", () =>
   function frames() {
     const queue = new Map<number, FrameRequestCallback>();
     let next = 0;
-    vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => {
+    stubView("requestAnimationFrame", (run: FrameRequestCallback) => {
       queue.set(++next, run);
       return next;
     });
-    vi.stubGlobal("cancelAnimationFrame", (id: number) => queue.delete(id));
+    stubView("cancelAnimationFrame", (id: number) => queue.delete(id));
     onTestFinished(() => void vi.unstubAllGlobals());
     return queue;
   }
@@ -500,5 +548,30 @@ describe("STK-10 in jsdom: the warning at mount", () => {
     element.style.overflow = "hidden";
     mount({ stickyHeader: true });
     expect(warn.mock.calls).toEqual([]);
+  });
+});
+
+describe("the sticky cells' offsets", () => {
+  // Two cells 150 px wide on the screen each, in a table 600 px wide there and `own` px by its own count
+  const offsets = (own: number) => {
+    const table = document.createElement("table");
+    const row = table.insertRow();
+    const cells = [row.insertCell(), row.insertCell()];
+    Object.defineProperty(table, "offsetWidth", { value: own });
+    for (const [element, width] of [
+      [table, 600],
+      ...cells.map((cell) => [cell, 150] as const),
+    ] as const)
+      vi.spyOn(element, "getBoundingClientRect").mockReturnValue({
+        width,
+      } as DOMRect);
+    const scroller = document.createElement("div");
+    Object.defineProperty(scroller, "clientWidth", { value: 1000 });
+    return offsetsOf(cells, scroller);
+  };
+  it("are in the table's own px, where the application scales it", () => {
+    expect(offsets(600)).toEqual([0, 150]);
+    expect(offsets(300)).toEqual([0, 75]);
+    expect(offsets(1200)).toEqual([0, 300]);
   });
 });

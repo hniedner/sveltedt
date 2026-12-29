@@ -15,10 +15,11 @@
   // unless `?still` is given, where the selection callbacks change nothing (SEL-05). `?nodetail` drops the details
   // column (SEL-09). `?form` puts the table in a form with a text field "Note" and a submit button "Save", whose
   // submits are counted in window.__calls.submits and go nowhere (SEL-18); a `PageSize` stands beside the field
-  // (PAGE-44).
+  // (PAGE-44). `?chosen` draws only the selected rows, a list of chosen rows: a box unticked takes its row away.
   // `?refuse=r1` (ids joined by commas) gives `isSelectable`, which refuses those rows, and "select page" leaves them
-  // out, as an application does (PRD-B34); without it there is no `isSelectable`. A test
-  // replaces `rows`, `selected`, `expanded` and `columnState` through window.__table.set.
+  // out, as an application does (PRD-B34); without it there is no `isSelectable`. `?stickyHeader` and
+  // `?stickyHeader=region` give that prop, `?stickyCols` makes Name sticky. A test replaces `rows`, `selected`,
+  // `expanded` and `columnState` through window.__table.set.
   interface Item {
     id: string;
     name: string;
@@ -77,6 +78,7 @@
       label: "Name",
       value: ({ row }) => row.name,
       cell: go,
+      sticky: query.has("stickyCols"),
     },
     {
       id: "code",
@@ -91,7 +93,14 @@
   ];
   const getRowId = ({ row }: { row: Item }): string => row.id;
   const still = query.has("still");
+  const sticky = query.get("stickyHeader");
+  const stickyHeader = sticky === "region" ? sticky : sticky !== null;
   const refused = query.get("refuse")?.split(",");
+  const drawn = $derived(
+    query.has("chosen")
+      ? rows.filter((row) => selected.includes(row.id))
+      : rows,
+  );
 </script>
 
 {#snippet go({ row }: { readonly row: Item })}
@@ -105,9 +114,10 @@
 
 {#snippet items()}
   <DataTable
-    {rows}
+    rows={drawn}
     {columns}
     {getRowId}
+    {stickyHeader}
     caption="Items"
     regionLabel="Items table"
     {columnState}

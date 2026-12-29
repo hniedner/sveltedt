@@ -15,10 +15,12 @@
     rows,
     nameValue = ({ row }: { row: Item }) => row.name,
     identity = false,
+    rowHeader = false,
   }: {
     rows: readonly Item[];
     nameValue?: unknown;
     identity?: boolean;
+    rowHeader?: boolean;
   } = $props();
   // The snippet column second and with a value too: the snippet wins, and gets its own column
   const columns: DataTableColumn<Item>[] = $derived([
@@ -28,6 +30,7 @@
       label: "Name",
       value: nameValue as (context: { readonly row: Item }) => string,
       cell: link,
+      rowHeader,
     },
   ]);
   const getRowId = ({ row }: { row: Item }): string => row.id;

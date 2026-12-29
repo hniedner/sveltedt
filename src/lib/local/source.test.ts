@@ -348,8 +348,15 @@ describe("LOCAL-35, a sort or filters given as null or undefined", () => {
         string,
         (value: unknown) => void
       >;
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      onTestFinished(() => warn.mockRestore());
       table[name](value);
       await tick();
+      expect(warn.mock.calls).toEqual(
+        name === "onfilters" && value === null
+          ? [[expect.stringMatching(/onfilters.*null.*cleared.*\{\}/)]]
+          : [],
+      );
       const query = probe.source().query;
       expect(onerror).not.toHaveBeenCalled();
       expect(query.offset).toBe(0);

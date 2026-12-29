@@ -2,6 +2,8 @@
 // stick at the inline start, each at the sum of the drawn widths of the sticky cells before it (STK-03), written on
 // the cell through the CSSOM, as a strict policy refuses a style attribute
 
+import { scaleDown, scaleOf } from "./widths.js";
+
 const PROPERTY = "inset-inline-start";
 
 // The offset of each of the header row's leading `cells`: the sum of the widths of those before it, fractional. None
@@ -12,10 +14,12 @@ export function offsetsOf(
   scroller: Element,
 ): number[] {
   let sum = 0;
+  // In px of the table's own, where the application scales it
+  const scale = scaleOf(cells[0].closest("table"));
   const offsets = cells.map((cell) => {
     const at = sum;
     // Stryker disable next-line AssignmentOperator: in the browser only, STK-03's rows (sticky-columns.spec.ts) kill it
-    sum += cell.getBoundingClientRect().width;
+    sum += cell.getBoundingClientRect().width / scale;
     return at;
   });
   // Held in the browser by the rows that let go (sticky-columns.spec.ts)
@@ -92,6 +96,8 @@ interface FocusParts {
   region: HTMLElement;
   // The document scrolls the table (`stickyHeader`), else the region scrolls it sideways
   flow: boolean;
+  // The region scrolls the rows too
+  boxed: boolean;
   stuck: boolean;
   // `stickyTop`: the bar's height
   top: number;
@@ -105,21 +111,67 @@ interface FocusParts {
 export function clearFocus(target: Element, parts: FocusParts): void {
   // Stryker disable next-line ConditionalExpression: the walk; the mouse click half under Code
   if (exempt(target, parts.table)) return;
-  // Stryker disable next-line ConditionalExpression,StringLiteral,EqualityOperator: the walk, and in right to left
-  const rtl = getComputedStyle(parts.table).direction === "rtl";
-  const { x, y } = clearance(
-    withRing(target, parts.table),
-    bandOf(target, parts, rtl),
-    rtl,
+  bringClear(target, parts);
+  // The region's scroll by script ends WebKit's own scroll of the window, so a region partly outside the window would
+  // hold focus out of sight; where the browser has scrolled the window, this moves nothing
+  if (parts.boxed && parts.region.contains(target))
+    clear(target, parts.table, viewport(0, target), null);
+}
+
+// Without the window, and whatever took focus: the rows changed under what holds it
+// Stryker disable next-line BlockStatement: the walk
+export function bringClear(target: Element, parts: FocusParts): void {
+  // Stryker disable next-line ArrayDeclaration,ArrowFunction: the walk
+  const row = [...parts.table.rows].find((each) => each.contains(target));
+  // A control in no row (the skip link before the region, its target after it): a scroll of the region would not move
+  // it, and in WebKit a scroll by script ends the browser's own focus scroll when that comes later (#951)
+  // Stryker disable next-line ConditionalExpression,LogicalOperator: the skip link with the region scrolled sideways
+  if (!row && !parts.flow) return;
+  clear(
+    target,
+    parts.table,
+    bandOf(target, row, parts, isRtl(parts.table)),
+    parts.flow ? null : parts.region,
   );
+}
+
+const isRtl = (table: HTMLTableElement): boolean =>
+  // Stryker disable next-line ConditionalExpression,StringLiteral,EqualityOperator: the walk, and in right to left
+  getComputedStyle(table).direction === "rtl";
+
+// Scrolls the scroller, null for the window, by the least that brings the control into the band
+// Stryker disable next-line BlockStatement: the walk
+function clear(
+  target: Element,
+  table: HTMLTableElement,
+  band: Edges,
+  scroller: HTMLElement | null,
+): void {
+  const { x, y } = clearance(withRing(target, table), band, isRtl(table));
+  // A row that holds focus is as wide as the table: sideways the region stays where the user scrolled it
+  scrollBy(
+    scroller,
+    target.matches(".sdt-row") ? 0 : x,
+    y,
+    target.ownerDocument,
+  );
+}
+
+// Stryker disable next-line BlockStatement: the walk
+function scrollBy(
+  region: HTMLElement | null,
+  x: number,
+  y: number,
+  { defaultView }: Document,
+): void {
+  // The region scrolls in px of its own, where the application scales it
   // Either side or the whole made false: the walk, and the region's sideways walk kill it in the browser
   // Stryker disable next-line LogicalOperator,ConditionalExpression: the walk
   if (x !== 0 || y !== 0)
-    // Stryker disable next-line ObjectLiteral,CallExpression: the walk
-    (parts.flow ? window : parts.region).scrollBy({
-      left: x,
-      top: y,
-      // Stryker disable next-line StringLiteral: the walk
+    // Stryker disable next-line ObjectLiteral,CallExpression,StringLiteral: the walk
+    (region ?? (defaultView as Window)).scrollBy({
+      left: x / scaleOf(region),
+      top: y / scaleDown(region),
       behavior: "instant",
     });
 }
@@ -163,10 +215,14 @@ function withRing(target: Element, table: HTMLTableElement): Edges {
 // The room the control must lie in: the viewport below the bar (the document scrolls) or the region's inner box
 // sideways, then below the stuck header and past the sticky cells of the control's row. The row is the table's own:
 // a control of a table nested in a detail row is judged by that detail row
-function bandOf(target: Element, parts: FocusParts, rtl: boolean): Edges {
-  // Stryker disable next-line ArrayDeclaration,ArrowFunction: the walk
-  const row = [...parts.table.rows].find((each) => each.contains(target));
-  const band = parts.flow ? viewport(parts.top) : sides(parts.region, row);
+function bandOf(
+  target: Element,
+  row: HTMLTableRowElement | undefined,
+  parts: FocusParts,
+  rtl: boolean,
+): Edges {
+  const band =
+    parts.flow || !row ? viewport(parts.top, target) : sides(parts, row);
   // Stryker disable next-line MethodExpression: the walk
   band.top = Math.max(band.top, headerEnd(row, parts));
   narrow(band, covering(target, row)?.getBoundingClientRect(), rtl);
@@ -181,7 +237,7 @@ function exempt(target: Element, table: HTMLTableElement): boolean {
   const layer = target.closest(":modal, [popover]");
   return (
     // Stryker disable next-line ConditionalExpression,LogicalOperator: the walk; the mouse click half under Code
-    target.matches(".sdt-table, .sdt-region") ||
+    target.matches(".sdt-table, .sdt-region, .sdt-row") ||
     // Stryker disable next-line BooleanLiteral: the walk
     !target.matches(":focus-visible") ||
     // Survives Stryker made false: the application popover row kills it in the browser
@@ -192,39 +248,44 @@ function exempt(target: Element, table: HTMLTableElement): boolean {
 
 // The viewport below the bar, where the document scrolls the table
 // Stryker disable next-line BlockStatement: the walk
-function viewport(top: number): Edges {
-  const view = document.documentElement;
+export function viewport(top: number, { ownerDocument }: Element): Edges {
+  const view = ownerDocument.documentElement;
   // Stryker disable next-line ObjectLiteral: the walk
   return { top, bottom: view.clientHeight, left: 0, right: view.clientWidth };
 }
 
-// The region's inner box sideways; it never scrolls the block axis, so that axis is unbounded. A control in no row (the
-// skip link before the region, its target after it) has no band: a scroll of the region would not move it, and in
-// WebKit a scroll by script ends the browser's own focus scroll when that comes later (#951)
-function sides(
-  region: HTMLElement,
-  row: HTMLTableRowElement | undefined,
-): Edges {
-  // Stryker disable ConditionalExpression,ObjectLiteral,UnaryOperator: the skip link with the region
-  // scrolled sideways; the region's sideways walk
-  if (!row)
-    return {
-      top: -Infinity,
-      bottom: Infinity,
-      left: -Infinity,
-      right: Infinity,
-    };
-  // Stryker restore ConditionalExpression,ObjectLiteral,UnaryOperator
+// The box inside an element's border and scroll bars
+// Stryker disable next-line BlockStatement: the region's sideways walk
+export function innerBox(element: HTMLElement): Edges {
+  const box = element.getBoundingClientRect();
+  const scale = scaleOf(element);
+  const down = scaleDown(element);
   // Stryker disable next-line ArithmeticOperator: the region's border row (the least distance)
-  const left = region.getBoundingClientRect().left + region.clientLeft;
-  // Stryker disable next-line ObjectLiteral: the region's sideways walk
+  const left = box.left + element.clientLeft * scale;
+  // Stryker disable next-line ArithmeticOperator: the focus rows of sticky-region.spec.ts
+  const top = box.top + element.clientTop * down;
+  // Stryker disable next-line ObjectLiteral,ArithmeticOperator: the region's sideways walk, its border row
   return {
-    top: -Infinity,
-    bottom: Infinity,
+    top,
+    bottom: top + element.clientHeight * down,
     left,
-    // Stryker disable next-line ArithmeticOperator: the region's border row (the least distance)
-    right: left + region.clientWidth,
+    right: left + element.clientWidth * scale,
   };
+}
+
+// The region's inner box. The block axis is unbounded where the region does not scroll it, and for a row of the header,
+// whose own controls stay with it
+function sides(
+  { region, boxed, table }: FocusParts,
+  row: HTMLTableRowElement,
+): Edges {
+  const box = innerBox(region);
+  // Stryker disable next-line ConditionalExpression,LogicalOperator,EqualityOperator: the focus rows of sticky-region.spec.ts
+  if (!boxed || row.parentElement === table.tHead) {
+    box.top = -Infinity;
+    box.bottom = Infinity;
+  }
+  return box;
 }
 
 // The stuck header's block end, for a control in a body or footer row; nothing otherwise
@@ -292,7 +353,9 @@ export function clipper(table: Element): string | null {
 // table (STK-10)
 function above(element: Element): Element | null {
   const parent = element.parentNode;
-  return parent instanceof ShadowRoot ? parent.host : element.parentElement;
+  return parent?.nodeType === 11
+    ? (parent as ShadowRoot).host
+    : element.parentElement;
 }
 
 // `html`'s overflow goes to the viewport, and `body`'s does while `html`'s is `visible` on both axes (`clip` on `html`

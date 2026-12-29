@@ -1,9 +1,27 @@
 import { DEV } from "esm-env";
 import { stickyWarning } from "./faults.js";
-import { clearFocus, clipper, offsetsOf, placeSticky } from "./sticky.js";
+import {
+  bringClear,
+  clearFocus,
+  clipper,
+  offsetsOf,
+  placeSticky,
+} from "./sticky.js";
+import { nextFrame, pinPx, watchSizes, windowOf } from "./widths.js";
+
+// What both parts below read of their table: whether the document scrolls it under a sticky header, or its region does
+// (`stickyHeader="region"`), the prop `stickyTop`, and its elements
+export interface StickyHost {
+  readonly flow: () => boolean;
+  readonly boxed: () => boolean;
+  readonly stickyTop: () => number | null | undefined;
+  readonly table: () => HTMLTableElement | null;
+  readonly region: () => HTMLDivElement | null;
+}
 
 // The table's sticky header (STK-01, STK-04), one per table, built only while a component initialises (its effects
-// need that context). `flow` is whether the table asks for a sticky header with valid input, `stickyTop` the prop.
+// need that context). In a region that scrolls the rows the header sticks to its top, whatever `stickyTop` says, while it takes at most half
+// of its height.
 // The markup binds `thead` and `headRow` and reads `stuck`; the focus scroll reads `stuck` and `top`.
 //
 // The header sticks only while `stickyTop` plus its height is at most 30 % of the viewport's height (STK-04): an
@@ -15,35 +33,43 @@ export class StickyHeader {
   headRow = $state<HTMLTableRowElement | null>(null);
   thead = $state<HTMLTableSectionElement | null>(null);
   #fits = $state(false);
-  readonly #flow: () => boolean;
-  readonly #stickyTop: () => number | null | undefined;
+  readonly host: StickyHost;
+  // Whether the header should stick in either layout, where it fits
+  get wanted(): boolean {
+    return this.host.flow() || this.host.boxed();
+  }
   // Held by STK-01, STK-04 and STK-16's rows (sticky.spec.ts), which Stryker's runner does not run
   // Stryker disable next-line LogicalOperator: see above
-  readonly top = $derived.by(() => this.#stickyTop() ?? 0);
+  get top(): number {
+    return this.host.boxed() ? 0 : (this.host.stickyTop() ?? 0);
+  }
   // `false` is held by STK-01, STK-04, STK-16 (sticky.spec.ts), STK-08 (sticky-focus.spec.ts) and STK-17
   // (sticky-columns.spec.ts); `true` and `||` are killed by vitest
   // Stryker disable next-line ConditionalExpression: see above
-  readonly stuck = $derived.by(() => this.#flow() && this.#fits);
+  get stuck(): boolean {
+    return this.wanted && this.#fits;
+  }
 
-  constructor(
-    flow: () => boolean,
-    stickyTop: () => number | null | undefined,
-    table: () => HTMLTableElement | null,
-  ) {
-    this.#flow = flow;
-    this.#stickyTop = stickyTop;
+  // The region where it scrolls the rows
+  get scroller(): HTMLElement | null {
+    return this.host.boxed() ? this.host.region() : null;
+  }
+
+  constructor(host: StickyHost) {
+    this.host = host;
     $effect(() => {
       const row = this.headRow;
+      const view = windowOf(row);
       const offset = this.top;
+      const scroller = this.scroller;
       // Made false, `!flow || !row` is held by STK-04 (sticky.spec.ts). Its `&&` is equivalent in output (`row` exists
       // whenever `flow` holds, `stuck` needs `flow`; a plant failed no sticky row in three engines) but not in work: a
       // table without `stickyHeader` would run the observer and media query for nothing. Vitest kills the line's others
       if (
         // Stryker disable next-line ConditionalExpression,LogicalOperator: see above
-        !flow() ||
+        !this.wanted ||
         !row ||
-        typeof ResizeObserver === "undefined" ||
-        typeof matchMedia === "undefined"
+        !view?.matchMedia
       )
         return;
       let list: MediaQueryList | null = null;
@@ -57,18 +83,28 @@ export class StickyHeader {
       };
       const watch = (): void => {
         list?.removeEventListener("change", update);
+        // In a region that scrolls the rows the header may take half of its height (sticky-region.spec.ts)
+        // Stryker disable next-line all: see above
+        if (scroller) {
+          // Stryker disable next-line all: see above
+          this.#fits = row.offsetHeight <= scroller.clientHeight / 2;
+          return;
+        }
         const height = row.getBoundingClientRect().height;
         // Stryker disable next-line StringLiteral,ArithmeticOperator: see above
-        list = matchMedia(`(min-height: ${String((offset + height) / 0.3)}px)`);
+        list = view.matchMedia(
+          `(min-height: ${String((offset + height) / 0.3)}px)`,
+        );
+        // WebKit gives none once the window is gone: a popup closed, or a frame taken away
+        if (!list) return;
         list.addEventListener("change", update);
         // Stryker disable next-line CallExpression: see above
         update();
       };
-      const observer = new ResizeObserver(watch);
-      observer.observe(row);
+      const stop = watchSizes([row, scroller], watch);
       return () => {
-        // Stryker disable next-line CallExpression: see above
-        observer.disconnect();
+        // Stryker disable next-line CallExpression,OptionalChaining: see above
+        stop?.();
         // Stryker disable next-line OptionalChaining: see above
         list?.removeEventListener("change", update);
         // The next list decides afresh, so a header turned off and on again shows no frame of the old answer
@@ -84,15 +120,7 @@ export class StickyHeader {
     // guard's `&&` and the cleanup by STK-01's application-rule row (it turns `stickyHeader` on and off); the guard made
     // false is killed by vitest
     // Stryker disable next-line BlockStatement: see above
-    $effect(() => {
-      const head = this.thead;
-      // Stryker disable next-line BooleanLiteral,ConditionalExpression,LogicalOperator: see above
-      if (!flow() || !head) return;
-      // Stryker disable next-line StringLiteral,CallExpression: see above
-      head.style.setProperty("top", `${String(this.top)}px`);
-      // Stryker disable next-line ArrowFunction,StringLiteral: see above
-      return () => head.style.removeProperty("top");
-    });
+    $effect(() => pinPx(this.thead, "top", this.wanted ? this.top : null));
     // In development, a warning names the ancestor that keeps the sticky header from sticking (STK-10): checked when the
     // table mounts with `stickyHeader`, when it turns on, and when a fault clears (the check needs the drawn table);
     // never by an observer (PRD-B19)
@@ -101,8 +129,8 @@ export class StickyHeader {
       // Stryker; made true, it never warns: STK-10's rows in sticky.test.ts
       // Stryker disable next-line ConditionalExpression: see above
       if (!DEV) return;
-      const element = table();
-      if (!flow() || !element) return;
+      const element = host.table();
+      if (!host.flow() || !element) return;
       const name = clipper(element);
       if (name) console.warn(stickyWarning(name));
     });
@@ -110,16 +138,13 @@ export class StickyHeader {
 }
 
 // What the sticky columns and the focus scroll read of their table: its sticky header, its table and region elements,
-// the count of leading cells that stick, `flow` as the header reads it, and two reads whose changes place the
-// offsets again: `cells` (the shown columns and the box and details columns, which pick the cells measured) and
-// `drawn` (those and the drawn rows and the footer, which hold the cells placed)
+// the count of leading cells that stick, the query of the rows shown, null while they are not its answer, and `drawn`,
+// a read whose changes measure the leading cells and place the offsets again: the drawn columns and rows, the box and
+// details columns and the footer
 export interface StickyCellsHost {
   readonly header: StickyHeader;
-  readonly table: () => HTMLTableElement | null;
-  readonly region: () => HTMLDivElement | null;
   readonly stickyCount: () => number;
-  readonly flow: () => boolean;
-  readonly cells: () => void;
+  readonly shownQuery: () => string | null;
   readonly drawn: () => void;
 }
 
@@ -130,7 +155,8 @@ export class StickyCells {
   // Stryker disable next-line ArrayDeclaration: see above
   #offsets = $state.raw<readonly number[]>([]);
   #hadSticky = false;
-  #focusFrame = 0;
+  #shownQuery: string | null = null;
+  #cancelFrame: (() => void) | undefined;
   readonly #host: StickyCellsHost;
 
   constructor(host: StickyCellsHost) {
@@ -142,27 +168,27 @@ export class StickyCells {
     $effect(() => {
       const row = host.header.headRow;
       const count = host.stickyCount();
-      if (!row || count === 0 || typeof ResizeObserver === "undefined") return;
+      if (!row || count === 0) return;
       const scroller = this.#scroller();
       // Read after the check: with a fault the columns may be no list. The box and details columns are read too, as
       // one can replace the other in one change that keeps the count. Dropped, held by STK-05's "Code before Name" row
       // (sticky-columns.spec.ts), measured
       // Stryker disable next-line CallExpression: see above
-      host.cells();
+      host.drawn();
       // Watching every cell, or setting equal offsets again, places the same offsets, as the effect below reads only
       // the first `stickyCount` (equivalent). `every` in place of `some` is held by STK-05's rows in the browser
       // (sticky-columns.spec.ts); the condition made false sets no offset, which FOOT-02's row in listeners.test.ts
       // catches
       // Stryker disable next-line MethodExpression: see above
       const cells = [...row.cells].slice(0, count);
+      // The row before its cells are drawn (`experimental.async`): read again once they are, as `drawn` says
+      if (cells.length < count) return;
       // Equal offsets are not set again, so a resize that moves no sticky cell rewrites none
-      const observer = new ResizeObserver(() => {
+      return watchSizes([...cells, scroller], () => {
         const next = offsetsOf(cells, scroller);
         // Stryker disable next-line ConditionalExpression,MethodExpression: see above
         if (String(next) !== String(this.#offsets)) this.#offsets = next;
       });
-      for (const watched of [...cells, scroller]) observer.observe(watched);
-      return () => observer.disconnect();
     });
     // The offsets go on every sticky cell (placeSticky), again when the drawn rows, the columns or the offsets change.
     // A table that has had no sticky column since its mount does nothing here; one whose last sticky column has gone
@@ -172,7 +198,7 @@ export class StickyCells {
       // Unsliced is equivalent, measured (#801): placeRow stops at a row's first cell that does not stick
       // Stryker disable next-line MethodExpression: see above
       const at = this.#offsets.slice(0, stickyCount);
-      const element = host.table();
+      const element = host.header.host.table();
       // The inner condition made false is equivalent, measured (#801): no sticky column, nothing to place or clear.
       // The line's other ConditionalExpression mutants: killed by FOOT-02 (listeners.test.ts), CONN-16
       // (connection.test.ts)
@@ -188,18 +214,61 @@ export class StickyCells {
       this.#hadSticky = stickyCount > 0;
       placeSticky(element, at);
     });
+    // The region that scrolls the rows goes back to its top once the rows of another query are drawn. The query of the
+    // rows shown before is compared, so a cancelled or a failed change moves nothing. While focus is in a body row, that
+    // is brought into view instead: another row can have taken it, and Chromium keeps a row both queries show in place
+    $effect(() => {
+      const next = host.shownQuery();
+      if (next === null) return;
+      const before = this.#shownQuery ?? next;
+      this.#shownQuery = next;
+      // Once the rows are drawn and focus is back in one of them: under `experimental.async` an effect can come before
+      const region = host.header.scroller;
+      if (before !== next && region) nextFrame(region, () => this.#toTop());
+    });
     // Emptied is equivalent, measured (#801): a frame left at unmount finds `table` and `region` unbound
     // Stryker disable next-line ArrowFunction: see above
-    $effect(() => () => cancelAnimationFrame(this.#focusFrame));
+    $effect(() => () => this.#cancelFrame?.());
+  }
+
+  #toTop(): void {
+    // None once the table is gone
+    const element = this.#host.header.host.region();
+    // Its own rows: a selector without `:scope` also counts the row of another table this one stands in
+    const held = element?.querySelector(":scope > table > tbody :focus");
+    if (held) this.#clear(held, bringClear);
+    // An adopter's jsdom test has no such method
+    else
+      (element as Partial<Element> | null)?.scrollTo?.({
+        top: 0,
+        behavior: "instant",
+      });
+  }
+
+  #clear(target: Element, scroll = clearFocus): void {
+    const { header } = this.#host;
+    const { flow, boxed } = header.host;
+    const table = header.host.table();
+    const region = header.host.region();
+    // Stryker disable next-line ConditionalExpression,LogicalOperator: see `onfocusin`
+    if (table && region)
+      scroll(target, {
+        table,
+        region,
+        flow: flow(),
+        boxed: boxed(),
+        stuck: header.stuck,
+        top: header.top,
+      });
   }
 
   // What scrolls sideways, whose width decides whether the cells stick (offsetsOf). The region is there while the header
   // row is
   // Stryker disable next-line ConditionalExpression: held in the browser by the rows that let go (sticky-columns.spec.ts)
   #scroller(): Element {
-    return this.#host.flow()
-      ? document.documentElement
-      : (this.#host.region() as Element);
+    const { flow, region } = this.#host.header.host;
+    const element = region() as Element;
+    return flow() ? element.ownerDocument.documentElement : element;
   }
 
   // A control that receives keyboard focus is scrolled clear of the bar, the stuck header and the sticky cells
@@ -208,24 +277,15 @@ export class StickyCells {
   // (sticky-focus.spec.ts), and so is a frame whose check is made false (an empty frame, inferred, does the same).
   // `table` and `region` are bound in one branch and come and go together, so `||` for `&&` is equivalent
   readonly onfocusin = (event: FocusEvent): void => {
-    const host = this.#host;
+    const { header, stickyCount } = this.#host;
+    const { flow, boxed } = header.host;
     // Stryker disable next-line ConditionalExpression,BooleanLiteral: see above
-    if (!host.flow() && host.stickyCount() === 0) return;
-    cancelAnimationFrame(this.#focusFrame);
+    if (!flow() && !boxed() && stickyCount() === 0) return;
+    this.#cancelFrame?.();
     const target = event.target as Element;
     // Stryker disable next-line BlockStatement: see above
-    this.#focusFrame = requestAnimationFrame(() => {
-      const table = host.table();
-      const region = host.region();
-      // Stryker disable next-line ConditionalExpression,LogicalOperator: see above
-      if (table && region)
-        clearFocus(target, {
-          table,
-          region,
-          flow: host.flow(),
-          stuck: host.header.stuck,
-          top: host.header.top,
-        });
+    this.#cancelFrame = nextFrame(target, () => {
+      this.#clear(target);
     });
   };
 }
