@@ -480,6 +480,8 @@ value : "")`. `sortValue: ({ row }) => text(row.note).slice(0, 20).replace(/\p{M
   it writes a direction as the fixed keyword `ASC` or `DESC`, and it looks each column id up in a map of the
   columns it holds (`Object.hasOwn` or a `Map`, so `"constructor"` is no column) and writes the map's column name,
   never the id.
+- Refuse a text that holds the character U+0000 (`text.includes("\0")`): a browser can send it, and PostgreSQL has none
+  and answers with an error, which the route would report as its own.
 - Pass the texts, the selected values, the offset and the limit as bound parameters, never as part of the query's
   text, even where a type says they are numbers; in a `LIKE` pattern, escape `%`, `_` and the escape character first.
 
@@ -565,6 +567,24 @@ on a laptop with 10,000 rows, 31 ms for a sort by a column of short texts, again
 again; long texts that start alike and hold many accents or vowel signs take far longer (250 Tibetan vowel signs: 4.5
 s; 250 digits: 1 s), so limit the length of what users store in a column that can be sorted. If many users see the
 same rows, as all users of one role do, keep one query function for each such set of rows; never one for all users.
+
+### One application on several servers
+
+The table and the query function keep nothing outside their page and their process, so any server can answer any
+request. Four things are yours to see to; each was tried with three servers that took the requests by turns:
+
+- **The same Node version on all of them, or let one database sort.** `createLocalQuery` orders text by Node's own ICU
+  data, which changes with the version: in Chinese, Node 22 and 26 put some characters in other places, so with one
+  server of each a row stood on two pages and another on none (24 of 152, English unaffected). That lasts as long as a
+  Node update that goes from server to server.
+- **The page and its counts from one state of the data.** Where rows change all the time, read them in one transaction
+  that sees one snapshot (in PostgreSQL `REPEATABLE READ`): read one after the other, one answer in ten contradicted
+  itself, such as 25 rows and a count of 24.
+- **Both versions' files while a new one goes out.** A page rendered by a new server loads its script from `/_app`, and
+  an old server does not have it: the page then shows its first rows, and no press does anything. Serve that folder
+  from one place that keeps the files of both versions.
+- **A new version of this package** can find other rows for the same search, as its changelog then says. Until every
+  server has it, the count can change from page to page.
 
 ### A query the route cannot answer
 

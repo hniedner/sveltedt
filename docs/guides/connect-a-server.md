@@ -1375,7 +1375,9 @@ Compared with DataTables' `stateSave`:
 - A failed save is logged and not sent again, and the page keeps showing the state until it is reloaded. One without an
   answer after 30 seconds (`WAIT`) counts as failed, and a change that waits behind it is then sent. If the server still
   stores the late one after the newer, the next visit shows the older state, so choose `WAIT` well above your slowest
-  save.
+  save. A proxy before several servers that gives up earlier has the same effect: let it wait as long.
+- Reloaded while a save is on its way, the page can still show the state before it, and the next change then replaces
+  the saved one with that state and the change.
 - With the page open in two tabs, the last change saved wins.
 - If the user can change while the page stays, [load the page
   afresh](own-server.md#when-the-user-changes-on-an-open-page): the state of the one before would else be shown to the
