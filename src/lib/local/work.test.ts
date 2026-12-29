@@ -513,6 +513,28 @@ it("a search that reads the beginning of long texts takes a small part of the ti
   expect(beginning).toBeLessThan(whole / 4);
 });
 
+// As the guide says: the database query gives a column of JSON as text, and the two functions read its beginning alone
+it("a search and a sort of JSON lists given as text, read by their beginning alone, are answered at once", () => {
+  const lists = `[${`${"[".repeat(98)}${"]".repeat(98)},`.repeat(40)}"xy"]`;
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  const query = createLocalQuery({
+    rows: Array.from({ length: 10_000 }, (_, id) => ({ id, data: lists })),
+    columns: {
+      data: {
+        sortValue: ({ row }) =>
+          text(row.data).slice(0, 20).replace(/\p{M}/gu, ""),
+        filterValue: ({ row }) => text(row.data).slice(0, 50),
+      },
+    },
+    locale: "en",
+  });
+  const start = process.threadCpuUsage().user;
+  expect(query({ limit: 10, search: "xy" }).total).toBe(0);
+  const sort = [{ id: "data", direction: "asc" as const }];
+  expect(query({ limit: 1, sort }).rows[0]?.id).toBe(0);
+  expect((process.threadCpuUsage().user - start) / 1e6).toBeLessThan(2);
+}, 60_000);
+
 describe("the words of a search and of a text filter", () => {
   const words = (count: number, sign = "") =>
     Array.from({ length: count }, (_, n) => `${sign}w${n}`).join(" ");

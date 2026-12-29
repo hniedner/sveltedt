@@ -1,20 +1,19 @@
 # @coding_doc/sveltedt
 
-## 1.5.0-next.0
+## 1.5.0
+
+> **This release repairs two security faults** (denial of service, medium):
+> [GHSA-vc24-7f76-cfrp](https://github.com/hniedner/sveltedt/security/advisories/GHSA-vc24-7f76-cfrp). Update if a Node
+> server of yours answers the table with `createLocalQuery` over long texts or JSON that others can write.
 
 The table can scroll in a pane of its own, keyboard focus stays in the table where it used to fall to the page, and your
 server's mistakes are easier to find. No prop goes away. Four things behave differently: read them before you update.
-
-**This is a candidate.** `npm i @coding_doc/sveltedt@next` installs it; without `@next` you stay on 1.4.2. It stands at
-least 48 hours before 1.5.0. Something broken or worse than in 1.4.2? Say so in
-[an issue](https://github.com/hniedner/sveltedt/issues); a security fault goes to
-[a private report](https://github.com/hniedner/sveltedt/security/advisories/new) instead.
 
 **Did you copy `readQuery`, `tooMuch`, `firstAnswer`, `saver` or `plainRows` from our guides?** Updating the package does not change
 your copy, and each has a repair: see [Examples to take over](#examples-to-take-over).
 
 **Does a Node server of yours answer the table with `createLocalQuery`, over texts or JSON that strangers can write?** Someone
-can store texts that hold it for minutes, in every version. Two short functions prevent it: see
+can store texts that hold it for minutes, in every version. Two short functions cut that to seconds: see
 [Known limits](#known-limits).
 
 **Does your server send DATE columns to the table, through our guide's `plainRows` or straight as JSON? Then check the
@@ -34,7 +33,7 @@ LIMIT $2 OFFSET $3
 `$1` is the signed-in user from the session, never from the request: where users may see different rows, this limit
 stands in the query for the counts too. Check `$2` and `$3` first: with a `LIMIT` of null PostgreSQL gives every row. To
 filter by the day, compare the column, as in `t.due >= $4`, with the day as text, `2026-03-01`, not with a `Date`, which
-can be a day off too. An empty day or `infinity` comes as null, an empty cell.
+can be a day off too. An empty day or `infinity` comes as null, an empty cell; a day before the year 1 loses its "BC".
 
 Do not change how the driver reads every DATE instead, with `pg.types.setTypeParser`: that holds for the whole server
 process, and a check elsewhere such as `user.validUntil < new Date()` then lets an expired account in.
@@ -54,7 +53,8 @@ says it now too:
   shows its alert.
 - **Who notices:** plain JavaScript, or code behind a cast. TypeScript refused all of these already.
 - **What to do:** leave the field out, or write `filters: value ?? {}`. The table's own `filters` prop still takes
-  `null` as "none", and so do the helpers for `sort`, `search` and `offset`, as before.
+  `null` as "none", and so do the first three for `sort`, `search` and `offset`; `createLocalQuery` refuses `null` there,
+  as before.
 
 #### 2. Some searches in the local data source find other rows
 
@@ -129,6 +129,17 @@ says it now too:
   last columns: use `stickyHeader="region"`. `dir="rtl"` on `html` helps as before.
 - **In a table of `createLocalSource`**, focus stays on a control in a row that moves as your rows change, as it did in
   other tables, and rows of a new list have their sticky columns in place at once.
+- **A selected value over a column of very long texts:** on a Node server that answers with `createLocalQuery`, such a
+  filter could take seconds where many rows hold texts of 16,384 letters or more. From this version on it does not:
+  2,000 rows of 17,000 letters take less than 0.1 s. Until you update, limit the texts you store in such a column to
+  2,000 characters, or leave the column out of `columns` and `tableColumns` on the server. What the filter finds is the
+  same. In early versions of Node 20, 22 and 24, whole numbers chosen for it slowed the filter too, 40,000 rows by 1.7
+  s; now 0.03 s. Node 20.20.2, 22.24.0, 24.24.0 and 26 did not have that: update Node, as a limit on the texts does not
+  help there.
+- **A column of JSON that strangers can write**, on a Node server that answers with `createLocalQuery`: the time to read
+  lists within lists grew with the square of their depth. A search of 1,000 rows took 2 to 3 s with lists of 4 KB, 2,000
+  deep, and up to 11 s with 8 KB, in 1.4.1 and 1.4.2; now less than 0.1 s. Until you update, let your database query
+  give such a column as text, in PostgreSQL `data::text`, and read its beginning alone, as under Known limits.
 - **Size:** the table and the pager are 0.7 kB larger, 24.5 kB gzipped; the connection helper 0.3 kB, the local data
   source 0.7 kB. The limits we hold ourselves to are 39 kB for table, pager and Svelte's runtime, and 45.5 kB with
   `./local`: 0.75 and 0.5 kB more than in 1.4.2.
@@ -155,9 +166,11 @@ says it now too:
   `filterValue: ({ row }) => text(row.note).slice(0, 50)` 2 to 4 s, in Node 20 to 24 up to 8 s:
   [what a request may cost](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md#what-a-request-may-cost).
 - **Large JSON columns that strangers can write**, held as lists by the rows of a Node server that answers with
-  `createLocalQuery`: one search or sort can hold the server for seconds, and with it every visitor. Let your database
-  query give such a column as text, in PostgreSQL `data::text`, and read its beginning alone with the two functions
-  above.
+  `createLocalQuery`: one search or sort can still hold the server, and with it every visitor. Over 10,000 rows of 8 KB (80
+  MB), each of 40 lists 98 deep, it took 6.6 to 11.5 s, up to a third longer than in 1.4.2, as the depth is looked at
+  first; of lists only one deep 4 s (Node 20). The time grows with the number of lists, no longer with the square of
+  their depth. Let your database query give such a column
+  as text, in PostgreSQL `data::text`, and read its beginning alone with the two functions above: less than 0.5 s.
 - **A long text without a space**, such as a web address, does not break by itself and makes its column as wide as
   itself. Give the column a class:
   [what a cell does with any value](https://github.com/hniedner/sveltedt/blob/main/docs/guides/cells-and-filters.md#what-a-cell-does-with-any-value).
@@ -194,8 +207,9 @@ If you copied one of these, take its new version; the package alone does not cha
   [What a request may cost](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md#what-a-request-may-cost).
 - **`firstAnswer` and `saver`** have a time limit, `WAIT`. Without one, a backend that never answers holds the first page,
   so the visitor sees no page at all, and a save of the column state that is never answered holds back every later one.
-  Copied them, also from an earlier version? Add `signal: AbortSignal.timeout(WAIT)` to the options of their `fetch`,
-  5 seconds in the first and 30 in the second, or take the new files:
+  Copied them, also from an earlier version? Take the new `firstAnswer` whole: the signal alone does not end the wait
+  where a route of your own begins its answer and then stalls. In `saver` it is enough to add
+  `signal: AbortSignal.timeout(WAIT)`, 30 seconds, to the options of its `fetch`:
   [connect a server](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md).
 - **The page that keeps the query in the address** no longer loses a press made during Back, or a history entry of a
   page turned right after a search. It writes the address with a shallow navigation, so `page.url` stays the address the

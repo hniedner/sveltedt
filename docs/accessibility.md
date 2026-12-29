@@ -120,8 +120,9 @@ application's, for that upstream defect ([sveltejs/kit#11747]). The consumer pro
   not a proof: measured on 2026-12-14 with a `style="color: red; margin: 0"` blocked under this allowance, the
   violation event's `sample` held `color: red; margin: 0` in Playwright's Chromium 159 and Firefox 159 and was empty
   in its WebKit 27.2 on macOS; without `'report-sample'` it was empty in all three.
-  It is optional and allows nothing. If you add a reporting endpoint (`report-uri` or `report-to`), the sample is
-  sent there, so leave it out if a `style` attribute of yours can carry user data.
+  It is optional and allows nothing. SvelteKit's types do not name it (3.7.0): in a `vite.config.ts`, leave it out or
+  write `// @ts-expect-error` on the line above it. If you add a reporting endpoint (`report-uri` or `report-to`), the
+  sample is sent there, so leave it out if a `style` attribute of yours can carry user data.
 
 **Computing the hash.** It is the base64 SHA-256 of the announcer's `style` value, without the quotes. In SvelteKit
 3.4.1 (measured on 2026-12-14; `consumer/package.json` names the version the consumer project pins now), the announcer
