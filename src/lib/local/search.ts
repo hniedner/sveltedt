@@ -54,7 +54,7 @@ export const caseless = (text: string): string =>
 
 // Words that must occur, and words that must not, as case-insensitive patterns of escaped text; one pattern may stand
 // for several words that must not
-interface Words {
+export interface Words {
   readonly include: readonly RegExp[];
   readonly exclude: readonly RegExp[];
 }

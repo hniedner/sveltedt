@@ -13,6 +13,7 @@ import { checkOptions, readTableColumns } from "./options.ts";
 import { checkFilters, checkIds, readQuery } from "./read-query.ts";
 import { rowTests, type RowTest } from "./row-tests.ts";
 import { rankColumn, sortedPositions, sortKeys } from "./sort.ts";
+import { watch } from "./watch.ts";
 
 export { isQueryRefusal, type QueryRefusal } from "./refusals.ts";
 
@@ -100,6 +101,15 @@ export interface LocalQueryOptions<Row> {
    * excess-property check).
    */
   readonly tableColumns?: readonly LocalTableColumn<Row>[] | undefined;
+  /**
+   * How long one query may take, in milliseconds; past it the query throws an `Error` that names the column at work, and
+   * gives no page. Default: on a server (where there is no `window`) 10,000 and 0.1 for each row, in a browser no limit.
+   * `Infinity` is none. A query runs without a pause, so while it runs a server answers nobody else: the limit ends what
+   * texts stored to be slow would hold for minutes. It is looked at between two steps, so a query can end a little late,
+   * and the next query that asks the same takes as long again. The error is no `QueryRefusal`: the rows are at fault, or
+   * a busy machine, not the query.
+   */
+  readonly maxTime?: number | undefined;
 }
 
 /** One answer: the table's `rows`, and the pager's `total` and `unfilteredTotal`. */
@@ -221,12 +231,15 @@ export function createLocalQuery<Row>(
     numeric: true,
     sensitivity: "accent",
   });
+  const { begin, look } = watch(rows.length, options.maxTime);
   // Each sorted column's ranks, read once a query has read all its rows (LOCAL-29)
   const ranks = new Map<string, Int32Array>();
   const rankOf = (id: string): Int32Array => {
     let rank = ranks.get(id);
     if (rank === undefined) {
-      rank = rankColumn(sortKeys(rows, id, columns[id]), collator);
+      rank = rankColumn(sortKeys(rows, id, columns[id], look), collator, () =>
+        look(() => id),
+      );
       ranks.set(id, rank);
     }
     return rank;
@@ -254,10 +267,11 @@ export function createLocalQuery<Row>(
     const positions =
       filters === kept.filters
         ? within(order, kept)
-        : passing(order, rowTests(rows, columns, read, shown));
+        : passing(order, rowTests({ rows, look }, columns, read, shown));
     return { sort, order, filters, positions };
   };
   return (query) => {
+    begin();
     const read = readQuery(query);
     checkIds(read, columns);
     checkFilters(read.filters);

@@ -88,6 +88,7 @@ export function checkOptions<Row>(options: LocalQueryOptions<Row>): void {
   for (const id of Object.keys(options.columns))
     checkEntry(id, options.columns[id]);
   checkLocale(options.locale);
+  checkMaxTime(options.maxTime);
 }
 
 // Each item's id and value read once, so what is searched is what was checked: a list of objects (a hole is none),
@@ -134,4 +135,10 @@ function checkLocale(locale: unknown): void {
     refuse(
       "The option locale names a language that this host's Intl.Collator does not support.",
     );
+}
+
+function checkMaxTime(maxTime: unknown): void {
+  // NaN is not above 0 either
+  if (maxTime !== undefined && !(typeof maxTime === "number" && maxTime > 0))
+    refuse("The option maxTime must be a number of milliseconds above 0.");
 }

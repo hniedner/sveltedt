@@ -44,6 +44,12 @@ export interface LocalSourceOptions<Row> {
    * (`() => data.rows.slice()`).
    */
   readonly tableColumns?: readonly LocalTableColumn<Row>[] | undefined;
+  /**
+   * How long one query may take, in milliseconds, as `createLocalQuery`'s: on a server 10,000 and 0.1 for each row by
+   * default, in a browser no limit; read once, at creation. A query stopped by it is a failure as any other: `onerror`
+   * gets it, and the table keeps the page it has.
+   */
+  readonly maxTime?: number | undefined;
   /** The initial query, read once, at creation, and then held. */
   readonly query: DataTableQuery;
   /**
@@ -120,9 +126,13 @@ const atLast: Place = (offset, total, limit) =>
   offset < total ? offset : Math.max(0, Math.ceil(total / limit) - 1) * limit;
 const asAsked: Place = (offset) => offset;
 
-// The column map and the table columns as read at creation, or what reading them threw
+// The column map, the table columns and the time limit as read at creation, or what reading them threw
 type Taken =
-  | { readonly columns: unknown; readonly copy: unknown }
+  | {
+      readonly columns: unknown;
+      readonly copy: unknown;
+      readonly maxTime: number | undefined;
+    }
   | { readonly failure: unknown };
 
 // The column map and the table columns read once, at creation: each map entry's fields (LOCAL-62) and each item's id
@@ -156,6 +166,7 @@ function takeColumns<Row>(options: LocalSourceOptions<Row>): Taken {
             isObject(item) ? { id: item.id, value: item.value } : item,
           )
         : given,
+      maxTime: options.maxTime,
     };
   } catch (failure) {
     return { failure };
@@ -184,6 +195,7 @@ function open<Row>(
       columns: taken.columns as LocalColumns<Row>,
       locale,
       tableColumns: taken.copy as LocalSourceOptions<Row>["tableColumns"],
+      maxTime: taken.maxTime,
     });
   } catch (failure) {
     return () => {

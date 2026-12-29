@@ -14,6 +14,7 @@ import {
   LONG,
   parseSearch,
   pattern,
+  type Words,
 } from "./search.ts";
 import {
   accessor,
@@ -22,6 +23,13 @@ import {
   type Callback,
   type Shown,
 } from "./values.ts";
+import type { Look } from "./watch.ts";
+
+// The rows, and what is called as each is read or tested
+interface Source<Row> {
+  readonly rows: readonly Row[];
+  readonly look: Look;
+}
 
 // A value's text, as a cell shows it, or undefined for the two kinds no data holds, which are a mistake in the map
 const valueText = (value: unknown): string | undefined =>
@@ -34,13 +42,14 @@ const valueText = (value: unknown): string | undefined =>
 // Each row's text from the entry's filterValue, which must return a text, or from a table column's value, read as the
 // cell shows it
 function filterTexts<Row>(
-  rows: readonly Row[],
+  { rows, look }: Source<Row>,
   id: string,
   read: Callback<Row>,
   field = "filterValue",
 ): string[] {
   const call = callFor(id, field, read);
   return rows.map((row, index) => {
+    look(() => id);
     const held = call(row, index);
     const text = field === TABLE_VALUE ? cellText(held) : held;
     if (typeof text !== "string")
@@ -56,17 +65,18 @@ function filterTexts<Row>(
 // Each row's search text of the column, not yet folded and by its table column's value where that is given (LOCAL-58),
 // or a refusal naming the column, the kind and the first row holding one with no text, and the remedy (PRD-S4)
 function searchTexts<Row>(
-  rows: readonly Row[],
+  source: Source<Row>,
   id: string,
   entry: LocalColumn<Row>,
   remedy: string,
   shown?: Callback<Row>,
 ): string[] {
   if (entry.filterValue !== undefined)
-    return filterTexts(rows, id, entry.filterValue);
-  if (shown !== undefined) return filterTexts(rows, id, shown, TABLE_VALUE);
+    return filterTexts(source, id, entry.filterValue);
+  if (shown !== undefined) return filterTexts(source, id, shown, TABLE_VALUE);
   const value = accessor(id, entry, ["value"]);
-  return rows.map((row, index) => {
+  return source.rows.map((row, index) => {
+    source.look(() => id);
     const held = value(row, index);
     const text = valueText(held);
     if (text === undefined)
@@ -122,7 +132,7 @@ function keysOfTexts(): (text: string) => string | number {
 // A text filter's test: its words, or a text of marks alone as it is, as the filter's badge says "contains"; none for a
 // text without either
 function textTest<Row>(
-  rows: readonly Row[],
+  source: Source<Row>,
   id: string,
   entry: LocalColumn<Row>,
   text: string,
@@ -132,15 +142,19 @@ function textTest<Row>(
   const marks = text.trim();
   if (!applies(words) && !isMarks(marks)) return undefined;
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
-  const texts = searchTexts(rows, id, entry, "", shown.get(id));
-  if (applies(words)) return (index) => holds(words, [fold(texts[index])]);
-  const found = finder(marks);
-  return (index) => found(texts[index]);
+  const texts = searchTexts(source, id, entry, "", shown.get(id));
+  const found = applies(words)
+    ? (cell: string) => holds(words, [fold(cell)])
+    : finder(marks);
+  return (index) => {
+    source.look(() => id);
+    return found(texts[index]);
+  };
 }
 
 // The test of the selected values, of which there is one at least
 function selectedTest<Row>(
-  rows: readonly Row[],
+  source: Source<Row>,
   id: string,
   entry: LocalColumn<Row>,
   chosen: readonly string[],
@@ -151,7 +165,10 @@ function selectedTest<Row>(
   const selected = new Set(values.map(keyOf));
   const starts = new Set(values.map(startOf));
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
-  const texts = searchTexts(rows, id, entry, "").map(fold);
+  const texts = searchTexts(source, id, entry, "").map((text) => {
+    source.look(() => id);
+    return fold(text);
+  });
   // A long text gets its key only where it starts as a selected value does
   const keys = texts.map((text) =>
     isShort(text) || starts.has(startOf(text)) ? keyOf(text) : undefined,
@@ -167,22 +184,22 @@ function selectedTest<Row>(
 
 // A column filter's test, or none when it does not apply: an empty selection (LOCAL-26)
 function filterTest<Row>(
-  rows: readonly Row[],
+  source: Source<Row>,
   id: string,
   entry: LocalColumn<Row>,
   state: DataTableFilterState,
   shown: Shown<Row>,
 ): RowTest | undefined {
   if (state.kind === "text")
-    return textTest(rows, id, entry, state.text, shown);
+    return textTest(source, id, entry, state.text, shown);
   return state.selected.length === 0
     ? undefined
-    : selectedTest(rows, id, entry, state.selected);
+    : selectedTest(source, id, entry, state.selected);
 }
 
 // The global search's test over the searchable columns, or none when its text holds no word
 function searchTest<Row>(
-  rows: readonly Row[],
+  source: Source<Row>,
   columns: LocalColumns<Row>,
   search: string,
   shown: Shown<Row>,
@@ -191,28 +208,48 @@ function searchTest<Row>(
   if (!applies(words)) return undefined;
   const cells = Object.entries(columns)
     .filter(([, entry]) => entry.searchable !== false)
-    .map(([id, entry]) =>
-      searchTexts(rows, id, entry, ", or searchable: false", shown.get(id)),
-    );
+    .map(([id, entry]): [id: string, texts: string[]] => [
+      id,
+      searchTexts(source, id, entry, ", or searchable: false", shown.get(id)),
+    ]);
   // A table column the map does not name joins the search by its shown text only (LOCAL-59)
   for (const [id, value] of shown)
     if (!Object.hasOwn(columns, id))
-      cells.push(filterTexts(rows, id, value, TABLE_VALUE));
+      cells.push([id, filterTexts(source, id, value, TABLE_VALUE)]);
   return (index) => {
-    const folded = cells.map((texts) => fold(texts[index]));
-    return holds(words, folded);
+    const found = holds(
+      words,
+      cells.map(([, texts]) => fold(texts[index])),
+    );
+    source.look(() => slowest(cells, words, index));
+    return found;
   };
 }
 
+// The column whose cell in the row takes longest to search: what a search past its time names
+function slowest(
+  cells: readonly (readonly [id: string, texts: readonly string[]])[],
+  words: Words,
+  index: number,
+): string {
+  const times = cells.map(([, texts]) => {
+    const start = performance.now();
+    const cell = fold(texts[index]);
+    for (const word of [...words.include, ...words.exclude]) word.test(cell);
+    return performance.now() - start;
+  });
+  return cells[times.indexOf(Math.max(...times))][0];
+}
+
 export function rowTests<Row>(
-  rows: readonly Row[],
+  source: Source<Row>,
   columns: LocalColumns<Row>,
   read: Required<DataTableQuery>,
   shown: Shown<Row>,
 ): RowTest[] {
   const tests = Object.entries(read.filters).map(([id, state]) =>
-    filterTest(rows, id, columns[id], state, shown),
+    filterTest(source, id, columns[id], state, shown),
   );
-  tests.push(searchTest(rows, columns, read.search, shown));
+  tests.push(searchTest(source, columns, read.search, shown));
   return tests.filter((test) => test !== undefined);
 }

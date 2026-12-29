@@ -1,0 +1,34 @@
+// How long a query may take (`maxTime`). A query runs without a pause, so texts someone stored to be slow would hold a
+// server for minutes: a sort of 10,000 of 250 characters took more than two (Node 26, 2026-12-27)
+import { named } from "../client-text.ts";
+import { refuse } from "./refusals.ts";
+
+// Called at each step of the work on a column: a row read or tested, two texts compared
+export type Look = (id: () => string) => void;
+
+// On a server 10 s and a tenth of a ms a row: held to a quarter of one processor, no ordinary table tried took half of
+// it (10,000 to 200,000 rows, 100 MB of articles; Node 26, 2026-12-29). In a browser a slow phone may take longer still,
+// and only its own user waits
+const usual = (rows: number): number =>
+  typeof window === "undefined" ? 10_000 + Math.ceil(rows / 10) : Infinity;
+
+export function watch(
+  rows: number,
+  maxTime = usual(rows),
+): { readonly begin: () => void; readonly look: Look } {
+  let end = Infinity;
+  let steps = 0;
+  return {
+    begin: () => {
+      end = performance.now() + maxTime;
+    },
+    look: (id) => {
+      // The clock is read once in 16 steps, as a comparison of short texts takes less time than reading it
+      if (++steps % 16 === 0 && performance.now() > end)
+        refuse(
+          `The query passed ${maxTime} ms and was stopped: the column id ${named(id())} takes too long to read or to ` +
+            "compare. Let its sortValue and filterValue read the beginning of its texts alone, or set maxTime.",
+        );
+    },
+  };
+}
