@@ -39,6 +39,8 @@ the column at work when the time ran out; the cause can be another one the query
 - **A filter's dialog near the edge of the window** keeps its width. After a swipe over a wide table on a phone it could
   shrink to 60 px: options broke letter by letter, and a typed text could not be seen. It now opens across the window, or
   centred.
+- **A filter's dialog in Firefox, where the table runs in another direction than the page** (`dir="rtl"` on an element
+  around it, or `dir="ltr"` in a right-to-left page), opens next to its button. It could open outside the window.
 - **A filter's dialog under column names that do not wrap** (`white-space: nowrap` on the header cells) wraps its own
   texts. Its text field ran past the dialog's end.
 - **A swipe up or down the page that starts on a column's grip or separator** scrolls the page on a touch screen. It

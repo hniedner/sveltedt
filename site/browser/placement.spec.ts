@@ -178,6 +178,34 @@ test.describe("FILT-69", () => {
           expectWhole(found);
         });
 
+      // Firefox 162 lays an anchored box of another direction than the page's out mirrored, off the window (2026-12-29)
+      for (const [column, dir] of [
+        ["Name", "rtl"],
+        ["Kind", "rtl"],
+        ["Name", "ltr"],
+        ["Kind", "ltr"],
+      ] as const)
+        test(`dir ${dir} around the table in a page of the other direction, press "Filter ${column}": whole, next to the button where there is room`, async ({
+          page,
+        }) => {
+          await page.goto("/filter-dialog.html");
+          await page.locator(".sdt").evaluate((root, value) => {
+            document.documentElement.dir = value === "rtl" ? "ltr" : "rtl";
+            (root.parentElement as HTMLElement).dir = value;
+          }, dir);
+          const found = await openAndMeasure(page, column);
+          expect(found.box.x).toBeGreaterThanOrEqual(-TOLERANCE);
+          expect(found.box.x + found.box.width).toBeLessThanOrEqual(
+            found.view.width + TOLERANCE,
+          );
+          expectWhole(found);
+          if (viewport.width === 320) return;
+          expectNextTo(found);
+          expect(
+            Math.abs(found.box.y - (found.button.y + found.button.height)),
+          ).toBeLessThanOrEqual(TOLERANCE);
+        });
+
       // As an application keeps its column names on one line: the dialog stands inside the header cell and took it over,
       // so its text field ran up to 119 px past its end
       for (const column of ["Name", "Kind"])

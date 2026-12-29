@@ -23,8 +23,9 @@ export default [
           available: 2022,
           allowProperties: ["clip", "position-try-fallbacks"],
           allowAtRules: ["position-try"],
+          allowFunctions: ["anchor"],
           allowPropertyValues: {
-            "position-area": ["span-inline-end", "span-inline-start"],
+            "position-area": ["span-inline-end", "span-inline-start", "none"],
           },
         },
       ],
