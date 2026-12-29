@@ -1,5 +1,81 @@
 # @coding_doc/sveltedt
 
+## 1.6.0
+
+The table can be used on a phone where it could not: a filter's dialog stays wide enough to read. On a Node server, a
+query over texts that someone stored to be slow ends with an error after some seconds, where it held the server for
+minutes. No prop goes away. One thing can stop what worked before: read the first point below.
+
+**Did you copy the page that keeps the query in the address from our guide of 1.5.0?** Updating the package does not
+change your copy, and it has a repair: see [Repaired](#repaired).
+
+### What changes for you
+
+#### 1. On a server, a query that takes very long is stopped
+
+- **Before:** `createLocalQuery` worked until it was done. Over texts someone stored for the purpose, one sort took more
+  than 2 minutes, and nobody else got an answer in that time.
+- **Now:** where there is no `window`, a query ends with an `Error` once it has taken 10 s and 0.1 ms for each row, 11 s
+  for 10,000 rows. So does `createLocalSource` as it renders the first page on a server. In a browser nothing changes, as
+  a slow phone may need long for a large table; a web worker, which has no `window`, gets a server's limit.
+- **Who notices:** a server whose own rows need longer than that. The heaviest ordinary tables we tried, up to 200,000
+  rows or 100 MB of articles, took at most 43 % of it with a quarter of one processor, and at most 78 % with an eighth
+  on a busy machine.
+- **What to do:** if yours need longer, set the new option: `maxTime: 60_000`, in milliseconds, or `Infinity`. On a fast
+  server set a lower one, such as `maxTime: 2_000`.
+
+**It limits the harm and does not end it.** Each such request can hold the server for that long again. So where strangers
+can store what your table shows, keep the limits on requests, and let the sort and the search read only the beginning of
+their texts: [what a request may
+cost](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md#what-a-request-may-cost). The error names
+the column at work when the time ran out; the cause can be another one the query reads.
+
+### New
+
+- **`maxTime`**, an option of `createLocalQuery` and `createLocalSource`: how long one query may take, in milliseconds.
+
+### Repaired
+
+- **A filter's dialog near the edge of the window** keeps its width. After a swipe over a wide table on a phone it could
+  shrink to 60 px: options broke letter by letter, and a typed text could not be seen. It now opens across the window, or
+  centred.
+- **A filter's dialog under column names that do not wrap** (`white-space: nowrap` on the header cells) wraps its own
+  texts. Its text field ran past the dialog's end.
+- **A swipe up or down the page that starts on a column's grip or separator** scrolls the page on a touch screen. It
+  moved or resized the column where the finger drifted sideways. A sideways drag moves and resizes as before.
+- **Texts with many marks**, as piled accents, are searched and filtered 4 to 14 times quicker: 16 words over 10,000 rows
+  of 20 columns took 31 s and take 4 s in Node 24, 12 s and 3 s in Node 26. Ordinary texts take about the same time.
+- **The guide's page that keeps the query in the address:** Back from another page now starts it with the query of the
+  address reached. 1.5.0's version showed the first rows under that page's number until its own rows came, and Cancel
+  then lost the reader's place. If you copied that page, take over `start`, `loaded` and `known` from
+  [Keeping the query in the
+  address](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md#keeping-the-query-in-the-address).
+- **Size:** the local data source and the query function are 0.4 kB larger.
+
+### The guides say more
+
+- **[A route over PostgreSQL](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md#a-route-over-postgresql):**
+  a small tested module for a page and its counts from one state of the data. Without its advice one cut connection ended
+  the Node server, and a query went on after Cancel, until one user's typing took all connections.
+- **[One application on several servers](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md#one-application-on-several-servers):**
+  the same Node version on each, or a database that sorts: between Node 22 and 26 the order of Chinese texts differs, and
+  a row stood on two pages and another on none. Also the counts, and a new version that goes out server by server.
+- **[A sticky header on a phone](https://github.com/hniedner/sveltedt/blob/main/docs/styling.md#a-table-in-a-pane):**
+  Chrome on Android widens the page to a table wider than the screen, so `stickyHeader={true}` sticks out of view, as in
+  a plain HTML table. A line in your page's head prevents it.
+
+### Known limits
+
+- **A sort that was stopped is not kept,** so each repeat of it takes the full time again.
+- **In today's WebKit, with `stickyHeader={true}`,** the page can jump when a filter is removed while the page is
+  scrolled far down, as in every version before. The browser keeps a row in place that the filter had left. In a pane it
+  does not happen.
+- **Before Safari 26** a filter's dialog opens in the middle of the window and does not show its column's name. Tried in
+  WebKit 17.0, 17.4 and 18.0 on Linux, where all else worked as today; not in a real old Safari.
+- **By touch** there is no second sort column and no range of rows, as both need Shift.
+- **Touch was tried on emulated phones and tablets only**, not on real ones.
+- **On Cloudflare Workers `maxTime` stops nothing,** as the clock stands still there while code computes.
+
 ## 1.5.0
 
 > **This release repairs two security faults** (denial of service, medium):
