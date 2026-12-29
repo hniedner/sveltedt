@@ -13,7 +13,7 @@ import { checkOptions, readTableColumns } from "./options.ts";
 import { checkFilters, checkIds, readQuery } from "./read-query.ts";
 import { rowTests, type RowTest } from "./row-tests.ts";
 import { rankColumn, sortedPositions, sortKeys } from "./sort.ts";
-import { watch } from "./watch.ts";
+import { watch, type Look } from "./watch.ts";
 
 export { isQueryRefusal, type QueryRefusal } from "./refusals.ts";
 
@@ -231,7 +231,9 @@ export function createLocalQuery<Row>(
     numeric: true,
     sensitivity: "accent",
   });
-  const { begin, look } = watch(rows.length, options.maxTime);
+  const { maxTime } = options;
+  // The query at work looks at its time by it
+  let look: Look;
   // Each sorted column's ranks, read once a query has read all its rows (LOCAL-29)
   const ranks = new Map<string, Int32Array>();
   const rankOf = (id: string): Int32Array => {
@@ -273,7 +275,7 @@ export function createLocalQuery<Row>(
     return { sort, order, filters, positions };
   };
   return (query) => {
-    begin();
+    look = watch(rows.length, maxTime);
     const read = readQuery(query);
     checkIds(read, columns);
     checkFilters(read.filters);

@@ -14,7 +14,6 @@ import {
   LONG,
   parseSearch,
   pattern,
-  type Words,
 } from "./search.ts";
 import {
   accessor,
@@ -222,24 +221,17 @@ function searchTest<Row>(
       words,
       cells.map(([, texts]) => fold(texts[index])),
     );
-    source.look(() => slowest(cells, words, index));
+    // A search past its time names the column whose cell in this row takes longest
+    source.look(() => {
+      const times = cells.map(([id, texts]) => {
+        const start = performance.now();
+        holds(words, [fold(texts[index])]);
+        return [performance.now() - start, id] as const;
+      });
+      return times.sort((a, b) => b[0] - a[0])[0][1];
+    });
     return found;
   };
-}
-
-// The column whose cell in the row takes longest to search: what a search past its time names
-function slowest(
-  cells: readonly (readonly [id: string, texts: readonly string[]])[],
-  words: Words,
-  index: number,
-): string {
-  const times = cells.map(([, texts]) => {
-    const start = performance.now();
-    const cell = fold(texts[index]);
-    for (const word of [...words.include, ...words.exclude]) word.test(cell);
-    return performance.now() - start;
-  });
-  return cells[times.indexOf(Math.max(...times))][0];
 }
 
 export function rowTests<Row>(

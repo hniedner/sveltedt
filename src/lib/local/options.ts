@@ -140,5 +140,5 @@ function checkLocale(locale: unknown): void {
 function checkMaxTime(maxTime: unknown): void {
   // NaN is not above 0 either
   if (maxTime !== undefined && !(typeof maxTime === "number" && maxTime > 0))
-    refuse("The option maxTime must be a number of milliseconds above 0.");
+    refuse("The option maxTime must be a number above 0.");
 }

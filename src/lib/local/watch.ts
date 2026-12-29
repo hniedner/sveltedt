@@ -13,25 +13,18 @@ export type Look = (id: () => string, weight?: number) => void;
 const usual = (rows: number): number =>
   typeof window === "undefined" ? 10_000 + Math.ceil(rows / 10) : Infinity;
 
-export function watch(
-  rows: number,
-  maxTime = usual(rows),
-): { readonly begin: () => void; readonly look: Look } {
-  let end = Infinity;
+// The look of one query, whose time begins here
+export function watch(rows: number, maxTime = usual(rows)): Look {
+  const end = performance.now() + maxTime;
   let steps = 0;
-  return {
-    begin: () => {
-      end = performance.now() + maxTime;
-    },
-    look: (id, weight = 16) => {
-      steps += weight;
-      if (steps < 16) return;
-      steps = 0;
-      if (performance.now() > end)
-        refuse(
-          `The query passed ${maxTime} ms and was stopped as it read the column id ${named(id())}. Let sortValue and ` +
-            "filterValue read the beginning of long texts alone, in each column the query reads, or set maxTime.",
-        );
-    },
+  return (id, weight = 16) => {
+    steps += weight;
+    if (steps < 16) return;
+    steps = 0;
+    if (performance.now() > end)
+      refuse(
+        `The query passed ${maxTime} ms at the column id ${named(id())}; let sortValue and filterValue read less ` +
+          "of long texts, or set maxTime.",
+      );
   };
 }
