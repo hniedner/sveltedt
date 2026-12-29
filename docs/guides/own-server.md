@@ -328,6 +328,95 @@ export const regionsOf = (
   user === undefined ? undefined : MAY_SEE.get(user);
 ```
 
+### A route over PostgreSQL
+
+What such a route writes into its SQL stands in the section below; what it needs around it is easy to miss, as all goes
+well until a line is cut or a query is slow. This module, `src/lib/server/snapshot.ts`, reads a page and its counts from
+one state of the data, and stops when the request is given up:
+
+<!-- quick start: consumer/src/lib/server/snapshot.ts -->
+
+```ts
+// A page and its counts read from one state of a PostgreSQL database, for no longer than somebody waits for them. The
+// types are what this uses of the pool and the client of the package `pg`.
+export interface Client {
+  query(
+    text: string,
+    values?: unknown[],
+  ): Promise<{ rows: Record<string, unknown>[] }>;
+  release(destroy?: boolean): void;
+  on(event: "error", listener: (error: Error) => void): unknown;
+  off(event: "error", listener: (error: Error) => void): unknown;
+}
+export interface Pool {
+  connect(): Promise<Client>;
+}
+
+// For `new pg.Pool({ ...LIMITS, connectionString })`; without them a query waits as long as the database does
+export const LIMITS = {
+  // For a free connection, where all are at work
+  connectionTimeoutMillis: 3_000,
+  // For one statement: PostgreSQL ends it, and a little later `pg` gives up on a line that says nothing more
+  statement_timeout: 10_000,
+  query_timeout: 12_000,
+  // PostgreSQL 14 and later: ends a query within a second once its connection is gone, where it would work on to the end
+  options: "-c client_connection_check_interval=1000",
+};
+
+// Runs `read` in one read-only transaction. When `signal` aborts, or anything fails, the connection is closed, which
+// ends its query, and the pool opens a new one when it needs it
+export async function snapshot<T>(
+  pool: Pool,
+  signal: AbortSignal,
+  read: (query: Client["query"]) => Promise<T>,
+): Promise<T> {
+  signal.throwIfAborted();
+  const client = await pool.connect();
+  // The pool listens to its idle connections alone, and an error nobody listens to ends Node. The query fails as well
+  const heard = () => {};
+  client.on("error", heard);
+  let held = true;
+  const giveBack = (destroy: boolean) => {
+    if (!held) return;
+    held = false;
+    client.release(destroy);
+    // One that is closed can still report an error
+    if (!destroy) client.off("error", heard);
+  };
+  const stop = () => giveBack(true);
+  signal.addEventListener("abort", stop);
+  try {
+    signal.throwIfAborted();
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const answer = await read((text, values) => client.query(text, values));
+    await client.query("COMMIT");
+    giveBack(false);
+    return answer;
+  } finally {
+    signal.removeEventListener("abort", stop);
+    giveBack(true);
+  }
+}
+```
+
+- **Make one pool, and listen to it:** `const pool = new pg.Pool({ ...LIMITS, connectionString })`, then
+  `pool.on("error", (error) => console.error(error))`. Without that line, one cut connection or a restart of the
+  database ends the whole Node server.
+- **Call it with the request's signal:** `snapshot(pool, request.signal, async (query) => ...)`, and in it
+  `await query(...)` once for the rows and once for each count. `pg` 8 takes no signal: with `pool.query` a query goes on
+  after Cancel and after each letter typed, and four letters over a slow table took all ten connections, so that nobody
+  got an answer. Closed like this, each query ended within a second. Such a request throws as well: catch it, and where
+  `request.signal.aborted` answer `new Response(null, { status: 499 })`, or your log fills with them.
+- **Give the counts as numbers:** `count(*)::int`. `pg` returns a bare `count(*)` as text, which the page above refuses.
+- **Say where empty values stand:** `ASC NULLS FIRST` and `DESC NULLS LAST`, as `createLocalQuery` orders them, and the
+  key last, so no two rows are equal. By itself PostgreSQL puts the empty ones first in a descending sort.
+- **Let a half-typed day filter nothing.** A text filter sends what is typed so far, and PostgreSQL refuses `2026-0` and
+  `2026-02-30` as days. From PostgreSQL 16 on:
+  `CASE WHEN pg_input_is_valid($2, 'date') THEN t.due >= $2::date ELSE true END`.
+
+Tried with `pg` 8 over PostgreSQL 18, with queries that slept or waited for a lock, connections cut at rest and in the
+middle of a query, a restart and a pool used up. Not tried: other drivers, and a pooler between, such as PgBouncer.
+
 ### What a request may cost
 
 Both routes read the query with `readQuery`, in `src/lib/server/read-query.ts`:

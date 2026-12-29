@@ -61,6 +61,10 @@ const TESTED: Readonly<Record<string, readonly [test: string, by: string]>> = {
     CONSUMER,
     "${PROD}/transport/orders",
   ],
+  "consumer/src/lib/server/snapshot.ts": [
+    "site/snapshot.test.ts",
+    "consumer/src/lib/server/snapshot.ts",
+  ],
   "consumer/src/lib/url-query.ts": [
     "site/browser/url-query.spec.ts",
     "consumer/src/lib/url-query.ts",
