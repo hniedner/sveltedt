@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { takesLinearTime } from "../../test/growth.ts";
-import { cellText } from "./client-text.ts";
+import { cellText, fewMarks } from "./client-text.ts";
 import { createLocalQuery } from "./local/query.ts";
 
 // A list's text, as JSON from strangers can hold lists within lists. The engine reads it in time that grows with the
@@ -119,4 +119,23 @@ describe("the text of a list", () => {
       expect(linear, `1,000 deep: ${small} ms, 4,000: ${large} ms`).toBe(true);
     },
   );
+});
+
+// Tried again at each mark of a run, such a run cost 30 times its length: 0.4 s here in Node 26, 1 s in Node 24
+it("a text's marks are looked at once: 10,000 texts whose runs hold just the 30 that stay are read at once", () => {
+  const text = `a${"\u0F73".repeat(30)}`.repeat(8);
+  const start = process.threadCpuUsage().user;
+  for (let n = 0; n < 10_000; n++) fewMarks(text);
+  expect((process.threadCpuUsage().user - start) / 1e6).toBeLessThan(0.2);
+  expect(fewMarks(text)).toBe(text);
+});
+
+it("30 marks in a row stay and later ones go, in each run, a mark of two units counted as one", () => {
+  for (const mark of ["\u0301", "\u{1D165}"]) {
+    const runs = (count: number) =>
+      `x${mark.repeat(count)}y${mark.repeat(2)}z${mark.repeat(count)}`;
+    expect(fewMarks(runs(30))).toBe(runs(30));
+    expect(fewMarks(runs(31))).toBe(runs(30));
+    expect(fewMarks(runs(90))).toBe(runs(30));
+  }
 });
