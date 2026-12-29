@@ -7,9 +7,9 @@ import { refuse } from "./refusals.ts";
 // steps since its last reading weigh 16, as a comparison of two short texts takes less time than reading it
 export type Look = (id: () => string, weight?: number) => void;
 
-// On a server 10 s and a tenth of a ms a row: held to a quarter of one processor, no ordinary table tried took half of
-// it (10,000 to 200,000 rows, 100 MB of articles; Node 26, 2026-12-29). In a browser a slow phone may take longer still,
-// and only its own user waits
+// On a server, and in a web worker, 10 s and a tenth of a ms a row: held to a quarter of one processor, no ordinary table
+// tried took half of it (10,000 to 200,000 rows, 100 MB of articles; Node 26, 2026-12-29). In a browser a slow phone may
+// take longer still, and only its own user waits
 const usual = (rows: number): number =>
   typeof window === "undefined" ? 10_000 + Math.ceil(rows / 10) : Infinity;
 

@@ -164,21 +164,25 @@ function selectedTest<Row>(
   // Looked up, not tried one by one: on a server the client chooses how many there are, and how long
   const selected = new Set(values.map(keyOf));
   const starts = new Set(values.map(startOf));
+  // Each distinct text, compared once (#1764)
+  const distinct = new Map<string | number | undefined, string>();
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
-  const texts = searchTexts(source, id, entry, "").map((text) => {
+  const keys = searchTexts(source, id, entry, "").map((cell) => {
     source.look(() => id);
-    return fold(text);
+    const text = fold(cell);
+    // A long text gets its key only where it starts as a selected value does. Those without one are one entry, which no
+    // value starts as
+    const key =
+      isShort(text) || starts.has(startOf(text)) ? keyOf(text) : undefined;
+    distinct.set(key, text);
+    return key;
   });
-  // A long text gets its key only where it starts as a selected value does
-  const keys = texts.map((text) =>
-    isShort(text) || starts.has(startOf(text)) ? keyOf(text) : undefined,
-  );
-  // Each distinct text is compared once (#1764). Those without a key are one entry, which no value starts as
-  const distinct = new Map(keys.map((key, index) => [key, texts[index]]));
   const matching = new Set<string | number | undefined>();
-  for (const [key, text] of distinct)
+  for (const [key, text] of distinct) {
+    source.look(() => id);
     if (starts.has(startOf(text)) && selected.has(keyOf(caseless(text))))
       matching.add(key);
+  }
   return (index) => matching.has(keys[index]);
 }
 
@@ -221,15 +225,16 @@ function searchTest<Row>(
       words,
       cells.map(([, texts]) => fold(texts[index])),
     );
-    // A search past its time names the column whose cell in this row takes longest
-    source.look(() => {
-      const times = cells.map(([id, texts]) => {
-        const start = performance.now();
-        holds(words, [fold(texts[index])]);
-        return [performance.now() - start, id] as const;
+    // A search past its time names the column whose cell in this row takes longest; one of no column takes no time
+    if (cells[0])
+      source.look(() => {
+        const times = cells.map(([id, texts]) => {
+          const start = performance.now();
+          holds(words, [fold(texts[index])]);
+          return [performance.now() - start, id] as const;
+        });
+        return times.sort((a, b) => b[0] - a[0])[0][1];
       });
-      return times.sort((a, b) => b[0] - a[0])[0][1];
-    });
     return found;
   };
 }

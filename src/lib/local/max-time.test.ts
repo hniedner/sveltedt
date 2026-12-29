@@ -243,6 +243,47 @@ describe("a query that passes maxTime is stopped, naming the column", () => {
     expect(clock.calls).toBe(COUNT);
   });
 
+  // The clock moves only while a text that starts as the selected one does is put in capitals to be compared
+  it("a filter by selected values comparing texts", () => {
+    const real = Object.getOwnPropertyDescriptor(
+      String.prototype,
+      "toUpperCase",
+    )!.value as (this: string) => string;
+    let compared = 0;
+    String.prototype.toUpperCase = function (this: string) {
+      if (this.startsWith("cobalt-secret-1")) {
+        compared++;
+        now += 10;
+      }
+      return real.call(this);
+    };
+    onTestFinished(() => {
+      String.prototype.toUpperCase = real;
+    });
+    const query = make({ amber: {}, cobalt: {} });
+    const filters = selection("cobalt", ["cobalt-secret-1001"]);
+    expectStop(
+      stopped(() => query({ limit: 3, filters })),
+      "cobalt",
+    );
+    expect(compared).toBeLessThanOrEqual(SOON);
+  });
+
+  it("but a search of no column, which takes no time, is answered", () => {
+    const { clock, read } = slow("amber");
+    // Numbers, which are sorted without a look at the clock, so only the search could stop the query
+    const last = (cell: { readonly row: Row }): number => {
+      if (clock.calls === COUNT - 1) clock.jump = 501;
+      return read(cell).length;
+    };
+    const query = make({
+      amber: { sortValue: last, searchable: false },
+      cobalt: { searchable: false },
+    });
+    const asked = { limit: 3, search: "secret", sort: [asc("amber")] };
+    expect(query(asked).total).toBe(0);
+  });
+
   it("counts the time of the whole query, not of each column", () => {
     // 400 ms each
     const query = make({

@@ -125,6 +125,17 @@ describe("a query is never long without a look at the clock", () => {
       { filters: on(one, { kind: "categorical", selected: ["us"] }) },
     ],
     [
+      "a filter by a selected value that long texts start as",
+      () =>
+        rowsOf(10_000, one, (row) => `${"aß".repeat(3_995)}${10_000 + row}`),
+      {
+        filters: on(one, {
+          kind: "categorical",
+          selected: [`${"aß".repeat(3_995)}10001`],
+        }),
+      },
+    ],
+    [
       "a search of lists",
       () => rowsOf(5_000, one, () => JSON.parse(lists) as unknown),
       { search: "zz" },
