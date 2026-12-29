@@ -70,6 +70,8 @@ package/dist/local/source.svelte.d.ts
 package/dist/local/source.svelte.js
 package/dist/local/values.d.ts
 package/dist/local/values.js
+package/dist/local/watch.d.ts
+package/dist/local/watch.js
 package/dist/messages.d.ts
 package/dist/messages.js
 package/dist/pager.d.ts

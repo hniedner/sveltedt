@@ -447,15 +447,19 @@ Everything in the request comes from the browser, and anyone can send it by hand
   application holds](local-rows.md), under "On a server", has the measured times.
 - Where strangers can store what the table shows, no limit on the request is enough: texts made for it can hold the
   server. Over 10,000 rows, the slowest we found were a sort by one column of 250 characters, more than 2 minutes, and a
-  search of 16 words over 20 columns of 255 characters, 10 to 20 s, in Node 20 to 24 up to 40 s where the letters have
-  many marks. Let both read only the beginning of such a column, in its entry of `columns`, and through a function that
+  search of 16 words over 20 columns of 255 characters, 10 to 20 s. Since 1.6.0 `createLocalQuery` stops such a query on
+  a server: past 10 s and 0.1 ms for each row, 11 s here, it throws an `Error` that names the column, so the route
+  answers HTTP 500 and your log tells which column needs what follows. Its option `maxTime`, in milliseconds, sets
+  another limit: a lower one for small tables, a higher one, or `Infinity`, where your own rows need longer. It limits the
+  harm and does not end it: each such request holds the server for as long again, and nobody can sort by that column
+  until you act. Let both read only the beginning of such a column, in its entry of `columns`, and through a function that
   gives "" for what is no text, as a stored null or number would else stop every sort and search:
   `const text = (value: unknown) => (typeof value === "string" ? value : "")`.
   `sortValue: ({ row }) => text(row.note).slice(0, 20).replace(/\p{M}/gu, "")` leaves the slowest sort about half a
   second for each column (with its marks, the beginning alone still took 6 s): rows alike that far keep the order of
   your list, reversed in a descending sort, and what is written as a mark of its own, as the vowel signs of Hindi and
   Thai are, does not count in the order. `filterValue: ({ row }) => text(row.note).slice(0, 50)` leaves the slowest
-  search 2 to 4 s, in Node 20 to 24 up to 8 s: the search and the column's filters then read nothing that comes later in
+  search 2 to 4 s: the search and the column's filters then read nothing that comes later in
   the text, so `!word` keeps a row that holds the word later, and a selected value of more than 50 characters finds
   none. The time adds up over the rows, so fewer rows, shorter texts and fewer requests at one time help too. Ordinary
   texts are not affected: 10,000 different ones of 256 letters are sorted in less than 0.1 s, or in 0.1 to 0.3 s where

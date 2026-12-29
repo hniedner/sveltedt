@@ -65,6 +65,10 @@ the spread overrides a prop before it.
   match; `searchable: false` keeps the column out of the search.
 - `tableColumns`, optional: the table's columns, passed as they are. The search and a text filter then match the
   text each column's `value` gives for the cell (see below).
+- `maxTime`, optional: how long one query may take, in milliseconds. Past it the query ends with an `Error` that names
+  the column at work, which goes to `onerror`, and the table keeps the page it has. By default a server, which renders
+  the first page, has 10,000 and 0.1 for each row, and a browser no limit, as a slow phone may need long for a large
+  table. Set one there too where strangers can store what the table shows, or their texts can hold each visitor's tab.
 - `locale`, the language whose collation orders text ("item2" before "item10", case ignored). Texts of more than
   1,000 characters are compared a piece at a time: where two are equal that far and a number with more than 40 digits, or
   a letter and its accent, stands across a cut, it can be ordered by its parts and not as one, and so can a number there
@@ -258,10 +262,10 @@ stops all others, as the function does not wait for anything. For more rows than
 or run the function in a worker and limit how many requests a user has at once. In the worst case the time grows with
 the length of a word as well (a word of 255 characters that almost fits everywhere in a cell of 2,000 times the same
 letter: about 0.07 ms). Each cell with other letters than plain ASCII is first freed of its accents, once for each text
-filter and once for the search: about 0.03 ms for 2,000 characters of French, 0.13 ms of Vietnamese and up to 0.5 ms
+filter and once for the search: about 0.03 ms for 2,000 characters of French, 0.13 ms of Vietnamese and as much
 with 30 marks on each letter. These add up: over 10,000 rows of 20 columns whose texts all have 30 marks on each letter,
-a request of 718 bytes, a word in the search and in each of 20 text filters, took 6 s in Node 26 and up to 18 s in Node
-20 to 24, which are slower over marks. Limit the marks or the length of what users store in such columns. A sort takes a
+a request of 718 bytes, a word in the search and in each of 20 text filters, took 1 to 2 s in Node 26 and up to 4 s in
+Node 20 to 24, which are slower over marks. Limit the marks or the length of what users store in such columns. A sort takes a
 time for each column sorted by, and longer where texts start alike: 10,000 rows that share their first 250 digits took
 about 1 s, and texts of 250 characters that someone stored to fit, with marks of several scripts, more than 2 minutes.
 So sort such a column by the beginning of its texts without their marks:
@@ -334,14 +338,12 @@ it holds. Refuse a body over 32,000 bytes too, as that guide does.
 of 20 columns, are a sort of texts stored to fit (below) and a search of 16 words that every row holds in its last
 column. Over cells of 255 letters the search took 0.5 to 0.7 s of processor time with plain Latin letters and 2 s with
 Cyrillic ones; with texts that someone stored to fit, full of words that almost match, 3 to 4.5 s in Cyrillic or Greek,
-10 s in Korean, 15 s in letters with many marks (20 s with 8 filters beside it) and 14 s in musical signs (Node 26 on a
-laptop; Node 20 to 24 take up to three times as long over letters with many marks, and on a busy machine the user waits
-several times as long). A selected value in each of 8 columns whose texts, 255 letters like `aßaß`, someone stored to
-fit took 0.8 s (with many marks 4 s, in Node 20 to 24 12 s), and a word in the search and 8 filters over texts of three
-letters with 30 accents each 5 to 7 s, more with longer ones. A sort took 1 s for each column whose texts share their
+10 s in Korean and 14 s in musical signs, and with 30 marks on each letter 3 s, in Node 20 to 24 up to 5 s (Node 26 on a
+laptop; on a busy machine the user waits several times as long). A selected value in each of 8 columns whose texts, 255 letters like `aßaß`, someone stored to
+fit took 0.8 s (with many marks 1 s, in Node 20 to 24 2 s). A sort took 1 s for each column whose texts share their
 first 250 digits, and more than 2 minutes for each whose texts of 250 characters were stored to fit, with marks of
-several scripts. The size of a body costs next to nothing by itself: `readQuery` read 32,000 bytes in under 1 ms. So
+several scripts: on a server `maxTime` stops it after 11 s. The size of a body costs next to nothing by itself: `readQuery` read 32,000 bytes in under 1 ms. So
 limit the length of what users store in a column that can be sorted or searched, sort long texts by their beginning
 without its marks (`sortValue`, as above), let the search read only theirs (`filterValue`; with the first 50 characters
-of 19 of the 20 columns the slowest took 2 to 4 s, in Node 20 to 24 up to 8 s), and limit how many requests one user or
+of 19 of the 20 columns the slowest took 2 to 4 s), and limit how many requests one user or
 address may have at once, in your server or the proxy before it.
