@@ -1172,13 +1172,10 @@
   /* A table of another direction than the page's: Firefox 162 lays out mirrored, off the window, what a `position-area`
      places there, but not what stands at the button's edges. Under its button, or above it, at the button's start or its
      end; centred where nothing fits. By the attribute, as Tailwind's build turns `:dir()` into a list of languages. After
-     the first rule, which it ties with */
+     the rules above, which it ties with */
   /* @spec("FILT-69") */
-  :where(
-      :root:not([dir="rtl"]) [dir="rtl"] .sdt-th,
-      :root[dir="rtl"] [dir="ltr"] .sdt-th
-    )
-    > .sdt-dialog {
+  :where(:root:not([dir="rtl"]) [dir="rtl"], :root[dir="rtl"] [dir="ltr"])
+    .sdt-dialog {
     position-area: none;
     inset-block-start: anchor(end);
     inset-inline-start: anchor(self-start);
@@ -1187,6 +1184,16 @@
       flip-inline,
       flip-block flip-inline,
       --sdt-centre-apart;
+  }
+
+  /* The chooser's end at the button's, as above */
+  /* @spec("COL-40") */
+  :where(
+      :root:not([dir="rtl"]) [dir="rtl"] :is(.sdt, .sdt-above),
+      :root[dir="rtl"] [dir="ltr"] :is(.sdt, .sdt-above)
+    )
+    > .sdt-dialog {
+    inset-inline: auto anchor(self-end);
   }
 
   /* @spec("FILT-69") */

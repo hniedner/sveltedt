@@ -17,7 +17,14 @@ const TOLERANCE = 1;
 // before the viewport's edge; `rtl` puts `dir="rtl"` on the page's html element first; `widths` gives the widths
 async function open(
   page: Page,
-  { inset = false, rtl = false, widths = false, query = "" } = {},
+  {
+    inset = false,
+    rtl = false,
+    widths = false,
+    query = "",
+    apart = undefined as
+      { page: string; table: string; room: number } | undefined,
+  } = {},
 ) {
   await page.goto(`/columns.html${query}`);
   await expect(columnsButton(page)).toBeVisible();
@@ -31,6 +38,15 @@ async function open(
     },
     [inset, rtl],
   );
+  // The table in another direction than the page, with `room` beside it on both sides
+  if (apart)
+    await page.evaluate((given) => {
+      document.documentElement.dir = given.page;
+      const main = document.querySelector("main");
+      if (main === null) throw new Error("could not check: no main");
+      main.dir = given.table;
+      main.style.paddingInline = `${String(given.room)}px`;
+    }, apart);
   await columnsButton(page).click();
   // The widths given: the columns have their separators (COL-21), so the rows run on a resizable table
   if (widths)
@@ -127,6 +143,28 @@ const placementRows = (widths: boolean) => {
       ).toBeLessThanOrEqual(TOLERANCE);
       expectWhole(found);
     });
+
+    // Firefox 162 lays an anchored box of another direction than the page's out mirrored: here partly off the window
+    for (const [html, table] of [
+      ["ltr", "rtl"],
+      ["rtl", "ltr"],
+    ] as const)
+      for (const room of [0, 90, 120])
+        test(`dir ${table} in a page of dir ${html}, ${String(room)} px beside the table: under the button, whole, at the button's end where there is room`, async ({
+          page,
+        }) => {
+          const { button, box, shown } = await open(page, {
+            widths,
+            apart: { page: html, table, room },
+          });
+          expectUnder({ button, box, shown });
+          expectWhole({ button, box, shown });
+          const [start, end] =
+            table === "rtl"
+              ? [box.x, button.x]
+              : [box.x + box.width, button.x + button.width];
+          expect(Math.abs(start - end)).toBeLessThanOrEqual(TOLERANCE);
+        });
 
     test('inset, dir="rtl": under the button, its left edge at the button\'s, whole', async ({
       page,
