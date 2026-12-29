@@ -1,5 +1,0 @@
----
-"@coding_doc/sveltedt": minor
----
-
-In development, the connection helper names mistakes of your server in the console. An answer with more rows than asked for is drawn whole, as before, and the console says that your server ignores the length. And the helper looks for a server that leaves out rows. One that caps the page length by itself answers 10 rows where 25 were asked for, though its `recordsFiltered` says that more follow; the table shows them as "1 to 25", and "Next" begins at row 26. After such a page the helper sends one more request, for the one row after it, and if the page does not show that row, the console names the numbers, once for each table. It is a hint: a sort with equal values can cause it too, so end each sort with a unique column. In production there is no such request, and the page stays as it is either way. The request reaches your `send` like any other, with a `query` of `limit` 1, so a `send` should only send. The console also names a `recordsFiltered` below the rows that came: the pager ends at that count, and the rows after it cannot be reached.

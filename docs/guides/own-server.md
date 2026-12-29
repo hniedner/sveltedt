@@ -462,8 +462,9 @@ Everything in the request comes from the browser, and anyone can send it by hand
   they differ only near the end. Where a table shows many rows that strangers write, let a database sort and search
   them.
 - Can strangers write into a column of JSON, and do your rows hold what they wrote as lists? Then one search or sort can
-  hold the server, and with it every visitor, for seconds: the time grows with the rows and with the lists they hold.
-  Let your database query give such a column as text, in
+  hold the server, and with it every visitor. Over 10,000 rows of 8 KB (80 MB), each of 40 lists 98 deep, it took up to
+  12 s, and of lists only one deep 4 s (Node 20): the time grows with the number of lists, not with their depth alone.
+  Small ones add up: 250 bytes in each of 20 columns took 4 s. Let your database query give such a column as text, in
   PostgreSQL `data::text`, and give it the two functions above, `sortValue` and `filterValue`, with `text(row.data)`: both
   took less than 0.5 s, where texts made to be slow and read whole took more than a minute. Is a part of the JSON enough?
   The same two functions read it, with `text(row.data?.title)`: a part can be a list or a slow text too. Limit the size of
