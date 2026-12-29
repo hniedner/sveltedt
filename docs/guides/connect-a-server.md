@@ -1061,15 +1061,6 @@ helper already asks for that page itself. The page:
     return answer.json();
   }
 
-  // The helper starts with the address's query and the first page the server loaded for it
-  const connection = createConnection<Order>({
-    send,
-    columns: map,
-    query: parse(page.url.searchParams),
-    answer: untrack(() => data.answer),
-    onerror: (error) => console.error(error),
-  });
-
   // The address shown. A shallow navigation, as this page makes, leaves `page.url` at the address the page was loaded
   // with
   const address = $derived(page.shallow?.url ?? page.url);
@@ -1081,8 +1072,24 @@ helper already asks for that page itself. The page:
     ),
   );
 
+  // The helper starts with the address's query, and with the first page the server loaded where it is that query's. It is
+  // not after Back from another page to an address this page wrote: the server's load ran for `page.url`
+  const start = untrack(() =>
+    parse((elsewhere ? page.url : address).searchParams),
+  );
+  const loaded = untrack(
+    () => format(parse(page.url.searchParams)) === format(start),
+  );
+  const connection = createConnection<Order>({
+    send,
+    columns: map,
+    query: start,
+    answer: untrack(() => (loaded ? data.answer : undefined)),
+    onerror: (error) => console.error(error),
+  });
+
   // The query of the address as this page last read or wrote it
-  let known = untrack(() => format(parse(page.url.searchParams)));
+  let known = format(start);
 
   // The address to the helper: on Back and Forward, the query of the address reached. An address the page wrote itself
   // is known: it can arrive after the reader's next press, which it must not undo.
@@ -1151,6 +1158,9 @@ What that means for the rest of your application:
 - `page.url` stays the address the page was loaded with. The address shown is `page.shallow?.url ?? page.url`, as in
   the page above. A layout that loads or shows something for each address does not see the table's changes; read the
   address the same way there.
+- After Back from another page, too, the server's load runs for `page.url`. So the page starts with the query of the
+  address shown, and leaves the load's answer out where it answers another query. (Since 1.6.0. Before, the first rows
+  stood under the number of the page reached until its own rows came.)
 - `beforeNavigate` is still called. In a guard for unsaved work, `if (navigation.shallow) return;` lets the table's
   changes pass. A guard that cancels them leaves the address at the page before, until the next change.
 - `shallow`, `replace` and `page.shallow` are SvelteKit 3's; the page is tested with 3.5.3. In SvelteKit 2, read
