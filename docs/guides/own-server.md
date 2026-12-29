@@ -451,10 +451,11 @@ Everything in the request comes from the browser, and anyone can send it by hand
   server that takes longer than 10 s and 0.1 ms for each row, 11 s here, with an `Error`: the route answers HTTP 500,
   and your log names the column at work then. Look first at that column, then at the others the query sorts or searches.
   Its option `maxTime`, in milliseconds, sets another limit: on a fast server a lower one, as `maxTime: 2_000` for
-  10,000 rows of short texts, which take less than a tenth of it; a higher one, or `Infinity`, where your own rows need
-  longer. The clock is looked at while the query works, never more than 0.1 s apart with the slowest texts we know
+  10,000 rows of short texts, which take about a tenth of it; a higher one, or `Infinity`, where your own rows need
+  longer. The clock is looked at while the query works, about 0.1 s apart at most with the slowest texts we know
   (10,000 rows of 20 columns, 255 characters each, or of one column of 8 KB), so the query ends that soon after its
-  time; one text of many megabytes can take longer. It limits the harm and does not end it: each such request holds the
+  time; one text of many megabytes can take longer. On Cloudflare Workers the clock stands still while code computes, so
+  the limit ends nothing there, only the platform's own limit on processor time does. It limits the harm and does not end it: each such request holds the
   server for as long again, and a sort by that column fails for everyone until you act. Let both read only the beginning
   of such a column, in its entry of `columns`, and through a function that gives "" for what is no text, as a stored
   null or number would else stop every sort and search: `const text = (value: unknown) => (typeof value === "string" ?

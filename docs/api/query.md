@@ -234,7 +234,8 @@ case, width and kana ignored. A tag the host's `Intl.Collator` does not support 
 > `readonly` `optional` **maxTime?**: `number`
 
 How long one query may take, in milliseconds; past it the query throws an `Error` that names the column at work then,
-and gives no page. Default: on a server (where there is no `window`) 10,000 and 0.1 for each row, in a browser no limit.
+and gives no page. Default: where there is no `window`, on a server or in a web
+worker, 10,000 and 0.1 for each row, else, in a browser, no limit.
 `Infinity` is none. A query runs without a pause, so while it runs a server answers nobody else: the limit ends what
 texts stored to be slow would hold for minutes. It is looked at between two steps, so a query can end a little late.
 Nothing is kept of a column whose sort was stopped, so the next query sorts it anew. The error is no `QueryRefusal`: the rows are at fault, or

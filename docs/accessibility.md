@@ -94,7 +94,7 @@ authentication). 2.4.1, 2.4.2, 2.4.5, 3.1, 3.2.3, 3.2.4 and 3.2.6 belong to the 
   | an open dialog           | Escape                                        | closes it, with the focus back on its button                                |
 
 - **What a finger cannot do:** a second sort column and a range of rows need Shift. Where your users work by touch, offer
-  the second as a control of your own that sets `sort`, and let them tick the rows one by one.
+  the second sort column as a control of your own that sets `sort`, and let them tick the rows one by one.
 - **The page's own criteria**: the page title, its language, headings, a skip link to the main content, consistent
   navigation, and the contrast of everything outside the table.
 

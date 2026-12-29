@@ -70,6 +70,8 @@ the spread overrides a prop before it.
   rows the table shows that the data could not be loaded. By default a server, which renders
   the first page, has 10,000 and 0.1 for each row, and a browser no limit, as a slow phone may need long for a large
   table. Set one there too where strangers can store what the table shows, or their texts can hold each visitor's tab.
+  What counts as a browser is a global `window`: a web worker has a server's limit, and a server that defines `window`
+  has none, so set your own there.
 - `locale`, the language whose collation orders text ("item2" before "item10", case ignored). Texts of more than
   1,000 characters are compared a piece at a time: where two are equal that far and a number with more than 40 digits, or
   a letter and its accent, stands across a cut, it can be ordered by its parts and not as one, and so can a number there
@@ -251,7 +253,7 @@ answer, so a page that switches from one to the other keeps the `{#if source.pag
 offers no "Try again": the source answers again when new rows arrive or a later change is answered.
 
 **On a server.** The query function, `createLocalQuery` from `@coding_doc/sveltedt/query`, runs in plain Node with no
-bundler and no Svelte: it takes the rows, the column map, the locale and `tableColumns`, and answers a query with one
+bundler and no Svelte: it takes the rows, the column map, the locale, `tableColumns` and `maxTime`, and answers a query with one
 page and the two counts the pager shows. The test site's route `/api/orders` answers the connection page with it. A
 search's cost grows with the rows times the searchable cells times the words of the search text, and on a server the
 client chooses that text. Since 1.4.2 a search or a text filter has at most 255 words, or it is refused; excluded words
@@ -288,7 +290,7 @@ connection helper names an id the same way. The message is plain text: a page th
 never as HTML. What the query alone makes the function refuse (its shape, a column id the map lacks, a filter of neither
 kind, a text of more than 255 words, a word too long for the host to match) is an `Error` named `QueryRefusal`, which
 `isQueryRefusal` from the same module recognises: a route answers it with HTTP 400. Anything else it throws (a value no
-sort orders, a column function that throws, a bad option) is a fault of the server's own rows or map: let it reach the
+sort orders, a column function that throws, a query past `maxTime`, a bad option) is a fault of the server's own rows or map: let it reach the
 log and answer HTTP 500, as the guide [Answer the table from your own server](own-server.md) does.
 
 A route that anyone can call refuses such a query before it is answered, with HTTP 400. Set the numbers to what your page
