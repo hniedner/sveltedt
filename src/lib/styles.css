@@ -1130,8 +1130,10 @@
   overflow: auto;
   margin: auto;
   padding: 0.75em;
-  /* A filter's dialog is a child of its header cell, whose bold is the header's alone (#1760) */
+  /* A filter's dialog is a child of its header cell, whose bold is the header's alone (#1760), and so is an application's
+     `nowrap` there: the dialog's texts ran past its end */
   font-weight: normal;
+  white-space: normal;
   color: var(--sdt-dialog-text, CanvasText);
   background-color: var(--sdt-dialog-background, Canvas);
   border: 1px solid

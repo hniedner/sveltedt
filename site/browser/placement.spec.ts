@@ -178,6 +178,27 @@ test.describe("FILT-69", () => {
           expectWhole(found);
         });
 
+      // As an application keeps its column names on one line: the dialog stands inside the header cell and took it over,
+      // so its text field ran up to 119 px past its end
+      for (const column of ["Name", "Kind"])
+        test(`header cells that do not wrap, press "Filter ${column}": the dialog's texts wrap, nothing runs past its end`, async ({
+          page,
+        }) => {
+          await page.goto("/filter-dialog.html");
+          await page
+            .locator("thead th")
+            .evaluateAll((cells) =>
+              cells.forEach((cell) => (cell.style.whiteSpace = "nowrap")),
+            );
+          const { dialog } = await openAndMeasure(page, column);
+          await expect(dialog).toHaveCSS("white-space", "normal");
+          const [content, room] = await dialog.evaluate((element) => [
+            element.scrollWidth,
+            element.clientWidth,
+          ]);
+          expect(content).toBeLessThanOrEqual(room);
+        });
+
       test('?many, press "Filter Kind": centred, no taller than the viewport less 16 px, whole, it scrolls', async ({
         page,
       }) => {
