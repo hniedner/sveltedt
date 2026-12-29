@@ -26,8 +26,8 @@ export function watch(
       // The clock is read once in 16 steps, as a comparison of short texts takes less time than reading it
       if (++steps % 16 === 0 && performance.now() > end)
         refuse(
-          `The query passed ${maxTime} ms and was stopped: the column id ${named(id())} takes too long to read or to ` +
-            "compare. Let its sortValue and filterValue read the beginning of its texts alone, or set maxTime.",
+          `The query passed ${maxTime} ms and was stopped as it read the column id ${named(id())}. Let sortValue and ` +
+            "filterValue read the beginning of long texts alone, in each column the query reads, or set maxTime.",
         );
     },
   };

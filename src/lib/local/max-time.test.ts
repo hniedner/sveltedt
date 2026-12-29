@@ -363,3 +363,18 @@ describe("the limit", () => {
     expect(sorting(0, { maxTime: 0.5 })()).toEqual(LOWEST);
   });
 });
+
+it("the guide's lower limit, 2,000 ms, leaves ordinary rows alone: 10,000 of 20 columns", () => {
+  vi.restoreAllMocks();
+  const ids = Array.from({ length: 20 }, (_, c) => `c${c}`);
+  const query = createLocalQuery({
+    rows: Array.from({ length: 10_000 }, (_, n) =>
+      Object.fromEntries(ids.map((id) => [id, `Item ${(n * 7919) % 10_000}`])),
+    ),
+    columns: Object.fromEntries(ids.map((id) => [id, {}])),
+    locale: "en",
+    maxTime: 2_000,
+  });
+  const sort = [asc("c0"), asc("c1")];
+  expect(query({ limit: 1, search: "item 9999", sort }).total).toBe(1);
+});

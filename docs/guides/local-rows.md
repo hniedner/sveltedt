@@ -66,7 +66,8 @@ the spread overrides a prop before it.
 - `tableColumns`, optional: the table's columns, passed as they are. The search and a text filter then match the
   text each column's `value` gives for the cell (see below).
 - `maxTime`, optional: how long one query may take, in milliseconds. Past it the query ends with an `Error` that names
-  the column at work, which goes to `onerror`, and the table keeps the page it has. By default a server, which renders
+  the column at work, which goes to `onerror`: a change the user made leaves the page as it was, and at creation or over new
+  rows the table shows that the data could not be loaded. By default a server, which renders
   the first page, has 10,000 and 0.1 for each row, and a browser no limit, as a slow phone may need long for a large
   table. Set one there too where strangers can store what the table shows, or their texts can hold each visitor's tab.
 - `locale`, the language whose collation orders text ("item2" before "item10", case ignored). Texts of more than

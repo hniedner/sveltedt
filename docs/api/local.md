@@ -169,7 +169,7 @@ The BCP 47 language tag whose collation orders text, as `createLocalQuery`'s; re
 
 How long one query may take, in milliseconds, as `createLocalQuery`'s: on a server 10,000 and 0.1 for each row by
 default, in a browser no limit; read once, at creation. A query stopped by it is a failure as any other: `onerror`
-gets it, and the table keeps the page it has.
+gets it; a change the user made leaves the page as it was, and at creation or over new rows the table is `'failed'`.
 
 ##### onerror?
 
