@@ -214,10 +214,24 @@ for (const scale of [0.5, 1.5])
     );
     const links = page.getByRole("link", { name: /^Go/ });
     const top = () => region.evaluate((element) => element.scrollTop);
-    // In full view, two rows apart
     await links.nth(10).focus();
-    await settled(page);
-    const before = await top();
+    // Its row stands right under the header, so the next one is in full view too: how far the focus itself scrolls is
+    // the engine's, and in WebKit it depends on whose scroll comes first, the engine's own to the middle or the table's
+    let before = NaN;
+    await expect(async () => {
+      before = await links.nth(10).evaluate((link) => {
+        const row = link.closest("tr") as HTMLElement;
+        const pane = link.closest(".sdt-region") as HTMLElement;
+        const head = pane.querySelector("thead") as HTMLElement;
+        pane.scrollTo({
+          top: row.offsetTop - head.offsetHeight - 10,
+          behavior: "instant",
+        });
+        return pane.scrollTop;
+      });
+      await settled(page);
+      expect(await top()).toBe(before);
+    }).toPass();
     await page.keyboard.press(tabKey(browserName));
     await expect(links.nth(11)).toBeFocused();
     await settled(page);
