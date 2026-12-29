@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { takesLinearTime } from "../../../test/growth.ts";
 import { escapeRegex } from "../client-text.ts";
 import {
@@ -291,6 +291,21 @@ describe("the selected values of a filter", () => {
   it("may be long: one of 20,000 characters is compared", () => {
     const long = "x".repeat(20_000);
     expect(ask(["a", long])({ selected: [long.toUpperCase()] })).toEqual([1]);
+  });
+
+  // Counted, not timed: capitals are what the comparison without the case costs
+  it("puts no whole text in capitals that does not start as a selected one does", () => {
+    const capitals = vi.spyOn(String.prototype, "toUpperCase");
+    onTestFinished(() => capitals.mockRestore());
+    const rows = Array.from(
+      { length: 100 },
+      (_, n) => `${n} ${"x".repeat(5_000)}`,
+    );
+    expect(ask(rows)({ selected: ["y"] })).toEqual([]);
+    const longest = Math.max(
+      ...capitals.mock.contexts.map((text) => String(text).length),
+    );
+    expect(longest).toBeLessThan(100);
   });
 
   // Longer texts than 10,000 letters are compared by pieces of that length
