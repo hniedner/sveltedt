@@ -171,12 +171,12 @@ function compareTexts(
   a: string,
   b: string,
   collator: Intl.Collator,
-  look: () => void,
+  look: (weight: number) => void,
 ): number {
   let restA = a;
   let restB = b;
   while (Math.max(restA.length, restB.length) > 1_000) {
-    look();
+    look(16);
     const ofA = cut(restA);
     const ofB = cut(restB);
     const found = collator.compare(ofA[0], ofB[0]);
@@ -184,7 +184,8 @@ function compareTexts(
     restA = ofA[1];
     restB = ofB[1];
   }
-  // One piece each
+  // One piece each; a text made to be slow takes 0.1 ms a letter
+  look(1 + (restA.length >> 6));
   return collator.compare(restA, restB);
 }
 
@@ -192,9 +193,8 @@ function compareKeys(
   a: Key,
   b: Key,
   collator: Intl.Collator,
-  look: () => void,
+  look: (weight: number) => void,
 ): number {
-  look();
   if (a[0] !== b[0]) return a[0] - b[0];
   return a[0] === STRING
     ? compareTexts(a[1] as string, b[1] as string, collator, look)
@@ -232,7 +232,7 @@ export function sortKeys<Row>(
 export function rankColumn(
   keys: readonly Key[],
   collator: Intl.Collator,
-  look: () => void,
+  look: (weight: number) => void,
 ): Int32Array {
   const ascending = keys
     .map((_, index) => index)

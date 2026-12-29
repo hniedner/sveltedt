@@ -3,8 +3,9 @@
 import { named } from "../client-text.ts";
 import { refuse } from "./refusals.ts";
 
-// Called at each step of the work on a column: a row read or tested, two texts compared
-export type Look = (id: () => string) => void;
+// Called at each step of the work on a column: a row read or tested, two texts compared. The clock is read once the
+// steps since its last reading weigh 16, as a comparison of two short texts takes less time than reading it
+export type Look = (id: () => string, weight?: number) => void;
 
 // On a server 10 s and a tenth of a ms a row: held to a quarter of one processor, no ordinary table tried took half of
 // it (10,000 to 200,000 rows, 100 MB of articles; Node 26, 2026-12-29). In a browser a slow phone may take longer still,
@@ -22,9 +23,11 @@ export function watch(
     begin: () => {
       end = performance.now() + maxTime;
     },
-    look: (id) => {
-      // The clock is read once in 16 steps, as a comparison of short texts takes less time than reading it
-      if (++steps % 16 === 0 && performance.now() > end)
+    look: (id, weight = 16) => {
+      steps += weight;
+      if (steps < 16) return;
+      steps = 0;
+      if (performance.now() > end)
         refuse(
           `The query passed ${maxTime} ms and was stopped as it read the column id ${named(id())}. Let sortValue and ` +
             "filterValue read the beginning of long texts alone, in each column the query reads, or set maxTime.",

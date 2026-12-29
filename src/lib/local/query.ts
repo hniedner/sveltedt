@@ -237,8 +237,10 @@ export function createLocalQuery<Row>(
   const rankOf = (id: string): Int32Array => {
     let rank = ranks.get(id);
     if (rank === undefined) {
-      rank = rankColumn(sortKeys(rows, id, columns[id], look), collator, () =>
-        look(() => id),
+      rank = rankColumn(
+        sortKeys(rows, id, columns[id], look),
+        collator,
+        (weight) => look(() => id, weight),
       );
       ranks.set(id, rank);
     }

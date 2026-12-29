@@ -147,8 +147,9 @@ function textTest<Row>(
     ? (cell: string) => holds(words, [fold(cell)])
     : finder(marks);
   return (index) => {
+    const passes = found(texts[index]);
     source.look(() => id);
-    return found(texts[index]);
+    return passes;
   };
 }
 
