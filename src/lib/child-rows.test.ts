@@ -745,3 +745,30 @@ describe("a change of a prop that no check reads", () => {
     },
   );
 });
+
+// @spec("RND-05")
+// The application may drop a row it can no longer read, as a store's record that was deleted. Not under
+// `experimental.async`, where Svelte 5.63.0 runs a gone row's block once more before it removes it
+it.skipIf(process.env["SVELTEDT_ASYNC"] === "1")(
+  "RND-05, a row that goes while its detail row is open is not read again",
+  async () => {
+    const calls: string[] = [];
+    let gone = false;
+    const idOf = ({ row }: { row: Item }): string => {
+      if (gone && row === r1) throw new Error("the row has gone");
+      calls.push(row.id);
+      return row.id;
+    };
+    const { rerender } = mount({
+      getRowId: idOf,
+      rowClass: idOf,
+      expanded: ["r1", "r2"],
+    });
+    expect(calls).toContain("r1");
+    gone = true;
+    calls.length = 0;
+    await rerender({ rows: [r2] });
+    expect(bodyShape()).toEqual(["alpha", "More about alpha Open alpha"]);
+    expect(calls).not.toContain("r1");
+  },
+);

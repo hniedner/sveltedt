@@ -1,4 +1,5 @@
 <script lang="ts" generics="Row">
+  import { untrack } from "svelte";
   import { isSeen, rowKey } from "../checks.js";
   import { cellText, isPiled } from "../client-text.js";
   import type { detailRows } from "../detail-rows.js";
@@ -229,12 +230,16 @@
       </tr>
       <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
            THEME-65) -->
-      {#if detail && isOpen}<tr
+      {#if detail && isOpen}
+        <!-- A plain copy of the key, which stays the same as long as the row's item does: the detail row's end reads
+             it, and `key` there would ask `getRowId` about a row that has gone (RND-05) -->
+        {const drawnKey = untrack(() => key)}
+        <tr
           id={detailId(index)}
           bind:this={
-            () => drawnDetails.get(key),
+            () => drawnDetails.get(drawnKey),
             (element: HTMLTableRowElement | null) =>
-              drawnDetails.keep(key, element)
+              drawnDetails.keep(drawnKey, element)
           }
           onpointerover={(event) => pointed.move(event, rowId)}
           onfocusin={(event) => pointed.move(event, rowId)}
