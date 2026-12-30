@@ -71,7 +71,11 @@
   // recorded answer serves it; the recorded answers prove the search by meaning
   const byWords = (request: ConnectionRequest) => {
     const text = request.search.value.toLowerCase();
-    const data = known.filter((row) => row.n.toLowerCase().includes(text));
+    const found = known.filter((row) => row.n.toLowerCase().includes(text));
+    // The name is the one column that sorts, and only ascending
+    const data = request.order.length
+      ? found.toSorted((a, b) => (a.n < b.n ? -1 : 1))
+      : found;
     return {
       draw: request.draw,
       recordsTotal: 10,

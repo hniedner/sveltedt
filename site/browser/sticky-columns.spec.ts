@@ -1003,6 +1003,28 @@ test.describe("sticky columns let go while they leave the others too little room
     await expect.poll(() => moved(page, false)).toBeGreaterThan(-150);
   });
 
+  // 300 px of the table's own are 600 of the window's 800 there, and 600 of the region's 800
+  for (const flow of [false, true])
+    test(`a table drawn twice as large by \`zoom\` lets go by the room it has there, ${flow ? "the document" : "the region"} scrolling`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 800, height: 800 });
+      await start(
+        page,
+        `?cols=30&stickyCols=name&widths${flow ? "&stickyHeader" : ""}`,
+      );
+      const widths = (name: number) => ({
+        columnState: { hidden: [], widths: { name } },
+      });
+      await region(page).evaluate((element) =>
+        element.parentElement?.style.setProperty("zoom", "2"),
+      );
+      await set(page, widths(200));
+      await expect.poll(() => moved(page, flow)).toBeLessThanOrEqual(1);
+      await set(page, widths(300));
+      await expect.poll(() => moved(page, flow)).toBeGreaterThanOrEqual(399);
+    });
+
   test("at the limit it does not flicker, and a resize across it lets go and sticks again", async ({
     page,
   }) => {

@@ -28,13 +28,18 @@ const ROWS: [string, unknown, DataTableColumnState][] = [
     EMPTY,
   ],
   [
-    "widths with 101 entries",
+    "widths with 101 entries, of which the last 100 stay",
     {
       widths: Object.fromEntries(
         Array.from({ length: 101 }, (_, i) => [`c${i}`, 100]),
       ),
     },
-    EMPTY,
+    {
+      ...EMPTY,
+      widths: Object.fromEntries(
+        Array.from({ length: 100 }, (_, i) => [`c${i + 1}`, 100]),
+      ),
+    },
   ],
   [
     "ids that name no column, and widths that are not finite numbers",

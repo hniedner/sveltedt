@@ -154,8 +154,10 @@
         {searchDelay}
         {searchOnEnter}
         {maxLength}
-        onsearch={(next: string) =>
-          onapply({ id, state: { kind: "text", text: next } })}
+        onsearch={(next: string) => {
+          // A dialog that closed as its column moved applies nothing more: the text waits in its field
+          if (!pop.gone) onapply({ id, state: { kind: "text", text: next } });
+        }}
       />
     {:else}
       {const options = $derived(choices(filter))}

@@ -1208,16 +1208,16 @@ export function read(stored: unknown): DataTableColumnState {
   return {
     hidden: ids(hidden) ?? [],
     order: ids(order) ?? null,
-    // Always given, so the columns stay resizable for a first visit and for a state saved before they were
+    // Always given, so the columns stay resizable for a first visit and for a state saved before they were. The last
+    // ones where there are more, as a table whose columns were replaced over time keeps the widths of the old ones
     widths:
-      typeof widths === "object" &&
-      widths !== null &&
-      !Array.isArray(widths) &&
-      Object.keys(widths).length <= MAX
+      typeof widths === "object" && widths !== null && !Array.isArray(widths)
         ? Object.fromEntries(
-            Object.entries(widths).filter(
-              ([id, width]) => id !== "__proto__" && Number.isFinite(width),
-            ),
+            Object.entries(widths)
+              .slice(-MAX)
+              .filter(
+                ([id, width]) => id !== "__proto__" && Number.isFinite(width),
+              ),
           )
         : {},
   };

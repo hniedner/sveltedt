@@ -22,7 +22,10 @@ The pager. Its props are {@link PaginationProps}.
     if (fault !== null) console.error(faultLine(fault));
   });
   const place = $derived(pagerState(props.offset, props.limit, props.total));
-  const items = $derived(pageNumbers(place.page - 1, place.pages));
+  // Read at once, by the hand-over below, so also with a fault, whose numbers may be none
+  const items = $derived(
+    fault === null ? pageNumbers(place.page - 1, place.pages) : [],
+  );
   const sizes = $derived(props.sizes ?? []);
   const info = $derived(infoLine(words, props, props.emptyPage));
 

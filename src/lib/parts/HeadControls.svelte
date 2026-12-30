@@ -39,6 +39,7 @@
         aria-label={words.selectPage}
         aria-disabled={boxes.selectable.length === 0 ? "true" : undefined}
         checked={boxes.all}
+        defaultChecked={boxes.all}
         indeterminate={boxes.mixed}
         onkeydown={(event) => keepFormOnEnter(event)}
         onclick={(event) => boxes.pressPage(event)}

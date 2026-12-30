@@ -17,7 +17,7 @@ import {
   warnOfNull,
 } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
-import { isObject } from "../checks.js";
+import { isObject, isSortList } from "../checks.js";
 import {
   isLeftOut,
   leftOutWarning,
@@ -140,8 +140,9 @@ class ServerPages<Row> {
   #given: boolean;
   // The draw of the last request sent, 0 before the first; a given answer counts as draw 1 (CONN-40)
   #draw: number;
-  // The controller of the request now running; none once it settled
+  // The controller of the request now running; none once it settled. And the query the last request asks for
   #controller: AbortController | undefined;
+  #asked: ConnectionHeldQuery | undefined;
   // The controller of the last question about the row after a short page, and whether a row it found was named
   #question: AbortController | undefined;
   #warned = false;
@@ -164,10 +165,7 @@ class ServerPages<Row> {
     this.#first = first;
     this.#notObject = notObject;
     this.#search = search;
-    this.#initialSort =
-      misfit({ sort: first.sort, limit: 1 }) instanceof Error
-        ? []
-        : copySort(first.sort);
+    this.#initialSort = isSortList(first.sort) ? copySort(first.sort) : [];
     this.#given = given;
     this.#draw = given ? 1 : 0;
     this.#unreported = [...search.refusedOptions];
@@ -249,11 +247,7 @@ class ServerPages<Row> {
   // `isLastPage`: the request for the last page, in place of one past it
   #loadNow(isLastPage = false): void {
     const refused = this.#refusalNow();
-    if (refused !== undefined) {
-      this.status = "failed";
-      this.#options.onerror(refused);
-      return;
-    }
+    if (refused !== undefined) return this.#notSent(refused);
     const sent = ++this.#draw;
     this.#controller?.abort();
     this.#controller = new AbortController();
@@ -267,9 +261,16 @@ class ServerPages<Row> {
     this.#request(sent, this.#controller.signal, isLastPage);
   }
 
+  // A refused query is not sent. A request that runs for another one is dropped: its rows would stand under this one's page
+  #notSent(refused: Error): void {
+    this.status = "failed";
+    if (this.#asked !== this.query) this.#detach()();
+    this.#options.onerror(refused);
+  }
+
   // Sends the query held as request number `sent` and shows its answer
   #request(sent: number, signal: AbortSignal, isLastPage: boolean): void {
-    const asked = this.query;
+    const asked = (this.#asked = this.query);
     const request = buildRequest(this.#options.columns, asked, sent);
     // A request that fails for any reason ends the same way: not busy, `'failed'`, then one call of `onerror`. The
     // outcome of a request whose signal was aborted (superseded, or running at unmount) is dropped.
@@ -365,19 +366,28 @@ class ServerPages<Row> {
   readonly oncancel = (): void =>
     untrack(() => {
       if (this.#controller === undefined) return;
-      this.#controller.abort();
-      this.#controller = undefined;
+      const { busy } = this;
+      const drop = this.#detach();
       if (
-        this.busy &&
+        busy &&
         // Stryker disable next-line ConditionalExpression: equivalent, busy is set only while an answer is on screen
         this.answer !== undefined
       ) {
-        this.busy = false;
         // The rows on screen are that answer's again, so a failure written meanwhile (a refused load) no longer holds
         this.status = "ready";
         this.query = this.answer.asked;
       } else this.status = "stopped";
+      // Last: a listener of the signal may start another request
+      drop();
     });
+
+  // Takes the running request off, so nothing waits for it, and returns what aborts it
+  #detach(): () => void {
+    const running = this.#controller;
+    this.#controller = undefined;
+    this.busy = false;
+    return () => running?.abort();
+  }
 
   // A written query read as the helper holds it: its fields, and its settings read under the declared options (none
   // held without them), or the refusal of the first that breaks its type (CONN-53, #1736)

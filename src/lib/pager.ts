@@ -84,7 +84,8 @@ export function pagerState(
     canPrevious: offset > 0,
     // The page that holds `offset` ends before `total` (PAGE-05)
     canNext: page * limit < total,
-    previous: Math.max(0, (page - 2) * limit),
+    // The page that holds the row before the first one shown, so none is left out where `offset` is off the grid
+    previous: Math.max(0, Math.ceil(offset / limit - 1) * limit),
     next: page * limit,
     last,
     firstRow: lastRow === 0 ? 0 : offset + 1,

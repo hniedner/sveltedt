@@ -442,6 +442,17 @@ describe("SEL-04", () => {
     expect(onselectrow.mock.calls).toEqual([[{ rowId: "r2", selected: true }]]);
   });
 
+  // WebKit sends no blur as a box that holds focus leaves the page, so the key's Shift would wait for the next box
+  it("a Shift keydown of Space on a box that leaves the page, then a click with no pointer on another: no range", async () => {
+    const { onselectrow } = mount();
+    await fireEvent.keyDown(box("Select row Beta"), {
+      key: " ",
+      shiftKey: true,
+    });
+    await fireEvent.click(alpha(), { detail: 0 });
+    expect(onselectrow.mock.calls).toEqual([[{ rowId: "r2", selected: true }]]);
+  });
+
   // Enter presses no box, so a Shift+Enter keydown leaves no Shift for a later click with no key, as a screen reader's
   it("a Shift keydown of Enter, then a click with no pointer: no range", async () => {
     const { onselectrow } = mount();

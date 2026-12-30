@@ -750,7 +750,8 @@ The columns, in this order.
 
 The application's column state: the columns it hides, their order and their widths (`DataTableColumnState`). Null or
 absent: every column shows, in the given order, and none is resizable. The table shows the state it is given and
-never changes it itself.
+never changes it itself. Give a plain object: of one whose fields are getters, as the `$state` fields of a class are,
+the next state in `oncolumnstate` holds only the field that changed.
 
 ##### criteria?
 
@@ -1253,7 +1254,8 @@ to the region's top while it takes at most half of the region's height; `stickyT
 component's root (the class `sdt`) a `max-block-size` or a `block-size` in your stylesheet: without one the region
 is as tall as its table. What stands above the region lies in an element of its own there (`sdt-above`). Once the
 rows of a new page (seen only with `pageInfo`), page size, sort, filter or search are drawn, the region goes back
-to its top, unless focus is in a row. An ancestor's `overflow` does not matter there.
+to its top, unless focus is in a row. An ancestor's `overflow` does not matter there. Choose it for good: a change to
+or from `'region'` draws the table and its controls anew, so a text typed and not applied yet goes, and so does focus.
 
 ##### stickyTop?
 

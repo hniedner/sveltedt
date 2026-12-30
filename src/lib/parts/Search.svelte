@@ -69,6 +69,7 @@
     autocomplete="off"
     placeholder={global ? words.searchPlaceholder || undefined : undefined}
     value={box.text}
+    defaultValue={box.text}
     aria-invalid={box.hidden || box.tooLong ? "true" : undefined}
     aria-describedby={[
       searchOnEnter ? `${id}-hint` : null,

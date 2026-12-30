@@ -3,7 +3,8 @@
 The written task script of PRD-A5: what a screen-reader user does with SvelteDT, and the key phrases the reader must
 say for each task. The Windows workflow runs it with NVDA in Firefox, Chrome and Edge on a GitHub-hosted runner
 (PRD-A5), driven by Guidepup, weekly and by hand (`windows/nvda-tasks.ts`); no release waits
-for the runs. A person can follow the same rows by hand (PRD-A5).
+for the runs. A person can follow the rows by hand (PRD-A5), but for those whose **Keys** say that the page starts a
+load or answers: there the test sets the table's next state itself, and the page alone does not (N6, N22 to N29, N41, N48).
 
 ## How to read a row
 
