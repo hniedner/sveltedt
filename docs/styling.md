@@ -425,6 +425,22 @@ view. With 1,000 rows of 15 columns, in Chromium on a processor slowed to a quar
 pane, ticking a box 78 % and the next page 21 %. Where the page must scroll, `stickyHeader={true}` with a sticky column
 helped too: 63 % for scrolling and 75 % for ticking a box. Fewer rows on a page help with everything.
 
+**`stickyHeader={true}` on a phone.** Chrome on Android zooms a page out as far as its widest part, and a table wider
+than the screen is one there: the header and the sticky columns then stick to that wider page, out of view, as those of
+a plain HTML table do. Say in your page's head that it does not zoom out below its own size, which leaves zooming in as
+it was:
+
+```html
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1, minimum-scale=1"
+/>
+```
+
+The pane, `stickyHeader="region"`, and a table without `stickyHeader` do not need it. Give your page's fields a font of
+16 px or more too: Safari on the iPhone zooms in on a smaller one when it takes focus, and the table's fields have the
+page's font.
+
 The header sticks while it takes at most half of the region's height. A row your page brings into view with
 `scrollIntoView` can end under the header: give the rows a `scroll-margin-block-start` of the header's height. Switching
 between the layouts while the table is shown draws the parts around the region anew: a text typed in the search field and
@@ -433,8 +449,8 @@ not yet searched for is lost, so choose the layout once.
 ## Column widths
 
 A column without a width of its own is 150 px wide while `columnState.widths` is given. A header with a sort button, a
-grip and a filter button wraps in that width for all but a short label, so start with `widths` for your columns, not
-with `{}`, or the separators sit on different lines.
+grip and a filter button wraps in that width for all but a short label, so start with `widths` for your columns, as
+`{ hidden: [], widths: { name: 260 } }` (`hidden` is required), not with `{}`, or the separators sit on different lines.
 
 While `columnState.widths` and `oncolumnstate` are given, the table has a fixed layout (`sdt-fixed`), is as wide as its
 shown columns' widths together, plus 40 px for each of the box column and the details column, which are 40 px wide, and
@@ -446,8 +462,8 @@ padding again, such as one on `.sdt-table .sdt-cell`, crowds the control out of 
 cell ends with a separator (`sdt-separator`), a 24 by 24 px target over the cell's end padding, after the cell's last
 part; its `margin-inline-end` is the negative of the cell's inline padding token (`--sdt-cell-padding-inline`, or
 `--sdt-compact-cell-padding-inline` with `density 'compact'`), so set the token, not a padding rule, to keep the
-separator at the cell's edge. The separator shows the `col-resize` cursor and takes touch drags for
-itself (`touch-action: none`); during a drag its column is drawn at the dragged width through the same CSSOM route. Two
+separator at the cell's edge. The separator shows the `col-resize` cursor and takes sideways touch
+drags for itself (`touch-action: pan-y`), while a swipe up or down that starts on it scrolls the page; during a drag its column is drawn at the dragged width through the same CSSOM route. Two
 limits: the separator shortens the line it ends by 14 px, so an end-aligned header sits 14 px (a centred one 7 px) off
 its data; and Chrome and Edge 114 to 117 place it by a `dir="rtl"` around the table, not by a direction set in CSS
 alone.

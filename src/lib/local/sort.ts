@@ -3,6 +3,7 @@ import { cellText, fewMarks, named } from "../client-text.ts";
 import type { LocalColumn } from "./query.ts";
 import { refuse } from "./refusals.ts";
 import { accessor, isEmpty } from "./values.ts";
+import type { Look } from "./watch.ts";
 
 // A sort key: the place of the value's kind in a mixed column (LOCAL-09), and what is compared within that kind
 type Key = readonly [kind: number, value: unknown];
@@ -166,10 +167,16 @@ function cut(text: string): readonly [piece: string, rest: string] {
     ? [text.slice(0, end), text.slice(end)]
     : [`${text.slice(0, 999 + at)}0`, text.slice(999 + at)];
 }
-function compareTexts(a: string, b: string, collator: Intl.Collator): number {
+function compareTexts(
+  a: string,
+  b: string,
+  collator: Intl.Collator,
+  look: (weight: number) => void,
+): number {
   let restA = a;
   let restB = b;
   while (Math.max(restA.length, restB.length) > 1_000) {
+    look(16);
     const ofA = cut(restA);
     const ofB = cut(restB);
     const found = collator.compare(ofA[0], ofB[0]);
@@ -177,14 +184,20 @@ function compareTexts(a: string, b: string, collator: Intl.Collator): number {
     restA = ofA[1];
     restB = ofB[1];
   }
-  // One piece each
+  // One piece each; a text made to be slow takes 0.1 ms a letter
+  look(1 + (restA.length >> 6));
   return collator.compare(restA, restB);
 }
 
-function compareKeys(a: Key, b: Key, collator: Intl.Collator): number {
+function compareKeys(
+  a: Key,
+  b: Key,
+  collator: Intl.Collator,
+  look: (weight: number) => void,
+): number {
   if (a[0] !== b[0]) return a[0] - b[0];
   return a[0] === STRING
-    ? compareTexts(a[1] as string, b[1] as string, collator)
+    ? compareTexts(a[1] as string, b[1] as string, collator, look)
     : order(a[1], b[1]);
 }
 
@@ -193,10 +206,12 @@ export function sortKeys<Row>(
   rows: readonly Row[],
   id: string,
   entry: LocalColumn<Row>,
+  look: Look,
 ): Key[] {
   const value = accessor(id, entry, ["sortValue", "value"]);
   const reader = entry.type === undefined ? ownKey : READERS[entry.type];
   return rows.map((row, index) => {
+    look(() => id);
     const held = value(row, index);
     const key = isEmpty(held) ? EMPTY_KEY : reader(held);
     if (key === undefined)
@@ -217,15 +232,16 @@ export function sortKeys<Row>(
 export function rankColumn(
   keys: readonly Key[],
   collator: Intl.Collator,
+  look: (weight: number) => void,
 ): Int32Array {
   const ascending = keys
     .map((_, index) => index)
-    .sort((a, b) => compareKeys(keys[a], keys[b], collator));
+    .sort((a, b) => compareKeys(keys[a], keys[b], collator, look));
   const rank = new Int32Array(keys.length);
   for (let place = 1; place < ascending.length; place++) {
     const [before, at] = [ascending[place - 1], ascending[place]];
     rank[at] =
-      compareKeys(keys[before], keys[at], collator) === 0
+      compareKeys(keys[before], keys[at], collator, look) === 0
         ? rank[before]
         : place;
   }

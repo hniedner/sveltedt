@@ -24,10 +24,11 @@ export const escapeRegex = (text: string): string =>
 // The text with no more than 30 combining marks in a row, more than any language writes and as many as Unicode's
 // "stream-safe" text holds: the engines' `normalize` and a collator's `compare` take time that grows with the square of
 // such a run (24,000 marks: 0.6 s)
+// Every run is matched, a short one too: passed over, each of its marks would be tried as a start
 export const fewMarks = (text: string): string =>
   // A shorter text cannot hold so many: only faster
   // Stryker disable next-line ConditionalExpression,EqualityOperator: see above
-  text.length > 30 ? text.replace(/(\p{M}{30})\p{M}+/gu, "$1") : text;
+  text.length > 30 ? text.replace(/(\p{M}{1,30})\p{M}*/gu, "$1") : text;
 
 // Whether the list holds lists more than 100 deep. The engine takes time that grows with the square of the depth to give
 // such a list's text: 1,000 of 4 KB each, 2,000 deep, took 3 s (Node 26, 2026-12-27). `open` are the lists being read:

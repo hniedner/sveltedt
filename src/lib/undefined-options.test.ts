@@ -120,7 +120,10 @@ const LOCAL_COLUMN: Undefineds<LocalColumn<Item>> = {
 const LOCAL_TABLE_COLUMN: Undefineds<LocalTableColumn<Item>> = {
   value: undefined,
 };
-const LOCAL: Undefineds<LocalQueryOptions<Item>> = { tableColumns: undefined };
+const LOCAL: Undefineds<LocalQueryOptions<Item>> = {
+  tableColumns: undefined,
+  maxTime: undefined,
+};
 
 // Every message of the given defaults, undefined
 const none = (defaults: object): Record<string, undefined> =>

@@ -61,6 +61,10 @@ const TESTED: Readonly<Record<string, readonly [test: string, by: string]>> = {
     CONSUMER,
     "${PROD}/transport/orders",
   ],
+  "consumer/src/lib/server/snapshot.ts": [
+    "site/snapshot.test.ts",
+    "consumer/src/lib/server/snapshot.ts",
+  ],
   "consumer/src/lib/url-query.ts": [
     "site/browser/url-query.spec.ts",
     "consumer/src/lib/url-query.ts",
@@ -144,6 +148,8 @@ const BROWSERS = "pnpm exec playwright install";
 const CAPPED =
   "/* At most as tall as the window without what stands around the table; shorter with few rows */";
 const PANE = "@media screen and (min-width: 40rem) and (min-height: 36rem) {";
+// Read by site/browser/docs-examples.spec.ts
+const PHONE = "<meta";
 const LONG =
   "/* A column's class: the text breaks where the table runs out of room, and the column stays readable */";
 const DATE_QUERY = "SELECT t.id, t.title, to_char(t.due, 'YYYY-MM-DD') AS due";
@@ -170,6 +176,7 @@ const OTHERS: readonly (readonly [doc: string, first: string])[] = [
   ["docs/styling.md", CLASSES],
   ["docs/styling.md", CAPPED],
   ["docs/styling.md", PANE],
+  ["docs/styling.md", PHONE],
   ["docs/guides/cells-and-filters.md", LONG],
 ];
 

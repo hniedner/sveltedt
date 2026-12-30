@@ -20,17 +20,17 @@ export interface Release {
 
 // Each sentence is true of the views it links: where a test page only records a press, the sentence says so.
 export const release: Release = {
-  version: "1.5.0",
+  version: "1.6.0",
   features: [
     {
-      name: "A table in a pane",
+      name: "A filter's dialog on a phone",
       sentence:
-        'With stickyHeader="region" the rows scroll inside the table, under a header row that stays at its top, while the page stands still. Your stylesheet gives the table its height.',
+        "Press a filter button near the edge of a narrow window: the dialog keeps its width and stands whole in the window, where it could shrink to a few letters.",
       views: [
         {
-          label: "A table 320 pixels high",
-          href: "/sticky.html?region&pane",
-          shows: "Row 001",
+          label: "A table with two filters",
+          href: "/filter-dialog.html",
+          shows: "Filter dialog",
         },
       ],
     },

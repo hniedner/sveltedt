@@ -15,6 +15,7 @@ import {
   gripOf,
   headerOf,
   set,
+  swipeScrolls,
   touchDrag,
   watchPress,
 } from "./columns-page.ts";
@@ -690,11 +691,11 @@ test.describe("COL-18, a drop is announced once as a move", () => {
 });
 
 // @spec("COL-19")
-test.describe("COL-19, the grip takes touch drags for itself and a touch drag emits as COL-14 says", () => {
+test.describe("COL-19, the grip takes sideways touch drags for itself, which emit as COL-14 says, and leaves the page's scroll alone", () => {
   // Every engine: each grip's computed touch-action. The trusted touch drag goes through the Chrome DevTools Protocol in
   // the bundled Chromium, where it is MEASURED to work; no test runner drives one in Firefox or WebKit (the statement's
   // stated limit), where the pointer path is tested with the mouse (COL-14)
-  test("each grip's touch-action is none; in Chromium, a trusted touch drag of Name's grip to Date's header cell emits once", async ({
+  test("each grip's touch-action is pan-y; in Chromium, a trusted touch drag of Name's grip to Date's header cell emits once", async ({
     page,
     context,
   }, testInfo) => {
@@ -702,7 +703,7 @@ test.describe("COL-19, the grip takes touch drags for itself and a touch drag em
     for (const label of LABELS)
       await expect(gripOf(page, label), `${label}'s grip`).toHaveCSS(
         "touch-action",
-        "none",
+        "pan-y",
       );
     if (testInfo.project.name !== "chromium") return;
     const from = await centreOf(gripOf(page, "Name"));
@@ -712,5 +713,15 @@ test.describe("COL-19, the grip takes touch drags for itself and a touch drag em
       hidden: [],
       order: ["code", "date", "name"],
     });
+  });
+
+  test("in Chromium, a swipe up the page that starts on Name's grip and drifts towards Date moves no column: the page scrolls", async ({
+    page,
+    context,
+  }, testInfo) => {
+    // Playwright's rule against a skipped test: the other engines take no trusted touch (above)
+    if (testInfo.project.name !== "chromium") return;
+    await start(page);
+    await swipeScrolls(page, context, gripOf(page, "Name"));
   });
 });

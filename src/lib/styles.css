@@ -791,10 +791,16 @@
   min-block-size: 24px;
 }
 
-/* The grip takes touch drags for itself, so the page does not scroll instead */
+/* The grip takes touch drags for itself, so the page does not scroll instead. In the header only sideways ones: a swipe
+   up or down the page that starts there scrolls it, and moved the column where the finger drifted */
 /* @spec("COL-19") */
 .sdt-grip {
   touch-action: none;
+}
+
+/* @spec("COL-19") */
+:where(.sdt-th) > .sdt-grip {
+  touch-action: pan-y;
 }
 
 /* The grip's mark is muted until the grip is in use (PRD-T17): it is its ::before's border, in the controls' muted
@@ -1039,7 +1045,7 @@
 /* @spec("COL-31") */
 .sdt-separator {
   cursor: col-resize;
-  touch-action: none;
+  touch-action: pan-y;
 }
 
 /* The end edge is on the left in a right-to-left table. `float: inline-end` says so (Chrome 118, Firefox 55, Safari 15);
@@ -1116,13 +1122,18 @@
 /* @spec("THEME-52") */
 .sdt-dialog {
   box-sizing: border-box;
+  /* As wide as its content, not as the room beside its button: with less room a fallback below takes over, where the
+     dialog else shrank to a few letters at the edge of a phone */
+  inline-size: max-content;
   max-inline-size: min(20rem, calc(100vw - 1rem));
   max-block-size: calc(100dvh - 1rem);
   overflow: auto;
   margin: auto;
   padding: 0.75em;
-  /* A filter's dialog is a child of its header cell, whose bold is the header's alone (#1760) */
+  /* A filter's dialog is a child of its header cell, whose bold is the header's alone (#1760), and so is an application's
+     `nowrap` there: the dialog's texts ran past its end */
   font-weight: normal;
+  white-space: normal;
   color: var(--sdt-dialog-text, CanvasText);
   background-color: var(--sdt-dialog-background, Canvas);
   border: 1px solid
@@ -1156,6 +1167,39 @@
   /* @spec("COL-40") */
   :where(.sdt, .sdt-above) > .sdt-dialog {
     position-area: block-end span-inline-start;
+  }
+
+  /* A table of another direction than the page's: Firefox 162 lays out mirrored, off the window, what a `position-area`
+     places there, but not what stands at the button's edges. Under its button, or above it, at the button's start or its
+     end; centred where nothing fits. By the attribute, as Tailwind's build turns `:dir()` into a list of languages. After
+     the rules above, which it ties with */
+  /* @spec("FILT-69") */
+  :where(:root:not([dir="rtl"]) [dir="rtl"], :root[dir="rtl"] [dir="ltr"])
+    .sdt-dialog {
+    position-area: none;
+    inset-block-start: anchor(end);
+    inset-inline-start: anchor(self-start);
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline,
+      --sdt-centre-apart;
+  }
+
+  /* The chooser's end at the button's, as above */
+  /* @spec("COL-40") */
+  :where(
+      :root:not([dir="rtl"]) [dir="rtl"] :is(.sdt, .sdt-above),
+      :root[dir="rtl"] [dir="ltr"] :is(.sdt, .sdt-above)
+    )
+    > .sdt-dialog {
+    inset-inline: auto anchor(self-end);
+  }
+
+  /* @spec("FILT-69") */
+  @position-try --sdt-centre-apart {
+    inset: 0;
+    margin: auto;
   }
 
   /* Centred by alignment in the area that spans the whole grid, not by `inset: 0` and `margin: auto` with no area:

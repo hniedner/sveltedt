@@ -1367,6 +1367,42 @@ test("Back from another page of the application returns to the address the table
   await expect(page).toHaveURL(ADDRESS);
 });
 
+test("Back from another page never shows the rows of the bare address as those of the one reached, and Cancel keeps that address", async ({
+  page,
+}) => {
+  const ADDRESS = `${PROD}/url-query`;
+  const orders = page.getByRole("table", { name: "Orders" });
+  await page.goto(ADDRESS);
+  await hydrated(page);
+  await expect(orders.getByText("Order 07")).toBeVisible();
+  await press(page, "Page 3");
+  await expect(page).toHaveURL(`${ADDRESS}?offset=10`);
+  await page.locator(".sdt").evaluate((root) => {
+    const link = document.createElement("a");
+    link.href = "/status";
+    link.textContent = "Elsewhere";
+    root.before(link);
+  });
+  await page.getByRole("link", { name: "Elsewhere" }).click();
+  await expect(page).toHaveURL(`${PROD}/status`);
+  // The rows of the address reached stay on their way
+  const held: Route[] = [];
+  await page.route("**/connection/orders?*", (route) => {
+    held.push(route);
+  });
+  await page.goBack();
+  await expect.poll(() => held.length).toBe(1);
+  await expect(orders).toBeVisible();
+  await expect(orders.getByText("Order 07")).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await settled(page);
+  expect(page.url()).toBe(`${ADDRESS}?offset=10`);
+  await page.unroute("**/connection/orders?*");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(orders.getByText("Order 02")).toBeVisible();
+  expect(page.url()).toBe(`${ADDRESS}?offset=10`);
+});
+
 test("a link to another page pressed while the table's page is loading is followed: the table's address does not cancel it", async ({
   page,
 }) => {

@@ -328,6 +328,95 @@ export const regionsOf = (
   user === undefined ? undefined : MAY_SEE.get(user);
 ```
 
+### A route over PostgreSQL
+
+What such a route writes into its SQL stands in the section below; what it needs around it is easy to miss, as all goes
+well until a line is cut or a query is slow. This module, `src/lib/server/snapshot.ts`, reads a page and its counts from
+one state of the data, and stops when the request is given up:
+
+<!-- quick start: consumer/src/lib/server/snapshot.ts -->
+
+```ts
+// A page and its counts read from one state of a PostgreSQL database, for no longer than somebody waits for them. The
+// types are what this uses of the pool and the client of the package `pg`.
+export interface Client {
+  query(
+    text: string,
+    values?: unknown[],
+  ): Promise<{ rows: Record<string, unknown>[] }>;
+  release(destroy?: boolean): void;
+  on(event: "error", listener: (error: Error) => void): unknown;
+  off(event: "error", listener: (error: Error) => void): unknown;
+}
+export interface Pool {
+  connect(): Promise<Client>;
+}
+
+// For `new pg.Pool({ ...LIMITS, connectionString })`; without them a query waits as long as the database does
+export const LIMITS = {
+  // For a free connection, where all are at work
+  connectionTimeoutMillis: 3_000,
+  // For one statement: PostgreSQL ends it, and a little later `pg` gives up on a line that says nothing more
+  statement_timeout: 10_000,
+  query_timeout: 12_000,
+  // PostgreSQL 14 and later: ends a query within a second once its connection is gone, where it would work on to the end
+  options: "-c client_connection_check_interval=1000",
+};
+
+// Runs `read` in one read-only transaction. When `signal` aborts, or anything fails, the connection is closed, which
+// ends its query, and the pool opens a new one when it needs it
+export async function snapshot<T>(
+  pool: Pool,
+  signal: AbortSignal,
+  read: (query: Client["query"]) => Promise<T>,
+): Promise<T> {
+  signal.throwIfAborted();
+  const client = await pool.connect();
+  // The pool listens to its idle connections alone, and an error nobody listens to ends Node. The query fails as well
+  const heard = () => {};
+  client.on("error", heard);
+  let held = true;
+  const giveBack = (destroy: boolean) => {
+    if (!held) return;
+    held = false;
+    client.release(destroy);
+    // One that is closed can still report an error
+    if (!destroy) client.off("error", heard);
+  };
+  const stop = () => giveBack(true);
+  signal.addEventListener("abort", stop);
+  try {
+    signal.throwIfAborted();
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const answer = await read((text, values) => client.query(text, values));
+    await client.query("COMMIT");
+    giveBack(false);
+    return answer;
+  } finally {
+    signal.removeEventListener("abort", stop);
+    giveBack(true);
+  }
+}
+```
+
+- **Make one pool, and listen to it:** `const pool = new pg.Pool({ ...LIMITS, connectionString })`, then
+  `pool.on("error", (error) => console.error(error))`. Without that line, one cut connection or a restart of the
+  database ends the whole Node server.
+- **Call it with the request's signal:** `snapshot(pool, request.signal, async (query) => ...)`, and in it
+  `await query(...)` once for the rows and once for each count. `pg` 8 takes no signal: with `pool.query` a query goes on
+  after Cancel and after each letter typed, and four letters over a slow table took all ten connections, so that nobody
+  got an answer. Closed like this, each query ended within a second. Such a request throws as well: catch it, and where
+  `request.signal.aborted` answer `new Response(null, { status: 499 })`, or your log fills with them.
+- **Give the counts as numbers:** `count(*)::int`. `pg` returns a bare `count(*)` as text, which the page above refuses.
+- **Say where empty values stand:** `ASC NULLS FIRST` and `DESC NULLS LAST`, as `createLocalQuery` orders them, and the
+  key last, so no two rows are equal. By itself PostgreSQL puts the empty ones first in a descending sort.
+- **Let a half-typed day filter nothing.** A text filter sends what is typed so far, and PostgreSQL refuses `2026-0` and
+  `2026-02-30` as days. From PostgreSQL 16 on:
+  `CASE WHEN pg_input_is_valid($2, 'date') THEN t.due >= $2::date ELSE true END`.
+
+Tried with `pg` 8 over PostgreSQL 18, with queries that slept or waited for a lock, connections cut at rest and in the
+middle of a query, a restart and a pool used up. Not tried: other drivers, and a pooler between, such as PgBouncer.
+
 ### What a request may cost
 
 Both routes read the query with `readQuery`, in `src/lib/server/read-query.ts`:
@@ -447,20 +536,27 @@ Everything in the request comes from the browser, and anyone can send it by hand
   application holds](local-rows.md), under "On a server", has the measured times.
 - Where strangers can store what the table shows, no limit on the request is enough: texts made for it can hold the
   server. Over 10,000 rows, the slowest we found were a sort by one column of 250 characters, more than 2 minutes, and a
-  search of 16 words over 20 columns of 255 characters, 10 to 20 s, in Node 20 to 24 up to 40 s where the letters have
-  many marks. Let both read only the beginning of such a column, in its entry of `columns`, and through a function that
-  gives "" for what is no text, as a stored null or number would else stop every sort and search:
-  `const text = (value: unknown) => (typeof value === "string" ? value : "")`.
-  `sortValue: ({ row }) => text(row.note).slice(0, 20).replace(/\p{M}/gu, "")` leaves the slowest sort about half a
-  second for each column (with its marks, the beginning alone still took 6 s): rows alike that far keep the order of
-  your list, reversed in a descending sort, and what is written as a mark of its own, as the vowel signs of Hindi and
-  Thai are, does not count in the order. `filterValue: ({ row }) => text(row.note).slice(0, 50)` leaves the slowest
-  search 2 to 4 s, in Node 20 to 24 up to 8 s: the search and the column's filters then read nothing that comes later in
-  the text, so `!word` keeps a row that holds the word later, and a selected value of more than 50 characters finds
-  none. The time adds up over the rows, so fewer rows, shorter texts and fewer requests at one time help too. Ordinary
-  texts are not affected: 10,000 different ones of 256 letters are sorted in less than 0.1 s, or in 0.1 to 0.3 s where
-  they differ only near the end. Where a table shows many rows that strangers write, let a database sort and search
-  them.
+  search of 16 words over 20 columns of 255 characters, 10 to 20 s. Since 1.6.0 `createLocalQuery` ends a query on a
+  server that takes longer than 10 s and 0.1 ms for each row, 11 s here, with an `Error`: the route answers HTTP 500,
+  and your log names the column at work then. Look first at that column, then at the others the query sorts or searches.
+  Its option `maxTime`, in milliseconds, sets another limit: on a fast server a lower one, as `maxTime: 2_000` for
+  10,000 rows of short texts, which take about a tenth of it; a higher one, or `Infinity`, where your own rows need
+  longer. The clock is looked at while the query works, about 0.1 s apart at most with the slowest texts we know
+  (10,000 rows of 20 columns, 255 characters each, or of one column of 8 KB), so the query ends that soon after its
+  time; one text of many megabytes can take longer. On Cloudflare Workers the clock stands still while code computes, so
+  the limit ends nothing there, only the platform's own limit on processor time does. It limits the harm and does not end it: each such request holds the
+  server for as long again, and a sort by that column fails for everyone until you act. Let both read only the beginning
+  of such a column, in its entry of `columns`, and through a function that gives "" for what is no text, as a stored
+  null or number would else stop every sort and search: `const text = (value: unknown) => (typeof value === "string" ?
+value : "")`. `sortValue: ({ row }) => text(row.note).slice(0, 20).replace(/\p{M}/gu, "")` leaves the slowest sort
+  about half a second for each column (with its marks, the beginning alone still took 6 s): rows alike that far keep the
+  order of your list, reversed in a descending sort, and what is written as a mark of its own, as the vowel signs of
+  Hindi and Thai are, does not count in the order. `filterValue: ({ row }) => text(row.note).slice(0, 50)` leaves the
+  slowest search 2 to 4 s: the search and the column's filters then read nothing that comes later in the text, so
+  `!word` keeps a row that holds the word later, and a selected value of more than 50 characters finds none. The time
+  adds up over the rows, so fewer rows, shorter texts and fewer requests at one time help too. Ordinary texts are not
+  affected: 10,000 different ones of 256 letters are sorted in less than 0.1 s, or in 0.1 to 0.3 s where they differ
+  only near the end. Where a table shows many rows that strangers write, let a database sort and search them.
 - Can strangers write into a column of JSON, and do your rows hold what they wrote as lists? Then one search or sort can
   hold the server, and with it every visitor. Over 10,000 rows of 8 KB (80 MB), each of 40 lists 98 deep, it took up to
   12 s, and of lists only one deep 4 s (Node 20): the time grows with the number of lists, not with their depth alone.
@@ -474,6 +570,8 @@ Everything in the request comes from the browser, and anyone can send it by hand
   it writes a direction as the fixed keyword `ASC` or `DESC`, and it looks each column id up in a map of the
   columns it holds (`Object.hasOwn` or a `Map`, so `"constructor"` is no column) and writes the map's column name,
   never the id.
+- Refuse a text that holds the character U+0000 (`text.includes("\0")`): a browser can send it, and PostgreSQL has none
+  and answers with an error, which the route would report as its own.
 - Pass the texts, the selected values, the offset and the limit as bound parameters, never as part of the query's
   text, even where a type says they are numbers; in a `LIKE` pattern, escape `%`, `_` and the escape character first.
 
@@ -559,6 +657,24 @@ on a laptop with 10,000 rows, 31 ms for a sort by a column of short texts, again
 again; long texts that start alike and hold many accents or vowel signs take far longer (250 Tibetan vowel signs: 4.5
 s; 250 digits: 1 s), so limit the length of what users store in a column that can be sorted. If many users see the
 same rows, as all users of one role do, keep one query function for each such set of rows; never one for all users.
+
+### One application on several servers
+
+The table and the query function keep nothing outside their page and their process, so any server can answer any
+request. Four things are yours to see to; each was tried with three servers that took the requests by turns:
+
+- **The same Node version on all of them, or let one database sort.** `createLocalQuery` orders text by Node's own ICU
+  data, which changes with the version: in Chinese, Node 22 and 26 put some characters in other places, so with one
+  server of each a row stood on two pages and another on none (24 of 152, English unaffected). That lasts as long as a
+  Node update that goes from server to server.
+- **The page and its counts from one state of the data.** Where rows change all the time, read them in one transaction
+  that sees one snapshot (in PostgreSQL `REPEATABLE READ`): read one after the other, one answer in ten contradicted
+  itself, such as 25 rows and a count of 24.
+- **Both versions' files while a new one goes out.** A page rendered by a new server loads its script from `/_app`, and
+  an old server does not have it: the page then shows its first rows, and no press does anything. Serve that folder
+  from one place that keeps the files of both versions.
+- **A new version of this package** can find other rows for the same search, as its changelog then says. Until every
+  server has it, the count can change from page to page.
 
 ### A query the route cannot answer
 
