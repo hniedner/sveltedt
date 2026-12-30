@@ -2,6 +2,11 @@
 
 ## 1.6.0
 
+> **This release limits a security fault that every version since 0.3.0 has** (denial of service, medium):
+> [GHSA-vfwm-r32p-cj2g](https://github.com/hniedner/sveltedt/security/advisories/GHSA-vfwm-r32p-cj2g). Update if a Node
+> server of yours answers the table with `createLocalQuery` over texts or JSON that others can write. It does not end the
+> fault: see the first point below.
+
 The table can be used on a phone where it could not: a filter's dialog stays wide enough to read. On a Node server, a
 query over texts that someone stored to be slow ends with an error after some seconds, where it held the server for
 minutes. No prop goes away. One thing can stop what worked before: read the first point below.
