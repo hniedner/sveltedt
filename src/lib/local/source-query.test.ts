@@ -307,6 +307,29 @@ describe("LOCAL-53, the whole query and its timing", () => {
     expect(table.rows.map((row) => row.id)).toEqual(range(10, 19));
     expect(pager?.offset).toBe(10);
   });
+  it("is answered over a new list given in the same step, not over the one before", async () => {
+    const { probe, onerror } = mount({ query: { limit: 10 } }, R(5));
+    probe.setRows(R(25));
+    probe.source().query = { offset: 20, limit: 10 };
+    expect(probe.source().query.offset).toBe(20);
+    await tick();
+    expect(ids()).toEqual(range(20, 24));
+    expect(line()).toBe("Showing 21 to 25 of 25 rows");
+    expect(onerror).not.toHaveBeenCalled();
+  });
+  it("reports a failure to read a new list given in the same step once", async () => {
+    let broken = false;
+    const { probe, onerror } = mount({
+      rows: (list) => {
+        if (broken) throw new Error("no rows");
+        return list;
+      },
+    });
+    broken = true;
+    probe.touch();
+    await write(probe, { offset: 10, limit: 10 });
+    expect(onerror.mock.calls.map(([error]) => message(error))).toHaveLength(1);
+  });
 });
 
 // @spec("LOCAL-54")

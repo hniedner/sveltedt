@@ -3,6 +3,7 @@
   import { nextColumnState } from "../columns.js";
   import type { DragSide } from "../drag.js";
   import { findable, narrowed } from "../filters.js";
+  import { clearance, innerBox } from "../sticky.js";
   import { steppedWidth, type Resize } from "../widths.js";
   import type {
     DataTableColumn,
@@ -121,6 +122,8 @@
   // The move button whose move was emitted, or the grip whose drop was (COL-53), until the next columns, for the focus
   // of COL-11
   let pressed: HTMLElement | null = null;
+  // Whether that press came from a key or a screen reader: the list then scrolls to the button's new place
+  let keyed = false;
   // A press focuses the button, also where a click does not (WebKit), so focus stays on it (COL-10); a move is
   // emitted unless the column is at that end
   const move = (
@@ -131,6 +134,7 @@
     event.currentTarget.focus({ preventScroll: true });
     if (atEnd(index, to)) return;
     pressed = event.currentTarget;
+    keyed = event.detail === 0;
     onmove(columns[index].id, to);
   };
   // The column whose grip holds a drag, one at a time, and the column of the entry under the pointer (COL-50, COL-52)
@@ -183,6 +187,7 @@
       const target = entryAt(x, y);
       if (target === null || target === id) return;
       pressed = grip;
+      keyed = false;
       onmove(
         id,
         columns.findIndex((column) => column.id === target),
@@ -228,6 +233,17 @@
     const next = steppedWidth(size.now, step);
     if (next !== size.now) size.resize(next);
   };
+  // Focus without a scroll of the window (A11Y-38); after a key the dialog alone scrolls to the button, also where the
+  // move left it in the document, and so left it its focus
+  function refocus(target: HTMLElement, lost: boolean): void {
+    if (lost) target.focus({ preventScroll: true });
+    if (keyed && target.matches(":focus"))
+      pop.dialog.scrollTop += clearance(
+        target.getBoundingClientRect(),
+        innerBox(pop.dialog),
+        false,
+      ).y;
+  }
   // The list moves an entry by taking it out of the document, which drops focus from its button: after the new order
   // is drawn, focus goes back to the pressed button, the moved column's (COL-11), unless it has gone elsewhere since.
   // Where the focused control itself is gone (its column's line can no longer exist), focus stays in the dialog
@@ -239,11 +255,9 @@
       const lost = [body, null, pop.dialog].includes(
         activeElement as HTMLElement | null,
       );
-      if (pop.open && lost)
-        (pressed?.isConnected ? pressed : pop.dialog).focus({
-          preventScroll: true,
-        });
+      if (pop.open) refocus(pressed?.isConnected ? pressed : pop.dialog, lost);
       pressed = null;
+      keyed = false;
     });
   });
 </script>

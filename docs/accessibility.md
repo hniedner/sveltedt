@@ -87,7 +87,7 @@ authentication). 2.4.1, 2.4.2, 2.4.5, 3.1, 3.2.3, 3.2.4 and 3.2.6 belong to the 
 
   | On                       | Keys                                          | What they do                                                                |
   | ------------------------ | --------------------------------------------- | --------------------------------------------------------------------------- |
-  | a column's sort button   | Shift+Enter, Shift+Space                      | add the column to the sort                                                  |
+  | a column's sort button   | Shift+Enter, Shift+Space                      | add the column to the sort, or step a sorted one on and keep the others     |
   | a row's box              | Shift+Space                                   | select or clear all rows since the last one                                 |
   | a column's separator     | Left, Right, Home, End                        | narrower, wider, narrowest, widest                                          |
   | "Columns", in the dialog | Space on an entry's box, Enter on its buttons | hide a column; move and resize it, which the header's grips do by a pointer |

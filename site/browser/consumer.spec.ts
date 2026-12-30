@@ -2244,14 +2244,16 @@ test("the production answer-options page offers the choices of the last answer, 
   await expect(boxes).toHaveCount(3);
   // The answer escapes its label for HTML; the page shows the value
   const tools = dialog.getByRole("checkbox", {
-    name: "Tools & more",
+    name: "Add-ons & more",
     exact: true,
   });
   await tools.check();
-  await expect(badge).toHaveText("Category: Tools & more");
+  await expect(badge).toHaveText("Category: Add-ons & more");
   await expect(rows).toHaveCount(5);
   await expect(
-    rows.locator(":scope > :nth-child(2)").filter({ hasText: "Tools & more" }),
+    rows
+      .locator(":scope > :nth-child(2)")
+      .filter({ hasText: "Add-ons & more" }),
   ).toHaveCount(5);
   await page.keyboard.press("Escape");
 
@@ -2262,7 +2264,7 @@ test("the production answer-options page offers the choices of the last answer, 
       columnControl: { category: { value: string }[] };
     };
     body.columnControl.category = body.columnControl.category.filter(
-      ({ value }) => value !== "Tools & more",
+      ({ value }) => value !== "Add-ons & more",
     );
     await route.fulfill({
       response: answer,
@@ -2271,7 +2273,7 @@ test("the production answer-options page offers the choices of the last answer, 
   });
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByText("No matching rows.")).toBeVisible();
-  await expect(badge).toHaveText("Category: Tools & more");
+  await expect(badge).toHaveText("Category: Add-ons & more");
   await open();
   await expect(boxes).toHaveCount(3);
   await expect(tools).toBeChecked();
@@ -2280,6 +2282,10 @@ test("the production answer-options page offers the choices of the last answer, 
   await badge.click();
   await expect(badge).toHaveCount(0);
   await expect(rows).toHaveCount(5);
+  // The search is the route's to answer too
+  await page.getByRole("searchbox").fill("order 07");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Order 07");
 });
 
 // The guide's ranked search: rows without a score, and with one sent as text, are drawn like the others

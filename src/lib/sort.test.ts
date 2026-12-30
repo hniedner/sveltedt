@@ -473,13 +473,19 @@ describe("SORT-05", () => {
 });
 const HINT =
   "Shift+click, Shift+Enter or Shift+Space adds this column to the sort.";
+// A sorted column is in the sort already: the same keys step it on, or take it out after its last direction
+const STEPS =
+  "Shift+click, Shift+Enter or Shift+Space changes only this column in the sort.";
 
 // @spec("SORT-06")
 describe("SORT-06", () => {
   it.each([
-    ["name asc", `sorted ascending. ${HINT}`],
-    ["name desc, code asc", `sorted descending, priority 1. ${HINT}`],
-    ["code asc, date asc, name desc", `sorted descending, priority 3. ${HINT}`],
+    ["name asc", `sorted ascending. ${STEPS}`],
+    ["name desc, code asc", `sorted descending, priority 1. ${STEPS}`],
+    [
+      "code asc, date asc, name desc",
+      `sorted descending, priority 3. ${STEPS}`,
+    ],
     ["code asc", HINT],
   ])("with the order [%s], the Name button is described %j", (before, text) => {
     mount({
@@ -495,14 +501,14 @@ describe("SORT-06", () => {
   // NVDA in Chrome and Edge keeps a description whose referenced element changed only its text (#477): a new order
   // gives the button a new reference
   it.each([
-    ["", "name asc", `sorted ascending. ${HINT}`],
-    ["name asc", "name desc", `sorted descending. ${HINT}`],
+    ["", "name asc", `sorted ascending. ${STEPS}`],
+    ["name asc", "name desc", `sorted descending. ${STEPS}`],
     [
       "name asc, code asc",
       "code asc, name asc",
-      `sorted ascending, priority 2. ${HINT}`,
+      `sorted ascending, priority 2. ${STEPS}`,
     ],
-    ["name asc, code asc", "name asc", `sorted ascending. ${HINT}`],
+    ["name asc, code asc", "name asc", `sorted ascending. ${STEPS}`],
   ])(
     "from the order [%s] to [%s], the Name button names a new description id, whose element holds the new text %j",
     async (first, second, words) => {

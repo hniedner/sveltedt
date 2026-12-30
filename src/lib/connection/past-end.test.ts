@@ -114,6 +114,26 @@ describe("a page past the last one", () => {
     expect(probe.send).toHaveBeenCalledTimes(2);
   });
 
+  // A search engine answers no rows past its window (10,000 rows, say), however many it counts
+  it("says of a page without rows within the total that none is shown, until another page is asked for", async () => {
+    const line = () =>
+      screen
+        .getByRole("navigation", { name: "Rows pages" })
+        .textContent.match(/Showing [\d,]+ to [\d,]+ of 57 rows/)?.[0];
+    const probe = mount();
+    await probe.answer(0, A1());
+    expect(line()).toBe("Showing 1 to 10 of 57 rows");
+    probe.connection.pager?.onpage(20);
+    await probe.answer(1, none(2, 57));
+    expect(line()).toBe("Showing 0 to 0 of 57 rows");
+    expect(probe.connection.pager).toMatchObject({ offset: 20, total: 57 });
+    probe.connection.pager?.onpage(10);
+    await tick();
+    expect(line()).toBe("Showing 11 to 20 of 57 rows");
+    await probe.answer(2, A1({ draw: 3 }));
+    expect(line()).toBe("Showing 11 to 20 of 57 rows");
+  });
+
   it("asks only once: a last page that is empty too is shown as it is", async () => {
     const probe = await pastEnd();
     await probe.answer(2, none(3, 34));

@@ -97,8 +97,14 @@ export function pagerState(
 export function infoLine(
   words: Pick<PaginationMessages, "info" | "infoFiltered">,
   { offset, limit, total, unfilteredTotal }: DataTablePageInfo,
+  emptyPage = false,
 ): string {
-  const { firstRow, lastRow } = pagerState(offset, limit, total);
+  // A page without rows, within the total too: a search engine gives none past its window
+  const { firstRow, lastRow } = pagerState(
+    emptyPage ? total : offset,
+    limit,
+    total,
+  );
   const line = words.info({ first: firstRow, last: lastRow, total });
   const note =
     unfilteredTotal != null && unfilteredTotal !== total

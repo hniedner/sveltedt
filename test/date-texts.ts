@@ -34,6 +34,9 @@ export const READS_AS: readonly (readonly [string, string])[] = [
   ["2024-02 10:00:30.5+01:00", "2024-02-01T09:00:30.500Z"],
   ["2024T10:00+02:00", "2024-01-01T08:00:00.000Z"],
   ["2024-02T24:00Z", "2024-02-02T00:00:00.000Z"],
+  // ISO 8601's basic form of a date, as many exports write it, which no engine reads itself
+  ["20240105", "2024-01-05T00:00:00.000Z"],
+  ["20240229", "2024-02-29T00:00:00.000Z"],
 ];
 
 /** Texts outside the format, the calendar or the clock, each empty. A comment names the engines whose own Date.parse
@@ -41,6 +44,12 @@ export const READS_AS: readonly (readonly [string, string])[] = [
  * Node 26.13.1, Chromium 159, Firefox 159, WebKit 27.2). */
 export const EMPTY: readonly string[] = [
   "2024-1-5", // every engine
+  // Eight digits that are no day, and other lengths: a number that is not a date
+  "20230229",
+  "20241301",
+  "202401",
+  "202401051",
+  "20240105T1000Z",
   "2024-02-30", // V8, Firefox
   "2023-02-29", // V8, Firefox
   "2024-00-10", // Firefox

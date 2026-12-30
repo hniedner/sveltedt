@@ -238,7 +238,7 @@ The data table. Its props are {@link DataTableProps}.
       ? ""
       : props.pageInfo == null
         ? words.rowCount(props.rows.length)
-        : infoLine(words, props.pageInfo),
+        : infoLine(words, props.pageInfo, !props.rows.length),
   );
   // The search settings each select shows: every option's id with its entry, or its first choice (#1737); read only
   // with valid input
@@ -300,8 +300,10 @@ The data table. Its props are {@link DataTableProps}.
   // also leave focus on the region, not on the page body
   function clearFilter(change: Readonly<{ id: string }>): void {
     const button = table && filterButtonOf(table, change.id);
-    if (button) button.focus({ preventScroll: true });
-    else view.focusRegion();
+    if (button) {
+      button.focus({ preventScroll: true });
+      stickyCells.show(button);
+    } else view.focusRegion();
     emitFilters(nextFilters(props.filters ?? {}, change.id, null));
   }
   // Every filter change goes out whole, as the next record (FILT-70)
@@ -388,6 +390,12 @@ The data table. Its props are {@link DataTableProps}.
       for (const column of shownColumns)
         void ["cell" in column, column.rowHeader];
     },
+  });
+  // A key on a separator moves its column's edge, and the separator with it. Not during a pointer's drag, which shows a
+  // width that `columnState` does not hold yet: the region would move under the pointer
+  $effect(() => {
+    if (props.columnState)
+      stickyCells.show(table?.querySelector(".sdt-separator:focus-visible"));
   });
   let searchField: { clear: () => void } | undefined = $state();
   let skipTarget: HTMLDivElement | undefined = $state();

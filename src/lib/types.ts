@@ -426,7 +426,8 @@ export interface DataTableProps<Row> {
    * changed in place (a `push`, `unshift` or `splice` on your own `$state` list) is drawn as a new list is. A
    * table rendered on the server holds every row. Code that reads every row right after such a change waits for the
    * parts: in a test with fake timers, run them with an async call (`await vi.runAllTimersAsync()`), as each part's
-   * timer starts in a microtask; otherwise wait until the last row is in the document (`waitFor`, `expect.poll`).
+   * timer starts in a microtask; otherwise wait until the table holds as many rows as you gave
+   * (`waitFor`, `expect.poll`); the last row can be there before the others, where the rows before it are new.
    */
   rows: readonly Row[];
   /** The columns, in this order. */
@@ -453,7 +454,8 @@ export interface DataTableProps<Row> {
   busy?: boolean | undefined;
   /**
    * Where the rows shown stand among all rows: the four numbers the pager is given. The live count then speaks the
-   * pager's line in place of the row count, also after a change of the page or the page size; a new total
+   * pager's line in place of the row count ("0 to 0" where `rows` is empty: give the pager `emptyPage` then, so that both say
+   * the same), also after a change of the page or the page size; a new total
    * with no change of the query empties it until the next one, so a total that changes by itself is not spoken (set
    * `busy` while an answer is on its way, or its new total is held unspoken too). Null or
    * undefined: not given. Not of its type: the fault `pageInfoInvalid`. Other keys are not read, so the
@@ -880,6 +882,8 @@ export type PaginationQueryProps = Readonly<
   readonly onsize: NonNullable<PaginationProps["onsize"]>;
   /** The row count before filtering, as the answer reports it. */
   readonly unfilteredTotal: number;
+  /** True where the answer has no rows at a place its total counts; else not given. */
+  readonly emptyPage?: true;
 };
 
 /**
@@ -996,6 +1000,11 @@ export interface PaginationProps {
    * `total`; null (from a JSON answer) is taken as not given.
    */
   unfilteredTotal?: number | null | undefined;
+  /**
+   * True where the page has no rows although `total` counts some at its place, as past the last row a search engine
+   * gives: the information line then says "Showing 0 to 0". The connection helper sets it.
+   */
+  emptyPage?: boolean | undefined;
   /**
    * Replaces any of the English defaults; an entry that is undefined, null, not of its default's type or a blank text
    * keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an

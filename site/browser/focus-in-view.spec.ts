@@ -1,0 +1,113 @@
+// A control that keyboard focus is on, or is moved to, stays in view where nothing of the table is sticky: the filter
+// button after its badge, the chooser's button whose entry moved, and a separator whose column got wider (WCAG 2.4.7).
+// With a sticky header or column that is STK-08's (sticky-focus.spec.ts)
+import { expect, test, type Locator } from "@playwright/test";
+import {
+  chooser,
+  lineButton,
+  openChooser,
+  separator,
+  set,
+} from "./columns-page.ts";
+
+// How far the control reaches out of the box of `around`, in whole px on each side; 0 where it lies inside
+const outside = async (control: Locator, around: Locator) => {
+  const [inner, outer] = [
+    await control.boundingBox(),
+    await around.boundingBox(),
+  ];
+  if (!inner || !outer) throw new Error("could not check: an element is gone");
+  return Math.max(
+    0,
+    Math.floor(outer.x - inner.x),
+    Math.floor(inner.x + inner.width - outer.x - outer.width),
+    Math.floor(outer.y - inner.y),
+    Math.floor(inner.y + inner.height - outer.y - outer.height),
+  );
+};
+
+test("Enter on the badge of a column out of view brings its filter button into the region, and the window stays", async ({
+  page,
+}) => {
+  await page.goto("/filter-dialog.html?answer");
+  // Set through the CSSOM, as the page's policy allows no style element
+  await page.evaluate(() => {
+    document.querySelector("table")?.style.setProperty("min-width", "3000px");
+    (
+      window as unknown as { __table: { set(props: object): void } }
+    ).__table.set({
+      filters: { kind: { kind: "categorical", selected: ["k1"] } },
+    });
+  });
+  const button = page.getByRole("button", { name: "Filter Kind", exact: true });
+  const region = page.getByRole("region").first();
+  await expect
+    .poll(
+      () => outside(button, region),
+      "could not check: the button is in view from the start",
+    )
+    .toBeGreaterThan(0);
+  await page.getByRole("button", { name: /^Clear filter Kind/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(button).toBeFocused();
+  await expect.poll(() => outside(button, region)).toBe(0);
+  await expect
+    .poll(() => page.evaluate(() => [scrollX, scrollY]))
+    .toEqual([0, 0]);
+});
+
+for (const [by, scrolls] of [
+  ["Enter", true],
+  ["a click", false],
+] as const)
+  test(`"Move to end" by ${by} ${scrolls ? "scrolls the chooser to the button's new place" : "leaves the chooser where it is"}`, async ({
+    page,
+  }) => {
+    await page.goto("/columns.html?many=40");
+    await openChooser(page);
+    const button = await lineButton(page, "Move to end Name");
+    if (scrolls) {
+      await button.focus();
+      await page.keyboard.press("Enter");
+    } else await button.click();
+    await expect(
+      chooser(page).getByRole("checkbox").last(),
+    ).toHaveAccessibleName("Name");
+    await expect(button).toBeFocused();
+    if (scrolls)
+      await expect.poll(() => outside(button, chooser(page))).toBe(0);
+    else await expect(chooser(page)).toHaveJSProperty("scrollTop", 0);
+  });
+
+// A step up leaves the pressed button in the document, so it keeps its focus by itself
+test('"Move earlier" by Enter, again and again, keeps the button in view as its entry climbs', async ({
+  page,
+}) => {
+  await page.goto("/columns.html?many=40");
+  await openChooser(page);
+  const button = await lineButton(page, "Move earlier Extra 40");
+  await button.focus();
+  for (let press = 0; press < 30; press++) await page.keyboard.press("Enter");
+  await expect(
+    chooser(page).getByRole("checkbox").nth(12),
+  ).toHaveAccessibleName("Extra 40");
+  await expect(button).toBeFocused();
+  await expect.poll(() => outside(button, chooser(page))).toBe(0);
+});
+
+for (const dir of ["ltr", "rtl"])
+  test(`End on a separator keeps it in the region as its column gets wider (${dir})`, async ({
+    page,
+  }) => {
+    await page.goto("/columns.html?widths");
+    await page.evaluate((to) => (document.documentElement.dir = to), dir);
+    await set(page, {
+      columnState: { hidden: [], widths: { name: 200, code: 120, date: 120 } },
+    });
+    const control = separator(page, "Name");
+    await control.focus();
+    await page.keyboard.press("End");
+    await expect(control).toHaveAttribute("aria-valuenow", "1000");
+    await expect(control).toBeFocused();
+    await expect.poll(() => outside(control, page.getByRole("region"))).toBe(0);
+  });

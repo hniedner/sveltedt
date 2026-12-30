@@ -24,7 +24,7 @@ The pager. Its props are {@link PaginationProps}.
   const place = $derived(pagerState(props.offset, props.limit, props.total));
   const items = $derived(pageNumbers(place.page - 1, place.pages));
   const sizes = $derived(props.sizes ?? []);
-  const info = $derived(infoLine(words, props));
+  const info = $derived(infoLine(words, props, props.emptyPage));
 
   // Focus inside the pager when the next props are about to change it, and the pager's element: a page number the next
   // props remove while it has focus drops focus to the page body, so focus goes to the button of the page the pager

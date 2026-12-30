@@ -890,7 +890,9 @@ by meaning. This page of the consumer project, `src/routes/ranked/+page.svelte`,
   the starting one. The wire has no name for the mode, so `send` adds your own parameter; the helper writes nothing of
   it into the request. Add a mode only when it is one of the option's choices: the helper reads a query that gives
   no mode, or a mode it does not know (from an old link or bookmark), as the first choice, "Meaning" here, and loads
-  the first page under it.
+  the first page under it. Where a server load gives the first page (`answer`), write the mode into the query that the
+  load and the page share, `searchSettings: { mode: "meaning" }`: with none there, `addMode` sends no mode, and the
+  page would show the matches by words as those by meaning.
 - **A score column.** The rows are passed on as the server gives them, so a field your server adds, such as a
   similarity score or a matched passage, is a column like any other. Not every row need have it: a match by words can
   come without a score, and some databases send a decimal number as text. `src/lib/passages.ts` takes both:
