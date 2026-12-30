@@ -79,6 +79,22 @@ for (const [by, scrolls] of [
     else await expect(chooser(page)).toHaveJSProperty("scrollTop", 0);
   });
 
+// A step up leaves the pressed button in the document, so it keeps its focus by itself
+test('"Move earlier" by Enter, again and again, keeps the button in view as its entry climbs', async ({
+  page,
+}) => {
+  await page.goto("/columns.html?many=40");
+  await openChooser(page);
+  const button = await lineButton(page, "Move earlier Extra 40");
+  await button.focus();
+  for (let press = 0; press < 30; press++) await page.keyboard.press("Enter");
+  await expect(
+    chooser(page).getByRole("checkbox").nth(12),
+  ).toHaveAccessibleName("Extra 40");
+  await expect(button).toBeFocused();
+  await expect.poll(() => outside(button, chooser(page))).toBe(0);
+});
+
 for (const dir of ["ltr", "rtl"])
   test(`End on a separator keeps it in the region as its column gets wider (${dir})`, async ({
     page,

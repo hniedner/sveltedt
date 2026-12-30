@@ -454,7 +454,8 @@ export interface DataTableProps<Row> {
   busy?: boolean | undefined;
   /**
    * Where the rows shown stand among all rows: the four numbers the pager is given. The live count then speaks the
-   * pager's line in place of the row count, also after a change of the page or the page size; a new total
+   * pager's line in place of the row count ("0 to 0" where `rows` is empty: give the pager `emptyPage` then, so that both say
+   * the same), also after a change of the page or the page size; a new total
    * with no change of the query empties it until the next one, so a total that changes by itself is not spoken (set
    * `busy` while an answer is on its way, or its new total is held unspoken too). Null or
    * undefined: not given. Not of its type: the fault `pageInfoInvalid`. Other keys are not read, so the

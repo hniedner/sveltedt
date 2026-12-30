@@ -187,6 +187,7 @@
       const target = entryAt(x, y);
       if (target === null || target === id) return;
       pressed = grip;
+      keyed = false;
       onmove(
         id,
         columns.findIndex((column) => column.id === target),
@@ -232,10 +233,11 @@
     const next = steppedWidth(size.now, step);
     if (next !== size.now) size.resize(next);
   };
-  // Focus without a scroll of the window (A11Y-38); after a key the dialog alone scrolls to it
-  function refocus(target: HTMLElement): void {
-    target.focus({ preventScroll: true });
-    if (keyed)
+  // Focus without a scroll of the window (A11Y-38); after a key the dialog alone scrolls to the button, also where the
+  // move left it in the document, and so left it its focus
+  function refocus(target: HTMLElement, lost: boolean): void {
+    if (lost) target.focus({ preventScroll: true });
+    if (keyed && target.matches(":focus"))
       pop.dialog.scrollTop += clearance(
         target.getBoundingClientRect(),
         innerBox(pop.dialog),
@@ -253,8 +255,7 @@
       const lost = [body, null, pop.dialog].includes(
         activeElement as HTMLElement | null,
       );
-      if (pop.open && lost)
-        refocus(pressed?.isConnected ? pressed : pop.dialog);
+      if (pop.open) refocus(pressed?.isConnected ? pressed : pop.dialog, lost);
       pressed = null;
       keyed = false;
     });

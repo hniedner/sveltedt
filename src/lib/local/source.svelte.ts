@@ -380,7 +380,8 @@ class LocalPages<Row> {
   // (LOCAL-56). A query that is no object goes to the query function as given, which refuses it (LOCAL-54)
   replace(written: DataTableQuery): void {
     untrack(() => {
-      // A new list given in the same step is taken first: over the list before, the offset could lie past the end
+      // A new list given in the same step is taken first: over the list before, the offset could lie past the end.
+      // Not one the held query has no page of: its failure is reported with the change, once
       if (this.#next?.page) this.#adopt();
       if (this.#unchanged(written)) return;
       this.#settle(
