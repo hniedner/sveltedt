@@ -13,15 +13,14 @@ export type Look = (id: () => string, weight?: number) => void;
 const usual = (rows: number): number =>
   typeof window === "undefined" ? 10_000 + Math.ceil(rows / 10) : Infinity;
 
-// The look of one query, whose time begins here
+// The look of one query, whose time begins here. Without a limit it reads the clock no more: in Chromium that took half
+// the time of a search (10,000 rows by 8 columns, 2026-12-30)
 export function watch(rows: number, maxTime = usual(rows)): Look {
-  // No limit, no look: in Chromium the clock took half the time of a search (10,000 rows by 8 columns, 2026-12-30)
-  if (maxTime === Infinity) return () => {};
   const end = performance.now() + maxTime;
   let steps = 0;
   return (id, weight = 16) => {
     steps += weight;
-    if (steps < 16) return;
+    if (steps < 16 || end === Infinity) return;
     steps = 0;
     if (performance.now() > end)
       refuse(

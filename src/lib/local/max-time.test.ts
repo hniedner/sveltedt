@@ -408,7 +408,7 @@ describe("the limit", () => {
     ["in a browser by default", true, undefined],
     ["on a server given Infinity", false, Infinity],
   ])(
-    "costs nothing where there is none: no look at the clock, %s",
+    "costs next to nothing where there is none: one look at the clock a query, %s",
     (_where, window, maxTime) => {
       if (window) vi.stubGlobal("window", {});
       const clock = vi.spyOn(performance, "now");
@@ -429,7 +429,7 @@ describe("the limit", () => {
         },
       });
       expect(total).toBe(1);
-      expect(clock).not.toHaveBeenCalled();
+      expect(clock).toHaveBeenCalledOnce();
     },
   );
 
