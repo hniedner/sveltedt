@@ -30,7 +30,7 @@ export const release: Release = {
         {
           label: "A table with two filters",
           href: "/filter-dialog.html",
-          shows: "Filter Kind",
+          shows: "Filter dialog",
         },
       ],
     },
