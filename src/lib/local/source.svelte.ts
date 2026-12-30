@@ -381,7 +381,7 @@ class LocalPages<Row> {
   replace(written: DataTableQuery): void {
     untrack(() => {
       // A new list given in the same step is taken first: over the list before, the offset could lie past the end.
-      // Not one the held query has no page of: its failure is reported with the change, once
+      // Not one the held query has no page of: the query written is then placed over the list before
       if (this.#next?.page) this.#adopt();
       if (this.#unchanged(written)) return;
       this.#settle(
