@@ -406,7 +406,7 @@ Development dependencies on the same terms as the test toolchain.
 
 ## Overrides
 
-Two, both for `@stryker-mutator/core` 10.1.1 (the mutation run, #136), set in `pnpm-workspace.yaml`:
+Two, both for `@stryker-mutator/core` 10.2.0 (the mutation run, #136), set in `pnpm-workspace.yaml`:
 
 - `@stryker-mutator/core>minimatch` to 11.0.10 (core asks for `~10.2.4`): GHSA-g3hv-75wg-m249, fixed in 11.0.1,
   GHSA-cf2h-pxjq-68xw (quadratic compile time for long wildcard patterns, 11.0.0 to 11.0.6), fixed in 11.0.7,

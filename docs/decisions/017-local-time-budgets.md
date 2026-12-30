@@ -1,9 +1,8 @@
 # 017: The local source's time budgets at 10,000 rows, fixed from CI's measured runs (PRD-P4)
 
-**Superseded by 020, 023, then 024** for its figures: record 020 (`020-recalibration-svelte-5-60.md`) recalibrated these
-budgets for Svelte 5.60, record 023 (`023-recalibration-chromium-160.md`) for Chromium 160, and record 024
-(`024-recalibration-chromium-161-svelte-5-61.md`) for Chromium 161 and Svelte 5.61; 024 sets the budgets LOCAL-47
-asserts. This record keeps the reasoning; its figures below are history.
+**Superseded** for its figures by records 020, 023, 024 and 025, each a recalibration; the newest, 025
+(`025-recalibration-svelte-5-63.md`, Svelte 5.63 on Chromium 161), sets the budgets LOCAL-47 asserts. This record keeps
+the reasoning; its figures below are history.
 
 The budgets LOCAL-47 of `spec/local.md` (section 8) asserts from this record on, how they were counted, and where they
 were measured, which TIME-02 of `spec/table.md` holds the budget job to (#705). Measured on 2026-12-08 PST

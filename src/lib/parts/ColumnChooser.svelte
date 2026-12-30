@@ -253,7 +253,7 @@
   index: number,
   label: string,
 )}
-  {@const to = step.to(index)}
+  {const to = $derived(step.to(index))}
   <button
     class="sdt-button"
     type="button"
@@ -327,15 +327,17 @@
     {/if}
     {#each columns as column, index (column.id)}
       {#if matches.has(column.id)}
-        {@const size = widthOf(column.id)}
-        {@const movable = column.sticky !== true}
+        {const size = $derived(widthOf(column.id))}
+        {const movable = $derived(column.sticky !== true)}
         <!-- Open only while the line can hold a button: a column made sticky with no widths leaves none (COL-41) -->
-        {@const open = openId === column.id && (movable || size !== undefined)}
+        {const open = $derived(
+          openId === column.id && (movable || size !== undefined),
+        )}
         <!-- The entry's line: a column that can move has its grip (COL-49), then the box and label, then its step
            buttons, and an entry with a far move or a width has "More actions" (COL-08, COL-41, COL-42) -->
         <!-- Its marks during a drag (COL-52): the dragged column's, or the edge where it would land -->
-        {@const dragged = drag?.id === column.id}
-        {@const lands = !dragged && drag?.over === column.id}
+        {const dragged = $derived(drag?.id === column.id)}
+        {const lands = $derived(!dragged && drag?.over === column.id)}
         <div
           class={[
             "sdt-option",
@@ -391,12 +393,13 @@
             {/if}
             {#if size}
               {#each STEPS as step (step)}
-                {@const glyph =
+                {const glyph = $derived(
                   // `<=` is equivalent: a step is -1 or 1, never 0 (STEPS). Stryker has no disable per operator, so this one
                   // also covers `>=`, already killed: it swaps the two buttons, which the COL-32 rows "200, Wider Name" and
                   // "200, Narrower Name" of column-chooser.test.ts catch
                   // Stryker disable next-line EqualityOperator: `<=` equivalent, see above
-                  step < 0 ? "narrower" : "wider"}
+                  step < 0 ? "narrower" : "wider",
+                )}
                 <button
                   class="sdt-button"
                   type="button"

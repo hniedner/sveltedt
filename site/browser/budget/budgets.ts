@@ -5,8 +5,7 @@
 // TIME-02 holds these figures to.
 import { readFileSync } from "node:fs";
 
-export const RECORD =
-  "docs/decisions/024-recalibration-chromium-161-svelte-5-61.md";
+export const RECORD = "docs/decisions/025-recalibration-svelte-5-63.md";
 export const TARGETS = { mount: 500, swap: 200, select: 70 } as const;
 export const BUDGETS: Record<keyof typeof TARGETS, number> = {
   mount: 100,
@@ -16,8 +15,7 @@ export const BUDGETS: Record<keyof typeof TARGETS, number> = {
 // PRD-P4's time figures at 10,000 rows on the local reference page (LOCAL-47). A page change is held
 // to P2's page-swap budget, which PRD-P4 names; a new sort and a new filter have the target 500 ms, confirmed by the
 // owner, and the budgets LOCAL_RECORD fixes from CI's measured runs as RECORD fixes P2's.
-export const LOCAL_RECORD =
-  "docs/decisions/024-recalibration-chromium-161-svelte-5-61.md";
+export const LOCAL_RECORD = "docs/decisions/025-recalibration-svelte-5-63.md";
 export const LOCAL_TARGETS = {
   page: BUDGETS.swap,
   sort: 500,
@@ -32,7 +30,7 @@ export const LOCAL_BUDGETS: Record<keyof typeof LOCAL_TARGETS, number> = {
 export const CALIBRATED = {
   runsOn: "ubuntu-24.04",
   chromium: 161,
-  svelte: "5.61",
+  svelte: "5.63",
 };
 // The installed Svelte, which the site is built with
 export const SVELTE = (
@@ -44,6 +42,5 @@ export const SVELTE = (
 // PRD-P4's memory test (LOCAL-49): how far, in bytes per row, what the local source adds may sit from
 // what its Int32Arrays hold. Below 4, so one more kept list of 4 bytes per row breaks it; fixed by MEMORY_RECORD from
 // CI's measured runs, at the label and versions of CALIBRATED
-export const MEMORY_RECORD =
-  "docs/decisions/024-recalibration-chromium-161-svelte-5-61.md";
+export const MEMORY_RECORD = "docs/decisions/025-recalibration-svelte-5-63.md";
 export const MEMORY_TOLERANCE = 1;

@@ -145,7 +145,7 @@
   ontoggle={(event) => pop.focusFirst(event)}
 >
   {#if pop.open}
-    {@const filter = handed.current}
+    {const filter = $derived(handed.current)}
     {#if filter.kind === "text"}
       <Search
         label={words.filterText(label)}
@@ -158,10 +158,10 @@
           onapply({ id, state: { kind: "text", text: next } })}
       />
     {:else}
-      {@const options = choices(filter)}
+      {const options = $derived(choices(filter))}
       <!-- A find field above the options while there are more than 10, the option for no value included (FILT-52) -->
-      {@const finds = findable(options.length)}
-      {@const shown = finds ? narrowed(options, find) : options}
+      {const finds = $derived(findable(options.length))}
+      {const shown = $derived(finds ? narrowed(options, find) : options)}
       {#if finds}
         <input
           class="sdt-field"
