@@ -1,10 +1,10 @@
 # 025: The budgets and the memory tolerance, recalibrated for Svelte 5.63 (PRD-P2, PRD-P4)
 
 Svelte moved from 5.61.1 to 5.63.0 (#1844), past one minor to the next, which turns TIME-02 red. The same pull request
-moves Vite from 8.4.4 to 8.4.6, which builds the measured pages. This record measures record 024's figures again by the
-counting rules of records 016, 017 and 019 and from now on sets what TIME-01 and LOCAL-47 assert (the time budgets) and
-what LOCAL-49 asserts (the memory tolerance), and `CALIBRATED`. No budget moves. Measured on 2026-12-30 PST in CI's
-`budget` job.
+moves Vite from 8.4.4 to 8.4.6 and Svelte's plugin for it from 7.3.3 to 7.4.0, which build the measured pages. This
+record measures record 024's figures again by the counting rules of records 016, 017 and 019 and from now on sets what
+TIME-01 and LOCAL-47 assert (the time budgets) and what LOCAL-49 asserts (the memory tolerance), and `CALIBRATED`. No
+budget moves. Measured on 2026-12-30 PST in CI's `budget` job.
 
 - **Where:** GitHub's `ubuntu-24.04` runner, image version 20261129.29.1 (each job log's "Set up job"), in Playwright's
   image `mcr.microsoft.com/playwright:v1.66.1-noble` (digest
@@ -38,8 +38,9 @@ The page change's budget and target are the page-swap budget above, which PRD-P4
   medians have 1.88 (mount), 1.71 (page swap), 1.59 (selection change), 1.61 (page change), 1.55 (new sort) and 1.55
   (new filter) times headroom to their budgets.
 - **What moved:** every figure is lower than record 024's, by 1 % (selection change) to 13 % (page change). The run of
-  1.6.0 on `main` the evening before, still with Svelte 5.61.1, gave 53.3, 87.7, 39.6, 88.8, 161.0 and 130.1 ms, so most
-  of this is not Svelte's or Vite's doing.
+  1.6.0 on `main` the evening before, still with Svelte 5.61.1, gave 53.3, 87.7, 39.6, 88.8, 161.0 and 130.1 ms. So
+  the updates explain little of what the mount, the page swap and the page change gained. A new sort and a new filter
+  took as long there as in record 024 and are 6 and 7 % faster here; one run on `main` is too few to say why.
 - **Planted slowdowns:** each run's planted pages added busy work equal to the budgets; their medians were 150.35 to
   153.10, 233.10 to 237.55, 102.90 to 106.20, 232.95 to 241.55, 395.10 to 411.80 and 317.55 to 326.60 ms, each over its
   budget.
@@ -65,12 +66,14 @@ per row outside the tolerance.
 - **Published, asserted by no test** (the median of the three runs; MB = 1,000,000 bytes): the rows' own heap is 4.14 MB
   at 10,000 rows and 40.63 MB at 100,000, their JSON 3.24 and 32.52 MB and the cells 160,000 and 1,600,000, all as in
   record 024; the source added 0.52 and 2.09 MB after step 17 (record 024: 0.49 and 2.05 MB).
-- **The first sort of a column now allocates more memory for a moment:** at 100,000 rows 53.4 MB (Name), 10.4 MB (Salary)
-  and 69.5 MB (Start), at 10,000 rows 7.2, 1.8 and 6.9 MB (record 024: 8.5, 8.6 and 11.9, and 2.1, 1.3 and 2.1 MB). The
-  browser frees it afterwards, and the sort is not slower. The cause is Vite 8.4.6, measured on a developer's Mac with
-  the other versions unchanged: with Vite 8.4.4 the three columns allocate 9.8, 10.4 and 12.5 MB, with 8.4.6 53.4, 10.4
-  and 69.5 MB, with Svelte 5.61.1 as with 5.63.0. In the code it builds, the function that compares two texts is written
-  into its one caller as a new function expression, which is probably what allocates at each comparison.
+- **The first sort of a text column now allocates more memory for a moment:** at 100,000 rows 53.4 MB (Name) and 69.5 MB
+  (Start), at 10,000 rows 7.2 and 6.9 MB (record 024: 8.5 and 11.9, and 2.1 and 2.1 MB). The browser frees it afterwards,
+  and the sort is not slower. The cause is Vite 8.4.6, measured on a developer's Mac at 100,000 rows: Svelte 5.63.0 with
+  Vite 8.4.4 gives 9.8 and 12.5 MB, with Vite 8.4.6 53.4 and 69.5 MB, and Svelte 5.61.1 with Vite 8.4.6 53.5 and
+  69.4 MB. In the code Vite 8.4.6 builds, the function that compares two texts is written into its one caller as a new
+  function expression, which is probably what allocates at each comparison. The number column Salary allocates 10.4 MB at
+  100,000 rows and 1.8 MB at 10,000 (record 024: 8.6 and 1.3 MB), as it did in 1.6.0's run on `main` with the older
+  Svelte and Vite.
 
 ## Recalibration (TIME-02)
 
