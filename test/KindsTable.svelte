@@ -23,7 +23,7 @@
 </script>
 
 {#snippet customer({ row }: { readonly row: Kind })}
-  {@const { id } = row.customer!}
+  {const { id } = $derived(row.customer!)}
   {#if id}<b>Customer {id}</b>{/if}
 {/snippet}
 

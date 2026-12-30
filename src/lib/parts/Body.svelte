@@ -117,13 +117,13 @@
          A detail row is inside its row's item, so it moves with it. The rows drawn so far: all, unless a large
          page is being added in parts (ROWS-02) -->
     {#each shown.rows as row, index (rowKey(shown.getRowId({ row })))}
-      {@const rowId = shown.getRowId({ row })}
-      {@const key = rowKey(rowId)}
-      {@const isOpen = open.has(key)}
-      {@const selected = shown.selection?.isSelected({ row }) ?? false}
-      {@const selectable = boxes.canSelect(row)}
+      {const rowId = $derived(shown.getRowId({ row }))}
+      {const key = $derived(rowKey(rowId))}
+      {const isOpen = $derived(open.has(key))}
+      {const selected = $derived(shown.selection?.isSelected({ row }) ?? false)}
+      {const selectable = $derived(boxes.canSelect(row))}
       <!-- Its own const, so a press on the row's box, which changes `selected`, does not call it again (THEME-28) -->
-      {@const ownClass = cellText(rowClass?.({ row }))}
+      {const ownClass = $derived(cellText(rowClass?.({ row })))}
       <tr
         class={[
           "sdt-row",
@@ -194,7 +194,7 @@
                that has a `cell`, undefined too, keeps one td as the page switches it. Without one, as most columns of a
                large table are, the td holds the text and no block, which spares memory and time for each cell -->
           {#if column.rowHeader === true}
-            {@const text = textOf(column, row)}
+            {const text = $derived(textOf(column, row))}
             <th
               scope="row"
               class={classesOf(column, row, text)}
@@ -206,7 +206,7 @@
                 })}{:else}{text}{/if}
             </th>
           {:else if "cell" in column}
-            {@const text = textOf(column, row)}
+            {const text = $derived(textOf(column, row))}
             <td
               class={classesOf(column, row, text)}
               data-sdt-column={column.id}
@@ -217,7 +217,7 @@
                 })}{:else}{text}{/if}
             </td>
           {:else}
-            {@const text = textOf(column, row)}
+            {const text = $derived(textOf(column, row))}
             <td
               class={classesOf(column, row, text)}
               data-sdt-column={column.id}
