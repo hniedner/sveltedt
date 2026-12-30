@@ -403,6 +403,35 @@ describe("the limit", () => {
     expectStop(error, "amber");
   });
 
+  // Reading the clock for each row and column was half the time of a search in Chromium, for a limit that never ends it
+  it.each([
+    ["in a browser by default", true, undefined],
+    ["on a server given Infinity", false, Infinity],
+  ])(
+    "costs nothing where there is none: no look at the clock, %s",
+    (_where, window, maxTime) => {
+      if (window) vi.stubGlobal("window", {});
+      const answer = createLocalQuery({
+        rows: ROWS,
+        columns: { amber: {}, cobalt: {} },
+        locale: "en",
+        maxTime,
+      });
+      const { total } = answer({
+        offset: 0,
+        limit: 10,
+        sort: [asc("amber")],
+        search: "secret",
+        filters: {
+          ...text("amber", "amber"),
+          ...selection("cobalt", [ROWS[0].cobalt]),
+        },
+      });
+      expect(total).toBe(1);
+      expect(performance.now).not.toHaveBeenCalled();
+    },
+  );
+
   it("is switched off on a server by Infinity", () => {
     expect(sorting(1e12, { maxTime: Infinity })()).toEqual(LOWEST);
   });

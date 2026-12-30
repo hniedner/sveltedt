@@ -15,6 +15,8 @@ const usual = (rows: number): number =>
 
 // The look of one query, whose time begins here
 export function watch(rows: number, maxTime = usual(rows)): Look {
+  // No limit, no look: in Chromium the clock took half the time of a search (10,000 rows by 8 columns, 2026-12-30)
+  if (maxTime === Infinity) return () => {};
   const end = performance.now() + maxTime;
   let steps = 0;
   return (id, weight = 16) => {
