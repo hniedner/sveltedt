@@ -21,7 +21,7 @@
     "name": "with ./local (PRD-P5)",
     "path": "reports/size/local/**/*.js",
     "gzip": true,
-    "limit": "45500 B"
+    "limit": "46000 B"
   },
   {
     "name": "with ./query (PRD-P5)",

@@ -181,7 +181,7 @@ describe("an optional field given as undefined, under the strict preset (#1763)"
     expectTypeOf<
       MayBeUndefined<LocalSource<Item>["table"]>
     >().toEqualTypeOf<"pageInfo">();
-    expectTypeOf<MayBeUndefined<PaginationQueryProps>>().toBeNever();
+    expectTypeOf<MayBeUndefined<Required<PaginationQueryProps>>>().toBeNever();
   });
 });
 

@@ -102,6 +102,7 @@ const PAGER: Undefineds<PaginationProps> = {
   sizes: undefined,
   onsize: undefined,
   unfilteredTotal: undefined,
+  emptyPage: undefined,
   messages: undefined,
 };
 const CONNECTION_COLUMN: Undefineds<ConnectionColumn> = {

@@ -91,7 +91,8 @@ entry's `filterValue` if it has one, else the table column's `value`, else the v
 read. A shown column with a `value` that the map does not name is searched too, but cannot be sorted or filtered; one
 with only a `cell` is not searched. To keep a column the map does not name out of the search, leave it out of
 `tableColumns`: a map entry `{ searchable: false }` for it would let a sort or a filter read it. A column filter with
-options (categorical) still matches the value's own text, since its options hold your values; like the search it ignores
+options (categorical) still matches the value's own text, since its options hold your values. Give such a column no
+`filterValue`, or options that hold the whole text it returns. Like the search it ignores
 case and accents, so a ticked "us" also finds "US", and "straße" also "STRAẞE" (not "STRASSE"). A number shown "1,234.50" is then found by "1,234", not by "1234"; a
 `filterValue` that returns both texts finds either. A table column's `value` must read only its row: one that reads
 other state (a unit switch) is read again at the next change of the filters or the search, or at once if `rows` reads

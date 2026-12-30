@@ -102,6 +102,7 @@
     limit={connection.pager.limit}
     total={connection.pager.total}
     unfilteredTotal={connection.pager.unfilteredTotal}
+    emptyPage={connection.pager.emptyPage}
     onpage={connection.pager.onpage}
     sizes={[10, 25]}
     onsize={connection.pager.onsize}

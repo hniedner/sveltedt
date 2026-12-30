@@ -549,7 +549,7 @@ class ServerPages<Row> {
   position():
     | Pick<
         PaginationQueryProps,
-        "offset" | "limit" | "total" | "unfilteredTotal"
+        "offset" | "limit" | "total" | "unfilteredTotal" | "emptyPage"
       >
     | undefined {
     const { answer } = this;
@@ -559,6 +559,10 @@ class ServerPages<Row> {
         limit: this.query.limit,
         total: answer.total,
         unfilteredTotal: answer.unfilteredTotal,
+        // Of the page the rows were asked for: nothing is known of the next one while it loads
+        ...(!answer.rows.length &&
+          answer.total > 0 &&
+          answer.asked === this.query && { emptyPage: true }),
       }
     );
   }

@@ -1792,6 +1792,12 @@ describe("A11Y-05", () => {
           "Showing 0 to 0 of 0 rows (filtered from 25 total rows)",
         ],
         [
+          "a page without rows within the total",
+          info(20, 10, 57),
+          0,
+          "Showing 0 to 0 of 57 rows",
+        ],
+        [
           "a page past the end",
           info(60, 10, 57),
           0,
@@ -1813,7 +1819,9 @@ describe("A11Y-05", () => {
         ] as const) {
           const { unmount } = render(
             DataTable<Item>,
-            paged(info(offset, 10, total, unfiltered), { rows: manyRows(0) }),
+            paged(info(offset, 10, total, unfiltered), {
+              rows: manyRows(offset < total ? 10 : 0),
+            }),
           );
           const table = said();
           unmount();

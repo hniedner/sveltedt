@@ -105,9 +105,14 @@ const isIsoDate = (fields: RegExpExecArray | null): boolean =>
   dayExists(fields) &&
   endsDay(fields);
 // The space the pattern allows for the T is outside ECMAScript's format, so Date.parse would read that text with the
-// engine's own parser, which in V8 takes a year below 0100 as 1950 to 2049: it gets the T
-const parseIsoDate = (text: string): number =>
-  isIsoDate(ISO_DATE.exec(text)) ? Date.parse(text.replace(" ", "T")) : NaN;
+// engine's own parser, which in V8 takes a year below 0100 as 1950 to 2049: it gets the T. A date in ISO 8601's basic
+// form, 20240105, gets its hyphens first
+function parseIsoDate(given: string): number {
+  const text = given.replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3");
+  return isIsoDate(ISO_DATE.exec(text))
+    ? Date.parse(text.replace(" ", "T"))
+    : NaN;
+}
 
 // Decimal text of a finite number: a sign, digits, a point and an exponent; hexadecimal, Infinity, '1e999' and blank
 // text are no number here

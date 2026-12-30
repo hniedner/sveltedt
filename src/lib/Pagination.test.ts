@@ -591,6 +591,14 @@ describe("PAGE-37", () => {
   );
 });
 
+it("says that no row is shown on a page the application says is empty, and keeps its place among the pages", () => {
+  mount({ offset: 20, limit: 10, total: 57, emptyPage: true });
+  expect(lineElement("Showing 0 to 0 of 57 rows").isConnected).toBe(true);
+  expect(
+    within(nav()).getByRole("button", { name: "Page 3" }).ariaCurrent,
+  ).toBe("page");
+});
+
 // @spec("PAGE-38")
 describe("PAGE-38", () => {
   it.each<[number, number | undefined, string]>([

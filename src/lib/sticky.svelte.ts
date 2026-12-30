@@ -231,6 +231,12 @@ export class StickyCells {
     $effect(() => () => this.#cancelFrame?.());
   }
 
+  // Brings a control with keyboard focus into view, whether or not anything sticks: one the table gave focus to without a
+  // scroll, or whose place it changed
+  readonly show = (target: Element | null | undefined): void => {
+    if (target) this.#clear(target);
+  };
+
   #toTop(): void {
     // None once the table is gone
     const element = this.#host.header.host.region();
