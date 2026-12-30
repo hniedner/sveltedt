@@ -201,29 +201,29 @@ afresh](own-server.md#when-the-user-changes-on-an-open-page).
 **How many rows.** 10,000 rows is the size the local source is budgeted for. With 10,000 rows of 16 columns in pages of
 1000, on a standard 4-CPU GitHub runner in Chromium, CI's budget job holds the median of 30 presses, from the press to
 the painted frame that shows the new rows, to 150 ms for a page change, 250 ms for a new sort and 200 ms for a new
-filter; the measured medians were 100.30, 162.40 and 129.05 ms ([decision record
-024](../decisions/024-recalibration-chromium-161-svelte-5-61.md)). 100,000 rows is beyond the recommended size: there
-the same actions took 99.30, 291.70 and 150.65 ms, with no budget held. The sort is the first sort of a text column,
-which ranks every row, and the filter the first filter of the page; a slower device takes longer.
+filter; the measured medians were 87.65, 150.75 and 120.45 ms ([decision record
+025](../decisions/025-recalibration-svelte-5-63.md)). 100,000 rows is beyond the recommended size: there the same
+actions took 86.10, 344.15 and 168.30 ms, with no budget held. The sort is the first sort of a text column, which ranks
+every row, and the filter the first filter of the page; a slower device takes longer.
 
 **How much memory.** Beside your rows, the page and the query, the local source keeps only lists of 4-byte integers: one
 rank per row for each column sorted so far, the sorted order and the positions of the rows that pass the filters. So
 what it adds grows by at most 4 bytes per row times (the columns sorted so far + 2), however many sorts and filters have
 run, beside a fixed part that does not grow with the rows (the page of 1,000, the query and the source's own objects;
-about 0.3 MB for the test site's dataset below), and it keeps no copy of a row, a value or a text. CI's budget job holds
-the growth per row between 10,000 and 100,000 rows to that in Chromium ([decision record
-024](../decisions/024-recalibration-chromium-161-svelte-5-61.md)): in the table below, 0.49 MB at 10,000 rows and 2.05
-MB at 100,000 rows are about 17 bytes more per row, under the limit of 20 (4 × (3 + 2)) for three sorted columns. For
-the test site's dataset, 16 columns of short texts and numbers, after three sorted columns, two filters and twelve
-changes of them:
+about 0.35 MB for the test site's dataset below), and it keeps no copy of a row, a value or a text. CI's budget job
+holds the growth per row between 10,000 and 100,000 rows to that in Chromium ([decision record
+025](../decisions/025-recalibration-svelte-5-63.md)): in the table below, 0.52 MB at 10,000 rows and 2.09 MB at 100,000
+rows are about 17 bytes more per row, under the limit of 20 (4 × (3 + 2)) for three sorted columns. For the test site's
+dataset, 16 columns of short texts and numbers, after three sorted columns, two filters and twelve changes of them:
 
 | Rows    | The rows' own memory | The rows as JSON | Cells     | Added by the source |
 | ------- | -------------------- | ---------------- | --------- | ------------------- |
-| 10,000  | 4.14 MB              | 3.24 MB          | 160,000   | 0.49 MB             |
-| 100,000 | 40.63 MB             | 32.52 MB         | 1,600,000 | 2.05 MB             |
+| 10,000  | 4.14 MB              | 3.24 MB          | 160,000   | 0.52 MB             |
+| 100,000 | 40.63 MB             | 32.52 MB         | 1,600,000 | 2.09 MB             |
 
-The first sort of a column at 100,000 rows allocates up to about 12 MB while it ranks the rows (8.5 MB for Name, 11.9 MB
-for Start, a date written as text), which the browser collects afterwards. These figures are for that dataset: your own
+The first sort of a column at 100,000 rows allocates up to about 70 MB while it ranks the rows (53.4 MB for Name, 69.5
+MB for Start, a date written as text), which the browser collects afterwards. That is in a page built with Vite 8.4.6;
+built with Vite 8.4.4 it was up to about 13 MB, and the sort took as long. These figures are for that dataset: your own
 rows' size as JSON is a guide to theirs, not a limit.
 
 **Reading and writing the query.** `source.query` is the query held, with every field given: `sort`, `filters`,
