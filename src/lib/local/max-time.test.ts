@@ -411,6 +411,7 @@ describe("the limit", () => {
     "costs nothing where there is none: no look at the clock, %s",
     (_where, window, maxTime) => {
       if (window) vi.stubGlobal("window", {});
+      const clock = vi.spyOn(performance, "now");
       const answer = createLocalQuery({
         rows: ROWS,
         columns: { amber: {}, cobalt: {} },
@@ -428,7 +429,7 @@ describe("the limit", () => {
         },
       });
       expect(total).toBe(1);
-      expect(performance.now).not.toHaveBeenCalled();
+      expect(clock).not.toHaveBeenCalled();
     },
   );
 
