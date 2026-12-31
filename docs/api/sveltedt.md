@@ -751,7 +751,7 @@ The columns, in this order.
 The application's column state: the columns it hides, their order and their widths (`DataTableColumnState`). Null or
 absent: every column shows, in the given order, and none is resizable. The table shows the state it is given and
 never changes it itself. Give a plain object: of one whose fields are getters, as the `$state` fields of a class are,
-the next state in `oncolumnstate` holds only the field that changed.
+the next state in `oncolumnstate` lacks fields that did not change, such as the widths.
 
 ##### criteria?
 
