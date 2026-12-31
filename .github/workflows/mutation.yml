@@ -1,6 +1,6 @@
 name: Mutation
 
-# Every mutant of the library (G8), by hand before a major version, on main's head (owner, 2026-12-30). It gates no
+# Every mutant of the library (G8), by hand on main's head before the releases gates.md names (owner, 2026-12-30). It gates no
 # pull request: each shard uploads its HTML and JSON report, which the person who ran it reads; the release waits.
 on:
   workflow_dispatch:

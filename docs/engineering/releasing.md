@@ -17,9 +17,13 @@ changeset out of `CHANGELOG.md`).
 that are new or changed since the last release, and read the report:
 
 ```sh
+git fetch --tags
 files=$(git diff --name-only --diff-filter=d v<last version> -- 'src/lib/*.ts' 'src/lib/*.svelte' ':!*.test.ts' | paste -sd, -)
-pnpm exec stryker run --mutate "$files"
+[ -n "$files" ] && pnpm exec stryker run --mutate "$files"
 ```
+
+Without a list (no library file changed, or the tag is wrong) nothing runs: Stryker would test nothing and report no
+survivor.
 
 Before the next major version, run the whole library instead (`gh workflow run mutation.yml --ref main`, gates.md G8) and
 read every shard's report. When a production application uses the package or others have adopted it, every release needs
