@@ -82,4 +82,4 @@ not yet taken and not measured here.
 - **Advisories, reopened and kept (2026-12-22):** GHSA-39p5-r5x9-2v8x (command injection, executable hijacking) and
   GHSA-pgj9-93hp-rgjq (the NVDA relay open to the network with a public key), both high, affect the 0.40.0 in use until
   then and are fixed in 0.41.1. The exposure was the Windows job's own short-lived runner, with no input from outside
-  the repository. 0.41.1 was taken inside the three-day release age for them, named in `windows/pnpm-workspace.yaml`.
+  the repository. 0.41.1 was taken inside the three-day release age for them, named in `windows/pnpm-workspace.yaml` until it was old enough (2026-12-30).

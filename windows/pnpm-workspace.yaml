@@ -4,13 +4,10 @@
 pmOnFail: ignore
 allowBuilds: {}
 strictDepBuilds: true
-# Equal to the root's and to Dependabot's shortest npm cooldown (semver-patch-days: 3), kept equal by hand.
-minimumReleaseAge: 4320
+# Equal to the root's and to Dependabot's shortest npm cooldown (semver-patch-days: 5), kept equal by hand.
+minimumReleaseAge: 7200
 # Fails an install when a release has weaker proof of who published it than an earlier one had, as after a stolen token
 trustPolicy: no-downgrade
-# Taken inside the three days for its two security fixes; drop once 0.41.1 is three days old (2026-12-24).
-minimumReleaseAgeExclude:
-  - "@guidepup/guidepup@0.41.1" # GHSA-39p5-r5x9-2v8x, GHSA-pgj9-93hp-rgjq
 # @guidepup/setup's optional @guidepup/record brings ffmpeg-static (GPL-3.0-or-later, outside the dependency review's
 # allow list, with an install script that downloads ffmpeg). Only setup's macOS screen recording (--macos-record)
 # loads it, lazily and with a warning when it is missing; `guidepup install nvda` never does (READ, setup 0.29.3).

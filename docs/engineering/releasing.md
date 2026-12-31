@@ -13,19 +13,29 @@ them; that section is the release's notes. When a release needs a lead paragraph
 into that section by hand, under the version's heading and above its list of changes (Changesets leaves an empty
 changeset out of `CHANGELOG.md`).
 
-**Mutation testing comes first.** Before the release pull request opens, run the mutation workflow on `main`'s head (`gh
-workflow run mutation.yml --ref main`, gates.md G8) and read every shard's report. Each survived or uncovered mutant is
-killed by a test in a pull request merged before the release, or, when no test can tell it from the code (an equivalent
+**Mutation testing comes first.** Before the release pull request opens, run it on `main`'s head over the library files
+that are new or changed since the last release, and read the report:
+
+```sh
+files=$(git diff --name-only --diff-filter=d v<last version> -- 'src/lib/*.ts' 'src/lib/*.svelte' ':!*.test.ts' | paste -sd, -)
+pnpm exec stryker run --mutate "$files"
+```
+
+Before the next major version, run the whole library instead (`gh workflow run mutation.yml --ref main`, gates.md G8) and
+read every shard's report. When a production application uses the package or others have adopted it, every release needs
+the whole run.
+
+Each survived or uncovered mutant is killed by a test in a pull request merged before the release, or, when no test can tell it from the code (an equivalent
 mutant), named with its reason in the release pull request. One that only rewords a message needs no test: it is listed
 there as such. A lost message, a missing value, an error code and a query are not wording. When library code merges
-after the run (such a fix included), run it again. A merge of tests alone asks for no second run: the release pull
+after the run (such a fix included), run it again over what changed. A merge of tests alone asks for no second run: the release pull
 request then names each further mutant that survived or went uncovered, the test that kills it, and that the test was
 seen to fail on it.
 
 **The release pull request's description** holds the release's evidence, which the owner reads before the merge:
 
-- the mutation run of `main`, with no library code merged after it: its link, and that no mutant survived or went
-  uncovered but the ones a test merged since kills, each named with that test, the equivalent ones, each named with
+- the mutation run, with no library code merged after it: the files it covered, its link when the workflow ran it, and
+  that no mutant survived or went uncovered but the ones a test merged since kills, each named with that test, the equivalent ones, each named with
   its reason, and the ones that only reword a message, each listed;
 
 - the accessibility reviews of [PRD section

@@ -14,8 +14,9 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
 
 - **Owner** approves each PRD and decides the principles, the scope, open questions, licences, what is public,
   and releases.
-- **Implementer** (one session) plans each non-trivial change itself, writes the tests and the code, red first, runs
-  the checks and reports what was measured. It rules on routine questions with a reason and never decides an owner
+- **Implementer** (one session) plans each non-trivial change itself, writes the code, runs the checks and reports what
+  was measured. The failing tests of a behaviour change are written before the code by a separate test agent, from the
+  requirement alone, so the tests do not share the code's assumptions; a small fix's test the implementer writes. It rules on routine questions with a reason and never decides an owner
   item; it asks one question with a recommendation. A change with a new public interface, mechanism, workflow or
   security surface gets an adversarial read of its plan before it is built.
 - **Review agents** read every change against this method before it merges (section 10).
@@ -56,7 +57,7 @@ Cost is measured (section 12) only to plan; it is never a reason to skip a check
      rule or a script in the gate (section 10).
 
    A test that proved a must of the PRD names its id in its title; keep it when you change the test.
-5. **Show it red for the right reason.** The author runs each new test against the code before the change and sees
+5. **Show it red for the right reason.** Whoever wrote the test runs it against the code before the change and sees
    it fail on an assertion, not an import error; the commit message names the break that turned it red, and review
    checks it.
 6. **Work inward with TDD:** red, minimal green, refactor. Add a unit test only where the acceptance test cannot
@@ -79,7 +80,7 @@ reach it is padding. A line that still cannot be reached is the owner's exceptio
 recorded with its reason.
 
 Two checks keep the tests honest:
-- **"Can this test fail?"** For each new test the author names the one-line break that turns it red. A review
+- **"Can this test fail?"** For each new test its author names the one-line break that turns it red. A review
   rejects a test that:
   - asserts only that nothing crashed, or asserts a value it wrote itself;
   - mocks the thing under test;
@@ -88,8 +89,10 @@ Two checks keep the tests honest:
 
   A test with no assertion fails ESLint (`vitest/expect-expect`).
 - **Mutation testing, by hand.** StrykerJS mutates the library's `.ts`, `.svelte.ts` and `.svelte` files (`mutation`,
-  G8), started by hand before every release. The run gates no pull request, but the release waits for it: each survivor
-  in its reports is killed by a test in a pull request merged before the release, or named equivalent with its reason in
+  G8), started by hand: before a release over the library files that are new or changed since the last one, and over
+  the whole library before the next major version. When a production application uses the package or others have adopted
+  it, every release needs the whole run again. It gates no pull request, but the release waits for it: each survivor in
+  its reports is killed by a test in a pull request merged before the release, or named equivalent with its reason in
   the release pull request. A survivor that only rewords a message needs no test and is listed there; a lost message, a
   missing value, an error code or a query still needs one. Logic stays in .ts/.svelte.ts; every markup expression has a
   component test that kills its mutants. Real-browser tests and static checks are outside mutation scope; each is shown
@@ -243,6 +246,7 @@ up to 2026-11-29 are in the history of this file (`git log -p docs/engineering/m
 
 | Date | Change | Reason |
 |---|---|---|
+| 2026-12-30 | Before a release, mutation testing covers the new and changed library files; the whole library is run before the next major version, and before every release again once a production application uses the package or others have adopted it (section 4). A separate test agent writes the failing tests of a behaviour change; the implementer writes a small fix's test (sections 1 and 2) | The owner, 2026-12-30: effort follows real risk; and tests and code do not share a context |
 | 2026-12-23 | A mutant that only rewords a message needs no test; each is listed in the release pull request. A lost message, a missing value, an error code and a query still need one (section 4) | The owner, 2026-12-23: "Yes, use the reworded-message rule with those limits and update the documents" |
 | 2026-12-22 | A library file has at most 500 lines and a function at most 100; the five places over a limit are listed in `eslint.config.mjs` at their length of that day, each with its issue, until they are split (section 5) | The owner, 2026-12-22: "agreed, 500 line file limit, consider whether 100 line function limit would work" |
 | 2026-12-21 | Mutation testing runs before every release, on `main`'s head before the release pull request; its survivors are fixed before the release, the run repeats if library code merges after it, and the release pull request names it (section 4) | The owner, 2026-12-21: "If we detect surviving tests that need to be fixed ... I think this should all be done before the release - so our process needs updating" |

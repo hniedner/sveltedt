@@ -5,7 +5,7 @@ rules:
       policies:
         "*": hash-pin
   # Every Dependabot entry's default-days is at least 7, written out so a change of zizmor's default cannot loosen it.
-  # zizmor 1.32.0 reads default-days alone: the npm entries' patch updates wait 3 days (semver-patch-days, equal to
+  # zizmor 1.32.0 reads default-days alone: the npm entries' patch updates wait 5 days (semver-patch-days, equal to
   # pnpm's minimumReleaseAge; dependabot.yml), which this audit does not see
   dependabot-cooldown:
     config:

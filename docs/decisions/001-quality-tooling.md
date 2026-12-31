@@ -134,7 +134,7 @@ says so and names what holds the rule now.
   two-document lockfile is invisible to GitHub's dependency graph (companion G11). The version is held by
   `packageManager` alone, an exact pnpm 12 (the build rules above are pnpm 12's); review reads a change to it.
 - **No allowed build scripts; `strictDepBuilds: true`** (PRD-S5).
-- **`minimumReleaseAge: 4320`** (3 days).
+- **`minimumReleaseAge: 7200`** (5 days; the owner's rule for every third-party package; 3 days until 2026-12-30).
   - pnpm re-applies the age to every lockfile entry on each install (pnpm.io, settings, `trustLockfile`). It
     therefore equals Dependabot's shortest npm cooldown, so Dependabot never proposes a version pnpm refuses.
   - A security fix younger than that is listed under `minimumReleaseAgeExclude` with its GHSA id on the same line,
@@ -440,7 +440,7 @@ shows it. The earlier override (minimatch 11.0.8 under typescript-estree) came o
   moves one by hand, in a `build:` commit that changes the version and its sha256 lines together, when a release
   is at least 7 days old (the actions' cooldown) or at once for a security fix. A zizmor bump re-runs it over the real
   files first: 1.33.1 (MEASURED 2026-12-06) also holds `semver-*-days` to `dependabot-cooldown`'s `days`, so the npm
-  entries' `semver-patch-days: 3` (equal to pnpm's `minimumReleaseAge`) fail at `days: 7`, which 1.32.0 reads from
+  entries' `semver-patch-days: 5` (equal to pnpm's `minimumReleaseAge`) fail at `days: 7`, which 1.32.0 reads from
   `default-days` alone; that bump sets `days` to the shortest delay the file keeps, or the file changes.
 
 ## Commit messages
@@ -489,6 +489,6 @@ The owner's public repository github.com/hniedner/ontoprism (Apache-2.0) was rea
 - The jest-dom matchers: the tests assert with Vitest's own `expect`.
 - ESLint ignores read from `.gitignore`: `eslint.config.mjs` lists its own ignores.
 - The `globals` package: a hand list is enough.
-- Cooldowns of 14 and 7 days: the companion's G11 values and the 3-day release age decided in the review of this change stand.
+- Cooldowns of 14 and 7 days: the companion's G11 values and the release age of the pnpm settings above stand.
 - Playwright retries in CI: a flaky test is a defect to find, not to retry.
 - Chromium only in CI: the method requires Chromium, Firefox and WebKit.
