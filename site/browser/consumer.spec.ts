@@ -635,6 +635,143 @@ test.describe("PRD-D4: the production later page, the local-rows guide's rows th
   });
 });
 
+test.describe("the production pieces page, the local-rows guide's list that comes in pieces", () => {
+  const rows = (page: Page) =>
+    page
+      .getByRole("table", { name: "Orders" })
+      .locator("tbody")
+      .getByRole("row");
+  const pager = (page: Page) =>
+    page.getByRole("navigation", { name: "Orders pages" });
+  const news = (page: Page) => page.locator('body p[role="status"]');
+  const press = (page: Page, name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  // The four pieces, each held until the test lets it go; and what the page speaks, from its two places
+  async function open(page: Page) {
+    const held: Route[] = [];
+    await page.route("**/pieces/orders?*", (route) => {
+      held.push(route);
+    });
+    await page.goto(`${PROD}/pieces`);
+    await hydrated(page);
+    const spoken = await page.evaluateHandle(() => {
+      const texts: string[] = [];
+      for (const place of document.querySelectorAll(
+        'p[role="status"], [aria-live="polite"]:not(#svelte-announcer)',
+      ))
+        new MutationObserver(() => {
+          const text = place.textContent.trim();
+          if (text !== "") texts.push(text);
+        }).observe(place, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+      return texts;
+    });
+    const piece = async (n: number) => {
+      await expect.poll(() => held.length).toBe(n + 1);
+      return held[n];
+    };
+    return {
+      held,
+      piece,
+      next: async (n: number) => (await piece(n)).continue(),
+      spoken: () => spoken.evaluate((texts) => texts),
+    };
+  }
+
+  test("the first rows show at once, later ones join at the end and move nothing, and the end is spoken once", async ({
+    page,
+  }) => {
+    const { next, spoken } = await open(page);
+    await expect(page.getByText("Loading data…")).toBeVisible();
+    await expect(pager(page)).toHaveCount(0);
+    await next(0);
+    const first = ["Order 07", "Order 03", "Order 15", "Order 01", "Order 20"];
+    await expect(rows(page)).toHaveText(first);
+    await expect(page.getByText("5 of 20 orders loaded")).toBeVisible();
+    await expect(page.getByRole("table")).not.toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    // The table's count of the first rows comes after its own pause
+    await expect.poll(spoken).toEqual(["Showing 1 to 5 of 5 rows"]);
+    await next(1);
+    await next(2);
+    await expect(page.getByText("15 of 20 orders loaded")).toBeVisible();
+    await expect(rows(page)).toHaveText(first);
+    await expect(pager(page)).toContainText("Showing 1 to 5 of 15 rows");
+    await next(3);
+    await expect(news(page)).toHaveText("All 20 orders are loaded.");
+    await expect(rows(page)).toHaveText(first);
+    await expect(pager(page)).toContainText("Showing 1 to 5 of 20 rows");
+    await settled(page);
+    await expect
+      .poll(spoken)
+      .toEqual(["Showing 1 to 5 of 5 rows", "All 20 orders are loaded."]);
+  });
+
+  test("under a sort later rows wait until they are asked for or all are there; a search says what it searched", async ({
+    page,
+  }) => {
+    const { next } = await open(page);
+    await next(0);
+    await press(page, "Order");
+    const sorted = ["Order 01", "Order 03", "Order 07", "Order 15", "Order 20"];
+    await expect(rows(page)).toHaveText(sorted);
+    await next(1);
+    await next(2);
+    await expect(
+      page.getByRole("button", { name: "Show 10 more" }),
+    ).toBeVisible();
+    await expect(rows(page)).toHaveText(sorted);
+    await page.getByRole("searchbox").fill("02");
+    await expect(
+      page.getByText("No match in the 5 of 20 orders loaded so far."),
+    ).toBeVisible();
+    await press(page, "Show 10 more");
+    await expect(rows(page)).toHaveText(["Order 02"]);
+    await page.getByRole("searchbox").fill("");
+    await next(3);
+    await expect(news(page)).toHaveText("All 20 orders are loaded.");
+    await expect(rows(page)).toHaveText(
+      [1, 2, 3, 4, 5].map((n) => `Order 0${n}`),
+    );
+  });
+
+  test("a piece that fails leaves the rows and says so once; the rest is loaded from there, and focus is kept", async ({
+    page,
+  }) => {
+    const { next, piece, held, spoken } = await open(page);
+    await next(0);
+    await expect.poll(spoken).toEqual(["Showing 1 to 5 of 5 rows"]);
+    await (await piece(1)).fulfill({ status: 500 });
+    await expect(news(page)).toHaveText(
+      "Loading stopped, 5 of 20 orders loaded.",
+    );
+    await expect(rows(page)).toHaveCount(5);
+    await page.getByRole("button", { name: "Load the rest" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.locator("p", { hasText: "orders loaded" }).first(),
+    ).toBeFocused();
+    const rest = await piece(2);
+    expect(new URL(rest.request().url()).search).toBe("?from=5");
+    for (const n of [2, 3, 4]) await next(n);
+    await expect(news(page)).toHaveText("All 20 orders are loaded.");
+    await expect(pager(page)).toContainText("Showing 1 to 5 of 20 rows");
+    expect(held).toHaveLength(5);
+    await expect
+      .poll(spoken)
+      .toEqual([
+        "Showing 1 to 5 of 5 rows",
+        "Loading stopped, 5 of 20 orders loaded.",
+        "All 20 orders are loaded.",
+      ]);
+  });
+});
+
 // @spec("CON-51")
 test("CON-51: the production first-page page shows the server load's first page, hydrates the same row elements without a request, and sends draw=2 on Page 2", async ({
   page,
@@ -2557,6 +2694,7 @@ const APPS = [
       "/first-page",
       "/local",
       "/later",
+      "/pieces",
       "/slow",
       "/status",
       "/status?busy",
