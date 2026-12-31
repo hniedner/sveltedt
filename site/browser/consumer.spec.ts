@@ -756,6 +756,22 @@ test.describe("the production pieces page, the local-rows guide's list that come
     await expect(page.locator('p[tabindex="-1"]')).toBeFocused();
   });
 
+  test("focus on a button that stays is left there when a piece fails", async ({
+    page,
+  }) => {
+    const { next, piece } = await open(page);
+    await next(0);
+    await press(page, "Order");
+    await next(1);
+    const more = page.getByRole("button", { name: "Show 5 more" });
+    await more.focus();
+    await (await piece(2)).fulfill({ status: 500 });
+    await expect(
+      page.getByRole("button", { name: "Load the rest" }),
+    ).toBeVisible();
+    await expect(more).toBeFocused();
+  });
+
   test("a first piece that fails is said by the table alone, and Try again starts the list", async ({
     page,
   }) => {

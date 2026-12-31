@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick } from "svelte";
   import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type { DataTableColumn } from "@coding_doc/sveltedt";
   import { createLocalSource } from "@coding_doc/sveltedt/local";
@@ -51,12 +51,13 @@
   );
   // A button of the line can go while it has focus, by a press or as the last piece comes: focus then moves to the line
   let line: HTMLElement;
-  const buttons = $derived([pieces.waiting > 0, pieces.state].join());
   $effect.pre(() => {
-    void buttons;
-    untrack(() => {
-      if (line?.contains(document.activeElement)) line.focus();
-    });
+    void [pieces.waiting, pieces.state];
+    const focused = document.activeElement;
+    if (line?.contains(focused))
+      void tick().then(() => {
+        if (!focused?.isConnected) line?.focus();
+      });
   });
 </script>
 
