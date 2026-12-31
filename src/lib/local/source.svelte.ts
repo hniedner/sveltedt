@@ -359,7 +359,7 @@ class LocalPages<Row> {
   }
 
   apply(intent: QueryIntent): void {
-    const isNew = untrack(() => this.#catchUp());
+    untrack(() => this.#catchUp());
     this.#settle(
       () =>
         nextQuery(
@@ -367,8 +367,7 @@ class LocalPages<Row> {
           intent,
         ),
       // A page asked for of the list before can lie past the end of the new one
-      (rows) =>
-        isNew && (this.#loaded || this.#hasRows(rows)) ? atLast : asAsked,
+      (rows) => (this.#loaded || this.#hasRows(rows) ? atLast : asAsked),
     );
   }
 
@@ -412,12 +411,9 @@ class LocalPages<Row> {
   }
 
   // Takes a new list given in the same step before a change is answered: over the list before, an offset could lie past
-  // the end, or a sort be refused for a row that has gone. One the held query has no page of waits: see `#settle`. Says
-  // whether there is a new list
-  #catchUp(): boolean {
-    const next = this.#next;
-    if (next?.page) this.#adopt();
-    return !!next;
+  // the end, or a sort be refused for a row that has gone. One the held query has no page of waits: see `#settle`
+  #catchUp(): void {
+    if (this.#next?.page) this.#adopt();
   }
 
   // Whether a read brings a new list, or a failure to read one; the same list again is no new one

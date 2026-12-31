@@ -9,6 +9,7 @@ import {
   separator,
   set,
 } from "./columns-page.ts";
+import { settled } from "./reads.ts";
 
 // How far the control reaches out of the box of `around`, in whole px on each side; 0 where it lies inside
 const outside = async (control: Locator, around: Locator) => {
@@ -153,13 +154,15 @@ const clearStatus = async (page: Page, hide: () => Promise<void>) => {
   await set(page, {
     filters: { status: { kind: "categorical", selected: ["active"] } },
   });
+  // The new filter's rows bring the region back to its top, a frame later
+  await settled(page);
+  await hide();
   const region = page.getByRole("region").first();
   await expect
-    .poll(async () => {
-      // Again until it holds: the new filter's rows bring the region back to its top, a frame later
-      await hide();
-      return outside(statusButton(page), region);
-    }, "could not check: the button is in view from the start")
+    .poll(
+      () => outside(statusButton(page), region),
+      "could not check: the button is in view from the start",
+    )
     .toBeGreaterThan(0);
   await page.getByRole("button", { name: /^Clear filter Status/ }).focus();
   await page.keyboard.press("Enter");

@@ -1260,6 +1260,16 @@ describe("a change in the same step as a new list is answered from that list", (
     expect(ids()).toEqual(range(10, 11));
   });
 
+  it("so does one asked for after another change of the same step", async () => {
+    const { probe } = start(range(0, 24));
+    probe.setRows(N(range(0, 11)));
+    probe.source().table.onsort(byN);
+    probe.source().pager?.onpage(20);
+    await tick();
+    expect(probe.source().query.offset).toBe(10);
+    expect(ids()).toHaveLength(2);
+  });
+
   it("a page asked for with a list that cannot be read says so once", async () => {
     const failure = new Error("no list");
     let fails = false;
