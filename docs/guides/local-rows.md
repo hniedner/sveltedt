@@ -206,14 +206,15 @@ out, which would mark the usable table as busy. Three things are the page's to d
 ("1,200 of 3,234 loaded"), and at the end, or where a piece fails, once more for a screen reader. It gives the table a
 text for a search without a match, as only the rows that are there were searched. And it decides when later rows join:
 without a sort they come at the end and move nothing; under a sort they can belong above the row somebody reads, so
-here they wait until the user asks for them or all are there. This page of the consumer project,
+here they wait until the user asks for them or all are there. At the end the rows of a sorted table so move once, and
+the page says that all are loaded. This page of the consumer project,
 `src/routes/pieces/+page.svelte`, does all three:
 
 <!-- quick start: consumer/src/routes/pieces/+page.svelte -->
 
 ```svelte
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type { DataTableColumn } from "@coding_doc/sveltedt";
   import { createLocalSource } from "@coding_doc/sveltedt/local";
@@ -255,32 +256,35 @@ here they wait until the user asks for them or all are there. This page of the c
   const loaded = $derived(
     `${pieces.shown.length} of ${pieces.total} orders loaded`,
   );
-  // Read out once, at the end or at a failure, and not for each piece
+  // Read out once, at the end or at a failure, and not for each piece. A failure of the first piece the table says itself
   const news = $derived(
     pieces.state === "done"
-      ? `All ${pieces.total} orders are loaded.`
-      : pieces.state === "failed"
+      ? `All ${pieces.shown.length} orders are loaded.`
+      : pieces.state === "failed" && pieces.shown.length > 0
         ? `Loading stopped, ${loaded}.`
         : "",
   );
-  // A pressed button goes, so focus moves to the line it stood in
+  // A button of the line can go while it has focus, by a press or as the last piece comes: focus then moves to the line
   let line: HTMLElement;
-  const press = (act: () => void) => () => {
-    line.focus();
-    act();
-  };
+  const buttons = $derived([pieces.waiting > 0, pieces.state].join());
+  $effect.pre(() => {
+    void buttons;
+    untrack(() => {
+      if (line?.contains(document.activeElement)) line.focus();
+    });
+  });
 </script>
 
 <p bind:this={line} tabindex="-1">
   {#if pieces.shown.length > 0 && pieces.state !== "done"}
     {loaded}
     {#if pieces.waiting > 0}
-      <button type="button" onclick={press(() => pieces.show())}>
+      <button type="button" onclick={() => pieces.show()}>
         Show {pieces.waiting} more
       </button>
     {/if}
     {#if pieces.state === "failed"}
-      <button type="button" onclick={press(() => void pieces.read())}>
+      <button type="button" onclick={() => void pieces.read()}>
         Load the rest
       </button>
     {/if}
@@ -316,8 +320,11 @@ list begins anew (`restart`):
 
 ```ts
 // A list of rows that comes in pieces until it is complete, for a table that sorts and searches it in the browser. The
-// first rows show as soon as they are there. While the user has sorted the table, later pieces wait until the user asks
-// for them or all are there, so no row moves under the reader; without a sort they join at the end, where they move none.
+// first rows show as soon as they are there. Without a sort, later ones join at the end and move none. While the user has
+// sorted the table they can belong above the row being read, so they wait until the user asks for them, or until all are
+// there: the rows then move once, instead of with every piece.
+import { untrack } from "svelte";
+
 export interface Piece<Row> {
   rows: Row[];
   // How many rows there are in all
@@ -353,7 +360,12 @@ export class Pieces<Row> {
   }
 
   // Reads on from the rows that are there: at the start, and after a failure. A piece still on its way is dropped
-  async read(): Promise<void> {
+  read(): Promise<void> {
+    // Untracked, so an effect that calls this does not run again with each piece
+    return untrack(() => this.#read());
+  }
+
+  async #read(): Promise<void> {
     this.stop();
     const { signal } = (this.#running = new AbortController());
     this.state = "reading";
@@ -361,7 +373,9 @@ export class Pieces<Row> {
       do {
         const piece = await this.#next(this.#came.length, signal);
         if (signal.aborted) return;
-        // A piece without rows before the end would be asked for again without end
+        // Without rows before the end, or without the number of all, there would be no end to the asking
+        if (!Number.isInteger(piece.total))
+          throw new Error("A piece came without the number of all rows.");
         if (piece.rows.length === 0 && this.#came.length < piece.total)
           throw new Error("A piece came without rows.");
         this.#came = [...this.#came, ...piece.rows];
@@ -379,7 +393,7 @@ export class Pieces<Row> {
   // Starts from nothing, for another list or a new one
   restart(): void {
     this.#came = [];
-    this.show();
+    this.shown = [];
     void this.read();
   }
 
@@ -390,8 +404,8 @@ export class Pieces<Row> {
 }
 ```
 
-Each request must give its rows in the same order, or a row can come twice and another not at all; two rows with one
-id show the table's alert. A selection keeps its rows by their ids, whichever are there. If the list is so long that
+Each request must give its rows in the same order, or a row can come twice and another not at all; two rows with one id on
+one page show the table's alert. A selection keeps its rows by their ids, whichever are there. If the list is so long that
 nobody waits for its end, let [a server](connect-a-server.md) sort and search it.
 
 **How many rows.** 10,000 rows is the size the local source is budgeted for. With 10,000 rows of 16 columns in pages of

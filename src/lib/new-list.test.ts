@@ -143,7 +143,8 @@ it("keeps the ticked row, its element and its place as rows join at the end", as
   const boxes = () => screen.getAllByRole<HTMLInputElement>("checkbox");
   const [, first, ticked] = boxes();
   await rerender({ rows: make(4) });
-  expect(boxes().slice(1, 3)).toEqual([first, ticked]);
+  expect(boxes()[1]).toBe(first);
+  expect(boxes()[2]).toBe(ticked);
   expect(boxes().map(({ checked }) => checked)).toEqual([
     false,
     false,

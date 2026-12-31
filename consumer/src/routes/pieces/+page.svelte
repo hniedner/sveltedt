@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type { DataTableColumn } from "@coding_doc/sveltedt";
   import { createLocalSource } from "@coding_doc/sveltedt/local";
@@ -41,32 +41,35 @@
   const loaded = $derived(
     `${pieces.shown.length} of ${pieces.total} orders loaded`,
   );
-  // Read out once, at the end or at a failure, and not for each piece
+  // Read out once, at the end or at a failure, and not for each piece. A failure of the first piece the table says itself
   const news = $derived(
     pieces.state === "done"
-      ? `All ${pieces.total} orders are loaded.`
-      : pieces.state === "failed"
+      ? `All ${pieces.shown.length} orders are loaded.`
+      : pieces.state === "failed" && pieces.shown.length > 0
         ? `Loading stopped, ${loaded}.`
         : "",
   );
-  // A pressed button goes, so focus moves to the line it stood in
+  // A button of the line can go while it has focus, by a press or as the last piece comes: focus then moves to the line
   let line: HTMLElement;
-  const press = (act: () => void) => () => {
-    line.focus();
-    act();
-  };
+  const buttons = $derived([pieces.waiting > 0, pieces.state].join());
+  $effect.pre(() => {
+    void buttons;
+    untrack(() => {
+      if (line?.contains(document.activeElement)) line.focus();
+    });
+  });
 </script>
 
 <p bind:this={line} tabindex="-1">
   {#if pieces.shown.length > 0 && pieces.state !== "done"}
     {loaded}
     {#if pieces.waiting > 0}
-      <button type="button" onclick={press(() => pieces.show())}>
+      <button type="button" onclick={() => pieces.show()}>
         Show {pieces.waiting} more
       </button>
     {/if}
     {#if pieces.state === "failed"}
-      <button type="button" onclick={press(() => void pieces.read())}>
+      <button type="button" onclick={() => void pieces.read()}>
         Load the rest
       </button>
     {/if}

@@ -1,3 +1,4 @@
+import { flushSync } from "svelte";
 import { afterEach, expect, it, vi } from "vitest";
 import { Pieces, type Piece } from "../consumer/src/lib/pieces.svelte.ts";
 
@@ -65,4 +66,28 @@ it("is done with an empty list", async () => {
   const { pieces, asked } = start();
   await asked[0]?.answer({ rows: [], total: 0 });
   expect([pieces.state, asked.length]).toEqual(["done", 1]);
+});
+
+it("fails at a piece that does not say how many rows there are, and does not ask without end", async () => {
+  const logged = vi.spyOn(console, "error").mockReturnValue();
+  const { pieces, asked } = start();
+  await asked[0]?.answer({ rows: ["a"] } as unknown as Piece<string>);
+  await vi.waitFor(() => expect(pieces.state).toBe("failed"));
+  expect(asked).toHaveLength(1);
+  expect(logged).toHaveBeenCalledTimes(1);
+});
+
+it("may be begun anew by an effect, which then follows its own state alone", async () => {
+  const { pieces, asked } = start();
+  const stop = $effect.root(() => {
+    $effect(() => pieces.restart());
+  });
+  flushSync();
+  await asked[1]?.answer({ rows: ["a"], total: 3 });
+  flushSync();
+  await asked[2]?.answer({ rows: ["b"], total: 3 });
+  flushSync();
+  expect(asked.map(({ from }) => from)).toEqual([0, 0, 1, 2]);
+  expect(pieces.shown).toEqual(["a", "b"]);
+  stop();
 });

@@ -49,7 +49,7 @@ const TESTED: Readonly<Record<string, readonly [test: string, by: string]>> = {
     "consumer/src/lib/passages.ts",
   ],
   "consumer/src/lib/pieces.svelte.ts": [
-    "site/pieces.test.ts",
+    "site/pieces.svelte.test.ts",
     "consumer/src/lib/pieces.svelte.ts",
   ],
   "consumer/src/lib/plain-rows.ts": [

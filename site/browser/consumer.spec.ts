@@ -740,6 +740,36 @@ test.describe("the production pieces page, the local-rows guide's list that come
     );
   });
 
+  test("focus on a button that goes with the last piece, without a press, stays in its line", async ({
+    page,
+  }) => {
+    const { next } = await open(page);
+    await next(0);
+    await press(page, "Order");
+    await next(1);
+    await next(2);
+    const more = page.getByRole("button", { name: "Show 10 more" });
+    await more.focus();
+    await expect(more).toBeFocused();
+    await next(3);
+    await expect(more).toHaveCount(0);
+    await expect(page.locator('p[tabindex="-1"]')).toBeFocused();
+  });
+
+  test("a first piece that fails is said by the table alone, and Try again starts the list", async ({
+    page,
+  }) => {
+    const { next, piece } = await open(page);
+    await (await piece(0)).fulfill({ status: 500 });
+    await expect(page.getByRole("alert")).toHaveText(
+      "The data could not be loaded.",
+    );
+    await expect(news(page)).toHaveText("");
+    await press(page, "Try again");
+    await next(1);
+    await expect(rows(page)).toHaveCount(5);
+  });
+
   test("a piece that fails leaves the rows and says so once; the rest is loaded from there, and focus is kept", async ({
     page,
   }) => {
@@ -753,9 +783,7 @@ test.describe("the production pieces page, the local-rows guide's list that come
     await expect(rows(page)).toHaveCount(5);
     await page.getByRole("button", { name: "Load the rest" }).focus();
     await page.keyboard.press("Enter");
-    await expect(
-      page.locator("p", { hasText: "orders loaded" }).first(),
-    ).toBeFocused();
+    await expect(page.locator('p[tabindex="-1"]')).toBeFocused();
     const rest = await piece(2);
     expect(new URL(rest.request().url()).search).toBe("?from=5");
     for (const n of [2, 3, 4]) await next(n);
