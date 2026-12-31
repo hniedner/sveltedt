@@ -159,6 +159,8 @@ describe("a page past the last one", () => {
     expect(screen.getByText(NO_ROWS).textContent).toBe("No rows on this page.");
     expect(probe.connection.table.busy).toBe(false);
     expect(probe.connection.pager).toMatchObject({ offset: 30, total: 12 });
+    // The total counts no row there, so this is no empty page within it
+    expect(probe.connection.pager?.emptyPage).toBeUndefined();
   });
 
   it.each([
@@ -194,4 +196,84 @@ it("keeps a search that the application starts as Cancel aborts a request, and c
   probe.connection.table.oncancel();
   expect(probe.send.mock.calls[2]?.[0]?.signal.aborted).toBe(true);
   expect(probe.connection.query.search).toBe("");
+});
+
+// An application whose `abort` listener starts a load of its own
+describe("a search that the application starts as a new page takes the place of the running request", () => {
+  const superseded = async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    const { table, pager } = probe.connection;
+    pager?.onpage(10);
+    probe.send.mock.calls[1]?.[0]?.signal.addEventListener("abort", () =>
+      table.onsearch("other"),
+    );
+    pager?.onpage(20);
+    return probe;
+  };
+
+  it("is sent once, and the page is not asked for any more", async () => {
+    const probe = await superseded();
+    expect(
+      probe.send.mock.calls.map(([{ query }]) => [query.search, query.offset]),
+    ).toEqual([
+      ["", 0],
+      ["", 10],
+      ["other", 0],
+    ]);
+  });
+
+  it("never shows its rows under a later search", async () => {
+    const probe = await superseded();
+    const { table } = probe.connection;
+    table.onsearch("final");
+    const calls = probe.send.mock.calls.map(([{ request }]) => request);
+    const other = [{ id: "x", name: "Other" }];
+    for (const [n, request] of calls.entries())
+      if (request.get("search[value]") === "other")
+        await probe.answer(
+          n,
+          A1({ draw: Number(request.get("draw")), data: other }),
+        );
+    expect(table.search).toBe("final");
+    expect(table.rows).toBe(D);
+    expect(table.busy).toBe(true);
+  });
+});
+
+it("reports the refusal of a changed query before the application hears the abort of the request it replaces", async () => {
+  const columns = M.map((column) => ({ ...column }));
+  const seen: unknown[] = [];
+  const probe = mount({ columns }, ({ table, query }) =>
+    seen.push([table.status, query.sort.length]),
+  );
+  await probe.answer(0, A1());
+  probe.connection.pager?.onpage(50);
+  probe.send.mock.calls[1]?.[0]?.signal.addEventListener("abort", () =>
+    probe.connection.table.onsort([]),
+  );
+  delete (columns[0] as { id?: string }).id;
+  probe.connection.pager?.onpage(10);
+  expect(seen).toEqual([["failed", 1]]);
+  // The listener's repair is on its way
+  expect(probe.connection.table.status).toBe("loading");
+  expect(probe.connection.query.sort).toEqual([]);
+});
+
+it("does not show an answer whose reading made the application ask for another page", async () => {
+  const probe = mount();
+  await probe.answer(0, A1());
+  probe.connection.pager?.onpage(50);
+  await probe.answer(1, {
+    ...A1({ draw: 2 }),
+    get data() {
+      if (probe.connection.query.offset === 50)
+        probe.connection.pager?.onpage(10);
+      return D.slice(0, 7);
+    },
+  });
+  expect(probe.connection.table.rows).toBe(D);
+  expect(probe.connection.table.busy).toBe(true);
+  probe.connection.table.oncancel();
+  expect(probe.connection.query.offset).toBe(0);
 });

@@ -20,7 +20,7 @@
   // `onfilters` record at once, as an application does (FILT-24, FILT-50); without it a test answers through
   // window.__table.set, as FILT-61's waiting presses need. `?many` gives Kind 40 options (FILT-69). `hidden`, set the same
   // way, is the column state's hidden columns (FILT-50), and `order`, set too, its order of the column ids. `?stickyHeader` gives `stickyHeader` and
-  // `stickyTop` 48 (STK-08).
+  // `stickyTop` 48 (STK-08). `?sticky` makes Name a sticky column.
   interface Item {
     id: string;
     name: string;
@@ -128,6 +128,7 @@
       id: "name",
       label: "Name",
       value: ({ row }: { row: Item }) => row.name,
+      sticky: query.has("sticky"),
       filter: { kind: "text" },
     },
     {

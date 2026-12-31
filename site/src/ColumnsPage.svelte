@@ -44,6 +44,11 @@
 
   // Raw: the table and structuredClone get plain objects, not state proxies
   let columnState = $state.raw<DataTableColumnState | null>({ hidden: [] });
+  // `?inplace`: an application's own deep state, of which it changes one width and never the object
+  const inPlace: { hidden: string[]; widths: Record<string, number> } = $state({
+    hidden: [],
+    widths: { name: 200, code: 120, date: 120 },
+  });
   let filters = $state.raw<Record<string, DataTableFilterState>>({});
   let sort = $state.raw<DataTableSortEntry[]>([]);
   let status = $state.raw<"loading" | "ready">("ready");
@@ -185,7 +190,7 @@
     regionLabel="Items table"
     {sort}
     {filters}
-    {columnState}
+    columnState={query.has("inplace") ? inPlace : columnState}
     {status}
     {cellBorders}
     {density}
@@ -206,8 +211,9 @@
     oncolumnstate={query.has("nostate")
       ? undefined
       : (next: DataTableColumnState) => {
-          calls.oncolumnstate.push(structuredClone(next));
-          if (!query.has("still")) columnState = next;
+          calls.oncolumnstate.push($state.snapshot(next));
+          if (query.has("inplace")) Object.assign(inPlace.widths, next.widths);
+          else if (!query.has("still")) columnState = next;
         }}
   />
 {/snippet}

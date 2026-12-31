@@ -4,7 +4,7 @@
   import type { DragSide } from "../drag.js";
   import { findable, narrowed } from "../filters.js";
   import { clearance, innerBox } from "../sticky.js";
-  import { steppedWidth, type Resize } from "../widths.js";
+  import { scaleDown, steppedWidth, type Resize } from "../widths.js";
   import type {
     DataTableColumn,
     DataTableColumnState,
@@ -238,11 +238,9 @@
   function refocus(target: HTMLElement, lost: boolean): void {
     if (lost) target.focus({ preventScroll: true });
     if (keyed && target.matches(":focus"))
-      pop.dialog.scrollTop += clearance(
-        target.getBoundingClientRect(),
-        innerBox(pop.dialog),
-        false,
-      ).y;
+      pop.dialog.scrollTop +=
+        clearance(target.getBoundingClientRect(), innerBox(pop.dialog), false)
+          .y / scaleDown(pop.dialog);
   }
   // The list moves an entry by taking it out of the document, which drops focus from its button: after the new order
   // is drawn, focus goes back to the pressed button, the moved column's (COL-11), unless it has gone elsewhere since.

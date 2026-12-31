@@ -1298,3 +1298,20 @@ describe("CONN-59", () => {
     );
   });
 });
+
+it("sends a query that `onerror` writes for a write refused in the script once", () => {
+  const probe = mount(
+    {},
+    (connection) => (connection.query = { ...Q0, search: "right" }),
+    {
+      inScript: (connection) => {
+        connection.query = { ...Q0, limit: 0 };
+      },
+    },
+  );
+  expect(probe.onerror).toHaveBeenCalledTimes(1);
+  expect(
+    probe.send.mock.calls.map(([{ request }]) => request.get("search[value]")),
+  ).toEqual(["right"]);
+  expect(probe.send.mock.calls[0]?.[0].signal.aborted).toBe(false);
+});

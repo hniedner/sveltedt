@@ -394,7 +394,8 @@ The data table. Its props are {@link DataTableProps}.
   // A key on a separator moves its column's edge, and the separator with it. Not during a pointer's drag, which shows a
   // width that `columnState` does not hold yet: the region would move under the pointer
   $effect(() => {
-    if (props.columnState)
+    // Each width is read, as the application may change one in place
+    if (Object.values(props.columnState?.widths ?? {}).length)
       stickyCells.show(table?.querySelector(".sdt-separator:focus-visible"));
   });
   let searchField: { clear: () => void } | undefined = $state();

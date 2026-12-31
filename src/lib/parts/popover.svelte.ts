@@ -1,3 +1,4 @@
+import { flushSync } from "svelte";
 import { on } from "svelte/events";
 
 // An Enter that ends an input method's composition is the method's (FILT-66)
@@ -34,7 +35,14 @@ export class Popover {
   }
 
   beforeToggle = (event: ToggleEvent): void => {
-    this.open = event.newState === "open";
+    const open = event.newState === "open";
+    // Closed without an event (`gone`): what the dialog held goes first, so the new opening starts anew
+    if (open && this.open) {
+      this.open = false;
+      this.#onToggle();
+      flushSync();
+    }
+    this.open = open;
     this.#onToggle();
   };
 

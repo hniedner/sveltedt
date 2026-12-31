@@ -277,15 +277,15 @@ export function innerBox(element: HTMLElement): Edges {
   };
 }
 
-// The region's inner box. The block axis is unbounded where the region does not scroll it, and for a row of the header,
-// whose own controls stay with it
+// The region's inner box. The block axis is unbounded for a row of the header that sticks to the region, whose own
+// controls stay with it, and for the other rows of a region without one: there the browser's own focus scroll did it
 function sides(
   { region, boxed, table }: FocusParts,
   row: HTMLTableRowElement,
 ): Edges {
   const box = innerBox(region);
   // Stryker disable next-line ConditionalExpression,LogicalOperator,EqualityOperator: the focus rows of sticky-region.spec.ts
-  if (!boxed || row.parentElement === table.tHead) {
+  if (boxed === (row.parentElement === table.tHead)) {
     box.top = -Infinity;
     box.bottom = Infinity;
   }
@@ -307,8 +307,8 @@ function headerEnd(
     : -Infinity;
 }
 
-// The last sticky cell of the control's row, for a control outside the sticky cells; none for a row without one (a
-// detail row, the message row) or a control in no row of the table
+// The last cell of the control's row that sticks, so has an offset, for a control outside these cells; none for a row
+// without one (a detail row, the message row, sticky columns too wide to stick) or a control in no row of the table
 // Stryker disable BlockStatement: the smooth walk (as headerEnd's)
 function covering(
   target: Element,
@@ -317,7 +317,9 @@ function covering(
   // Stryker restore BlockStatement
   const sticky = row
     ? // Stryker disable next-line MethodExpression,ArrayDeclaration,ArrowFunction: the smooth walk
-      [...row.cells].filter((cell) => cell.matches(".sdt-sticky"))
+      [...row.cells].filter((cell) =>
+        cell.matches(`.sdt-sticky[style*="${PROPERTY}"]`),
+      )
     : // Stryker disable next-line ArrayDeclaration: the walk
       [];
   // Stryker disable next-line MethodExpression,ArrowFunction: the window scrolled 600 px down
