@@ -68,9 +68,11 @@ message is listed instead (method.md section 4).
   in Stryker's sandbox copy. A mutant's tests may run 1.5 times their unmutated time plus 30 s (`timeoutMS`), so a
   test slowed by the run's load rarely runs past it: a timeout counts as detected, and one caused by load would hide a
   survivor. A real infinite loop still ends as a timeout.
-- By hand, before every release (owner, 2026-12-21): `gh workflow run mutation.yml --ref main` on `main`'s head
-  before the release pull request opens, and again if library code merges after that run. It gates no pull request,
-  but a release waits for it ([how a release is made](releasing.md)). Each shard uploads its HTML and JSON
+- By hand (owner, 2026-12-30): before a release over the new and changed library files, with Stryker's `--mutate`; before
+  the next major version over the whole library, `gh workflow run mutation.yml --ref main`. Both on `main`'s head before
+  the release pull request opens, and again over what changed if library code merges after the run. When a production
+  application uses the package or others have adopted it, every release needs the whole library again. It gates no pull
+  request, but a release waits for it ([how a release is made](releasing.md) has the commands). Each shard uploads its HTML and JSON
   report (`mutation-report-<shard>`); the person who started the run reads the survived and uncovered mutants there.
   Each is killed by a test in a pull request merged before the release, or named equivalent with its reason in the
   release pull request, which also names the run.
@@ -123,7 +125,7 @@ $0 budget, no self-hosted runners.
   *(fetched, caching)*). Jobs:
   - `static`: the secret scan (G2) over the change's commits, the no-npm-token `git grep` (no `secrets.`,
     `_authToken` or `NPM_TOKEN` under `.github/`, REL-06), actionlint and zizmor (pinned binaries, installed by checksum; zizmor reads the whole repository, `--strict-collection` failing a file it cannot read, and
-    `.github/zizmor.yml` requires a hash pin for every action and a Dependabot default cooldown of at least 7 days; npm patch updates wait 3),
+    `.github/zizmor.yml` requires a hash pin for every action and a Dependabot default cooldown of at least 7 days; npm patch updates wait 5),
     `pnpm run static`, the package (`scripts/pack.sh`), the API reference's diff, `pnpm run deps`,
     `pnpm site:build`, `pnpm test` and `pnpm run size`. The reports (`reports/`) are uploaded as one artifact, also when
     the job fails.
@@ -303,7 +305,7 @@ Sources (2026-11-17): *dbot-ecosystems* docs.github.com/en/code-security/dependa
     holds its packages apart from other updates (`.github/dependabot.yml` gives each reason). The `/consumer` entry
     ignores `svelte`, held at the peer floor. A `/windows` pull request that moves Guidepup needs the Windows workflow
     started by hand, as the NVDA jobs do not run on a pull request.
-  - Cooldown: `default-days: 7`, `semver-major-days: 30`, `semver-minor-days: 7`, `semver-patch-days: 3` *(syntax
+  - Cooldown: `default-days: 7`, `semver-major-days: 30`, `semver-minor-days: 7`, `semver-patch-days: 5` *(syntax
     fetched, dbot-optimize)*. It delays version updates only; security updates are never delayed *(fetched,
     dbot-options)*. Reason: a hijacked release is usually found and pulled within days *(inferred)*.
   - Security updates are on (G13 rows D1, D2).

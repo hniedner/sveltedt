@@ -93,7 +93,7 @@ CI (`.github/workflows/ci.yml`) runs the same commands (PRD-G3), one browser eng
 plus the secret scan of the commits and their messages, a check that no workflow names an npm token, actionlint and
 zizmor, and the `budget` job: PRD-P2's time budgets in Chromium (`pnpm run budget`), which hold only on CI's runner,
 so a local run of it informs and proves nothing. Its `gate` check is required on `main`. Mutation testing runs by
-hand before every release (gates.md G8).
+hand before a release, over the new and changed library files or the whole library (gates.md G8).
 
 CI is the proof, so a contributor needs only the steps at the top. A maintainer runs `pnpm gate:push` before a pull
 request, and before each later push that changes code, tests, configuration or the site (`pnpm run static` alone for a

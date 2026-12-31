@@ -6,7 +6,7 @@
 pmOnFail: ignore
 allowBuilds: {}
 strictDepBuilds: true
-minimumReleaseAge: 4320
+minimumReleaseAge: 7200
 # Fails an install when a release has weaker proof of who published it than an earlier one had, as after a stolen token
 trustPolicy: no-downgrade
 trustPolicyExclude:

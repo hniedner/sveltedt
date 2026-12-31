@@ -31,7 +31,7 @@ updates:
       default-days: 7
       semver-major-days: 30
       semver-minor-days: 7
-      semver-patch-days: 3
+      semver-patch-days: 5
     groups:
       # First: a dependency goes to the first group it matches, so Vitest and its coverage provider, which pins the same
       # version, move in one pull request, a major included.
@@ -83,7 +83,7 @@ updates:
       default-days: 7
       semver-major-days: 30
       semver-minor-days: 7
-      semver-patch-days: 3
+      semver-patch-days: 5
     # Svelte stays at the package's peer floor (CON-16). This ignore stops its security updates too: a Svelte alert
     # here is fixed by raising the peer floor, which moves this pin with it.
     ignore:
@@ -109,7 +109,7 @@ updates:
       default-days: 7
       semver-major-days: 30
       semver-minor-days: 7
-      semver-patch-days: 3
+      semver-patch-days: 5
     groups:
       windows-tests:
         applies-to: version-updates
