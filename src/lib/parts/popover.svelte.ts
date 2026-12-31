@@ -61,7 +61,7 @@ export class Popover {
 
   // The browser closes a dialog without an event as its header cell moves
   // Stryker disable next-line all: the browser only, which has popovers (focus-kept.spec.ts)
-  #gone(): boolean {
+  get gone(): boolean {
     // Stryker disable next-line all: see above
     return "popover" in this.dialog && !this.dialog.matches(":popover-open");
   }
@@ -75,7 +75,7 @@ export class Popover {
   // is, also where the button lies outside it (A11Y-38)
   closeOnEscape = (event: KeyboardEvent): void => {
     if (!this.open || event.key !== "Escape") return;
-    if (inComposition(event) || this.#gone()) return;
+    if (inComposition(event) || this.gone) return;
     event.preventDefault();
     event.stopPropagation();
     this.dialog.hidePopover();

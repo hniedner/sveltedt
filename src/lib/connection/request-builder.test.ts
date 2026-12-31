@@ -495,3 +495,33 @@ describe("a query that a link can hold", () => {
     },
   );
 });
+
+// Each column's filter is found by one search of the map; a search of the map for each filter in each column took
+// 22,000 reads for 50 columns
+it("reads the column ids at most once for each pair of a column and a filter", () => {
+  const reads = (count: number): number => {
+    let read = 0;
+    const columns = Array.from({ length: count }, (_, i) => ({
+      data: `c${i}`,
+      get id() {
+        read++;
+        return `c${i}`;
+      },
+    }));
+    const filters = Object.fromEntries(
+      columns.map((_, i) => [
+        `c${i}`,
+        { kind: "text" as const, text: `t${i}` },
+      ]),
+    );
+    const request = createConnectionRequest(
+      { columns, form: "json" },
+      { limit: 1, filters },
+    );
+    expect(request.columns.map(({ search }) => search.value)).toEqual(
+      columns.map((_, i) => `t${i}`),
+    );
+    return read;
+  };
+  expect(reads(50)).toBeLessThanOrEqual(2 * 50 * 50);
+});

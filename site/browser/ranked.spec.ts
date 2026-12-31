@@ -190,3 +190,15 @@ test("the Match select stays beside the search field while the field shows its t
   await expect(match(page)).toBeVisible();
   await expect(match(page)).toHaveValue("meaning");
 });
+
+test("with no search text a press on Name orders the rows by name too", async ({
+  page,
+}) => {
+  await openRanked(page);
+  const search = page.getByRole("searchbox", { name: "Search", exact: true });
+  await search.fill("");
+  await search.press("Enter");
+  await nameButton(page).click();
+  await expect(nameHeader(page)).toHaveAttribute("aria-sort", "ascending");
+  await expect(firstCells(page)).toHaveText(BY_NAME);
+});

@@ -134,6 +134,21 @@ describe("a page past the last one", () => {
     expect(line()).toBe("Showing 11 to 20 of 57 rows");
   });
 
+  it("drops the answer to a page when a later page is refused, so its rows never stand under the later page's number", async () => {
+    const columns = M.map((column) => ({ ...column }));
+    const probe = mount({ columns });
+    await probe.answer(0, A1());
+    probe.connection.pager?.onpage(50);
+    delete (columns[0] as { id?: string }).id;
+    probe.connection.pager?.onpage(10);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+    expect(probe.send.mock.calls[1]?.[0]?.signal.aborted).toBe(true);
+    await probe.answer(1, A1({ draw: 2, data: D.slice(0, 7) }));
+    const { table } = probe.connection;
+    expect([table.status, table.busy]).toEqual(["failed", false]);
+    expect(probe.onerror).toHaveBeenCalledTimes(1);
+  });
+
   it("asks only once: a last page that is empty too is shown as it is", async () => {
     const probe = await pastEnd();
     await probe.answer(2, none(3, 34));
@@ -163,4 +178,20 @@ describe("a page past the last one", () => {
     expect(probe.connection.table.busy).toBe(false);
     expect(probe.connection.pager?.offset).toBe(offset);
   });
+});
+
+it("keeps a search that the application starts as Cancel aborts a request, and can still abort it", async () => {
+  const probe = mount();
+  await probe.answer(0, A1());
+  probe.connection.pager?.onpage(10);
+  probe.send.mock.calls[1]?.[0]?.signal.addEventListener("abort", () =>
+    probe.connection.table.onsearch("other"),
+  );
+  probe.connection.table.oncancel();
+  expect(probe.connection.query).toMatchObject({ search: "other", offset: 0 });
+  expect(probe.connection.table.busy).toBe(true);
+  expect(probe.send).toHaveBeenCalledTimes(3);
+  probe.connection.table.oncancel();
+  expect(probe.send.mock.calls[2]?.[0]?.signal.aborted).toBe(true);
+  expect(probe.connection.query.search).toBe("");
 });

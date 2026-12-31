@@ -106,7 +106,8 @@ export interface LocalQueryOptions<Row> {
    * and gives no page. Default: where there is no `window`, on a server or in a web
    * worker, 10,000 and 0.1 for each row, else, in a browser, no limit.
    * `Infinity` is none. A query runs without a pause, so while it runs a server answers nobody else: the limit ends what
-   * texts stored to be slow would hold for minutes. It is looked at between two steps, so a query can end a little late.
+   * texts stored to be slow would hold for minutes. It is looked at between two steps, so a query can end a little late, or
+   * give its page after all where only the last step passed the limit.
    * Nothing is kept of a column whose sort was stopped, so the next query sorts it anew. The error is no `QueryRefusal`: the rows are at fault, or
    * a busy machine, not the query.
    */

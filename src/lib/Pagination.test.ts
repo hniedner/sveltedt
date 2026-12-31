@@ -231,7 +231,8 @@ describe("PAGE-26", () => {
 describe("PAGE-27", () => {
   it.each<[number, number, number, number, string | null, string, number]>([
     [25, 10, 95, 3, "1 2 3 4 5 … 10", "First page", 0],
-    [25, 10, 95, 3, null, "Previous page", 10],
+    // The rows before the first one shown, none left out: from 25 that is the page of 20
+    [25, 10, 95, 3, null, "Previous page", 20],
     [25, 10, 95, 3, null, "Next page", 30],
     [25, 10, 95, 3, null, "Last page", 90],
     [25, 10, 95, 3, null, "Page 5", 40],
@@ -240,7 +241,8 @@ describe("PAGE-27", () => {
     [25, 50, 95, 1, null, "Previous page", 0],
     [25, 50, 95, 1, null, "Next page", 50],
     [25, 50, 95, 1, null, "Last page", 50],
-    [91, 10, 95, 10, "1 … 6 7 8 9 10", "Previous page", 80],
+    [91, 10, 95, 10, "1 … 6 7 8 9 10", "Previous page", 90],
+    [90, 10, 95, 10, null, "Previous page", 80],
     [85, 10, 95, 9, "1 … 6 7 8 9 10", "Next page", 90],
     [91, 10, 95, 10, null, "Page 10", 90],
   ])(
@@ -943,5 +945,12 @@ describe("PAGE-40", () => {
           ),
         ).toBe(true);
     },
+  );
+});
+
+it("shows its alert for a total that is a bigint, as a database can give a count", () => {
+  mount({ total: 25n as unknown as number });
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Page navigation cannot be shown.",
   );
 });

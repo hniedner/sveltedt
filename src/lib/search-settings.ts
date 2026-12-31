@@ -1,7 +1,7 @@
 // The search options' checks and the settings they read (#1736, #1737), shared by the table, which shows them, and
 // the connection helper, which holds them; pure, and free of the helper's refusal texts, which the table's bundle
 // does not need
-import { hasDuplicate, isEmpty, isObject } from "./checks.js";
+import { hasDuplicate, isEmpty, isObject, isRecord } from "./checks.js";
 import type { DataTableSearchOption } from "./types.ts";
 
 /** The search settings: each option's id with the value of one of its choices. */
@@ -37,7 +37,7 @@ export const isOptions = (options: unknown): boolean =>
 /** Whether `given` is settings as their type says: none (undefined or null), or a record of texts. */
 export const isSettings = (given: unknown): boolean =>
   given == null ||
-  (isObject(given) && Object.values(given).every((v) => typeof v === "string"));
+  (isRecord(given) && Object.values(given).every((v) => typeof v === "string"));
 
 // The value an option holds for `given`: the given value when it is one of the option's choices, else its first
 const valueOf = (option: DataTableSearchOption, given: unknown): string =>

@@ -89,6 +89,13 @@ export function buildRequest(
   query: Required<DataTableQuery>,
   draw: number,
 ): ConnectionRequest {
+  // Each filter by the index of the entry that serves its column id
+  const filters = new Map(
+    Object.entries(query.filters).map(([id, filter]) => [
+      servedIndex(columns, id),
+      filter,
+    ]),
+  );
   return {
     draw,
     start: query.offset,
@@ -99,13 +106,7 @@ export function buildRequest(
       name: nameOf(column),
       searchable: column.searchable ?? true,
       orderable: column.orderable ?? true,
-      // The first filter whose column id this entry serves; looked up among the filters' own keys, so an id such as
-      // `constructor` reads nothing inherited
-      search: searchOf(
-        Object.entries(query.filters).find(
-          ([id]) => servedIndex(columns, id) === i,
-        )?.[1],
-      ),
+      search: searchOf(filters.get(i)),
     })),
     order: query.sort.map((entry) => {
       const column = servedIndex(columns, entry.id);

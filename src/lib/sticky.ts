@@ -24,7 +24,11 @@ export function offsetsOf(
   });
   // Held in the browser by the rows that let go (sticky-columns.spec.ts)
   // Stryker disable next-line ConditionalExpression,EqualityOperator,ArithmeticOperator,ArrayDeclaration: see above
-  return sum > scroller.clientWidth * 0.7 ? [] : offsets;
+  // In px of the screen: the region is scaled with the table, the document not where the application scales a part of it
+  return sum * scale >
+    scroller.clientWidth * scaleOf(scroller as HTMLElement) * 0.7
+    ? []
+    : offsets;
 }
 
 // Writes the offsets on the sticky cells of each row of `table`, and removes an offset from every cell that has left

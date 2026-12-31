@@ -372,7 +372,7 @@ promise is a `TypeError` the helper provokes), and a refused sort, filter or sea
 filter names a column id that no map entry serves, or a value breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
 reads "QueryRefusal: ..." (`isQueryRefusal`). For a failure of a sent request, `table.busy` is false and
 `table.status` is `'failed'` before the call; the same status holds for a refusal on the load path (which leaves
-`busy` as it was); a refused `onsort`, `onfilters`, `onsearch`, `onsearchsettings`, `onreset`,
+`busy` as it was, but where a request for another query runs: that is aborted, and `busy` is false); a refused `onsort`, `onfilters`, `onsearch`, `onsearchsettings`, `onreset`,
 `pager.onpage` or `pager.onsize` leaves both as they were.
 
 An answer's failure carries `code`, a string or `null`; a rejection is your `send`'s own error: if your
@@ -527,7 +527,7 @@ promise is a `TypeError` the helper provokes), and a refused sort, filter or sea
 filter names a column id that no map entry serves, or a value breaks its type): a refusal is a `QueryRefusal`, so `String(error)`
 reads "QueryRefusal: ..." (`isQueryRefusal`). For a failure of a sent request, `table.busy` is false and
 `table.status` is `'failed'` before the call; the same status holds for a refusal on the load path (which leaves
-`busy` as it was); a refused `onsort`, `onfilters`, `onsearch`, `onsearchsettings`, `onreset`,
+`busy` as it was, but where a request for another query runs: that is aborted, and `busy` is false); a refused `onsort`, `onfilters`, `onsearch`, `onsearchsettings`, `onreset`,
 `pager.onpage` or `pager.onsize` leaves both as they were.
 
 An answer's failure carries `code`, a string or `null`; a rejection is your `send`'s own error: if your
@@ -597,7 +597,7 @@ Read once, at creation: options given later, through a getter filled after mount
 > `readonly` **send**: (`context`) => `Promise`\<`unknown`\>
 
 The application's transport: it resolves with the parsed answer body, not a `Response`. The helper calls it with
-one object holding the `request` and an abort `signal`, which is aborted when a later request is sent, the request
+one object holding the `request` and an abort `signal`, which is aborted when a later request is sent, or refused for a changed query, the request
 is cancelled (`table.oncancel`) or the component unmounts while this one runs. A rejection, a synchronous throw or
 a missing promise is a failure, passed to `onerror` as it is. In development it is called once more after a page
 with two rows or more, but fewer than `recordsFiltered` says it holds, its `query` and `request` asking for the one

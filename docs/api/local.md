@@ -68,7 +68,8 @@ of the sort and filters it is given, so a list or object changed later in place 
 
 > **set** **query**(`query`): `void`
 
-Writes a whole query: a field left out takes its default, not its current value, so change one field with
+Writes a whole query: a field left out takes its default, not its current value (`sort`, `search` and
+`offset` given as null too), so change one field with
 `source.query = { ...source.query, offset: 20 }`. It is answered at once: the rows, the pager and `status`
 `'ready'`, also when it replaces a query that failed. The offset is taken as given, unless it is at or past the
 total: then the page starts at the first page, as at creation (the connection helper sends it as given, as only its

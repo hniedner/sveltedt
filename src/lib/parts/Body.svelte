@@ -150,6 +150,7 @@
                 aria-label={nameOf(shown.selection.name({ row }), rowId)}
                 aria-disabled={selectable ? undefined : "true"}
                 checked={selected}
+                defaultChecked={selected}
                 onkeydown={(event) => {
                   shift.onboxkey(event);
                   keepFormOnEnter(event);

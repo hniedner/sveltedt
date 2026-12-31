@@ -594,3 +594,21 @@ describe("search options: the other changes keep the settings (mutation run of #
     expect(probe.onerror).toHaveBeenCalledTimes(1);
   });
 });
+
+// A Map holds its entries elsewhere: read as a record it has none, and every option would go to its first choice
+it("refuses settings given as a Map, and keeps those held", async () => {
+  const probe = mount({
+    searchOptions,
+    query: { ...Q0, searchSettings: { mode: "ranked" } },
+  });
+  await probe.answer(0, A1());
+  probe.connection.table.onsearchsettings?.(
+    untyped(new Map([["mode", "ranked"]])),
+  );
+  expect(probe.onerror).toHaveBeenCalledTimes(1);
+  expect(probe.connection.query.searchSettings).toEqual({
+    ...DEFAULTS,
+    mode: "ranked",
+  });
+  expect(probe.send).toHaveBeenCalledTimes(1);
+});

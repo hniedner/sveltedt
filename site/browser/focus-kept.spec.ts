@@ -363,3 +363,28 @@ test.describe("a control in a row that loses focus with the rows unchanged", () 
     await expect(page.locator("tbody :focus")).toHaveCount(0);
   });
 });
+
+test("a text typed in a filter dialog and not applied yet is not applied once the dialog has closed with its moved column", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/filter-dialog.html?answer");
+  await openByKey(page, "Name");
+  const field = page.getByLabel("Filter Name text");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Item");
+  await set(page, { order: ["status", "kind", "code", "name"] });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.clock.runFor(2000);
+  const { onfilters } = await page.evaluate(
+    () => (window as unknown as ColumnsWindow).__calls,
+  );
+  expect(onfilters).toEqual([]);
+  // Opened again, it applies as ever
+  await openByKey(page, "Name");
+  await field.fill("Item 1");
+  await page.clock.runFor(2000);
+  await expect(
+    page.getByRole("button", { name: /^Clear filter Name/ }),
+  ).toBeVisible();
+});
