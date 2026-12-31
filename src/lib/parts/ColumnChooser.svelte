@@ -336,6 +336,7 @@
         type="search"
         aria-label={words.findColumns}
         value={find}
+        defaultValue={find}
         oninput={(event) => (find = event.currentTarget.value)}
       />
     {/if}
@@ -373,6 +374,7 @@
             <input
               type="checkbox"
               checked={isShown(column.id)}
+              defaultChecked={isShown(column.id)}
               aria-disabled={locked(column.id) ? "true" : undefined}
               onchange={(event) => press(event, column.id)}
             />

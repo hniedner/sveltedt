@@ -7,7 +7,7 @@ The pager's page-size select on its own, for the start of the line above the tab
   import { faultLine } from "./faults.js";
   import { defaultPageSizeMessages, mergeMessages } from "./messages.js";
   import { validatePageSize } from "./pager.js";
-  import Choice from "./parts/Choice.svelte";
+  import SizeSelect from "./parts/SizeSelect.svelte";
   import type { PageSizeProps } from "./types.js";
 
   const props: PageSizeProps = $props();
@@ -19,23 +19,15 @@ The pager's page-size select on its own, for the start of the line above the tab
   $effect(() => {
     if (fault !== null) console.error(faultLine(fault));
   });
-  // sizes given as null is no sizes, as left out (PAGE-15)
-  const sizes = $derived(props.sizes ?? []);
 </script>
 
 {#if fault !== null}
   <div role="alert">{words.invalidInput}</div>
-{:else if sizes.length > 0}
-  <!-- sdt-size is internal: the stylesheet puts this label at the start of the line above the table (THEME-60) -->
-  <label class="sdt-size">
-    {words.sizeLabel}
-    <Choice
-      value={String(props.limit)}
-      choices={sizes.map((size) => ({
-        value: String(size),
-        label: words.sizeOption(size),
-      }))}
-      onchoose={(size: string) => props.onsize(Number(size))}
-    />
-  </label>
+{:else}
+  <SizeSelect
+    limit={props.limit}
+    sizes={props.sizes}
+    onsize={props.onsize}
+    {words}
+  />
 {/if}

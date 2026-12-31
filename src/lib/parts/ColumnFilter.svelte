@@ -170,6 +170,7 @@
           type="search"
           aria-label={words.findOptions(label)}
           value={find}
+          defaultValue={find}
           oninput={(event) => (find = event.currentTarget.value)}
         />
       {/if}
@@ -178,6 +179,7 @@
           <input
             type="checkbox"
             checked={isSelected(option.value)}
+            defaultChecked={isSelected(option.value)}
             onchange={(event) => {
               // The browser has already flipped the box; put it back to what the dialog showed, the value Svelte wrote
               // last: Svelte skips a write equal to that one, so the render after the press, or after an answer
