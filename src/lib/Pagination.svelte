@@ -9,9 +9,9 @@ The pager. Its props are {@link PaginationProps}.
   import { faultLine } from "./faults.js";
   import { handOver } from "./hand-over.svelte.js";
   import { defaultPagerMessages, mergeMessages } from "./messages.js";
-  import PageSize from "./PageSize.svelte";
+  import SizeSelect from "./parts/SizeSelect.svelte";
   import { infoLine, pageNumbers, pagerState, validatePager } from "./pager.js";
-  import type { PageSizeProps, PaginationProps } from "./types.js";
+  import type { PaginationProps } from "./types.js";
 
   const props: PaginationProps = $props();
   const words = $derived(mergeMessages(defaultPagerMessages, props.messages));
@@ -26,7 +26,6 @@ The pager. Its props are {@link PaginationProps}.
   const items = $derived(
     fault === null ? pageNumbers(place.page - 1, place.pages) : [],
   );
-  const sizes = $derived(props.sizes ?? []);
   const info = $derived(infoLine(words, props, props.emptyPage));
 
   // Focus inside the pager when the next props are about to change it, and the pager's element: a page number the next
@@ -86,14 +85,11 @@ The pager. Its props are {@link PaginationProps}.
   <div role="alert">{words.invalidInput}</div>
 {:else}
   <nav class="sdt-pager" aria-label={props.label} bind:this={pagerNav}>
-    <!-- The select is PageSize's (PRD-B9), which renders nothing for no sizes; validatePager has checked its props,
-         so it shows no alert of its own. `onsize` is given whenever sizes is not empty (sizeHandlerMissing); were it
-         ever not, PageSize's own check would show its alert, not a select that does nothing -->
-    <PageSize
+    <SizeSelect
       limit={props.limit}
-      {sizes}
-      onsize={props.onsize as PageSizeProps["onsize"]}
-      messages={words}
+      sizes={props.sizes}
+      onsize={props.onsize}
+      {words}
     />
     <span>{info}</span>
     <button

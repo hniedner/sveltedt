@@ -39,10 +39,13 @@
   <div role="status" aria-atomic="false">
     {valid && status === "loading" ? words.loading : ""}
     {#if view.still}<span>{words.stillLoading}</span>{/if}
-    <!-- Heard, not shown: the table shows the change, and the words stay until the next one (COL-12) -->
-    {#if changed.text}{#key changed.key}<span class="sdt-sr-only">
-          {changed.text}
-        </span>{/key}{/if}
+    <!-- Heard, not shown: the table shows the change, and the words stay until the next one (COL-12). A new key is
+         a new element, by a list as elsewhere: `{#key}` would bring a helper of Svelte's for this one place -->
+    {#each changed.text ? [changed] : [] as { key, text } (key)}<span
+        class="sdt-sr-only"
+      >
+        {text}
+      </span>{/each}
     {#if valid && status === "stopped"}<div class="sdt-stopped">
         {words.stopped}
       </div>{/if}

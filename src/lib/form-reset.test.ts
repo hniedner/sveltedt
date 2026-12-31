@@ -52,3 +52,58 @@ it("keeps the boxes and the search field at what the table applies when a form a
   await tick();
   expect([boxes(), field()]).toEqual([[true, true, true], "two"]);
 });
+
+it("keeps the find fields and the boxes of the open dialogs when a form around the table is reset", async () => {
+  document.body.append(form);
+  const many = Array.from({ length: 11 }, (_, i) => `c${i}`);
+  render(
+    DataTable<Row>,
+    {
+      props: {
+        rows,
+        columns: many.map((id) => ({
+          id,
+          label: `Column ${id}`,
+          value: ({ row }: { row: Row }) => row.id,
+          ...(id === "c0" && {
+            filter: {
+              kind: "categorical" as const,
+              options: many.map((value) => ({ value, label: value })),
+            },
+          }),
+        })),
+        getRowId: ({ row }: { row: Row }) => row.id,
+        caption: "Rows",
+        regionLabel: "Rows table",
+        filters: { c0: { kind: "categorical" as const, selected: ["c10"] } },
+        onfilters: vi.fn(),
+        columnState: { hidden: ["c1"] },
+        oncolumnstate: vi.fn(),
+      },
+    },
+    { baseElement: form },
+  );
+  const shown = () =>
+    [...form.querySelectorAll<HTMLInputElement>('[role="dialog"] input')].map(
+      (input) => (input.type === "checkbox" ? input.checked : input.value),
+    );
+  // The simulated DOM opens no popover: its event does what an opening does here
+  for (const dialog of form.querySelectorAll('[role="dialog"]'))
+    dialog.dispatchEvent(
+      Object.assign(new Event("beforetoggle"), { newState: "open" }),
+    );
+  await tick();
+  for (const find of form.querySelectorAll<HTMLInputElement>(
+    '[role="dialog"] input[type="search"]',
+  )) {
+    find.value = "c1";
+    find.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  await tick();
+  // "Columns": c1 hidden, c10 shown; the filter: c1 not selected, c10 selected
+  const before = ["c1", false, true, "c1", false, true];
+  expect(shown()).toEqual(before);
+  form.reset();
+  await tick();
+  expect(shown()).toEqual(before);
+});
