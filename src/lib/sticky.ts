@@ -280,12 +280,12 @@ export function innerBox(element: HTMLElement): Edges {
 // The region's inner box. The block axis is unbounded for a row of the header that sticks to the region, whose own
 // controls stay with it, and for the other rows of a region without one: there the browser's own focus scroll did it
 function sides(
-  { region, boxed, table }: FocusParts,
+  { region, boxed, stuck, table }: FocusParts,
   row: HTMLTableRowElement,
 ): Edges {
   const box = innerBox(region);
   // Stryker disable next-line ConditionalExpression,LogicalOperator,EqualityOperator: the focus rows of sticky-region.spec.ts
-  if (boxed === (row.parentElement === table.tHead)) {
+  if (row.parentElement === table.tHead ? stuck : !boxed) {
     box.top = -Infinity;
     box.bottom = Infinity;
   }

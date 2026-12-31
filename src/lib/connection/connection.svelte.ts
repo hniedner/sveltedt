@@ -244,7 +244,10 @@ class ServerPages<Row> {
   // would run it again (CONN-50, #1755)
   readonly load = (): void =>
     untrack(() => {
-      if (this.#mounted) this.#loadNow();
+      const running = this.#controller;
+      this.#question?.abort();
+      // Unless a listener of that signal started a load, which sends the query held now
+      if (this.#mounted && this.#controller === running) this.#loadNow();
     });
 
   // `isLastPage`: the request for the last page, in place of one past it
@@ -264,13 +267,11 @@ class ServerPages<Row> {
     this.#request(++this.#draw, signal, isLastPage);
   }
 
-  // Puts a new load in the place of the running request and question, before their listeners hear the abort; returns its
-  // signal
+  // Puts a new load in the place of the running request, before that one's listeners hear the abort; returns its signal
   #supersede(): AbortSignal {
     const running = this.#controller;
     const { signal } = (this.#controller = new AbortController());
     running?.abort();
-    this.#question?.abort();
     return signal;
   }
 

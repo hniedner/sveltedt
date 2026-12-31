@@ -241,6 +241,29 @@ describe("a search that the application starts as a new page takes the place of 
   });
 });
 
+it("sends once what the application asks for as the development question after a short page is dropped", async () => {
+  const probe = mount();
+  await probe.answer(0, A1({ data: D.slice(0, 5) }));
+  expect(probe.send).toHaveBeenCalledTimes(2);
+  probe.send.mock.calls[1]?.[0]?.signal.addEventListener("abort", () =>
+    probe.connection.table.onsearch("other"),
+  );
+  probe.connection.pager?.onpage(10);
+  expect(probe.connection.query).toMatchObject({ search: "other", offset: 0 });
+  expect(probe.send).toHaveBeenCalledTimes(3);
+});
+
+it("keeps loading the page asked for when the application answers the dropped development question with Cancel", async () => {
+  const probe = mount();
+  await probe.answer(0, A1({ data: D.slice(0, 5) }));
+  probe.send.mock.calls[1]?.[0]?.signal.addEventListener("abort", () =>
+    probe.connection.table.oncancel(),
+  );
+  probe.connection.pager?.onpage(10);
+  expect(probe.connection.table).toMatchObject({ status: "ready", busy: true });
+  expect(probe.connection.query.offset).toBe(10);
+});
+
 it("reports the refusal of a changed query before the application hears the abort of the request it replaces", async () => {
   const columns = M.map((column) => ({ ...column }));
   const seen: unknown[] = [];

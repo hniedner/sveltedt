@@ -1251,6 +1251,15 @@ describe("a change in the same step as a new list is answered from that list", (
     expect(onerror).toHaveBeenCalledTimes(1);
   });
 
+  it("a page past the end of a shorter list becomes its last page", async () => {
+    const { probe } = start(range(0, 24));
+    probe.setRows(N(range(0, 11)));
+    probe.source().pager?.onpage(20);
+    expect(probe.source().query.offset).toBe(10);
+    await tick();
+    expect(ids()).toEqual(range(10, 11));
+  });
+
   it("a page asked for with a list that cannot be read says so once", async () => {
     const failure = new Error("no list");
     let fails = false;

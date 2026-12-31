@@ -174,7 +174,9 @@
     search={table.search}
     busy={table.busy}
     status={table.status}
-    stickyHeader={query.has("stickyHeader")}
+    stickyHeader={query.get("stickyHeader") === "region"
+      ? "region"
+      : query.has("stickyHeader")}
     stickyTop={query.has("stickyHeader") ? 48 : undefined}
     onfilters={(next: Readonly<Record<string, DataTableFilterState>>) => {
       // The record keeps the applied entries, state proxies here: structuredClone throws on them

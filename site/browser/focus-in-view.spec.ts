@@ -153,13 +153,13 @@ const clearStatus = async (page: Page, hide: () => Promise<void>) => {
   await set(page, {
     filters: { status: { kind: "categorical", selected: ["active"] } },
   });
-  await hide();
   const region = page.getByRole("region").first();
   await expect
-    .poll(
-      () => outside(statusButton(page), region),
-      "could not check: the button is in view from the start",
-    )
+    .poll(async () => {
+      // Again until it holds: the new filter's rows bring the region back to its top, a frame later
+      await hide();
+      return outside(statusButton(page), region);
+    }, "could not check: the button is in view from the start")
     .toBeGreaterThan(0);
   await page.getByRole("button", { name: /^Clear filter Status/ }).focus();
   await page.keyboard.press("Enter");
@@ -179,16 +179,22 @@ test("Enter on a badge brings the filter button into view beside a sticky column
   );
 });
 
-test("Enter on a badge brings the filter button into view in a region scrolled down, and the window stays", async ({
-  page,
-}) => {
-  await page.goto("/filter-dialog.html?answer&rows=50");
-  await clearStatus(page, () =>
-    page.evaluate(() => {
-      const region = document.querySelector<HTMLElement>(".sdt-region");
-      region?.style.setProperty("max-height", "200px");
-      region?.scrollTo(0, 600);
-    }),
-  );
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
-});
+// The header that takes more than half of the region scrolls away with the rows; without an answer to the cleared filter
+// no new rows bring the region back to its top
+for (const [layout, height] of [
+  ["answer", "200px"],
+  ["stickyHeader=region", "50px"],
+] as const)
+  test(`Enter on a badge brings the filter button into view in a region scrolled down (${layout}), and the window stays`, async ({
+    page,
+  }) => {
+    await page.goto(`/filter-dialog.html?rows=50&${layout}`);
+    await clearStatus(page, () =>
+      page.evaluate((to) => {
+        const region = document.querySelector<HTMLElement>(".sdt-region");
+        region?.style.setProperty("max-height", to);
+        region?.scrollTo(0, 600);
+      }, height),
+    );
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  });
