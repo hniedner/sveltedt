@@ -207,13 +207,11 @@ class ServerPages<Row> {
     this.#mounted = true;
     this.#write = (next) => this.#writeAndSend(next);
     this.#refuse = onerror;
+    const before = this.#draw;
     for (const error of this.#unreported) onerror(error);
-    if (!this.#given) this.load();
-    else {
-      const refused = this.#refusalNow();
-      if (refused !== undefined) onerror(refused);
-      else if (this.answer !== undefined) this.#askAfter(this.answer);
-    }
+    if (this.#given) this.#followGiven();
+    // Not again for a query that `onerror` wrote, which was sent as it was written
+    else if (this.#draw === before) this.load();
     return () => {
       // After unmount a write only sets the query, and a refused one changes nothing
       this.#write = this.#set;
@@ -222,6 +220,13 @@ class ServerPages<Row> {
       this.#controller?.abort();
       this.#question?.abort();
     };
+  }
+
+  // The mount with a given answer
+  #followGiven(): void {
+    const refused = this.#refusalNow();
+    if (refused !== undefined) this.#options.onerror(refused);
+    else if (this.answer !== undefined) this.#askAfter(this.answer);
   }
 
   // The refusal of the query held now: the initial value's own while it stands, so a query that is no object is
@@ -239,18 +244,19 @@ class ServerPages<Row> {
   // would run it again (CONN-50, #1755)
   readonly load = (): void =>
     untrack(() => {
-      if (!this.#mounted) return;
+      const running = this.#controller;
       this.#question?.abort();
-      this.#loadNow();
+      // Unless a listener of that signal started a load, which sends the query held now
+      if (this.#mounted && this.#controller === running) this.#loadNow();
     });
 
   // `isLastPage`: the request for the last page, in place of one past it
   #loadNow(isLastPage = false): void {
     const refused = this.#refusalNow();
     if (refused !== undefined) return this.#notSent(refused);
-    const sent = ++this.#draw;
-    this.#controller?.abort();
-    this.#controller = new AbortController();
+    const signal = this.#supersede();
+    // A listener started another load, which took this one's place, or unmounted the component
+    if (signal.aborted) return;
     if (this.status === "ready") this.busy = true;
     else {
       // Not busy, even when a load refused while a busy request ran left it set (CONN-23): every intent and write is
@@ -258,14 +264,27 @@ class ServerPages<Row> {
       this.status = "loading";
       this.busy = false;
     }
-    this.#request(sent, this.#controller.signal, isLastPage);
+    this.#request(++this.#draw, signal, isLastPage);
+  }
+
+  // Puts a new load in the place of the running request, before that one's listeners hear the abort; returns its signal
+  #supersede(): AbortSignal {
+    const running = this.#controller;
+    const { signal } = (this.#controller = new AbortController());
+    running?.abort();
+    return signal;
   }
 
   // A refused query is not sent. A request that runs for another one is dropped: its rows would stand under this one's page
   #notSent(refused: Error): void {
     this.status = "failed";
-    if (this.#asked !== this.query) this.#detach()();
-    this.#options.onerror(refused);
+    const drop = this.#asked !== this.query && this.#detach();
+    try {
+      this.#options.onerror(refused);
+    } finally {
+      // Last: a listener of the signal may repair the query and load it
+      if (drop) drop();
+    }
   }
 
   // Sends the query held as request number `sent` and shows its answer
@@ -283,8 +302,9 @@ class ServerPages<Row> {
     };
     try {
       void this.#send(request, signal, asked).then((body) => {
-        if (signal.aborted) return;
         const read = readAnswer<Row>(body, sent);
+        // Asked after the reading, as a getter of the answer can start another load
+        if (signal.aborted) return;
         if (read instanceof Error) return fail(read);
         this.#controller = undefined;
         // Once: a last page that is empty too is shown as it is
@@ -571,7 +591,7 @@ class ServerPages<Row> {
         unfilteredTotal: answer.unfilteredTotal,
         // Of the page the rows were asked for: nothing is known of the next one while it loads
         ...(!answer.rows.length &&
-          answer.total > 0 &&
+          answer.asked.offset < answer.total &&
           answer.asked === this.query && { emptyPage: true }),
       }
     );

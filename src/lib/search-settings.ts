@@ -34,10 +34,16 @@ export const isOptions = (options: unknown): boolean =>
   Array.from(options).every(isOption) &&
   !hasDuplicate((options as DataTableSearchOption[]).map(({ id }) => id));
 
-/** Whether `given` is settings as their type says: none (undefined or null), or a record of texts. */
+/**
+ * Whether `given` is settings as their type says: none (undefined or null), or a record of texts, every own entry
+ * that `settingsOf` can read counted.
+ */
 export const isSettings = (given: unknown): boolean =>
   given == null ||
-  (isRecord(given) && Object.values(given).every((v) => typeof v === "string"));
+  (isRecord(given) &&
+    Object.getOwnPropertyNames(given).every(
+      (id) => typeof given[id] === "string",
+    ));
 
 // The value an option holds for `given`: the given value when it is one of the option's choices, else its first
 const valueOf = (option: DataTableSearchOption, given: unknown): string =>

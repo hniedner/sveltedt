@@ -382,9 +382,46 @@ test("a text typed in a filter dialog and not applied yet is not applied once th
   expect(onfilters).toEqual([]);
   // Opened again, it applies as ever
   await openByKey(page, "Name");
+  await expect(field).toHaveValue("");
   await field.fill("Item 1");
   await page.clock.runFor(2000);
   await expect(
     page.getByRole("button", { name: /^Clear filter Name/ }),
   ).toBeVisible();
+});
+
+test("a filter dialog opened again right after its column moved starts anew: no text and no choice left over", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/filter-dialog.html");
+  await openByKey(page, "Name");
+  const field = page.getByLabel("Filter Name text");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Item");
+  await set(page, { order: ["status", "kind", "code", "name"] });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await openByKey(page, "Name");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await page.clock.runFor(2000);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The page takes over no selection, so a tick waits until its dialog closes
+  await openByKey(page, "Status");
+  await page.getByRole("checkbox", { name: "Active", exact: true }).click();
+  await set(page, { order: ["kind", "code", "name", "status"] });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await openByKey(page, "Status");
+  await page.getByRole("checkbox", { name: "Inactive" }).click();
+  const status = (selected: string[]) => ({
+    status: { kind: "categorical", selected },
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as ColumnsWindow).__calls.onfilters,
+      ),
+    )
+    .toEqual([status(["active"]), status(["inactive"])]);
 });

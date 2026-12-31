@@ -20,7 +20,7 @@
   // `onfilters` record at once, as an application does (FILT-24, FILT-50); without it a test answers through
   // window.__table.set, as FILT-61's waiting presses need. `?many` gives Kind 40 options (FILT-69). `hidden`, set the same
   // way, is the column state's hidden columns (FILT-50), and `order`, set too, its order of the column ids. `?stickyHeader` gives `stickyHeader` and
-  // `stickyTop` 48 (STK-08).
+  // `stickyTop` 48 (STK-08). `?sticky` makes Name a sticky column.
   interface Item {
     id: string;
     name: string;
@@ -128,6 +128,7 @@
       id: "name",
       label: "Name",
       value: ({ row }: { row: Item }) => row.name,
+      sticky: query.has("sticky"),
       filter: { kind: "text" },
     },
     {
@@ -173,7 +174,9 @@
     search={table.search}
     busy={table.busy}
     status={table.status}
-    stickyHeader={query.has("stickyHeader")}
+    stickyHeader={query.get("stickyHeader") === "region"
+      ? "region"
+      : query.has("stickyHeader")}
     stickyTop={query.has("stickyHeader") ? 48 : undefined}
     onfilters={(next: Readonly<Record<string, DataTableFilterState>>) => {
       // The record keeps the applied entries, state proxies here: structuredClone throws on them

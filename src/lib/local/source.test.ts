@@ -1204,3 +1204,86 @@ describe("LOCAL-64", () => {
     expect(isQueryRefusal(error)).toBe(true);
   });
 });
+
+describe("a change in the same step as a new list is answered from that list", () => {
+  type Numbered = Row & { n: unknown };
+  const N = (values: unknown[]): Numbered[] =>
+    values.map((n, i) => ({ id: `r${i}`, n }));
+  // No sort orders a function
+  const bad = () => 0;
+  const byN: DataTableSortEntry[] = [{ id: "id", direction: "asc" }];
+  const columns = {
+    id: { value: ({ row }: { row: Row }) => (row as Numbered).n },
+  };
+  const start = (values: unknown[], query: DataTableQuery = { limit: 10 }) =>
+    mount({ columns, query }, N(values));
+
+  it("a written query without the sort that the new list cannot answer keeps its page", async () => {
+    const { probe, onerror } = start([5, 4, 3, 2, 1], {
+      limit: 10,
+      sort: byN,
+    });
+    probe.setRows(N([bad, ...range(1, 24)]));
+    probe.source().query = { limit: 10, offset: 20 };
+    await tick();
+    expect(probe.source().query).toMatchObject({ offset: 20, sort: [] });
+    expect(ids()).toEqual(range(20, 24));
+    expect(line()).toBe("Showing 21 to 25 of 25 rows");
+    expect(onerror).not.toHaveBeenCalled();
+  });
+
+  it("a sort that only the list before could not answer is applied", async () => {
+    const { probe, onerror } = start([bad]);
+    probe.setRows(N([2, 1]));
+    probe.source().table.onsort(byN);
+    await tick();
+    expect(ids()).toEqual(["r1", "r0"]);
+    expect(onerror).not.toHaveBeenCalled();
+  });
+
+  it("a sort that only the new list cannot answer is refused, and its rows are shown", async () => {
+    const { probe, onerror } = start([2, 1]);
+    probe.setRows(N([3, bad, 1]));
+    probe.source().table.onsort(byN);
+    await tick();
+    expect(ids()).toEqual(["r0", "r1", "r2"]);
+    expect(probe.source().table).toMatchObject({ status: "ready", sort: [] });
+    expect(onerror).toHaveBeenCalledTimes(1);
+  });
+
+  it("a page past the end of a shorter list becomes its last page", async () => {
+    const { probe } = start(range(0, 24));
+    probe.setRows(N(range(0, 11)));
+    probe.source().pager?.onpage(20);
+    expect(probe.source().query.offset).toBe(10);
+    await tick();
+    expect(ids()).toEqual(range(10, 11));
+  });
+
+  it("so does one asked for after another change of the same step", async () => {
+    const { probe } = start(range(0, 24));
+    probe.setRows(N(range(0, 11)));
+    probe.source().table.onsort(byN);
+    probe.source().pager?.onpage(20);
+    await tick();
+    expect(probe.source().query.offset).toBe(10);
+    expect(ids()).toHaveLength(2);
+  });
+
+  it("a page asked for with a list that cannot be read says so once", async () => {
+    const failure = new Error("no list");
+    let fails = false;
+    const { probe, onerror } = mount({
+      rows: (list) => {
+        if (fails) throw failure;
+        return list;
+      },
+    });
+    fails = true;
+    probe.touch();
+    probe.source().pager?.onpage(10);
+    await tick();
+    expect(probe.source().table.status).toBe("failed");
+    expect(onerror.mock.calls).toEqual([[failure]]);
+  });
+});

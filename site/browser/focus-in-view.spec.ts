@@ -1,7 +1,7 @@
 // A control that keyboard focus is on, or is moved to, stays in view where nothing of the table is sticky: the filter
 // button after its badge, the chooser's button whose entry moved, and a separator whose column got wider (WCAG 2.4.7).
 // With a sticky header or column that is STK-08's (sticky-focus.spec.ts)
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   chooser,
   lineButton,
@@ -9,6 +9,7 @@ import {
   separator,
   set,
 } from "./columns-page.ts";
+import { settled } from "./reads.ts";
 
 // How far the control reaches out of the box of `around`, in whole px on each side; 0 where it lies inside
 const outside = async (control: Locator, around: Locator) => {
@@ -110,4 +111,93 @@ for (const dir of ["ltr", "rtl"])
     await expect(control).toHaveAttribute("aria-valuenow", "1000");
     await expect(control).toBeFocused();
     await expect.poll(() => outside(control, page.getByRole("region"))).toBe(0);
+  });
+
+test("End on a separator keeps it in the region also when the application changes the width in place", async ({
+  page,
+}) => {
+  await page.goto("/columns.html?widths&inplace");
+  const control = separator(page, "Name");
+  await control.focus();
+  await page.keyboard.press("End");
+  await expect(control).toHaveAttribute("aria-valuenow", "1000");
+  await expect(control).toBeFocused();
+  await expect.poll(() => outside(control, page.getByRole("region"))).toBe(0);
+});
+
+for (const [name, value] of [
+  ["zoom", "0.5"],
+  ["transform", "scale(0.5)"],
+] as const)
+  test(`"Move to end" by Enter keeps the button in view in a chooser the application scales by ${name}`, async ({
+    page,
+  }) => {
+    await page.goto("/columns.html?many=40");
+    await openChooser(page);
+    await chooser(page).evaluate(
+      (dialog, [property, to]) => dialog.style.setProperty(property, to),
+      [name, value] as const,
+    );
+    const button = await lineButton(page, "Move to end Name");
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      chooser(page).getByRole("checkbox").last(),
+    ).toHaveAccessibleName("Name");
+    await expect.poll(() => outside(button, chooser(page))).toBe(0);
+  });
+
+const statusButton = (page: Page) =>
+  page.getByRole("button", { name: "Filter Status", exact: true });
+// Filters by Status, and makes sure that its button is out of the region's view before the press on its badge
+const clearStatus = async (page: Page, hide: () => Promise<void>) => {
+  await set(page, {
+    filters: { status: { kind: "categorical", selected: ["active"] } },
+  });
+  // The new filter's rows bring the region back to its top, a frame later
+  await settled(page);
+  await hide();
+  const region = page.getByRole("region").first();
+  await expect
+    .poll(
+      () => outside(statusButton(page), region),
+      "could not check: the button is in view from the start",
+    )
+    .toBeGreaterThan(0);
+  await page.getByRole("button", { name: /^Clear filter Status/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(statusButton(page)).toBeFocused();
+  await expect.poll(() => outside(statusButton(page), region)).toBe(0);
+};
+
+test("Enter on a badge brings the filter button into view beside a sticky column too wide to stick on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/filter-dialog.html?answer&sticky");
+  await clearStatus(page, () =>
+    page.evaluate(() =>
+      document.querySelector("th")?.style.setProperty("min-width", "380px"),
+    ),
+  );
+});
+
+// The header that takes more than half of the region scrolls away with the rows; without an answer to the cleared filter
+// no new rows bring the region back to its top
+for (const [layout, height] of [
+  ["answer", "200px"],
+  ["stickyHeader=region", "50px"],
+] as const)
+  test(`Enter on a badge brings the filter button into view in a region scrolled down (${layout}), and the window stays`, async ({
+    page,
+  }) => {
+    await page.goto(`/filter-dialog.html?rows=50&${layout}`);
+    await clearStatus(page, () =>
+      page.evaluate((to) => {
+        const region = document.querySelector<HTMLElement>(".sdt-region");
+        region?.style.setProperty("max-height", to);
+        region?.scrollTo(0, 600);
+      }, height),
+    );
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   });

@@ -280,7 +280,12 @@ class LocalPages<Row> {
     const first = hold(isObject(query) ? query : ({} as DataTableQuery));
     this.#answer = { held: first, page: undefined };
     this.#initialSort = isSortList(first.sort) ? copySort(first.sort) : [];
-    untrack(() => this.#settle(() => this.held, this.#starting()));
+    untrack(() =>
+      this.#settle(
+        () => this.held,
+        (rows) => this.#starting(rows),
+      ),
+    );
     // Its first run, at once, finds creation's read, unless an `onerror` at creation changed what `rows` reads
     $effect.pre(() => {
       void this.#got;
@@ -325,12 +330,25 @@ class LocalPages<Row> {
 
   // Answers the query `ask` gives, at the offset `place` gives, and holds it; a failure is reported and changes
   // nothing. An answered query equal to the one held keeps both objects (LOCAL-52)
-  #settle(ask: () => HeldQuery, place: Place): void {
+  #settle(
+    ask: () => HeldQuery,
+    placeOver: (rows: readonly Row[] | undefined) => Place,
+  ): void {
     try {
       const asked = ask();
       // Untracked, so an intent called in an effect makes it depend on the intent's argument alone (LOCAL-56, #1755)
       untrack(() => {
-        const answer = answered(this.#run, asked, place);
+        // A new list given in the same step whose page the held query has not: the query asked for may have one
+        const next = this.#next;
+        if (next)
+          try {
+            const answer = answered(next.run, asked, placeOver(next.rows));
+            this.#take({ ...next, ...answer });
+            return;
+          } catch {
+            // Answered from the list before, as the new one's failure is reported when it is taken
+          }
+        const answer = answered(this.#run, asked, placeOver(this.#rows));
         if (this.#answered(answer.held)) return;
         this.#answer = answer;
         this.#loaded ||= this.#hasRows();
@@ -341,13 +359,15 @@ class LocalPages<Row> {
   }
 
   apply(intent: QueryIntent): void {
+    untrack(() => this.#catchUp());
     this.#settle(
       () =>
         nextQuery(
           untrack(() => this.held),
           intent,
         ),
-      asAsked,
+      // A page asked for of the list before can lie past the end of the new one
+      (rows) => (this.#loaded || this.#hasRows(rows) ? atLast : asAsked),
     );
   }
 
@@ -381,15 +401,19 @@ class LocalPages<Row> {
   // (LOCAL-56). A query that is no object goes to the query function as given, which refuses it (LOCAL-54)
   replace(written: DataTableQuery): void {
     untrack(() => {
-      // A new list given in the same step is taken first: over the list before, the offset could lie past the end.
-      // Not one the held query has no page of: the query written is then placed over the list before
-      if (this.#next?.page) this.#adopt();
+      this.#catchUp();
       if (this.#unchanged(written)) return;
       this.#settle(
         () => (isObject(written) ? hold(written) : (written as HeldQuery)),
-        this.#starting(),
+        (rows) => this.#starting(rows),
       );
     });
+  }
+
+  // Takes a new list given in the same step before a change is answered: over the list before, an offset could lie past
+  // the end, or a sort be refused for a row that has gone. One the held query has no page of waits: see `#settle`
+  #catchUp(): void {
+    if (this.#next?.page) this.#adopt();
   }
 
   // Whether a read brings a new list, or a failure to read one; the same list again is no new one
@@ -412,13 +436,20 @@ class LocalPages<Row> {
   // Takes the answer over a new read, which the getters give already, and reports why there is none
   #adopt(): void {
     const next = this.#next;
+    if (next === undefined) this.#seen = this.#got;
+    else {
+      this.#take(next);
+      next.failures.forEach((failure) => this.#report(failure));
+    }
+  }
+
+  // Holds a new read, its query function and an answer over it
+  #take({ rows, run, held, page }: Omit<Adopted<Row>, "failures">): void {
     this.#seen = this.#got;
-    if (next === undefined) return;
-    this.#rows = next.rows;
-    this.#run = next.run;
-    this.#answer = { held: next.held, page: next.page };
-    if (next.page) this.#loaded ||= this.#hasRows();
-    next.failures.forEach((failure) => this.#report(failure));
+    this.#rows = rows;
+    this.#run = run;
+    this.#answer = { held, page };
+    if (page) this.#loaded ||= this.#hasRows();
   }
 
   // Where the page shown stands: the pager's numbers, which the table's `pageInfo` gives too (LOCAL-57)

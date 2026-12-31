@@ -95,6 +95,22 @@ describe("search options: declared, defaults filled", () => {
   });
 });
 
+it("refuses a value that is no text also where the entry is not enumerable, and keeps the setting", async () => {
+  const probe = mount({
+    searchOptions,
+    query: { ...Q0, searchSettings: { mode: "ranked" } },
+  });
+  await probe.answer(0, A1());
+  probe.connection.table.onsearchsettings(
+    Object.defineProperty({}, "mode", { value: 7 }),
+  );
+  expect(probe.onerror).toHaveBeenCalledTimes(1);
+  expect(probe.send).toHaveBeenCalledTimes(1);
+  expect(probe.connection.query.searchSettings).toMatchObject({
+    mode: "ranked",
+  });
+});
+
 // How a query with settings reaches the helper: as the initial query, written, or through onsearchsettings
 type Way = (settings: Readonly<Record<string, string>>) => Promise<{
   probe: ReturnType<typeof mount>;
