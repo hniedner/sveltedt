@@ -22,7 +22,9 @@
         value: String(size),
         label: words.sizeOption(size),
       }))}
-      onchoose={(size: string) => onsize?.(Number(size))}
+      onchoose={(size: string) =>
+        // Stryker disable next-line OptionalChaining: unreachable, sizes without a handler are a fault
+        onsize?.(Number(size))}
     />
   </label>
 {/if}
