@@ -126,3 +126,30 @@ it("asks isSelected and name again for a row it keeps", async () => {
   await rerender({ rows: [...rows] });
   expect(checked("Clear n-1")).toBe(true);
 });
+
+// As a list that comes in pieces does (docs/guides/local-rows.md)
+it("keeps the ticked row, its element and its place as rows join at the end", async () => {
+  const rows = make(2);
+  const props = {
+    ...table(rows, [name]),
+    selection: {
+      isSelected: ({ row }: { row: Item }) => row.id === "r1",
+      name: ({ row }: { row: Item }) => `Select ${row.name}`,
+    },
+    onselectrow: vi.fn(),
+    onselectpage: vi.fn(),
+  };
+  const { rerender } = render(DataTable<Item>, props);
+  const boxes = () => screen.getAllByRole<HTMLInputElement>("checkbox");
+  const [, first, ticked] = boxes();
+  await rerender({ rows: make(4) });
+  expect(boxes()[1]).toBe(first);
+  expect(boxes()[2]).toBe(ticked);
+  expect(boxes().map(({ checked }) => checked)).toEqual([
+    false,
+    false,
+    true,
+    false,
+    false,
+  ]);
+});

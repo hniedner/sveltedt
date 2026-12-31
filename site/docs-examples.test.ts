@@ -48,6 +48,10 @@ const TESTED: Readonly<Record<string, readonly [test: string, by: string]>> = {
     "site/browser/passages.spec.ts",
     "consumer/src/lib/passages.ts",
   ],
+  "consumer/src/lib/pieces.svelte.ts": [
+    "site/pieces.svelte.test.ts",
+    "consumer/src/lib/pieces.svelte.ts",
+  ],
   "consumer/src/lib/plain-rows.ts": [
     "site/browser/first-answer.spec.ts",
     "consumer/src/lib/plain-rows.ts",
@@ -99,6 +103,7 @@ const TESTED: Readonly<Record<string, readonly [test: string, by: string]>> = {
   "consumer/src/routes/later/+page.svelte": [CONSUMER, "${PROD}/later"],
   "consumer/src/routes/local/+page.svelte": [CONSUMER, "${PROD}/local"],
   "consumer/src/routes/own-orders/+server.ts": [CONSUMER, "${PROD}/own-orders"],
+  "consumer/src/routes/pieces/+page.svelte": [CONSUMER, "${PROD}/pieces"],
   "consumer/src/routes/ranked/+page.svelte": [CONSUMER, "${PROD}/ranked"],
   "consumer/src/routes/transport/+page.svelte": [CONSUMER, "${PROD}/transport"],
   "consumer/src/routes/transport/orders/+server.ts": [

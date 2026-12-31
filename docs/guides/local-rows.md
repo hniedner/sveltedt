@@ -199,6 +199,216 @@ search, the filters and the sort as they are. If the user can change while the p
 it, the next one would see what the one before searched and ticked: [load the page
 afresh](own-server.md#when-the-user-changes-on-an-open-page).
 
+**Rows that come in pieces.** A long list can take many requests, such as 3,000 rows in pieces of 100. You need not wait
+for the last one: show the rows that are there, and let the user sort, search and page them meanwhile. The table
+announces the first rows and each change the user makes, but not the pieces, as they change no query; leave `busy`
+out, which would mark the usable table as busy. Three things are the page's to do. It says how many rows are there
+("1,200 of 3,234 loaded"), and at the end, or where a piece fails, once more for a screen reader. It gives the table a
+text for a search without a match, as only the rows that are there were searched. And it decides when later rows join:
+without a sort they come at the end and move nothing; under a sort they can belong above the row somebody reads, so
+here they wait until the user asks for them or all are there. At the end the rows of a sorted table so move once, and
+the page says that all are loaded. This page of the consumer project,
+`src/routes/pieces/+page.svelte`, does all three:
+
+<!-- quick start: consumer/src/routes/pieces/+page.svelte -->
+
+```svelte
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
+  import type { DataTableColumn } from "@coding_doc/sveltedt";
+  import { createLocalSource } from "@coding_doc/sveltedt/local";
+  import type { LocalSource } from "@coding_doc/sveltedt/local";
+  import type { Order } from "../../lib/orders.ts";
+  import { Pieces, type Piece } from "../../lib/pieces.svelte.ts";
+
+  const columns: DataTableColumn<Order>[] = [
+    {
+      id: "name",
+      label: "Order",
+      value: ({ row }) => row.name,
+      sortable: ["asc", "desc"],
+    },
+  ];
+
+  async function next(
+    from: number,
+    signal: AbortSignal,
+  ): Promise<Piece<Order>> {
+    const answer = await fetch(`/pieces/orders?from=${from}`, { signal });
+    if (!answer.ok) throw new Error(`The route answered ${answer.status}.`);
+    return answer.json();
+  }
+
+  const pieces = new Pieces<Order>(next, () => source.query.sort.length > 0);
+  const source: LocalSource<Order> = createLocalSource<Order>({
+    rows: () => pieces.shown,
+    columns: { name: {} },
+    tableColumns: columns,
+    locale: "en",
+    query: { limit: 5 },
+  });
+  onMount(() => {
+    void pieces.read();
+    return () => pieces.stop();
+  });
+
+  const loaded = $derived(
+    `${pieces.shown.length} of ${pieces.total} orders loaded`,
+  );
+  // Read out once, at the end or at a failure, and not for each piece. A failure of the first piece the table says itself
+  const news = $derived(
+    pieces.state === "done"
+      ? `All ${pieces.shown.length} orders are loaded.`
+      : pieces.state === "failed" && pieces.shown.length > 0
+        ? `Loading stopped, ${loaded}.`
+        : "",
+  );
+  // A button of the line can go while it has focus, by a press or as the last piece comes: focus then moves to the line
+  let line: HTMLElement;
+  $effect.pre(() => {
+    void [pieces.waiting, pieces.state];
+    const focused = document.activeElement;
+    if (line?.contains(focused))
+      void tick().then(() => {
+        if (!focused?.isConnected) line?.focus();
+      });
+  });
+</script>
+
+<p bind:this={line} tabindex="-1">
+  {#if pieces.shown.length > 0 && pieces.state !== "done"}
+    {loaded}
+    {#if pieces.waiting > 0}
+      <button type="button" onclick={() => pieces.show()}>
+        Show {pieces.waiting} more
+      </button>
+    {/if}
+    {#if pieces.state === "failed"}
+      <button type="button" onclick={() => void pieces.read()}>
+        Load the rest
+      </button>
+    {/if}
+  {/if}
+</p>
+<p role="status">{news}</p>
+<DataTable
+  {...source.table}
+  {columns}
+  getRowId={({ row }) => row.id}
+  caption="Orders"
+  regionLabel="Orders"
+  status={pieces.shown.length > 0 || pieces.state === "done"
+    ? source.table.status
+    : pieces.state === "failed"
+      ? "failed"
+      : "loading"}
+  onretry={() => void pieces.read()}
+  messages={pieces.state === "done"
+    ? {}
+    : { noMatch: `No match in the ${loaded} so far.` }}
+/>
+{#if pieces.shown.length > 0 && source.pager}
+  <Pagination {...source.pager} label="Orders pages" />
+{/if}
+```
+
+The reading itself is a module to copy, `src/lib/pieces.svelte.ts`. It asks for one piece after the other, keeps what is
+there when one fails and reads on from there, and drops a piece that is still on its way when the page is left or the
+list begins anew (`restart`):
+
+<!-- quick start: consumer/src/lib/pieces.svelte.ts -->
+
+```ts
+// A list of rows that comes in pieces until it is complete, for a table that sorts and searches it in the browser. The
+// first rows show as soon as they are there. Without a sort, later ones join at the end and move none. While the user has
+// sorted the table they can belong above the row being read, so they wait until the user asks for them, or until all are
+// there: the rows then move once, instead of with every piece.
+import { untrack } from "svelte";
+
+export interface Piece<Row> {
+  rows: Row[];
+  // How many rows there are in all
+  total: number;
+}
+
+export class Pieces<Row> {
+  // The rows for the table, all that came, and how many there are in all: 0 before the first piece
+  shown = $state.raw<Row[]>([]);
+  #came = $state.raw<Row[]>([]);
+  total = $state(0);
+  state = $state<"reading" | "failed" | "done">("reading");
+  readonly #next: (from: number, signal: AbortSignal) => Promise<Piece<Row>>;
+  readonly #sorted: () => boolean;
+  #running: AbortController | undefined;
+
+  // `next` fetches the piece that starts at row `from`; `sorted` says whether the user sorts the table
+  constructor(
+    next: (from: number, signal: AbortSignal) => Promise<Piece<Row>>,
+    sorted: () => boolean,
+  ) {
+    this.#next = next;
+    this.#sorted = sorted;
+  }
+
+  // How many rows came and wait
+  get waiting(): number {
+    return this.#came.length - this.shown.length;
+  }
+
+  show(): void {
+    this.shown = this.#came;
+  }
+
+  // Reads on from the rows that are there: at the start, and after a failure. A piece still on its way is dropped
+  read(): Promise<void> {
+    // Untracked, so an effect that calls this does not run again with each piece
+    return untrack(() => this.#read());
+  }
+
+  async #read(): Promise<void> {
+    this.stop();
+    const { signal } = (this.#running = new AbortController());
+    this.state = "reading";
+    try {
+      do {
+        const piece = await this.#next(this.#came.length, signal);
+        if (signal.aborted) return;
+        // Without rows before the end, or without the number of all, there would be no end to the asking
+        if (!Number.isInteger(piece.total))
+          throw new Error("A piece came without the number of all rows.");
+        if (piece.rows.length === 0 && this.#came.length < piece.total)
+          throw new Error("A piece came without rows.");
+        this.#came = [...this.#came, ...piece.rows];
+        this.total = piece.total;
+        if (this.#came.length >= piece.total) this.state = "done";
+        if (this.state === "done" || !this.#sorted()) this.show();
+      } while (this.state !== "done");
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error(error);
+      this.state = "failed";
+    }
+  }
+
+  // Starts from nothing, for another list or a new one
+  restart(): void {
+    this.#came = [];
+    this.shown = [];
+    void this.read();
+  }
+
+  // Ends the request that runs, as the page is left
+  stop(): void {
+    this.#running?.abort();
+  }
+}
+```
+
+Each request must give its rows in the same order, or a row can come twice and another not at all; two rows with one id on
+one page show the table's alert. A selection keeps its rows by their ids, whichever are there. If the list is so long that
+nobody waits for its end, let [a server](connect-a-server.md) sort and search it.
+
 **How many rows.** 10,000 rows is the size the local source is budgeted for. With 10,000 rows of 16 columns in pages of
 1000, on a standard 4-CPU GitHub runner in Chromium, CI's budget job holds the median of 30 presses, from the press to
 the painted frame that shows the new rows, to 150 ms for a page change, 250 ms for a new sort and 200 ms for a new
