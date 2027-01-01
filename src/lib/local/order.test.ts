@@ -411,6 +411,12 @@ describe("LOCAL-17", () => {
     expect(message).toMatch(/\b1\b/);
     expect(message).toContain("sortValue");
   });
+  it("names for the sortValue of a refused value only what its type can sort", () => {
+    const query = build(rowsOf([new Date(0)]), { type: "string" });
+    expect(refusal(() => query(sortBy("asc"))).message).toMatch(
+      /a sortValue that returns a string\.$/,
+    );
+  });
 });
 
 // @spec("LOCAL-18")

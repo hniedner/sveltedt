@@ -661,6 +661,42 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
     await drag.release();
   });
 
+  for (const { from, to, mark } of [
+    { from: "Name", to: "Date", mark: "sdt-drop-end" },
+    { from: "Date", to: "Code", mark: "sdt-drop-start" },
+  ])
+    test(`${from}'s grip over ${to}'s entry: the half of the line outside the entry is drawn too`, async ({
+      page,
+    }) => {
+      await open(page);
+      const drag = await beginDrag(page, gripIn(page, from));
+      const entry = entryOf(page, to);
+      await drag.moveTo(await centreOf(entry));
+      await expect(entry).toHaveClass(new RegExp(mark));
+      const found = await entry.boundingBox();
+      if (found === null) throw new Error("could not check: no box");
+      // The first row of pixels wholly outside the entry, as a clip is widened to whole pixels
+      const outside = () =>
+        page.screenshot({
+          clip: {
+            x: found.x,
+            y:
+              mark === "sdt-drop-end"
+                ? Math.ceil(found.y + found.height)
+                : Math.floor(found.y) - 1,
+            width: found.width,
+            height: 1,
+          },
+          animations: "disabled",
+        });
+      await settled(page);
+      const shown = await outside();
+      await entry.evaluate((el, name) => el.classList.remove(name), mark);
+      await expect.poll(async () => alike(shown, await outside())).toBe(false);
+      await page.keyboard.press("Escape");
+      await drag.release();
+    });
+
   const ends = [
     { by: "a release over Date's entry", end: "release" },
     { by: "a release below the chooser", end: "below" },

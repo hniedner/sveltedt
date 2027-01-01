@@ -1286,6 +1286,8 @@
 /* @spec("COL-52") */
 .sdt-option:where(.sdt-drop-start, .sdt-drop-end) {
   position: relative;
+  /* Half of the line lies outside the entry, which clips otherwise */
+  overflow-y: visible;
 }
 
 /* @spec("COL-52") */
