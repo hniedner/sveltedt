@@ -135,8 +135,8 @@ class ServerPages<Row> {
   // The sort of the query, which a reset restores (CONN-14), a copy of its own so a change to the sort shown does not
   // reach it (CONN-57); none when it breaks its type, so a reset can recover from an initial query refused by CONN-54
   readonly #initialSort: readonly DataTableSortEntry[];
-  // Whether a first page was given and still answers the query: the mount below follows what creation did, unless a
-  // different query written before it dropped the page (CONN-52)
+  // Whether a first page was given for the query held, readable or not: the mount below follows what creation did,
+  // unless a different query written before it dropped the page (CONN-52)
   #given: boolean;
   // The draw of the last request sent, 0 before the first; a given answer counts as draw 1 (CONN-40)
   #draw: number;
@@ -204,7 +204,7 @@ class ServerPages<Row> {
   mount(): () => void {
     const onerror = (error: Error): void => this.#options.onerror(error);
     this.#mounted = true;
-    this.#write = this.#writeWhileMounted;
+    this.#write = this.#setAndLoad;
     this.#refuse = onerror;
     const before = this.#draw;
     for (const error of this.#unreported) onerror(error);
@@ -249,8 +249,8 @@ class ServerPages<Row> {
       if (this.#mounted && this.#controller === running) this.#loadNow();
     });
 
-  // `isLastPage`: the request for the last page, in place of one past it
-  #loadNow(isLastPage = false): void {
+  // `secondTry`: sent for the last page after the answer to a request past it
+  #loadNow(secondTry = false): void {
     const refused = this.#refusalNow();
     if (refused !== undefined) return this.#notSent(refused);
     const signal = this.#supersede();
@@ -263,7 +263,7 @@ class ServerPages<Row> {
       this.status = "loading";
       this.busy = false;
     }
-    this.#request(++this.#draw, signal, isLastPage);
+    this.#request(++this.#draw, signal, secondTry);
   }
 
   // Puts a new load in the place of the running request, before that one's listeners hear the abort; returns its signal
@@ -289,7 +289,7 @@ class ServerPages<Row> {
   }
 
   // Sends the query held as request number `sent` and shows its answer
-  #request(sent: number, signal: AbortSignal, isLastPage: boolean): void {
+  #request(sent: number, signal: AbortSignal, secondTry: boolean): void {
     const asked = (this.#asked = this.query);
     const request = buildRequest(this.#options.columns, asked, sent);
     // A request that fails for any reason ends the same way: not busy, `'failed'`, then one call of `onerror`. The
@@ -309,7 +309,7 @@ class ServerPages<Row> {
         if (read instanceof Error) return fail(read);
         this.#controller = undefined;
         // Once: a last page that is empty too is shown as it is
-        if (!isLastPage && this.#toLastPage(read, asked)) return;
+        if (!secondTry && this.#toLastPage(read, asked)) return;
         this.busy = false;
         this.answer = { ...read, asked };
         this.status = "ready";
@@ -459,7 +459,7 @@ class ServerPages<Row> {
   };
 
   // A write while mounted is refused as an intent is, or sets the query and sends it (CONN-47, CONN-48)
-  readonly #writeWhileMounted = (next: ConnectionHeldQuery): void => {
+  readonly #setAndLoad = (next: ConnectionHeldQuery): void => {
     const refused = refusalOf(this.#options.columns, next);
     if (refused !== undefined) return this.#refuse(refused);
     this.#set(next);

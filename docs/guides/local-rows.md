@@ -492,7 +492,7 @@ such characters: about 2 s). A server route that passes a client's query to `cre
 the request, the page size, the number of columns sorted by and of columns filtered, the length and the words of its
 search and filter texts, and the number and the length of the selected values (the function below), and declares no
 column of long texts (`searchable: false` keeps it out of the search alone, not out of a filter sent by hand); the
-table's own fields send at most 255 characters (`maxLength`). Reading those texts into words, and a text as a number,
+table's own fields send at most 255 characters by default (`maxLength`). Reading those texts into words, and a text as a number,
 takes time linear in their length; a sort that names a column twice, or a word or selected value too long to match
 (about 32,000 characters in V8, the engine of Node and Chrome), is refused with an `Error` that holds none of the text,
 and a column id the map lacks is named by its length alone when it has more than 64 characters, else with its control,

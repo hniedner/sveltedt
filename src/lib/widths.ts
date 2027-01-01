@@ -107,8 +107,9 @@ export function pinPx(
   return () => element.style.removeProperty(property);
 }
 
-// Calls `changed` at once and on each change of an element's size, null being none, until the function it returns is called: for an
-// $effect. Without a ResizeObserver (an adopter's jsdom test) it does nothing
+// Calls `changed` with the observer's first report, never before it returns, and on each change of an element's size,
+// null being none, until the function it returns is called: for an $effect. Without a ResizeObserver (an adopter's
+// jsdom test) it does nothing
 export function watchSizes(
   elements: Iterable<Element | null>,
   changed: () => void,

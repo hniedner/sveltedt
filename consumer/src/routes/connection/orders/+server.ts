@@ -29,7 +29,7 @@ export const GET: RequestHandler = ({ url }) => {
     error(400, "Invalid paging.");
   const search = query.get("search[value]") ?? "";
   const name = query.get("columns[1][search][value]") ?? "";
-  // The table's own fields send at most 255 characters
+  // The table's own fields send at most 255 characters by default
   if ([...search].length > 255 || [...name].length > 255)
     error(400, "Invalid search.");
   const matching = rows.filter(({ name: shown }) => {

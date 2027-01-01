@@ -2,7 +2,7 @@ import { DEV } from "esm-env";
 import {
   firstFault,
   hasDuplicate,
-  isEmpty,
+  isBlank,
   isObject,
   isRowId,
   isSortEntry,
@@ -50,8 +50,8 @@ interface Column {
 // The tests of RND-05's column rows, each for one column; validateTable asks whether a column fails, faultPlace which
 // is the first. A column that is not an object has no id (RND-05); a cell snippet is a function too
 const idEmpty = (column: Column): boolean =>
-  isEmpty((column as Partial<Column> | null)?.id);
-const labelEmpty = (column: Column): boolean => isEmpty(column.label);
+  isBlank((column as Partial<Column> | null)?.id);
+const labelEmpty = (column: Column): boolean => isBlank(column.label);
 const contentMissing = (column: Column): boolean =>
   typeof column.value !== "function" && typeof column.cell !== "function";
 
@@ -83,8 +83,8 @@ export function validateTable<Row>(
   // The sort faults come after every fault of RND-05's table (SORT-15), the filter faults after those (FILT-32)
   return (
     firstFault<TableFault>([
-      ["captionEmpty", () => isEmpty(caption)],
-      ["regionLabelEmpty", () => isEmpty(regionLabel)],
+      ["captionEmpty", () => isBlank(caption)],
+      ["regionLabelEmpty", () => isBlank(regionLabel)],
       ["noColumns", () => !isList(columns) || columns.length === 0],
       // Array.from reads a hole, which `some` skips, as undefined: no column, as null is
       ["columnIdEmpty", () => Array.from(columns).some(idEmpty)],
@@ -93,7 +93,7 @@ export function validateTable<Row>(
         () => hasDuplicate(columns.map((column) => column.id)),
       ],
       ["columnLabelEmpty", () => columns.some(labelEmpty)],
-      // Every label is a string here: isEmpty above refused the rest
+      // Every label is a string here: isBlank above refused the rest
       [
         "columnLabelDuplicate",
         () => hasDuplicate(columns.map((column) => column.label.trim())),
@@ -250,7 +250,7 @@ const ALIGNS: readonly unknown[] = Object.keys({
 const given = <T>(value: T): value is NonNullable<T> =>
   value !== undefined && value !== null;
 
-// THEME-56: a class hook given that is not a function, or, for the rows a ready table shows, a call that throws.
+// THEME-56: a class hook given that is not a function, or, for any row given to a ready table, a call that throws.
 // What it returns is often the data's, which must not take the table away: the markup reads any value as text. A hook that writes state throws too (Svelte's state_unsafe_mutation,
 // since the table runs this check in a $derived). Running before the markup, it keeps a hook that throws from reaching
 // it; a hook that answers differently on a second call is outside the contract ("must only read"). It stops at the first
@@ -271,7 +271,7 @@ function hookInvalid<Row, Hook>(
   }
 }
 
-/** Whether `rowClass` breaks THEME-56, called for each shown row. */
+/** Whether `rowClass` breaks THEME-56, called for each row given. */
 export const rowClassInvalid = <Row>(
   input: Pick<DataTableProps<Row>, "rows" | "status" | "rowClass">,
 ): boolean =>
@@ -280,8 +280,8 @@ export const rowClassInvalid = <Row>(
   });
 
 /**
- * Whether `cellClass` breaks THEME-56, called for each drawn cell. A hidden column's cells are not drawn, so it is not
- * called for them (THEME-28): `hidden` is the table's own list of the hidden ids, as the markup reads it.
+ * Whether `cellClass` breaks THEME-56, called for each row given and each of its columns that is not hidden (THEME-28):
+ * `hidden` is the table's own list of the hidden ids, as the markup reads it.
  */
 export const cellClassInvalid = <Row>(
   input: Pick<
@@ -377,7 +377,7 @@ export function rowFault<Row>(
   const ids = Array.from(rows, (row) => readId(getRowId, row));
   const read = ids.filter((id) => id !== null);
   return firstFault<TableFault>([
-    ["rowIdEmpty", () => read.some(isEmpty)],
+    ["rowIdEmpty", () => read.some(isBlank)],
     ["rowIdDuplicate", () => hasDuplicate(read)],
     ["rowIdUnreadable", () => read.length < ids.length],
   ]);
@@ -460,7 +460,7 @@ export function faultPlace<Row>(
       at("columns", firstPair(columns.map((each) => each.label.trim()))),
     columnContentMissing: () => column(contentMissing),
     rowIdEmpty: () =>
-      at("rows", [ids().findIndex((id) => id !== null && isEmpty(id))]),
+      at("rows", [ids().findIndex((id) => id !== null && isBlank(id))]),
     rowIdDuplicate: () => at("rows", firstPair(ids())),
     rowIdUnreadable: () => at("rows", [ids().indexOf(null)]),
     sortableInvalid: () => column(sortableInvalid),

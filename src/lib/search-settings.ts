@@ -1,7 +1,7 @@
 // The search options' checks and the settings they read (#1736, #1737), shared by the table, which shows them, and
 // the connection helper, which holds them; pure, and free of the helper's refusal texts, which the table's bundle
 // does not need
-import { hasDuplicate, isEmpty, isObject, isRecord } from "./checks.js";
+import { hasDuplicate, isBlank, isObject, isRecord } from "./checks.js";
 import type { DataTableSearchOption } from "./types.ts";
 
 /** The search settings: each option's id with the value of one of its choices. */
@@ -11,7 +11,7 @@ export type SearchSettings = Readonly<Record<string, string>>;
 const isChoice = (choice: unknown): boolean =>
   isObject(choice) &&
   typeof choice["value"] === "string" &&
-  !isEmpty(choice["label"]);
+  !isBlank(choice["label"]);
 // At least two choices, each as its type says, each value once
 const isChoices = (choices: unknown): boolean =>
   Array.isArray(choices) &&
@@ -22,7 +22,7 @@ const isChoices = (choices: unknown): boolean =>
 const isOption = (option: unknown): boolean =>
   isObject(option) &&
   typeof option["id"] === "string" &&
-  !isEmpty(option["label"]) &&
+  !isBlank(option["label"]) &&
   isChoices(option["choices"]);
 
 /**

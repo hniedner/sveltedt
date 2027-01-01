@@ -115,8 +115,8 @@
 
 /* The sticky header (STK-01, STK-16): the table is a stacking context, so the header's z-index lifts it over the
    positioned content of the rows and over nothing outside the table. The header row has the body's surface and text
-   colour with `stickyHeader`, so rows never show through it, whether it is stuck or not; it sticks only while the
-   30 % rule holds (STK-04). Its `top` is `stickyTop`, set through the CSSOM */
+   colour with `stickyHeader`, so rows never show through it, whether it is stuck or not; `StickyHeader`
+   decides when it sticks (`sdt-stuck`) and sets its `top` */
 /* @spec("STK-16") */
 :where(.sdt-sticky-header) {
   isolation: isolate;
@@ -638,7 +638,7 @@
 /* The page-size select is at least 24 px high (A11Y-39): WebKit draws it 23 px high at the pager's font and ignores a
    minimum height on a select that keeps its own look, so its height is the line, the padding and the border, or 24 px
    (docs/styling.md: a rule that changes the select's padding or border sets `block-size` too). One class's weight, so
-   an application's rule of a class or an element wins (THEME-50) */
+   an application's rule of a class and an element wins (THEME-50) */
 /* @spec("A11Y-39") */
 :where(select).sdt-field {
   block-size: max(24px, calc(1lh + 0.75em + 2px));
@@ -967,10 +967,10 @@
 
 /* While the columns are resizable, the box column and the details column are 40 px wide (SEL-12, CHILD-12): their
    cells drop the inline padding and centre their control, so the details button, 34 px wide at the default font,
-   keeps room on each side for its focus indicator; the box column's cells get the same rule. After the cells' paddings
-   and alignments, which it ties with */
+   keeps room on each side for its focus indicator; the box column's cells get the same rule. The table's own rows
+   only, not those of a table in a detail row. After the cells' paddings and alignments, which it ties with */
 /* @spec("CHILD-12") */
-:where(.sdt-fixed) .sdt-control {
+:where(.sdt-fixed > * > tr) > .sdt-control {
   padding-inline: 0;
   text-align: center;
 }

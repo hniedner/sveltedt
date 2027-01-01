@@ -50,7 +50,7 @@
   const field = globalThis.document?.getElementById(id) as
     HTMLInputElement | null | undefined;
   if (field && field.value !== field.defaultValue) box.input(field.value);
-  export const clear = (): void => box.discard();
+  export const discard = (): void => box.discard();
 </script>
 
 <!-- Shown for the global search and, in a column's filter dialog, for a text filter's field (FILT-01). A plain

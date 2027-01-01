@@ -63,8 +63,7 @@ export const filterInvalid = (
   column: FilterInput["columns"][number],
 ): boolean => hasFilter(null)(column) && filterShapeFault(column.filter);
 
-// The filter faults of FILT-32's table, the first row that applies; a filter given as null, or categorical with an
-// empty options list and no value selected, is no filter, as left out (filterOf)
+// The filter faults of FILT-32's table, the first row that applies
 export function filterFault(input: FilterInput): TableFault | null {
   const { columns, filters } = input;
   return firstFault<TableFault>([
@@ -77,7 +76,7 @@ export function filterFault(input: FilterInput): TableFault | null {
     ],
     // `filters` given and not an object
     ["filterStateInvalid", () => filters != null && !isRecord(filters)],
-    // An entry that is not as its column's filter allows
+    // An entry that is not as its column's declared filter allows
     [
       "filterStateInvalid",
       () =>

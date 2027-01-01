@@ -95,7 +95,8 @@
   const selected = $derived(new Set(picks.selected));
   const isSelected = (value: string) => selected.has(value);
   // The values selected since the dialog opened: one that no option has stays a choice, unticked, until it closes, so
-  // its box keeps focus and a slip can be undone (#1825). No state: the markup reads it anew at each change of `picks`
+  // its box keeps focus and a slip can be undone (#1825). Not reactive: the markup reads it anew at each change of
+  // `picks`
   let seen: readonly string[];
   const offerChoices = (
     of: Extract<DataTableFilter, { kind: "categorical" }>,
@@ -111,7 +112,7 @@
      opens it on a press of the button and holds whether it is open. The text filter's field is the search field's part
      and class, given this column's applied text (FILT-01). A categorical filter's options are one checkbox each,
      checked while its value is selected, or while a press `filters` has not answered selects it (FILT-17, FILT-62),
-     with `emptyOption` one more for no value, last (FILT-53); a press emits the next selection, in the options' order
+     with `emptyOption` one more for no value (FILT-53); a press emits the next selection, in the options' order
      (FILT-04); a press toggles within the selection a press `filters` has not answered (FILT-61). Over 10 options a
      find field narrows the ones shown (FILT-52, FILT-18); a press still builds on all of them -->
 <button

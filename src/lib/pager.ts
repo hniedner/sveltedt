@@ -8,7 +8,7 @@ import {
   firstFault,
   hasDuplicate,
   isCount,
-  isEmpty,
+  isBlank,
   isObject,
 } from "./checks.js";
 
@@ -17,18 +17,18 @@ import {
 // Changed: 0-based pages, named gaps, no page array, a pure function.
 export type PageItem = number | "gap-start" | "gap-end";
 
-// The number row for page index `current` of `pages` pages: a page index, or a named gap (two need distinct keys);
+// The number row for page index `index` of `pages` pages: a page index, or a named gap (two need distinct keys);
 // at most seven places (PAGE-02)
-export function pageNumbers(current: number, pages: number): PageItem[] {
-  if (pages <= 7) return Array.from({ length: pages }, (_, index) => index);
+export function pageNumbers(index: number, pages: number): PageItem[] {
+  if (pages <= 7) return Array.from({ length: pages }, (_, at) => at);
   const last = pages - 1;
   // Stryker disable next-line StringLiteral: equivalent, a gap's name is only its key and every gap shows as one mark
-  if (current <= 3) return [0, 1, 2, 3, 4, "gap-end", last];
-  if (current >= pages - 4)
+  if (index <= 3) return [0, 1, 2, 3, 4, "gap-end", last];
+  if (index >= pages - 4)
     // Stryker disable next-line StringLiteral: equivalent, a gap's name is only its key and every gap shows as one mark
     return [0, "gap-start", last - 4, last - 3, last - 2, last - 1, last];
   // Stryker disable next-line StringLiteral: equivalent while the two keys differ, which a mutant of one of them keeps
-  return [0, "gap-start", current - 1, current, current + 1, "gap-end", last];
+  return [0, "gap-start", index - 1, index, index + 1, "gap-end", last];
 }
 
 // Every field is meaningful only for input validatePager accepts
@@ -196,7 +196,7 @@ export function validatePager(input: PaginationProps): PagerFault | null {
     number.total,
     number.offset,
     number.limit,
-    ["labelEmpty", () => isEmpty(input.label)],
+    ["labelEmpty", () => isBlank(input.label)],
     size.sizes,
     size.inSizes,
     ["pageHandlerMissing", () => typeof input.onpage !== "function"],

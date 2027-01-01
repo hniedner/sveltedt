@@ -18,7 +18,8 @@
   // (PAGE-44). `?chosen` draws only the selected rows, a list of chosen rows: a box unticked takes its row away.
   // `?refuse=r1` (ids joined by commas) gives `isSelectable`, which refuses those rows, and "select page" leaves them
   // out, as an application does (PRD-B34); without it there is no `isSelectable`. `?stickyHeader` and
-  // `?stickyHeader=region` give that prop, `?stickyCols` makes Name sticky. A test replaces `rows`, `selected`,
+  // `?stickyHeader=region` give that prop, `?stickyCols` makes Name sticky. `?nested` puts a table "Parts" with boxes in
+  // each detail row. A test replaces `rows`, `selected`,
   // `expanded` and `columnState` through window.__table.set.
   interface Item {
     id: string;
@@ -110,6 +111,19 @@
 {#snippet detail({ row }: { readonly row: Item })}
   <p>More about {row.name}</p>
   <a href="#open-{row.id}">Open {row.name}</a>
+  {#if query.has("nested")}<DataTable
+      rows={[row]}
+      columns={[columns[1]]}
+      {getRowId}
+      caption="Parts"
+      regionLabel="Parts table"
+      selection={{
+        isSelected: () => false,
+        name: () => `Select part ${row.code}`,
+      }}
+      onselectrow={() => undefined}
+      onselectpage={() => undefined}
+    />{/if}
 {/snippet}
 
 {#snippet items()}

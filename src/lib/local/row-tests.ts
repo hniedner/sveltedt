@@ -87,7 +87,7 @@ function searchTexts<Row>(
   });
 }
 
-// The field a message names for a table column's value, apart from the map's own `value`
+// Names a table column's value in a message, and tells `filterTexts` to read it as the cell shows it
 const TABLE_VALUE = "value of tableColumns";
 
 export type RowTest = (index: number) => boolean;
@@ -163,12 +163,12 @@ function selectedTest<Row>(
   // The same function for the selected values and the cells: another one would give the same key to another text
   const keyOf = textKeys();
   // Looked up, not tried one by one: on a server the client chooses how many there are, and how long
-  const selected = new Set(values.map(keyOf));
+  const caselessKeys = new Set(values.map(keyOf));
   const starts = new Set(values.map(startOf));
   // Each distinct text, compared once (#1764)
   const distinct = new Map<string | number | undefined, string>();
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
-  const keys = searchTexts(source, id, entry, "").map((cell) => {
+  const cellKeys = searchTexts(source, id, entry, "").map((cell) => {
     source.look(() => id);
     const text = fold(cell);
     // A long text gets its key only where it starts as a selected value does. Those without one are one entry, which no
@@ -181,10 +181,10 @@ function selectedTest<Row>(
   const matching = new Set<string | number | undefined>();
   for (const [key, text] of distinct) {
     source.look(() => id);
-    if (starts.has(startOf(text)) && selected.has(keyOf(caseless(text))))
+    if (starts.has(startOf(text)) && caselessKeys.has(keyOf(caseless(text))))
       matching.add(key);
   }
-  return (index) => matching.has(keys[index]);
+  return (index) => matching.has(cellKeys[index]);
 }
 
 // A column filter's test, or none when it does not apply: an empty selection (LOCAL-26)

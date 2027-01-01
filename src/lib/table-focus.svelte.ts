@@ -16,7 +16,6 @@ export class TableFocus {
   // input there is no table. It must run before the button leaves the DOM.
   // The hand-off runs while the going button is still drawn; on its first run no button is
   readonly keep = (button: HTMLElement | null | undefined): void => {
-    // Stryker disable next-line OptionalChaining: unreachable, see above
     if (button?.matches(":focus")) this.take();
   };
   // `row`: a data row takes it instead, the one now in the place of the row whose control had it (hand-over.svelte.ts)

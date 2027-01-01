@@ -197,11 +197,11 @@ function within(order: Int32Array, kept: Kept): Int32Array {
  * rows for each column sorted by; reading a text into words, or a text as a number, takes time linear in the text's
  * length. A server that reads the query from a request first caps, as it would for a database, the size of the request,
  * `limit`, the number of columns sorted by and of columns filtered, the length of the search and filter texts (the
- * table's fields hold at most 255 characters), the number and the length of the selected values, and the words of all
- * texts together; the guide on rows you already have has the function to copy, which counts words as the search does. A
- * sort that names a column twice throws, and so does a search or a text filter of more than 255 words, and a word or
- * selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome), with a message that
- * holds none of its text.
+ * table's fields hold at most 255 characters by default), the number and the length of the selected values, and the
+ * words of all texts together; the guide on rows you already have has the function to copy, which counts words as the
+ * search does. A sort that names a column twice throws, and so does a search or a text filter of more than 255 words,
+ * and a word or selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome), with a
+ * message that holds none of its text.
  *
  * Between queries the function keeps only integers of the rows (4 bytes per row each): the ranks of each column sorted so
  * far, the order of the last sort and the positions of the rows that passed the last filters and search. A column's

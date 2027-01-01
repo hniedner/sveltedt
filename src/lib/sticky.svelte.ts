@@ -25,7 +25,7 @@ export interface StickyHost {
 // The markup binds `thead` and `headRow` and reads `stuck`; the focus scroll reads `stuck` and `top`.
 //
 // The header sticks only while `stickyTop` plus its height is at most 30 % of the viewport's height (STK-04): an
-// observer of the header row reads its height, at once and on each change, and watches the viewport through a media
+// observer of the header row reads its height, and again on each change, and watches the viewport through a media
 // query list for that height and offset; the list's listener goes with the next list or the effect, so there is no
 // listener on `window` or `document` (FOOT-02). Without the two APIs (an adopter's jsdom test) the header does not
 // stick. A server render has neither, so a server-rendered header sticks from hydration on
@@ -162,7 +162,7 @@ export class StickyCells {
   constructor(host: StickyCellsHost) {
     this.#host = host;
     // The sticky cells' inline-start offsets (STK-03, STK-05): the sum of the drawn widths of the sticky cells before
-    // each, read from the header row's leading cells by an observer, at once and on each change of their size (a
+    // each, read from the header row's leading cells by an observer, and again on each change of their size (a
     // resize, a wider content, a viewport change). The cells it watches follow the shown columns and the box and
     // details columns. Without a ResizeObserver (an adopter's jsdom test, a server render) no cell gets an offset
     $effect(() => {

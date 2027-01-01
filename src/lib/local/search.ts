@@ -17,9 +17,10 @@ const diacritics = (text: string): string =>
 // The text as the search reads it, in a cell and in the search text alike (LOCAL-20 to LOCAL-22); İ loses its dot
 // to diacritics
 export const fold = (text: string): string =>
-  // Printable ASCII is its own folded text; returned as it is, a search of such rows takes about 40 % less time
+  // Printable ASCII is returned as it is, capitals too: a search of such rows takes about 40 % less time
   // (100,000 rows of 20 columns, Node 26, 2026-12-22; #1764)
-  // Stryker disable next-line ConditionalExpression: made true, equivalent, only slower; false fails LOCAL-20
+  // Made true it is only slower, but that "A a" counts as one word; false fails LOCAL-20
+  // Stryker disable next-line ConditionalExpression: see above
   /[^ -~]/.test(text)
     ? diacritics(text)
         .replace(/\r\n|[\r\n\u2028\u2029]/g, " ")
@@ -179,8 +180,8 @@ function together(words: readonly string[]): string[] {
 }
 
 // The most words of a search or a text filter. Each that every row holds is looked for in every row, so one request
-// could hold a server for long. The table's own fields send at most 255 characters, so 128 words. Counted before any is
-// made a pattern
+// could hold a server for long. The table's own fields send at most 255 characters by default, so 128 words. Counted
+// before any is made a pattern
 const MOST_WORDS = 255;
 export function parseSearch(text: string): Words {
   const { include, exclude } = wordsOf(text);

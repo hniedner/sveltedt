@@ -1002,6 +1002,27 @@ test.describe("CHILD-12, while resizable the details column is 40 px wide with n
   });
 });
 
+// @spec("CHILD-12")
+test("CHILD-12, a table in a detail row of a resizable table keeps the padding of its own box cells", async ({
+  page,
+}) => {
+  const cells = page
+    .getByRole("table", { name: "Parts" })
+    .locator(".sdt-control");
+  const padding = () =>
+    cells.evaluateAll((all) =>
+      all.map((cell) => getComputedStyle(cell).paddingInline),
+    );
+  await page.goto("/select.html?nested");
+  await set(page, { expanded: ["r1"] });
+  await expect(cells).toHaveCount(2);
+  const own = await padding();
+  expect(own).not.toContain("0px");
+  await set(page, { columnState: { hidden: [], widths: WIDTHS } });
+  await expectWidth(detailsHead(page), 40);
+  await expect.poll(padding).toEqual(own);
+});
+
 // @spec("CHILD-16")
 test("CHILD-16, Tab reaches a row's box, details button and cell controls, then its open detail row's, before the next row", async ({
   page,

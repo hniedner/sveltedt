@@ -58,9 +58,9 @@ preference, not access control: leave a column a user must not see out of `colum
 
 > `readonly` `optional` **order?**: readonly `string`[] \| `null`
 
-The display order, a list of column ids; null or absent: the given order. Columns it does not name follow in their
-given order; an id that names no column, and a column named again after its first place, change nothing, so a
-stored order outlives a release that adds or removes a column.
+The display order after the sticky columns, a list of column ids; null or absent: the given order. Columns it does
+not name follow in their given order; an id that names no column, and a column named again after its first place,
+change nothing, so a stored order outlives a release that adds or removes a column.
 
 ##### widths?
 
@@ -742,7 +742,7 @@ none).
 
 > **columns**: readonly [`DataTableColumn`](#datatablecolumn)\<`Row`\>[]
 
-The columns, in this order.
+The columns, in this order, the sticky ones first.
 
 ##### columnState?
 
@@ -2078,12 +2078,13 @@ is not sortable.
 
 > `readonly` `optional` **sticky?**: `boolean` \| `null`
 
-`true`: the column sticks at the inline start while the table scrolls sideways, the document with `stickyHeader`,
-the region without it; any other value: it scrolls. Sticky columns come first, in their given order, whatever
-`columnState.order` says, and cannot be moved; the box and details columns stick before them. The table computes
-their offsets from the drawn widths, and scrolls a control that receives keyboard focus under them clear of them.
-Since 1.4.1 they stick only while together they take at most 70 % of the width that scrolls, the region's or, with
-`stickyHeader`, the viewport's: past that, as one long value can bring it, they scroll with the other columns.
+`true`: the column sticks at the inline start while the table scrolls sideways, the document with
+`stickyHeader: true`, else the region; any other value: it scrolls. Sticky columns come first, in their given
+order, whatever `columnState.order` says, and cannot be moved; the box and details columns stick before them. The
+table computes their offsets from the drawn widths, and scrolls a control that receives keyboard focus under them
+clear of them. Since 1.4.1 they stick only while together they take at most 70 % of the width that scrolls, the
+region's or, with `stickyHeader: true`, the viewport's: past that, as one long value can bring it, they scroll with
+the other columns.
 
 ***
 
