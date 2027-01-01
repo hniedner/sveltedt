@@ -203,8 +203,8 @@ function within(order: Int32Array, kept: Kept): Int32Array {
  * selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome), with a message that
  * holds none of its text.
  *
- * Between queries the function keeps, of the rows, integers only (4 bytes per row each): the ranks of each column sorted so far,
- * the order of the last sort and the positions of the rows that passed the last filters and search. A column's
+ * Between queries the function keeps only integers of the rows (4 bytes per row each): the ranks of each column sorted so
+ * far, the order of the last sort and the positions of the rows that passed the last filters and search. A column's
  * values for the order (`sortValue` or `value`) are read once; a page change reads no row's value; a change of the
  * filters or the search reads the search texts again (`filterValue` or `value`), built per query and kept nowhere.
  */
@@ -213,8 +213,8 @@ export function createLocalQuery<Row>(
 ): (query: DataTableQuery) => LocalPage<Row> {
   checkOptions(options);
   const { rows } = options;
-  // A copy of the map just checked: a later change to it or its entries changes nothing here. Each field is read as checkEntry
-  // read it, so an entry's inherited field counts
+  // A copy of the map just checked: a later change to it or its entries changes nothing here. Each field is read as
+  // checkEntry read it, so an entry's inherited field counts
   const columns: Record<string, LocalColumn<Row>> = Object.fromEntries(
     Object.entries(options.columns).map(([id, entry]) => [
       id,

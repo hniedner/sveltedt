@@ -149,10 +149,9 @@ class ServerPages<Row> {
   // Requests are sent only while mounted: before mount (in the script, or during a server render) the mount sends the
   // query, and after unmount nothing is left to show an answer (CONN-51)
   #mounted = false;
-  // The failures reported at mount, never on the server, in this order: declared search options that break their type,
-  // as the helper then holds no settings (#1736), a given answer that cannot be read (CONN-41), then each write refused
-  // before mount (CONN-53); a refused initial query follows them. First of all comes a page found unreadable under a
-  // refused query that a write replaced (`#unreadable`)
+  // The failures reported at mount, never on the server, in this order: `#unreadable`, if a write replaced its query;
+  // declared search options that break their type (#1736); a given answer that cannot be read (CONN-41); each write
+  // refused before mount (CONN-53). A refused initial query follows them
   readonly #unreported: Error[];
   // A given page that could not be read under a refused query, reported only if a write replaces that query
   #unreadable: Error | undefined;
@@ -580,7 +579,8 @@ class ServerPages<Row> {
       this.#apply({ kind: "reset", sort: this.#initialSort });
     });
 
-  // The page asked for, with the totals of the last answer, also while the next one loads: the pager's numbers, which the table's `pageInfo` gives too (CONN-55)
+  // The page asked for, with the totals of the last answer, also while the next one loads: the pager's
+  // numbers, which the table's `pageInfo` gives too (CONN-55)
   position():
     | Pick<
         PaginationQueryProps,
@@ -608,7 +608,7 @@ class ServerPages<Row> {
  *
  * Call it in a component's script: it registers an `onMount`, which must run while that component initialises, and
  * Svelte does not run it on the server. With `answer` given it shows that page from creation, on the server too, and
- * sends nothing on mount; without it, it sends one request on mount. While mounted it sends one more for each
+ * sends nothing on mount, unless that page lies past the last one; without it, it sends one request on mount. While mounted it sends one more for each
  * `pager.onpage`, `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
  * `table.onretry`, `reload()` and write to `query` that changes it (none when a sort or a filter is refused; before
  * mount an intent only sets the query, which the mount sends), and maps each answer; a later request,

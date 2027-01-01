@@ -51,8 +51,8 @@ sort that names a column twice throws, and so does a search or a text filter of 
 selected value too long to match (about 32,000 characters in V8, the engine of Node and Chrome), with a message that
 holds none of its text.
 
-Between queries the function keeps, of the rows, integers only (4 bytes per row each): the ranks of each column sorted so far,
-the order of the last sort and the positions of the rows that passed the last filters and search. A column's
+Between queries the function keeps only integers of the rows (4 bytes per row each): the ranks of each column sorted so
+far, the order of the last sort and the positions of the rows that passed the last filters and search. A column's
 values for the order (`sortValue` or `value`) are read once; a page change reads no row's value; a change of the
 filters or the search reads the search texts again (`filterValue` or `value`), built per query and kept nowhere.
 

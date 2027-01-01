@@ -1,10 +1,10 @@
 import { isEmpty } from "./checks.js";
 import type { DataTableColumn, DataTableColumnState } from "./types.ts";
 
-// The whole next column state after a press on the chooser's box of column `id` (COL-05). `applied` is the
-// list `hiddenOf` gives, which is not always the stored `state.hidden` (COL-25). A shown column's id is added to it, a hidden one's every occurrence leaves it (a column named twice is no fault), and every
-// other key and id is passed on as given, so the application stores the state as it is and never merges a partial
-// change
+// The whole next column state after a press on the chooser's box of column `id` (COL-05). `applied` is the list
+// `hiddenOf` gives, which is not always the stored `state.hidden` (COL-25). A shown column's id is added to it, a hidden
+// one's every occurrence leaves it (a column named twice is no fault), and every other key and id is passed on as
+// given, so the application stores the state as it is and never merges a partial change
 export function nextColumnState(
   state: DataTableColumnState | null | undefined,
   applied: readonly string[],

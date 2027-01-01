@@ -13,7 +13,7 @@ Connects `DataTable` and `Pagination` to a server that speaks the DataTables ser
 
 Call it in a component's script: it registers an `onMount`, which must run while that component initialises, and
 Svelte does not run it on the server. With `answer` given it shows that page from creation, on the server too, and
-sends nothing on mount; without it, it sends one request on mount. While mounted it sends one more for each
+sends nothing on mount, unless that page lies past the last one; without it, it sends one request on mount. While mounted it sends one more for each
 `pager.onpage`, `pager.onsize`, `table.onsort`, `table.onfilters`, `table.onsearch`, `table.onreset`,
 `table.onretry`, `reload()` and write to `query` that changes it (none when a sort or a filter is refused; before
 mount an intent only sets the query, which the mount sends), and maps each answer; a later request,
@@ -331,10 +331,10 @@ The options of the JSON form: `send` receives the plain object, which the applic
 > `readonly` `optional` **answer?**: `unknown`
 
 The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the table
-shows it from creation, so the server's HTML holds its rows, and no request goes out on mount, but
-for the last page where the answer shows that the page asked for lies past it (in development one can too, for the
-row after a short page; it counts in `draw`). It is read with the checks of every
-answer, except `draw`, and counts as draw 1, so the next request sends `draw=2`. Build the
+shows it from creation, so the server's HTML holds its rows, and no request goes out on mount (in
+development one can, for the row after a short page; it counts in `draw`). Where it shows that the page asked for
+lies past the last one, the table starts loading instead, and the mount asks for the last page. It is read with the
+checks of every answer, except `draw`, and counts as draw 1, so the next request sends `draw=2`. Build the
 server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no map
 entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server. `undefined`
 is no answer: the helper then loads the first page on mount.
@@ -486,10 +486,10 @@ JavaScript) is sent bracketed.
 > `readonly` `optional` **answer?**: `unknown`
 
 The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the table
-shows it from creation, so the server's HTML holds its rows, and no request goes out on mount, but
-for the last page where the answer shows that the page asked for lies past it (in development one can too, for the
-row after a short page; it counts in `draw`). It is read with the checks of every
-answer, except `draw`, and counts as draw 1, so the next request sends `draw=2`. Build the
+shows it from creation, so the server's HTML holds its rows, and no request goes out on mount (in
+development one can, for the row after a short page; it counts in `draw`). Where it shows that the page asked for
+lies past the last one, the table starts loading instead, and the mount asks for the last page. It is read with the
+checks of every answer, except `draw`, and counts as draw 1, so the next request sends `draw=2`. Build the
 server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no map
 entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server. `undefined`
 is no answer: the helper then loads the first page on mount.

@@ -201,8 +201,8 @@
   function follow() {
     if (drag !== null) drag.over = entryAt(last.x, last.y);
   }
-  // The dragged column's index during a drag, -1 otherwise: an entry it would land on is marked before it where it
-  // stands earlier, after it where it stands later (COL-52)
+  // The dragged column's index during a drag, -1 otherwise: an entry above the dragged one is marked at its
+  // top, one below at its bottom (COL-52)
   const dragFrom = $derived(
     // Equivalent: with no drag, findIndex finds no column (`drag?.id` is undefined, and `?.` is for the types) and no
     // mark reads the index (a landing needs a drag); the condition made true is killed by the start mark's row

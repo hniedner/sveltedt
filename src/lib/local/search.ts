@@ -117,8 +117,8 @@ export function finder(marks: string): (text: string) => boolean {
 // Such a text its reader does see: no space and no invisible character
 const isSymbol = (text: string): boolean => isSeen(text) && isMarks(text);
 
-// One part of the search text: a `!` word excludes unless it is a single letter or digit, and keeps its inner
-// quotes; another word drops them; an empty word is none
+// One part of the search text: a `!` word excludes, and keeps its inner quotes, but not a single letter, digit or
+// character one cannot see; another word drops its quotes; an empty word is none
 function wordOf(part: string): {
   readonly exclude: boolean;
   readonly word: string;

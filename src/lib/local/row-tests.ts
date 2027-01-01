@@ -160,7 +160,7 @@ function selectedTest<Row>(
   chosen: readonly string[],
 ): RowTest {
   const values = chosen.map(selectedKey);
-  // One for the selected values and the cells: a key means the same text only within one of these
+  // The same function for the selected values and the cells: another one would give the same key to another text
   const keyOf = textKeys();
   // Looked up, not tried one by one: on a server the client chooses how many there are, and how long
   const selected = new Set(values.map(keyOf));
