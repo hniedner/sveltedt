@@ -299,8 +299,8 @@ range })` once, with the opposite of what `isSelected` says, `rowId` as `getRowI
   rows whose filtered total is above 0 and at or below the offset asked for (a page pressed while a search loads, rows
   removed meanwhile, an old address) is not shown: one more request asks for the last page. With `answer`, the answer
   body a server loaded for the starting query, it shows that page from the start, in the server's HTML too, sends
-  nothing on mount (in development, only the question for the row after a short page; the last page, where the starting
-  query's lies past it), and counts on from
+  nothing on mount, unless that page lies past the last one (in development also the question for the row after a short
+  page), and counts on from
   `draw=2`; an `answer` it cannot read starts the failed state and reaches `onerror` once, in the browser. `createConnectionRequest` builds the request it
   sends for a query, as `draw=1`, for that server load, and throws when the query names a column id no map entry
   serves. Its tests use answers written by hand and the recorded answers of datatables-backend (CONN-38); the consumer
