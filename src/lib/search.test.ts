@@ -272,6 +272,15 @@ describe('"Reset table" ends a search that waits', () => {
     await table.at(2000);
     expect(table.onsearch).not.toHaveBeenCalled();
   });
+
+  it("also where the applied search has outer spaces, as an address can bring them", async () => {
+    const table = mount(withFilter({ onreset: vi.fn(), search: " red " }));
+    await table.paste("blue");
+    await fireEvent.click(screen.getByRole("button", { name: "Reset table" }));
+    await table.at(2000);
+    expect(table.onsearch).not.toHaveBeenCalled();
+    expect(table.field.value).toBe(" red ");
+  });
 });
 
 // @spec("FILT-57")

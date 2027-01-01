@@ -227,7 +227,7 @@ export function sortKeys<Row>(
             entry.type === undefined ? "" : ` as type '${entry.type}'`
           }; give its entry a sortValue that returns a ` +
           // Stryker disable next-line StringLiteral: wording that no statement fixes
-          "number, bigint, boolean, date or string.",
+          `${entry.type ?? "number, bigint, boolean, date or string"}.`,
       );
     return key as Key;
   });
