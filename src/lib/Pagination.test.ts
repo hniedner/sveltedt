@@ -344,6 +344,19 @@ describe("PAGE-45's hand-off focuses without scrolling, in the simulated DOM", (
       focus.mockRestore();
     }
   });
+
+  // An application may name a step button as a page is named
+  it('Page 6 focused, firstPage reading "Page 1", the next props leave one page: its number takes focus, not the button before it', async () => {
+    const { rerender } = mount({
+      offset: 50,
+      limit: 10,
+      total: 100,
+      messages: { firstPage: "Page 1" },
+    });
+    button("Page 6").focus();
+    await rerender({ offset: 0, total: 5 });
+    expect(document.activeElement?.getAttribute("aria-current")).toBe("page");
+  });
 });
 
 // PAGE-45 where the pager sits in a shadow root: there `document.activeElement` is the shadow host, not the focused

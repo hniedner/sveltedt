@@ -66,7 +66,9 @@ The pager. Its props are {@link PaginationProps}.
     const label = words.pageLabel(place.page);
     // `?.` unreachable: the page the pager stands on always has its button, as pageNumbers keeps the current and the last
     // Stryker disable next-line ArrayDeclaration,OptionalChaining: held in the browser and unreachable, see above
+    // Without First, Previous, Next and Last, which an application may name as a page is named
     [...pagerNav.querySelectorAll("button")]
+      .slice(2, -2)
       // Stryker disable next-line ArrowFunction,ConditionalExpression,EqualityOperator,StringLiteral: held in the browser
       .find((button) => button.getAttribute("aria-label") === label)
       ?.focus({ preventScroll: true });
