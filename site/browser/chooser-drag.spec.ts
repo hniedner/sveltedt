@@ -675,13 +675,17 @@ test.describe("COL-52, during a drag the dragged entry and the landing entry car
       await expect(entry).toHaveClass(new RegExp(mark));
       const found = await entry.boundingBox();
       if (found === null) throw new Error("could not check: no box");
+      // The first row of pixels wholly outside the entry, as a clip is widened to whole pixels
       const outside = () =>
         page.screenshot({
           clip: {
             x: found.x,
-            y: mark === "sdt-drop-end" ? found.y + found.height : found.y - 2,
+            y:
+              mark === "sdt-drop-end"
+                ? Math.ceil(found.y + found.height)
+                : Math.floor(found.y) - 1,
             width: found.width,
-            height: 2,
+            height: 1,
           },
           animations: "disabled",
         });

@@ -92,7 +92,6 @@ export class SearchText {
   // "Reset table": the field shows the applied search again, and a pause that still runs ends with no search
   discard(): void {
     clearTimeout(this.#timer);
-    this.#newer = false;
     this.own = null;
   }
 
