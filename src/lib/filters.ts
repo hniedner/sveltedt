@@ -112,7 +112,7 @@ export const appliedFilter = (
 // The badges of the applied filters, in column order whatever the key order of `filters` (FILT-31), those of the
 // hidden columns last, each label marked (FILT-23). A text filter applies while its text is not blank, a categorical
 // one while something is selected; the input is valid here (FILT-32). A categorical badge names the selected options
-// by label in the options' order, the empty option last (FILT-22).
+// by label in the order `offered` gives (FILT-22).
 export function badges<Row>(
   columns: readonly DataTableColumn<Row>[],
   filters: DataTableProps<Row>["filters"],

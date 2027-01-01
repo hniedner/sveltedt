@@ -35,14 +35,14 @@ export class Popover {
   }
 
   beforeToggle = (event: ToggleEvent): void => {
-    const open = event.newState === "open";
+    const opening = event.newState === "open";
     // Closed without an event (`gone`): what the dialog held goes first, so the new opening starts anew
-    if (open && this.open) {
+    if (opening && this.open) {
       this.open = false;
       this.#onToggle();
       flushSync();
     }
-    this.open = open;
+    this.open = opening;
     this.#onToggle();
   };
 

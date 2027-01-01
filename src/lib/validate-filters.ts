@@ -57,13 +57,14 @@ export const hasFilter =
   (column: FilterInput["columns"][number]): boolean =>
     filterOf(column, filters) !== null;
 
-// A column whose filter is not as its type says
+// A column whose filter is not as its type says. An empty options list passes, whatever `filters` selects; for the
+// handler, below, a selected value makes it a filter
 export const filterInvalid = (
   column: FilterInput["columns"][number],
 ): boolean => hasFilter(null)(column) && filterShapeFault(column.filter);
 
 // The filter faults of FILT-32's table, the first row that applies; a filter given as null, or categorical with an
-// empty options list, is no filter, as left out (filterOf)
+// empty options list and no value selected, is no filter, as left out (filterOf)
 export function filterFault(input: FilterInput): TableFault | null {
   const { columns, filters } = input;
   return firstFault<TableFault>([
