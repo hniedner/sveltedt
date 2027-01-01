@@ -116,7 +116,7 @@ export const queryKey = (query: HeldQuery): string =>
   ]);
 
 // The query a table's props show, as one text; a table not given its page has no offset and no limit.
-// A prop given as null is absent, as `filled` reads it, which its type does not say
+// A prop given as null is absent, which its type does not say; `filled` reads the others so, but keeps null filters
 export const tableQueryKey = (
   {
     sort,

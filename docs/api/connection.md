@@ -331,8 +331,9 @@ The options of the JSON form: `send` receives the plain object, which the applic
 > `readonly` `optional` **answer?**: `unknown`
 
 The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the table
-shows it from creation, so the server's HTML holds its rows, and no request goes out on mount (in
-development one can, for the row after a short page; it counts in `draw`). It is read with the checks of every
+shows it from creation, so the server's HTML holds its rows, and no request goes out on mount, but
+for the last page where the answer shows that the page asked for lies past it (in development one can too, for the
+row after a short page; it counts in `draw`). It is read with the checks of every
 answer, except `draw`, and counts as draw 1, so the next request sends `draw=2`. Build the
 server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no map
 entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server. `undefined`
@@ -485,8 +486,9 @@ JavaScript) is sent bracketed.
 > `readonly` `optional` **answer?**: `unknown`
 
 The answer body your backend gave for `query`, loaded on the server (in a SvelteKit `load`, for example): the table
-shows it from creation, so the server's HTML holds its rows, and no request goes out on mount (in
-development one can, for the row after a short page; it counts in `draw`). It is read with the checks of every
+shows it from creation, so the server's HTML holds its rows, and no request goes out on mount, but
+for the last page where the answer shows that the page asked for lies past it (in development one can too, for the
+row after a short page; it counts in `draw`). It is read with the checks of every
 answer, except `draw`, and counts as draw 1, so the next request sends `draw=2`. Build the
 server's request with `createConnectionRequest`. When it cannot be read, or the query names a column id no map
 entry serves, the table starts failed and `onerror` is called once, at mount, so never on the server. `undefined`

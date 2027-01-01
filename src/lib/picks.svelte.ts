@@ -26,9 +26,8 @@ export class Picks {
         // A change of the applied selection to an earlier waiting press's answers that press only; any other change
         // ends the wait; an equal selection given again is no change (FILT-61)
         else if (now !== before) {
-          const at = this.#sent
-            .slice(0, -1)
-            .findIndex((each) => key(each) === now);
+          const older = this.#sent.slice(0, -1);
+          const at = older.findIndex((each) => key(each) === now);
           this.#sent = at < 0 ? [] : this.#sent.toSpliced(at, 1);
         }
         before = now;

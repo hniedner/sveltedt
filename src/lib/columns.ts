@@ -1,21 +1,20 @@
 import { isEmpty } from "./checks.js";
 import type { DataTableColumn, DataTableColumnState } from "./types.ts";
 
-// The whole next column state after a press on the chooser's box of column `id` (COL-05). `hidden` is the list the
-// table applies: the given one, or only its ids that name no column while it names every column (COL-25). A shown
-// column's id is added to it, a hidden one's every occurrence leaves it (a column named twice is no fault), and every
+// The whole next column state after a press on the chooser's box of column `id` (COL-05). `applied` is the
+// list `hiddenOf` gives, which is not always the stored `state.hidden` (COL-25). A shown column's id is added to it, a hidden one's every occurrence leaves it (a column named twice is no fault), and every
 // other key and id is passed on as given, so the application stores the state as it is and never merges a partial
 // change
 export function nextColumnState(
   state: DataTableColumnState | null | undefined,
-  hidden: readonly string[],
+  applied: readonly string[],
   id: string,
 ): DataTableColumnState {
   return {
     ...state,
-    hidden: hidden.includes(id)
-      ? hidden.filter((other) => other !== id)
-      : [...hidden, id],
+    hidden: applied.includes(id)
+      ? applied.filter((other) => other !== id)
+      : [...applied, id],
   };
 }
 
@@ -84,10 +83,10 @@ export function hiddenOf(
   columns: readonly { readonly id: string }[],
   state: DataTableColumnState | null | undefined,
 ): readonly string[] {
-  const given = state?.hidden ?? [];
-  return columns.every(({ id }) => given.includes(id))
-    ? given.filter((id) => !columns.some((column) => column.id === id))
-    : given;
+  const stored = state?.hidden ?? [];
+  return columns.every(({ id }) => stored.includes(id))
+    ? stored.filter((id) => !columns.some((column) => column.id === id))
+    : stored;
 }
 
 // A footer: a snippet, or a text that is not empty (FTR-01, FTR-02)

@@ -149,10 +149,10 @@ class ServerPages<Row> {
   // Requests are sent only while mounted: before mount (in the script, or during a server render) the mount sends the
   // query, and after unmount nothing is left to show an answer (CONN-51)
   #mounted = false;
-  // The failures reported at mount, never on the server, in this order: a given answer that cannot be read (CONN-41),
-  // then each write refused before mount (CONN-53); a refused initial query follows them
-  // Declared search options that break their type are reported at mount, after a given page's fault (CONN-41): the
-  // helper then holds no settings (#1736)
+  // The failures reported at mount, never on the server, in this order: declared search options that break their type,
+  // as the helper then holds no settings (#1736), a given answer that cannot be read (CONN-41), then each write refused
+  // before mount (CONN-53); a refused initial query follows them. First of all comes a page found unreadable under a
+  // refused query that a write replaced (`#unreadable`)
   readonly #unreported: Error[];
   // A given page that could not be read under a refused query, reported only if a write replaces that query
   #unreadable: Error | undefined;
@@ -205,7 +205,7 @@ class ServerPages<Row> {
   mount(): () => void {
     const onerror = (error: Error): void => this.#options.onerror(error);
     this.#mounted = true;
-    this.#write = (next) => this.#writeAndSend(next);
+    this.#write = this.#writeWhileMounted;
     this.#refuse = onerror;
     const before = this.#draw;
     for (const error of this.#unreported) onerror(error);
@@ -270,9 +270,11 @@ class ServerPages<Row> {
   // Puts a new load in the place of the running request, before that one's listeners hear the abort; returns its signal
   #supersede(): AbortSignal {
     const running = this.#controller;
-    const { signal } = (this.#controller = new AbortController());
+    const replacement = new AbortController();
+    this.#controller = replacement;
     running?.abort();
-    return signal;
+    // Not the field's: a listener may have put a newer load there and aborted this one
+    return replacement.signal;
   }
 
   // A refused query is not sent. A request that runs for another one is dropped: its rows would stand under this one's page
@@ -442,7 +444,7 @@ class ServerPages<Row> {
 
   // A write before mount (in the script, or during a server render) only sets the query; one that differs from a given
   // first page's drops that page, so the mount loads (CONN-51, CONN-52)
-  #write = (next: ConnectionHeldQuery): void => {
+  readonly #writeBeforeMount = (next: ConnectionHeldQuery): void => {
     // Stryker disable next-line ConditionalExpression: `true` is equivalent: with no given page, before mount the
     // answer is none and the status "loading", the values this branch sets (an intent in the script only sets the
     // query too)
@@ -458,12 +460,15 @@ class ServerPages<Row> {
   };
 
   // A write while mounted is refused as an intent is, or sets the query and sends it (CONN-47, CONN-48)
-  #writeAndSend(next: ConnectionHeldQuery): void {
+  readonly #writeWhileMounted = (next: ConnectionHeldQuery): void => {
     const refused = refusalOf(this.#options.columns, next);
     if (refused !== undefined) return this.#refuse(refused);
     this.#set(next);
     this.load();
-  }
+  };
+
+  // What a write does now: `mount` and the unmount replace it
+  #write = this.#writeBeforeMount;
 
   // A refused write or intent is reported at once while mounted, kept for the mount before it, and dropped after
   // unmount (CONN-53, CONN-51)
@@ -575,7 +580,7 @@ class ServerPages<Row> {
       this.#apply({ kind: "reset", sort: this.#initialSort });
     });
 
-  // Where the page shown stands: the pager's numbers, which the table's `pageInfo` gives too (CONN-55)
+  // The page asked for, with the totals of the last answer, also while the next one loads: the pager's numbers, which the table's `pageInfo` gives too (CONN-55)
   position():
     | Pick<
         PaginationQueryProps,

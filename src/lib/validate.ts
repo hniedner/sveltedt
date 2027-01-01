@@ -170,13 +170,13 @@ function columnStateFault(columnState: unknown): TableFault | null {
 }
 
 // SEL-10: a selection given that is not an object with `isSelected` and `name` functions, with an `isSelectable` given
-// that is not a function, or given without both callbacks; then a fault of `rowsNamed`, which calls `isSelectable` as
+// that is not a function, or given without both callbacks; then a fault of `readsEachRow`, which calls `isSelectable` as
 // well. Null and undefined are no selection, and no `isSelectable`
 function rowSelectionFault<Row>(input: DataTableProps<Row>): TableFault | null {
   const { selection } = input;
   if (!given(selection)) return null;
   if (!selectionShaped(selection, input)) return "selectionInvalid";
-  return rowsNamed(input.rows, (row) => {
+  return readsEachRow(input.rows, (row) => {
     selection.isSelected({ row });
     selection.isSelectable?.({ row });
     return selection.name({ row });
@@ -196,13 +196,13 @@ const selectionShaped = <Row>(
   (!given(selection.isSelectable) || functions(selection.isSelectable));
 
 // CHILD-09: `expanded` given and not a list of row ids; `detail` given and not a function, or given without both
-// functions, or with a fault of `rowsNamed`. Null and undefined are no list and no detail; `detailName` is read only
+// functions, or with a fault of `readsEachRow`. Null and undefined are no list and no detail; `detailName` is read only
 // with `detail`, and an id on no row of the page is no fault
 function detailFault<Row>(input: DataTableProps<Row>): TableFault | null {
   const { detail, detailName, expanded } = input;
   const named = (): boolean =>
     typeof detailName === "function" &&
-    rowsNamed(input.rows, (row) => detailName({ row }));
+    readsEachRow(input.rows, (row) => detailName({ row }));
   return [
     () =>
       given(expanded) &&
@@ -217,20 +217,20 @@ function detailFault<Row>(input: DataTableProps<Row>): TableFault | null {
 const functions = (...values: unknown[]): boolean =>
   values.every((value) => typeof value === "function");
 
-// For each row given, the name `nameOf` reads (a box's, SEL-10, or a details button's, CHILD-09) is a text and no
-// call throws; one in which nothing can be seen, as a blank cell gives, is the row's id (Body.svelte). Run before the
+// Whether `read` throws for no row given: it calls what gives a box's name (SEL-10) or a details button's (CHILD-09).
+// What the name is, is not checked: Body.svelte makes a text of it, or takes the row's id. Run before the
 // markup, as THEME-56's hooks, so a throw never reaches it. `rows` may be left out while not ready (STATE-08); rows
 // given then are read as RND-05 reads their ids
-function rowsNamed<Row>(
+function readsEachRow<Row>(
   rows: DataTableProps<Row>["rows"],
-  nameOf: (row: Row) => unknown,
+  read: (row: Row) => unknown,
 ): boolean {
   if (!isList(rows)) return true;
   try {
     // The catch's block emptied returns undefined, which both callers read as false; this range holds only that
     // block (a directive must lead a statement, and none starts on the catch's line)
     // Stryker disable BlockStatement: equivalent, see above
-    rows.forEach(nameOf);
+    rows.forEach(read);
     return true;
   } catch {
     return false;

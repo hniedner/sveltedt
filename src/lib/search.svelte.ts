@@ -16,8 +16,7 @@ const CONTROL = /\p{Cc}/u;
 export class SearchText {
   // The field's text as typed; null: it shows the applied search, which is the one source of truth
   own = $state<string | null>(null);
-  // Typed since the field last took the applied text or applied its own (cleared by an apply that is not refused); a
-  // plain field, so the effect below does not rerun on it (`own` does, via `own?.trim()`)
+  // Typed since the field last took the applied text or applied its own (cleared by an apply that is not refused)
   #newer = false;
   // The texts emitted that the applied search has not shown yet, oldest first
   #sent: string[] = [];

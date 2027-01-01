@@ -121,9 +121,9 @@ type Read<Row> =
 type Place = (offset: number, total: number, limit: number) => number;
 
 // An initial offset at or past the total starts at the first page (DataTables' setStartPosition)
-const atStart: Place = (offset, total) => (offset < total ? offset : 0);
+const firstIfPast: Place = (offset, total) => (offset < total ? offset : 0);
 // New rows that leave the offset at or past the total show the last page
-const atLast: Place = (offset, total, limit) =>
+const lastIfPast: Place = (offset, total, limit) =>
   offset < total ? offset : Math.max(0, Math.ceil(total / limit) - 1) * limit;
 const asAsked: Place = (offset) => offset;
 
@@ -319,7 +319,7 @@ class LocalPages<Row> {
   }
 
   #starting(rows = this.#rows): Place {
-    return this.#loaded || this.#hasRows(rows) ? atStart : asAsked;
+    return this.#loaded || this.#hasRows(rows) ? firstIfPast : asAsked;
   }
 
   // Whether an answered query is the one held in value; a defined page means the held query was answered, so it is of
@@ -367,7 +367,7 @@ class LocalPages<Row> {
           intent,
         ),
       // A page asked for of the list before can lie past the end of the new one
-      (rows) => (this.#loaded || this.#hasRows(rows) ? atLast : asAsked),
+      (rows) => (this.#loaded || this.#hasRows(rows) ? lastIfPast : asAsked),
     );
   }
 
@@ -425,7 +425,7 @@ class LocalPages<Row> {
   #adopted(got: Read<Row>, held: HeldQuery): Adopted<Row> {
     const rows = "list" in got ? got.list : undefined;
     const run = open(got, this.#taken, this.#locale);
-    const place = this.#loaded ? atLast : this.#starting(rows);
+    const place = this.#loaded ? lastIfPast : this.#starting(rows);
     try {
       return { rows, run, failures: [], ...answered(run, held, place) };
     } catch (failure) {

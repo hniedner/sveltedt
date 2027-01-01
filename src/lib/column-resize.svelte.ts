@@ -105,6 +105,7 @@ export class ColumnResize {
     },
     drop: (x: number): void => {
       const held = this.#resizing;
+      // Before the resize below, which does nothing during a drag
       this.#resizing = null;
       // Stryker disable next-line ConditionalExpression: unreachable, see `move`
       if (held === null) return;
@@ -120,7 +121,7 @@ export class ColumnResize {
   };
   // What a header cell's separator needs: the drawn width, and the emit of the whole next state, which the table
   // shows only once `columnState` changes (COL-35). A key that resizes does nothing during a pointer drag, so one
-  // gesture emits once (COL-31); the drag's own release clears the drag before it resizes
+  // gesture emits once (COL-31)
   readonly of = (id: string): Resize | undefined => {
     if (this.sizing === null) return undefined;
     const { state, widths, emit } = this.sizing;

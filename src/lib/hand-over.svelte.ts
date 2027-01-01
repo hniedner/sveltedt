@@ -136,7 +136,8 @@ function refocus(
   take: (row?: HTMLElement) => void,
 ): () => void {
   const rows = dataRows(table);
-  // The details follow their row
+  // In the row, or in its details, which follow it. The last match: without details the next sibling is the next data
+  // row, so the row before the focused one matches too
   const at = rows.findLastIndex(
     (row) => row.contains(active) || row.nextElementSibling?.contains(active),
   );

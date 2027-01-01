@@ -112,7 +112,7 @@ const isShort = (text: string): boolean => text.length <= LONG;
 // What stands for a text in a Set: a short one itself, a longer one a number, the same for equal texts only. Its pieces
 // are short, so each gets its number by a lookup, and so does the row of their numbers. The letter before a short one
 // makes it no whole number: early Node 20, 22 and 24 find those by their value, and 32,000 chosen ones took 3 s
-function keysOfTexts(): (text: string) => string | number {
+function textKeys(): (text: string) => string | number {
   const numbers = new Map<string, number>();
   const numberOf = (text: string): number => {
     const number = numbers.get(text) ?? numbers.size;
@@ -160,7 +160,8 @@ function selectedTest<Row>(
   chosen: readonly string[],
 ): RowTest {
   const values = chosen.map(selectedKey);
-  const keyOf = keysOfTexts();
+  // One for the selected values and the cells: a key means the same text only within one of these
+  const keyOf = textKeys();
   // Looked up, not tried one by one: on a server the client chooses how many there are, and how long
   const selected = new Set(values.map(keyOf));
   const starts = new Set(values.map(startOf));

@@ -97,7 +97,9 @@
   // The values selected since the dialog opened: one that no option has stays a choice, unticked, until it closes, so
   // its box keeps focus and a slip can be undone (#1825). No state: the markup reads it anew at each change of `picks`
   let seen: readonly string[];
-  const choices = (of: Extract<DataTableFilter, { kind: "categorical" }>) => {
+  const rememberAndOffer = (
+    of: Extract<DataTableFilter, { kind: "categorical" }>,
+  ) => {
     seen = [...new Set([...seen, ...picks.selected])];
     return offered(of, words.emptyOption, seen);
   };
@@ -160,7 +162,7 @@
         }}
       />
     {:else}
-      {const options = $derived(choices(filter))}
+      {const options = $derived(rememberAndOffer(filter))}
       <!-- A find field above the options while there are more than 10, the option for no value included (FILT-52) -->
       {const finds = $derived(findable(options.length))}
       {const shown = $derived(finds ? narrowed(options, find) : options)}

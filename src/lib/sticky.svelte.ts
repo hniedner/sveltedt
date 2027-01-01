@@ -62,8 +62,8 @@ export class StickyHeader {
       const view = windowOf(row);
       const offset = this.top;
       const scroller = this.scroller;
-      // Made false, `!flow || !row` is held by STK-04 (sticky.spec.ts). Its `&&` is equivalent in output (`row` exists
-      // whenever `flow` holds, `stuck` needs `flow`; a plant failed no sticky row in three engines) but not in work: a
+      // Made false, `!wanted || !row` is held by STK-04 (sticky.spec.ts). Its `&&` is equivalent in output (`row` exists
+      // whenever `wanted` holds, `stuck` needs `wanted`; a plant failed no sticky row in three engines) but not in work: a
       // table without `stickyHeader` would run the observer and media query for nothing. Vitest kills the line's others
       if (
         // Stryker disable next-line ConditionalExpression,LogicalOperator: see above
