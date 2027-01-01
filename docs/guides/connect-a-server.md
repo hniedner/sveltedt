@@ -105,7 +105,7 @@ export const GET: RequestHandler = ({ url }) => {
     error(400, "Invalid paging.");
   const search = query.get("search[value]") ?? "";
   const name = query.get("columns[1][search][value]") ?? "";
-  // The table's own fields send at most 255 characters
+  // The table's own fields send at most 255 characters by default
   if ([...search].length > 255 || [...name].length > 255)
     error(400, "Invalid search.");
   const matching = rows.filter(({ name: shown }) => {
@@ -139,7 +139,7 @@ Everything in the request comes from the browser, and anyone can send it by hand
 pass the search texts as bound parameters, never as part of the query's text; take a sort column by its index from a
 list of columns your server holds, never by the name the request sends; never run a pattern the request sends (a
 categorical filter sends one with `regex=true`) without a limit on its cost; cap the page size, as this route does at
-100, and the length of each text (the table's own fields send at most 255 characters); and check access as on every
+100, and the length of each text (the table's own fields send at most 255 characters by default); and check access as on every
 other route of your app.
 
 Where users may see different rows, limit the rows to the user's first and answer the request over those alone. A

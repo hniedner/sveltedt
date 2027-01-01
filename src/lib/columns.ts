@@ -89,6 +89,6 @@ export function hiddenOf(
     : stored;
 }
 
-// A footer: a snippet, or a text that is not empty (FTR-01, FTR-02)
+// A footer: a snippet, or a text that is not blank (FTR-01, FTR-02)
 export const hasFooter = <Row>(column: DataTableColumn<Row>): boolean =>
   typeof column.footer === "function" || !isBlank(column.footer);

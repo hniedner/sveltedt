@@ -64,9 +64,9 @@ The pager. Its props are {@link PaginationProps}.
     // Stryker disable next-line ConditionalExpression,BooleanLiteral: held in the browser, see above
     if (!was || !pagerNav || holdsFocus(pagerNav)) return;
     const label = words.pageLabel(place.page);
+    // Without First, Previous, Next and Last, which an application may name as a page is named
     // `?.` unreachable: the page the pager stands on always has its button, as pageNumbers keeps the current and the last
     // Stryker disable next-line ArrayDeclaration,OptionalChaining: held in the browser and unreachable, see above
-    // Without First, Previous, Next and Last, which an application may name as a page is named
     [...pagerNav.querySelectorAll("button")]
       .slice(2, -2)
       // Stryker disable next-line ArrowFunction,ConditionalExpression,EqualityOperator,StringLiteral: held in the browser

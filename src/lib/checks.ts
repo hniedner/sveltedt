@@ -12,7 +12,7 @@ export const firstFault = <Fault>(
 export const hasDuplicate = (values: readonly unknown[]): boolean =>
   new Set(values).size !== values.length;
 
-// A text that is not a string counts as empty: callers the type does not reach can pass one (RND-05, PAGE-16)
+// A text that is not a string counts as blank: callers the type does not reach can pass one (RND-05, PAGE-16)
 export const isBlank = (text: unknown): boolean =>
   typeof text !== "string" || text.trim() === "";
 
