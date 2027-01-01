@@ -47,7 +47,8 @@ const QUERY_FIELDS: readonly (readonly [
   ],
 ];
 
-// The query with its defaults, or a refusal naming its first field that is not of its shape
+// The query with a default for each field left undefined (a null is not, unlike in `filled`), or a refusal naming its
+// first field that is not of its shape
 export function readQuery(query: unknown): Required<DataTableQuery> {
   if (!isObject(query)) refuseQuery("The query must be an object.");
   const read: Record<string, unknown> = {};

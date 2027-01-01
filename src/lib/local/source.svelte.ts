@@ -211,7 +211,7 @@ interface Answer<Row> {
   readonly page: LocalPage<Row> | undefined;
 }
 // The held query's answer over a new read, with what the source keeps of it, and why there is no page
-interface Adopted<Row> extends Answer<Row> {
+interface Preview<Row> extends Answer<Row> {
   readonly rows: readonly Row[] | undefined;
   readonly run: (q: DataTableQuery) => LocalPage<Row>;
   readonly failures: readonly unknown[];
@@ -242,7 +242,7 @@ class LocalPages<Row> {
   readonly #options: LocalSourceOptions<Row>;
   readonly #locale: string;
   readonly #taken: Taken;
-  // What `rows` gives, read again when what it reads changes; a derived value, so it never throws
+  // What `rows` gives, read again when what it reads changes; `readRows` catches what it throws
   readonly #got = $derived.by(() => readRows(this.#options));
   // The answer over a read not taken yet, none when it brings no new list. Derived, so the table gets the new rows with
   // the change that brought them: written by the effect below, in the middle of Svelte's update, they were drawn after
@@ -251,7 +251,7 @@ class LocalPages<Row> {
     const got = this.#got;
     const { held } = this.#answer;
     return untrack(() =>
-      this.#isNew(got) ? this.#adopted(got, held) : undefined,
+      this.#isNew(got) ? this.#preview(got, held) : undefined,
     );
   });
   // Derived one by one, so what reads the query does not run again for a new page alone
@@ -366,7 +366,7 @@ class LocalPages<Row> {
           untrack(() => this.held),
           intent,
         ),
-      // A page asked for of the list before can lie past the end of the new one
+      // Past the end an intent goes to the last page; a query written goes to the first (`#starting`)
       (rows) => (this.#loaded || this.#hasRows(rows) ? lastIfPast : asAsked),
     );
   }
@@ -422,7 +422,7 @@ class LocalPages<Row> {
   }
 
   // The held query answered over a new read
-  #adopted(got: Read<Row>, held: HeldQuery): Adopted<Row> {
+  #preview(got: Read<Row>, held: HeldQuery): Preview<Row> {
     const rows = "list" in got ? got.list : undefined;
     const run = open(got, this.#taken, this.#locale);
     const place = this.#loaded ? lastIfPast : this.#starting(rows);
@@ -444,7 +444,7 @@ class LocalPages<Row> {
   }
 
   // Holds a new read, its query function and an answer over it
-  #take({ rows, run, held, page }: Omit<Adopted<Row>, "failures">): void {
+  #take({ rows, run, held, page }: Omit<Preview<Row>, "failures">): void {
     this.#seen = this.#got;
     this.#rows = rows;
     this.#run = run;

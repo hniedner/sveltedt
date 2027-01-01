@@ -22,8 +22,8 @@ const servedIndex = (
   id: string,
 ): number => columns.findIndex((c) => c.id === id);
 
-// The refusal when an entry of `entries`, or an id of `ids`, names a column that no map entry serves; none otherwise
-// (CONN-16, CONN-29)
+// The refusal of an entry whose column no map entry serves, then of a column sorted twice, then of an id of `ids` that
+// no map entry serves; none otherwise (CONN-16, CONN-29)
 export function refusal(
   columns: readonly ConnectionColumn[],
   entries: readonly DataTableSortEntry[],
@@ -47,8 +47,8 @@ export function refusal(
   );
 }
 
-// The refusal of a whole query: a field that breaks its type (CONN-53, CONN-54), else the first sort entry, then the
-// first filter, whose column id no map entry serves
+// The refusal of a whole query: a field that breaks its type (CONN-53, CONN-54), else `refusal`'s over its sort and
+// its filters'
 export function refusalOf(
   columns: readonly ConnectionColumn[],
   query: unknown,

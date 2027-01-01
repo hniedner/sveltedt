@@ -102,8 +102,8 @@ export interface Badge {
   text: string;
 }
 
-// The filter the application applied to a column, in valid input
-export const appliedFilter = (
+// A column's entry of `filters`, in valid input; it can be blank (`applies`)
+export const filterState = (
   filters: DataTableProps<never>["filters"],
   id: string,
 ): DataTableFilterState | undefined =>
@@ -131,7 +131,7 @@ export function badges<Row>(
     const badge = badgeText(
       column,
       label,
-      appliedFilter(filters, column.id),
+      filterState(filters, column.id),
       words,
     );
     if (badge !== null) found.push(badge);

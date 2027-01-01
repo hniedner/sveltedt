@@ -29,7 +29,7 @@ export class DrawnRows<Row> {
     const rows = this.#rows();
     const progress = this.#progress;
     return progress.list === rows
-      ? drawnOf(rows, this.#keyOf, progress.had, progress.admitted)
+      ? drawnOf(rows, this.#keyOf, progress.had, progress.quota)
       : this.#whole
         ? rows
         : drawnOf(rows, this.#keyOf, progress.shown, FIRST);
@@ -71,8 +71,8 @@ export class DrawnRows<Row> {
           this.#progress = advanced(list, keyOf, had, fresh);
           return;
         }
-        let admitted = FIRST;
-        this.#progress = advanced(list, keyOf, had, admitted);
+        let quota = FIRST;
+        this.#progress = advanced(list, keyOf, had, quota);
         // After the next frame, or a timer where no frame comes (a hidden document has none). The timer starts once the
         // part is written (a microtask after Svelte's update), so a slow part's own render never counts as a missing
         // frame
@@ -86,9 +86,9 @@ export class DrawnRows<Row> {
           cancelAnimationFrame(frame);
           clearTimeout(timer);
           clearTimeout(fallback);
-          admitted += PART;
-          this.#progress = advanced(list, keyOf, had, admitted);
-          if (admitted < fresh) next();
+          quota += PART;
+          this.#progress = advanced(list, keyOf, had, quota);
+          if (quota < fresh) next();
         };
         next();
       });

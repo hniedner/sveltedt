@@ -1,4 +1,4 @@
-import { isEmpty } from "./checks.js";
+import { isBlank } from "./checks.js";
 import type { DataTableColumn, DataTableColumnState } from "./types.ts";
 
 // The whole next column state after a press on the chooser's box of column `id` (COL-05). `applied` is the list
@@ -91,4 +91,4 @@ export function hiddenOf(
 
 // A footer: a snippet, or a text that is not empty (FTR-01, FTR-02)
 export const hasFooter = <Row>(column: DataTableColumn<Row>): boolean =>
-  typeof column.footer === "function" || !isEmpty(column.footer);
+  typeof column.footer === "function" || !isBlank(column.footer);

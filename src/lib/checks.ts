@@ -13,7 +13,7 @@ export const hasDuplicate = (values: readonly unknown[]): boolean =>
   new Set(values).size !== values.length;
 
 // A text that is not a string counts as empty: callers the type does not reach can pass one (RND-05, PAGE-16)
-export const isEmpty = (text: unknown): boolean =>
+export const isBlank = (text: unknown): boolean =>
   typeof text !== "string" || text.trim() === "";
 
 // Whether a reader can see anything of a text: a letter, a number, a mark of punctuation or a symbol that is not one of
@@ -23,7 +23,7 @@ export const isSeen = (text: string): boolean =>
     text,
   );
 
-// A plain object, not null and not a list
+// An object, not null and not a list
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 

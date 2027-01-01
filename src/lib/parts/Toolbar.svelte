@@ -38,17 +38,17 @@
   // validate (FILT-08)
   // Held one step behind, so a badge, or "Clear column filters", that goes without a press hands its focus on first
   // (#1828). A press has moved focus before
-  let focused: { id?: string; button: HTMLElement } | undefined;
+  let lastFocused: { id?: string; button: HTMLElement } | undefined;
   const badgeList = handOver(
     () => (fault === null ? badges(columns, filters, words, hidden) : []),
     (next) => {
       if (
-        focused &&
-        (focused.id === undefined
+        lastFocused &&
+        (lastFocused.id === undefined
           ? next.length === 0
-          : !next.some(({ id }) => id === focused?.id))
+          : !next.some(({ id }) => id === lastFocused?.id))
       )
-        keep(focused.button);
+        keep(lastFocused.button);
     },
   );
   // "Reset table" can go with its own press, where the only filter is one that a selected value alone gives (#1825)
@@ -67,7 +67,7 @@
     type="button"
     aria-label={words.clearFilter(badge.text)}
     onfocus={(event) => {
-      focused = { id: badge.id, button: event.currentTarget };
+      lastFocused = { id: badge.id, button: event.currentTarget };
     }}
     onclick={() => onclear({ id: badge.id })}
   >
@@ -80,7 +80,7 @@
     class="sdt-button"
     type="button"
     onfocus={(event) => {
-      focused = { button: event.currentTarget };
+      lastFocused = { button: event.currentTarget };
     }}
     onclick={(event) => onclearall(event.currentTarget)}
   >

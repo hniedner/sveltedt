@@ -398,7 +398,7 @@ The data table. Its props are {@link DataTableProps}.
     if (Object.values(props.columnState?.widths ?? {}).length)
       stickyCells.show(table?.querySelector(".sdt-separator:focus-visible"));
   });
-  let searchField: { clear: () => void } | undefined = $state();
+  let searchField: { discard: () => void } | undefined = $state();
   let skipTarget: HTMLDivElement | undefined = $state();
 </script>
 
@@ -450,7 +450,7 @@ The data table. Its props are {@link DataTableProps}.
     }}
     keep={focus.keep}
     onreset={props.onreset}
-    onpressreset={() => searchField?.clear()}
+    onpressreset={() => searchField?.discard()}
     {hidden}
   />
   <!-- The view control after the controls that narrow and reset the rows, before the panels (COL-29); it goes with

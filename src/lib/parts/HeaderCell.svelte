@@ -1,6 +1,6 @@
 <script lang="ts" generics="Row">
   import { pointerDrag } from "../drag.js";
-  import { appliedFilter, filterOf } from "../filters.js";
+  import { filterState, filterOf } from "../filters.js";
   import { handOver } from "../hand-over.svelte.js";
   import { sortState } from "../sort.js";
   import {
@@ -219,7 +219,7 @@
       label={column.label}
       filter={filtered.current}
       onopen={(next: boolean) => (open = next)}
-      applied={appliedFilter(filters, column.id)}
+      applied={filterState(filters, column.id)}
       {words}
       {searchDelay}
       {searchOnEnter}
