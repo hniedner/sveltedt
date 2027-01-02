@@ -54,6 +54,7 @@
   regionLabel="Orders"
   {sort}
   {onsort}
+  pageInfo={{ offset, limit, total: sorted.length }}
 >
   <!-- The rows-per-page select, at the start of the line above the table -->
   {#snippet actions()}
