@@ -143,10 +143,11 @@ test("a row not read yet: the page says so, and offers the row once it is there"
   await expect(status(page)).toHaveText(
     "city 201 is not among the rows read so far.",
   );
-  await button(page, "Read the other rows").click();
+  await button(page, "Read the other rows").press("Enter");
   await expect(status(page)).toHaveText(
     "city 201 is row 201 of 300 in the table, on another page.",
   );
+  await expect(button(page, "All rows are read")).toBeFocused();
   await button(page, "Show it in the table").click();
   await expectInSight(page, "city 201");
 });
@@ -157,11 +158,37 @@ test("a record chosen in the table is marked and in sight in the second view", a
   await mark(page, "river 274").click();
   await expectInSight(page, "river 274");
   await row(page, "city 267").getByRole("button").press("Enter");
-  await expect(mark(page, "city 267")).toHaveAttribute("aria-pressed", "true");
+  await expect(mark(page, "city 267")).toHaveAttribute("aria-current", "true");
   await expect(mark(page, "city 267")).toBeInViewport({ ratio: 1 });
   await expect(mark(page, "river 274")).toHaveAttribute(
-    "aria-pressed",
+    "aria-current",
     "false",
   );
   await expect(row(page, "city 267").getByRole("button")).toBeFocused();
+});
+
+test("on a phone, where the table has no pane of its own, a choice in either view leaves the page where it is", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const y = () => page.evaluate(() => window.scrollY);
+  await mark(page, "river 274").scrollIntoViewIfNeeded();
+  const atMarks = await y();
+  expect(atMarks, "could not check: the page did not scroll").toBeGreaterThan(
+    700,
+  );
+  await mark(page, "river 274").click();
+  await expect(status(page)).toHaveText(
+    "river 274 is row 40 of 200 in the table.",
+  );
+  await settled(page);
+  await expect.poll(y).toBe(atMarks);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const first = row(page, "river 001").getByRole("button");
+  await first.scrollIntoViewIfNeeded();
+  const atRow = await y();
+  await first.click();
+  await expect(mark(page, "river 001")).toHaveAttribute("aria-current", "true");
+  await settled(page);
+  await expect.poll(y).toBe(atRow);
 });

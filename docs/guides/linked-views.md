@@ -551,9 +551,25 @@ The user presses a record in the second view, and the table shows its row, which
   // Chosen in the table: the second view scrolls to the mark, if it is not in sight
   function chooseRow(record: LinkedRecord): void {
     chosen = record;
-    document
-      .getElementById(markName(record.id))
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    scrollToMark(record.id);
+  }
+
+  let marks: HTMLElement;
+  function scrollToMark(id: string): void {
+    const mark = document.getElementById(markName(id));
+    if (mark) scrollInside(marks, mark, 0);
+  }
+
+  // Scrolls the box, and nothing around it, by the shortest way to an element in it; not at all where the element is in
+  // sight. `scrollIntoView` would move the page too, away from what the user pressed. `covered` is the height of what
+  // sticks to the box's top
+  function scrollInside(box: Element, element: Element, covered: number): void {
+    const start = box.getBoundingClientRect().top + box.clientTop;
+    const { top, bottom } = element.getBoundingClientRect();
+    const above = top - start - covered;
+    const below = bottom - start - box.clientHeight;
+    if (above < 0) box.scrollBy({ top: above });
+    else if (below > 0) box.scrollBy({ top: Math.min(above, below) });
   }
 
   // Turns to the page that holds the row, then scrolls. A row without a place changes nothing: the page says why
@@ -578,10 +594,9 @@ The user presses a record in the second view, and the table shows its row, which
         if (left-- > 0) frame = requestAnimationFrame(look);
         return;
       }
-      // "nearest" scrolls only where the row is not in sight, by the shortest way. The margin keeps it clear of the header
+      const pane = row.closest(".sdt-region");
       const head = row.closest("table")?.tHead;
-      row.style.scrollMarginBlockStart = `${String(head?.offsetHeight ?? 0)}px`;
-      row.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (pane) scrollInside(pane, row, head?.offsetHeight ?? 0);
     };
     frame = requestAnimationFrame(look);
   }
@@ -593,6 +608,7 @@ The user presses a record in the second view, and the table shows its row, which
     if (clear)
       source.query = { ...source.query, search: "", filters: {}, offset: 0 };
     document.getElementById(markName(id))?.focus({ preventScroll: true });
+    scrollToMark(id);
     await showRow(id);
   }
 </script>
@@ -601,7 +617,7 @@ The user presses a record in the second view, and the table shows its row, which
   <button
     type="button"
     id={rowName(row.id)}
-    aria-pressed={chosen?.id === row.id}
+    aria-current={chosen?.id === row.id}
     onclick={() => chooseRow(row)}
   >
     {row.name}
@@ -625,11 +641,14 @@ The user presses a record in the second view, and the table shows its row, which
       {#if source.pager}
         <Pagination {...source.pager} label="Records pages" />
       {/if}
-      {#if read < records.length}
-        <button type="button" onclick={() => (read = records.length)}>
-          Read the other rows
-        </button>
-      {/if}
+      <!-- It stays once all is read, as focus is on it -->
+      <button
+        type="button"
+        aria-disabled={read === records.length}
+        onclick={() => (read = records.length)}
+      >
+        {read < records.length ? "Read the other rows" : "All rows are read"}
+      </button>
     </div>
 
     <section aria-label="Second view">
@@ -657,12 +676,12 @@ The user presses a record in the second view, and the table shows its row, which
           Show it in the table
         </button>
       {/if}
-      <div class="marks">
+      <div class="marks" bind:this={marks}>
         {#each records as record (record.id)}
           <button
             type="button"
             id={markName(record.id)}
-            aria-pressed={chosen?.id === record.id}
+            aria-current={chosen?.id === record.id}
             onclick={() => chooseMark(record)}
           >
             {record.name}
@@ -674,10 +693,30 @@ The user presses a record in the second view, and the table shows its row, which
 </main>
 ```
 
-The mark and the pane's height are rules of the application's stylesheet:
+The two boxes that scroll and the mark of what is chosen are rules of the application's stylesheet:
 
 ```css
-.row-into-view button[aria-pressed="true"],
+.row-into-view .views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+}
+.row-into-view .views > * {
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+}
+.row-into-view .marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  max-block-size: 20rem;
+  overflow: auto;
+}
+.row-into-view .marks button {
+  border: 1px solid;
+  padding: 0.25rem 0.375rem;
+}
+.row-into-view button[aria-current="true"],
 .row-into-view .sdt-row.chosen {
   outline: 3px solid;
   outline-offset: -3px;
@@ -697,8 +736,10 @@ The mark and the pane's height are rules of the application's stylesheet:
   new rows are drawn, so a scroll right after the turn of the page is undone. First `await tick()`, then
   `requestAnimationFrame`. Of more than 250 new rows the later ones are drawn some frames after the first, so the page
   looks for the row again until it is there.
-- **`"nearest"` scrolls only where it must**, by the shortest way, and leaves a row in sight where it is. It knows
-  nothing of a sticky header: the row's `scroll-margin-block-start` is the header's height.
+- **Only the box scrolls, never the page around it.** `scrollIntoView` also scrolls the page, which takes what the user
+  pressed out of sight, and it knows nothing of a sticky header. So the page computes the way itself, and a row in sight
+  stays where it is. In a window too small for the pane, as on a phone, nothing moves: the sentence says where the row
+  is, and a link to the table can take the user there.
 - **Looking up the place filters and sorts all rows once more** while a record is chosen, when the search, a filter, the
   sort or the rows change. Turning the page does not.
 - **Rows from a server**: only the server can tell the row's place in the present order. Without that, restrict the

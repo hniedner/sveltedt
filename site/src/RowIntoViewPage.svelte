@@ -80,9 +80,25 @@
   // Chosen in the table: the second view scrolls to the mark, if it is not in sight
   function chooseRow(record: LinkedRecord): void {
     chosen = record;
-    document
-      .getElementById(markName(record.id))
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    scrollToMark(record.id);
+  }
+
+  let marks: HTMLElement;
+  function scrollToMark(id: string): void {
+    const mark = document.getElementById(markName(id));
+    if (mark) scrollInside(marks, mark, 0);
+  }
+
+  // Scrolls the box, and nothing around it, by the shortest way to an element in it; not at all where the element is in
+  // sight. `scrollIntoView` would move the page too, away from what the user pressed. `covered` is the height of what
+  // sticks to the box's top
+  function scrollInside(box: Element, element: Element, covered: number): void {
+    const start = box.getBoundingClientRect().top + box.clientTop;
+    const { top, bottom } = element.getBoundingClientRect();
+    const above = top - start - covered;
+    const below = bottom - start - box.clientHeight;
+    if (above < 0) box.scrollBy({ top: above });
+    else if (below > 0) box.scrollBy({ top: Math.min(above, below) });
   }
 
   // Turns to the page that holds the row, then scrolls. A row without a place changes nothing: the page says why
@@ -107,10 +123,9 @@
         if (left-- > 0) frame = requestAnimationFrame(look);
         return;
       }
-      // "nearest" scrolls only where the row is not in sight, by the shortest way. The margin keeps it clear of the header
+      const pane = row.closest(".sdt-region");
       const head = row.closest("table")?.tHead;
-      row.style.scrollMarginBlockStart = `${String(head?.offsetHeight ?? 0)}px`;
-      row.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (pane) scrollInside(pane, row, head?.offsetHeight ?? 0);
     };
     frame = requestAnimationFrame(look);
   }
@@ -122,6 +137,7 @@
     if (clear)
       source.query = { ...source.query, search: "", filters: {}, offset: 0 };
     document.getElementById(markName(id))?.focus({ preventScroll: true });
+    scrollToMark(id);
     await showRow(id);
   }
 </script>
@@ -130,7 +146,7 @@
   <button
     type="button"
     id={rowName(row.id)}
-    aria-pressed={chosen?.id === row.id}
+    aria-current={chosen?.id === row.id}
     onclick={() => chooseRow(row)}
   >
     {row.name}
@@ -154,11 +170,14 @@
       {#if source.pager}
         <Pagination {...source.pager} label="Records pages" />
       {/if}
-      {#if read < records.length}
-        <button type="button" onclick={() => (read = records.length)}>
-          Read the other rows
-        </button>
-      {/if}
+      <!-- It stays once all is read, as focus is on it -->
+      <button
+        type="button"
+        aria-disabled={read === records.length}
+        onclick={() => (read = records.length)}
+      >
+        {read < records.length ? "Read the other rows" : "All rows are read"}
+      </button>
     </div>
 
     <section aria-label="Second view">
@@ -186,12 +205,12 @@
           Show it in the table
         </button>
       {/if}
-      <div class="marks">
+      <div class="marks" bind:this={marks}>
         {#each records as record (record.id)}
           <button
             type="button"
             id={markName(record.id)}
-            aria-pressed={chosen?.id === record.id}
+            aria-current={chosen?.id === record.id}
             onclick={() => chooseMark(record)}
           >
             {record.name}

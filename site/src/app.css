@@ -86,7 +86,7 @@
   border: 1px solid;
   padding: 0.25rem 0.375rem;
 }
-.row-into-view button[aria-pressed="true"],
+.row-into-view button[aria-current="true"],
 .row-into-view .sdt-row.chosen {
   outline: 3px solid;
   outline-offset: -3px;

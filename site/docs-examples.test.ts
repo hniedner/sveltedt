@@ -162,7 +162,7 @@ const PHONE = "<meta";
 const LONG =
   "/* A column's class: the text breaks where the table runs out of room, and the column stays readable */";
 // Rules of site/src/app.css, compared with it below
-const ROW_MARK = '.row-into-view button[aria-pressed="true"],';
+const ROW_MARK = ".row-into-view .views {";
 const DATE_QUERY = "SELECT t.id, t.title, to_char(t.due, 'YYYY-MM-DD') AS due";
 const LICENCE = "The MIT License (MIT)";
 const OTHERS: readonly (readonly [doc: string, first: string])[] = [
