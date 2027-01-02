@@ -439,7 +439,8 @@ under the pointer of a user who selects in the table. While it is on, clearing a
 
 **Out of the table**, the ids of all matching rows come from the query function, `createLocalQuery`, asked with the
 source's filters and search over **all** the records. No sort is given, so none is computed. It reads its records once,
-so the page makes it in a `$derived`, which follows a list that comes later or changes.
+so the page makes it in a `$derived`, which follows a list that comes later or is replaced by another (not one you
+`push` to).
 
 **Bringing a record into view.** "Find" in a cell of the table moves the focus to the record in the second view. "Show
 in the table" goes the other way: the page looks up the record's place in the table's present order and writes the
@@ -755,7 +756,7 @@ when the view that held it returns.
           ? ""
           : " unasked"}: this view is not narrowed.
         {#if allFailed === criteriaText}
-          All of them could not be read.
+          Reading all of them failed.
         {/if}
       {/if}
     </p>

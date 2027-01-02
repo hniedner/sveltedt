@@ -2,7 +2,7 @@
 // records, with the rows in the browser (linked-local.html) and from the site's routes (linked-server.html)
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { expectNoPolicyBreak, open } from "./csp.ts";
-import { axeClean, hoverSettled } from "./reads.ts";
+import { axeClean, hoverSettled, settled } from "./reads.ts";
 
 const table = (page: Page) => page.getByRole("table");
 const rows = (page: Page) => table(page).locator("tbody").getByRole("row");
@@ -109,9 +109,14 @@ for (const path of ["/linked-local.html", "/linked-server.html"])
       await search(page, "1");
       await follow(page).check();
       await expect(status(page, "Second view")).toContainText(
-        /^138 records (of all kinds )?match/,
+        path === "/linked-local.html"
+          ? "138 records of all kinds match"
+          : "138 records match",
       );
       await expect(entries(page)).toHaveCount(300);
+      await expect(showAll(page)).toHaveText(
+        path === "/linked-local.html" ? "Show all matches" : "Show all 138",
+      );
       await showAll(page).click();
       await expect(entries(page)).toHaveCount(138);
       await expect(follow(page)).toBeFocused();
@@ -385,9 +390,13 @@ test.describe("/linked-server.html, restriction", () => {
     await page.route("**/api/linked/matches/all", (route) =>
       route.fulfill({ status: 500 }),
     );
+    // The smaller route is asked once more after the failure, and its answer must not wipe the message
+    const again = page.waitForResponse("**/api/linked/matches");
     await showAll(page).click();
+    await (await again).finished();
+    await settled(page);
     await expect(status(page, "Second view")).toContainText(
-      "138 records match, too many to show unasked: this view is not narrowed. All of them could not be read.",
+      "138 records match, too many to show unasked: this view is not narrowed. Reading all of them failed.",
     );
     await page.unroute("**/api/linked/matches/all");
     await showAll(page).click();

@@ -290,7 +290,7 @@
           ? ""
           : " unasked"}: this view is not narrowed.
         {#if allFailed === criteriaText}
-          All of them could not be read.
+          Reading all of them failed.
         {/if}
       {/if}
     </p>
