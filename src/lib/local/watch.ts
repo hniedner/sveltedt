@@ -25,7 +25,7 @@ export function watch(rows: number, maxTime = usual(rows)): Look {
     if (performance.now() > end)
       refuse(
         `The query passed ${maxTime} ms at the column id ${named(id())}; let sortValue and filterValue read less ` +
-          "of long texts, or set maxTime.",
+          "of long texts, or raise maxTime.",
       );
   };
 }

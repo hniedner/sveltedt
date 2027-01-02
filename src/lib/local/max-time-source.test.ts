@@ -62,21 +62,22 @@ const expectStop = (error: unknown): void => {
 const searched = { limit: 10, search: "r1" };
 
 describe("createLocalSource with maxTime", () => {
-  it("reports a stopped query once and keeps the rows and the query it had", async () => {
-    const { clock, onerror, source } = mount();
-    const [query, rows] = [source.query, source.table.rows];
+  it("reports a stopped query once, holds it with no rows, and answers it over new rows", async () => {
+    const { clock, onerror, probe, source } = mount();
     clock.step = 10;
     source.query = searched;
     await tick();
     expect(onerror).toHaveBeenCalledTimes(1);
     expectStop(onerror.mock.calls[0]?.[0]);
-    expect(source.query).toBe(query);
-    expect(source.table.rows).toEqual(rows);
-    expect(source.table.status).toBe("ready");
+    expect(source.query).toMatchObject(searched);
+    expect(source.table.status).toBe("failed");
+    expect(source.table.rows).toEqual([]);
+    expect(source.pager).toBeUndefined();
 
     clock.step = 0;
-    source.query = searched;
+    probe.setRows(R());
     await tick();
+    expect(source.table.status).toBe("ready");
     expect(source.pager?.total).toBe(111);
     expect(onerror).toHaveBeenCalledTimes(1);
   });

@@ -90,7 +90,7 @@ describe("LOCAL-52", () => {
     expect(ids()).toEqual(range(10, 19));
     expect(probe.source().query).toBe(second);
   });
-  it("runs an effect that reads it once per change, not for a refused intent or an equal write", async () => {
+  it("runs an effect that reads it once per change, also for a request held though refused, not for a refused page or an equal write", async () => {
     const watch = vi.fn<(query: Required<DataTableQuery>) => void>();
     const { probe, onerror } = mount({ watch });
     await tick();
@@ -99,12 +99,20 @@ describe("LOCAL-52", () => {
     await page(2);
     expect(watch).toHaveBeenCalledTimes(2);
     expect(watch).toHaveBeenLastCalledWith(full({ limit: 10, offset: 10 }));
-    await click("Obj");
-    expect(onerror).toHaveBeenCalledTimes(1);
+    probe.source().pager?.onpage(-1);
     await write(probe, { offset: 10, limit: 10 });
     probe.source().pager?.onpage(10);
     await tick();
+    expect(onerror).toHaveBeenCalledTimes(1);
     expect(watch).toHaveBeenCalledTimes(2);
+    await click("Obj");
+    await tick();
+    expect(onerror).toHaveBeenCalledTimes(2);
+    expect(watch).toHaveBeenCalledTimes(3);
+    expect(watch).toHaveBeenLastCalledWith(full({ sort: [objAsc], limit: 10 }));
+    await write(probe, { sort: [objAsc], limit: 10 });
+    expect(onerror).toHaveBeenCalledTimes(2);
+    expect(watch).toHaveBeenCalledTimes(3);
   });
   // A new list that keeps the offset is answered with the held query itself: no copy, so no effect runs again
   it("gives the same object after a new list that keeps the offset, and an effect that reads it does not run again", async () => {
@@ -129,13 +137,17 @@ describe("LOCAL-52", () => {
     expect(probe.source().query).toBe(before);
     expect(probe.source().table.rows).toBe(rowsBefore);
   });
-  it("gives the same object after a refused intent", async () => {
+  it("gives the refused request after a refused intent, as one object", async () => {
     const { probe, onerror } = mount();
-    const before = probe.source().query;
-    expect(before).toEqual(full({ limit: 10 }));
+    expect(probe.source().query).toEqual(full({ limit: 10 }));
     await click("Obj");
     expect(onerror).toHaveBeenCalledTimes(1);
-    expect(probe.source().query).toBe(before);
+    const held = probe.source().query;
+    expect(held).toEqual(full({ sort: [objAsc], limit: 10 }));
+    // Asked for once more, as by "Reset table" where the initial sort is the one refused
+    probe.source().table.onsort([objAsc]);
+    expect(onerror).toHaveBeenCalledTimes(2);
+    expect(probe.source().query).toBe(held);
   });
 });
 
@@ -343,12 +355,12 @@ describe("LOCAL-54", () => {
       /sort/,
     ],
     ["the limit 0", { limit: 0 }, /limit/],
+    ["a sort that is no list", { sort: "id", limit: 10 }, /sort/],
     [
-      "a sort on an id the map lacks",
-      { sort: [{ id: "nope", direction: "asc" }], limit: 10 },
-      /nope/,
+      "a sort that names a column twice",
+      { sort: [idDesc, { id: "id", direction: "asc" }], limit: 10 },
+      /sort/,
     ],
-    ["a sort no order covers", { sort: [objAsc], limit: 10 }, /"obj"/],
     ...UNCLEAR.map(([row, query, field]): [string, unknown, RegExp] => [
       row,
       query,
@@ -372,7 +384,45 @@ describe("LOCAL-54", () => {
       expect(probe.source().table.status).toBe("ready");
     },
   );
-  it("calls onerror once before the script ends for a sort on an unknown id written there, and shows the first page", () => {
+  // A query of its type that the rows cannot answer is held, and no row is shown for it (#1864)
+  const words = Array.from({ length: 256 }, (_, i) => `w${i}`).join(" ");
+  const heldRows: [string, DataTableQuery, RegExp][] = [
+    [
+      "a sort on an id the map lacks",
+      { sort: [{ id: "nope", direction: "asc" }], limit: 10 },
+      /nope/,
+    ],
+    [
+      "a filter on an id the map lacks",
+      { filters: { nope: { kind: "text", text: "x" } }, limit: 10 },
+      /nope/,
+    ],
+    ["a sort no order covers", { sort: [objAsc], limit: 10 }, /"obj"/],
+    ["a search of 256 words", { search: words, limit: 10 }, /255/],
+  ];
+  it.each(heldRows)(
+    "calls onerror once for %s, holds it and fails, until a query that can be answered",
+    async (_row, written, named) => {
+      const { probe, onerror } = mount();
+      await page(2);
+      await write(probe, written);
+      expect(onerror).toHaveBeenCalledTimes(1);
+      expect(message(onerror.mock.calls[0]?.[0])).toMatch(named);
+      expect(probe.source().query).toEqual(full(written));
+      expect(probe.source().table.status).toBe("failed");
+      expect(probe.source().table.rows).toEqual([]);
+      expect(probe.source().pager).toBeUndefined();
+      expect(ids()).toEqual([]);
+      // The same query again does nothing, as for any query held
+      await write(probe, written);
+      expect(onerror).toHaveBeenCalledTimes(1);
+      await write(probe, { offset: 10, limit: 10 });
+      expect(probe.source().table.status).toBe("ready");
+      expect(ids()).toEqual(range(10, 19));
+      expect(onerror).toHaveBeenCalledTimes(1);
+    },
+  );
+  it("calls onerror once before the script ends for a sort on an unknown id written there, and holds it with no rows", () => {
     let atScript = -1;
     const onerror = vi.fn<(error: unknown) => void>();
     const { probe } = mount({
@@ -385,10 +435,13 @@ describe("LOCAL-54", () => {
         atScript = onerror.mock.calls.length;
       },
     });
-    expect(probe.source().query).toEqual(full({ limit: 10 }));
+    expect(probe.source().query).toEqual(
+      full({ sort: [{ id: "nope", direction: "asc" }], limit: 10 }),
+    );
     expect(atScript).toBe(1);
     expect(onerror).toHaveBeenCalledTimes(1);
-    expect(ids()).toEqual(range(0, 9));
+    expect(probe.source().table.status).toBe("failed");
+    expect(ids()).toEqual([]);
   });
 });
 

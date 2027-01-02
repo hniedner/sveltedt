@@ -67,8 +67,9 @@ the spread overrides a prop before it.
 - `tableColumns`, optional: the table's columns, passed as they are. The search and a text filter then match the
   text each column's `value` gives for the cell (see below).
 - `maxTime`, optional: how long one query may take, in milliseconds. Past it the query ends with an `Error` that names
-  the column at work, which goes to `onerror`: a change the user made leaves the page as it was, and at creation or over new
-  rows the table shows that the data could not be loaded. By default a server, which renders
+  the column at work, which goes to `onerror`, and the table shows that the data could not be loaded (see "Failures"
+  below). Where that is the first sort, "Reset table" asks for the same sort again: give a higher limit, fewer rows or a
+  start without the sort. By default a server, which renders
   the first page, has 10,000 and 0.1 for each row, and a browser no limit, as a slow phone may need long for a large
   table. Set one there too where strangers can store what the table shows, or their texts can hold each visitor's tab.
   What counts as a browser is a global `window`: a web worker has a server's limit, and a server that defines `window`
@@ -456,24 +457,29 @@ rows' size as JSON is a guide to theirs, not a limit.
 `source.query = { ...source.query, offset: 20 }`. The source answers it at once, also in the component's script and
 during a server render. An offset at or past the total starts at the first page, as at creation; the connection helper
 keeps a written offset as given, because only its server knows the total. A query equal to the one held does nothing.
-A query the rows cannot answer (one that breaks its type, a column the map lacks, values no sort orders) goes to
-`onerror` and changes nothing. A query read from the page's address is text anyone can put in a link: build it field
-by field from the table's columns and page sizes, never pass parsed JSON through. A write in an `$effect` never makes
-that effect depend on the source; read `source.query` inside `untrack` when the effect spreads it. Nor does an intent
-such as `source.table.onsearch` called in one; `source.pager` is a value of the source, so read it inside `untrack`
-too. "Reset table" restores the sort of the query you created the source with, or none if that sort breaks its type; a
-sort of its type that the rows cannot answer (a column the map lacks, values no sort orders) is restored and refused
-again.
+A query the rows cannot answer (a column the map lacks, values no sort orders, a function of yours that throws for a
+row) goes to `onerror` and is held: the table shows that the data could not be loaded, until a later query or new rows
+can be answered. So look at `source.table.status` before you copy the query into the page's address. A query that breaks
+its type goes to `onerror` too and changes nothing. A query read from the page's address is text anyone can put in a
+link: build it field by field from the table's columns and page sizes, never pass parsed JSON through. A write in an
+`$effect` never makes that effect depend on the source; read `source.query` inside `untrack` when the effect spreads it.
+Nor does an intent such as `source.table.onsearch` called in one; `source.pager` is a value of the source, so read it
+inside `untrack` too. "Reset table" restores the sort of the query you created the source with, or none if that sort
+breaks its type; a sort of its type that the rows cannot answer (a column the map lacks, values no sort orders) is
+restored and refused again.
 
 **Failures.** A sort the values cannot order, a filter on a column the map lacks, a `rows` function that throws or new
 rows that fail go to `onerror`, or to the console without it. `onerror` is optional here and required in the connection
 helper: a failure here comes from your page's own rows, column map or query, which the console shows while you develop
-it, while the helper's come at run time from a network and a server your application must handle. A refused change (a
-sort or a filter) leaves the table as it was and shows nothing, so give `onerror` when the page must tell the user. With
-no page to show (a failure at creation, or new rows that fail), `status` is `"failed"` and the table shows its failed
-notice, and `pager` is `undefined`, at any time; the connection helper's `pager` is `undefined` only before its first
-answer, so a page that switches from one to the other keeps the `{#if source.pager}` around `Pagination`. The table
-offers no "Try again": the source answers again when new rows arrive or a later change is answered.
+it, while the helper's come at run time from a network and a server your application must handle. With any of them
+`status` is `"failed"`: the table shows "The data could not be loaded." and no rows, as the rows from before would pass
+for the result, and `pager` is `undefined`, at any time. The search field, the filters and the sort marks show what was
+asked for, so the user can change it or press "Reset table" (give the table `onreset`, as `{...source.table}` does). The
+sentence is `messages.failed`, which you can reword, for example "This search could not be done." Only a page or page
+size that the pager's numbers do not allow, and a query of the wrong type that your code writes, leave the table as it
+was. The connection helper's `pager` is `undefined` only before its first answer, so a page that switches from one to
+the other keeps the `{#if source.pager}` around `Pagination`. The table offers no "Try again": the source answers again
+when new rows arrive or a later change is answered.
 
 **On a server.** The query function, `createLocalQuery` from `@coding_doc/sveltedt/query`, runs in plain Node with no
 bundler and no Svelte: it takes the rows, the column map, the locale, `tableColumns` and `maxTime`, and answers a query with one

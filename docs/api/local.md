@@ -56,8 +56,9 @@ What `createLocalSource` returns: the props of `DataTable` and, once a query is 
 
 The query held, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and `limit`
 are the pager's). The same object while the query is unchanged. Read it from the returned object, never
-destructured: it is a getter. While an initial query that the rows cannot answer is held, it reads as given, or as
-the empty query when it is no object (a value not to write back into the page's address). The source holds copies
+destructured: it is a getter. A query that the rows cannot answer is held too, while `status` is `'failed'`, so
+look at `status` before you write one into the page's address; an initial one that is no object reads as the empty
+query. The source holds copies
 of the sort and filters it is given, so a list or object changed later in place reaches nothing.
 
 ###### Returns
@@ -75,8 +76,10 @@ Writes a whole query: a field left out takes its default, not its current value 
 total: then the page starts at the first page, as at creation (the connection helper sends it as given, as only its
 server knows the total, and then asks for the last page). Until `rows` first gives a list with a row in it, the offset is held as given, and those
 first rows place it. A query equal in value to the one held does nothing, also while it is failed, unless it
-breaks its type. A query the rows cannot answer (one that breaks its type, a column id the map lacks, a value no
-sort orders) calls `onerror` once with an `Error` that names the field or the column, and changes nothing. In the
+breaks its type. A query the rows cannot answer (a column id the map lacks, a value no sort orders, a function of
+yours that throws for a row) is held, the table is `'failed'`, and `onerror` is called once with an `Error` that
+names the column. One that breaks its type calls `onerror` with an `Error` that names the field, and changes
+nothing. In the
 component's script it is answered at once, as creation is, also during a server render. A write never makes an
 `$effect` depend on the source's state; read `query` inside `untrack` when the effect spreads it, or the effect
 runs again on each change the user makes.
@@ -170,7 +173,7 @@ The BCP 47 language tag whose collation orders text, as `createLocalQuery`'s; re
 
 How long one query may take, in milliseconds, as `createLocalQuery`'s: on a server 10,000 and 0.1 for each row by
 default, in a browser no limit; read once, at creation. A query stopped by it is a failure as any other: `onerror`
-gets it; a change the user made leaves the page as it was, and at creation or over new rows the table is `'failed'`.
+gets it, and the table is `'failed'`.
 
 ##### onerror?
 
@@ -181,9 +184,10 @@ a bad query or locale), new rows that fail, a `rows` function that throws. Not g
 `console.error`. `table.status` is `'failed'` before the call when the failure leaves no page. A failure at
 creation is reported before `createLocalSource` returns. Stated limit: it must not throw. Optional, unlike the
 connection helper's: a failure here comes from the page's own rows, column map or query, which the console shows
-during development, while the helper's come at run time from a network and a server. A refused change shows
-nothing on the table: give `onerror` when the page must tell the user. A query refused for what it says (its
-shape, an unknown column id, a text of more than 255 words) is a `QueryRefusal` (`isQueryRefusal` of `@coding_doc/sveltedt/query`).
+during development, while the helper's come at run time from a network and a server. A page or a page
+size the pager's numbers do not allow, and a written query that breaks its type, change nothing. A query refused
+for what it says (its shape, an unknown column id, a text of more than 255 words) is a `QueryRefusal`
+(`isQueryRefusal` of `@coding_doc/sveltedt/query`).
 
 ###### Parameters
 
