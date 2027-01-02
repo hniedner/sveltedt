@@ -38,8 +38,8 @@ const valueText = (value: unknown): string | undefined =>
       ? undefined
       : cellText(value);
 
-// Each row's text from the entry's filterValue, which must return a text, or from a table column's value, read as the
-// cell shows it
+// Each row's text from the entry's filterValue, which must return a text, or null or undefined for none, or from a table
+// column's value, read as the cell shows it
 function filterTexts<Row>(
   { rows, look }: Source<Row>,
   id: string,
@@ -50,7 +50,7 @@ function filterTexts<Row>(
   return rows.map((row, index) => {
     look(() => id);
     const held = call(row, index);
-    const text = field === TABLE_VALUE ? cellText(held) : held;
+    const text = field === TABLE_VALUE ? cellText(held) : (held ?? "");
     if (typeof text !== "string")
       refuse(
         `The ${field} of the column id ${named(id)} returned a value of kind ${typeof held} (row ${index}); ` +

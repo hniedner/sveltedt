@@ -41,7 +41,8 @@ export interface LocalColumn<Row> {
     ((context: { readonly row: Row }) => unknown) | undefined;
   /**
    * The text that the column's filters and the global search match, in place of the value's text; `''` for a row
-   * with no value, which the categorical filter's option for no value keeps. Without it, a string is its own text; a
+   * with no value, which the categorical filter's option for no value keeps; null or undefined, as a server's JSON can
+   * hold them, counts as `''`. Without it, a string is its own text; a
    * number, bigint or boolean is `String(value)`; a `Date` is `String(date)`, which depends on the host's time zone,
    * so a server and a browser in different zones can match different rows; `''`, null, undefined, NaN and an invalid
    * date are empty; a list or an object is read as its cell shows it; a function or a symbol makes a filter or search
