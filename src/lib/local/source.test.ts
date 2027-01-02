@@ -786,7 +786,7 @@ describe("a starting offset on a list that is still empty", () => {
     expect(ids()).toEqual(range(0, 9));
   });
 
-  it("keeps no page that is asked for once the rows are gone", async () => {
+  it("starts a refill at the first page, also where another was asked for while the rows were gone", async () => {
     const { probe } = mount({}, R(100));
     await arrive(probe, 0);
     probe.source().pager?.onpage(20);

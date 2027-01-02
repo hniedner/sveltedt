@@ -110,6 +110,9 @@ test("a drop on the entry that the chooser's lower edge cuts leaves the chooser 
   await drag.moveTo({ x: target.x + 40, y: target.y + 6 });
   await drag.release();
   await expect(moved).toBeFocused();
+  await expect(
+    entry("Extra 35").locator("xpath=following-sibling::*[1]"),
+  ).toContainText("Extra 30");
   await settled(page);
   await expect(dialog).toHaveJSProperty("scrollTop", before);
   await expect
