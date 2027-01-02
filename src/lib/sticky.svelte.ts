@@ -150,6 +150,19 @@ export interface StickyCellsHost {
   readonly drawn: () => void;
 }
 
+// Turns a table's scroll anchoring on again where it is off, two frames from now. Returns what cancels it
+function anchorAgain(table: HTMLTableElement): (() => void) | undefined {
+  if (!table.style.overflowAnchor) return;
+  let cancel = nextFrame(table, () => {
+    cancel = nextFrame(table, () => {
+      table.style.overflowAnchor = "";
+    });
+  });
+  return () => {
+    cancel();
+  };
+}
+
 // The sticky columns' offsets (STK-03, STK-05) and the focus scroll of STK-08, one per table, built only while a
 // component initialises, after the rows it draws
 export class StickyCells {
@@ -225,16 +238,8 @@ export class StickyCells {
       const whole = host.whole();
       const element = host.header.host.table();
       if (!element || next === null) return;
-      if (this.#shownQuery !== next) element.style.overflowAnchor = "none";
-      if (!whole) return;
-      let cancel = nextFrame(element, () => {
-        cancel = nextFrame(element, () => {
-          element.style.overflowAnchor = "";
-        });
-      });
-      return () => {
-        cancel();
-      };
+      if (this.#isOther(next)) element.style.overflowAnchor = "none";
+      if (whole) return anchorAgain(element);
     });
     // The region that scrolls the rows goes back to its top once the rows of another query are drawn. The query of the
     // rows shown before is compared, so a cancelled or a failed change moves nothing. While focus is in a body row, that
@@ -242,15 +247,20 @@ export class StickyCells {
     $effect(() => {
       const next = host.shownQuery();
       if (next === null) return;
-      const before = this.#shownQuery ?? next;
+      const other = this.#isOther(next);
       this.#shownQuery = next;
       // Once the rows are drawn and focus is back in one of them: under `experimental.async` an effect can come before
       const region = host.header.scroller;
-      if (before !== next && region) nextFrame(region, () => this.#toTop());
+      if (other && region) nextFrame(region, () => this.#toTop());
     });
     // Emptied is equivalent, measured (#801): a frame left at unmount finds `table` and `region` unbound
     // Stryker disable next-line ArrowFunction: see above
     $effect(() => () => this.#cancelFrame?.());
+  }
+
+  // Whether the rows of a query are to follow those of another: none were shown before the first
+  #isOther(query: string): boolean {
+    return (this.#shownQuery ?? query) !== query;
   }
 
   // Brings a control with keyboard focus into view, whether or not anything sticks: one the table gave focus to without a
