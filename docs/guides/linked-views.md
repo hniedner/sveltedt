@@ -300,8 +300,9 @@ export function linkedSelection(options: {
   );
   const ask = $derived(createLocalQuery({ ...reading, rows: records }));
   // A search or filter that cannot be done the table says itself: then nothing is narrowed
+  const failed = $derived(source.table.status === "failed");
   const matches = $derived(
-    source.table.status === "failed"
+    failed
       ? { rows: [], total: records.length }
       : ask({ filters, search, limit: cap }),
   );
@@ -332,8 +333,8 @@ export function linkedSelection(options: {
   }
   // "Show in the table": the page that holds the record, among the rows the table shows now
   function reveal(id: string): void {
-    if (source.table.status === "failed") {
-      missing = "The table shows no rows at the moment.";
+    if (failed) {
+      missing = "Not found: the table had no rows.";
       return;
     }
     const { limit } = source.query;
