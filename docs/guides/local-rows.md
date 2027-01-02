@@ -315,6 +315,11 @@ the rows of a sorted table so move once, and the page says that all are loaded. 
 {/if}
 ```
 
+If your application is compiled with Svelte's `experimental.async`, the code that moves the focus to the line comes too
+late: the button has gone by then, and a keyboard user starts again at the top of the page. Note the focused button in an
+`onfocusin` of the line instead, and move the focus in an `$effect`, after `tick()`: only where that button has gone and
+`document.activeElement` is the page's `body`, so that nobody who has moved on is called back.
+
 The reading itself is a module to copy, `src/lib/pieces.svelte.ts`. It asks for one piece after the other, keeps what is
 there when one fails and reads on from there, and drops a piece that is still on its way when the page is left or the
 list begins anew (`restart`):
