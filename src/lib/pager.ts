@@ -49,7 +49,8 @@ export interface PagerState {
   lastRow: number;
 }
 
-// Where the pager stands, from the pager statements' preamble: every target is on the page grid (PAGE-27)
+// Where the pager stands. First, Last and the page numbers are on the page grid (PAGE-27); Previous and Next step by the
+// page size from the first row shown, as DataTables', so from between two pages no row is left out or shown again (#1848)
 export function pagerState(
   offset: number,
   limit: number,
@@ -59,36 +60,23 @@ export function pagerState(
   const last = (pages - 1) * limit;
   // Past the end: the last page, with no current page and no row (PAGE-25, PAGE-37); Previous goes to the last page
   // (PAGE-26)
-  if (offset > 0 && offset >= total)
-    return {
-      pages,
-      page: pages,
-      current: null,
-      canPrevious: true,
-      canNext: false,
-      previous: last,
-      // Stryker disable next-line ArithmeticOperator: equivalent, Next is disabled past the end (canNext), so its target is never used
-      next: pages * limit,
-      last,
-      firstRow: 0,
-      lastRow: 0,
-    };
-  const page = Math.floor(offset / limit) + 1;
-  // No rows are passed in, so the last row is the smaller of offset + limit and total (PAGE-37); with no row on the
-  // page (a total of 0), first and last are 0
-  const lastRow = Math.min(offset + limit, total);
+  const past = offset > 0 && offset >= total;
+  const page = Math.min(Math.floor(offset / limit) + 1, pages);
+  const end = offset + limit;
+  // No rows are passed in, so the last row is the smaller of `end` and total (PAGE-37); with no row on the page (a
+  // total of 0), first and last are 0
+  const lastRow = past ? 0 : Math.min(end, total);
   return {
     pages,
     page,
-    current: page,
+    current: past ? null : page,
     canPrevious: offset > 0,
-    // The page that holds `offset` ends before `total` (PAGE-05)
-    canNext: page * limit < total,
-    // The page that holds the row before the first one shown, so none is left out where `offset` is off the grid
-    previous: Math.max(0, Math.ceil(offset / limit - 1) * limit),
-    next: page * limit,
+    // Rows follow the last one shown (PAGE-05)
+    canNext: end < total,
+    previous: past ? last : Math.max(0, offset - limit),
+    next: end,
     last,
-    firstRow: lastRow === 0 ? 0 : offset + 1,
+    firstRow: Math.min(offset + 1, lastRow),
     lastRow,
   };
 }

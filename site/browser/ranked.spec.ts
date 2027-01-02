@@ -171,6 +171,27 @@ test("Cancel during a change of Match returns the select to meaning with the row
   await expect(firstCells(page)).toHaveText(BEST_FIRST);
 });
 
+test("the caption says best match first only once the rows on screen stand in that order", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await open(page, "/ranked.html?delay=60000");
+  await page.clock.runFor(60_000);
+  await expect(firstCells(page)).toHaveText(BEST_FIRST);
+  await match(page).selectOption("words");
+  await expect(table(page)).toHaveAttribute("aria-busy", "true");
+  await expect(caption(page)).toContainText("best match first");
+  await page.clock.runFor(60_000);
+  await expect(table(page)).toContainText("No matching rows.");
+  await expect(caption(page)).not.toContainText("best match first");
+  await match(page).selectOption("meaning");
+  await expect(table(page)).toHaveAttribute("aria-busy", "true");
+  await expect(caption(page)).not.toContainText("best match first");
+  await page.clock.runFor(60_000);
+  await expect(firstCells(page)).toHaveText(BEST_FIRST);
+  await expect(caption(page)).toContainText("best match first");
+});
+
 test("without search by meaning on the server (?semantic=off) there is no Match select, and the request is the ranked one as before", async ({
   page,
 }) => {

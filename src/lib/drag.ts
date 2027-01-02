@@ -1,5 +1,5 @@
 import { on } from "svelte/events";
-import { scaleOf } from "./widths.js";
+import { isRtl, scaleOf } from "./widths.js";
 
 // The table's side of a pointer drag of an element: a press at a point, which may refuse the drag, its moves, its
 // release at a point, and a drag ended with no release (Escape, a cancelled pointer, the element gone)
@@ -96,7 +96,7 @@ export function placeLine(
 ): void {
   const region = line.parentElement as HTMLElement;
   const cell = table.querySelector(".sdt-drop-start, .sdt-drop-end") as Element;
-  const rtl = getComputedStyle(cell).direction === "rtl";
+  const rtl = isRtl(cell);
   // Inline coordinates grow towards the inline end: x in LTR, -x in RTL
   const sign = rtl ? -1 : 1;
   const edge = (element: Element, after: boolean) => {

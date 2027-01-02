@@ -23,9 +23,16 @@ const ROWS: [string, unknown, DataTableColumnState][] = [
   ["fields of the wrong type", { hidden: "a", order: "b", widths: [1] }, EMPTY],
   ["a list holding a number", { hidden: ["a", 1] }, EMPTY],
   [
-    "a list of 101 ids",
-    { hidden: Array.from({ length: 101 }, (_, i) => `c${i}`) },
-    EMPTY,
+    "101 hidden ids, of which the last 100 stay, and an order of 101, of which the first 100 do",
+    {
+      hidden: Array.from({ length: 101 }, (_, i) => `c${i}`),
+      order: Array.from({ length: 101 }, (_, i) => `c${i}`),
+    },
+    {
+      ...EMPTY,
+      hidden: Array.from({ length: 100 }, (_, i) => `c${i + 1}`),
+      order: Array.from({ length: 100 }, (_, i) => `c${i}`),
+    },
   ],
   [
     "widths with 101 entries, of which the last 100 stay",
