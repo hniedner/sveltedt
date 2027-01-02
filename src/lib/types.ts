@@ -507,8 +507,8 @@ export interface DataTableProps<Row> {
     | undefined;
   /**
    * Called with no argument on a press of "Reset table"; the button shows while this is given and a column is
-   * sortable or offers a filter (applied or not), or `onsearch` is given and an alert has taken the search field's
-   * place, and no invalid-input alert shows but one about a prop checked
+   * sortable or offers a filter (applied or not). In a table with only a search it shows while an alert stands in
+   * place of the search field. It never shows with an invalid-input alert but one about a prop checked
    * after the columns: the status, the rows, their ids or `pageInfo`, or the sort, filters, search, search delay,
    * maximum length, column state, selection, details, classes, alignment, footer, density, variants or sticky
    * offset.

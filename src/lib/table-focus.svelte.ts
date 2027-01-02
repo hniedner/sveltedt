@@ -1,3 +1,6 @@
+import { tick } from "svelte";
+import { nowhere } from "./hand-over.svelte.js";
+
 // The table element's own focus, one per table: a control that goes hands focus to it, and the region draws its ring
 export class TableFocus {
   // The table holds keyboard focus (A11Y-28, A11Y-30): the region draws its ring, as the cells would cover one drawn
@@ -13,10 +16,16 @@ export class TableFocus {
 
   // A focused button about to go hands focus to the table, which takes it without scrolling (A11Y-28, A11Y-30). The
   // tabindex is set only for this focus and goes with the table's blur. With invalid
-  // input there is no table. It must run before the button leaves the DOM.
+  // input there is no table: where the button goes as the input becomes valid, the table takes focus once it is drawn,
+  // unless the application has moved it. It must run before the button leaves the DOM.
   // The hand-off runs while the going button is still drawn; on its first run no button is
   readonly keep = (button: HTMLElement | null | undefined): void => {
-    if (button?.matches(":focus")) this.take();
+    if (!button?.matches(":focus")) return;
+    if (this.#table()) this.take();
+    else
+      void tick().then(() => {
+        if (nowhere(this.#table())) this.take();
+      });
   };
   // `row`: a data row takes it instead, the one now in the place of the row whose control had it (hand-over.svelte.ts)
   readonly take = (row?: HTMLElement): void => {

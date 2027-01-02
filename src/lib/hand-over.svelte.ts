@@ -104,7 +104,7 @@ function isIdleAround(at: Document): boolean {
   const around = frame.ownerDocument;
   return isIdle(around, frame) && isIdleAround(around);
 }
-function nowhere(table?: HTMLElement | null): boolean {
+export function nowhere(table?: HTMLElement | null): boolean {
   const at = table?.ownerDocument ?? document;
   return isIdle(at) && isIdleAround(at);
 }

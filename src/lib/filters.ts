@@ -232,7 +232,7 @@ export function resetShown<Row>(
   return (
     typeof given.onreset === "function" &&
     !hidesReset.includes(fault) &&
-    ((fault !== null && given.onsearch !== undefined) ||
+    ((fault !== null && given.onsearch != null) ||
       columns.some(
         (column) => column.sortable || filterOf(column, given.filters),
       ))
