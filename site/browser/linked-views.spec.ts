@@ -271,7 +271,7 @@ test.describe("/linked-server.html, restriction", () => {
     const bodies = posted(page, TABLE);
     await button(page, "Only the selected").click();
     await expect(status(page, "Rows")).toContainText(
-      "294 records are selected",
+      "Not changed: 294 records were selected",
     );
     await button(page, "Next page").click();
     await expect(pagerLine(page)).toContainText("11 to 20");

@@ -142,10 +142,12 @@ The value to sort by, in place of `value`; filters and the search still read `va
 > `readonly` `optional` **type?**: `"string"` \| `"number"` \| `"date"`
 
 How a sort reads the value; default each value's own kind. `'number'` reads decimal text as a number (other text
-is empty), `'date'` reads ISO 8601 text, a date without hyphens (`20240105`) included (other text, and a date outside the calendar, is empty; a date alone is
-read as UTC and a date with a time but no zone as local time, so give a zone when a list mixes them) and a number
-as the time in milliseconds, `'string'` compares the text a cell shows. Under `'number'` and `'date'` a boolean, a
-list and an object are empty.
+is empty), `'date'` reads ISO 8601 text with its hyphens and colons (`2024-01-05T10:00Z`), and a date alone without
+hyphens too (`20240105`), and a number as the time in milliseconds, `'string'` compares the text a cell shows. Other
+text in a column of dates is empty, as are a time without colons and a date outside the calendar. A date alone is
+read as UTC and a date with a time but no zone as local time, so give a zone when a list mixes them. Under `'number'`
+and `'date'` a boolean, a list and an object are empty. Under `'number'` and `'string'` a `Date` makes the sort
+throw: give its time or its `toISOString()` as `sortValue`.
 
 ##### value?
 

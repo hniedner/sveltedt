@@ -112,7 +112,7 @@
   function restrict(next: string[] | null): void {
     refused =
       next !== null && next.length > MAX_IDS
-        ? `${next.length} records are selected, more than the ${MAX_IDS} the table takes: not restricted.`
+        ? `Not changed: ${next.length} records were selected, and the table takes at most ${MAX_IDS}.`
         : "";
     if (refused !== "") return;
     restriction = next;

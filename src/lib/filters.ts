@@ -158,7 +158,7 @@ const narrows = ({
 // The empty body's message: an empty page while the total says there are rows (#1815); no match while the table's own
 // search or a column filter applies; no data otherwise, the rows the application's own criteria emptied included
 // (STATE-03, STATE-30)
-export const emptyOf = (
+const emptyOf = (
   props: Pick<DataTableProps<never>, "search" | "filters" | "pageInfo">,
   words: DataTableMessages,
 ): string =>
@@ -167,6 +167,21 @@ export const emptyOf = (
     : narrows(props)
       ? words.noMatch
       : words.empty;
+
+// The same, kept while a newer answer is on its way: the rows shown, none, are still the last one's
+export function emptyWords(
+  read: () => readonly [
+    Parameters<typeof emptyOf>[0] & Pick<DataTableProps<never>, "busy">,
+    DataTableMessages,
+  ],
+): () => string {
+  let said: string | undefined;
+  return () => {
+    const [props, words] = read();
+    if (!props.busy || said === undefined) said = emptyOf(props, words);
+    return said;
+  };
+}
 
 // The next `filters` after a change of one column's: its entry set, or no key for the column while the state applies
 // nothing (FILT-70)

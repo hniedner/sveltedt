@@ -185,6 +185,7 @@ its own with no helper. It posts the whole query as JSON:
 {#if place}
   <Pagination
     {...place}
+    emptyPage={status === "ready" && !busy && page.rows.length === 0}
     onpage={(offset) => load({ ...query, offset })}
     label="Orders pages"
   />
@@ -236,8 +237,7 @@ store; a route over a database translates the same query into its query language
 ### When users may see different rows
 
 **The query's filters are no access control.** They are what the user asks for, and anyone can send others by hand.
-They are also made to be forgiving: an empty selection, or a filter under a misspelt key, filters nothing, so every
-row comes back. Do not add a rule such as "only this user's region" to the query, and do not check that the query
+They are also made to be forgiving: an empty selection filters nothing, so every row comes back. Do not add a rule such as "only this user's region" to the query, and do not check that the query
 holds one. Limit the rows first, by a comparison of your own, and run the query over the rows that are left:
 
 <!-- quick start: consumer/src/routes/own-orders/+server.ts -->
@@ -527,8 +527,8 @@ Everything in the request comes from the browser, and anyone can send it by hand
   limit on the words, the columns sorted by or the options selected: who goes past one of yours sees that the data could
   not be loaded, and "Try again" sends the same request; the answer names the number. A sort by a third column, added
   with Shift, takes `sorts: 3`; its cost is that of one more sort of all rows, 0.03 s for 10,000 short texts and seconds
-  for long ones that start alike ([measured times](local-rows.md)). To keep two and let the third press do nothing, pass
-  `sort.slice(0, 2)` on in `onsort`.
+  for long ones that start alike ([measured times](local-rows.md)). To keep two and let the third press do nothing, return
+  from your `onsort` when it is given more than two entries, before it loads anything.
 - The length of your cells counts as well: a search reads each searchable cell to its end for each word, a filter by
   selected values reads each text of its column, and a sort compares texts up to their first difference. Leave a column
   of long texts out of `columns` and `tableColumns`, or give its search to your database's text index:
