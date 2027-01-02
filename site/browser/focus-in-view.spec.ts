@@ -3,7 +3,10 @@
 // With a sticky header or column that is STK-08's (sticky-focus.spec.ts)
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
+  beginDrag,
+  box,
   chooser,
+  emitted,
   lineButton,
   openChooser,
   separator,
@@ -79,6 +82,60 @@ for (const [by, scrolls] of [
       await expect.poll(() => outside(button, chooser(page))).toBe(0);
     else await expect(chooser(page)).toHaveJSProperty("scrollTop", 0);
   });
+
+// The pointer is where the reader looks: the list does not move under it, also where the grip's new place is cut
+test("a drop on the entry that the chooser's lower edge cuts leaves the chooser where it is", async ({
+  page,
+}) => {
+  await page.goto("/columns.html?many=40");
+  await openChooser(page);
+  const dialog = chooser(page);
+  const entry = (label: string) =>
+    dialog.locator(".sdt-option").filter({
+      has: page.getByRole("checkbox", { name: label, exact: true }),
+    });
+  // Extra 35 shows its upper 12 px
+  const before = await entry("Extra 35").evaluate((element) => {
+    const around = element.closest<HTMLElement>(".sdt-dialog");
+    if (!around) throw new Error("could not check: no chooser");
+    const edge = around.getBoundingClientRect().top + around.clientTop;
+    around.scrollTop +=
+      element.getBoundingClientRect().top + 12 - edge - around.clientHeight;
+    return around.scrollTop;
+  });
+  const moved = entry("Extra 30").locator("[data-sdt-grip]");
+  const target = await entry("Extra 35").boundingBox();
+  if (!target) throw new Error("could not check: the entry has no box");
+  const drag = await beginDrag(page, moved);
+  await drag.moveTo({ x: target.x + 40, y: target.y + 6 });
+  await drag.release();
+  await expect(moved).toBeFocused();
+  await settled(page);
+  await expect(dialog).toHaveJSProperty("scrollTop", before);
+  expect(
+    await outside(moved, dialog),
+    "could not check: the grip is not cut",
+  ).toBeGreaterThan(0);
+});
+
+// The application can take a while to answer a move: a reader who has gone on is not called back
+test("a move by Enter that the application answers later does not scroll the chooser once the focus has gone on", async ({
+  page,
+}) => {
+  await page.goto("/columns.html?many=40&still");
+  await openChooser(page);
+  await (await lineButton(page, "Move to end Name")).focus();
+  await page.keyboard.press("Enter");
+  const next = (await emitted(page)).at(-1);
+  await box(page, "Code").focus();
+  await set(page, { columnState: next });
+  await expect(chooser(page).getByRole("checkbox").last()).toHaveAccessibleName(
+    "Name",
+  );
+  await expect(box(page, "Code")).toBeFocused();
+  await settled(page);
+  await expect(chooser(page)).toHaveJSProperty("scrollTop", 0);
+});
 
 // A step up leaves the pressed button in the document, so it keeps its focus by itself
 test('"Move earlier" by Enter, again and again, keeps the button in view as its entry climbs', async ({
