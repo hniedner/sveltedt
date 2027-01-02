@@ -422,6 +422,15 @@ describe("SEL-04", () => {
     expect(onselectrow.mock.calls).toEqual([[event]]);
   });
 
+  // The boxes share the sort buttons' Shift (press-shift.ts), which multiSort false leaves alone (#1872)
+  it("Shift and click with multiSort false: one call with range", async () => {
+    const { onselectrow } = mount([], { multiSort: false });
+    await fireEvent.click(alpha(), { shiftKey: true });
+    expect(onselectrow.mock.calls).toEqual([
+      [{ rowId: "r2", selected: true, range: true }],
+    ]);
+  });
+
   // What an engine does for Shift+Space on a box: a Shift keydown of Space, then a click with no pointer (detail 0)
   // that need not carry Shift, as the sort buttons' key-click rows (SORT-02). The engines' own Shift+Space row is
   // #98's, in a real browser

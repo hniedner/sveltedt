@@ -114,7 +114,7 @@ const ROWS: Row[] = [
   ],
   [
     "sortDescription",
-    { direction: "desc", rank: 3 },
+    { direction: "desc", rank: 3, multiSort: true },
     "sorted descending, priority 3. Shift+click, Shift+Enter or Shift+Space changes only this column in the sort.",
     (messages) => {
       table(

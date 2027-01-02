@@ -78,7 +78,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
 - the four words of a slow load ("Still loading", "Cancel", "Loading stopped", "Try again") as the `messages` keys
   `stillLoading`, `cancel`, `stopped` and `retry`, shown as plain text;
 - every fixed word as a `messages` prop with an English default;
-- sort by column header: a click emits the next whole order through `onsort`, Shift+click adds a column, the
+- sort by column header: a click emits the next whole order through `onsort`, Shift+click adds a column (not with
+  `multiSort={false}`, where no text names Shift either), the
   table shows the order it is given (`aria-sort` on the lead column, a hidden direction mark and rank, a button named
   by its label and described, and a hidden sentence in the caption that says the headers are buttons), and invalid
   sort input gets the alert; the test site's list page sorts its Order column; a press past the lead column's last

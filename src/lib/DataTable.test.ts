@@ -2528,7 +2528,10 @@ describe("RND-06", () => {
     columnWidthValue: { name: true, args: [1000] },
     textTooLong: { name: true, args: [100] },
     sortRank: { name: false, args: [2] },
-    sortDescription: { name: false, args: [{ direction: "asc", rank: null }] },
+    sortDescription: {
+      name: false,
+      args: [{ direction: "asc", rank: null, multiSort: true }],
+    },
     sortSummary: { name: false, args: [{ entries: [] }] },
   };
   const pagerCalls: Functions<PaginationMessages> = {

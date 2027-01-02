@@ -562,14 +562,15 @@ Added to the caption while a shown column is sortable: says that the column name
 
 > `readonly` **sortDescription**: (`state`) => `string`
 
-The description of a sort button, called with the column's direction (null: not sorted) and its rank (null
-unless two or more columns are sorted).
+The description of a sort button, called with the column's direction (null: not sorted), its rank (null unless two
+or more columns are sorted) and `multiSort`, false only where the table's `multiSort` is: a translation then leaves
+out what it says of Shift, as the default does.
 
 ###### Parameters
 
 ###### state
 
-`Readonly`\<\{ `direction`: [`SortDirection`](#sortdirection) \| `null`; `rank`: `number` \| `null`; \}\>
+`Readonly`\<\{ `direction`: [`SortDirection`](#sortdirection) \| `null`; `multiSort`: `boolean`; `rank`: `number` \| `null`; \}\>
 
 ###### Returns
 
@@ -868,6 +869,14 @@ Replaces any of the English defaults; an entry that is undefined, null, not of i
 keeps the default. A function's call that returns undefined, null or not a text gives that call's default; an
 empty text is kept as your choice, except where it would be an accessible name or a control's or an alert's only
 text (a button's, a field's, an option's, an alert's), which is never empty.
+
+##### multiSort?
+
+> `optional` **multiSort?**: `boolean`
+
+`false`: a press sorts by one column only, with Shift as without it, and the sort buttons' descriptions no longer
+name Shift. A `sort` of two or more columns, as a server's default order can be, is still shown as given. Any other
+value: Shift with a press adds a column to the sort. Since 1.8.0.
 
 ##### oncancel?
 
