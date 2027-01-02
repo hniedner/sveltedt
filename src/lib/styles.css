@@ -1146,7 +1146,7 @@
 }
 
 /* Where the browser anchors a popover to the button that opens it, the dialog opens under its button; above it where
-   the room below is short; across the viewport's width where it is wider than the room beside its button; centred
+   the room below is short; moved along its button as far as it must where it is wider than the room beside it; centred
    where nothing else fits. The explicit margin, inset and anchor serve engines whose defaults differ (FILT-69) */
 @supports (position-area: block-end) and (position-anchor: auto) {
   /* @spec("FILT-69") */
@@ -1155,13 +1155,11 @@
     inset: auto;
     position-anchor: auto;
     /* By insets, not by a `position-area`: that one reaches past the window where the button does, as on a page scrolled
-       sideways, and cut the dialog by as much (#1848). Five fallbacks at most: Chromium tries no more, and the last one
-       is the only one that holds a long dialog */
+       sideways, and cut the dialog by as much (#1848). At most five fallbacks, as Chromium tries no more, and only
+       the last one holds a long dialog */
     inset-block-start: anchor(end);
     inset-inline-start: max(0px, anchor(self-start));
-    position-try-fallbacks:
-      flip-block, flip-inline, --sdt-below-apart, --sdt-above-apart,
-      --sdt-centre;
+    position-try-fallbacks: flip-block, --sdt-below, --sdt-above, --sdt-centre;
   }
 
   /* The column chooser, a child of the root, opens under "Columns" with its end at the button's, as "Columns" ends the
@@ -1178,22 +1176,21 @@
   :where(:root:not([dir="rtl"]) [dir="rtl"], :root[dir="rtl"] [dir="ltr"])
     .sdt-dialog {
     position-try-fallbacks:
-      flip-block, flip-inline, --sdt-below-apart, --sdt-above-apart,
-      --sdt-centre-apart;
+      flip-block, --sdt-below, --sdt-above, --sdt-centre-apart;
   }
 
   /* @spec("FILT-69") */
-  @position-try --sdt-below-apart {
+  @position-try --sdt-below {
     inset-block: anchor(end) auto;
     inset-inline: 0;
-    margin-inline: auto;
+    justify-self: anchor-center;
   }
 
   /* @spec("FILT-69") */
-  @position-try --sdt-above-apart {
+  @position-try --sdt-above {
     inset-block: auto anchor(start);
     inset-inline: 0;
-    margin-inline: auto;
+    justify-self: anchor-center;
   }
 
   /* @spec("FILT-69") */
