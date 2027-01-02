@@ -185,7 +185,7 @@ test.describe("FILT-69", () => {
         ["Name", "ltr"],
         ["Kind", "ltr"],
       ] as const)
-        test(`dir ${dir} around the table in a page of the other direction, press "Filter ${column}": whole, next to the button where there is room`, async ({
+        test(`dir ${dir} around the table in a page of the other direction, press "Filter ${column}": whole, under the button, and next to it where there is room`, async ({
           page,
         }) => {
           await page.goto("/filter-dialog.html");
@@ -199,12 +199,36 @@ test.describe("FILT-69", () => {
             found.view.width + TOLERANCE,
           );
           expectWhole(found);
-          if (viewport.width === 320) return;
-          expectNextTo(found);
+          // With too little room beside the button, the dialog stands across the window, still under its button
+          if (viewport.width !== 320) expectNextTo(found);
           expect(
             Math.abs(found.box.y - (found.button.y + found.button.height)),
           ).toBeLessThanOrEqual(TOLERANCE);
         });
+
+      // The direction of the body alone is enough to part the table's from the page's; near the window's bottom edge the
+      // dialog stands above its button
+      test('dir rtl on the body alone, the table moved down, press "Filter Kind": its bottom edge at the button\'s top edge, whole', async ({
+        page,
+      }) => {
+        await page.goto("/filter-dialog.html");
+        await page
+          .getByRole("button", { name: "Filter Kind", exact: true })
+          .evaluate((button) => {
+            document.body.dir = "rtl";
+            const main = button.closest("main");
+            if (main === null) throw new Error("could not check: no main");
+            const room =
+              document.documentElement.clientHeight -
+              button.getBoundingClientRect().bottom;
+            main.style.paddingTop = `${String(room - 50)}px`;
+          });
+        const found = await openAndMeasure(page, "Kind");
+        expect(
+          Math.abs(found.box.y + found.box.height - found.button.y),
+        ).toBeLessThanOrEqual(TOLERANCE);
+        expectWhole(found);
+      });
 
       // As an application keeps its column names on one line: the dialog stands inside the header cell and took it over,
       // so its text field ran up to 119 px past its end

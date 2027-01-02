@@ -70,7 +70,7 @@ row together, and about 1.1 kB for Svelte's `mount`, which starts the page.
 | `@coding_doc/sveltedt/connection`, beside them             | 3.6 kB  |
 | `@coding_doc/sveltedt/local`, beside them                  | 6.8 kB  |
 | `@coding_doc/sveltedt/query`, alone                        | 5.6 kB  |
-| `@coding_doc/sveltedt/styles.css`, minified                | 3.2 kB  |
+| `@coding_doc/sveltedt/styles.css`, minified                | 3.5 kB  |
 | Svelte's runtime, as far as the table and the pager use it | 14.3 kB |
 
 An entry point you do not import costs nothing. A Svelte application ships Svelte's runtime once, whatever it imports, so
