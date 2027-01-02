@@ -2,8 +2,9 @@
 
 ## 1.7.0
 
-This release repairs faults and adds one small option. Nothing you use goes away, and nothing in your code needs to
-change. A search over rows that your page holds is faster again, and one row without a value no longer stops it.
+This release repairs faults and adds one small option. Nothing in your code needs to change, with one rare exception:
+[search settings](#what-you-may-notice-first) given as a `Map` or as an instance of a class are now refused. A search
+over rows that your page holds is faster again, and one row without a value no longer stops it.
 
 **Did you copy a page from our guides?** Updating the package does not change your copy, and some have a repair: see
 [Examples to take over](#examples-to-take-over).
@@ -27,11 +28,15 @@ change. A search over rows that your page holds is faster again, and one row wit
   with a right-to-left table in a left-to-right page. In 1.6.0 it could stand in the middle of the window.
 - **New rows and a change in one step.** Where your code gives `createLocalSource` a new list and changes the page, the
   sort or the search right after, the answer comes from the new list. Before, a sort could be refused for a row that had
-  just gone, and the table could open at the first page. A page turn past the new list's end gives its last page; a query
-  that your code writes past the end still starts at the first page, as before.
+  just gone, and the table could open at the first page.
+- **A page past the end of a local list.** Where your code turns to one through `pager.onpage`, the last page comes, in
+  place of an empty one. A query that your code writes past the end still starts at the first page, as before.
 - **A build that shows the warnings of installed packages** no longer shows 20 of them for SvelteDT. From Svelte 5.62.0
   on, the compiler calls a template tag deprecated that the table used. Svelte 5.59.2 is still the oldest version you can
   use.
+- **Search settings have to be a plain object.** As a `Map`, or with an entry that is no text, they never worked. An
+  instance of a class of your own did work, and is refused now: give `{ ...settings }` instead. This holds for the table's
+  `searchSettings` and for the connection helper.
 - **The package is a little larger.** If your pages have a limit for the script they load, check it before you update.
   Compressed with gzip, and without Svelte's own code, which your application has already:
 
@@ -50,7 +55,8 @@ change. A search over rows that your page holds is faster again, and one row wit
 - **`emptyPage`**, an optional property of the pager. Where a server counts more rows than it can give, as a search
   engine does past its first 10,000, the last pages are empty. The line below the table, and the text a screen reader
   speaks, said "Showing 10,001 to 10,010" there. They now say "Showing 0 to 0". The connection helper sets the property
-  by itself; if you fill the pager yourself, you can set it too.
+  by itself. If you fill the pager yourself, set it for such a page too, or the line keeps its old numbers while the
+  screen reader hears "0 to 0".
 
 ### Repaired
 
@@ -98,8 +104,6 @@ In the connection helper:
 - **A search that your code starts as "Cancel" ends a request** is kept, and a query that `onerror` writes as the table
   appears is sent once.
 - **"Reset table" works** after an initial sort that named a column twice.
-- **Search settings that cannot be read**, as a `Map` or an entry that is no text, are refused, as documented. So is an
-  instance of a class of your own: give a plain object, such as `{ ...settings }`.
 
 ### Known limits
 
@@ -132,9 +136,8 @@ If you copied one of these, take its new version:
 - **If you change a row's own object** and pass a new list, give that row a new object too. The guides did not say so, and
   the table went on showing the old text.
 
-The guide on local rows has a new example: [rows that come in
-pieces](https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md), for a long list that takes many
-requests and can be sorted and searched meanwhile.
+[The guide on local rows](https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md) has a new example,
+under "Rows that come in pieces", for a long list that takes many requests and can be sorted and searched meanwhile.
 
 ## 1.6.0
 
