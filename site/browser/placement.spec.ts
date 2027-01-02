@@ -190,6 +190,55 @@ test.describe("FILT-69", () => {
           expectWhole(found);
         });
 
+      // A page scrolled sideways can leave a button half outside the window: the dialog was cut by as much (#1848)
+      for (const side of ["left", "right"] as const)
+        for (const dir of ["ltr", "rtl"] as const)
+          test(`half of the button past the window's ${side} edge, dir ${dir}, its visible half pressed: whole, next to it`, async ({
+            page,
+          }) => {
+            await page.goto("/filter-dialog.html");
+            const button = page.getByRole("button", {
+              name: "Filter Kind",
+              exact: true,
+            });
+            await button.evaluate(
+              (element, [value, edge]) => {
+                document.documentElement.dir = value;
+                document.documentElement.style.overflowX = "clip";
+                const main = element.closest("main");
+                if (main === null) throw new Error("could not check: no main");
+                const { left, width } = element.getBoundingClientRect();
+                const at =
+                  edge === "left" ? 0 : document.documentElement.clientWidth;
+                main.style.position = "relative";
+                main.style.left = `${String(at - width / 2 - left)}px`;
+              },
+              [dir, side] as const,
+            );
+            // The mouse itself: a locator's click would scroll the button into the window first
+            const half = await button.evaluate((element) => {
+              const { left, width, top, height } =
+                element.getBoundingClientRect();
+              return { middle: left + width / 2, width, y: top + height / 2 };
+            });
+            await page.mouse.click(
+              half.middle + (side === "left" ? 1 : -1) * (half.width / 4),
+              half.y,
+            );
+            await expect(
+              page.getByRole("dialog", { name: "Kind filter", exact: true }),
+            ).toBeVisible();
+            await settled(page);
+            const found = await measure(page, "Kind");
+            const { box, view } = found;
+            expect(box.x).toBeGreaterThanOrEqual(-TOLERANCE);
+            expect(box.x + box.width).toBeLessThanOrEqual(
+              view.width + TOLERANCE,
+            );
+            expectNextTo(found);
+            expectWhole(found);
+          });
+
       // Firefox 162 lays an anchored box of another direction than the page's out mirrored, off the window (2026-12-29)
       for (const [column, dir] of [
         ["Name", "rtl"],
