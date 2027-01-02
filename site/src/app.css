@@ -63,3 +63,36 @@
   outline: 2px solid currentcolor;
   outline-offset: -2px;
 }
+
+/* The page of a row brought into view: the table in a pane beside the second view. What is chosen has an outline, not a
+   colour alone, so it also shows in forced colours */
+.row-into-view .views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+}
+.row-into-view .views > * {
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+}
+.row-into-view .marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  max-block-size: 20rem;
+  overflow: auto;
+}
+.row-into-view .marks button {
+  border: 1px solid;
+  padding: 0.25rem 0.375rem;
+}
+.row-into-view button[aria-current="true"],
+.row-into-view .sdt-row.chosen {
+  outline: 3px solid;
+  outline-offset: -3px;
+}
+@media screen and (min-width: 40rem) and (min-height: 36rem) {
+  .row-into-view .sdt {
+    max-block-size: 24rem;
+  }
+}
