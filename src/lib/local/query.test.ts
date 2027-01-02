@@ -721,6 +721,7 @@ describe("a filterValue that gives null or undefined for a row reads as no value
   const unit = (state: DataTableFilterState) => ({ filters: { unit: state } });
   it.each<[string, Omit<DataTableQuery, "limit">, string[]]>([
     ["the search", { search: "lung" }, ["a"]],
+    ["a search that leaves out", { search: "!lung" }, ["b", "c"]],
     ["a search for the word null", { search: "null" }, []],
     ["a text filter", unit({ kind: "text", text: "lun" }), ["a"]],
     [
@@ -731,6 +732,16 @@ describe("a filterValue that gives null or undefined for a row reads as no value
   ])("%s finds the rows", (_label, query, found) => {
     const answer = run({ ...query, limit: 10 });
     expect(answer.rows.map(({ id }) => id)).toEqual(found);
+  });
+  it.each([0, false, NaN])("but %s is no text", (held) => {
+    const run = createLocalQuery({
+      rows: [{ id: "a" }],
+      columns: { unit: { filterValue: () => held as unknown as string } },
+      locale: "en",
+    });
+    expect(() => run({ search: "lung", limit: 10 })).toThrow(
+      "must return a text",
+    );
   });
 });
 
