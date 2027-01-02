@@ -214,6 +214,18 @@ export class StickyCells {
       this.#hadSticky = stickyCount > 0;
       placeSticky(element, at);
     });
+    // No scroll anchoring while the rows of another query are drawn: WebKit follows a row that both queries show to its new
+    // place, far down the page (#1848). For that one frame only, as it keeps the reader's place when the rows of the
+    // same query change. Held in WebKit by scroll-anchor.spec.ts
+    $effect.pre(() => {
+      const next = host.shownQuery();
+      const element = host.header.host.table();
+      if (!element || next === null || this.#shownQuery === next) return;
+      element.style.overflowAnchor = "none";
+      nextFrame(element, () => {
+        element.style.overflowAnchor = "";
+      });
+    });
     // The region that scrolls the rows goes back to its top once the rows of another query are drawn. The query of the
     // rows shown before is compared, so a cancelled or a failed change moves nothing. While focus is in a body row, that
     // is brought into view instead: another row can have taken it, and Chromium keeps a row both queries show in place
