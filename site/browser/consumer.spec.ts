@@ -1517,6 +1517,19 @@ test("a reload of an address the table wrote shows its page, and Back and Forwar
   await expect(page).toHaveURL(`${ADDRESS}?offset=10`);
 });
 
+test("Reset table clears the sort of the address the page was opened with", async ({
+  page,
+}) => {
+  const ADDRESS = `${PROD}/url-query`;
+  const header = page.getByRole("columnheader", { name: /^Order/ });
+  await page.goto(`${ADDRESS}?sort=-name`);
+  await hydrated(page);
+  await expect(header).toHaveAttribute("aria-sort", "descending");
+  await press(page, "Reset table");
+  await expect(page).toHaveURL(ADDRESS);
+  await expect(header).not.toHaveAttribute("aria-sort");
+});
+
 test("Back from another page of the application returns to the address the table wrote, with its page", async ({
   page,
 }) => {

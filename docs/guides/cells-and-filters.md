@@ -178,15 +178,15 @@ the table. `actions` renders after it: here the rows-per-page select, which writ
 
 **A value that throws.** The table catches nothing a column's `value`, a `cell` or a `detail` throws while a row is
 drawn: the error reaches your application, as it does in jQuery DataTables, and the rows drawn before can stay on
-screen. The types check your code, not what a server sends: `row.score.toFixed(2)` throws for a row whose score is
-null or a text, so look at the value first where that can happen, as
-[`scoreText`](connect-a-server.md#ranked-search-results) does. What `value` returns never throws: a cell shows a
-number, a list or an object as its text, and nothing for null. A snippet of yours writes its own text, and Svelte
-throws for an object without one, such as `{"toString": 1}`: pass rows whose fields can hold any JSON through
-[`plainRows`](connect-a-server.md#the-first-page-from-the-server) first, in `send` or in the load. Show long texts
-shortened: a browser can take seconds to lay out one of ten thousand characters or more, in any table's cell, as
-Chromium does in a language written without spaces, such as Thai, and WebKit where left-to-right and right-to-left
-letters alternate.
+screen. With the connection helper the pager then already names the next page, and the table stays marked as busy. The
+types check your code, not what a server sends: `row.score.toFixed(2)` throws for a row whose score is null or a text,
+so look at the value first where that can happen, as [`scoreText`](connect-a-server.md#ranked-search-results) does. What
+`value` returns never throws: a cell shows a number, a list or an object as its text, and nothing for null. A snippet of
+yours writes its own text, and Svelte throws for an object without one, such as `{"toString": 1}`: pass rows whose
+fields can hold any JSON through [`plainRows`](connect-a-server.md#the-first-page-from-the-server) first, in `send` or
+in the load. Show long texts shortened: a browser can take seconds to lay out one of ten thousand characters or more, in
+any table's cell, as Chromium does in a language written without spaces, such as Thai, and WebKit where left-to-right
+and right-to-left letters alternate.
 
 **Long texts.** A text without a space, such as a web address or a key, makes its column as wide as itself, and one
 long value moves the other columns out of sight. Where users can store such texts, give the column a `class` of yours,
@@ -213,8 +213,9 @@ or more on a letter paints nothing above or below itself. For a column's `label`
 as for fields of their own, allow only short texts. And a mark that turns the reading direction, in the label of an
 option, can turn the labels after it in the filter's badge: take such marks out where users write the labels.
 
-**A cell that fails.** To show a fallback in its place, wrap the table in your own
-`<svelte:boundary>` with a `failed` snippet. This component of the consumer project, `src/lib/GuardedTable.svelte`,
+**A cell that fails.** To show a fallback in its place, wrap the table in your own `<svelte:boundary>` with a `failed`
+snippet. This component of the consumer project, `src/lib/GuardedTable.svelte`, holds the table alone; with the
+connection helper put your pager inside the boundary too, as it can name a page whose rows are not there. The component
 takes the table's props and shows a message and "Try again" while a draw has failed:
 
 <!-- quick start: consumer/src/lib/GuardedTable.svelte -->

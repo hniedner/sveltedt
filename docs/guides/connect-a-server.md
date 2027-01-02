@@ -206,7 +206,9 @@ unless the entry says `false`), `columns[i][search][value]` and `columns[i][sear
   `order` key.
 - A text filter sends its text as the user applied it, with `regex=false`. A categorical filter with options selected
   sends `^(v1|v2|…)$`, the selected values in the order of `selected`, each of `/ . * + ? | ( ) [ ] { } \ $ ^ -`
-  escaped by a backslash, with `regex=true`. A column with nothing applied sends `""` and `false`.
+  escaped by a backslash, with `regex=true`. The option for no value (`emptyOption`) sends an empty alternative,
+  `^()$` alone or `^(v1|)$` with others: match the empty text for it, and in a database `NULL`, which SQL finds with
+  `IS NULL` alone. A column with nothing applied sends `""` and `false`.
 - The global search sends its text in `search[value]`, with `search[regex]=false`.
 
 `form` chooses how `send` receives it. `'bracketed'` (the default) gives a `URLSearchParams` with the keys above,
@@ -224,11 +226,11 @@ DataTables 2.x or 3.x client builds, without its `fixed` and `groups` keys, with
 - `draw`, when present, the number sent or its digits as text;
 - no `error` that is true as a JavaScript condition (`""`, `null`, `false` and `0` are no error).
 
-Other fields are ignored. Any other answer is a failure; so is an answer whose `error` is true, whatever its counts
-and rows hold, and a `send` that rejects or throws: the table shows its failed state with "Try again", its rows stay
-as they were, and `onerror` is called once. For an answer the error names the first check that failed and holds no
-value from the answer but `code` (the answer's `errorCode` when that is a string, else `null`); for a rejection it is
-the rejection itself. No text from the answer is shown.
+Other fields are ignored. Any other answer is a failure; so is an answer whose `error` is true, whatever its counts and
+rows hold, and a `send` that rejects or throws: the table shows its failed state with "Try again" and no rows
+(`table.rows` still holds the last ones), and `onerror` is called once. For an answer the error names the first check
+that failed and holds no value from the answer but `code` (the answer's `errorCode` when that is a string, else `null`);
+for a rejection it is the rejection itself. No text from the answer is shown.
 
 A query on a column id that no map entry serves, in the sort or the filters, sends nothing: the query stays as it was
 and `onerror` is called once with an error that names the id.
@@ -758,7 +760,7 @@ by meaning. This page of the consumer project, `src/routes/ranked/+page.svelte`,
 ```svelte
 <script lang="ts">
   import { untrack } from "svelte";
-  import { DataTable } from "@coding_doc/sveltedt";
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type {
     DataTableColumn,
     DataTableSearchOption,
@@ -766,6 +768,7 @@ by meaning. This page of the consumer project, `src/routes/ranked/+page.svelte`,
   import {
     createConnection,
     type ConnectionHeldQuery,
+    type ConnectionQuery,
   } from "@coding_doc/sveltedt/connection";
   import { scoreText, type Passage } from "../../lib/passages.ts";
 
@@ -796,7 +799,7 @@ by meaning. This page of the consumer project, `src/routes/ranked/+page.svelte`,
 
   // Your server's parameter for the mode, added from the query the request was built from; kept in a module of its
   // own, a server load adds it the same way to the request of `createConnectionRequest`
-  function addMode(request: URLSearchParams, query: ConnectionHeldQuery): void {
+  function addMode(request: URLSearchParams, query: ConnectionQuery): void {
     if (query.searchSettings?.mode === "meaning")
       request.set("mode", "meaning");
   }
@@ -865,6 +868,9 @@ by meaning. This page of the consumer project, `src/routes/ranked/+page.svelte`,
   caption={bestFirst ? "Passages, best match first" : "Passages"}
   regionLabel="Passages"
 />
+{#if connection.pager}
+  <Pagination {...connection.pager} label="Passages pages" />
+{/if}
 ```
 
 - **One request per search.** `searchOnEnter` sends the text when the user presses Enter, so an embedding is
@@ -1035,7 +1041,7 @@ helper already asks for that page itself. The page:
   import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type { DataTableColumn } from "@coding_doc/sveltedt";
   import { createConnection } from "@coding_doc/sveltedt/connection";
-  import { format, map, parse } from "../../lib/url-query.ts";
+  import { format, LIMIT, map, parse } from "../../lib/url-query.ts";
   import type { Order } from "../../lib/orders.ts";
   import type { PageProps } from "./$types";
 
@@ -1129,8 +1135,10 @@ helper already asks for that page itself. The page:
   });
 </script>
 
+<!-- "Reset table" clears the sort too: the helper's own `onreset` would bring back the one of the address it began with -->
 <DataTable
   {...connection.table}
+  onreset={() => (connection.query = { limit: LIMIT })}
   {columns}
   getRowId={({ row }) => row.id}
   caption="Orders"
@@ -1176,8 +1184,8 @@ The table does not store which columns a user hid, how they ordered them or how 
 loads it with the first page and saves each change, the role of DataTables' `stateSave` with `stateLoadCallback` and
 `stateSaveCallback`. The connection helper takes no part, and its requests are the same whatever the table shows. The
 sort is not part of it: the helper holds the sort in its query, and "Reset table" restores the query's initial sort,
-so a saved sort restored there would become the one Reset brings back. Keep it in the address instead, as the section
-above shows.
+so a saved sort restored there would become the one Reset brings back. Give an `onreset` of your own there, as the page
+in the section above does.
 
 The consumer project's page `src/routes/column-state/+page.svelte` keeps each visitor's column state on its server.
 One module reads a stored state and posts the changes:

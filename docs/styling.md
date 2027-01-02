@@ -251,25 +251,26 @@ change in any release.
 The stylesheet's selectors have one class at most, so a rule of a public class and an element beats them in any load
 order. Restyle the controls that way:
 
-| Controls                                                                 | Selector                                   |
-| ------------------------------------------------------------------------ | ------------------------------------------ |
-| the sort buttons and the filter buttons in the header                    | `.sdt-th button`                           |
-| the filter badges, "Clear column filters", "Reset table" and "Try again" | `:is(.sdt, .sdt-above) > button`           |
-| the search field and the filter dialogs' text and find fields            | `.sdt input[type="search"]`                |
-| the search options' selects, beside the search field                     | `.sdt-search select`                       |
-| the pager's buttons and its page-size select                             | `.sdt-pager button`, `.sdt-pager select`   |
-| `PageSize`'s select, placed in the table's `actions`                     | `:is(.sdt, .sdt-above) > label select`     |
-| the filter dialogs and their option labels                               | `.sdt-th [role="dialog"]`, `.sdt-th label` |
+| Controls                                                                            | Selector                                       |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------- |
+| the sort buttons and the filter buttons in the header                               | `.sdt-th button`                               |
+| the filter badges, "Clear column filters", "Reset table", "Try again" and "Columns" | `:is(.sdt, .sdt-above) > button`               |
+| the search field and the filter dialogs' text and find fields                       | `.sdt input[type="search"]`                    |
+| the search options' selects, beside the search field                                | `:is(.sdt, .sdt-above) > div > label + select` |
+| the pager's buttons and its page-size select                                        | `.sdt-pager button`, `.sdt-pager select`       |
+| `PageSize`'s select, placed in the table's `actions`                                | `:is(.sdt, .sdt-above) > label select`         |
+| the filter dialogs and their option labels                                          | `.sdt-th [role="dialog"]`, `.sdt-th label`     |
 
 With `stickyHeader="region"` the controls above the region lie in `sdt-above`, not directly in the root, so a rule on
-`.sdt > button` alone reaches only "Try again" there; the two selectors with `:is` hold in every layout.
+`.sdt > button` alone reaches only "Try again" there; the selectors with `:is` hold in every layout.
 
 The page-size select has a fixed height (the line, the padding and the border, or 24 px: WebKit ignores a minimum
 height on a select). A rule that gives it more padding or a thicker border sets `block-size: auto` too, or the text is
 squeezed.
 
-Three of these selectors also reach controls of your own: the one for `PageSize`'s select reaches a select your snippet puts
-in a `label` directly in the table's root, `.sdt input[type="search"]` reaches a search field at any
+Four of these selectors also reach controls of your own: the one for the search options reaches a select beside its
+`label` in a `div` that your snippet puts directly in the table's root, the one for `PageSize`'s select reaches a select
+your snippet puts in a `label` directly in the table's root, `.sdt input[type="search"]` reaches a search field at any
 depth in the table, a cell snippet's included, and the one for the badges reaches a button your `heading`, `actions`,
 `criteria` or `panels` snippet puts directly in the table's root. No selector above reaches a button in a cell snippet,
 and a header holds only the column's `label` text. Give such a control a class of your own and a more specific rule.

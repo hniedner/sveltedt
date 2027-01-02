@@ -81,7 +81,8 @@ the spread overrides a prop before it.
 The search follows DataTables' smart search: words in any order, quoted phrases, `!` to exclude a word of two or more
 characters or of one symbol, such as `!$` (`!` with one letter or digit, such as `!5`, is ignored, as in DataTables),
 case and accents ignored. A column's text filter reads its text the same way; one of marks alone, such as `"`, keeps the
-rows that hold it. The
+rows that hold it. The filter's badge repeats the text as typed, even for `!draft`, which leaves rows out;
+`messages.badgeText` words it otherwise. The
 order and the search depart from DataTables where [departures](../departures.md) DEP-18 to DEP-21 say, and the page
 that new rows leave where DEP-70 says. Every option is in the API reference: [the wrapper](../api/local.md) and [the
 query function](../api/query.md).
@@ -201,13 +202,13 @@ afresh](own-server.md#when-the-user-changes-on-an-open-page).
 
 **Rows that come in pieces.** A long list can take many requests, such as 3,000 rows in pieces of 100. You need not wait
 for the last one: show the rows that are there, and let the user sort, search and page them meanwhile. The table
-announces the first rows and each change the user makes, but not the pieces, as they change no query; leave `busy`
-out, which would mark the usable table as busy. Three things are the page's to do. It says how many rows are there
-("1,200 of 3,234 loaded"), and at the end, or where a piece fails, once more for a screen reader. It gives the table a
-text for a search without a match, as only the rows that are there were searched. And it decides when later rows join:
-without a sort they come at the end and move nothing; under a sort they can belong above the row somebody reads, so
-here they wait until the user asks for them or all are there. At the end the rows of a sorted table so move once, and
-the page says that all are loaded. This page of the consumer project,
+announces the first rows and each change the user makes, but not the pieces, as they change no query; leave `busy` out,
+which would mark the usable table as busy. Three things are the page's to do. It says how many rows are there ("1,200 of
+3,234 loaded"), and at the end, or where a piece fails, once more for a screen reader. It gives the table a text for a
+search without a match, as only the rows that are there were searched. And it decides when later rows join: without a
+sort they come at the end and move nothing; under a sort they can belong above the row somebody reads, so here the
+pieces that come under a sort, but for the very first, wait until the user asks for them or all are there. At the end
+the rows of a sorted table so move once, and the page says that all are loaded. This page of the consumer project,
 `src/routes/pieces/+page.svelte`, does all three:
 
 <!-- quick start: consumer/src/routes/pieces/+page.svelte -->
@@ -321,9 +322,9 @@ list begins anew (`restart`):
 
 ```ts
 // A list of rows that comes in pieces until it is complete, for a table that sorts and searches it in the browser. The
-// first rows show as soon as they are there. Without a sort, later ones join at the end and move none. While the user has
-// sorted the table they can belong above the row being read, so they wait until the user asks for them, or until all are
-// there: the rows then move once, instead of with every piece.
+// first rows show as soon as they are there. Without a sort, later ones join at the end and move none. While the table is
+// sorted they can belong above the row being read, so they wait until the user asks for them, or until all are there:
+// the rows then move once, instead of with every piece.
 import { untrack } from "svelte";
 
 export interface Piece<Row> {
@@ -342,7 +343,7 @@ export class Pieces<Row> {
   readonly #sorted: () => boolean;
   #running: AbortController | undefined;
 
-  // `next` fetches the piece that starts at row `from`; `sorted` says whether the user sorts the table
+  // `next` fetches the piece that starts at row `from`; `sorted` says whether the table is sorted
   constructor(
     next: (from: number, signal: AbortSignal) => Promise<Piece<Row>>,
     sorted: () => boolean,
@@ -382,7 +383,9 @@ export class Pieces<Row> {
         this.#came = [...this.#came, ...piece.rows];
         this.total = piece.total;
         if (this.#came.length >= piece.total) this.state = "done";
-        if (this.state === "done" || !this.#sorted()) this.show();
+        // The first rows show in any case: there is none yet that they could move
+        if (this.state === "done" || this.shown.length === 0 || !this.#sorted())
+          this.show();
       } while (this.state !== "done");
     } catch (error) {
       if (signal.aborted) return;

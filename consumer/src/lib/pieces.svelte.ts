@@ -1,7 +1,7 @@
 // A list of rows that comes in pieces until it is complete, for a table that sorts and searches it in the browser. The
-// first rows show as soon as they are there. Without a sort, later ones join at the end and move none. While the user has
-// sorted the table they can belong above the row being read, so they wait until the user asks for them, or until all are
-// there: the rows then move once, instead of with every piece.
+// first rows show as soon as they are there. Without a sort, later ones join at the end and move none. While the table is
+// sorted they can belong above the row being read, so they wait until the user asks for them, or until all are there:
+// the rows then move once, instead of with every piece.
 import { untrack } from "svelte";
 
 export interface Piece<Row> {
@@ -20,7 +20,7 @@ export class Pieces<Row> {
   readonly #sorted: () => boolean;
   #running: AbortController | undefined;
 
-  // `next` fetches the piece that starts at row `from`; `sorted` says whether the user sorts the table
+  // `next` fetches the piece that starts at row `from`; `sorted` says whether the table is sorted
   constructor(
     next: (from: number, signal: AbortSignal) => Promise<Piece<Row>>,
     sorted: () => boolean,
@@ -60,7 +60,9 @@ export class Pieces<Row> {
         this.#came = [...this.#came, ...piece.rows];
         this.total = piece.total;
         if (this.#came.length >= piece.total) this.state = "done";
-        if (this.state === "done" || !this.#sorted()) this.show();
+        // The first rows show in any case: there is none yet that they could move
+        if (this.state === "done" || this.shown.length === 0 || !this.#sorted())
+          this.show();
       } while (this.state !== "done");
     } catch (error) {
       if (signal.aborted) return;
