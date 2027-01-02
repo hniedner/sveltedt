@@ -381,6 +381,7 @@ The data table. Its props are {@link DataTableProps}.
     header,
     stickyCount: () => stickyCount,
     shownQuery: () => (settled ? asked : null),
+    whole: () => drawn.current.length === pageRows.length,
     // `shownRows.drawn`, as the header's cells are drawn after its row under `experimental.async`
     // Stryker disable next-line BlockStatement: see above
     drawn: () => {

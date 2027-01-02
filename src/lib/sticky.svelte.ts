@@ -138,13 +138,15 @@ export class StickyHeader {
 }
 
 // What the sticky columns and the focus scroll read of their table: its sticky header, its table and region elements,
-// the count of leading cells that stick, the query of the rows shown, null while they are not its answer, and `drawn`,
+// the count of leading cells that stick, the query of the rows shown, null while they are not its answer, whether the
+// whole page of them is drawn, and `drawn`,
 // a read whose changes measure the leading cells and place the offsets again: the drawn columns and rows, the box and
 // details columns and the footer
 export interface StickyCellsHost {
   readonly header: StickyHeader;
   readonly stickyCount: () => number;
   readonly shownQuery: () => string | null;
+  readonly whole: () => boolean;
   readonly drawn: () => void;
 }
 
@@ -214,17 +216,25 @@ export class StickyCells {
       this.#hadSticky = stickyCount > 0;
       placeSticky(element, at);
     });
-    // No scroll anchoring while the rows of another query are drawn: WebKit follows a row that both queries show to its new
-    // place, far down the page (#1848). For that one frame only, as it keeps the reader's place when the rows of the
-    // same query change. Held in WebKit by scroll-anchor.spec.ts
+    // No scroll anchoring while the rows of another query are drawn, the last part of a large page included: WebKit
+    // follows a row that both queries show to its new place, far down the page (#1848). On again two frames after, as
+    // a frame's callbacks run before its layout, the first that sees the last rows; rows of the same query keep the
+    // reader's place. Held in WebKit by scroll-anchor.spec.ts
     $effect.pre(() => {
       const next = host.shownQuery();
+      const whole = host.whole();
       const element = host.header.host.table();
-      if (!element || next === null || this.#shownQuery === next) return;
-      element.style.overflowAnchor = "none";
-      nextFrame(element, () => {
-        element.style.overflowAnchor = "";
+      if (!element || next === null) return;
+      if (this.#shownQuery !== next) element.style.overflowAnchor = "none";
+      if (!whole) return;
+      let cancel = nextFrame(element, () => {
+        cancel = nextFrame(element, () => {
+          element.style.overflowAnchor = "";
+        });
       });
+      return () => {
+        cancel();
+      };
     });
     // The region that scrolls the rows goes back to its top once the rows of another query are drawn. The query of the
     // rows shown before is compared, so a cancelled or a failed change moves nothing. While focus is in a body row, that
