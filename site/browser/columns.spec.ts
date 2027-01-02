@@ -372,6 +372,19 @@ test("COL-06, a press on a checkbox changes nothing on screen until columnState 
   await expectEmitted(page, [{ hidden: ["code"] }]);
 });
 
+test("a pressed box of the chooser follows its column, hidden and shown again", async ({
+  page,
+}) => {
+  await page.goto("/columns.html");
+  await openBy(columnsButton(page));
+  const header = page.getByRole("columnheader", { name: /Code/ });
+  for (const shown of [false, true]) {
+    await box(page, "Code").click();
+    await expect(header).toHaveCount(shown ? 1 : 0);
+    await expect(box(page, "Code")).toBeChecked({ checked: shown });
+  }
+});
+
 // @spec("COL-03")
 test("COL-03, the chooser does not let the last shown column be hidden", async ({
   page,
