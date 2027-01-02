@@ -66,8 +66,8 @@ row together, and about 1.1 kB for Svelte's `mount`, which starts the page.
 
 | Import                                                     | Size    |
 | ---------------------------------------------------------- | ------- |
-| `DataTable` and `Pagination`                               | 24.4 kB |
-| `@coding_doc/sveltedt/connection`, beside them             | 3.6 kB  |
+| `DataTable` and `Pagination`                               | 24.6 kB |
+| `@coding_doc/sveltedt/connection`, beside them             | 3.8 kB  |
 | `@coding_doc/sveltedt/local`, beside them                  | 6.8 kB  |
 | `@coding_doc/sveltedt/query`, alone                        | 5.6 kB  |
 | `@coding_doc/sveltedt/styles.css`, minified                | 3.5 kB  |

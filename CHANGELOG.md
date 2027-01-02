@@ -32,6 +32,18 @@ change. A search over rows that your page holds is faster again, and one row wit
 - **A build that shows the warnings of installed packages** no longer shows 20 of them for SvelteDT. From Svelte 5.62.0
   on, the compiler calls a template tag deprecated that the table used. Svelte 5.59.2 is still the oldest version you can
   use.
+- **The package is a little larger.** If your pages have a limit for the script they load, check it before you update.
+  Compressed with gzip, and without Svelte's own code, which your application has already:
+
+  | What your page loads               | 1.4.2   | 1.6.0   | 1.7.0   |
+  | ---------------------------------- | ------- | ------- | ------- |
+  | Table and pager                    | 23.5 kB | 24.2 kB | 24.6 kB |
+  | Table, pager and connection helper | 27.0 kB | 27.9 kB | 28.4 kB |
+  | Table, pager and local data source | 29.2 kB | 30.9 kB | 31.4 kB |
+  | Stylesheet                         | 3.2 kB  | 3.5 kB  | 3.5 kB  |
+
+  Since 1.6.0 it is the repairs below. From 1.4.2 on it is also the code that keeps keyboard focus and sticky columns in
+  their place, the faster search and sort over local rows, and their time limit.
 
 ### New
 
@@ -88,8 +100,6 @@ In the connection helper:
 - **"Reset table" works** after an initial sort that named a column twice.
 - **Search settings that cannot be read**, as a `Map` or an entry that is no text, are refused, as documented. So is an
   instance of a class of your own: give a plain object, such as `{ ...settings }`.
-
-**Size:** the table with the pager is 0.1 kB smaller, the stylesheet 0.3 kB larger.
 
 ### Known limits
 
