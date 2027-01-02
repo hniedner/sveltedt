@@ -617,8 +617,8 @@ The data table. Its props are {@link DataTableProps}.
     <div hidden>
       {#each props.columns as column (column.id)}
         {#if column.sortable}
-          {@const sorting = { ...sortState(order, column.id), multiSort }}
-          <span id={sortHintId(column)}>{words.sortDescription(sorting)}</span>
+          {const now = $derived({ ...sortState(order, column.id), multiSort })}
+          <span id={sortHintId(column)}>{words.sortDescription(now)}</span>
         {/if}
       {/each}
     </div>
