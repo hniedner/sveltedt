@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import CriteriaTable from "../../test/CriteriaTable.svelte";
 import DataTable from "./DataTable.svelte";
@@ -229,6 +230,59 @@ describe("FILT-30", () => {
       expect(resetButtons()).toHaveLength(shown);
     },
   );
+
+  // The alert takes the search field away, so without the button the search that caused the fault could not be changed
+  it("shows the button in a table with only a search while an alert shows, and not without one", async () => {
+    const onreset = vi.fn();
+    mount({
+      columns: [noteColumn],
+      onsearch: vi.fn(),
+      onreset,
+      rows: [rows[0], rows[0]],
+    });
+    expect(screen.getByRole("alert")).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: RESET }));
+    expect(onreset).toHaveBeenCalledOnce();
+    cleanup();
+    mount({ columns: [noteColumn], onsearch: vi.fn(), onreset });
+    expect(resetButtons()).toHaveLength(0);
+    cleanup();
+    mount({ columns: [noteColumn], onreset, rows: [rows[0], rows[0]] });
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(resetButtons()).toHaveLength(0);
+  });
+
+  // The table is not there yet when the button goes with the alert
+  describe("in a table with only a search, the button that goes with the alert", () => {
+    const search = { columns: [noteColumn], onsearch: vi.fn() };
+    const mountFaulty = () =>
+      mount({ ...search, onreset: vi.fn(), rows: [rows[0], rows[0]] });
+    it("hands its focus to the table", async () => {
+      const { rerender } = mountFaulty();
+      screen.getByRole("button", { name: RESET }).focus();
+      await rerender({ rows });
+      await tick();
+      expect(resetButtons()).toHaveLength(0);
+      expect(document.activeElement).toBe(screen.getByRole("table"));
+    });
+    it("leaves focus where it is when the button did not hold it", async () => {
+      const { rerender } = mountFaulty();
+      await rerender({ rows });
+      await tick();
+      expect(document.activeElement).toBe(document.body);
+    });
+    it("leaves focus where the application put it in the meantime", async () => {
+      const { rerender } = mountFaulty();
+      const own = document.body.appendChild(document.createElement("button"));
+      screen.getByRole("button", { name: RESET }).focus();
+      const changed = rerender({ rows });
+      own.focus();
+      await changed;
+      await tick();
+      expect(document.activeElement).toBe(own);
+      own.remove();
+    });
+  });
 
   // The class-hook statements: a cellClass that throws (THEME-56) keeps it, the columns having passed RND-05's checks
   it("shows the button beside the alert of a cellClass that throws", () => {

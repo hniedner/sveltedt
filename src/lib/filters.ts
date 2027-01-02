@@ -219,19 +219,22 @@ export function toggled(
 }
 
 // "Reset table" shows while `onreset` is given and a column is sortable or has a filter. The alert state keeps it for
-// every fault checked after RND-05's column rows (each code not in HIDES_RESET: a row or answer fault, a fault of SORT-15, FILT-32,
-// COL-25, SEL-10, CHILD-09, THEME-31, FTR-06, THEME-38, THEME-61 and STK-11), where the columns have passed their
-// checks: it is the way back from a state the table cannot show, often a server answer (FILT-30).
+// every fault checked after RND-05's column rows (each code not in HIDES_RESET: a row or answer fault, a fault of SORT-15,
+// FILT-32, COL-25, SEL-10, CHILD-09, THEME-31, FTR-06, THEME-38, THEME-61 and STK-11), where the columns have passed their
+// checks: it is the way back from a state the table cannot show, often a server answer (FILT-30). There a search is
+// reason enough, as the alert takes its field away
 export function resetShown<Row>(
   fault: TableFault | null,
   columns: readonly DataTableColumn<Row>[],
-  filters: unknown,
-  onreset: DataTableProps<Row>["onreset"],
+  given: Pick<DataTableProps<Row>, "filters" | "onreset" | "onsearch">,
 ): boolean {
   const hidesReset: readonly (string | null)[] = HIDES_RESET;
   return (
-    typeof onreset === "function" &&
+    typeof given.onreset === "function" &&
     !hidesReset.includes(fault) &&
-    columns.some((column) => column.sortable || filterOf(column, filters))
+    ((fault !== null && given.onsearch != null) ||
+      columns.some(
+        (column) => column.sortable || filterOf(column, given.filters),
+      ))
   );
 }

@@ -4,10 +4,10 @@
   import { handOver } from "../hand-over.svelte.js";
   import type { DataTableMessages, DataTableProps } from "../types.js";
 
-  type Props = Pick<
-    DataTableProps<Row>,
-    "columns" | "filters" | "criteria" | "onreset"
-  > & {
+  type Props = {
+    // The table's own props; `columns` are those in the order shown
+    given: DataTableProps<Row>;
+    columns: DataTableProps<Row>["columns"];
     fault: TableFault | null;
     words: DataTableMessages;
     // The ids of the hidden columns, whose badges come last (FILT-23)
@@ -22,15 +22,13 @@
   };
 
   const {
+    given,
     fault,
     columns,
-    filters,
     words,
-    criteria,
     onclear,
     onclearall,
     keep,
-    onreset,
     onpressreset,
     hidden,
   }: Props = $props();
@@ -40,7 +38,7 @@
   // (#1828). A press has moved focus before
   let lastFocused: { id?: string; button: HTMLElement } | undefined;
   const badgeList = handOver(
-    () => (fault === null ? badges(columns, filters, words, hidden) : []),
+    () => (fault === null ? badges(columns, given.filters, words, hidden) : []),
     (next) => {
       if (
         lastFocused &&
@@ -54,7 +52,7 @@
   // "Reset table" can go with its own press, where the only filter is one that a selected value alone gives (#1825)
   let resetButton = $state<HTMLButtonElement | null>(null);
   const resets = handOver(
-    () => resetShown(fault, columns, filters, onreset),
+    () => resetShown(fault, columns, given),
     () => keep(resetButton),
   );
 </script>
@@ -74,7 +72,7 @@
     {badge.text}
   </button>
 {/each}
-{@render criteria?.()}
+{@render given.criteria?.()}
 {#if badgeList.current.length > 0}
   <button
     class="sdt-button"
@@ -95,7 +93,7 @@
     onclick={() => {
       onpressreset();
       // Stryker disable next-line OptionalChaining: unreachable fallback, the button shows only with an onreset (FILT-30)
-      onreset?.();
+      given.onreset?.();
     }}
   >
     {words.reset}
