@@ -345,12 +345,9 @@ class ServerPages<Row> {
     const { signal } = (this.#question = new AbortController());
     const query = { ...asked, offset, limit: 1 };
     const request = buildRequest(this.#options.columns, query, sent);
-    const read = readAnswer<Row>(
-      await this.#send(request, signal, query),
-      sent,
-    );
-    if (signal.aborted || read instanceof Error || !isLeftOut(read.rows, rows))
-      return;
+    const body = await this.#send(request, signal, query);
+    const read = readCurrent<Row>(body, sent, signal);
+    if (!read || read instanceof Error || !isLeftOut(read.rows, rows)) return;
     this.#warned = true;
     console.warn(leftOutWarning(asked.limit, rows.length, offset));
   }

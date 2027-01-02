@@ -694,9 +694,9 @@ Where users may see different rows, the page is one user's too: call
 
 The page is the connection page above, with the map and query imported and one more option,
 `answer: untrack(() => data.answer)` (`untrack` from `svelte` tells its compiler that the answer is read once). The
-helper shows that answer from the start, in the server's HTML too, and sends nothing on mount, unless that page lies
-past the last one; its first
-request, on a page, sort, filter or search change, sends `draw=2`, as DataTables does after `deferLoading`. (In development a short page is followed by [the question for the row
+helper shows that answer from the start, in the server's HTML too, and sends nothing on mount; its first request, on a
+page, sort, filter or search change, sends `draw=2`, as DataTables does after `deferLoading`. (An answer without rows
+whose page lies past the last one is not shown: there the helper asks for the last page on mount, as `draw=2`.) (In development a short page is followed by [the question for the row
 after it](#the-request-and-the-answer), which then has `draw=2`.) An `answer` the helper cannot read, such as one with
 `error` set, is a failure like any other: the table starts in its failed state with "Try again", and `onerror` is called once, in the browser.
 

@@ -301,18 +301,25 @@ it("does not show an answer whose reading made the application ask for another p
   expect(probe.connection.query.offset).toBe(0);
 });
 
-it("leaves a late answer of a replaced request unread, so its reading cannot cancel the request that replaced it", async () => {
-  const probe = mount();
-  await probe.answer(0, A1());
-  probe.connection.pager?.onpage(10);
-  probe.connection.pager?.onpage(20);
-  await probe.answer(1, {
-    ...A1({ draw: 2 }),
-    get data() {
-      probe.connection.table.oncancel();
-      return D;
-    },
-  });
-  expect(probe.send.mock.calls[2]?.[0]?.signal.aborted).toBe(false);
-  expect(probe.connection.query.offset).toBe(20);
-});
+it.each([
+  ["a replaced request", D, 10],
+  ["the dropped development question", D.slice(0, 5), undefined],
+])(
+  "leaves a late answer of %s unread, so its reading cannot cancel the request that runs",
+  async (_which, first, replaced) => {
+    const probe = mount();
+    await probe.answer(0, A1({ data: first }));
+    if (replaced !== undefined) probe.connection.pager?.onpage(replaced);
+    expect(probe.send).toHaveBeenCalledTimes(2);
+    probe.connection.pager?.onpage(20);
+    await probe.answer(1, {
+      ...A1({ draw: 2 }),
+      get data() {
+        probe.connection.table.oncancel();
+        return D;
+      },
+    });
+    expect(probe.send.mock.calls[2]?.[0]?.signal.aborted).toBe(false);
+    expect(probe.connection.query.offset).toBe(20);
+  },
+);
