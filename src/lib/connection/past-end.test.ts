@@ -300,3 +300,19 @@ it("does not show an answer whose reading made the application ask for another p
   probe.connection.table.oncancel();
   expect(probe.connection.query.offset).toBe(0);
 });
+
+it("leaves a late answer of a replaced request unread, so its reading cannot cancel the request that replaced it", async () => {
+  const probe = mount();
+  await probe.answer(0, A1());
+  probe.connection.pager?.onpage(10);
+  probe.connection.pager?.onpage(20);
+  await probe.answer(1, {
+    ...A1({ draw: 2 }),
+    get data() {
+      probe.connection.table.oncancel();
+      return D;
+    },
+  });
+  expect(probe.send.mock.calls[2]?.[0]?.signal.aborted).toBe(false);
+  expect(probe.connection.query.offset).toBe(20);
+});

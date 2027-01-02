@@ -143,3 +143,14 @@ export function readAnswer<Row>(
     return mismatch("it cannot be read");
   }
 }
+
+// The answer as read, or undefined where its request was replaced. Asked before the reading and after it, as a getter of
+// the answer can cancel a request or start one
+export function readCurrent<Row>(
+  body: unknown,
+  sent: number,
+  signal: AbortSignal,
+): Answer<Row> | Error | undefined {
+  const read = signal.aborted ? undefined : readAnswer<Row>(body, sent);
+  return signal.aborted ? undefined : read;
+}

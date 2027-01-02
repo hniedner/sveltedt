@@ -97,12 +97,18 @@
       });
     });
   });
+
+  // "Reset table" clears the sort too: the helper's own `onreset` would bring back the one of the address it began with.
+  // Where nothing is left to clear it asks again, as after an answer the table cannot show
+  function reset(): void {
+    if (format(connection.query) === "") connection.reload();
+    else connection.query = { limit: LIMIT };
+  }
 </script>
 
-<!-- "Reset table" clears the sort too: the helper's own `onreset` would bring back the one of the address it began with -->
 <DataTable
   {...connection.table}
-  onreset={() => (connection.query = { limit: LIMIT })}
+  onreset={reset}
   {columns}
   getRowId={({ row }) => row.id}
   caption="Orders"

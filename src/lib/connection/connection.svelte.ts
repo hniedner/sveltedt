@@ -23,6 +23,7 @@ import {
   leftOutWarning,
   lowTotalWarning,
   readAnswer,
+  readCurrent,
   surplusWarning,
 } from "./answer.js";
 import type { Answer } from "./answer.ts";
@@ -303,9 +304,8 @@ class ServerPages<Row> {
     };
     try {
       void this.#send(request, signal, asked).then((body) => {
-        const read = readAnswer<Row>(body, sent);
-        // Asked after the reading, as a getter of the answer can start another load
-        if (signal.aborted) return;
+        const read = readCurrent<Row>(body, sent, signal);
+        if (!read) return;
         if (read instanceof Error) return fail(read);
         this.#controller = undefined;
         // Once: a last page that is empty too is shown as it is

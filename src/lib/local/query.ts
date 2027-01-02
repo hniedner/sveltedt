@@ -52,7 +52,7 @@ export interface LocalColumn<Row> {
    * by "true" and "false" unless it gets a `filterValue` or `searchable: false`.
    */
   readonly filterValue?:
-    ((context: { readonly row: Row }) => string) | undefined;
+    ((context: { readonly row: Row }) => string | null | undefined) | undefined;
   /** Whether the global search reads this column; default true. The column's own filter reads it either way. */
   readonly searchable?: boolean | undefined;
 }

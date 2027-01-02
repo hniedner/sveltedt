@@ -79,7 +79,10 @@
   const search = $derived(source.query.search);
   const criteriaText = $derived(JSON.stringify({ filters, search }));
   let allOf = $state<string | null>(null);
-  const cap = $derived(allOf === criteriaText ? records.length : SOFT_CAP);
+  // At least 1, the smallest limit a query takes, for a list that is empty
+  const cap = $derived(
+    allOf === criteriaText ? Math.max(1, records.length) : SOFT_CAP,
+  );
   const ask = $derived(createLocalQuery({ ...reading, rows: records }));
   const matches = $derived(ask({ filters, search, limit: cap }));
   const tooMany = $derived(
