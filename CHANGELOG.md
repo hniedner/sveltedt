@@ -14,7 +14,7 @@ change. A search over rows that your page holds is faster again, and one row wit
   `filterValue` that returned null or undefined for a single row refused every search, and every filter on that column.
   The table went on showing the rows from before, as if they matched. Or, when such a row came with a new list during a
   search, it said "The data could not be loaded." Now null and undefined count as no text, as they already did for a
-  column's plain value.
+  column's plain value, and TypeScript accepts a function that returns them.
 - **A search over rows your page holds takes about half the time it took in 1.6.0.** Typing a word of six letters over
   10,000 rows of 8 columns took 102 ms of processor time in Chromium and takes 57. 1.6.0 looked at the clock for each
   value, for its time limit, also in a browser, where there is none by default. The rows found are the same.
@@ -83,7 +83,8 @@ In the connection helper:
 - **A search that your code starts as "Cancel" ends a request** is kept, and a query that `onerror` writes as the table
   appears is sent once.
 - **"Reset table" works** after an initial sort that named a column twice.
-- **Search settings that cannot be read**, as a `Map` or an entry that is no text, are refused, as documented.
+- **Search settings that cannot be read**, as a `Map` or an entry that is no text, are refused, as documented. So is an
+  instance of a class of your own: give a plain object, such as `{ ...settings }`.
 
 **Size:** the table with the pager is 0.1 kB smaller, the stylesheet 0.3 kB larger.
 
@@ -103,7 +104,8 @@ In the connection helper:
 If you copied one of these, take its new version:
 
 - **[The page that keeps the query in the address](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md#keeping-the-query-in-the-address):**
-  "Reset table" clears the sort too. Before, it brought back the sort of the address that the page began with.
+  "Reset table" clears the sort too. Before, it brought back the sort of the address that the page began with. And it
+  asks the server again where the address holds no query, as after an answer the table could not show.
 - **[The ranked search](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md#ranked-search-results):**
   the example now has its pager. Where a server load gives the first page, write the mode into the query, or matches by
   words can stand there as matches by meaning.
