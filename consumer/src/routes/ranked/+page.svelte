@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { DataTable } from "@coding_doc/sveltedt";
+  import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type {
     DataTableColumn,
     DataTableSearchOption,
@@ -8,6 +8,7 @@
   import {
     createConnection,
     type ConnectionHeldQuery,
+    type ConnectionQuery,
   } from "@coding_doc/sveltedt/connection";
   import { scoreText, type Passage } from "../../lib/passages.ts";
 
@@ -38,7 +39,7 @@
 
   // Your server's parameter for the mode, added from the query the request was built from; kept in a module of its
   // own, a server load adds it the same way to the request of `createConnectionRequest`
-  function addMode(request: URLSearchParams, query: ConnectionHeldQuery): void {
+  function addMode(request: URLSearchParams, query: ConnectionQuery): void {
     if (query.searchSettings?.mode === "meaning")
       request.set("mode", "meaning");
   }
@@ -107,3 +108,6 @@
   caption={bestFirst ? "Passages, best match first" : "Passages"}
   regionLabel="Passages"
 />
+{#if connection.pager}
+  <Pagination {...connection.pager} label="Passages pages" />
+{/if}

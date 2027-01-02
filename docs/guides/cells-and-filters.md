@@ -178,7 +178,7 @@ the table. `actions` renders after it: here the rows-per-page select, which writ
 
 **A value that throws.** The table catches nothing a column's `value`, a `cell` or a `detail` throws while a row is
 drawn: the error reaches your application, as it does in jQuery DataTables, and the rows drawn before can stay on
-screen. The types check your code, not what a server sends: `row.score.toFixed(2)` throws for a row whose score is
+screen while the pager already names the next page, and the table stays marked as busy. The types check your code, not what a server sends: `row.score.toFixed(2)` throws for a row whose score is
 null or a text, so look at the value first where that can happen, as
 [`scoreText`](connect-a-server.md#ranked-search-results) does. What `value` returns never throws: a cell shows a
 number, a list or an object as its text, and nothing for null. A snippet of yours writes its own text, and Svelte
@@ -214,7 +214,8 @@ as for fields of their own, allow only short texts. And a mark that turns the re
 option, can turn the labels after it in the filter's badge: take such marks out where users write the labels.
 
 **A cell that fails.** To show a fallback in its place, wrap the table in your own
-`<svelte:boundary>` with a `failed` snippet. This component of the consumer project, `src/lib/GuardedTable.svelte`,
+`<svelte:boundary>` with a `failed` snippet, and your pager with it, which could else name a page whose rows are not
+there. This component of the consumer project, `src/lib/GuardedTable.svelte`,
 takes the table's props and shows a message and "Try again" while a draw has failed:
 
 <!-- quick start: consumer/src/lib/GuardedTable.svelte -->

@@ -80,7 +80,7 @@
   const criteriaText = $derived(JSON.stringify({ filters, search }));
   let allOf = $state<string | null>(null);
   const cap = $derived(allOf === criteriaText ? records.length : SOFT_CAP);
-  const ask = createLocalQuery({ ...reading, rows: records });
+  const ask = $derived(createLocalQuery({ ...reading, rows: records }));
   const matches = $derived(ask({ filters, search, limit: cap }));
   const tooMany = $derived(
     follow &&
@@ -191,13 +191,13 @@
     </label>
     <p role="status" aria-label="Second view">
       {#if tooMany}
-        {matches.total} records match, too many to show unasked: this view is not
-        narrowed.
+        {matches.total} records of all kinds match, too many to show unasked: this
+        view is not narrowed.
       {/if}
       {missing}
     </p>
     {#if tooMany}
-      <button type="button" onclick={showAll}>Show all {matches.total}</button>
+      <button type="button" onclick={showAll}>Show all matches</button>
     {/if}
     <LinkedView
       bind:this={secondView}

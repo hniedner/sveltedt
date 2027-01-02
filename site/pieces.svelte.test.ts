@@ -45,6 +45,18 @@ it("drops a piece of the list before that comes after a new start", async () => 
   expect(asked).toHaveLength(3);
 });
 
+it("shows the first piece of a sorted table at once, also after a new start; the later ones wait for the last", async () => {
+  const { pieces, asked } = start(true);
+  await asked[0]?.answer({ rows: ["b"], total: 3 });
+  await asked[1]?.answer({ rows: ["a"], total: 3 });
+  expect([pieces.shown, pieces.waiting]).toEqual([["b"], 1]);
+  await asked[2]?.answer({ rows: ["c"], total: 3 });
+  expect(pieces.shown).toEqual(["b", "a", "c"]);
+  pieces.restart();
+  await asked[3]?.answer({ rows: ["d"], total: 2 });
+  expect(pieces.shown).toEqual(["d"]);
+});
+
 it("asks for nothing more once stopped", async () => {
   const { pieces, asked } = start();
   pieces.stop();

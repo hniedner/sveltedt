@@ -24,6 +24,7 @@ const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 const follow = (page: Page) =>
   page.getByRole("checkbox", { name: "Follow the table's search and filters" });
+const showAll = (page: Page) => page.getByRole("button", { name: /^Show all/ });
 const search = async (page: Page, text: string): Promise<void> => {
   const field = page.getByRole("searchbox", { name: "Search", exact: true });
   await field.fill(text);
@@ -108,16 +109,16 @@ for (const path of ["/linked-local.html", "/linked-server.html"])
       await search(page, "1");
       await follow(page).check();
       await expect(status(page, "Second view")).toContainText(
-        "138 records match",
+        /^138 records (of all kinds )?match/,
       );
       await expect(entries(page)).toHaveCount(300);
-      await button(page, "Show all 138").click();
+      await showAll(page).click();
       await expect(entries(page)).toHaveCount(138);
       await expect(follow(page)).toBeFocused();
       await expect(status(page, "Second view")).toHaveText("");
       await search(page, "2");
       await expect(entries(page)).toHaveCount(300);
-      await expect(button(page, "Show all 138")).toBeVisible();
+      await expect(showAll(page)).toBeVisible();
     });
 
     test("no serious axe violation", async ({ page }, testInfo) => {
@@ -374,6 +375,43 @@ test.describe("/linked-server.html, restriction", () => {
     await expect(page.getByRole("button", { name: /^Show all/ })).toHaveCount(
       0,
     );
+  });
+
+  test("when all the matches asked for cannot be read, the page says so and offers them again", async ({
+    page,
+  }) => {
+    await search(page, "1");
+    await follow(page).check();
+    await page.route("**/api/linked/matches/all", (route) =>
+      route.fulfill({ status: 500 }),
+    );
+    await showAll(page).click();
+    await expect(status(page, "Second view")).toContainText(
+      "138 records match, too many to show unasked: this view is not narrowed. All of them could not be read.",
+    );
+    await page.unroute("**/api/linked/matches/all");
+    await showAll(page).click();
+    await expect(entries(page)).toHaveCount(138);
+    await expect(status(page, "Second view")).toHaveText("");
+  });
+
+  test("an error the server reports without rows reaches onerror with its code", async ({
+    page,
+  }) => {
+    await page.route(`**${TABLE}`, (route) =>
+      route.fulfill({ json: { error: "no", errorCode: "signed-out" } }),
+    );
+    const told = page.waitForEvent("console", {
+      predicate: (message) => message.type() === "error",
+    });
+    await button(page, "Next page").click();
+    await expect(button(page, "Try again")).toBeVisible();
+    const code = await (
+      await told
+    )
+      .args()[0]
+      .evaluate((error) => (error as { code?: unknown }).code);
+    expect(code).toBe("signed-out");
   });
 
   test("following again never shows the matches of an earlier search", async ({

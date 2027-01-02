@@ -295,7 +295,7 @@ export function linkedSelection(options: {
   const criteriaText = $derived(JSON.stringify({ filters, search }));
   let allOf = $state<string | null>(null);
   const cap = $derived(allOf === criteriaText ? records.length : SOFT_CAP);
-  const ask = createLocalQuery({ ...reading, rows: records });
+  const ask = $derived(createLocalQuery({ ...reading, rows: records }));
   const matches = $derived(ask({ filters, search, limit: cap }));
   const tooMany = $derived(
     follow &&
@@ -406,13 +406,13 @@ export function linkedSelection(options: {
     </label>
     <p role="status" aria-label="Second view">
       {#if tooMany}
-        {matches.total} records match, too many to show unasked: this view is not
-        narrowed.
+        {matches.total} records of all kinds match, too many to show unasked: this
+        view is not narrowed.
       {/if}
       {missing}
     </p>
     {#if tooMany}
-      <button type="button" onclick={showAll}>Show all {matches.total}</button>
+      <button type="button" onclick={showAll}>Show all matches</button>
     {/if}
     <LinkedView
       bind:this={secondView}
@@ -438,7 +438,8 @@ says "No data."; `messages.empty` says it in your words.
 under the pointer of a user who selects in the table. While it is on, clearing a row's box takes the row away.
 
 **Out of the table**, the ids of all matching rows come from the query function, `createLocalQuery`, asked with the
-source's filters and search over **all** the records. No sort is given, so none is computed.
+source's filters and search over **all** the records. No sort is given, so none is computed. It reads its records once,
+so the page makes it in a `$derived`, which follows a list that comes later or changes.
 
 **Bringing a record into view.** "Find" in a cell of the table moves the focus to the record in the second view. "Show
 in the table" goes the other way: the page looks up the record's place in the table's present order and writes the
@@ -540,6 +541,8 @@ when the view that held it returns.
       data: ({ id: string | number; name: unknown } | null)[];
       recordsFiltered: number;
     };
+    // An answer that reports an error, and brings no rows: the helper reads it, and gives `onerror` its code
+    if (!Array.isArray(answer.data)) return answer;
     // More rows than ids: the server did not read `nodes`, so its rows must not be shown as the restricted ones
     if (nodes !== null && answer.recordsFiltered > nodes.length)
       throw new Error("The route did not apply the restriction.");
@@ -610,12 +613,15 @@ when the view that held it returns.
   }
   let matches = $state.raw<Matches | null>(null);
   let matchesFailed = $state(false);
+  // The text whose matches were asked for with "Show all" and could not be read
+  let allFailed = $state<string | null>(null);
   let follow = $state(false);
   // An answer given before is not one to start from
   function setFollow(next: boolean): void {
     follow = next;
     matches = null;
     matchesFailed = false;
+    allFailed = null;
   }
   function readMatches(body: unknown): Omit<Matches, "asked" | "all"> {
     const { nodes, matched, total, error } = body as {
@@ -654,9 +660,12 @@ when the view that held it returns.
       .catch((error: unknown) => {
         if (signal.aborted) return;
         console.error(error);
-        matchesFailed = true;
-        // So that "Show all" can be pressed again
-        allOf = null;
+        if (!withAll) matchesFailed = true;
+        else {
+          // Asks the first route again, whose answer offers "Show all" once more
+          allFailed = asked;
+          allOf = null;
+        }
       });
     return () => controller.abort();
   });
@@ -672,6 +681,7 @@ when the view that held it returns.
   let followBox = $state<HTMLInputElement>();
   const showAll = (): void => {
     allOf = criteriaText;
+    allFailed = null;
     followBox?.focus();
   };
   const inViewNow = $derived.by(() => {
@@ -744,6 +754,9 @@ when the view that held it returns.
         {tooMany.matched} records match, too many to show{tooMany.all
           ? ""
           : " unasked"}: this view is not narrowed.
+        {#if allFailed === criteriaText}
+          All of them could not be read.
+        {/if}
       {/if}
     </p>
     {#if tooMany !== null && !tooMany.all}
@@ -786,7 +799,8 @@ as your `send` does. The request goes out again only when that text changes, not
 aborts it. The effect asks again when anything reactive changes that is read in it before the first `await`, in `post`
 too: read a token kept in `$state` inside `untrack`. Each answer is kept with the text it was asked with: until the
 next one arrives, or when it fails, the view stays as it was, and the notice and "Show all" speak only of the present
-search.
+search. When the larger route fails, the page says so and asks the first one again, so "Show all" can be pressed once
+more.
 
 **The server holds the maximum.** Two routes answer the second request: one up to the soft cap, and one with a larger
 maximum for "Show all". The page chooses the route and never sends a number. A route answers all the ids or, when they

@@ -76,6 +76,8 @@
       data: ({ id: string | number; name: unknown } | null)[];
       recordsFiltered: number;
     };
+    // An answer that reports an error, and brings no rows: the helper reads it, and gives `onerror` its code
+    if (!Array.isArray(answer.data)) return answer;
     // More rows than ids: the server did not read `nodes`, so its rows must not be shown as the restricted ones
     if (nodes !== null && answer.recordsFiltered > nodes.length)
       throw new Error("The route did not apply the restriction.");
@@ -146,12 +148,15 @@
   }
   let matches = $state.raw<Matches | null>(null);
   let matchesFailed = $state(false);
+  // The text whose matches were asked for with "Show all" and could not be read
+  let allFailed = $state<string | null>(null);
   let follow = $state(false);
   // An answer given before is not one to start from
   function setFollow(next: boolean): void {
     follow = next;
     matches = null;
     matchesFailed = false;
+    allFailed = null;
   }
   function readMatches(body: unknown): Omit<Matches, "asked" | "all"> {
     const { nodes, matched, total, error } = body as {
@@ -190,9 +195,12 @@
       .catch((error: unknown) => {
         if (signal.aborted) return;
         console.error(error);
-        matchesFailed = true;
-        // So that "Show all" can be pressed again
-        allOf = null;
+        if (!withAll) matchesFailed = true;
+        else {
+          // Asks the first route again, whose answer offers "Show all" once more
+          allFailed = asked;
+          allOf = null;
+        }
       });
     return () => controller.abort();
   });
@@ -208,6 +216,7 @@
   let followBox = $state<HTMLInputElement>();
   const showAll = (): void => {
     allOf = criteriaText;
+    allFailed = null;
     followBox?.focus();
   };
   const inViewNow = $derived.by(() => {
@@ -280,6 +289,9 @@
         {tooMany.matched} records match, too many to show{tooMany.all
           ? ""
           : " unasked"}: this view is not narrowed.
+        {#if allFailed === criteriaText}
+          All of them could not be read.
+        {/if}
       {/if}
     </p>
     {#if tooMany !== null && !tooMany.all}

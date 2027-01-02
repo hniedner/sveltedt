@@ -5,7 +5,7 @@
   import { DataTable, Pagination } from "@coding_doc/sveltedt";
   import type { DataTableColumn } from "@coding_doc/sveltedt";
   import { createConnection } from "@coding_doc/sveltedt/connection";
-  import { format, map, parse } from "../../lib/url-query.ts";
+  import { format, LIMIT, map, parse } from "../../lib/url-query.ts";
   import type { Order } from "../../lib/orders.ts";
   import type { PageProps } from "./$types";
 
@@ -99,8 +99,10 @@
   });
 </script>
 
+<!-- "Reset table" clears the sort too: the helper's own `onreset` would bring back the one of the address it began with -->
 <DataTable
   {...connection.table}
+  onreset={() => (connection.query = { limit: LIMIT })}
   {columns}
   getRowId={({ row }) => row.id}
   caption="Orders"
