@@ -31,7 +31,8 @@
     words: DataTableMessages;
     // The table's unique id, which its detail rows' ids start with
     uid: string;
-    emptyText: string;
+    // Called as the empty row comes: that row's words, which it keeps while the table is busy
+    emptyText: () => () => string;
     // The number of cells in a row, and whether a sticky column shows
     span: number;
     sticks: boolean;
@@ -250,9 +251,10 @@
           </td>
         </tr>{/if}
     {:else}
+      {const said = $derived.by(emptyText())}
       <tr>
         <td class="sdt-cell sdt-empty" colspan={span}>
-          {emptyText}
+          {said}
         </td>
       </tr>
     {/each}

@@ -237,8 +237,9 @@ store; a route over a database translates the same query into its query language
 ### When users may see different rows
 
 **The query's filters are no access control.** They are what the user asks for, and anyone can send others by hand.
-They are also made to be forgiving: an empty selection filters nothing, so every row comes back. Do not add a rule such as "only this user's region" to the query, and do not check that the query
-holds one. Limit the rows first, by a comparison of your own, and run the query over the rows that are left:
+They are also made to be forgiving: an empty selection filters nothing, so every row comes back. Do not
+add a rule such as "only this user's region" to the query, and do not check that the query holds one. Limit the rows
+first, by a comparison of your own, and run the query over the rows that are left:
 
 <!-- quick start: consumer/src/routes/own-orders/+server.ts -->
 

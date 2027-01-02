@@ -411,6 +411,14 @@ describe("STATE-03", () => {
     await rerender({ busy: false });
     expect(screen.getByRole("cell").textContent?.trim()).toBe("No data.");
   });
+  // As where the application takes the last row out at once and asks for the page again
+  it("does not keep the words of an empty table from before the last rows", async () => {
+    const asked = { ...base, rows: [], columns: [idColumn] };
+    const { rerender } = render(DataTable<Item>, { ...asked, search: "zz" });
+    await rerender({ search: "", rows: base.rows });
+    await rerender({ rows: [], busy: true });
+    expect(screen.getByRole("cell").textContent?.trim()).toBe("No data.");
+  });
 });
 
 // @spec("STATE-30")
