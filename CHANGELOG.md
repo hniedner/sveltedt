@@ -46,6 +46,8 @@ In the table:
 - **A table whose only control is the search field** shows "Reset table" beside the message "This table cannot be
   shown.", where you give `onreset`. Before, an answer the table refuses, such as one with the same row id twice, took
   the search field away, and nothing brought it back.
+- **A cleared search that had found nothing.** The table said "No data." until the rows came, which was untrue. It now
+  keeps "No matching rows." until the answer is there. The same held for a cleared column filter.
 - **A table inside a detail row** of a table with resizable columns keeps the padding of its own box and details columns.
 - **A form's reset button.** Where a form around the table was reset, the boxes and the search field looked empty while
   the rows stayed selected and the search applied. They, and the fields of an open dialog, now keep what they showed.
@@ -112,7 +114,12 @@ If you copied one of these, take its new version:
 - **The column state saved on a server** keeps the last 100 widths. Before, it dropped all of them once there were more.
 - **[Linked views](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md):** the local example
   follows a list that comes later. The server example shows an error that the server reports, and says so when "Show all"
-  fails.
+  fails. When too many records are selected, it says that nothing changed.
+- **The README's first example** gives the table its `pageInfo`, so a screen reader hears that the page turned.
+- **[The transport of your own](https://github.com/hniedner/sveltedt/blob/main/docs/guides/own-server.md)** gives the
+  pager `emptyPage`, so the line below an empty page names no rows.
+- **If you change a row's own object** and pass a new list, give that row a new object too. The guides did not say so, and
+  the table went on showing the old text.
 
 The guide on local rows has a new example: [rows that come in
 pieces](https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md), for a long list that takes many
