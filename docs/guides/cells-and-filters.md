@@ -177,12 +177,12 @@ the table. `actions` renders after it: here the rows-per-page select, which writ
 ## What a cell does with any value
 
 **A value that throws.** The table catches nothing a column's `value`, a `cell` or a `detail` throws while a row is
-drawn: the error reaches your application, as it does in jQuery DataTables, and the rows drawn before can stay on
-screen while the pager already names the next page, and the table stays marked as busy. The types check your code, not what a server sends: `row.score.toFixed(2)` throws for a row whose score is
-null or a text, so look at the value first where that can happen, as
-[`scoreText`](connect-a-server.md#ranked-search-results) does. What `value` returns never throws: a cell shows a
-number, a list or an object as its text, and nothing for null. A snippet of yours writes its own text, and Svelte
-throws for an object without one, such as `{"toString": 1}`: pass rows whose fields can hold any JSON through
+drawn: the error reaches your application, as it does in jQuery DataTables, and the rows drawn before can stay on screen
+while the pager already names the next page, and the table stays marked as busy. The types check your code, not what a
+server sends: `row.score.toFixed(2)` throws for a row whose score is null or a text, so look at the value first where
+that can happen, as [`scoreText`](connect-a-server.md#ranked-search-results) does. What `value` returns never throws: a
+cell shows a number, a list or an object as its text, and nothing for null. A snippet of yours writes its own text, and
+Svelte throws for an object without one, such as `{"toString": 1}`: pass rows whose fields can hold any JSON through
 [`plainRows`](connect-a-server.md#the-first-page-from-the-server) first, in `send` or in the load. Show long texts
 shortened: a browser can take seconds to lay out one of ten thousand characters or more, in any table's cell, as
 Chromium does in a language written without spaces, such as Thai, and WebKit where left-to-right and right-to-left

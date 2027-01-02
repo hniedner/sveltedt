@@ -202,14 +202,14 @@ afresh](own-server.md#when-the-user-changes-on-an-open-page).
 
 **Rows that come in pieces.** A long list can take many requests, such as 3,000 rows in pieces of 100. You need not wait
 for the last one: show the rows that are there, and let the user sort, search and page them meanwhile. The table
-announces the first rows and each change the user makes, but not the pieces, as they change no query; leave `busy`
-out, which would mark the usable table as busy. Three things are the page's to do. It says how many rows are there
-("1,200 of 3,234 loaded"), and at the end, or where a piece fails, once more for a screen reader. It gives the table a
-text for a search without a match, as only the rows that are there were searched. And it decides when later rows join:
-without a sort they come at the end and move nothing; under a sort they can belong above the row somebody reads, so
-here all but the first piece wait until the user asks for them or all are there. At the end the rows of a sorted table so move once, and
-the page says that all are loaded. This page of the consumer project,
-`src/routes/pieces/+page.svelte`, does all three:
+announces the first rows and each change the user makes, but not the pieces, as they change no query; leave `busy` out,
+which would mark the usable table as busy. Three things are the page's to do. It says how many rows are there ("1,200 of
+3,234 loaded"), and at the end, or where a piece fails, once more for a screen reader. It gives the table a text for a
+search without a match, as only the rows that are there were searched. And it decides when later rows join: without a
+sort they come at the end and move nothing; under a sort they can belong above the row somebody reads, so here all but
+the first piece wait until the user asks for them or all are there. At the end the rows of a sorted table so move once,
+and the page says that all are loaded. This page of the consumer project, `src/routes/pieces/+page.svelte`, does all
+three:
 
 <!-- quick start: consumer/src/routes/pieces/+page.svelte -->
 
