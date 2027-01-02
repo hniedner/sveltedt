@@ -437,10 +437,9 @@ The data table. Its props are {@link DataTableProps}.
     </Search>{/if}
   <Toolbar
     {fault}
+    given={props}
     columns={orderedColumns}
-    filters={props.filters}
     {words}
-    criteria={props.criteria}
     onclear={clearFilter}
     onclearall={(button: HTMLButtonElement) => {
       // "Clear column filters" goes with the badges: while it has focus, it hands focus to the table first (A11Y-37),
@@ -449,7 +448,6 @@ The data table. Its props are {@link DataTableProps}.
       emitFilters({});
     }}
     keep={focus.keep}
-    onreset={props.onreset}
     onpressreset={() => searchField?.discard()}
     {hidden}
   />

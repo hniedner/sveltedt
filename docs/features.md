@@ -163,7 +163,8 @@ is in [What SvelteDT does not do yet](not-yet.md). SvelteDT holds:
   (proved by component tests). A clearable badge for each applied filter, whose press moves focus to the column's
   filter button (proved on that page too), or, for a hidden column, which has no filter button, to the table's region
   without scrolling the window (proved in Chromium, Firefox and WebKit), "Clear column filters", "Reset table" (while
-  `onreset` is given) and the application's own `criteria` snippet, every header cell named by its column label alone
+  `onreset` is given and a column is sortable or has a filter; in a table with only a search, while an alert stands in
+  place of its field) and the application's own `criteria` snippet, every header cell named by its column label alone
   (proved in Chromium, Firefox and WebKit on the test site's filter page), and an invalid filter, `search`,
   `searchDelay` or `maxLength` prop gets the alert. Every filter change, a badge press and "Clear column filters"
   included, calls `onfilters` once with the whole next `filters` record: the other entries as given, and no key for a

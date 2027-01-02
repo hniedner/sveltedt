@@ -230,6 +230,23 @@ describe("FILT-30", () => {
     },
   );
 
+  // The alert takes the search field away, so without the button the search that caused the fault could not be changed
+  it("shows the button in a table with only a search while an alert shows, and not without one", async () => {
+    const onreset = vi.fn();
+    mount({
+      columns: [noteColumn],
+      onsearch: vi.fn(),
+      onreset,
+      rows: [rows[0], rows[0]],
+    });
+    expect(screen.getByRole("alert")).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: RESET }));
+    expect(onreset).toHaveBeenCalledOnce();
+    cleanup();
+    mount({ columns: [noteColumn], onsearch: vi.fn(), onreset });
+    expect(resetButtons()).toHaveLength(0);
+  });
+
   // The class-hook statements: a cellClass that throws (THEME-56) keeps it, the columns having passed RND-05's checks
   it("shows the button beside the alert of a cellClass that throws", () => {
     mount({
