@@ -708,13 +708,13 @@ describe("LOCAL-64", () => {
 
 // A server's JSON holds null where the type says text: one such row must not stop the search of the others
 describe("a filterValue that gives null or undefined for a row reads as no value", () => {
-  const people = [
+  const people: { id: string; unit?: string | null }[] = [
     { id: "a", unit: "Lung" },
     { id: "b", unit: null },
     { id: "c" },
   ];
   const run = createLocalQuery({
-    rows: people as { id: string; unit: string }[],
+    rows: people,
     columns: { unit: { filterValue: ({ row }) => row.unit } },
     locale: "en",
   });

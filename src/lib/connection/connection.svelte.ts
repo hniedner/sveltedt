@@ -23,6 +23,7 @@ import {
   leftOutWarning,
   lowTotalWarning,
   readAnswer,
+  readCurrent,
   surplusWarning,
 } from "./answer.js";
 import type { Answer } from "./answer.ts";
@@ -303,9 +304,8 @@ class ServerPages<Row> {
     };
     try {
       void this.#send(request, signal, asked).then((body) => {
-        const read = readAnswer<Row>(body, sent);
-        // Asked after the reading, as a getter of the answer can start another load
-        if (signal.aborted) return;
+        const read = readCurrent<Row>(body, sent, signal);
+        if (!read) return;
         if (read instanceof Error) return fail(read);
         this.#controller = undefined;
         // Once: a last page that is empty too is shown as it is
@@ -345,12 +345,9 @@ class ServerPages<Row> {
     const { signal } = (this.#question = new AbortController());
     const query = { ...asked, offset, limit: 1 };
     const request = buildRequest(this.#options.columns, query, sent);
-    const read = readAnswer<Row>(
-      await this.#send(request, signal, query),
-      sent,
-    );
-    if (signal.aborted || read instanceof Error || !isLeftOut(read.rows, rows))
-      return;
+    const body = await this.#send(request, signal, query);
+    const read = readCurrent<Row>(body, sent, signal);
+    if (!read || read instanceof Error || !isLeftOut(read.rows, rows)) return;
     this.#warned = true;
     console.warn(leftOutWarning(asked.limit, rows.length, offset));
   }

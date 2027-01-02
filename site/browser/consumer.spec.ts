@@ -1530,6 +1530,32 @@ test("Reset table clears the sort of the address the page was opened with", asyn
   await expect(header).not.toHaveAttribute("aria-sort");
 });
 
+test("Reset table asks again where the address holds no query and the table cannot show the answer", async ({
+  page,
+}) => {
+  const ADDRESS = `${PROD}/url-query`;
+  await page.goto(ADDRESS);
+  await hydrated(page);
+  await press(page, "Page 2");
+  await expect(page).toHaveURL(`${ADDRESS}?offset=5`);
+  // One answer that names a row twice, which the table refuses; the next ones are the route's own
+  await page.route(
+    "**/connection/orders?*",
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { data: unknown[] };
+      body.data[1] = body.data[0];
+      await route.fulfill({ response, json: body });
+    },
+    { times: 1 },
+  );
+  await press(page, "Page 1");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await press(page, "Reset table");
+  await expect(page.getByRole("table", { name: "Orders" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("Back from another page of the application returns to the address the table wrote, with its page", async ({
   page,
 }) => {
