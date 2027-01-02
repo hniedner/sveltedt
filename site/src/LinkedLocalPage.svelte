@@ -84,7 +84,12 @@
     allOf === criteriaText ? Math.max(1, records.length) : SOFT_CAP,
   );
   const ask = $derived(createLocalQuery({ ...reading, rows: records }));
-  const matches = $derived(ask({ filters, search, limit: cap }));
+  // A search or filter that cannot be done the table says itself: then nothing is narrowed
+  const matches = $derived(
+    source.table.status === "failed"
+      ? { rows: [], total: records.length }
+      : ask({ filters, search, limit: cap }),
+  );
   const tooMany = $derived(
     follow &&
       matches.total > matches.rows.length &&
@@ -112,6 +117,10 @@
   }
   // "Show in the table": the page that holds the record, among the rows the table shows now
   function reveal(id: string): void {
+    if (source.table.status === "failed") {
+      missing = "The table shows no rows at the moment.";
+      return;
+    }
     const { limit } = source.query;
     const shown = createLocalQuery({ ...reading, rows })({
       ...source.query,

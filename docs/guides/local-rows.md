@@ -306,7 +306,7 @@ the rows of a sorted table so move once, and the page says that all are loaded. 
     : pieces.state === "failed"
       ? "failed"
       : "loading"}
-  onretry={() => void pieces.read()}
+  onretry={pieces.state === "failed" ? () => void pieces.read() : undefined}
   messages={pieces.state === "done"
     ? {}
     : { noMatch: `No match in the ${loaded} so far.` }}
