@@ -112,10 +112,9 @@ test("a drop on the entry that the chooser's lower edge cuts leaves the chooser 
   await expect(moved).toBeFocused();
   await settled(page);
   await expect(dialog).toHaveJSProperty("scrollTop", before);
-  expect(
-    await outside(moved, dialog),
-    "could not check: the grip is not cut",
-  ).toBeGreaterThan(0);
+  await expect
+    .poll(() => outside(moved, dialog), "could not check: the grip is not cut")
+    .toBeGreaterThan(0);
 });
 
 // The application can take a while to answer a move: a reader who has gone on is not called back
