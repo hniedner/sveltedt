@@ -168,6 +168,18 @@ export const emptyOf = (
       ? words.noMatch
       : words.empty;
 
+// The words of one empty row: kept while a newer answer is on its way, as the rows shown, none, are still the last one's
+export function keptWords(
+  read: () => readonly [busy: boolean, words: string],
+): () => string {
+  let said: string | undefined;
+  return () => {
+    const [busy, words] = read();
+    if (!busy || said === undefined) said = words;
+    return said;
+  };
+}
+
 // The next `filters` after a change of one column's: its entry set, or no key for the column while the state applies
 // nothing (FILT-70)
 export const changedFilters = (

@@ -203,7 +203,7 @@ unless the entry says `false`), `columns[i][search][value]` and `columns[i][sear
   and no more than `start` means a page past the last one: the helper then asks once for the last page.
 - `order[i][column]` is the index of the map entry that serves the sorted column (the first entry whose `id` is the
   column's id), `order[i][dir]` is `asc` or `desc`, and `order[i][name]` is that entry's `name`. No sort sends no
-  `order` key.
+  `order` key; with `form: 'json'` it sends an empty list.
 - A text filter sends its text as the user applied it, with `regex=false`. A categorical filter with options selected
   sends `^(v1|v2|…)$`, the selected values in the order of `selected`, each of `/ . * + ? | ( ) [ ] { } \ $ ^ -`
   escaped by a backslash, with `regex=true`. The option for no value (`emptyOption`) sends an empty alternative,
@@ -1169,7 +1169,9 @@ the last page in place of one past it; any other change adds one.
 Changed in 1.5.0: the navigation is `shallow`, so the address changes at once and SvelteKit runs no `load` for it; the
 helper loads the rows. A press during Back, or a page turned right after a search, has no navigation of the table to
 wait for. While a link of yours to another page is loading, the page writes no address, as that would cancel the link;
-and it leaves alone the address of a dialog that your application opens over it by a shallow navigation of its own.
+and it leaves alone the address of a dialog that your application opens over it by a shallow navigation of its own, where
+that address has another path. A dialog that only adds a key to this page's address, such as `?dialog=7`, needs a
+condition of its own in `elsewhere`.
 What that means for the rest of your application:
 
 - `page.url` stays the address the page was loaded with. The address shown is `page.shallow?.url ?? page.url`, as in

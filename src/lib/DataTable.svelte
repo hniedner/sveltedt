@@ -171,7 +171,7 @@ The data table. Its props are {@link DataTableProps}.
   // The footer row shows while a shown column has a footer (FTR-02)
   const footed = $derived(shownColumns.some(hasFooter));
   // The empty body's message (STATE-03). Read only while the input is valid
-  const emptyText = $derived(emptyOf(props, words));
+  const emptyText = $derived([busy, emptyOf(props, words)] as const);
   // The keys of the open rows' ids (CHILD-02); read only while the input is valid. A placeholder entry in place of
   // the empty fallback would open only a row whose id is that placeholder
   // Stryker disable next-line ArrayDeclaration: equivalent, see above

@@ -35,7 +35,7 @@ it("drops a piece of the list before that comes after a new start", async () => 
   const { pieces, asked } = start();
   await asked[0]?.answer({ rows: ["a", "b"], total: 4 });
   pieces.restart();
-  expect(pieces.shown).toEqual([]);
+  expect([pieces.shown, pieces.total]).toEqual([[], 0]);
   expect(asked.map(({ from }) => from)).toEqual([0, 2, 0]);
   expect(asked[1]?.signal.aborted).toBe(true);
   await asked[1]?.answer({ rows: ["c", "d"], total: 4 });

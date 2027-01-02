@@ -75,6 +75,7 @@ export class Pieces<Row> {
   restart(): void {
     this.#came = [];
     this.shown = [];
+    this.total = 0;
     void this.read();
   }
 

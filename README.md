@@ -19,8 +19,8 @@ Search field at its end; a striped table of staff with the columns Name, Positio
 each with its sort mark, sorted by name; below the table the line Showing 1 to 10 of 48 rows and page
 buttons](docs/images/table.png)
 
-[Live example](https://hniedner.github.io/sveltedt/), with its component code, server handler and the last request
-and response.
+[Live example](https://hniedner.github.io/sveltedt/staff.html), with its component code, server handler and the last
+request and response, and [all examples](https://hniedner.github.io/sveltedt/).
 
 The same table styled five ways, each page with its stylesheet: [plain CSS](https://hniedner.github.io/sveltedt/plain.html),
 [Tailwind 4](https://hniedner.github.io/sveltedt/tailwind.html), [shadcn-svelte](https://hniedner.github.io/sveltedt/shadcn.html),
@@ -366,6 +366,7 @@ sortable column, a rows-per-page select above the table and a pager:
   regionLabel="Orders"
   {sort}
   {onsort}
+  pageInfo={{ offset, limit, total: sorted.length }}
 >
   <!-- The rows-per-page select, at the start of the line above the table -->
   {#snippet actions()}
