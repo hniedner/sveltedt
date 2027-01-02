@@ -77,14 +77,8 @@ The data table. Its props are {@link DataTableProps}.
   function press(column: DataTableColumn<Row>, event: MouseEvent): void {
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     // Stryker disable OptionalChaining,ArrayDeclaration: unreachable fallbacks, see above
-    props.onsort?.(
-      nextOrder(
-        order,
-        column.id,
-        column.sortable ?? [],
-        shift.take(event) && multiSort,
-      ),
-    );
+    const add = shift.take(event) && multiSort;
+    props.onsort?.(nextOrder(order, column.id, column.sortable ?? [], add));
   }
   // Stryker restore OptionalChaining,ArrayDeclaration
   // A press on a row's details button emits the whole next `expanded` list and changes nothing itself (CHILD-03,
@@ -623,12 +617,8 @@ The data table. Its props are {@link DataTableProps}.
     <div hidden>
       {#each props.columns as column (column.id)}
         {#if column.sortable}
-          <span id={sortHintId(column)}>
-            {words.sortDescription({
-              ...sortState(order, column.id),
-              multiSort,
-            })}
-          </span>
+          {@const sorting = { ...sortState(order, column.id), multiSort }}
+          <span id={sortHintId(column)}>{words.sortDescription(sorting)}</span>
         {/if}
       {/each}
     </div>
