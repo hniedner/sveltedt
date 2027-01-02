@@ -334,11 +334,16 @@ export interface DataTableMessages extends Pick<
   /** The rank shown beside a sorted column's name while two or more columns are sorted, called with the rank. */
   readonly sortRank: (rank: number) => string;
   /**
-   * The description of a sort button, called with the column's direction (null: not sorted) and its rank (null
-   * unless two or more columns are sorted).
+   * The description of a sort button, called with the column's direction (null: not sorted), its rank (null unless two
+   * or more columns are sorted) and `multiSort`, false only where the table's `multiSort` is: a translation then leaves
+   * out what it says of Shift, as the default does.
    */
   readonly sortDescription: (
-    state: Readonly<{ direction: SortDirection | null; rank: number | null }>,
+    state: Readonly<{
+      direction: SortDirection | null;
+      rank: number | null;
+      multiSort: boolean;
+    }>,
   ) => string;
   /**
    * The whole order in words, shown before the table while a column of the order is hidden, called with the order's
@@ -474,6 +479,12 @@ export interface DataTableProps<Row> {
   sort?: readonly DataTableSortEntry[] | null | undefined;
   /** Called with the whole next order on a sort press; required while any column is sortable. */
   onsort?: ((next: DataTableSortEntry[]) => void) | undefined;
+  /**
+   * `false`: a press sorts by one column only, with Shift as without it, and the sort buttons' descriptions no longer
+   * name Shift. A `sort` of two or more columns, as a server's default order can be, is still shown as given. Any other
+   * value: Shift with a press adds a column to the sort. Since 1.8.0.
+   */
+  multiSort?: boolean | undefined;
   /**
    * Called with no argument on a press of "Cancel", which shows beside the status message while the still-loading
    * text shows, a busy refresh included; the table stops nothing itself and ignores what this returns.

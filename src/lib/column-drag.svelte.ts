@@ -1,7 +1,7 @@
 import { columnOfCell } from "./cells.js";
 import { scrollStep, type Band } from "./drag.js";
 import { innerBox, viewport } from "./sticky.js";
-import { nextFrame } from "./widths.js";
+import { isRtl, nextFrame } from "./widths.js";
 
 // What a header grip's drag reads of its table: the table and its region (a grip shows only with both), whether the
 // document scrolls the table (`flow`, STK-09), the sticky columns' ids, the columns' ids in their order, and the move
@@ -165,7 +165,7 @@ export class ColumnDrag {
       top: Math.max(...views.map((view) => view.top)),
       bottom: Math.min(...views.map((view) => view.bottom)),
     };
-    const rtl = getComputedStyle(table).direction === "rtl";
+    const rtl = isRtl(table);
     for (const cell of table.querySelectorAll(":scope > thead .sdt-sticky")) {
       const edge = cell.getBoundingClientRect();
       if (rtl) band.right = Math.min(band.right, edge.left);

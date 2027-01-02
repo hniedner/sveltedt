@@ -2,7 +2,7 @@
 // stick at the inline start, each at the sum of the drawn widths of the sticky cells before it (STK-03), written on
 // the cell through the CSSOM, as a strict policy refuses a style attribute
 
-import { scaleDown, scaleOf } from "./widths.js";
+import { isRtl, scaleDown, scaleOf } from "./widths.js";
 
 const PROPERTY = "inset-inline-start";
 
@@ -138,10 +138,6 @@ export function bringClear(target: Element, parts: FocusParts): void {
     parts.flow ? null : parts.region,
   );
 }
-
-const isRtl = (table: HTMLTableElement): boolean =>
-  // Stryker disable next-line ConditionalExpression,StringLiteral,EqualityOperator: the walk, and in right to left
-  getComputedStyle(table).direction === "rtl";
 
 // Scrolls the scroller, null for the window, by the least that brings the control into the band
 // Stryker disable next-line BlockStatement: the walk

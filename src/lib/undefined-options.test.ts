@@ -47,6 +47,7 @@ const TABLE: Undefineds<DataTableProps<Item>> = {
   messages: undefined,
   sort: undefined,
   onsort: undefined,
+  multiSort: undefined,
   oncancel: undefined,
   onretry: undefined,
   filters: undefined,
