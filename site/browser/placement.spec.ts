@@ -67,11 +67,23 @@ const expectNextTo = ({ box, button }: Measured) => {
     "the dialog starts right of the button",
   ).toBeGreaterThan(button.x);
 };
-const expectCentred = ({ box, view }: Measured) => {
+const expectEven = ({ box, view }: Measured) =>
   expect(
     Math.abs(box.x - (view.width - box.x - box.width)),
     "left and right gaps differ",
   ).toBeLessThanOrEqual(TOLERANCE);
+// Across the window, with even gaps, where the dialog fits at neither edge of its button. It does fit at 320 px in
+// Chromium, whose fonts make it narrower
+const expectEvenWithoutRoom = (found: Measured) => {
+  const { box, button, view } = found;
+  const fits =
+    button.x + box.width <= view.width ||
+    button.x + button.width - box.width >= 0;
+  if (!fits) expectEven(found);
+};
+const expectCentred = (found: Measured) => {
+  const { box, view } = found;
+  expectEven(found);
   expect(
     Math.abs(box.y - (view.height - box.y - box.height)),
     "top and bottom gaps differ",
@@ -200,7 +212,8 @@ test.describe("FILT-69", () => {
           );
           expectWhole(found);
           // With too little room beside the button, the dialog stands across the window, still under its button
-          if (viewport.width !== 320) expectNextTo(found);
+          expectNextTo(found);
+          expectEvenWithoutRoom(found);
           expect(
             Math.abs(found.box.y - (found.button.y + found.button.height)),
           ).toBeLessThanOrEqual(TOLERANCE);
@@ -227,6 +240,7 @@ test.describe("FILT-69", () => {
         expect(
           Math.abs(found.box.y + found.box.height - found.button.y),
         ).toBeLessThanOrEqual(TOLERANCE);
+        expectEvenWithoutRoom(found);
         expectWhole(found);
       });
 
