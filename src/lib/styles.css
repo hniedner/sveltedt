@@ -1170,9 +1170,10 @@
   }
 
   /* A table of another direction than the page's: Firefox 162 lays out mirrored, off the window, what a `position-area`
-     places there, but not what stands at the button's edges. Under its button, or above it, at the button's start or its
-     end; centred where nothing fits. By the attribute, as Tailwind's build turns `:dir()` into a list of languages. After
-     the rules above, which it ties with */
+     places there, but not what stands at the button's edges. Under its button, or above it, at the button's start or
+     its end; with too little room on both sides, as on a phone, across the window there; centred where nothing fits. By
+     the attribute, as Tailwind's build turns `:dir()` into a list of languages. After the rules above, which it ties
+     with */
   /* @spec("FILT-69") */
   :where(:root:not([dir="rtl"]) [dir="rtl"], :root[dir="rtl"] [dir="ltr"])
     .sdt-dialog {
@@ -1183,6 +1184,8 @@
       flip-block,
       flip-inline,
       flip-block flip-inline,
+      --sdt-below-apart,
+      --sdt-above-apart,
       --sdt-centre-apart;
   }
 
@@ -1194,6 +1197,20 @@
     )
     > .sdt-dialog {
     inset-inline: auto anchor(self-end);
+  }
+
+  /* @spec("FILT-69") */
+  @position-try --sdt-below-apart {
+    inset-block: anchor(end) auto;
+    inset-inline: 0;
+    margin-inline: auto;
+  }
+
+  /* @spec("FILT-69") */
+  @position-try --sdt-above-apart {
+    inset-block: auto anchor(start);
+    inset-inline: 0;
+    margin-inline: auto;
   }
 
   /* @spec("FILT-69") */
