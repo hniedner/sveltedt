@@ -49,7 +49,8 @@ export interface PagerState {
   lastRow: number;
 }
 
-// Where the pager stands, from the pager statements' preamble: every target is on the page grid (PAGE-27)
+// Where the pager stands. First, Last and the page numbers are on the page grid (PAGE-27); Previous and Next step by the
+// page size from the first row shown, as DataTables', so from between two pages no row is left out or shown again (#1848)
 export function pagerState(
   offset: number,
   limit: number,
@@ -82,11 +83,10 @@ export function pagerState(
     page,
     current: page,
     canPrevious: offset > 0,
-    // The page that holds `offset` ends before `total` (PAGE-05)
-    canNext: page * limit < total,
-    // The page that holds the row before the first one shown, so none is left out where `offset` is off the grid
-    previous: Math.max(0, Math.ceil(offset / limit - 1) * limit),
-    next: page * limit,
+    // Rows follow the last one shown (PAGE-05)
+    canNext: offset + limit < total,
+    previous: Math.max(0, offset - limit),
+    next: offset + limit,
     last,
     firstRow: lastRow === 0 ? 0 : offset + 1,
     lastRow,
