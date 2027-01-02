@@ -68,6 +68,8 @@ The data table. Its props are {@link DataTableProps}.
   };
   // The Shift the next press of a sort button or a row's box counts with (SORT-02, SEL-04)
   const shift = new PressShift();
+  // Only false turns it off: a sort press then counts as one without Shift
+  const multiSort = $derived(props.multiSort !== false);
   // A sort button's press focuses it, without scrolling, also where a click does not (A11Y-19, A11Y-17), before the
   // callback so an application that moves focus itself keeps its choice; then it emits the next order (SORT-12). A sort
   // button exists only for a sortable column, and the table has an onsort whenever a column is sortable (RND-05), so
@@ -75,9 +77,8 @@ The data table. Its props are {@link DataTableProps}.
   function press(column: DataTableColumn<Row>, event: MouseEvent): void {
     (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     // Stryker disable OptionalChaining,ArrayDeclaration: unreachable fallbacks, see above
-    props.onsort?.(
-      nextOrder(order, column.id, column.sortable ?? [], shift.take(event)),
-    );
+    const add = shift.take(event) && multiSort;
+    props.onsort?.(nextOrder(order, column.id, column.sortable ?? [], add));
   }
   // Stryker restore OptionalChaining,ArrayDeclaration
   // A press on a row's details button emits the whole next `expanded` list and changes nothing itself (CHILD-03,
@@ -616,9 +617,8 @@ The data table. Its props are {@link DataTableProps}.
     <div hidden>
       {#each props.columns as column (column.id)}
         {#if column.sortable}
-          <span id={sortHintId(column)}>
-            {words.sortDescription(sortState(order, column.id))}
-          </span>
+          {const now = $derived({ ...sortState(order, column.id), multiSort })}
+          <span id={sortHintId(column)}>{words.sortDescription(now)}</span>
         {/if}
       {/each}
     </div>
