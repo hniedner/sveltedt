@@ -175,19 +175,19 @@ test("the caption says best match first only once the rows on screen stand in th
   page,
 }) => {
   await page.clock.install();
-  await open(page, "/ranked.html?delay=1000");
-  await page.clock.runFor(1000);
+  await open(page, "/ranked.html?delay=60000");
+  await page.clock.runFor(60_000);
   await expect(firstCells(page)).toHaveText(BEST_FIRST);
   await match(page).selectOption("words");
   await expect(table(page)).toHaveAttribute("aria-busy", "true");
   await expect(caption(page)).toContainText("best match first");
-  await page.clock.runFor(1000);
+  await page.clock.runFor(60_000);
   await expect(table(page)).toContainText("No matching rows.");
   await expect(caption(page)).not.toContainText("best match first");
   await match(page).selectOption("meaning");
   await expect(table(page)).toHaveAttribute("aria-busy", "true");
   await expect(caption(page)).not.toContainText("best match first");
-  await page.clock.runFor(1000);
+  await page.clock.runFor(60_000);
   await expect(firstCells(page)).toHaveText(BEST_FIRST);
   await expect(caption(page)).toContainText("best match first");
 });
