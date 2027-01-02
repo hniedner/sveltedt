@@ -124,6 +124,10 @@ const TESTED: Readonly<Record<string, readonly [test: string, by: string]>> = {
     "linked-local.html",
   ],
   "site/src/PanelsPage.svelte": ["site/browser/panels.spec.ts", "panels.html"],
+  "site/src/RowIntoViewPage.svelte": [
+    "site/browser/row-into-view.spec.ts",
+    "row-into-view.html",
+  ],
   "site/src/linked-relations.ts": [
     "site/linked-relations.test.ts",
     "linked-relations",
@@ -157,6 +161,8 @@ const PANE = "@media screen and (min-width: 40rem) and (min-height: 36rem) {";
 const PHONE = "<meta";
 const LONG =
   "/* A column's class: the text breaks where the table runs out of room, and the column stays readable */";
+// Rules of site/src/app.css, compared with it below
+const ROW_MARK = '.row-into-view button[aria-pressed="true"],';
 const DATE_QUERY = "SELECT t.id, t.title, to_char(t.due, 'YYYY-MM-DD') AS due";
 const LICENCE = "The MIT License (MIT)";
 const OTHERS: readonly (readonly [doc: string, first: string])[] = [
@@ -173,6 +179,7 @@ const OTHERS: readonly (readonly [doc: string, first: string])[] = [
   ["docs/guides/connect-a-server.md", DATE_QUERY],
   ["docs/guides/local-rows.md", AMOUNT],
   ["docs/guides/local-rows.md", TOO_MUCH],
+  ["docs/guides/linked-views.md", ROW_MARK],
   ["docs/guides/see-it-running.md", SCRIPTS],
   ["docs/guides/see-it-running.md", BROWSERS],
   // Drawn by docs-examples.spec.ts
@@ -238,6 +245,10 @@ function unheld(all: readonly Block[]): string[] {
 }
 
 describe("every code block of the documents is held by a test", () => {
+  it("the rules of the row brought into view are those of its page", () => {
+    expect(read("site/src/app.css")).toContain(block(ROW_MARK));
+  });
+
   it("each stands in one of the two tables, and each entry has its block", () => {
     expect(blocks.length).toBeGreaterThan(40);
     expect(unheld(blocks)).toEqual([]);
