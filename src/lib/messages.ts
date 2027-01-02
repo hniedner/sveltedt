@@ -22,6 +22,9 @@ export const defaultMessages: DataTableMessages = {
   noMatch: "No matching rows.",
   emptyPage: "No rows on this page.",
   stopped: "Loading stopped",
+  unreadable: "Not readable",
+  unreadableRow:
+    "The row above could not be read for this search, filter or sort.",
   stillLoading: "Still loading",
   cancel: "Cancel",
   retry: "Try again",

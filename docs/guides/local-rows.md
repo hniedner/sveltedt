@@ -107,13 +107,12 @@ gives it, so an object as "[object Object]": where your rows hold them, let `val
 read. A list with more than 100 lists in one another has no text: its cell is empty, a search or a filter for a word
 does not find it, and it is sorted as an empty list is. Do lists of your own go deeper? In this map,
 `value: ({ row }) => JSON.stringify(row.data)` searches and sorts the column as JSON. Not for lists that strangers store:
-in Node 20 to 24 `JSON.stringify` throws for one some thousand deep, which stops the search for all rows. For those see
+in Node 20 to 24 `JSON.stringify` throws for one some thousand deep, and that row then [cannot be searched](#a-record-that-cannot-be-read). For those see
 [what a request may cost](own-server.md#what-a-request-may-cost). In a column of `type: "number"` or `"date"` a value
-that is none counts as empty, but a `bigint` in a column of dates is refused, as a function is, and so is a `Date` in a
-column of numbers or strings; a number in a column of dates is a time in milliseconds, as `Date` reads one. A number shown formatted needs a `filterValue` that gives the shown text:
+that is none counts as empty, but a `bigint` in a column of dates cannot be read, as a function cannot, nor a `Date` in a column of numbers or strings; a number in a column of dates is a time in milliseconds, as `Date` reads one. A number shown formatted needs a `filterValue` that gives the shown text:
 
 ```ts
-// A `value` or `filterValue` that throws for one row stops the search for all, so look at the value first
+// Look at the value first: a row for which a `value` or `filterValue` throws cannot be searched
 const amount = ({ amount }: Item): string =>
   typeof amount === "number" ? amount.toFixed(2) : "";
 // The cell shows "12.50"; the number's own text is "12.5", so only with this a search for "12.50" finds the row
@@ -457,18 +456,34 @@ rows' size as JSON is a guide to theirs, not a limit.
 `source.query = { ...source.query, offset: 20 }`. The source answers it at once, also in the component's script and
 during a server render. An offset at or past the total starts at the first page, as at creation; the connection helper
 keeps a written offset as given, because only its server knows the total. A query equal to the one held does nothing.
-A query the rows cannot answer (a column the map lacks, values no sort orders, a function of yours that throws for a
-row) goes to `onerror` and is held: the table shows that the data could not be loaded, until a later query or new rows
+A query the rows cannot answer (a column the map lacks, a function of yours that throws for every row) goes to `onerror` and is held: the table shows that the data could not be loaded, until a later query or new rows
 can be answered. So look at `source.table.status` before you copy the query into the page's address. A query that breaks
 its type goes to `onerror` too and changes nothing. A query read from the page's address is text anyone can put in a
 link: build it field by field from the table's columns and page sizes, never pass parsed JSON through. A write in an
 `$effect` never makes that effect depend on the source; read `source.query` inside `untrack` when the effect spreads it.
 Nor does an intent such as `source.table.onsearch` called in one; `source.pager` is a value of the source, so read it
 inside `untrack` too. "Reset table" restores the sort of the query you created the source with, or none if that sort
-breaks its type; a sort of its type that the rows cannot answer (a column the map lacks, values no sort orders) is
-restored and refused again.
+breaks its type; a sort of its type that the rows cannot answer (a column the map lacks, a column in which no value can be ordered) is restored and refused again.
 
-**Failures.** A sort the values cannot order, a filter on a column the map lacks, a `rows` function that throws or new
+### A record that cannot be read
+
+One bad record does not stop a search, a filter or a sort. Your `filterValue`, `sortValue` or `value` may throw for a row,
+or give a value that cannot be searched or ordered, such as a function. The other rows are then searched, filtered and
+sorted as ever, and the row in question **stays in the result, because nobody can say whether it matches**:
+
+- It stands before all others, in ascending and in descending order, so it is on the first page.
+- A line right under it says "The row above could not be read for this search, filter or sort."
+  (`messages.unreadableRow`). The table takes that from `isUnreadable`, which `{...source.table}` gives it.
+- It leaves the result only where something else excludes it for certain: another filter, or an excluded word
+  (`!withdrawn`) in one of its other cells. With every word of a search in its other cells it is an ordinary match.
+- `onerror` gets one `Error` for each list of rows and column, which names the function and the row's place in the list
+  (the first is 0), never its value. Without `onerror` the console gets that sentence.
+
+Where a column can be read in no row at all, the function is at fault and not a record: the search, filter or sort is
+refused, as below. `createLocalQuery`, which a server uses, refuses it for a single row already: a server should not
+send a row without saying that nobody checked it.
+
+**Failures.** A sort by a column in which no value can be ordered, a filter on a column the map lacks, a `rows` function that throws or new
 rows that fail go to `onerror`, or to the console without it. `onerror` is optional here and required in the connection
 helper: a failure here comes from your page's own rows, column map or query, which the console shows while you develop
 it, while the helper's come at run time from a network and a server your application must handle. With any of them

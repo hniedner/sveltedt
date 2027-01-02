@@ -8,8 +8,8 @@ import type { Snippet } from "svelte";
  * - `value({ row })`: the cell's text for the row. It must only read its row.
  * - `cell`: a snippet that renders the cell; its argument holds the `row` and this `column`.
  *
- * The table does not catch what `value` or `cell` throws: the error reaches the application. To show a fallback in
- * the table's place, wrap the table in a `<svelte:boundary>` of your own with a `failed` snippet.
+ * Where `value` throws, the cell reads `messages.unreadable`. The table does not catch what `cell` throws: the error
+ * reaches the application. To show a fallback in the table's place, wrap the table in a `<svelte:boundary>` of your own with a `failed` snippet.
  */
 export type DataTableColumn<Row> = {
   /** The column's id, unique among the columns; sort entries and filters name the column by it. */
@@ -200,6 +200,10 @@ export interface DataTableMessages extends Pick<
   readonly emptyPage: string;
   /** The message when the user stopped the load (status `'stopped'`). */
   readonly stopped: string;
+  /** The text of a cell whose column's `value` threw for the row. */
+  readonly unreadable: string;
+  /** The text of the row under a row for which `isUnreadable` gives true. */
+  readonly unreadableRow: string;
   /**
    * Added to the status message once a load or a busy refresh has shown its progress indicator for 5 seconds (the
    * indicator shows after 1 second), while it still runs.
@@ -372,13 +376,13 @@ export interface DataTableMessages extends Pick<
 export interface DataTableSelection<Row> {
   /**
    * Whether the row is selected, which its box shows; a value that is not a boolean is read as true or false. Called
-   * for the rows given, again when they or reactive state it reads change; it must only read. A throw while the table
-   * renders or checks its input shows the invalid-input alert.
+   * for the rows given, again when they or reactive state it reads change; it must only read. Where it throws,
+   * the box is disabled.
    */
   readonly isSelected: (context: { readonly row: Row }) => boolean;
   /**
    * The accessible name of the row's box, for example `'Select row ' + row.name`. Called as `isSelected`; for a text in
-   * which nothing can be seen the box is named by the row's id, and a throw shows the invalid-input alert.
+   * which nothing can be seen or where it throws, the box is named by the row's id.
    */
   readonly name: (context: { readonly row: Row }) => string;
   /**
@@ -387,8 +391,8 @@ export interface DataTableSelection<Row> {
    * `aria-disabled`, shows what `isSelected` says and emits nothing when pressed; `name` can say why it is refused.
    * The header box speaks for the selectable rows on the page only, so `onselectpage(false)` never asks to clear a
    * refused row, and the application adds no refused row on `onselectpage(true)` or a range. It shapes the boxes,
-   * not what the application accepts: a server still checks the ids it is sent. A value given that is not a
-   * function, or a throw, shows the invalid-input alert.
+   * not what the application accepts: a server still checks the ids it is sent. Where it throws, the row cannot be
+   * selected. A value given that is not a function shows the invalid-input alert.
    */
   readonly isSelectable?:
     ((context: { readonly row: Row }) => boolean) | undefined;
@@ -580,11 +584,14 @@ export interface DataTableProps<Row> {
   actions?: Snippet | undefined;
   /** The application's own panels: after the toolbar and before the status line, in every state. */
   panels?: Snippet | undefined;
+  /** Whether a search, a filter or the sort could not read the row, as `createLocalSource` finds out (its `table` holds this
+   * prop): where true, a line right under the row says so, in the words of `messages.unreadableRow`. */
+  isUnreadable?: ((context: { readonly row: Row }) => boolean) | undefined;
   /**
    * Classes for a body row's `tr`, beside the table's own: a string, or undefined or null for none. Called again, and
    * more than once per row, when the row is a new object or reactive state it reads changes; it must only read, and
-   * give the same answer for the same row and state. A result of another type is read as text; a throw shows the
-   * invalid-input alert.
+   * give the same answer for the same row and state. A result of another type is read as text; where it throws,
+   * there is no class.
    */
   rowClass?:
     | ((context: { readonly row: Row }) => string | null | undefined)
@@ -763,7 +770,7 @@ export interface DataTableProps<Row> {
    * The accessible name of the row's details button, for example `'Details for ' + row.name`. Called for the rows
    * given while `detail` is given, and again, more than once per row, when the row is a new object or reactive state
    * it reads changes; it must only read, and give the same answer for the same row and state. For a text in which
-   * nothing can be seen the button is named by the row's id, and a throw shows the invalid-input alert.
+   * nothing can be seen or where it throws, the button is named by the row's id.
    */
   detailName?: ((context: { readonly row: Row }) => string) | undefined;
   /**

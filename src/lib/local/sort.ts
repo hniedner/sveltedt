@@ -2,8 +2,7 @@
 import { cellText, fewMarks, named } from "../client-text.ts";
 import type { LocalColumn } from "./query.ts";
 import { refuse } from "./refusals.ts";
-import { accessor, isEmpty } from "./values.ts";
-import type { Look } from "./watch.ts";
+import { accessor, isEmpty, readEach, type Source } from "./values.ts";
 
 // A sort key: the place of the value's kind in a mixed column (LOCAL-09), and what is compared within that kind
 type Key = readonly [kind: number, value: unknown];
@@ -206,17 +205,15 @@ function compareKeys(
     : order(a[1], b[1]);
 }
 
-// One key per row, or a refusal naming the column, the kind and the first row holding it (LOCAL-10, PRD-S4)
+// One key per row, undefined where it could not be read, or a refusal naming the column, the kind and the first row holding it (LOCAL-10, PRD-S4)
 export function sortKeys<Row>(
-  rows: readonly Row[],
+  source: Source<Row>,
   id: string,
   entry: LocalColumn<Row>,
-  look: Look,
-): Key[] {
+): (Key | undefined)[] {
   const value = accessor(id, entry, ["sortValue", "value"]);
   const reader = entry.type === undefined ? ownKey : READERS[entry.type];
-  return rows.map((row, index) => {
-    look(() => id);
+  return readEach(source, id, (row, index) => {
     const held = value(row, index);
     const key = isEmpty(held) ? EMPTY_KEY : reader(held);
     if (key === undefined)
@@ -233,12 +230,14 @@ export function sortKeys<Row>(
   });
 }
 
-// Each row's rank in the column's ascending order; rows whose keys compare equal share a rank
+// Each row's rank in the column's ascending order; rows whose keys compare equal share a rank. A row that could not be
+// read has an empty one's: `query.ts` puts it first
 export function rankColumn(
-  keys: readonly Key[],
+  found: readonly (Key | undefined)[],
   collator: Intl.Collator,
   look: (weight: number) => void,
 ): Int32Array {
+  const keys = found.map((key) => key ?? EMPTY_KEY);
   const ascending = keys
     .map((_, index) => index)
     .sort((a, b) => compareKeys(keys[a], keys[b], collator, look));

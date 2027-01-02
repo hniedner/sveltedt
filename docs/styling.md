@@ -351,7 +351,7 @@ Return class names your application picks, as above, not values taken from the d
 lands as classes and can name any class on the page.
 
 A hook must only read the row and state, never change them, and it runs where the table renders, on the server too.
-One that is not a function or throws shows the invalid-input alert and logs `classInvalid`. Anything else it returns is read as text, and nothing for null.
+One that is not a function shows the invalid-input alert and logs `classInvalid`. Where one throws, that row or cell goes without its class, and the console names the row's place. Anything else it returns is read as text, and nothing for null.
 
 ## Properties set inline
 

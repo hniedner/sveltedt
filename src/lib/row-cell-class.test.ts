@@ -225,19 +225,6 @@ const FIXED = "This table cannot be shown.";
 const CLASS_INVALID = "SvelteDT: classInvalid: A class setting is not valid.";
 // A thrown error's message, which must reach neither the alert nor the console
 const BOOM = "boom-7f3a-secret";
-const forR1 =
-  (bad: () => string) =>
-  ({ row }: { row: Item }) =>
-    row.id === "r1" ? bad() : "";
-// Beyond the spec's rows: a result that is bad for r2 alone, or for one column alone, is found too
-const forR2 =
-  (bad: () => string) =>
-  ({ row }: { row: Item }) =>
-    row.id === "r2" ? bad() : "";
-const throws = (): string => {
-  throw new Error(BOOM);
-};
-
 // A cellClass that throws for one column's cells
 const throwsFor =
   (id: string) =>
@@ -329,16 +316,6 @@ describe("THEME-56", () => {
   it.each<[string, Hooks]>([
     ["rowClass 'hot' (not a function)", { rowClass: "hot" }],
     ["cellClass 'hot' (not a function)", { cellClass: "hot" }],
-    ["rowClass throwing for r1", { rowClass: forR1(throws) }],
-    ["cellClass throwing for r1", { cellClass: forR1(throws) }],
-    ["rowClass throwing for r2", { rowClass: forR2(throws) }],
-    [
-      "cellClass throwing for Code only",
-      {
-        cellClass: ({ column }: { column: DataTableColumn<Item> }) =>
-          column.id === "code" ? throws() : "",
-      },
-    ],
     ["rowClass '' (given, not a function)", { rowClass: "" }],
   ])(
     "%s: only the fixed alert, no table, the classInvalid line, and no given value in either",
@@ -375,27 +352,30 @@ describe("THEME-56", () => {
       cellClass.mock.calls.filter(([{ column }]) => column.id === "code"),
     ).toEqual([]);
   });
-  // Where Code is drawn, its throwing cellClass is the fault: a state that hides every column hides none (COL-25), an
-  // id that names no column hides nothing, and a hidden Code shown again is checked before its cells are drawn
+  // Where Code is drawn, its throwing cellClass is called and said: a state that hides every column hides none
+  // (COL-25), an id that names no column hides nothing, and a hidden Code shown again is drawn
+  const NO_CODE_CLASS =
+    'SvelteDT: cellClass of the column id "code" threw at row 0.';
   it.each([
     ["every column hidden", ["name", "code"]],
     ["an id that names no column hidden", ["nope"]],
   ])(
-    "cellClass throwing for Code, %s: the fixed alert, no table",
+    "cellClass throwing for Code, %s: the table, and the line",
     (_row, hidden) => {
       const { container } = mount(
         { cellClass: throwsFor("code") },
-        { columnState: { hidden }, oncolumnstate: vi.fn() },
+        // A list of its own: the console hears once for each list
+        { rows: [...rows], columnState: { hidden }, oncolumnstate: vi.fn() },
       );
-      expect(
-        screen.getAllByRole("alert").map((alert) => alert.textContent),
-      ).toEqual([FIXED]);
-      expect(container.querySelector("table")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(container.querySelector("table")).not.toBeNull();
+      expect(errors()).toEqual([NO_CODE_CLASS]);
     },
   );
-  it("cellClass throwing for a hidden Code shown again: the fixed alert, no table", async () => {
+  it("cellClass throwing for a hidden Code shown again: the table, and the line once it is drawn", async () => {
+    const list = [...rows];
     const props = (hidden: string[]) => ({
-      rows,
+      rows: list,
       columns: [name, code],
       getRowId: ({ row }: { row: Item }) => row.id,
       caption: "Orders",
@@ -404,13 +384,12 @@ describe("THEME-56", () => {
       columnState: { hidden },
       oncolumnstate: vi.fn(),
     });
-    const { container, rerender } = render(DataTable<Item>, props(["code"]));
-    expect(container.querySelector("table")).not.toBeNull();
+    const { rerender } = render(DataTable<Item>, props(["code"]));
+    expect(errors()).toEqual([]);
     await rerender(props([]));
-    expect(
-      screen.getAllByRole("alert").map((alert) => alert.textContent),
-    ).toEqual([FIXED]);
-    expect(container.querySelector("table")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(cells("Code")).toEqual([["sdt-cell"], ["sdt-cell"]]);
+    expect(errors()).toEqual([NO_CODE_CLASS]);
   });
   it("a hook that is not a function is a fault in every status, loading too, where no hook is called", () => {
     mount({ cellClass: "hot" }, { status: "loading" });
@@ -421,19 +400,19 @@ describe("THEME-56", () => {
   });
 });
 
-// Beyond THEME-56's rows: a hook that starts throwing after a change of the state it reads is the same fault, shown
-// by the alert, with no uncaught error
+// Beyond THEME-56's rows: a hook that starts throwing after a change of the state it reads costs the classes alone,
+// with no uncaught error
 describe("a hook that starts throwing after a state change", () => {
-  it("shows the fixed alert in place of the table and logs classInvalid", () => {
+  it("keeps the table, takes the classes away and says so once", () => {
     const component = host("rowThrowsLater");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(trs()).toEqual([["hot", "sdt-row"], ["sdt-row"]]);
     component.setHot("r2");
     flushSync();
-    expect(
-      screen.getAllByRole("alert").map((alert) => alert.textContent),
-    ).toEqual([FIXED]);
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(trs()).toEqual([["sdt-row"], ["sdt-row"]]);
     // Every call and every argument: one line, so neither the thrown error nor its text is written
-    expect(vi.mocked(console.error).mock.calls).toEqual([[CLASS_INVALID]]);
+    expect(vi.mocked(console.error).mock.calls).toEqual([
+      ["SvelteDT: rowClass threw at row 0."],
+    ]);
   });
 });

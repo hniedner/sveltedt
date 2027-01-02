@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { isSeen, rowKey } from "../checks.js";
   import { keptWords } from "../filters.js";
+  import { attempt } from "../attempt.js";
   import { cellText, isPiled } from "../client-text.js";
   import type { detailRows } from "../detail-rows.js";
   import type { PointedRow } from "../pointed-row.svelte.js";
@@ -18,7 +19,7 @@
 
   type Props = Pick<
     DataTableProps<Row>,
-    "detailName" | "rowClass" | "cellClass" | "orderColumn"
+    "detailName" | "rowClass" | "cellClass" | "orderColumn" | "isUnreadable"
   > & {
     // The rows drawn, with what the blocks call with a row, as handOverRows keeps them
     shown: Pick<
@@ -51,6 +52,7 @@
     rowClass,
     cellClass,
     orderColumn,
+    isUnreadable,
     shown,
     open,
     drawnDetails,
@@ -76,10 +78,25 @@
     const text = cellText(name);
     return isSeen(text) ? text : String(rowId);
   };
-  // The text of a cell, none beside a snippet; RND-05 refuses a column with neither, so its value is there
+  const forRow = <T, F>(
+    run: () => T,
+    fallback: F,
+    row: Row,
+    place: string,
+    column?: DataTableColumn<Row>,
+  ) => attempt(run, fallback, boxes.rows, row, place, column);
+  // The text of a cell, null where it cannot be read, none beside a snippet; RND-05 refuses a column with neither, so its value is there
   // Stryker disable OptionalChaining: unreachable, see above
-  const textOf = (column: DataTableColumn<Row>, row: Row): string =>
-    typeof column.cell === "function" ? "" : cellText(column.value?.({ row }));
+  const textOf = (column: DataTableColumn<Row>, row: Row): string | null =>
+    typeof column.cell === "function"
+      ? ""
+      : forRow(
+          () => cellText(column.value?.({ row })),
+          null,
+          row,
+          "value",
+          column,
+        );
   // Stryker restore OptionalChaining
   const alignClass = ({ align }: DataTableColumn<Row>) =>
     align === "center" ? "sdt-center" : align === "end" && "sdt-end";
@@ -88,13 +105,19 @@
     return rank !== null && `sdt-sorted-${rank}`;
   };
   // The class list of a body cell. Apart from its text, so state that only `cellClass` reads calls no `value` again
-  const classesOf = (column: DataTableColumn<Row>, row: Row, text: string) => [
+  const classesOf = (
+    column: DataTableColumn<Row>,
+    row: Row,
+    text: string | null,
+  ) => [
     "sdt-cell",
     column.class,
-    cellText(cellClass?.({ row, column })),
+    cellText(
+      forRow(() => cellClass?.({ row, column }), "", row, "cellClass", column),
+    ),
     alignClass(column),
     column.sticky === true && "sdt-sticky",
-    isPiled(text) && "sdt-piled",
+    text === null ? "sdt-unreadable" : isPiled(text) && "sdt-piled",
     rankClass(column.id),
   ];
   // A detail row's id: unique per table, free of white space whatever the row id, and the same on the server, as the
@@ -123,10 +146,12 @@
       {const rowId = $derived(shown.getRowId({ row }))}
       {const key = $derived(rowKey(rowId))}
       {const isOpen = $derived(open.has(key))}
-      {const selected = $derived(shown.selection?.isSelected({ row }) ?? false)}
+      {const selected = $derived(boxes.isSelected(row) ?? false)}
       {const selectable = $derived(boxes.canSelect(row))}
       <!-- Its own const, so a press on the row's box, which changes `selected`, does not call it again (THEME-28) -->
-      {const ownClass = $derived(cellText(rowClass?.({ row })))}
+      {const ownClass = $derived(
+        cellText(forRow(() => rowClass?.({ row }), "", row, "rowClass")),
+      )}
       <tr
         class={[
           "sdt-row",
@@ -149,7 +174,15 @@
             <label class="sdt-box">
               <input
                 type="checkbox"
-                aria-label={nameOf(shown.selection.name({ row }), rowId)}
+                aria-label={nameOf(
+                  forRow(
+                    () => shown.selection?.name({ row }),
+                    "",
+                    row,
+                    "selection.name",
+                  ),
+                  rowId,
+                )}
                 aria-disabled={selectable ? undefined : "true"}
                 checked={selected}
                 defaultChecked={selected}
@@ -176,7 +209,10 @@
             <button
               type="button"
               class="sdt-button"
-              aria-label={nameOf(detailName?.({ row }), rowId)}
+              aria-label={nameOf(
+                forRow(() => detailName?.({ row }), "", row, "detailName"),
+                rowId,
+              )}
               aria-expanded={isOpen}
               aria-controls={isOpen ? detailId(index) : undefined}
               onclick={() => onopen(rowId)}
@@ -207,7 +243,7 @@
               {#if typeof column.cell === "function"}{@render column.cell({
                   row,
                   column,
-                })}{:else}{text}{/if}
+                })}{:else}{text ?? words.unreadable}{/if}
             </th>
           {:else if "cell" in column}
             {const text = $derived(textOf(column, row))}
@@ -218,7 +254,7 @@
               {#if typeof column.cell === "function"}{@render column.cell({
                   row,
                   column,
-                })}{:else}{text}{/if}
+                })}{:else}{text ?? words.unreadable}{/if}
             </td>
           {:else}
             {const text = $derived(textOf(column, row))}
@@ -226,11 +262,18 @@
               class={classesOf(column, row, text)}
               data-sdt-column={column.id}
             >
-              {text}
+              {text ?? words.unreadable}
             </td>
           {/if}
         {/each}
       </tr>
+      {#if forRow(() => isUnreadable?.({ row }), false, row, "isUnreadable")}
+        <tr onpointerover={(event) => pointed.move(event, rowId)}>
+          <td class="sdt-cell sdt-unreadable" colspan={span}>
+            {words.unreadableRow}
+          </td>
+        </tr>
+      {/if}
       <!-- No rowClass, no cellClass and no class of its own: the detail row is not a data row (THEME-53,
            THEME-65) -->
       {#if detail && isOpen}

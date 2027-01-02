@@ -137,7 +137,7 @@ const TESTED: Readonly<Record<string, readonly [test: string, by: string]>> = {
 // A block without a file: its page, its first line, and the test that reads it from the page
 const JSON_SEND = 'const answer = await fetch("/connection/orders", {';
 const AMOUNT =
-  "// A `value` or `filterValue` that throws for one row stops the search for all, so look at the value first";
+  "// Look at the value first: a row for which a `value` or `filterValue` throws cannot be searched";
 const TOO_MUCH =
   "// Whether a client's query asks for more work than a person at the page does";
 const READ_QUERY =

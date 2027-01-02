@@ -2691,7 +2691,7 @@ test("CON-54: the production cells page renders its cell, heading and actions sn
 });
 
 // @spec("CON-56")
-test.describe("CON-56: the guide's GuardedTable shows its fallback when a column throws while the rows are drawn", () => {
+test.describe("CON-56: the guide's GuardedTable shows its fallback when a cell snippet throws while the rows are drawn", () => {
   // Every error the page leaves uncaught
   const uncaught = (page: Page): string[] => {
     const errors: string[] = [];
@@ -2713,7 +2713,7 @@ test.describe("CON-56: the guide's GuardedTable shows its fallback when a column
 
   // Order 1 is in the first part; orders 300 and 900 come in later parts (ROWS-02)
   for (const at of [1, 300, 900])
-    test(`a value that throws for order ${at}: the fallback, no table`, async ({
+    test(`a cell that throws for order ${at}: the fallback, no table`, async ({
       page,
     }) => {
       const errors = uncaught(page);

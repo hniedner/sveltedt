@@ -65,6 +65,7 @@ const TABLE: Undefineds<DataTableProps<Item>> = {
   heading: undefined,
   actions: undefined,
   panels: undefined,
+  isUnreadable: undefined,
   rowClass: undefined,
   cellClass: undefined,
   striped: undefined,

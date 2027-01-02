@@ -176,12 +176,18 @@ the table. `actions` renders after it: here the rows-per-page select, which writ
 
 ## What a cell does with any value
 
-**A value that throws.** The table catches nothing a column's `value`, a `cell` or a `detail` throws while a row is
-drawn: the error reaches your application, as it does in jQuery DataTables, and the rows drawn before can stay on
-screen. With the connection helper the pager then already names the next page, and the table stays marked as busy. The
-types check your code, not what a server sends: `row.score.toFixed(2)` throws for a row whose score is null or a text,
-so look at the value first where that can happen, as [`scoreText`](connect-a-server.md#ranked-search-results) does. What
-`value` returns never throws: a cell shows a number, a list or an object as its text, and nothing for null. A snippet of
+**A value that throws.** The types check your code, not what a server sends: `row.score.toFixed(2)` throws for a row
+whose score is null or a text. Such a record costs only itself. Where a column's `value` throws, that cell reads
+"Not readable" (`messages.unreadable`) and every other cell is as ever. Where `rowClass` or `cellClass` throws, the row
+or the cell goes without that class; where `selection.name` or `detailName` throws, the row's id names the button; and
+where `isSelected` or `isSelectable` throws, the row's box is disabled. The console says so once for each function and
+list of rows, with the row's place in the list and the column, but without a value or the error's own text. Better still,
+look at the value first, as [`scoreText`](connect-a-server.md#ranked-search-results) does: an empty cell says more than
+"Not readable". Filters, the search and sorting have [a rule of their own](local-rows.md#a-record-that-cannot-be-read).
+
+**A snippet that throws.** The table catches nothing a `cell` or a `detail` throws while a row is drawn: the error reaches
+your application, and the rows drawn before can stay on screen. With the connection helper the pager then already names
+the next page, and the table stays marked as busy. What `value` returns never throws: a cell shows a number, a list or an object as its text, and nothing for null. A snippet of
 yours writes its own text, and Svelte throws for an object without one, such as `{"toString": 1}`: pass rows whose
 fields can hold any JSON through [`plainRows`](connect-a-server.md#the-first-page-from-the-server) first, in `send` or
 in the load. Show long texts shortened: a browser can take seconds to lay out one of ten thousand characters or more, in
@@ -225,8 +231,8 @@ takes the table's props and shows a message and "Try again" while a draw has fai
   import { DataTable } from "@coding_doc/sveltedt";
   import type { DataTableProps } from "@coding_doc/sveltedt";
 
-  // The table, with the application's fallback in its place when a column's `value`, a `cell` or a `detail` throws
-  // while a row is drawn: the table catches nothing they throw.
+  // The table, with the application's fallback in its place when a `cell` or a `detail` throws while a row is
+  // drawn: the table catches nothing they throw.
   const props: DataTableProps<Row> = $props();
 </script>
 

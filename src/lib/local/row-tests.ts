@@ -14,21 +14,20 @@ import {
   LONG,
   parseSearch,
   pattern,
+  type Words,
 } from "./search.ts";
 import {
   accessor,
   callFor,
   isEmpty,
+  readEach,
   type Callback,
   type Shown,
+  type Source,
 } from "./values.ts";
-import type { Look } from "./watch.ts";
 
-// The rows, and what is called as each is read or tested
-interface Source<Row> {
-  readonly rows: readonly Row[];
-  readonly look: Look;
-}
+// Each row's text in a column, undefined where it could not be read
+type Texts = readonly (string | undefined)[];
 
 // A value's text, as a cell shows it, or undefined for the two kinds no data holds, which are a mistake in the map
 const valueText = (value: unknown): string | undefined =>
@@ -41,14 +40,13 @@ const valueText = (value: unknown): string | undefined =>
 // Each row's text from the entry's filterValue, which must return a text, or null or undefined for none, or from a table
 // column's value, read as the cell shows it
 function filterTexts<Row>(
-  { rows, look }: Source<Row>,
+  source: Source<Row>,
   id: string,
   read: Callback<Row>,
   field = "filterValue",
-): string[] {
+): Texts {
   const call = callFor(id, field, read);
-  return rows.map((row, index) => {
-    look(() => id);
+  return readEach(source, id, (row, index) => {
     const held = call(row, index);
     const text = field === TABLE_VALUE ? cellText(held) : (held ?? "");
     if (typeof text !== "string")
@@ -69,13 +67,12 @@ function searchTexts<Row>(
   entry: LocalColumn<Row>,
   remedy: string,
   shown?: Callback<Row>,
-): string[] {
+): Texts {
   if (entry.filterValue !== undefined)
     return filterTexts(source, id, entry.filterValue);
   if (shown !== undefined) return filterTexts(source, id, shown, TABLE_VALUE);
   const value = accessor(id, entry, ["value"]);
-  return source.rows.map((row, index) => {
-    source.look(() => id);
+  return readEach(source, id, (row, index) => {
     const held = value(row, index);
     const text = valueText(held);
     if (text === undefined)
@@ -90,7 +87,8 @@ function searchTexts<Row>(
 // Names a table column's value in a message, and tells `filterTexts` to read it as the cell shows it
 const TABLE_VALUE = "value of tableColumns";
 
-export type RowTest = (index: number) => boolean;
+// Undefined where the row could not be read, so nobody knows
+export type RowTest = (index: number) => boolean | undefined;
 
 // What a selected value is looked up by. One too long for the host's expressions is refused, as a word is
 function selectedKey(value: string): string {
@@ -146,7 +144,9 @@ function textTest<Row>(
     ? (cell: string) => holds(words, [fold(cell)])
     : finder(marks);
   return (index) => {
-    const passes = found(texts[index]);
+    const text = texts[index];
+    if (text === undefined) return undefined;
+    const passes = found(text);
     source.look(() => id);
     return passes;
   };
@@ -170,6 +170,7 @@ function selectedTest<Row>(
   // Stryker disable next-line StringLiteral: wording; the tests fix only that no searchable is named
   const cellKeys = searchTexts(source, id, entry, "").map((cell) => {
     source.look(() => id);
+    if (cell === undefined) return null;
     const text = fold(cell);
     // A long text gets its key only where it starts as a selected value does. Those without one are one entry, which no
     // value starts as
@@ -184,7 +185,10 @@ function selectedTest<Row>(
     if (starts.has(startOf(text)) && caselessKeys.has(keyOf(caseless(text))))
       matching.add(key);
   }
-  return (index) => matching.has(cellKeys[index]);
+  return (index) => {
+    const key = cellKeys[index];
+    return key === null ? undefined : matching.has(key);
+  };
 }
 
 // A column filter's test, or none when it does not apply: an empty selection (LOCAL-26)
@@ -202,6 +206,16 @@ function filterTest<Row>(
     : selectedTest(source, id, entry, state.selected);
 }
 
+// The same of a row with a cell that could not be read, by its other cells: no with an excluded word in one of them, yes
+// with every word in them and none excluded, else undefined, as nobody knows
+const holdsInPart = (
+  words: Words,
+  texts: readonly string[],
+): boolean | undefined =>
+  holds({ ...words, include: [] }, texts)
+    ? (words.exclude.length === 0 && holds(words, texts)) || undefined
+    : false;
+
 // The global search's test over the searchable columns, or none when its text holds no word
 function searchTest<Row>(
   source: Source<Row>,
@@ -213,7 +227,7 @@ function searchTest<Row>(
   if (!applies(words)) return undefined;
   const cells = Object.entries(columns)
     .filter(([, entry]) => entry.searchable !== false)
-    .map(([id, entry]): [id: string, texts: string[]] => [
+    .map(([id, entry]): [id: string, texts: Texts] => [
       id,
       searchTexts(source, id, entry, ", or searchable: false", shown.get(id)),
     ]);
@@ -222,16 +236,16 @@ function searchTest<Row>(
     if (!Object.hasOwn(columns, id))
       cells.push([id, filterTexts(source, id, value, TABLE_VALUE)]);
   return (index) => {
-    const found = holds(
-      words,
-      cells.map(([, texts]) => fold(texts[index])),
-    );
+    const row = cells.map(([, texts]) => texts[index]);
+    const texts = row.filter((text) => text !== undefined).map(fold);
+    if (texts.length < row.length) return holdsInPart(words, texts);
+    const found = holds(words, texts);
     // A search past its time names the column whose cell in this row takes longest; one of no column takes no time
     if (cells[0])
       source.look(() => {
-        const times = cells.map(([id, texts]) => {
+        const times = cells.map(([id], at) => {
           const start = performance.now();
-          holds(words, [fold(texts[index])]);
+          holds(words, [texts[at]]);
           return [performance.now() - start, id] as const;
         });
         return times.sort((a, b) => b[0] - a[0])[0][1];

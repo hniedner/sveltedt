@@ -128,11 +128,6 @@ describe("CHILD-09", () => {
       "expanded with a hole",
       { expanded: cast(Object.assign([], { 1: "r1" })) },
     ],
-    ["detailName throwing for r1", { detailName: cast(forRow("r1", fail)) }],
-    [
-      "detailName throwing for r1, status 'stopped' (the rows given are read in every state, as their ids)",
-      { status: "stopped", detailName: cast(forRow("r1", fail)) },
-    ],
     [
       "detailName left out, status 'loading' with the rows left out (the check needs no row)",
       { detailName: undefined, status: "loading", rows: undefined },
@@ -149,10 +144,15 @@ describe("CHILD-09", () => {
     },
   );
 
-  it("holds no value from a thrown error in the alert or the line", () => {
-    const { container } = mount({ detailName: cast(forRow("r1", fail)) });
+  // A `detailName` that throws is no fault of the table (unreadable-row.test.ts)
+  it("holds no value from a thrown error in the table or the line", () => {
+    const { container } = mount({
+      // A list of its own: the console hears once for each list
+      rows: [r1, r2],
+      detailName: cast(forRow("r1", fail)),
+    });
     expect(container.textContent).not.toContain("token-9");
-    expect(errors().join(" ")).not.toContain("token-9");
+    expect(errors()).toEqual(["SvelteDT: detailName threw at row 0."]);
   });
 
   // With several faults at once the faults of RND-05, SORT-15, FILT-32, COL-25 and SEL-10 come first

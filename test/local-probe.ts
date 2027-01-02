@@ -21,6 +21,8 @@ export interface ProbeOptions {
   rows?: (list: readonly ProbeRow[]) => readonly ProbeRow[];
   // The table columns the source's query reads for the search (LOCAL-61)
   tableColumns?: readonly LocalTableColumn<ProbeRow>[];
+  // The source's time limit; not given: none in a browser
+  maxTime?: number;
   // Called with the source in the probe's script, right after createLocalSource returns
   oncreate?: (source: LocalSource<ProbeRow>) => void;
   // An `$effect` of the probe writes the query it returns to `source.query`

@@ -3,8 +3,8 @@
   generics="Row extends { readonly id: string; readonly name: string }"
 >
   // SEL-10's fixture for an application whose `isSelected` reads its own $state and whose `onselectpage` changes that
-  // state at once: after the header box's press, `isSelected` throws an error saying "token-9", so the selection turns
-  // invalid while the table is still handling the press. Every other prop passes through to DataTable
+  // state at once: after the header box's press, `isSelected` throws an error saying "token-9" for every row, while
+  // the table is still handling the press. Every other prop passes through to DataTable
   import DataTable from "../src/lib/DataTable.svelte";
   import type { DataTableProps } from "../src/lib/types.ts";
 

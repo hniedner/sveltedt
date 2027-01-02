@@ -6,8 +6,8 @@ export interface Passage {
   score?: number | string | null;
 }
 
-// The score with two decimals, or nothing for a value that is no number. A `value` that throws would leave the rows of
-// the search before on screen
+// The score with two decimals, or nothing for a value that is no number. Where a `value` throws, the cell reads
+// "Not readable"
 export function scoreText({ score }: Passage): string {
   const number =
     typeof score === "string" && score.trim() !== "" ? Number(score) : score;
