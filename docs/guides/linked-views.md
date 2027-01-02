@@ -299,7 +299,13 @@ export function linkedSelection(options: {
     allOf === criteriaText ? Math.max(1, records.length) : SOFT_CAP,
   );
   const ask = $derived(createLocalQuery({ ...reading, rows: records }));
-  const matches = $derived(ask({ filters, search, limit: cap }));
+  // A search or filter that cannot be done the table says itself: then nothing is narrowed
+  const failed = $derived(source.table.status === "failed");
+  const matches = $derived(
+    failed
+      ? { rows: [], total: records.length }
+      : ask({ filters, search, limit: cap }),
+  );
   const tooMany = $derived(
     follow &&
       matches.total > matches.rows.length &&
@@ -327,6 +333,10 @@ export function linkedSelection(options: {
   }
   // "Show in the table": the page that holds the record, among the rows the table shows now
   function reveal(id: string): void {
+    if (failed) {
+      missing = "Not found: the table had no rows.";
+      return;
+    }
     const { limit } = source.query;
     const shown = createLocalQuery({ ...reading, rows })({
       ...source.query,

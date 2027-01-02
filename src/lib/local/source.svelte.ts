@@ -47,7 +47,7 @@ export interface LocalSourceOptions<Row> {
   /**
    * How long one query may take, in milliseconds, as `createLocalQuery`'s: on a server 10,000 and 0.1 for each row by
    * default, in a browser no limit; read once, at creation. A query stopped by it is a failure as any other: `onerror`
-   * gets it; a change the user made leaves the page as it was, and at creation or over new rows the table is `'failed'`.
+   * gets it, and the table is `'failed'`.
    */
   readonly maxTime?: number | undefined;
   /** The initial query, read once, at creation, and then held. */
@@ -58,9 +58,10 @@ export interface LocalSourceOptions<Row> {
    * `console.error`. `table.status` is `'failed'` before the call when the failure leaves no page. A failure at
    * creation is reported before `createLocalSource` returns. Stated limit: it must not throw. Optional, unlike the
    * connection helper's: a failure here comes from the page's own rows, column map or query, which the console shows
-   * during development, while the helper's come at run time from a network and a server. A refused change shows
-   * nothing on the table: give `onerror` when the page must tell the user. A query refused for what it says (its
-   * shape, an unknown column id, a text of more than 255 words) is a `QueryRefusal` (`isQueryRefusal` of `@coding_doc/sveltedt/query`).
+   * during development, while the helper's come at run time from a network and a server. A page or a page
+   * size the pager's numbers do not allow, and a written query that breaks its type, change nothing. A query refused
+   * for what it says (its shape, an unknown column id, a text of more than 255 words) is a `QueryRefusal`
+   * (`isQueryRefusal` of `@coding_doc/sveltedt/query`).
    */
   readonly onerror?: ((error: unknown) => void) | undefined;
 }
@@ -86,8 +87,9 @@ export interface LocalSource<Row> {
   /**
    * The query held, every field given, with the props' own values (`query.sort` is `table.sort`; `offset` and `limit`
    * are the pager's). The same object while the query is unchanged. Read it from the returned object, never
-   * destructured: it is a getter. While an initial query that the rows cannot answer is held, it reads as given, or as
-   * the empty query when it is no object (a value not to write back into the page's address). The source holds copies
+   * destructured: it is a getter. A query that the rows cannot answer is held too, while `status` is `'failed'`, so
+   * look at `status` before you write one into the page's address; an initial one that is no object reads as the empty
+   * query. The source holds copies
    * of the sort and filters it is given, so a list or object changed later in place reaches nothing.
    */
   get query(): Required<DataTableQuery>;
@@ -99,8 +101,10 @@ export interface LocalSource<Row> {
    * total: then the page starts at the first page, as at creation (the connection helper sends it as given, as only its
    * server knows the total, and then asks for the last page). Until `rows` first gives a list with a row in it, the offset is held as given, and those
    * first rows place it. A query equal in value to the one held does nothing, also while it is failed, unless it
-   * breaks its type. A query the rows cannot answer (one that breaks its type, a column id the map lacks, a value no
-   * sort orders) calls `onerror` once with an `Error` that names the field or the column, and changes nothing. In the
+   * breaks its type. A query the rows cannot answer (a column id the map lacks, a value no sort orders, a function of
+   * yours that throws for a row) is held, the table is `'failed'`, and `onerror` is called once with an `Error` that
+   * names the column. One that breaks its type calls `onerror` with an `Error` that names the field, and changes
+   * nothing. In the
    * component's script it is answered at once, as creation is, also during a server render. A write never makes an
    * `$effect` depend on the source's state; read `query` inside `untrack` when the effect spreads it, or the effect
    * runs again on each change the user makes.
@@ -113,6 +117,11 @@ export interface LocalSource<Row> {
    */
   set query(query: DataTableQuery);
 }
+
+// Whether a query is of its type: here a sort names each column at most once too, as the query function's own check
+// has it
+const fits = (query: HeldQuery): boolean =>
+  !(misfit(query) instanceof Error) && isSortList(query.sort);
 
 // One read of the application's rows: the list, or what reading it threw
 type Read<Row> =
@@ -328,32 +337,44 @@ class LocalPages<Row> {
     return this.page !== undefined && sameQuery(asked, this.held);
   }
 
-  // Answers the query `ask` gives, at the offset `place` gives, and holds it; a failure is reported and changes
-  // nothing. An answered query equal to the one held keeps both objects (LOCAL-52)
+  // Answers the query `ask` gives, at the offset `place` gives, and holds it, also where the rows cannot answer it: then
+  // without a page, as rows of the query before would pass for its result (#1864). One that breaks its type is
+  // reported and changes nothing. An answered query equal to the one held keeps both objects (LOCAL-52)
   #settle(
     ask: () => HeldQuery,
     placeOver: (rows: readonly Row[] | undefined) => Place,
   ): void {
+    let asked: HeldQuery | undefined;
     try {
-      const asked = ask();
+      const query = (asked = ask());
       // Untracked, so an intent called in an effect makes it depend on the intent's argument alone (LOCAL-56, #1755)
       untrack(() => {
         // A new list given in the same step whose page the held query has not: the query asked for may have one
         const next = this.#next;
         if (next)
           try {
-            const answer = answered(next.run, asked, placeOver(next.rows));
+            const answer = answered(next.run, query, placeOver(next.rows));
             this.#take({ ...next, ...answer });
             return;
           } catch {
             // Answered from the list before, as the new one's failure is reported when it is taken
           }
-        const answer = answered(this.#run, asked, placeOver(this.#rows));
+        const answer = answered(this.#run, query, placeOver(this.#rows));
         if (this.#answered(answer.held)) return;
         this.#answer = answer;
         this.#loaded ||= this.#hasRows();
       });
     } catch (failure) {
+      // The held query asked again keeps its object, and its page where it has one
+      const next = asked;
+      untrack(() => {
+        if (
+          next &&
+          fits(next) &&
+          !(fits(this.held) && sameQuery(next, this.held))
+        )
+          this.#answer = { held: next, page: undefined };
+      });
       this.#report(failure);
     }
   }
@@ -384,16 +405,12 @@ class LocalPages<Row> {
     else this.#report(refused);
   }
 
-  // Whether a written query is the one held in value; a held query that breaks its type (here a sort names each column
-  // at most once, as the query function's own check has it), an initial one refused, is the same as no other, so a
-  // query written is answered over it (LOCAL-55)
+  // Whether a written query is the one held in value; a held query that breaks its type, an initial one refused, is the
+  // same as no other, so a query written is answered over it (LOCAL-55)
   #unchanged(written: DataTableQuery): boolean {
     const next = misfit(written);
     return (
-      !(next instanceof Error) &&
-      !(misfit(this.held) instanceof Error) &&
-      isSortList(this.held.sort) &&
-      sameQuery(next, this.held)
+      !(next instanceof Error) && fits(this.held) && sameQuery(next, this.held)
     );
   }
 

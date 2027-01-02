@@ -374,13 +374,6 @@ describe("LOCAL-35, a sort or filters given as null or undefined", () => {
 // @spec("LOCAL-36")
 describe("LOCAL-36", () => {
   const rows: [string, (probe: ProbeHandoff) => unknown, string][] = [
-    ["a sort by obj", () => sortBy("Obj"), `"obj"`],
-    [
-      "a filter on an id the map lacks",
-      (probe) =>
-        probe.source().table.onfilters({ nope: { kind: "text", text: "x" } }),
-      "nope",
-    ],
     // A page or size the pager's numbers do not allow, which plain JavaScript or a caller's arithmetic can pass
     ...(
       [
@@ -427,6 +420,179 @@ describe("LOCAL-36", () => {
       expect(probe.source().table.sort).toEqual([]);
     },
   );
+
+  // A request of its type that the rows cannot answer is held, and no row is shown for it (#1864)
+  const words = Array.from({ length: 256 }, (_, i) => `w${i}`).join(" ");
+  const refused: [
+    string,
+    NonNullable<Options["columns"]>[string],
+    (probe: ProbeHandoff) => unknown,
+    DataTableQuery,
+  ][] = [
+    [
+      "a search a filterValue throws for",
+      { filterValue: failsOnR3 },
+      () => search("r1"),
+      { limit: 10, search: "r1" },
+    ],
+    [
+      "a text filter a value throws for",
+      { value: failsOnR3 },
+      () => filterId("r1"),
+      { limit: 10, filters: { id: { kind: "text", text: "r1" } } },
+    ],
+    [
+      "a sort a sortValue throws for",
+      { sortValue: failsOnR3 },
+      () => sortBy("Id"),
+      { limit: 10, sort: [{ id: "id", direction: "asc" }] },
+    ],
+    [
+      "a sort of values no sort orders",
+      {},
+      () => sortBy("Obj"),
+      { limit: 10, sort: [{ id: "obj", direction: "asc" }] },
+    ],
+    [
+      "a search of 256 words",
+      {},
+      (probe) => probe.source().table.onsearch(words),
+      { limit: 10, search: words },
+    ],
+    [
+      "a sort on an id the map lacks",
+      {},
+      (probe) =>
+        probe.source().table.onsort([{ id: "nope", direction: "asc" }]),
+      { limit: 10, sort: [{ id: "nope", direction: "asc" }] },
+    ],
+    [
+      "a filter on an id the map lacks",
+      {},
+      (probe) =>
+        probe.source().table.onfilters({ nope: { kind: "text", text: "x" } }),
+      { limit: 10, filters: { nope: { kind: "text", text: "x" } } },
+    ],
+  ];
+  it.each(refused)(
+    "fails, holds the request and calls onerror once, after the status changed, on %s",
+    async (_row, column, intent, asked) => {
+      const { probe, onerror } = mount({
+        columns: {
+          id: column,
+          obj: { value: () => () => 0, searchable: false },
+        },
+      });
+      const heard: string[] = [];
+      onerror.mockImplementation(() => {
+        heard.push(probe.source().table.status);
+      });
+      await page(2);
+      await intent(probe);
+      await tick();
+      const { table, pager, query } = probe.source();
+      const held = { sort: [], filters: {}, search: "", offset: 0, ...asked };
+      expect({
+        heard,
+        status: table.status,
+        rows: table.rows,
+        pager,
+        pageInfo: table.pageInfo,
+        query,
+        sort: table.sort,
+        filters: table.filters,
+        search: table.search,
+      }).toEqual({
+        heard: ["failed"],
+        status: "failed",
+        rows: [],
+        pager: undefined,
+        pageInfo: undefined,
+        query: held,
+        sort: held.sort,
+        filters: held.filters,
+        search: held.search,
+      });
+      expect(onerror.mock.calls[0]?.[0]).toBeInstanceOf(Error);
+      expect(ids()).toEqual([]);
+      expect(screen.queryByRole("navigation")).toBeNull();
+    },
+  );
+});
+
+// A column function that throws for one row of R
+function failsOnR3({ row }: { row: Row }): string {
+  if (row.id === "r3") throw new Error("boom");
+  return String(row.id);
+}
+
+describe("a search the rows cannot answer", () => {
+  const columns: Options["columns"] = { id: { filterValue: failsOnR3 } };
+  const alerts = (): string[] =>
+    screen.queryAllByRole("alert").map((alert) => alert.textContent.trim());
+  const field = (): string =>
+    screen.getByRole<HTMLInputElement>("searchbox").value;
+
+  it("says that the data could not be loaded, keeps the text, and brings the rows back when the field is cleared or the table is reset", async () => {
+    const { onerror } = mount({
+      columns,
+      query: { sort: [{ id: "id", direction: "desc" }], limit: 10 },
+    });
+    const first = range(24, 15);
+    expect(ids()).toEqual(first);
+
+    await search("lung");
+    await tick();
+    expect(alerts()).toEqual([FAILED]);
+    expect(ids()).toEqual([]);
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(field()).toBe("lung");
+    expect(onerror).toHaveBeenCalledTimes(1);
+
+    await search("");
+    await tick();
+    expect(alerts()).toEqual([]);
+    expect(ids()).toEqual(first);
+    expect(line()).toBe("Showing 1 to 10 of 25 rows");
+    expect(field()).toBe("");
+
+    // Another sort before the search that fails, so the reset has the initial one to restore
+    await sortBy("Id");
+    await search("lung");
+    await tick();
+    expect(alerts()).toEqual([FAILED]);
+    await click("Reset table");
+    await tick();
+    expect(alerts()).toEqual([]);
+    expect(ids()).toEqual(first);
+    expect(line()).toBe("Showing 1 to 10 of 25 rows");
+    expect(field()).toBe("");
+    expect(onerror).toHaveBeenCalledTimes(2);
+  });
+
+  it("is kept under the next change, and new rows that can answer it are shown", async () => {
+    const { probe, onerror } = mount({ columns });
+    await search("r1");
+    await tick();
+    // Each click builds on the held search: the sort ascending, then descending
+    await sortBy("Id");
+    await sortBy("Id");
+    expect(probe.source().query).toMatchObject({
+      search: "r1",
+      sort: [{ id: "id", direction: "desc" }],
+    });
+    expect(probe.source().table.status).toBe("failed");
+    expect(onerror).toHaveBeenCalledTimes(3);
+    probe.setRows(R().filter((row) => row.id !== "r3"));
+    await tick();
+    expect(alerts()).toEqual([]);
+    expect(ids()).toEqual(range(19, 10));
+    expect(line()).toBe(
+      "Showing 1 to 10 of 11 rows (filtered from 24 total rows)",
+    );
+    expect(field()).toBe("r1");
+    expect(onerror).toHaveBeenCalledTimes(3);
+  });
 });
 
 // @spec("LOCAL-57")
@@ -1250,13 +1416,16 @@ describe("a change in the same step as a new list is answered from that list", (
     expect(onerror).not.toHaveBeenCalled();
   });
 
-  it("a sort that only the new list cannot answer is refused, and its rows are shown", async () => {
+  it("a sort that only the new list cannot answer is held, and no row is shown", async () => {
     const { probe, onerror } = start([2, 1]);
     probe.setRows(N([3, bad, 1]));
     probe.source().table.onsort(byN);
     await tick();
-    expect(ids()).toEqual(["r0", "r1", "r2"]);
-    expect(probe.source().table).toMatchObject({ status: "ready", sort: [] });
+    expect(ids()).toEqual([]);
+    expect(probe.source().table).toMatchObject({
+      status: "failed",
+      sort: byN,
+    });
     expect(onerror).toHaveBeenCalledTimes(1);
   });
 
@@ -1265,8 +1434,11 @@ describe("a change in the same step as a new list is answered from that list", (
     probe.setRows(N([3, bad, 1]));
     probe.source().query = { limit: 10, sort: byN };
     await tick();
-    expect(ids()).toEqual(["r0", "r1", "r2"]);
-    expect(probe.source().table).toMatchObject({ status: "ready", sort: [] });
+    expect(ids()).toEqual([]);
+    expect(probe.source().table).toMatchObject({
+      status: "failed",
+      sort: byN,
+    });
     expect(onerror).toHaveBeenCalledTimes(1);
   });
 
