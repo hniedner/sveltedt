@@ -27,7 +27,8 @@ change. A search over rows that your page holds is faster again, and one row wit
   with a right-to-left table in a left-to-right page. In 1.6.0 it could stand in the middle of the window.
 - **New rows and a change in one step.** Where your code gives `createLocalSource` a new list and changes the page, the
   sort or the search right after, the answer comes from the new list. Before, a sort could be refused for a row that had
-  just gone, and the table could open at the first page. A page past the last one now gives the last page.
+  just gone, and the table could open at the first page. A page turn past the new list's end gives its last page; a query
+  that your code writes past the end still starts at the first page, as before.
 - **A build that shows the warnings of installed packages** no longer shows 20 of them for SvelteDT. From Svelte 5.62.0
   on, the compiler calls a template tag deprecated that the table used. Svelte 5.59.2 is still the oldest version you can
   use.
