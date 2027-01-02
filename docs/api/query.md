@@ -88,7 +88,7 @@ How the local data source reads one column, by the column's id in the column map
 
 ##### filterValue?
 
-> `readonly` `optional` **filterValue?**: (`context`) => `string`
+> `readonly` `optional` **filterValue?**: (`context`) => `string` \| `null` \| `undefined`
 
 The text that the column's filters and the global search match, in place of the value's text; `''` for a row
 with no value, which the categorical filter's option for no value keeps; null or undefined, as for a field that
@@ -111,7 +111,7 @@ by "true" and "false" unless it gets a `filterValue` or `searchable: false`.
 
 ###### Returns
 
-`string`
+`string` \| `null` \| `undefined`
 
 ##### searchable?
 

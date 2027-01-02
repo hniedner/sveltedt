@@ -408,9 +408,11 @@ export class Pieces<Row> {
 }
 ```
 
-Each request must give its rows in the same order, or a row can come twice and another not at all; two rows with one id on
-one page show the table's alert. A selection keeps its rows by their ids, whichever are there. If the list is so long that
-nobody waits for its end, let [a server](connect-a-server.md) sort and search it.
+Each request must give its rows in the same order and from the same state of the list, or a row can come twice and
+another not at all; two rows with one id on one page show the table's alert. Can rows come or go while the pieces are
+read? Then let each answer name the version of the list it was read from, and begin anew with `restart()` where it
+differs from the last one: the number of rows alone does not show it. A selection keeps its rows by their ids, whichever
+are there. If the list is so long that nobody waits for its end, let [a server](connect-a-server.md) sort and search it.
 
 **How many rows.** 10,000 rows is the size the local source is budgeted for. With 10,000 rows of 16 columns in pages of
 1000, on a standard 4-CPU GitHub runner in Chromium, CI's budget job holds the median of 30 presses, from the press to
