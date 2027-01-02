@@ -6,6 +6,7 @@
   import {
     MAX_WIDTH,
     MIN_WIDTH,
+    isRtl,
     pinPx,
     resizeKeys,
     scaleOf,
@@ -139,7 +140,7 @@
       return pointerDrag(element, {
         ...table,
         start: (x) => {
-          const rtl = getComputedStyle(element).direction === "rtl";
+          const rtl = isRtl(element);
           scale = scaleOf(element.closest("table"));
           return table.start(column.id, x / scale, rtl);
         },

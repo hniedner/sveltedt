@@ -88,6 +88,10 @@ export const scaleDown = (element: HTMLElement | null): number =>
     element.getBoundingClientRect().height / element.offsetHeight) ||
   1;
 
+// Whether an element's own direction is right to left
+export const isRtl = (element: Element): boolean =>
+  getComputedStyle(element).direction === "rtl";
+
 // Sets a length of an element, its width or its `top`, through the CSSOM, which a strict content-security policy allows where a `style` attribute
 // is refused (THEME-07), and takes it away again; null sets nothing, so the element keeps the stylesheet's width. For
 // an $effect, whose cleanup runs before it runs again and when the element goes
@@ -136,7 +140,7 @@ function resizeKey(
   size: Resize,
 ): void {
   if (modified(event)) return;
-  const rtl = getComputedStyle(element).direction === "rtl";
+  const rtl = isRtl(element);
   const next = keyedWidth(size.now, event.key, rtl);
   if (next === null) return;
   event.preventDefault();
