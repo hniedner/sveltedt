@@ -1,5 +1,121 @@
 # @coding_doc/sveltedt
 
+## 1.7.0
+
+This release repairs faults and adds one small option. Nothing you use goes away, and nothing in your code needs to
+change. A search over rows that your page holds is faster again, and one row without a value no longer stops it.
+
+**Did you copy a page from our guides?** Updating the package does not change your copy, and some have a repair: see
+[Examples to take over](#examples-to-take-over).
+
+### What you may notice first
+
+- **One row without a value no longer stops the search.** With the local data source (`createLocalSource`), a
+  `filterValue` that returned null or undefined for a single row refused every search, and every filter on that column.
+  The table went on showing the rows from before, as if they matched. Or, when such a row came with a new list during a
+  search, it said "The data could not be loaded." Now null and undefined count as no text, as they already did for a
+  column's plain value.
+- **A search over rows your page holds takes about half the time it took in 1.6.0.** Typing a word of six letters over
+  10,000 rows of 8 columns took 102 ms of processor time in Chromium and takes 57. 1.6.0 looked at the clock for each
+  value, for its time limit, also in a browser, where there is none by default. The rows found are the same.
+- **A filter's dialog whose column moves while it is open** closes, and starts anew when it is opened again. A text
+  typed there and not applied yet could still be applied afterwards.
+- **Keyboard focus stays in view.** It could end outside the visible part of a wide or scrolled table: on a filter button
+  whose badge was cleared, on a column's separator after the column became wider, and on "Move to end" in a long list of
+  columns.
+- **On a phone, a filter's dialog stands at its button** where the table and the page run in different directions, as
+  with a right-to-left table in a left-to-right page. In 1.6.0 it could stand in the middle of the window.
+- **New rows and a change in one step.** Where your code gives `createLocalSource` a new list and changes the page, the
+  sort or the search right after, the answer comes from the new list. Before, a sort could be refused for a row that had
+  just gone, and the table could open at the first page. A page past the last one now gives the last page.
+- **A build that shows the warnings of installed packages** no longer shows 20 of them for SvelteDT. From Svelte 5.62.0
+  on, the compiler calls a template tag deprecated that the table used. Svelte 5.59.2 is still the oldest version you can
+  use.
+
+### New
+
+- **`emptyPage`**, an optional property of the pager. Where a server counts more rows than it can give, as a search
+  engine does past its first 10,000, the last pages are empty. The line below the table, and the text a screen reader
+  speaks, said "Showing 10,001 to 10,010" there. They now say "Showing 0 to 0". The connection helper sets the property
+  by itself; if you fill the pager yourself, you can set it too.
+
+### Repaired
+
+In the table:
+
+- **A table whose only control is the search field** shows "Reset table" beside the message "This table cannot be
+  shown.", where you give `onreset`. Before, an answer the table refuses, such as one with the same row id twice, took
+  the search field away, and nothing brought it back.
+- **A table inside a detail row** of a table with resizable columns keeps the padding of its own box and details columns.
+- **A form's reset button.** Where a form around the table was reset, the boxes and the search field looked empty while
+  the rows stayed selected and the search applied. They, and the fields of an open dialog, now keep what they showed.
+- **The line that shows where a column will land** in the column chooser is drawn at its full 3 pixels again. Since 1.4.1
+  only half of it was visible.
+- **"Reset table" ends a search that was typed and not sent yet.** Before, it could still send the applied search once
+  more.
+- **The description of a sorted column's button** no longer says that Shift+Enter adds the column to the sort, as it is
+  in it already. It says that this changes only this column in the sort.
+- **A wide sticky column in a table that CSS `zoom` enlarges** lets go when it leaves the other columns too little room,
+  also with `stickyHeader`.
+- **In Safari's engine**, after a row was removed while Shift and Space were held on its box, the next box could select a
+  range.
+- **Focus after a change of the columns or the scroll** stays in view in three rarer cases too: beside a sticky column too
+  wide to stick, on a separator whose width your application sets, and in a column chooser that is scaled or zoomed.
+
+In the pager:
+
+- **"Previous" leaves no rows out.** On a page that starts between two page borders, as from a link with `offset=25` and
+  ten rows a page, it went to row 11 and skipped rows 21 to 25. It now goes to row 21.
+- **When the page number that holds keyboard focus goes**, focus moves to the current page's number, also where your
+  label for the first or the previous page reads the same, such as "Page 1".
+- **A total given as a `bigint`** shows the pager's alert, where it threw an error.
+
+In the local data source:
+
+- **Dates without hyphens.** A column of `type: "date"` read `20240105`, as many exports write a date, as no date and
+  sorted it first. It now sorts as 5 January 2024.
+- **When a column with a `type` cannot sort a value**, the error names only what that type can sort.
+
+In the connection helper:
+
+- **An old answer never stands under a newer request.** The answer to a page is dropped when a later page change is
+  refused, and only the request sent last counts, also where an `abort` listener or a getter of the answer starts another.
+- **A search that your code starts as "Cancel" ends a request** is kept, and a query that `onerror` writes as the table
+  appears is sent once.
+- **"Reset table" works** after an initial sort that named a column twice.
+- **Search settings that cannot be read**, as a `Map` or an entry that is no text, are refused, as documented.
+
+**Size:** the table with the pager is 0.1 kB smaller, the stylesheet 0.3 kB larger.
+
+### Known limits
+
+- **In Safari, the page can jump** when a filter is removed far down a long page, in a table with `stickyHeader={true}`.
+  Safari keeps a row in its place that the filter had hidden, so the reader lands further down and has to scroll back. No
+  row is lost or wrong. Every earlier version has this too. It does not happen in Chrome or Firefox, nor with
+  `stickyHeader="region"`, where the table scrolls in a pane of its own.
+- **If one of your own functions throws for a row** (`filterValue` or `sortValue`), the local data source still refuses
+  the search or the sort. The table shows the rows from before, and only `onerror` or the console says so. Return null
+  for a value you cannot read.
+- **The limits named under 1.6.0** still hold.
+
+### Examples to take over
+
+If you copied one of these, take its new version:
+
+- **[The page that keeps the query in the address](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md#keeping-the-query-in-the-address):**
+  "Reset table" clears the sort too. Before, it brought back the sort of the address that the page began with.
+- **[The ranked search](https://github.com/hniedner/sveltedt/blob/main/docs/guides/connect-a-server.md#ranked-search-results):**
+  the example now has its pager. Where a server load gives the first page, write the mode into the query, or matches by
+  words can stand there as matches by meaning.
+- **The column state saved on a server** keeps the last 100 widths. Before, it dropped all of them once there were more.
+- **[Linked views](https://github.com/hniedner/sveltedt/blob/main/docs/guides/linked-views.md):** the local example
+  follows a list that comes later. The server example shows an error that the server reports, and says so when "Show all"
+  fails.
+
+The guide on local rows has a new example: [rows that come in
+pieces](https://github.com/hniedner/sveltedt/blob/main/docs/guides/local-rows.md), for a long list that takes many
+requests and can be sorted and searched meanwhile.
+
 ## 1.6.0
 
 > **This release limits a security fault that every version since 0.3.0 has** (denial of service, medium):
@@ -12,7 +128,7 @@ query over texts that someone stored to be slow ends with an error after some se
 minutes. No prop goes away. One thing can stop what worked before: read the first point below.
 
 **Did you copy the page that keeps the query in the address from our guide of 1.5.0?** Updating the package does not
-change your copy, and it has a repair: see [Repaired](#repaired).
+change your copy, and it has a repair: see [Repaired](#repaired-1).
 
 ### What changes for you
 
@@ -51,8 +167,9 @@ the column at work when the time ran out; the cause can be another one the query
   texts. Its text field ran past the dialog's end.
 - **A swipe up or down the page that starts on a column's grip or separator** scrolls the page on a touch screen. It
   moved or resized the column where the finger drifted sideways. A sideways drag moves and resizes as before.
-- **Texts with many marks**, as piled accents, are searched and filtered 4 to 14 times quicker: 16 words over 10,000 rows
-  of 20 columns took 31 s and take 4 s in Node 24, 12 s and 3 s in Node 26. Ordinary texts take about the same time.
+- **Texts in which marks pile up**, as some write for effect, are searched and filtered quicker: 16 words over 10,000 rows
+  of 20 columns took 31 s and take 4 s in Node 24, 12 s and 3 s in Node 26. Texts with ordinary accents take about the
+  same time. (Corrected with 1.7.0: these notes said 4 to 14 times quicker for all texts with many accents.)
 - **The guide's page that keeps the query in the address:** Back from another page now starts it with the query of the
   address reached. 1.5.0's version showed the first rows under that page's number until its own rows came, and Cancel
   then lost the reader's place. If you copied that page, take over `start`, `loaded` and `known` from
@@ -94,11 +211,11 @@ The table can scroll in a pane of its own, keyboard focus stays in the table whe
 server's mistakes are easier to find. No prop goes away. Four things behave differently: read them before you update.
 
 **Did you copy `readQuery`, `tooMuch`, `firstAnswer`, `saver` or `plainRows` from our guides?** Updating the package does not change
-your copy, and each has a repair: see [Examples to take over](#examples-to-take-over).
+your copy, and each has a repair: see [Examples to take over](#examples-to-take-over-1).
 
 **Does a Node server of yours answer the table with `createLocalQuery`, over texts or JSON that strangers can write?** Someone
 can store texts that hold it for minutes, in every version. Two short functions cut that to seconds: see
-[Known limits](#known-limits).
+[Known limits](#known-limits-2).
 
 **Does your server send DATE columns to the table, through our guide's `plainRows` or straight as JSON? Then check the
 days it shows.** They can be the day before, without a word: PostgreSQL's driver `pg` gives a DATE as midnight in the
