@@ -529,6 +529,96 @@ describe("SORT-06", () => {
     },
   );
 });
+// The page's text, accessible names and descriptions (aria-label values and the hidden description elements)
+const page = (): string =>
+  [
+    document.body.textContent,
+    ...[...document.body.querySelectorAll("*")].flatMap((element) =>
+      [...element.attributes].map((attribute) => attribute.value),
+    ),
+  ].join("\n");
+
+describe("multiSort false allows one sorted column (#1872)", () => {
+  const lone = { multiSort: false };
+
+  it.each([
+    ["code asc", "name asc"],
+    ["name asc, code asc", "name desc"],
+    ["name desc, code asc", ""],
+    ["code asc, name asc", "name asc"],
+  ])(
+    "a Shift+click on Name with the order [%s] emits [%s] once, as a click does",
+    async (before, after) => {
+      const { onsort } = mount({ ...lone, sort: order(before) });
+      await fireEvent.click(sortButton("Name"), { shiftKey: true });
+      expect(onsort.mock.calls).toEqual([[order(after)]]);
+    },
+  );
+
+  // The engines' Shift+Enter and Shift+Space, as SORT-02's key-click rows
+  it.each(["Enter", " "])(
+    "a Shift keydown of %j then a click with no pointer makes Name the only sorted column",
+    async (key) => {
+      const { onsort } = mount({ ...lone, sort: order("code asc") });
+      await fireEvent.keyDown(sortButton("Name"), { key, shiftKey: true });
+      await fireEvent.click(sortButton("Name"), { detail: 0 });
+      expect(onsort.mock.calls).toEqual([[order("name asc")]]);
+    },
+  );
+
+  it.each([
+    ["name asc", "sorted ascending."],
+    ["name desc", "sorted descending."],
+    ["code asc", ""],
+  ])(
+    "with the order [%s], the Name button is described %j, and no text on the page names Shift",
+    (before, text) => {
+      mount({ ...lone, sort: order(before) });
+      expect(
+        screen.getByRole("button", { name: "Name", description: text })
+          .isConnected,
+      ).toBe(true);
+      expect(page()).not.toContain("Shift");
+    },
+  );
+
+  it("shows a given order of two columns whole: both marks, ranks and descriptions", () => {
+    mount({ ...lone, sort: order("name asc, code desc") });
+    for (const [label, direction, text, description] of [
+      ["Name", "asc", "1", "sorted ascending, priority 1."],
+      ["Code", "desc", "2", "sorted descending, priority 2."],
+    ]) {
+      expect(markOf(label)).toMatchObject({ direction, text });
+      expect(
+        screen.getByRole("button", { name: label, description }).isConnected,
+      ).toBe(true);
+    }
+  });
+
+  // Only false turns it off: null is what plain JavaScript can pass
+  it.each<[string, boolean, Partial<DataTableProps<Item>>]>([
+    ["false", false, lone],
+    ["true", true, { multiSort: true }],
+    ["left out", true, {}],
+    ["undefined", true, { multiSort: undefined }],
+    ["null", true, { multiSort: null as unknown as undefined }],
+  ])(
+    "with multiSort %s, calls sortDescription with the column's direction, rank and multiSort %s",
+    (_given, multiSort, props) => {
+      const sortDescription = vi.fn(() => "");
+      mount({
+        ...props,
+        sort: order("code asc, name desc"),
+        messages: { sortDescription },
+      });
+      expect(sortDescription).toHaveBeenCalledWith({
+        direction: "desc",
+        rank: 2,
+        multiSort,
+      });
+    },
+  );
+});
 // The alert of RND-05 is one fixed text; SORT-15's cause is the console line of RND-17: its code and its text in
 // development, ending in the place of RND-05 where the fault has one
 const FIXED = "This table cannot be shown.";
@@ -838,14 +928,6 @@ describe("SORT-17", () => {
     "priority",
     HINT,
   ];
-  // The page's text, accessible names and descriptions (aria-label values and the hidden description elements)
-  const page = (): string =>
-    [
-      document.body.textContent,
-      ...[...document.body.querySelectorAll("*")].flatMap((element) =>
-        [...element.attributes].map((attribute) => attribute.value),
-      ),
-    ].join("\n");
 
   it.each([
     [

@@ -198,6 +198,17 @@ type AllReadOnly<T> = Same<
   true
 >;
 
+describe("the argument of messages.sortDescription", () => {
+  it("always holds multiSort, a boolean (#1872)", () => {
+    type State = Parameters<
+      NonNullable<
+        NonNullable<DataTableProps<Item>["messages"]>["sortDescription"]
+      >
+    >[0];
+    expectTypeOf<State>().toExtend<{ multiSort: boolean }>();
+  });
+});
+
 describe("DataTableColumn's type", () => {
   it("keeps every field read-only", () => {
     expectTypeOf<AllReadOnly<DataTableColumn<Item>>>().toEqualTypeOf<true>();

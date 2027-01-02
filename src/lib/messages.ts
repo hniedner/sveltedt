@@ -68,12 +68,14 @@ export const defaultMessages: DataTableMessages = {
   textTooLong: (maxLength) =>
     `Use at most ${number.format(maxLength)} characters.`,
   sortRank: (rank) => String(rank),
-  sortDescription: ({ direction, rank }) => {
+  sortDescription: ({ direction, rank, multiSort }) => {
     const hint = (what: string) =>
-      `Shift+click, Shift+Enter or Shift+Space ${what} the sort.`;
+      multiSort
+        ? `Shift+click, Shift+Enter or Shift+Space ${what} the sort.`
+        : "";
     if (direction === null) return hint("adds this column to");
     const words = direction === "asc" ? "ascending" : "descending";
-    return `sorted ${words}${rank === null ? "" : `, priority ${rank}`}. ${hint("changes only this column in")}`;
+    return `sorted ${words}${rank === null ? "" : `, priority ${rank}`}. ${hint("changes only this column in")}`.trim();
   },
   sortSummary: ({ entries }) =>
     `Sort: ${entries
