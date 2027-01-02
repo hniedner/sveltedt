@@ -134,6 +134,15 @@ describe("a page past the last one", () => {
     expect(line()).toBe("Showing 11 to 20 of 57 rows");
   });
 
+  it("does not call the first page of a search that finds nothing an empty page", async () => {
+    const probe = mount();
+    await probe.answer(0, A1());
+    probe.connection.table.onsearch("zz");
+    await probe.answer(1, none(2, 0));
+    expect(probe.connection.pager).toMatchObject({ offset: 0, total: 0 });
+    expect(probe.connection.pager).not.toHaveProperty("emptyPage");
+  });
+
   it("drops the answer to a page when a later page is refused, so its rows never stand under the later page's number", async () => {
     const columns = M.map((column) => ({ ...column }));
     const probe = mount({ columns });

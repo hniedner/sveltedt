@@ -786,6 +786,15 @@ describe("a starting offset on a list that is still empty", () => {
     expect(ids()).toEqual(range(0, 9));
   });
 
+  it("keeps no page that is asked for once the rows are gone", async () => {
+    const { probe } = mount({}, R(100));
+    await arrive(probe, 0);
+    probe.source().pager?.onpage(20);
+    await arrive(probe, 100);
+    expect(offsets(probe)).toEqual([0, 0, 0]);
+    expect(ids()).toEqual(range(0, 9));
+  });
+
   it("does not return to rows present at creation that empty and fill again", async () => {
     const { probe } = mount({ query: start }, R(100));
     await arrive(probe, 0);
@@ -1245,6 +1254,16 @@ describe("a change in the same step as a new list is answered from that list", (
     const { probe, onerror } = start([2, 1]);
     probe.setRows(N([3, bad, 1]));
     probe.source().table.onsort(byN);
+    await tick();
+    expect(ids()).toEqual(["r0", "r1", "r2"]);
+    expect(probe.source().table).toMatchObject({ status: "ready", sort: [] });
+    expect(onerror).toHaveBeenCalledTimes(1);
+  });
+
+  it("so is a sort in a written query", async () => {
+    const { probe, onerror } = start([2, 1]);
+    probe.setRows(N([3, bad, 1]));
+    probe.source().query = { limit: 10, sort: byN };
     await tick();
     expect(ids()).toEqual(["r0", "r1", "r2"]);
     expect(probe.source().table).toMatchObject({ status: "ready", sort: [] });
