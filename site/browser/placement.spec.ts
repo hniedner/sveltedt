@@ -221,6 +221,11 @@ test.describe("FILT-69", () => {
                 element.getBoundingClientRect();
               return { middle: left + width / 2, width, y: top + height / 2 };
             });
+            const edge = side === "left" ? 0 : page.viewportSize()?.width;
+            expect(
+              Math.abs(half.middle - (edge ?? NaN)),
+              "could not check: the window's edge does not cut the button in half",
+            ).toBeLessThanOrEqual(TOLERANCE);
             await page.mouse.click(
               half.middle + (side === "left" ? 1 : -1) * (half.width / 4),
               half.y,
@@ -335,6 +340,19 @@ test.describe("FILT-69", () => {
             "the dialog does not scroll",
           )
           .toBeGreaterThan(0);
+      });
+
+      // The centred place is the last fallback, and Chromium tries five at most
+      test('?many, dir rtl around the table in a page of the other direction, press "Filter Kind": centred, whole', async ({
+        page,
+      }) => {
+        await page.goto("/filter-dialog.html?many");
+        await page.locator(".sdt").evaluate((root) => {
+          (root.parentElement as HTMLElement).dir = "rtl";
+        });
+        const found = await openAndMeasure(page, "Kind");
+        expectCentred(found);
+        expectWhole(found);
       });
 
       // A re-layout while the centred dialog is open, on a page scrolled down and sideways: the dialog stays where it was

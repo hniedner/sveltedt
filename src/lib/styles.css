@@ -1155,15 +1155,12 @@
     inset: auto;
     position-anchor: auto;
     /* By insets, not by a `position-area`: that one reaches past the window where the button does, as on a page scrolled
-       sideways, and cut the dialog by as much (#1848) */
+       sideways, and cut the dialog by as much (#1848). Five fallbacks at most: Chromium tries no more, and the last one
+       is the only one that holds a long dialog */
     inset-block-start: anchor(end);
     inset-inline-start: max(0px, anchor(self-start));
     position-try-fallbacks:
-      flip-block,
-      flip-inline,
-      flip-block flip-inline,
-      --sdt-below-apart,
-      --sdt-above-apart,
+      flip-block, flip-inline, --sdt-below-apart, --sdt-above-apart,
       --sdt-centre;
   }
 
@@ -1181,11 +1178,7 @@
   :where(:root:not([dir="rtl"]) [dir="rtl"], :root[dir="rtl"] [dir="ltr"])
     .sdt-dialog {
     position-try-fallbacks:
-      flip-block,
-      flip-inline,
-      flip-block flip-inline,
-      --sdt-below-apart,
-      --sdt-above-apart,
+      flip-block, flip-inline, --sdt-below-apart, --sdt-above-apart,
       --sdt-centre-apart;
   }
 
