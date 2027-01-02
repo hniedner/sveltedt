@@ -851,12 +851,17 @@ by meaning. This page of the consumer project, `src/routes/ranked/+page.svelte`,
     };
   };
 
-  // The rows stand best first only by meaning, with a text, and with no order
-  const bestFirst = $derived(
-    connection.query.searchSettings?.mode === "meaning" &&
-      connection.query.search !== "" &&
-      connection.query.sort.length === 0,
-  );
+  // The rows stand best first only by meaning, with a text, and with no order. While a new answer is on its way, the
+  // caption keeps the words for the rows still on screen
+  let said = false;
+  const bestFirst = $derived.by(() => {
+    if (!connection.table.busy)
+      said =
+        connection.query.searchSettings?.mode === "meaning" &&
+        connection.query.search !== "" &&
+        connection.query.sort.length === 0;
+    return said;
+  });
 </script>
 
 <DataTable

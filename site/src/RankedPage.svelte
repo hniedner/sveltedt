@@ -177,12 +177,17 @@
       offset: 0,
     };
   };
-  // "Best match first" only while the rows stand in that order: by meaning, a text applied, no order
-  const bestFirst = $derived(
-    connection.query.searchSettings?.mode !== "words" &&
-      connection.query.search !== "" &&
-      connection.query.sort.length === 0,
-  );
+  // "Best match first" only while the rows stand in that order: by meaning, a text applied, no order. While a new
+  // answer is on its way, the caption keeps the words for the rows still on screen (#1848)
+  let said = false;
+  const bestFirst = $derived.by(() => {
+    if (!connection.table.busy)
+      said =
+        connection.query.searchSettings?.mode !== "words" &&
+        connection.query.search !== "" &&
+        connection.query.sort.length === 0;
+    return said;
+  });
 </script>
 
 <main>
