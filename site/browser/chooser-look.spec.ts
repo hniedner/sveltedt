@@ -200,6 +200,69 @@ for (const widths of [false, true])
     placementRows(widths);
   });
 
+// A page scrolled sideways can leave "Columns" half outside the window: the chooser was cut by as much (#1848)
+// @spec("COL-40")
+test.describe("COL-40, half of Columns past the window's edge, its visible half pressed", () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 320, height: 700 },
+  ])
+    for (const side of ["left", "right"] as const)
+      for (const dir of ["ltr", "rtl"] as const)
+        test(`${String(viewport.width)} px wide, ${side} edge, dir ${dir}: the chooser is whole, under the button`, async ({
+          page,
+        }) => {
+          await page.setViewportSize(viewport);
+          await page.goto("/columns.html");
+          const edge = side === "left" ? 0 : viewport.width;
+          const button = await columnsButton(page).evaluate(
+            (element, [value, at]) => {
+              document.documentElement.dir = value;
+              document.documentElement.style.overflowX = "clip";
+              const main = element.closest("main");
+              if (main === null) throw new Error("could not check: no main");
+              const middle = (): number => {
+                const { left, width } = element.getBoundingClientRect();
+                return left + width / 2;
+              };
+              main.style.position = "relative";
+              main.style.left = `${String(at - middle())}px`;
+              const { width, top, height } = element.getBoundingClientRect();
+              return { middle: middle(), width, top, height };
+            },
+            [dir, edge] as const,
+          );
+          expect(
+            Math.abs(button.middle - edge),
+            "could not check: the window's edge does not cut the button in half",
+          ).toBeLessThanOrEqual(TOLERANCE);
+          // The mouse itself: a locator's click would scroll the button into the window first
+          await page.mouse.click(
+            edge + (side === "left" ? 1 : -1) * (button.width / 4),
+            button.top + button.height / 2,
+          );
+          await expect(chooser(page).locator("input").first()).toBeFocused();
+          const box = await chooser(page).evaluate((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return { x, y, width, height };
+          });
+          expect(box.x).toBeGreaterThanOrEqual(-TOLERANCE);
+          expect(box.x + box.width).toBeLessThanOrEqual(
+            viewport.width + TOLERANCE,
+          );
+          expect(
+            Math.abs(box.y - (button.top + button.height)),
+          ).toBeLessThanOrEqual(TOLERANCE);
+          const shown = await edgesShown(chooser(page), box);
+          expect(shown, "the chooser is covered or clipped").toEqual([
+            true,
+            true,
+            true,
+            true,
+          ]);
+        });
+});
+
 // @spec("COL-40")
 test.describe("COL-40, 320 by 700, widths given, 1000 columns", () => {
   test.use({ viewport: { width: 320, height: 700 } });

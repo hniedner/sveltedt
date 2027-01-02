@@ -72,14 +72,9 @@ const expectEven = ({ box, view }: Measured) =>
     Math.abs(box.x - (view.width - box.x - box.width)),
     "left and right gaps differ",
   ).toBeLessThanOrEqual(TOLERANCE);
-// Across the window, with even gaps, where the dialog fits at neither edge of its button. It does fit at 320 px in
-// Chromium, whose fonts make it narrower
-const expectEvenWithoutRoom = (found: Measured) => {
-  const { box, button, view } = found;
-  const fits =
-    button.x + box.width <= view.width ||
-    button.x + button.width - box.width >= 0;
-  if (!fits) expectEven(found);
+const expectInside = ({ box, view }: Measured) => {
+  expect(box.x).toBeGreaterThanOrEqual(-TOLERANCE);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width + TOLERANCE);
 };
 const expectCentred = (found: Measured) => {
   const { box, view } = found;
@@ -190,6 +185,97 @@ test.describe("FILT-69", () => {
           expectWhole(found);
         });
 
+      // The corner of the window: too little room at the end and below
+      for (const dir of ["ltr", "rtl"] as const)
+        test(`the button 30 px from the window's end and 50 px from its bottom, dir ${dir}, press "Filter Kind": above the button, next to it, whole`, async ({
+          page,
+        }) => {
+          await page.goto("/filter-dialog.html");
+          await page
+            .getByRole("button", { name: "Filter Kind", exact: true })
+            .evaluate((button, value) => {
+              document.documentElement.dir = value;
+              document.documentElement.style.overflowX = "clip";
+              const main = button.closest("main");
+              if (main === null) throw new Error("could not check: no main");
+              const { left, right, bottom } = button.getBoundingClientRect();
+              const { clientWidth, clientHeight } = document.documentElement;
+              const room = value === "rtl" ? left : clientWidth - right;
+              main.style.position = "relative";
+              main.style.insetInlineStart = `${String(room - 30)}px`;
+              main.style.paddingTop = `${String(clientHeight - bottom - 50)}px`;
+            }, dir);
+          const found = await openAndMeasure(page, "Kind");
+          const { box, button, view } = found;
+          expect(
+            [
+              dir === "rtl" ? button.x : view.width - button.x - button.width,
+              view.height - button.y - button.height,
+            ].map(Math.round),
+            "could not check: the button is not in the corner",
+          ).toEqual([30, 50]);
+          expect(Math.abs(box.y + box.height - button.y)).toBeLessThanOrEqual(
+            TOLERANCE,
+          );
+          expectNextTo(found);
+          expectInside(found);
+          expectWhole(found);
+        });
+
+      // A page scrolled sideways can leave a button half outside the window: the dialog was cut by as much (#1848)
+      for (const side of ["left", "right"] as const)
+        for (const dir of ["ltr", "rtl"] as const)
+          test(`half of the button past the window's ${side} edge, dir ${dir}, its visible half pressed: whole, next to it`, async ({
+            page,
+          }) => {
+            await page.goto("/filter-dialog.html");
+            const button = page.getByRole("button", {
+              name: "Filter Kind",
+              exact: true,
+            });
+            await button.evaluate(
+              (element, [value, edge]) => {
+                document.documentElement.dir = value;
+                document.documentElement.style.overflowX = "clip";
+                const main = element.closest("main");
+                if (main === null) throw new Error("could not check: no main");
+                const { left, width } = element.getBoundingClientRect();
+                const at =
+                  edge === "left" ? 0 : document.documentElement.clientWidth;
+                main.style.position = "relative";
+                main.style.left = `${String(at - width / 2 - left)}px`;
+              },
+              [dir, side] as const,
+            );
+            // The mouse itself: a locator's click would scroll the button into the window first
+            const half = await button.evaluate((element) => {
+              const { left, width, top, height } =
+                element.getBoundingClientRect();
+              return { middle: left + width / 2, width, y: top + height / 2 };
+            });
+            const edge = side === "left" ? 0 : page.viewportSize()?.width;
+            expect(
+              Math.abs(half.middle - (edge ?? NaN)),
+              "could not check: the window's edge does not cut the button in half",
+            ).toBeLessThanOrEqual(TOLERANCE);
+            await page.mouse.click(
+              half.middle + (side === "left" ? 1 : -1) * (half.width / 4),
+              half.y,
+            );
+            await expect(
+              page.getByRole("dialog", { name: "Kind filter", exact: true }),
+            ).toBeVisible();
+            await settled(page);
+            const found = await measure(page, "Kind");
+            const { box, view } = found;
+            expect(box.x).toBeGreaterThanOrEqual(-TOLERANCE);
+            expect(box.x + box.width).toBeLessThanOrEqual(
+              view.width + TOLERANCE,
+            );
+            expectNextTo(found);
+            expectWhole(found);
+          });
+
       // Firefox 162 lays an anchored box of another direction than the page's out mirrored, off the window (2026-12-29)
       for (const [column, dir] of [
         ["Name", "rtl"],
@@ -197,7 +283,7 @@ test.describe("FILT-69", () => {
         ["Name", "ltr"],
         ["Kind", "ltr"],
       ] as const)
-        test(`dir ${dir} around the table in a page of the other direction, press "Filter ${column}": whole, under the button, and next to it where there is room`, async ({
+        test(`dir ${dir} around the table in a page of the other direction, press "Filter ${column}": whole, under the button and next to it`, async ({
           page,
         }) => {
           await page.goto("/filter-dialog.html");
@@ -211,9 +297,7 @@ test.describe("FILT-69", () => {
             found.view.width + TOLERANCE,
           );
           expectWhole(found);
-          // With too little room beside the button, the dialog stands across the window, still under its button
           expectNextTo(found);
-          expectEvenWithoutRoom(found);
           expect(
             Math.abs(found.box.y - (found.button.y + found.button.height)),
           ).toBeLessThanOrEqual(TOLERANCE);
@@ -240,7 +324,8 @@ test.describe("FILT-69", () => {
         expect(
           Math.abs(found.box.y + found.box.height - found.button.y),
         ).toBeLessThanOrEqual(TOLERANCE);
-        expectEvenWithoutRoom(found);
+        expectNextTo(found);
+        expectInside(found);
         expectWhole(found);
       });
 
@@ -286,6 +371,19 @@ test.describe("FILT-69", () => {
             "the dialog does not scroll",
           )
           .toBeGreaterThan(0);
+      });
+
+      // The centred place is the last fallback, and Chromium tries five at most
+      test('?many, dir rtl around the table in a page of the other direction, press "Filter Kind": centred, whole', async ({
+        page,
+      }) => {
+        await page.goto("/filter-dialog.html?many");
+        await page.locator(".sdt").evaluate((root) => {
+          (root.parentElement as HTMLElement).dir = "rtl";
+        });
+        const found = await openAndMeasure(page, "Kind");
+        expectCentred(found);
+        expectWhole(found);
       });
 
       // A re-layout while the centred dialog is open, on a page scrolled down and sideways: the dialog stays where it was
