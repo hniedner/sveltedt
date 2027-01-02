@@ -505,37 +505,12 @@ describe("SEL-10", () => {
     ["onselectrow not a function", { onselectrow: cast("x") }],
     ["onselectpage not a function", { onselectpage: cast("x") }],
     [
-      "name throwing for r1",
-      { selection: { isSelected, name: cast(forR1(fail, name)) } },
-    ],
-    [
-      "name throwing for r1, status 'stopped' (the rows given are read in every state, as their ids)",
-      {
-        status: "stopped",
-        selection: { isSelected, name: cast(forR1(fail, name)) },
-      },
-    ],
-    [
-      "isSelected throwing for r1",
-      { selection: { isSelected: cast(forR1(fail, isSelected)), name } },
-    ],
-    [
       "isSelectable not a function",
       { selection: { isSelected, name, isSelectable: cast(true) } },
     ],
     [
       "isSelectable not a function, no rows to call it on",
       { rows: [], selection: { isSelected, name, isSelectable: cast(true) } },
-    ],
-    [
-      "isSelectable throwing for r1",
-      {
-        selection: {
-          isSelected,
-          name,
-          isSelectable: cast(forR1(fail, () => true)),
-        },
-      },
     ],
   ])(
     "%s shows only the fixed alert, no table, and logs the code",
@@ -549,17 +524,18 @@ describe("SEL-10", () => {
     },
   );
 
-  it("holds no value from a thrown error in the alert or the line", () => {
+  // A function of the selection that throws is no fault of the table (unreadable-row.test.ts)
+  it("holds no value from a thrown error in the table or the line", () => {
     const { container } = mount([], {
       selection: { isSelected, name: cast(forR1(fail, name)) },
     });
     expect(container.textContent).not.toContain("token-9");
-    expect(errors().join(" ")).not.toContain("token-9");
+    expect(errors()).toEqual(["SvelteDT: selection.name threw at row 0."]);
   });
 
-  // The header box reads the selection again after `onselectpage` (SEL-05): an application whose callback turns the
-  // selection invalid at once gets the alert and the line, and no error escapes the press
-  it("isSelected throwing once onselectpage has run: the press throws nothing, then the alert and the line show", async () => {
+  // The header box reads the selection again after `onselectpage` (SEL-05): where its callback leaves `isSelected`
+  // throwing at once, no error escapes the press, and no row can be selected
+  it("isSelected throwing once onselectpage has run: the press throws nothing, then every box is off and the line shows", async () => {
     const uncaught: unknown[] = [];
     const record = (event: ErrorEvent): void => {
       uncaught.push(event.error);
@@ -579,10 +555,20 @@ describe("SEL-10", () => {
       window.removeEventListener("error", record);
     }
     expect(uncaught).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(
-      screen.getAllByRole("alert").map((alert) => alert.textContent),
-    ).toEqual(["This table cannot be shown."]);
-    expect(errors()).toEqual([LINE]);
+      bodyBoxes().map((box) => [
+        box.checked,
+        box.getAttribute("aria-disabled"),
+      ]),
+    ).toEqual([
+      [false, "true"],
+      [false, "true"],
+    ]);
+    expect(stateOf(headerBox())).toBe("not checked");
+    expect(errors()).toEqual([
+      "SvelteDT: selection.isSelected threw at row 0.",
+    ]);
   });
 
   // With several faults at once the faults of RND-05, SORT-15, FILT-32 and COL-25 come first (SEL-10), and the

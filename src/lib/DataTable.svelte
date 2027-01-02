@@ -39,13 +39,7 @@ The data table. Its props are {@link DataTableProps}.
   import { hiddenSortSummary, nextOrder, sortState } from "./sort.js";
   import { TableFocus } from "./table-focus.svelte.js";
   import type { DataTableColumn, DataTableProps } from "./types.js";
-  import {
-    cellClassInvalid,
-    rowClassInvalid,
-    rowFault,
-    tableFaultLine,
-    validateTable,
-  } from "./validate.js";
+  import { rowFault, tableFaultLine, validateTable } from "./validate.js";
   import { LiveCount, TableView } from "./view.svelte.js";
   import { pinPx } from "./widths.js";
 
@@ -98,27 +92,13 @@ The data table. Its props are {@link DataTableProps}.
   const sortSummary = $derived(
     hiddenSortSummary(order, props.columns, hidden, words),
   );
-  // The row-wise checks, each in a $derived of its own, so a change only another check reads (a press on a row's box,
-  // state that one class hook reads) calls neither `getRowId` for every row nor the other class hook again. A $derived
-  // is computed when first read, so each still runs only once the checks before it pass
+  // In a $derived of its own, so a change that only another check reads does not call `getRowId` for every row again. It
+  // is computed when first read, so it still runs only once the checks before it pass
   const rowsFault = $derived(rowFault(props.rows, props.getRowId));
-  const rowClassFault = $derived(
-    rowClassInvalid({ rows: props.rows, status, rowClass: props.rowClass }),
-  );
-  const cellClassFault = $derived(
-    cellClassInvalid({
-      rows: props.rows,
-      columns: props.columns,
-      status,
-      cellClass: props.cellClass,
-      hidden,
-    }),
-  );
   const fault = $derived(
     validateTable(props, {
       status,
       rows: () => rowsFault,
-      hooks: () => rowClassFault || cellClassFault,
     }),
   );
   // The rows on the page, which only a ready table shows: `rows` may be left out or stale in the other states
@@ -552,6 +532,7 @@ The data table. Its props are {@link DataTableProps}.
         rowClass={props.rowClass}
         cellClass={props.cellClass}
         orderColumn={props.orderColumn}
+        isUnreadable={props.isUnreadable}
         shown={shownRows.current}
         open={shownOpen.current}
         {drawnDetails}

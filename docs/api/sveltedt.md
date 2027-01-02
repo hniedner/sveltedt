@@ -647,6 +647,18 @@ The refusal of a search or filter text longer than `maxLength`, called with `max
 
 `string`
 
+##### unreadable
+
+> `readonly` **unreadable**: `string`
+
+The text of a cell whose column's `value` threw for the row.
+
+##### unreadableRow
+
+> `readonly` **unreadableRow**: `string`
+
+The text of the row under a row for which `isUnreadable` gives true.
+
 ##### wider
 
 > `readonly` **wider**: `string`
@@ -786,7 +798,7 @@ holds its id. The table does not catch what `detail` throws: wrap the table in a
 The accessible name of the row's details button, for example `'Details for ' + row.name`. Called for the rows
 given while `detail` is given, and again, more than once per row, when the row is a new object or reactive state
 it reads changes; it must only read, and give the same answer for the same row and state. For a text in which
-nothing can be seen the button is named by the row's id, and a throw shows the invalid-input alert.
+nothing can be seen or where it throws, the button is named by the row's id.
 
 ###### Parameters
 
@@ -852,6 +864,25 @@ for the table.
 
 The data row under the pointer shows the hover surface (`--sdt-hover`), where the device can hover; default
 true. Null or undefined is the default; any value but a boolean shows the invalid-input alert.
+
+##### isUnreadable?
+
+> `optional` **isUnreadable?**: (`context`) => `boolean`
+
+Whether a search, a filter or the sort could not read the row, as `createLocalSource` finds out (its `table` holds this
+prop): where true, a line right under the row says so, in the words of `messages.unreadableRow`.
+
+###### Parameters
+
+###### context
+
+###### row
+
+`Row`
+
+###### Returns
+
+`boolean`
 
 ##### maxLength?
 
@@ -1165,8 +1196,8 @@ comes from this name; the rest is NVDA reading the captioned table (inferred fro
 
 Classes for a body row's `tr`, beside the table's own: a string, or undefined or null for none. Called again, and
 more than once per row, when the row is a new object or reactive state it reads changes; it must only read, and
-give the same answer for the same row and state. A result of another type is read as text; a throw shows the
-invalid-input alert.
+give the same answer for the same row and state. A result of another type is read as text; where it throws,
+there is no class.
 
 ##### rows
 
@@ -1512,8 +1543,8 @@ value read by truthiness: `undefined` refuses, a Promise allows. A refused row's
 `aria-disabled`, shows what `isSelected` says and emits nothing when pressed; `name` can say why it is refused.
 The header box speaks for the selectable rows on the page only, so `onselectpage(false)` never asks to clear a
 refused row, and the application adds no refused row on `onselectpage(true)` or a range. It shapes the boxes,
-not what the application accepts: a server still checks the ids it is sent. A value given that is not a
-function, or a throw, shows the invalid-input alert.
+not what the application accepts: a server still checks the ids it is sent. Where it throws, the row cannot be
+selected. A value given that is not a function shows the invalid-input alert.
 
 ###### Parameters
 
@@ -1532,8 +1563,8 @@ function, or a throw, shows the invalid-input alert.
 > `readonly` **isSelected**: (`context`) => `boolean`
 
 Whether the row is selected, which its box shows; a value that is not a boolean is read as true or false. Called
-for the rows given, again when they or reactive state it reads change; it must only read. A throw while the table
-renders or checks its input shows the invalid-input alert.
+for the rows given, again when they or reactive state it reads change; it must only read. Where it throws,
+the box is disabled.
 
 ###### Parameters
 
@@ -1552,7 +1583,7 @@ renders or checks its input shows the invalid-input alert.
 > `readonly` **name**: (`context`) => `string`
 
 The accessible name of the row's box, for example `'Select row ' + row.name`. Called as `isSelected`; for a text in
-which nothing can be seen the box is named by the row's id, and a throw shows the invalid-input alert.
+which nothing can be seen or where it throws, the box is named by the row's id.
 
 ###### Parameters
 
@@ -2013,8 +2044,8 @@ type does not reach).
 - `value({ row })`: the cell's text for the row. It must only read its row.
 - `cell`: a snippet that renders the cell; its argument holds the `row` and this `column`.
 
-The table does not catch what `value` or `cell` throws: the error reaches the application. To show a fallback in
-the table's place, wrap the table in a `<svelte:boundary>` of your own with a `failed` snippet.
+Where `value` throws, the cell reads `messages.unreadable`. The table does not catch what `cell` throws: the error
+reaches the application. To show a fallback in the table's place, wrap the table in a `<svelte:boundary>` of your own with a `failed` snippet.
 
 #### Type Parameters
 

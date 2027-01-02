@@ -241,6 +241,11 @@
   text-align: start;
 }
 
+/* What the table says in place of a value is not the data's text */
+.sdt-unreadable {
+  font-style: italic;
+}
+
 /* Marks piled on a letter would lie over the rows above and below: they are cut at the cell's edge, up and down */
 /* @spec("DEP-15") */
 .sdt-piled {

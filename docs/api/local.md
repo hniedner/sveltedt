@@ -76,8 +76,8 @@ Writes a whole query: a field left out takes its default, not its current value 
 total: then the page starts at the first page, as at creation (the connection helper sends it as given, as only its
 server knows the total, and then asks for the last page). Until `rows` first gives a list with a row in it, the offset is held as given, and those
 first rows place it. A query equal in value to the one held does nothing, also while it is failed, unless it
-breaks its type. A query the rows cannot answer (a column id the map lacks, a value no sort orders, a function of
-yours that throws for a row) is held, the table is `'failed'`, and `onerror` is called once with an `Error` that
+breaks its type. A query the rows cannot answer (a column id the map lacks, a function of yours that throws for every
+row) is held, the table is `'failed'`, and `onerror` is called once with an `Error` that
 names the column. One that breaks its type calls `onerror` with an `Error` that names the field, and changes
 nothing. In the
 component's script it is answered at once, as creation is, also during a server render. A write never makes an
@@ -122,6 +122,24 @@ The props of `DataTable` the source holds: spread them onto the table first (`{.
 > `readonly` **busy**: `false`
 
 Never busy: each change is answered at once.
+
+###### isUnreadable
+
+> `readonly` **isUnreadable**: (`context`) => `boolean`
+
+Whether the present filters, search or sort could not read a row: the table says so right under it.
+
+###### Parameters
+
+###### context
+
+###### row
+
+`Row`
+
+###### Returns
+
+`boolean`
 
 ###### pageInfo
 
@@ -179,8 +197,10 @@ gets it, and the table is `'failed'`.
 
 > `readonly` `optional` **onerror?**: (`error`) => `void`
 
-Called once for each failure: a query the rows cannot answer (an unknown column id, a value a sort cannot order,
-a bad query or locale), new rows that fail, a `rows` function that throws. Not given: the failure goes to
+Called once for each failure: a query the rows cannot answer (an unknown column id, a bad query or locale), new rows
+that fail, a `rows` function that throws; and once for each list and column where a function of yours throws for a
+row, or a row holds a value no sort orders. Such a row costs no more than itself: it stays in the answer, first, and
+`table.isUnreadable` is true for it. Only where no row can be read is the query refused. Not given: the failure goes to
 `console.error`. `table.status` is `'failed'` before the call when the failure leaves no page. A failure at
 creation is reported before `createLocalSource` returns. Stated limit: it must not throw. Optional, unlike the
 connection helper's: a failure here comes from the page's own rows, column map or query, which the console shows

@@ -56,18 +56,13 @@ const contentMissing = (column: Column): boolean =>
   typeof column.value !== "function" && typeof column.cell !== "function";
 
 /**
- * The row-wise checks of the same input: `rowFault`, and for `hooks` `rowClassInvalid` or `cellClassInvalid`. The table
- * keeps each in a `$derived` of its own, so a change that only another check reads (a press on a row's box reads the
- * selection, `rowClass` the application's state) does not call `getRowId` or a class hook for every row again.
+ * What the checks read beside the props: the status with its default, and `rowFault` of the same input. The table keeps
+ * that one in a `$derived` of its own, so a change that only another check reads does not call `getRowId` for every row
+ * again.
  */
-export interface CachedChecks {
-  readonly rows: () => TableFault | null;
-  readonly hooks: () => boolean;
-}
-
-// What the checks read beside the props: the status with its default, and the row-wise checks
-interface TableChecks extends CachedChecks {
+interface TableChecks {
   readonly status: unknown;
+  readonly rows: () => TableFault | null;
 }
 
 // The code of the first fault, in the order of RND-05's table, SORT-15's, FILT-32's, COL-25's, SEL-10's, CHILD-09's,
@@ -77,7 +72,7 @@ interface TableChecks extends CachedChecks {
 // a copy of them all would call the selection's functions and `detailName` for every row at each change of `busy`
 export function validateTable<Row>(
   input: DataTableProps<Row>,
-  { status, rows: rowsFault, hooks }: TableChecks,
+  { status, rows: rowsFault }: TableChecks,
 ): TableFault | null {
   const { rows, columns, caption, regionLabel } = input;
   // The sort faults come after every fault of RND-05's table (SORT-15), the filter faults after those (FILT-32)
@@ -110,30 +105,24 @@ export function validateTable<Row>(
       ],
     ]) ??
     rowsFault() ??
-    propFault(input, hooks)
+    propFault(input)
   );
 }
 
 // The faults of the props after RND-05's table, each group after the one before
-const propFault = <Row>(
-  input: DataTableProps<Row>,
-  hooks: CachedChecks["hooks"],
-): TableFault | null =>
+const propFault = <Row>(input: DataTableProps<Row>): TableFault | null =>
   sortFault(input.columns, input.sort, input.onsort) ??
   filterFault(input) ??
   searchFault(input) ??
   stateFault(input) ??
-  layoutFault(input, hooks);
+  layoutFault(input);
 
 // The look's faults (THEME-31, FTR-06, THEME-61), then the sticky offset's (STK-11): an offset that is no finite
 // number of 0 or more would place the header where it hides rows; null or undefined is the default
-const layoutFault = <Row>(
-  input: DataTableProps<Row>,
-  hooks: CachedChecks["hooks"],
-): TableFault | null => {
+const layoutFault = <Row>(input: DataTableProps<Row>): TableFault | null => {
   const top = input.stickyTop;
   return (
-    styleFault(input, hooks) ??
+    styleFault(input) ??
     (top == null || (Number.isFinite(top) && top >= 0)
       ? null
       : "stickyTopInvalid")
@@ -170,19 +159,11 @@ function columnStateFault(columnState: unknown): TableFault | null {
 }
 
 // SEL-10: a selection given that is not an object with `isSelected` and `name` functions, with an `isSelectable` given
-// that is not a function, or given without both callbacks; then a fault of `noRowThrows`, which calls `isSelectable` as
-// well. Null and undefined are no selection, and no `isSelectable`
+// that is not a function, or given without both callbacks. Null and undefined are no selection, and no `isSelectable`
 function rowSelectionFault<Row>(input: DataTableProps<Row>): TableFault | null {
   const { selection } = input;
   if (!given(selection)) return null;
-  if (!selectionShaped(selection, input)) return "selectionInvalid";
-  return noRowThrows(input.rows, (row) => {
-    selection.isSelected({ row });
-    selection.isSelectable?.({ row });
-    return selection.name({ row });
-  })
-    ? null
-    : "selectionInvalid";
+  return selectionShaped(selection, input) ? null : "selectionInvalid";
 }
 
 // The shape SEL-10 asks of a given selection: an object with both functions and an `isSelectable` that is a function
@@ -196,19 +177,16 @@ const selectionShaped = <Row>(
   (!given(selection.isSelectable) || functions(selection.isSelectable));
 
 // CHILD-09: `expanded` given and not a list of row ids; `detail` given and not a function, or given without both
-// functions, or with a fault of `noRowThrows`. Null and undefined are no list and no detail; `detailName` is read only
+// functions. Null and undefined are no list and no detail; `detailName` is read only
 // with `detail`, and an id on no row of the page is no fault
 function detailFault<Row>(input: DataTableProps<Row>): TableFault | null {
   const { detail, detailName, expanded } = input;
-  const named = (): boolean =>
-    typeof detailName === "function" &&
-    noRowThrows(input.rows, (row) => detailName({ row }));
   return [
     () =>
       given(expanded) &&
       // Array.from reads a hole, which `every` skips, as undefined: no row id
       !(isList(expanded) && Array.from(expanded as unknown[]).every(isRowId)),
-    () => given(detail) && !(functions(detail, input.onexpand) && named()),
+    () => given(detail) && !functions(detail, input.onexpand, detailName),
   ].some((wrong) => wrong())
     ? "detailInvalid"
     : null;
@@ -217,27 +195,6 @@ function detailFault<Row>(input: DataTableProps<Row>): TableFault | null {
 const functions = (...values: unknown[]): boolean =>
   values.every((value) => typeof value === "function");
 
-// Whether `read`, which calls the selection's functions (SEL-10) or `detailName` (CHILD-09), throws for none of the
-// rows. The name they give is not checked: Body.svelte makes a text of it, or takes the row's id. Run before the
-// markup, as THEME-56's hooks, so a throw never reaches it. `rows` may be left out while not ready (STATE-08); rows
-// given then are read as RND-05 reads their ids
-function noRowThrows<Row>(
-  rows: DataTableProps<Row>["rows"],
-  read: (row: Row) => unknown,
-): boolean {
-  if (!isList(rows)) return true;
-  try {
-    // The catch's block emptied returns undefined, which both callers read as false; this range holds only that
-    // block (a directive must lead a statement, and none starts on the catch's line)
-    // Stryker disable BlockStatement: equivalent, see above
-    rows.forEach(read);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// Stryker restore BlockStatement
 // As STATUSES, held to the type of a column's align
 // Stryker disable BooleanLiteral: equivalent, only the keys are read
 const ALIGNS: readonly unknown[] = Object.keys({
@@ -250,60 +207,13 @@ const ALIGNS: readonly unknown[] = Object.keys({
 const given = <T>(value: T): value is NonNullable<T> =>
   value !== undefined && value !== null;
 
-// THEME-56: a class hook given that is not a function, or, for any row given to a ready table, a call that throws.
-// What it returns is often the data's, which must not take the table away: the markup reads any value as text. A hook that writes state throws too (Svelte's state_unsafe_mutation,
-// since the table runs this check in a $derived). Running before the markup, it keeps a hook that throws from reaching
-// it; a hook that answers differently on a second call is outside the contract ("must only read"). It stops at the first
-// call that throws; the check runs again when what that call read changes, and then reads the rest. A ready table's
-// rows are a list here: `validateTable` reports `rowsNotList` first
-function hookInvalid<Row, Hook>(
-  hook: Hook | null | undefined,
-  { rows, status }: Pick<DataTableProps<Row>, "rows" | "status">,
-  call: (hook: Hook, row: Row) => void,
-): boolean {
-  if (!given(hook)) return false;
-  if (typeof hook !== "function") return true;
-  try {
-    if (status === "ready") rows.forEach((row) => call(hook, row));
-    return false;
-  } catch {
-    return true;
-  }
-}
-
-/** Whether `rowClass` breaks THEME-56, called for each row given. */
-export const rowClassInvalid = <Row>(
-  input: Pick<DataTableProps<Row>, "rows" | "status" | "rowClass">,
-): boolean =>
-  hookInvalid(input.rowClass, input, (rowClass, row) => {
-    rowClass({ row });
-  });
-
-/**
- * Whether `cellClass` breaks THEME-56, called for each row given and each of its columns that is not hidden (THEME-28):
- * `hidden` is the table's own list of the hidden ids, as the markup reads it.
- */
-export const cellClassInvalid = <Row>(
-  input: Pick<
-    DataTableProps<Row>,
-    "rows" | "columns" | "status" | "cellClass"
-  > & { readonly hidden: readonly string[] },
-): boolean =>
-  hookInvalid(input.cellClass, input, (cellClass, row) => {
-    for (const column of input.columns)
-      if (!input.hidden.includes(column.id)) cellClass({ row, column });
-  });
-
 // THEME-31's faults, with THEME-56's as classInvalid, then FTR-06's: a footer given and neither text nor a snippet (no
 // place, as alignInvalid), then THEME-61's: `striped` or `hover` given and not a boolean, then THEME-38's: a density
 // given and not 'normal' or 'compact', then `cellBorders`, `orderColumn` or `stickyHeader` given and not a boolean, or
 // 'region' for the last (one variantInvalid row). Null and undefined are the default.
 // They stay after SORT-15's, FILT-32's and the search's; COL-25's, SEL-10's and CHILD-09's go before this call
 // (THEME-55).
-function styleFault<Row>(
-  input: DataTableProps<Row>,
-  hooks: CachedChecks["hooks"],
-): TableFault | null {
+function styleFault<Row>(input: DataTableProps<Row>): TableFault | null {
   const {
     columns,
     striped,
@@ -312,6 +222,8 @@ function styleFault<Row>(
     orderColumn,
     stickyHeader,
     density,
+    rowClass,
+    cellClass,
   } = input;
   const notText = (value: unknown): boolean =>
     given(value) && typeof value !== "string";
@@ -323,7 +235,10 @@ function styleFault<Row>(
       () =>
         columns.some(
           (column) => notText(column.class) || notText(column.headerClass),
-        ) || hooks(),
+        ) ||
+        [rowClass, cellClass].some(
+          (hook) => given(hook) && typeof hook !== "function",
+        ),
     ],
     [
       "alignInvalid",

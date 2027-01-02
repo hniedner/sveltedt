@@ -1,6 +1,7 @@
 <script lang="ts">
   // CON-56: the guide's GuardedTable over 1000 orders the browser gives at once, so the table adds
-  // them in parts (ROWS-02). ?throwAt=<n> makes the Order value throw for order n; ?fixAt=<n> does
+  // them in parts (ROWS-02). ?throwAt=<n> makes the Order cell's snippet throw for order n, which the
+  // table does not catch (a column's `value` that throws costs that cell alone); ?fixAt=<n> does
   // the same until "Fix the orders" replaces the rows with ones that draw. Each throw adds one to the body's
   // data-throws, outside Svelte's state, so a test sees a draw that threw again
   import { onMount } from "svelte";
@@ -22,21 +23,20 @@
     throwAt = params.get("throwAt") ?? fixAt;
     rows = all();
   });
+  const nameOf = (row: Order): string => {
+    if (row.id === `o${throwAt}`) {
+      const { dataset } = document.body;
+      dataset.throws = String(Number(dataset.throws ?? 0) + 1);
+      throw new Error("unreadable order");
+    }
+    return row.name;
+  };
   const columns: DataTableColumn<Order>[] = [
-    {
-      id: "name",
-      label: "Order",
-      value: ({ row }) => {
-        if (row.id === `o${throwAt}`) {
-          const { dataset } = document.body;
-          dataset.throws = String(Number(dataset.throws ?? 0) + 1);
-          throw new Error("unreadable order");
-        }
-        return row.name;
-      },
-    },
+    { id: "name", label: "Order", cell: order },
   ];
 </script>
+
+{#snippet order({ row }: { readonly row: Order })}{nameOf(row)}{/snippet}
 
 {#if fixAt !== null}
   <button

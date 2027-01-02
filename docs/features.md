@@ -213,8 +213,7 @@ range })` once, with the opposite of what `isSelected` says, `rowId` as `getRowI
   says, and a press on it calls nothing; `name` can say why. The header box then counts only the selectable rows, and
   is `aria-disabled` and dimmed when there are none; the application adds no refused row to its set. The empty and
   stopped cells span the box column. A `selection` that is not an object with both functions, an `isSelectable` that
-  is not a function, a missing callback, or a `name` that is empty, not a text or throws (or an `isSelected` or
-  `isSelectable` that throws) for a row given gets the alert, which keeps "Reset table". Proved by component tests,
+  is not a function, or a missing callback gets the alert, which keeps "Reset table"; a function that throws for a row costs only that row's box (disabled) or its name (the row's id). Proved by component tests,
   and in Chromium, Firefox and WebKit on the test site's selection page: a box shows only what `isSelected` says, also
   after a press the application refuses, Shift+Space, the box column staying first when columns move, and the box
   column 40 px wide, counted in the table's width, while columns are resizable; while they are not, the box and
@@ -229,7 +228,7 @@ range })` once, with the opposite of what `isSelected` says, `rowId` as `getRowI
   row's button in `aria-controls`; a detail row keeps its elements when the rows come again in another order, takes no
   `rowClass` or `cellClass`, and is not counted by the live count. The empty and stopped cells span the details
   column. A `detail` that is not a snippet, a `detail` without a `detailName` or an `onexpand`, an `expanded` that is
-  not a list of row ids, or a `detailName` that is no function or throws gets the alert, which keeps "Reset table".
+  not a list of row ids, or a `detailName` that is no function gets the alert, which keeps "Reset table".
   Proved by component tests, and in Chromium, Firefox and WebKit on the test site's selection page: focus staying on a
   pressed button, the details column 40 px wide, counted in the table's width, while columns are resizable, the
   details column staying directly after the box column when columns move, the Tab order through a row and its open
@@ -335,7 +334,9 @@ range })` once, with the opposite of what `isSelected` says, `rowId` as `getRowI
   proved in Chromium, Firefox and WebKit); a value of the wrong kind gets the alert ([styling guide](styling.md));
 - row and cell classes from the data: `rowClass({ row })` adds classes to a body row's `tr` and `cellClass({ row,
 column })` to a body cell's `td`, after the column's `class`, called again when a row is a new object or reactive
-  state they read changes; a hook that is not a function or throws gets the alert ([styling guide](styling.md));
+  state they read changes; a hook that is not a function gets the alert ([styling guide](styling.md));
+- a record that cannot be read costs only itself: a cell whose `value` throws reads "Not readable", and a row that a search,
+  filter or sort over rows in the browser could not read stays in the result, first, with a line under it that says so;
 - a finished look with the stylesheet alone, after DataTables' default one (proved in Chromium, Firefox and WebKit
   on the host pages with no token defined): the table fills its region, with padded cells, light dividers between
   rows and a stronger rule below the header and below the last row; the header's parts stand apart, with DataTables'

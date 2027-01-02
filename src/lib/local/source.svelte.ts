@@ -19,8 +19,9 @@ import {
   warnOfNull,
 } from "../intents.js";
 import type { HeldQuery, QueryIntent } from "../intents.ts";
-import { createLocalQuery } from "./query.js";
-import type { LocalColumns, LocalPage, LocalTableColumn } from "./query.ts";
+import { answerer } from "./answers.js";
+import type { Answered } from "./answers.ts";
+import type { LocalColumns, LocalTableColumn } from "./query.ts";
 
 /** The options of `createLocalSource`. */
 export interface LocalSourceOptions<Row> {
@@ -53,8 +54,10 @@ export interface LocalSourceOptions<Row> {
   /** The initial query, read once, at creation, and then held. */
   readonly query: DataTableQuery;
   /**
-   * Called once for each failure: a query the rows cannot answer (an unknown column id, a value a sort cannot order,
-   * a bad query or locale), new rows that fail, a `rows` function that throws. Not given: the failure goes to
+   * Called once for each failure: a query the rows cannot answer (an unknown column id, a bad query or locale), new rows
+   * that fail, a `rows` function that throws; and once for each list and column where a function of yours throws for a
+   * row, or a row holds a value no sort orders. Such a row costs no more than itself: it stays in the answer, first, and
+   * `table.isUnreadable` is true for it. Only where no row can be read is the query refused. Not given: the failure goes to
    * `console.error`. `table.status` is `'failed'` before the call when the failure leaves no page. A failure at
    * creation is reported before `createLocalSource` returns. Stated limit: it must not throw. Optional, unlike the
    * connection helper's: a failure here comes from the page's own rows, column map or query, which the console shows
@@ -78,6 +81,8 @@ export interface LocalSource<Row> {
     readonly searchDelay: 0;
     /** `pager`'s four numbers, so the table's live count says the pager's line; `undefined` while `pager` is. */
     readonly pageInfo: DataTablePageInfo | undefined;
+    /** Whether the present filters, search or sort could not read a row: the table says so right under it. */
+    readonly isUnreadable: (context: { readonly row: Row }) => boolean;
   };
   /**
    * The props of `Pagination` once a query is answered; `undefined` while the source has failed, at any time (the
@@ -101,8 +106,8 @@ export interface LocalSource<Row> {
    * total: then the page starts at the first page, as at creation (the connection helper sends it as given, as only its
    * server knows the total, and then asks for the last page). Until `rows` first gives a list with a row in it, the offset is held as given, and those
    * first rows place it. A query equal in value to the one held does nothing, also while it is failed, unless it
-   * breaks its type. A query the rows cannot answer (a column id the map lacks, a value no sort orders, a function of
-   * yours that throws for a row) is held, the table is `'failed'`, and `onerror` is called once with an `Error` that
+   * breaks its type. A query the rows cannot answer (a column id the map lacks, a function of yours that throws for every
+   * row) is held, the table is `'failed'`, and `onerror` is called once with an `Error` that
    * names the column. One that breaks its type calls `onerror` with an `Error` that names the field, and changes
    * nothing. In the
    * component's script it is answered at once, as creation is, also during a server render. A write never makes an
@@ -191,25 +196,31 @@ function readRows<Row>(options: LocalSourceOptions<Row>): Read<Row> {
   }
 }
 
-// The query function over a read, or one that throws why there is none
-function open<Row>(
-  got: Read<Row>,
-  taken: Taken,
-  locale: string,
-): (q: DataTableQuery) => LocalPage<Row> {
+// The query function over a read, or one that throws why there is none, and what it could not read and nobody was told
+type Ask<Row> = (q: DataTableQuery) => Answered<Row>;
+interface Opened<Row> {
+  readonly ask: Ask<Row>;
+  readonly unread: Error[];
+}
+function open<Row>(got: Read<Row>, taken: Taken, locale: string): Opened<Row> {
+  const unread: Error[] = [];
   try {
     if ("failure" in got) throw got.failure;
     if ("failure" in taken) throw taken.failure;
-    return createLocalQuery({
+    const options = {
       rows: got.list,
       columns: taken.columns as LocalColumns<Row>,
       locale,
       tableColumns: taken.copy as LocalSourceOptions<Row>["tableColumns"],
       maxTime: taken.maxTime,
-    });
+    };
+    return { ask: answerer(options, (each) => unread.push(each)), unread };
   } catch (failure) {
-    return () => {
-      throw failure;
+    return {
+      ask: () => {
+        throw failure;
+      },
+      unread,
     };
   }
 }
@@ -217,28 +228,28 @@ function open<Row>(
 // A query held and its page; none while the source has failed
 interface Answer<Row> {
   readonly held: HeldQuery;
-  readonly page: LocalPage<Row> | undefined;
+  readonly page: Answered<Row> | undefined;
 }
 // The held query's answer over a new read, with what the source keeps of it, and why there is no page
 interface Preview<Row> extends Answer<Row> {
   readonly rows: readonly Row[] | undefined;
-  readonly run: (q: DataTableQuery) => LocalPage<Row>;
+  readonly run: Opened<Row>;
   readonly failures: readonly unknown[];
 }
 
 // The query's page over the rows `run` answers from, at the offset `place` gives
 function answered<Row>(
-  run: (q: DataTableQuery) => LocalPage<Row>,
+  { ask }: Opened<Row>,
   held: HeldQuery,
   place: Place,
-): { readonly held: HeldQuery; readonly page: LocalPage<Row> } {
-  const page = run(held);
+): { readonly held: HeldQuery; readonly page: Answered<Row> } {
+  const page = ask(held);
   const offset = place(held.offset, page.total, held.limit);
   // Made false never moves the offset (LOCAL-39's tests kill it); made true copies a query whose offset stays, so
   // `query` would be a new object and an effect reading it would run again (LOCAL-52's new-list row kills it)
   if (offset === held.offset) return { held, page };
   const moved = { ...held, offset };
-  return { held: moved, page: run(moved) };
+  return { held: moved, page: ask(moved) };
 }
 
 // What a source holds and does, one per createLocalSource. Built only while a component initialises (its effect needs
@@ -269,7 +280,7 @@ class LocalPages<Row> {
   // The read last answered, the list it gave (undefined when reading it threw) and the query function over it
   #seen: Read<Row>;
   #rows: readonly Row[] | undefined;
-  #run: (q: DataTableQuery) => LocalPage<Row>;
+  #run: Opened<Row>;
   // Whether a list with a row in it was answered yet. Until then the total says nothing about where a page starts, so
   // an initial or written offset is held as given, and the first rows answered place it (#1757)
   #loaded = false;
@@ -311,7 +322,7 @@ class LocalPages<Row> {
     return $effect.tracking() ? this.#held : this.#now().held;
   }
 
-  get page(): LocalPage<Row> | undefined {
+  get page(): Answered<Row> | undefined {
     return $effect.tracking() ? this.#page : this.#now().page;
   }
 
@@ -321,6 +332,14 @@ class LocalPages<Row> {
     untrack(() =>
       options.onerror ? options.onerror(error) : console.error(error),
     );
+  }
+
+  // Each row that the answer could not read and keeps, once. The console gets the message alone: the cause may hold a value
+  #reportUnread(): void {
+    const { onerror } = this.#options;
+    for (const failure of this.#run.unread.splice(0))
+      if (onerror) this.#report(failure);
+      else console.error(failure.message);
   }
 
   #hasRows(rows = this.#rows): boolean {
@@ -377,6 +396,7 @@ class LocalPages<Row> {
       });
       this.#report(failure);
     }
+    this.#reportUnread();
   }
 
   apply(intent: QueryIntent): void {
@@ -457,6 +477,7 @@ class LocalPages<Row> {
     else {
       this.#take(next);
       next.failures.forEach((failure) => this.#report(failure));
+      this.#reportUnread();
     }
   }
 
@@ -514,6 +535,7 @@ export function createLocalSource<Row = unknown>(
       get pageInfo() {
         return pages.position();
       },
+      isUnreadable: ({ row }) => pages.page?.unread.has(row) ?? false,
       get sort() {
         return pages.held.sort;
       },

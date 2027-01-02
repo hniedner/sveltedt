@@ -56,6 +56,7 @@
     // A query given as null reaches the source as null
     query: "query" in given.options ? given.options.query! : { limit: 10 },
     onerror,
+    maxTime: given.options.maxTime,
     // Given only by the LOCAL-61 rows; absent otherwise
     tableColumns: given.options.tableColumns,
   });

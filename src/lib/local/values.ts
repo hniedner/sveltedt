@@ -1,6 +1,15 @@
 // A row's value in a column, read through the map's functions
 import { named } from "../client-text.ts";
 import type { LocalColumn } from "./query.ts";
+import type { Look } from "./watch.ts";
+
+// The rows, what is called as each is read or tested, and, where a row that cannot be read costs itself alone, what
+// hears of the first such row of a column
+export interface Source<Row> {
+  readonly rows: readonly Row[];
+  readonly look: Look;
+  readonly unread?: ((failure: Error) => void) | undefined;
+}
 
 // `includes` finds NaN too (SameValueZero)
 const EMPTIES: readonly unknown[] = ["", null, undefined, NaN];
@@ -49,6 +58,32 @@ export function accessor<Row>(
   return field === undefined
     ? callFor(id, "value", ({ row }) => property(row as object, id))
     : callFor(id, field, entry[field] as Callback<Row>);
+}
+
+// What `read` gives for each row of a column. Where the source is lenient, a row it throws for costs itself alone: it
+// gets undefined, and the first such failure is kept for the source to report. Thrown where no row can be read: then the
+// function is at fault, not a record (#1864)
+export function readEach<Row, T>(
+  { rows, look, unread }: Source<Row>,
+  id: string,
+  read: (row: Row, index: number) => T,
+): (T | undefined)[] {
+  const failures: unknown[] = [];
+  const values = rows.map((row, index) => {
+    look(() => id);
+    try {
+      return read(row, index);
+    } catch (failure) {
+      if (!unread) throw failure;
+      failures.push(failure);
+      return undefined;
+    }
+  });
+  if (failures.length > 0) {
+    if (failures.length === rows.length) throw failures[0];
+    unread?.(failures[0] as Error);
+  }
+  return values;
 }
 
 // The value of each table column that has one, by id (LOCAL-58)

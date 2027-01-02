@@ -2,8 +2,8 @@
   import { DataTable } from "@coding_doc/sveltedt";
   import type { DataTableProps } from "@coding_doc/sveltedt";
 
-  // The table, with the application's fallback in its place when a column's `value`, a `cell` or a `detail` throws
-  // while a row is drawn: the table catches nothing they throw.
+  // The table, with the application's fallback in its place when a `cell` or a `detail` throws while a row is
+  // drawn: the table catches nothing they throw.
   const props: DataTableProps<Row> = $props();
 </script>
 

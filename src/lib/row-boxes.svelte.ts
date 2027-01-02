@@ -1,3 +1,4 @@
+import { attempt } from "./attempt.js";
 import type { PressShift } from "./press-shift.ts";
 import type { DataTableProps } from "./types.ts";
 
@@ -11,22 +12,19 @@ type BoxProps<Row> = Pick<
 export class RowBoxes<Row> {
   readonly #props: () => BoxProps<Row>;
   // The rows on the page: none with a fault or while no rows show
-  readonly #rows: () => readonly Row[];
+  readonly rows: () => readonly Row[];
   // The Shift the table's keys hold
   readonly #shift: PressShift;
   // The header box speaks for the selectable rows only (SEL-02). Read only through the header box and pressPage.
   // Without `selection` it is reached only when `onselectpage` took the selection away, and then only sets the state
   // of a box the next update removes
-  readonly #selectable = $derived.by(() => this.#rows().filter(this.canSelect));
+  readonly #selectable = $derived.by(() => this.rows().filter(this.canSelect));
   get selectable(): readonly Row[] {
     return this.#selectable;
   }
   // Stryker disable ArrayDeclaration: equivalent, see above
   readonly #selected = $derived.by(() => {
-    const selection = this.#props().selection;
-    return selection
-      ? this.selectable.filter((row) => selection.isSelected({ row }))
-      : [];
+    return this.selectable.filter(this.isSelected);
   });
   // Stryker restore ArrayDeclaration
   get all(): boolean {
@@ -45,7 +43,7 @@ export class RowBoxes<Row> {
     shift: PressShift,
   ) {
     this.#props = props;
-    this.#rows = rows;
+    this.rows = rows;
     this.#shift = shift;
   }
 
@@ -54,8 +52,26 @@ export class RowBoxes<Row> {
   // empty under a fault), where a given `isSelectable` is a function
   readonly canSelect = (row: Row): boolean => {
     const selection = this.#props().selection;
-    return selection?.isSelectable ? selection.isSelectable({ row }) : true;
+    if (this.isSelected(row) === null) return false;
+    return selection?.isSelectable
+      ? !!this.#ask(
+          () => selection.isSelectable?.({ row }),
+          row,
+          "isSelectable",
+        )
+      : true;
   };
+  // Null where the application cannot say: then the row cannot be selected either
+  readonly isSelected = (row: Row): boolean | null =>
+    this.#ask(
+      () => this.#props().selection?.isSelected({ row }) ?? false,
+      row,
+      "isSelected",
+    );
+
+  #ask<T>(run: () => T, row: Row, name: string): T | null {
+    return attempt(run, null, this.rows, row, `selection.${name}`);
+  }
 
   // A press on a row's box asks for the opposite of what the box shows, the `isSelected` of its render, so a box the
   // browser toggled itself does not decide it (SEL-03), with `range` while Shift was held (SEL-04). Then the box is set

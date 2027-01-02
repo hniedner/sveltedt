@@ -31,8 +31,17 @@ export function detailRows() {
   };
 }
 
+// The data row that a row of the table's body belongs to: itself, or the one before its open details and the line that
+// says it could not be read
+export function dataRow(row: Element | null | undefined): Element | null {
+  let found = row ?? null;
+  while (found && !found.matches(".sdt-row"))
+    found = found.previousElementSibling;
+  return found;
+}
+
 // A detail row that closes while focus is inside it (its key is not in `kept`) and whose row stays hands focus to that
-// row's button, which is in the row directly before the detail row (CHILD-13)
+// row's button (CHILD-13)
 export function focusClosing(
   drawn: ReturnType<typeof detailRows>,
   kept: ReadonlySet<string>,
@@ -41,7 +50,7 @@ export function focusClosing(
   const closing = drawn.closing(kept);
   if (closing === null || !stays(closing[0])) return;
   (
-    (closing[1].previousElementSibling as Element).querySelector(
+    (dataRow(closing[1]) as Element).querySelector(
       ":scope > td.sdt-control > button",
     ) as HTMLElement
   ).focus();

@@ -284,19 +284,6 @@ describe("FILT-30", () => {
     });
   });
 
-  // The class-hook statements: a cellClass that throws (THEME-56) keeps it, the columns having passed RND-05's checks
-  it("shows the button beside the alert of a cellClass that throws", () => {
-    mount({
-      columns: [sortableCode],
-      onreset: vi.fn(),
-      cellClass: () => {
-        throw new Error("boom");
-      },
-    });
-    expect(screen.getByRole("alert")).toBeTruthy();
-    expect(resetButtons()).toHaveLength(1);
-  });
-
   // Every code not in HIDES_RESET, one input each, Code sortable and onreset given: the alert shows, its code is the one
   // logged, and "Reset table" stays. The type check refuses the list while a code is missing
   const sortOnly = (directions: ("asc" | "desc")[]) =>

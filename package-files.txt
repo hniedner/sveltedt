@@ -8,6 +8,8 @@ package/dist/PageSize.svelte
 package/dist/PageSize.svelte.d.ts
 package/dist/Pagination.svelte
 package/dist/Pagination.svelte.d.ts
+package/dist/attempt.d.ts
+package/dist/attempt.js
 package/dist/cells.d.ts
 package/dist/cells.js
 package/dist/checks.d.ts
@@ -50,6 +52,8 @@ package/dist/index.d.ts
 package/dist/index.js
 package/dist/intents.d.ts
 package/dist/intents.js
+package/dist/local/answers.d.ts
+package/dist/local/answers.js
 package/dist/local/index.d.ts
 package/dist/local/index.js
 package/dist/local/options.d.ts

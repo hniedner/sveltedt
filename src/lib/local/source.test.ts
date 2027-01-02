@@ -431,19 +431,19 @@ describe("LOCAL-36", () => {
   ][] = [
     [
       "a search a filterValue throws for",
-      { filterValue: failsOnR3 },
+      { filterValue: failsAlways },
       () => search("r1"),
       { limit: 10, search: "r1" },
     ],
     [
       "a text filter a value throws for",
-      { value: failsOnR3 },
+      { value: failsAlways },
       () => filterId("r1"),
       { limit: 10, filters: { id: { kind: "text", text: "r1" } } },
     ],
     [
       "a sort a sortValue throws for",
-      { sortValue: failsOnR3 },
+      { sortValue: failsAlways },
       () => sortBy("Id"),
       { limit: 10, sort: [{ id: "id", direction: "asc" }] },
     ],
@@ -520,14 +520,18 @@ describe("LOCAL-36", () => {
   );
 });
 
-// A column function that throws for one row of R
-function failsOnR3({ row }: { row: Row }): string {
-  if (row.id === "r3") throw new Error("boom");
+// A column function that throws for every row, which alone refuses a query (one bad row: unreadable-row.test.ts)
+function failsAlways(): string {
+  throw new Error("boom");
+}
+// One that reads only the rows marked so, as the next list of a test has them
+function failsUnmarked({ row }: { row: Row }): string {
+  if (!(row as { readable?: boolean }).readable) throw new Error("boom");
   return String(row.id);
 }
 
 describe("a search the rows cannot answer", () => {
-  const columns: Options["columns"] = { id: { filterValue: failsOnR3 } };
+  const columns: Options["columns"] = { id: { filterValue: failsUnmarked } };
   const alerts = (): string[] =>
     screen.queryAllByRole("alert").map((alert) => alert.textContent.trim());
   const field = (): string =>
@@ -583,7 +587,11 @@ describe("a search the rows cannot answer", () => {
     });
     expect(probe.source().table.status).toBe("failed");
     expect(onerror).toHaveBeenCalledTimes(3);
-    probe.setRows(R().filter((row) => row.id !== "r3"));
+    probe.setRows(
+      R()
+        .filter((row) => row.id !== "r3")
+        .map((row) => ({ ...row, readable: true })),
+    );
     await tick();
     expect(alerts()).toEqual([]);
     expect(ids()).toEqual(range(19, 10));
@@ -653,8 +661,8 @@ describe("LOCAL-57", () => {
 
 // @spec("LOCAL-37")
 describe("LOCAL-37", () => {
-  const bad = (): Row[] =>
-    R().map((row, i) => (i === 3 ? { id: () => 0 } : row));
+  // No sort orders a function
+  const unsortable = (): Row[] => R().map(() => ({ id: () => 0 }));
   const rows: [string, Options, (e: unknown) => void][] = [
     [
       "a locale that is no tag",
@@ -697,9 +705,9 @@ describe("LOCAL-37", () => {
       (e) => expect(String(e)).toContain("state_unsafe_mutation"),
     ],
     [
-      "a new list with one unsortable id",
+      "a new list of unsortable ids",
       {
-        rows: bad,
+        rows: unsortable,
         query: { sort: [{ id: "id", direction: "asc" }], limit: 10 },
       },
       (e) => expect(e).toBeInstanceOf(Error),
@@ -973,8 +981,7 @@ describe("a starting offset on a list that is still empty", () => {
 
 // @spec("LOCAL-40")
 describe("LOCAL-40", () => {
-  const unsortable = (): Row[] =>
-    R().map((row, i) => (i === 3 ? { id: () => 0 } : row));
+  const unsortable = (): Row[] => R().map(() => ({ id: () => 0 }));
   const byId: DataTableQuery = {
     sort: [{ id: "id", direction: "asc" }],
     limit: 10,
@@ -1398,7 +1405,7 @@ describe("a change in the same step as a new list is answered from that list", (
       limit: 10,
       sort: byN,
     });
-    probe.setRows(N([bad, ...range(1, 24)]));
+    probe.setRows(N(range(0, 24).map(() => bad)));
     probe.source().query = { limit: 10, offset: 20 };
     await tick();
     expect(probe.source().query).toMatchObject({ offset: 20, sort: [] });
@@ -1418,7 +1425,7 @@ describe("a change in the same step as a new list is answered from that list", (
 
   it("a sort that only the new list cannot answer is held, and no row is shown", async () => {
     const { probe, onerror } = start([2, 1]);
-    probe.setRows(N([3, bad, 1]));
+    probe.setRows(N([bad, bad, bad]));
     probe.source().table.onsort(byN);
     await tick();
     expect(ids()).toEqual([]);
@@ -1431,7 +1438,7 @@ describe("a change in the same step as a new list is answered from that list", (
 
   it("so is a sort in a written query", async () => {
     const { probe, onerror } = start([2, 1]);
-    probe.setRows(N([3, bad, 1]));
+    probe.setRows(N([bad, bad, bad]));
     probe.source().query = { limit: 10, sort: byN };
     await tick();
     expect(ids()).toEqual([]);

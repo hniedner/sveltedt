@@ -1,3 +1,4 @@
+import { dataRow } from "./detail-rows.js";
 import { untrack } from "svelte";
 
 // A value the markup reads one step behind the props, so focus can leave an element before the change removes it
@@ -136,11 +137,11 @@ function refocus(
   take: (row?: HTMLElement) => void,
 ): () => void {
   const rows = dataRows(table);
-  // Focus was in the row, or in its details, which follow it. The last match: without details the next sibling is the next data
-  // row, so the row before the focused one matches too
-  const at = rows.findLastIndex(
-    (row) => row.contains(active) || row.nextElementSibling?.contains(active),
+  // Focus was in the row, or in its details, which follow it
+  const held = [...table.querySelectorAll(":scope > tbody > tr")].find((row) =>
+    row.contains(active),
   );
+  const at = rows.findIndex((row) => row === dataRow(held));
   // A grip has focus only from the mouse that drags it, whose user has no use for the table's
   if (at < 0) return () => active.matches(".sdt-grip") || take();
   const row = rows[at];
