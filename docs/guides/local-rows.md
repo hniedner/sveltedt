@@ -56,7 +56,8 @@ the spread overrides a prop before it.
 `createLocalSource`, from `@coding_doc/sveltedt/local`, takes:
 
 - `rows`, a function that returns the list: it is called again whenever what it reads changes, so rows from a `load`
-  function or a prop (`rows: () => data.rows`) update the table. A list changed in place is not seen: give a new list.
+  function or a prop (`rows: () => data.rows`) update the table. A list changed in place is not seen: give a new list, with a new object for each row you changed
+  (`rows.map((row) => (row.id === id ? { ...row, name } : row))`), as the table keeps the cells of a row object it has shown.
   The function must only read; setting state in it is reported as a failure to read the rows.
 - `columns`, the column map: an entry for each column id that a sort, a filter or the search reads, each field
   optional. `value` gives the value to sort and search by (default: the row's property of that id; unlike the table
@@ -107,8 +108,8 @@ does not find it, and it is sorted as an empty list is. Do lists of your own go 
 `value: ({ row }) => JSON.stringify(row.data)` searches and sorts the column as JSON. Not for lists that strangers store:
 in Node 20 to 24 `JSON.stringify` throws for one some thousand deep, which stops the search for all rows. For those see
 [what a request may cost](own-server.md#what-a-request-may-cost). In a column of `type: "number"` or `"date"` a value
-that is none counts as empty, but a `bigint` in a column of dates is refused, as a function is; a number in one is a time
-in milliseconds, as `Date` reads one. A number shown formatted needs a `filterValue` that gives the shown text:
+that is none counts as empty, but a `bigint` in a column of dates is refused, as a function is, and so is a `Date` in a
+column of numbers or strings; a number in a column of dates is a time in milliseconds, as `Date` reads one. A number shown formatted needs a `filterValue` that gives the shown text:
 
 ```ts
 // A `value` or `filterValue` that throws for one row stops the search for all, so look at the value first
@@ -398,6 +399,7 @@ export class Pieces<Row> {
   restart(): void {
     this.#came = [];
     this.shown = [];
+    this.total = 0;
     void this.read();
   }
 

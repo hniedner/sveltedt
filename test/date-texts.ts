@@ -50,6 +50,8 @@ export const EMPTY: readonly string[] = [
   "202401",
   "202401051",
   "20240105T1000Z",
+  "20240105T10:00Z", // the date in the basic form, the time in the extended one
+  "+0120240105",
   "2024-02-30", // V8, Firefox
   "2023-02-29", // V8, Firefox
   "2024-00-10", // Firefox

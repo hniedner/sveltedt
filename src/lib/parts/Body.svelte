@@ -1,6 +1,7 @@
 <script lang="ts" generics="Row">
   import { untrack } from "svelte";
   import { isSeen, rowKey } from "../checks.js";
+  import { keptWords } from "../filters.js";
   import { cellText, isPiled } from "../client-text.js";
   import type { detailRows } from "../detail-rows.js";
   import type { PointedRow } from "../pointed-row.svelte.js";
@@ -31,7 +32,8 @@
     words: DataTableMessages;
     // The table's unique id, which its detail rows' ids start with
     uid: string;
-    emptyText: string;
+    // Whether a newer answer is on its way, and the words of a table without rows
+    emptyText: readonly [boolean, string];
     // The number of cells in a row, and whether a sticky column shows
     span: number;
     sticks: boolean;
@@ -250,9 +252,10 @@
           </td>
         </tr>{/if}
     {:else}
+      {const said = $derived.by(keptWords(() => emptyText))}
       <tr>
         <td class="sdt-cell sdt-empty" colspan={span}>
-          {emptyText}
+          {said}
         </td>
       </tr>
     {/each}

@@ -134,6 +134,7 @@
 {#if place}
   <Pagination
     {...place}
+    emptyPage={status === "ready" && !busy && page.rows.length === 0}
     onpage={(offset) => load({ ...query, offset })}
     label="Orders pages"
   />

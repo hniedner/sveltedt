@@ -396,6 +396,29 @@ describe("STATE-03", () => {
       ).toBe("3");
     },
   );
+  // Until the answer to the cleared search is there, nobody knows that there is no data
+  it("keeps its words on the answer shown while a newer one is on its way", async () => {
+    const asked = { rows: [], columns: [idColumn], status: "ready" } as const;
+    const { rerender } = render(DataTable<Item>, {
+      ...base,
+      ...asked,
+      search: "zz",
+    });
+    await rerender({ search: "", busy: true });
+    expect(screen.getByRole("cell").textContent?.trim()).toBe(
+      "No matching rows.",
+    );
+    await rerender({ busy: false });
+    expect(screen.getByRole("cell").textContent?.trim()).toBe("No data.");
+  });
+  // As where the application takes the last row out at once and asks for the page again
+  it("does not keep the words of an empty table from before the last rows", async () => {
+    const asked = { ...base, rows: [], columns: [idColumn] };
+    const { rerender } = render(DataTable<Item>, { ...asked, search: "zz" });
+    await rerender({ search: "", rows: base.rows });
+    await rerender({ rows: [], busy: true });
+    expect(screen.getByRole("cell").textContent?.trim()).toBe("No data.");
+  });
 });
 
 // @spec("STATE-30")
