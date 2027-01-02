@@ -715,6 +715,65 @@ async function hydrated() {
 const table = (element: Element, name: string): Element =>
   element.querySelector(`[data-instance="${name}"]`) as Element;
 
+describe("scroll anchoring, which would follow a kept row down the page while rows come in above it (#1848)", () => {
+  const sortable = [
+    { ...base.columns[0], sortable: ["asc", "desc"] },
+  ] as const satisfies DataTableProps<Item>["columns"];
+  const by = (direction: "asc" | "desc") =>
+    ({
+      ...base,
+      columns: sortable,
+      onsort: () => undefined,
+      sort: [{ id: "id", direction }],
+    }) satisfies DataTableProps<Item>;
+  const anchor = (root: Element): string =>
+    root.querySelector("table")!.style.overflowAnchor;
+
+  it("is off from the first to the last part of another query's rows, and on again two frames later", async () => {
+    const kept = make("z", 10);
+    const { container, rerender } = mountSync(DataTable<Item>, {
+      ...by("asc"),
+      rows: kept,
+    });
+    await frames();
+    expect(anchor(container)).toBe("");
+    rerender({ ...by("desc"), rows: [...make("a", 600), ...kept] });
+    const steps = [
+      [container.querySelectorAll("tbody tr").length, anchor(container)],
+    ];
+    for (let n = 0; n < 3; n++) {
+      await vi.advanceTimersByTimeAsync(17);
+      steps.push([
+        container.querySelectorAll("tbody tr").length,
+        anchor(container),
+      ]);
+    }
+    expect(steps).toEqual([
+      [110, "none"],
+      [360, "none"],
+      [610, "none"],
+      [610, "none"],
+    ]);
+    await frames();
+    expect(anchor(container)).toBe("");
+  });
+
+  it("stays on when rows of the same query change, and is on again when another query's rows give way to these", async () => {
+    const { container, rerender } = mountSync(DataTable<Item>, {
+      ...by("asc"),
+      rows: make("a", 10),
+    });
+    await frames();
+    rerender({ ...by("asc"), rows: make("a", 20) });
+    expect(anchor(container)).toBe("");
+    rerender({ ...by("desc"), rows: make("b", 600) });
+    expect(anchor(container)).toBe("none");
+    rerender({ ...by("desc"), rows: make("b", 20) });
+    await frames();
+    expect(anchor(container)).toBe("");
+  });
+});
+
 // @spec("ROWS-04")
 describe("ROWS-04", () => {
   // A server bundle that resolves the `browser` condition, as a Cloudflare Workers build does: esm-env's BROWSER is true

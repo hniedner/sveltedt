@@ -851,12 +851,17 @@ by meaning. This page of the consumer project, `src/routes/ranked/+page.svelte`,
     };
   };
 
-  // The rows stand best first only by meaning, with a text, and with no order
-  const bestFirst = $derived(
-    connection.query.searchSettings?.mode === "meaning" &&
-      connection.query.search !== "" &&
-      connection.query.sort.length === 0,
-  );
+  // The rows stand best first only by meaning, with a text, and with no order. While a new answer is on its way, the
+  // caption keeps the words for the rows still on screen
+  let said = false;
+  const bestFirst = $derived.by(() => {
+    if (!connection.table.busy)
+      said =
+        connection.query.searchSettings?.mode === "meaning" &&
+        connection.query.search !== "" &&
+        connection.query.sort.length === 0;
+    return said;
+  });
 </script>
 
 <DataTable
@@ -1211,9 +1216,7 @@ import type { DataTableColumnState } from "@coding_doc/sveltedt";
 // At most as many ids as a table of yours has columns
 const MAX = 100;
 const ids = (value: unknown): string[] | undefined =>
-  Array.isArray(value) &&
-  value.length <= MAX &&
-  value.every((id) => typeof id === "string")
+  Array.isArray(value) && value.every((id) => typeof id === "string")
     ? value
     : undefined;
 
@@ -1223,8 +1226,9 @@ export function read(stored: unknown): DataTableColumnState {
       ? (stored as Record<string, unknown>)
       : {};
   return {
-    hidden: ids(hidden) ?? [],
-    order: ids(order) ?? null,
+    // The table adds a hidden column's id at the end, so the last ones are of today's columns
+    hidden: ids(hidden)?.slice(-MAX) ?? [],
+    order: ids(order)?.slice(0, MAX) ?? null,
     // Always given, so the columns stay resizable for a first visit and for a state saved before they were. The last
     // ones where there are more, as a table whose columns were replaced over time keeps the widths of the old ones
     widths:

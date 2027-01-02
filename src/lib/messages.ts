@@ -90,6 +90,10 @@ export const defaultMessages: DataTableMessages = {
   endOfTable: "End of table",
 };
 
+// Their own, not read from the pager's words, so a bundle without `PageSize` holds nothing of it
+const sizeLabel = "rows per page";
+const sizeOption = (size: number): string => number.format(size);
+
 // The pager's English words, the information line's included (PAGE-37, PAGE-38), and the alert text of PAGE-16
 export const defaultPagerMessages: PaginationMessages = {
   firstPage: "First page",
@@ -98,8 +102,8 @@ export const defaultPagerMessages: PaginationMessages = {
   lastPage: "Last page",
   pageLabel: (page) => `Page ${number.format(page)}`,
   pageNumber: (page) => number.format(page),
-  sizeLabel: "rows per page",
-  sizeOption: (size) => number.format(size),
+  sizeLabel,
+  sizeOption,
   info,
   infoFiltered,
   invalidInput: "Page navigation cannot be shown.",
@@ -107,8 +111,8 @@ export const defaultPagerMessages: PaginationMessages = {
 
 // PageSize's words: the pager's label and options, and an alert text of its own that names the select (PAGE-43)
 export const defaultPageSizeMessages: PageSizeMessages = {
-  sizeLabel: defaultPagerMessages.sizeLabel,
-  sizeOption: defaultPagerMessages.sizeOption,
+  sizeLabel,
+  sizeOption,
   invalidInput: "Rows per page cannot be shown.",
 };
 

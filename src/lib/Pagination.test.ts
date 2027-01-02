@@ -231,19 +231,19 @@ describe("PAGE-26", () => {
 describe("PAGE-27", () => {
   it.each<[number, number, number, number, string | null, string, number]>([
     [25, 10, 95, 3, "1 2 3 4 5 … 10", "First page", 0],
-    // The rows before the first one shown, none left out: from 25 that is the page of 20
-    [25, 10, 95, 3, null, "Previous page", 20],
-    [25, 10, 95, 3, null, "Next page", 30],
+    // The rows right before and after those shown, none left out and none shown again, as DataTables steps
+    [25, 10, 95, 3, null, "Previous page", 15],
+    [25, 10, 95, 3, null, "Next page", 35],
     [25, 10, 95, 3, null, "Last page", 90],
     [25, 10, 95, 3, null, "Page 5", 40],
     [25, 10, 95, 3, null, "Page 3", 20],
     [25, 50, 95, 1, "1 2", "First page", 0],
     [25, 50, 95, 1, null, "Previous page", 0],
-    [25, 50, 95, 1, null, "Next page", 50],
+    [25, 50, 95, 1, null, "Next page", 75],
     [25, 50, 95, 1, null, "Last page", 50],
-    [91, 10, 95, 10, "1 … 6 7 8 9 10", "Previous page", 90],
+    [91, 10, 95, 10, "1 … 6 7 8 9 10", "Previous page", 81],
     [90, 10, 95, 10, null, "Previous page", 80],
-    [85, 10, 95, 9, "1 … 6 7 8 9 10", "Next page", 90],
+    [84, 10, 95, 9, "1 … 6 7 8 9 10", "Next page", 94],
     [91, 10, 95, 10, null, "Page 10", 90],
   ])(
     "with offset %i, limit %i, total %i (page %i, %s), a press on %s emits %i",
@@ -288,7 +288,9 @@ describe("PAGE-05", () => {
     [{ offset: 100 }, ["Next page", "Last page"]],
     [{ offset: 25, limit: 50 }, []],
     [{ offset: 91 }, ["Next page", "Last page"]],
-    [{ offset: 85 }, []],
+    [{ offset: 84 }, []],
+    // The last row is shown, so there is nothing after it
+    [{ offset: 85 }, ["Next page", "Last page"]],
   ])("with %j marks exactly %j aria-disabled", (props, disabled) => {
     mount(props);
     expect(
